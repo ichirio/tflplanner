@@ -197,8 +197,8 @@ templates/t_event.yml:
     source: package
     version: 0.0.24.9238
     template: t_event
-  at: 2026-12-24 21:52:16
-  md5: 8a928188d6bcae7247541018aae9954d
+  at: 2026-12-25 04:46:06
+  md5: 8289894f8fdf9ac3c6ab106b4d432f0c
 templates/t_hierarchy.yml:
   from:
     source: package

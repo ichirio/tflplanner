@@ -20,11 +20,12 @@
 # group's n (%): the records the row's condition keeps; a row on the
 # subjects has none: its cell stays empty).  Its content, in
 # order: table_plan, plan_levels, plan_labels, plan_cells,
-# (event_count: plan_cells), plan_total, plan_col_header,
+# (event_count: plan_cells), plan_total, plan_col_header, plan_empty,
 # plan_paginate_rows (each after table_plan has an `id:`: order, labels,
-# count_cells, event_cells, total, header, paginate).  Its derive: names (not
+# count_cells, event_cells, total, header, empty, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
-# resolved; plan_total is left out when total is off.
+# resolved; plan_total is left out when total is off, plan_empty when
+# empty_text is empty.
 name: t_event
 label: Subjects by condition
 extends: [page_standard, style_table]
@@ -162,7 +163,7 @@ params:
     step: analysis
     tier: other
     label: {en: "Number of events", ja: "イベントの件数"}
-    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with value_header."
+    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with ref_group."
     help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。"}
   ref_group:
     label: {en: "Control group", ja: "対照群"}
@@ -305,6 +306,13 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.
 derive:
   # the condition rows: each row's id its analysis_id, its condition and
   # its data (a blank data: the item's, rec_sub; SR0944)
@@ -451,6 +459,9 @@ derive:
   event_rd_by_many: {if: "{event_rd_on}", then: "{event_by_rest}"}
   event_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
   event_events_rd: {if: "{event_count}", then: "{event_rd_on}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no column
+  # header, only when no record is left at all (records meeting no row stay rows of 0)
+  event_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
   event_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 check:
   - fail: {value: "{event_rd_by_many}"}
@@ -539,6 +550,8 @@ content:
     when: "{event_rd_multi}"
   - plan_col_header: {header: "{event_header}"}
     id: header
+  - plan_empty: "{event_empty}"
+    id: empty
   - plan_hide: "{evt_hide}"
     id: page_hide
   - plan_paginate_rows: "{evt_paginate}"
