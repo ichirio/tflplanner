@@ -1076,8 +1076,6 @@
 "Use a statistic of the variable's kind.","変数の種類に合う統計量を使ってください。"
 "The cells rows of %s are for a variable %s has no analysis of.","%1$s の cells の行は、%2$s に解析のない変数のものです。"
 "Correct the variable or add its analysis.","変数を直すか、その解析を加えてください。"
-"The digits of %s are for {%s}, which no template of %s reads.","%1$s の digits は {%2$s} のものですが、%3$s のどのテンプレートも読んでいません。"
-"Remove the row or correct the statistic.","行を消すか、統計量を直してください。"
 "Correct the template or ask the analysis for the statistic.","テンプレートを直すか、解析にその統計量を出させてください。"
 "Correct the table definition to what the ARD has.","Table の定義を ARD にあるものに合わせてください。"
 "The levels of %s name %s, which the ARD has no row for.","%1$s の levels が挙げる %2$s の行が ARD にありません。"
