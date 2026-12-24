@@ -154,6 +154,10 @@ test_that("a file that does not read stands in the review till it is mended", {
     r <- session$userData$review_now()
     expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
                       grepl("templat", r$message, fixed = TRUE)))
+    # that row alone for the report, and no rule judges the others from
+    # the spec that was not read (R06: "no template" of a template figure)
+    expect_identical(sum(r$output_id %in% "T-14-1-1"), 1L)
+    expect_false(any(r$rule %in% "R06"))
   })
   # mended and read again: gone, and the review's rows are those of before
   # (the study opened "as last saved" has the same planner and no spec: its

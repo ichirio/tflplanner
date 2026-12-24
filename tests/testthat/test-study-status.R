@@ -48,8 +48,11 @@ test_that("the report list's quick look agrees with study_status()", {
   # ARD's state to the quick look (.report_rows())
   ard <- ard_status(s, "run")
   state <- ard$state[match(full$output_id, ard$output_id)]
+  # (a report whose analyses changed since the run that made it is
+  # "outdated" in the quick look itself: it reads the ARD of that run's
+  # folder; an ARD whose run failed is the list's to add)
   k <- light$status == "ok" & state %in% c("error", "outdated")
-  expect_true(any(k))
+  expect_true(any(k) || any(light$status == "outdated" & state == "outdated"))
   expect_identical(full$status[k], state[k])
   shown <- .report_rows(s$planner, ard, light)
   expect_identical(shown$state[match(full$output_id[k], shown$output_id)], full$status[k])
