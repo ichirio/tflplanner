@@ -69,3 +69,50 @@ test_that("an edited header follows the columns: a line for a new variable, none
     expect_null(args()$col_header)
   }))
 })
+
+test_that("a template with no automatic header (a company's own, an older copy): the plain table of cells", {
+  skip_on_cran()
+  home <- local_home()
+  s <- header_study(home)
+  f <- file.path(tflspec::.study_series_root(s$path), "tflspec_v1", "templates", "t_summary.yml")
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  # as such a template has it: the header an argument with a default, the
+  # content's cells the argument itself
+  i <- grep("^  col_header:", x)
+  at <- grep("^    default: ~", x)
+  at <- at[at > i][1L]
+  x <- append(x[-at], c("    default:", "      - {line: \"1\", cols: row_label, text: Item}",
+                        "      - {line: \"1\", cols: .values, span: each, text: \"{col}\"}"), at - 1L)
+  x <- gsub("\"{summary_header}\"", "\"{col_header}\"", x, fixed = TRUE)
+  x <- x[!grepl("^  (col_header_(auto|keys|must|off)|summary_header): ", x)]
+  writeLines(x, f, useBytes = TRUE)
+  rm(list = ls(.arg_defs_cache, all.names = TRUE), envir = .arg_defs_cache)
+  s <- suppressWarnings(suppressMessages(open_study(s$path, home = home)))
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-HDR", step = "content")
+    prm <- .tpl_params("tflspec_v1/t_summary")$col_header
+    expect_true(prm$no_auto)
+    # (tpl_widget() is a function of the server's environment)
+    env <- Filter(function(e) is.environment(e) && exists("tpl_widget", envir = e),
+                  lapply(session$userData, function(x) if (is.function(x)) environment(x) else x))
+    tpl_widget <- get("tpl_widget", envir = env[[1L]])
+    expect_false(.tpl_is_header(prm))
+    h <- as.character(tpl_widget("x", prm, NULL))
+    expect_match(h, "rp-tbl", fixed = TRUE)
+    expect_match(h, "Item", fixed = TRUE)
+    expect_false(grepl("__hdr|tfl_col_header", h))
+    expect_false(grepl("no automatic column header", h, fixed = TRUE))
+    # none written yet: said
+    prm["default"] <- list(NULL)
+    h <- as.character(tpl_widget("x", prm, NULL))
+    expect_match(h, "rp-tbl-addrow", fixed = TRUE)
+    expect_match(h, "no automatic column header", fixed = TRUE)
+    # a header written stays, whatever else of the report is changed
+    cells <- list(list(line = "1", cols = "row_label", text = "Mine"))
+    a <- .tpl_of(rv$p, "T-HDR")$args
+    a$col_header <- cells
+    fit <- .header_args_fitted(rv$p, "T-HDR", a, "tflspec_v1/t_summary")
+    expect_identical(fit, list(args = a))
+  }))
+})
