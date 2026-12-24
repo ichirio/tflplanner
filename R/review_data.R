@@ -184,7 +184,9 @@
     # `add` brings columns of the population's data (ADSL), by the subject
     pds <- pops$dataset[match(pop, pops$population_id)]
     pcols <- if (length(pds) && !is.na(pds[1L])) .facts_cols(facts, pds[1L])
-    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]))
+    # (and those its dataset is given when it is read, `datasets: derive:`)
+    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
+                  tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(pds)]))
     # (what its join adds and its derive makes: after its condition)
     later <- c(tflspec::.join_names(ad[["join"]][i]), tflspec::.derive_names(ad$derive[i]))
     for (cn in c("add", "keep", "distinct")) {
@@ -297,7 +299,9 @@
       if (is.na(k)) next
       cls <- cols$class[k]
       odd <- (kind == "continuous" && cls %in% c("character", "factor")) ||
-        (kind == "categorical" && cls == "numeric" && cols$n_distinct[k] > 20L)
+        # (under a condition -- one PARAMCD's AVAL -- the values are fewer
+        # than the column's, how many is not known)
+        (kind == "categorical" && cls == "numeric" && cols$n_distinct[k] > 20L && is.na(s$where))
       if (odd) {
         out[[length(out) + 1L]] <- .rv("A05", a$output_id[i], "analyses",
                                        a$analysis_id[i], "method",
@@ -363,6 +367,9 @@
 # its condition's rows when counted, else its analysis set's subjects,
 # else the whole dataset; "capped" when there are too many; NULL unknown
 .facts_values_for <- function(facts, s, v) {
+  # (a number's values are not kept, few or many: unknown)
+  of <- .facts_cols(facts, s$dataset)
+  if (!all(of$class[of$name %in% v] %in% c("character", "factor"))) return(NULL)
   pick <- function(vals) {
     if (!v %in% names(vals)) return(NULL)
     if (is.null(vals[[v]])) "capped" else vals[[v]]
