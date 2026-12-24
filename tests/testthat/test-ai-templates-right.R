@@ -35,6 +35,8 @@ right_args <- list(
   t_hierarchy = list(population = "SAF", by = "TRT01A"),
   t_by_visit = list(population = "SAF", by = "TRT01A", from = "ADLB", param = "ALT"),
   t_shift = list(population = "SAF", by = "TRT01A"),
+  t_lab_shift_grade = list(population = "SAF", by = "TRT01A", param = "ALT", direction = "high"),
+  t_lab_shift = list(population = "SAF", by = "TRT01A", param = "ALT"),
   t_listing_summary = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "PARAMCD"),
   t_pk_conc = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "AVISIT"),
   l_records = list(population = "SAF", from = "ADAE",
