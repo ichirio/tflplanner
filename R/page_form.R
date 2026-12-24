@@ -24,6 +24,11 @@
 # (the study's standard)
 .pg_target <- function(id) if (is.na(id)) "" else id
 .pg_target_id <- function(v) if (is.null(v) || !nzchar(v)) NA_character_ else v
+# a field's id on the page (a target's, one argument): the field-problem
+# message finds it
+.pg_field_id <- function(id, fn, arg) {
+  paste0("pgf_", gsub("[^A-Za-z0-9]", "_", paste(.pg_target(id), fn, arg)))
+}
 
 # where a value comes from, as the form says it: the layer's name
 # (def:<name>, a definition of the template's chain: its name; study, the
@@ -194,7 +199,8 @@ $(document).on('shiny:value', function(e) {
   val <- if (own && a$unset) .none_word else if (own) .pgs_show(a$value, f$kind) else ""
   key <- paste(fn, f$arg, sep = ":")
   attrs <- list(class = "pg-in form-control form-control-sm", `data-kind` = "arg",
-                `data-fn` = fn, `data-arg` = f$arg, `data-key` = key)
+                `data-fn` = fn, `data-arg` = f$arg, `data-key` = key,
+                id = .pg_field_id(id, fn, f$arg))
   input <- if (f$kind %in% c("choice", "logical")) {
     ch <- if (identical(f$kind, "logical")) c("TRUE", "FALSE") else f$choices
     if (own && a$unset) ch <- c(ch, .none_word)
