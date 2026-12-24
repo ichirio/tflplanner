@@ -24,9 +24,9 @@ name starts with.}
 
 \item{home}{tflplanner's home.}
 
-\item{parts}{The parts to take in (\code{preview_spec_import()$parts}
-names them): the files (\code{"spec/outputs/T-14-1-1.yml"}), and \code{"series"};
-\code{NULL}: every part that differs.}
+\item{parts}{The files to take in, as \code{preview_spec_import()$parts} names
+them (\code{"spec/outputs/T-14-1-1.yml"}; \code{"series"}: the copy of the
+series); \code{NULL}: every file that differs.}
 }
 \value{
 \code{export_spec_files()}: the paths written.
@@ -68,7 +68,7 @@ An import that stops changes nothing either, and leaves no backup.
 The copy holds the study's copy of its series too (\verb{spec/series/}: the
 study's look -- header and footer, font and size -- and the templates
 its reports name).  A copy whose series differs from the study's offers
-it as the part \code{"series"}, taken whole; a copy with none is read with
+it as \code{"series"}, taken whole; a copy with none is read with
 the study's.
 }
 \examples{

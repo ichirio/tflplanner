@@ -605,7 +605,7 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' The copy holds the study's copy of its series too (`spec/series/`: the
 #' study's look -- header and footer, font and size -- and the templates
 #' its reports name).  A copy whose series differs from the study's offers
-#' it as the part `"series"`, taken whole; a copy with none is read with
+#' it as `"series"`, taken whole; a copy with none is read with
 #' the study's.
 #'
 #' @param study A registered study's id, or an `rtfstudy`.
@@ -615,9 +615,9 @@ spec_status <- function(study, home = tflplanner_home()) {
 #'   file.  A file is known by what it holds, not its name: `.json` as the ARD definition, a `.yml` with a `study_id`
 #'   as `study.yml`, another `.yml` as the figure design of the report its
 #'   name starts with.
-#' @param parts The parts to take in (`preview_spec_import()$parts`
-#'   names them): the files (`"spec/outputs/T-14-1-1.yml"`), and `"series"`;
-#'   `NULL`: every part that differs.
+#' @param parts The files to take in, as `preview_spec_import()$parts` names
+#'   them (`"spec/outputs/T-14-1-1.yml"`; `"series"`: the copy of the
+#'   series); `NULL`: every file that differs.
 #' @param home tflplanner's home.
 #' @return `export_spec_files()`: the paths written.
 #'   `preview_spec_import()`: a list -- `parts` (what differs), `labels`,
@@ -1259,7 +1259,8 @@ import_spec_files <- function(study, path, parts = NULL,
 #'
 #' @param study A registered study's id, or an `rtfstudy`.
 #' @param backup The backup's name (`list_spec_backups()$name`).
-#' @param parts The parts to take in; `NULL`: every part that differs.
+#' @param parts The files to bring back, as for [import_spec_files()];
+#'   `NULL`: every file that differs.
 #' @param home tflplanner's home.
 #' @return `list_spec_backups()`: a data frame (`name`, `time`, `files`).
 #'   `preview_spec_backup()`: as [preview_spec_import()].

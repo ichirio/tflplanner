@@ -431,7 +431,9 @@
         class = "alert alert-info py-2",
         shiny::div(sprintf(t("Imported from %s."), sp$from)),
         shiny::div(class = "small",
-                   paste0(t("Parts"), ": ", paste(.part_labels(sp$parts), collapse = ", "))),
+                   # (an import's parts are files; a change of the folder taken in partly, sheets)
+                   paste0(if (all(grepl("[.]ya?ml$", sp$parts) | sp$parts == .series_part)) t("Files") else t("Parts"),
+                          ": ", paste(.part_labels(sp$parts), collapse = ", "))),
         if (length(sp$outputs)) shiny::div(class = "small",
           paste0(t("Reports"), ": ", paste(sp$outputs, collapse = ", "))),
         shiny::div(class = "small",
@@ -1767,7 +1769,7 @@
       grp(t("Export"), t("A copy of spec/ and study.yml as a zip of YAML files: edit the files of the copy, rename it as you like, and bring it back with Import."),
         shiny::downloadButton("spec_files_zip", t("Export the definition files"),
                               class = "btn-sm")),
-      grp(t("Import definition files"), t("Edit the YAML files of the exported copy, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
+      grp(t("Import definition files"), t("Edit the YAML files of the exported copy, then choose it here: a screen shows which files differ, and only those you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
         shiny::fileInput(
           "spec_import", NULL, placeholder = t("(an edited copy: .yml, .json or the zip)"),
           multiple = TRUE, accept = c(if (.xlsx_import) ".xlsx", ".yml", ".yaml", ".json", ".zip"),
@@ -1852,12 +1854,12 @@
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$study_folder, .open_folder(rv$study$path))
   # Export: a copy of the definition files to edit; Import: an edited copy
-  # back, checked in a temporary folder first, taken in part by part
+  # back, checked in a temporary folder first, taken in file by file
   output$spec_files_zip <- shiny::downloadHandler(
     filename = function() paste0(rv$study$meta$study_id, "_definition_",
                                  format(Sys.time(), "%Y%m%d-%H%M"), ".zip"),
     content = function(file) export_spec_files(rv$study$meta$study_id, file))
-  # a part of the import dialog: the file, what changed in a few words, and
+  # a choice of the import dialog: the file, what changed in a few words, and
   # opened, every place with its whole text before and after
   import_choice <- function(i, pv) {
     d <- pv$changes[[pv$parts[i]]]
@@ -1874,7 +1876,7 @@
             shiny::tags$td(d$place[k]), shiny::tags$td(val(d$before[k])), shiny::tags$td(val(d$after[k]))))))))
   }
   # the dialog that follows an import (or a restore): what differs, the
-  # parts to take in
+  # files to take in
   show_import_modal <- function(pv, names) {
     if (!pv$ok) {
       return(shiny::showModal(shiny::modalDialog(
@@ -1891,15 +1893,15 @@
       title = sprintf(if (!is.null(rv$import$backup)) t("Restore a backup: %s") else t("Import definition files: %s"), names),
       # which file was read, and as which of the study's
       shiny::p(class = "small mb-1",
-               if (!is.null(rv$import$backup)) t("The backup was read. Choose the parts to bring back.") else
-                 t("The chosen files were read. Choose the parts to take in.")),
+               if (!is.null(rv$import$backup)) t("The backup was read. Choose the files to bring back.") else
+                 t("The chosen files were read. Choose the files to take in.")),
       if (is.null(rv$import$backup)) shiny::p(class = "small text-muted mb-2",
                sprintf(t("Read as %s."), paste(pv$files, collapse = ", "))),
-      shiny::checkboxGroupInput("import_parts", t("Parts that differ (take in the ones checked): the study's \u2192 the copy's"),
+      shiny::checkboxGroupInput("import_parts", t("Files that differ (take in the ones checked)"),
                                 choiceValues = pv$parts, choiceNames = lapply(seq_along(pv$parts), import_choice, pv = pv),
                                 selected = pv$parts, width = "100%"),
       shiny::p(class = "small",
-               t("A part checked is replaced whole by the copy's version; a part not checked stays as the study has it.")),
+               t("A file checked is replaced whole by the copy's version; a file not checked stays as the study has it.")),
       if (length(pv$outputs)) shiny::p(class = "small",
         paste0(t("Reports"), ": ", paste(pv$outputs, collapse = ", "))),
       if (!is.null(pv$problems) && nrow(pv$problems)) shiny::tagList(
@@ -1910,7 +1912,7 @@
       size = "l", easyClose = FALSE,
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
-        .btn("import_ok", t("Import the parts checked"), class = "btn-primary"))))
+        .btn("import_ok", t("Import the files checked"), class = "btn-primary"))))
   }
   shiny::observeEvent(input$spec_import, {
     shiny::req(has_study())
@@ -1967,7 +1969,7 @@
     im <- rv$import
     shiny::req(has_study(), !is.null(im))
     parts <- input$import_parts
-    if (!length(parts)) return(notify(t("Check a part to import"), "warning"))
+    if (!length(parts)) return(notify(t("Check a file to import"), "warning"))
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
