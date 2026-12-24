@@ -447,8 +447,10 @@
     if (is.na(rel) || sum(sp$where == rel) != 1L) next
     text[[id]] <- list(file = rel, lines = sp$text[[rel]])
   }
-  # (the folder's files are `inc`'s: not those of the parts left)
-  s$spec_kept <- list(text = text, body = .planner_body(s$planner), changed = left)
+  # (the folder's files are `inc`'s: not those of the parts left, nor one
+  # changed outside in what no part shows -- a label the TOC says too)
+  out <- names(sp$where)[sp$where %in% inc$spec$files$file]
+  s$spec_kept <- list(text = text, body = .planner_body(s$planner), changed = union(left, out))
   s
 }
 
