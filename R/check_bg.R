@@ -147,12 +147,15 @@
   r
 }
 
-# The review's rows without the A01 the check says too ("... reads the
-# column X, which the data does not have"): one finding is one row, the
-# check's, which names the column meant.  A report not checked yet keeps
-# its A01; one whose check row the standards leave out has neither.
+# The review's rows without those the check says too: one finding is one
+# row, the check's.  A01 ("... reads the column X, which the data does not
+# have"): the check's, at the same place, names the column meant.  R01 (no
+# title): the check's says the report has no `label:`, which is its title.  A
+# report not checked yet keeps them; one whose check row the standards leave
+# out has neither.
 .check_drop_same <- function(r, places) {
   if (!NROW(r) || !length(places)) return(r)
-  same <- r$rule %in% "A01" & .review_place(r) %in% places
+  label <- .review_place(data.frame(output_id = r$output_id, sheet = "report", row = "", field = "label"))
+  same <- (r$rule %in% "A01" & .review_place(r) %in% places) | (r$rule %in% "R01" & label %in% places)
   if (!any(same)) r else r[!same, , drop = FALSE]
 }
