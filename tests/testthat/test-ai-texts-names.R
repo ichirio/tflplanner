@@ -47,7 +47,7 @@ test_that("every argument an example gives a template is one of its arguments", 
     # template: {name: tflspec_v1/f_km, a: 1, b: 2}
     for (m in .matches(x, "template: *\\{ *name: *tflspec_v1/[A-Za-z0-9_]+[^}]*\\}")) {
       t <- sub("^.*name: *tflspec_v1/([A-Za-z0-9_]+).*$", "\\1", gsub("\n", " ", m))
-      keys <- gsub("^[,{ ]+|: *$", "", .matches(m, "(?:^|[,{]) *[a-z_][a-z0-9_]*:"))
+      keys <- gsub("^[,{ ]+|: *$", "", .matches(sub("^template: *", "", m), "(?:^|[,{]) *[a-z_][a-z0-9_]*:"))
       given[[length(given) + 1L]] <- list(t, setdiff(keys, "name"))
     }
     # template:\n    name: tflspec_v1/f_km\n    a: 1
