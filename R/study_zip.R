@@ -98,5 +98,12 @@
     }, NA)
     top <- c(sub[empty], files)
   }
+  # (with the data the folders go in whole: ai/ then by what it holds, when
+  # a write of ai/decisions.md is going on -- the same rule in both ZIPs)
+  if (isTRUE(data) && "ai" %in% top) {
+    kids <- list.files(file.path(path, "ai"), all.files = TRUE, no.. = TRUE)
+    mid <- grepl("^[.]decisions", kids)
+    if (any(mid)) top <- c(setdiff(top, "ai"), file.path("ai", kids[!mid]))
+  }
   zip::zip(file, file.path(basename(path), top), root = dirname(path))
 }
