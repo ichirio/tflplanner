@@ -87,6 +87,37 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 
 # One sample study (`kind`: its folder in inst/sample) made in a studies
 # folder
+# The finished sample study's ADRS (best overall response, one record a
+# subject): tflspec's own adrs, the subjects and groups named as in the
+# study's ADSL.  The ADTTE of the study comes from the same subjects, so the
+# responders (CR, PR) are the ones with a duration of response, and a
+# response stands before the progression or the death.  Only the finished
+# study has it, the AI sample's data are the five of .ai_sample_adam().
+# `adsl`: the study's ADSL as .ai_sample_adam() gives it.
+.sample_adrs <- function(adsl) {
+  src <- new.env()
+  utils::data(list = "adrs", package = "tflspec", envir = src)
+  x <- src$adrs[src$adrs$PARAMCD %in% "BOR", , drop = FALSE]
+  label <- function(v, like) structure(v, label = attr(like, "label"))
+  x$USUBJID <- label(sub("^XYZ-ONC-01-", "DMY-001-", as.character(x$USUBJID)), x$USUBJID)
+  i <- match(x$USUBJID, adsl$USUBJID)
+  # (the subject's own values: from the study's ADSL, the full analysis set's flag too)
+  for (v in intersect(union(names(x), "FASFL"), setdiff(names(adsl), "USUBJID"))) x[[v]] <- label(adsl[[v]][i], adsl[[v]])
+  x <- x[append(setdiff(names(x), "FASFL"), "FASFL", after = match("ITTFL", setdiff(names(x), "FASFL")))]
+  rownames(x) <- NULL
+  attr(x, "label") <- "Tumor Response Analysis Dataset"
+  x
+}
+
+# ADRS written beside the study's other data, in the same form
+.sample_write_adrs <- function(dir) {
+  x <- .sample_adrs(.ai_sample_adam()$adsl)
+  for (v in names(x)) {
+    if (is.factor(x[[v]])) x[[v]] <- structure(as.character(x[[v]]), label = attr(x[[v]], "label"))
+  }
+  haven::write_xpt(x, file.path(dir, "adrs.xpt"), version = 5, name = "ADRS", label = attr(x, "label"))
+}
+
 .sample_make <- function(kind, root, run, study_id, title, compound, phase,
                          description, short_title, home) {
   src <- system.file("sample", kind, package = "tflplanner")
@@ -127,7 +158,11 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   rproj <- file.path(path, paste0(study_id, ".Rproj"))
   if (!file.exists(rproj)) writeLines(.rproj, rproj)
   # the finished sample's data: the AI sample's, written by the same code
-  if (answer) .ai_sample_write_adam(file.path(path, study_layout()[["adam"]]))
+  if (answer) {
+    adam <- file.path(path, study_layout()[["adam"]])
+    .ai_sample_write_adam(adam)
+    .sample_write_adrs(adam)
+  }
   # the study's own ID and fields
   meta <- .read_meta(path)
   meta$study_id <- study_id

@@ -42,9 +42,9 @@ test_that("the sample is the finished study: SPEC and data, its reports the TOC'
   expect_setequal(s$planner$outputs$output_id, ids)
   expect_setequal(sub("[.]yml$", "", list.files(file.path(s$path, "spec", "outputs"))), ids)
   expect_true(file.exists(file.path(s$path, "DMY-001-SAMPLE.Rproj")))
-  # the data: the AI sample's, written when the study is made
+  # the data: the AI sample's, written when the study is made, and the finished study's own ADRS
   adam <- list.files(file.path(s$path, "data", "adam"))
-  expect_setequal(sub("[.].*$", "", adam), names(.ai_sample_labels))
+  expect_setequal(sub("[.].*$", "", adam), c(names(.ai_sample_labels), "adrs"))
   # its programs are written, and no report is made yet
   expect_setequal(study_status(s)$program_state, "current")
   expect_setequal(study_status(s)$status, "not run")
@@ -99,7 +99,8 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
   kit <- file.path(withr::local_tempdir(), "kit")
   tfl_ai_sample_study(kit)
   have <- list.files(file.path(s$path, "data", "adam"))
-  expect_setequal(have, list.files(file.path(kit, "adam")))
+  expect_setequal(have, c(list.files(file.path(kit, "adam")), "adrs.xpt"))
+  have <- setdiff(have, "adrs.xpt")
   skip_if_not_installed("haven")
   for (f in have) {
     expect_equal(as.data.frame(haven::read_xpt(file.path(s$path, "data", "adam", f))),
@@ -213,4 +214,21 @@ test_that("the listing of deaths has one row for each death, and the counts by g
   expect_identical(sort(got), sort(died$USUBJID))  # one row each: none twice, none missing
   by_arm <- table(factor(died$TRT01A[match(got, died$USUBJID)], unique(d$TRT01A)))
   expect_identical(as.integer(by_arm), as.integer(table(factor(died$TRT01A, unique(d$TRT01A)))))
+})
+
+test_that("the finished study's ADRS agrees with its ADSL and ADTTE: one record a subject, the responders are DOR's", {
+  skip_if_not_installed("haven")
+  a <- .ai_sample_adam()
+  r <- .sample_adrs(a$adsl)
+  fas <- as.character(a$adsl$USUBJID[as.character(a$adsl$FASFL) %in% "Y"])
+  expect_setequal(r$USUBJID, fas)
+  expect_false(anyDuplicated(r$USUBJID) > 0L)
+  dor <- as.character(a$adtte$USUBJID[as.character(a$adtte$PARAMCD) %in% "DOR"])
+  expect_setequal(r$USUBJID[r$AVALC %in% c("CR", "PR")], dor)
+  pfs <- a$adtte[as.character(a$adtte$PARAMCD) %in% "PFS", ]
+  end <- pfs$ADT[match(r$USUBJID, as.character(pfs$USUBJID))]
+  expect_false(any(r$ADT > end, na.rm = TRUE))
+  death <- a$adsl$DTHDT[match(r$USUBJID, as.character(a$adsl$USUBJID))]
+  expect_false(any(r$ADT > death, na.rm = TRUE))
+  expect_identical(as.character(r$TRT01P), as.character(a$adsl$TRT01P[match(r$USUBJID, as.character(a$adsl$USUBJID))]))
 })

@@ -14,6 +14,9 @@ datasets:
   - dataset: ADTTE
     level: ADaM
     path: data/adam/adtte.xpt
+  - dataset: ADRS
+    level: ADaM
+    path: data/adam/adrs.xpt
 populations:
   - id: SAF
     dataset: ADSL
