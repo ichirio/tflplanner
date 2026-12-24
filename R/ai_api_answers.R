@@ -163,6 +163,12 @@ tfl_ai_api_questions <- function(study_dir) {
 #' @rdname tfl_ai_api_questions
 #' @export
 tfl_ai_api_answer <- function(study_dir, answers) {
+  # (the questions and the file are read and the answers written under the
+  # lock: a send going on merges its replies' decisions into the same file)
+  .ai_decisions_locked(study_dir, function() .ai_api_answer1(study_dir, answers))
+}
+
+.ai_api_answer1 <- function(study_dir, answers) {
   a <- .ai_api_answers_frame(answers)
   q <- tfl_ai_api_questions(study_dir)
   at <- vapply(seq_len(nrow(a)), function(i) {

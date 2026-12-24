@@ -221,6 +221,48 @@ tfl_ai_decisions_read <- function(study_dir) {
 #' @rdname tfl_ai_decisions_read
 #' @export
 tfl_ai_decisions_write <- function(study_dir, x) {
+  .ai_decisions_locked(study_dir, function() .ai_decisions_write1(study_dir, x))
+}
+
+# One writer of ai/decisions.md at a time.  A send's own process merges a
+# reply's decisions into the file while the person saves answers on the
+# screen (6-6-6-3); each reads the file, changes it and writes it whole,
+# so without this the later write drops what the other just wrote -- an
+# answer, or the AI's decisions.  `fun` runs while this process holds the
+# lock: the folder ai/.decisions.lock, made by the one who holds it
+# (making a folder either works or fails, on every system) and removed at
+# the end.  Whoever finds it waits; a lock older than 20 s is one a
+# stopped process left, and is taken over.  Within a process the lock is
+# held once (an answer's save holds it and calls the write).
+.ai_decisions_lock_held <- new.env()
+.ai_decisions_lock_wait <- function() Sys.sleep(0.05)
+.ai_decisions_locked <- function(study_dir, fun, wait = 30, stale = 20) {
+  lock <- file.path(study_dir, "ai", ".decisions.lock")
+  key <- normalizePath(lock, winslash = "/", mustWork = FALSE)
+  if (isTRUE(.ai_decisions_lock_held[[key]])) return(fun())
+  dir.create(dirname(lock), recursive = TRUE, showWarnings = FALSE)
+  t0 <- Sys.time()
+  while (!dir.create(lock, showWarnings = FALSE)) {
+    age <- as.numeric(difftime(Sys.time(), file.mtime(lock), units = "secs"))
+    if (!is.na(age) && age > stale) {
+      unlink(lock, recursive = TRUE)
+      next
+    }
+    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait) {
+      tflspec::.ard_stop(paste0("ai/decisions.md is being written by another process (", lock,
+                                "); nothing was written. Try again."))
+    }
+    .ai_decisions_lock_wait()
+  }
+  assign(key, TRUE, envir = .ai_decisions_lock_held)
+  on.exit({
+    rm(list = key, envir = .ai_decisions_lock_held)
+    unlink(lock, recursive = TRUE)
+  }, add = TRUE)
+  fun()
+}
+
+.ai_decisions_write1 <- function(study_dir, x) {
   x <- as.data.frame(x, stringsAsFactors = FALSE)
   for (k in c("scope", "topic", "decision")) {
     if (!k %in% names(x)) tflspec::.ard_stop(sprintf("tfl_ai_decisions_write(): the decisions have `%s`.", k))
