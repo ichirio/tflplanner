@@ -244,3 +244,59 @@ test_that("a rest to send: 'Send the rest' is the filled button, 'Send to the AI
   expect_no_match(tag("api_rest"), "btn-outline-primary", fixed = TRUE)
   expect_match(tag("api_send"), "btn-outline-primary", fixed = TRUE)
 })
+
+test_that("no reason line under a job that a later job goes on from; the last of a chain carries its own", {
+  local_home()
+  expired <- "error: The connection \"sso\" stopped at: the AWS keys have expired (HTTP 403)."
+  d <- withr::local_tempdir()
+  writeLines("study_id: DMY-001", file.path(d, "study.yml"))
+  job <- function(name, status, reason = NULL, after = NA_character_, state = "done") {
+    log <- file.path(d, "ai", "api", "logs", name)
+    dir.create(log, recursive = TRUE, showWarnings = FALSE)
+    st <- .ai_api_job_fill(list(job = name, study_id = "DMY-001", state = state, started = "2026-12-24 10:00:00",
+                                ended = "2026-12-24 10:20:00", N = length(status),
+                                requests = paste0("r-", seq_along(status)), after = after), status)
+    if (!is.null(reason)) st$why <- .ai_api_job_why(data.frame(status = status, reason = reason))
+    .ai_api_job_write(log, st)
+  }
+  lines <- function() {
+    j <- tfl_ai_api_jobs(d)
+    h <- as.character(.ai_jobs_table(j, d, shiny::NS("ai"), identity))
+    list(n = lengths(regmatches(h, gregexpr("ai-jobs-why-row", h, fixed = TRUE))), h = h, j = j)
+  }
+  A <- "20261224-100000"; B <- "20261224-110000"; C <- "20261224-120000"
+  job(A, c("ok", "ok", rep("stopped", 4L)), c("", "", rep(expired, 4L)))
+  expect_identical(lines()$n, 1L)
+  # B after A, done: no line at all; A keeps its state and counts
+  job(B, rep("ok", 4L), after = A)
+  x <- lines()
+  expect_identical(x$n, 0L)
+  expect_match(x$h, "partly stopped", fixed = TRUE)
+  expect_match(x$h, "OK 2 \u00b7 stopped 4", fixed = TRUE)
+  # B running (its process is gone here, so it reads stopped; no reason of its own): none under A
+  job(B, c("ok", NA, NA, NA), after = A, state = "running")
+  expect_identical(lines()$n, 0L)
+  # B stopped too: only B's row carries the reason
+  job(B, c("ok", rep("stopped", 3L)), c("", rep(expired, 3L)), after = A)
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  at <- function(p) grep(p, rows, fixed = TRUE)
+  expect_identical(at("ai-jobs-why-row"), at(paste0("data-job=\"", B, "\"")) + 1L)
+  # a chain A, B, C: C done -> none; C stopped -> under C alone
+  job(C, rep("ok", 3L), after = B)
+  expect_identical(lines()$n, 0L)
+  job(C, c("ok", "stopped", "stopped"), c("", "error: timed out", ""), after = B)
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  expect_identical(grep("ai-jobs-why-row", rows, fixed = TRUE), grep(paste0("data-job=\"", C, "\""), rows, fixed = TRUE) + 1L)
+  expect_match(x$h, "error: timed out", fixed = TRUE)
+  # a job of its own beside them (another connection's send, nothing goes on from it): its line stays;
+  # one with stopped requests and no "why" (written by an older version): no line, no error
+  job("20261224-130000", c("ok", "stopped"), c("", expired))
+  job("20261224-140000", c("ok", "stopped"))
+  x <- lines()
+  expect_identical(x$n, 2L)
+  expect_true(is.na(x$j$why[x$j$job == "20261224-140000"]))
+})

@@ -164,6 +164,10 @@ ai_api_jobs_panel <- function(ns) {
     why <- if (identical(d$why[i], "expired")) {
       t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
     } else if (!is.na(d$reason[i]) && (d$stopped[i] > 0L || d$state[i] %in% "stopped")) d$reason[i]
+    # (a later job goes on from this one, `after`: what to do is said under
+    # that job, if it stopped too -- here the line would send the user to a
+    # button that is gone, or to sending everything again)
+    if (d$job[i] %in% d$after) why <- NULL
     shiny::tagList(shiny::tags$tr(
       `data-job` = d$job[i],
       # (6-6-1-18-5: the job it follows -- the rest, or the requests its answers change)
