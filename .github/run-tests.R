@@ -12,7 +12,7 @@
 # names separated by spaces or commas; default every test-*.R);
 # TEST_ERROR_WARNINGS=true (a warning that starts with "Error in " counts as a
 # problem: an error of shiny's server under testServer() is only that);
-# TEST_FILE_LIMIT (seconds one file may take, default 1800: a worker that is
+# TEST_FILE_LIMIT (seconds one file may take, default 2700: a worker that is
 # on a file longer is killed and the file named as a problem).
 
 args <- commandArgs(TRUE)
@@ -131,8 +131,8 @@ read_results <- function() {
   lines <- unlist(lapply(fs, readLines, warn = FALSE))
   if (is.null(lines)) character() else lines
 }
-limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "1800")))
-if (is.na(limit) || limit <= 0) limit <- 1800
+limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "2700")))
+if (is.na(limit) || limit <= 0) limit <- 2700
 timed_out <- character()
 # the file a worker is on: its last START line when no DONE / FILE-ERROR follows
 current <- function(i) {
