@@ -247,7 +247,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 .changed_since_attempt <- function(study, id, att, ard_id,
                                    now = .report_setup_hash(study$path)) {
   root <- study$path
-  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished))
+  rec <- .report_setup_recorded(att$path, id)
+  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished, !is.na(rec) && nzchar(rec)))
       "program",
     if (.setup_changed_since(root, id, att$path, att$finished, now)) "setup",
     if (!is.na(ard_id) && .ard_changed_since(study, ard_id, att$path))
