@@ -31,21 +31,26 @@
 .aq-row { font-size: .84rem; padding: .4rem 0; border-bottom: 1px solid #eef0f2; }
 .aq-row > div { overflow-wrap: anywhere; }
 .aq-row .form-group { margin-bottom: 0; width: 100%; }
-.aq-row textarea { font-size: .84rem; padding: .2rem .45rem; min-height: 1.9rem; width: 100%; }
+.aq-row .aq-ans textarea { font-size: .84rem; line-height: 1.4; padding: .2rem .45rem; min-height: 1.9rem; width: 100%;
+  resize: none; overflow-y: hidden; }
 .aq-row .aq-same { font-size: .78rem; display: block; margin-top: .15rem; }
 .aq-row .aq-note { font-size: .78rem; color: #0d6efd; }
 .aq-row.aq-dirty .aq-note { color: #b45309; }
-.aq-row.aq-dirty textarea { border-color: #b45309; }
+.aq-row.aq-dirty .aq-ans textarea { border-color: #b45309; }
 .aq-row .aq-why { font-size: .78rem; color: #6c757d; }
-.aq-row .aq-choices { margin-top: .2rem; display: flex; flex-wrap: wrap; gap: .25rem; }
-.aq-row .aq-choice { font-size: .76rem; padding: .05rem .4rem; }
+.aq-row .aq-choices { margin-bottom: .25rem; display: flex; flex-wrap: wrap; gap: .25rem; }
+.aq-row .aq-choice { font-size: .76rem; padding: .05rem .4rem; text-align: left; }
+.aq-row .aq-choice.aq-chosen { background: #0d6efd; border-color: #0d6efd; color: #fff; }
 .aq-row .aq-drop { display: none; font-size: .76rem; padding: .05rem .4rem; margin-top: .2rem; }
 .aq-row.aq-gone { background: #fff8e6; }
 .aq-row.aq-gone .aq-note { color: #b45309; }
 .aq-row.aq-gone .aq-drop { display: inline-block; }
 .aq-row.aq-gone .aq-same, .aq-row.aq-gone .aq-choices { display: none; }
 .aq-card.aq-empty .aq-head, .aq-card.aq-empty .aq-filter { display: none; }
-.aq-card.aq-only-open .aq-row.aq-answered:not(.aq-dirty):not(.aq-gone) { display: none; }
+.aq-card.aq-only-open .aq-row.aq-hide { display: none; }
+.aq-rows { max-height: max(18rem, calc(100vh - 17rem)); overflow-y: auto; scrollbar-gutter: stable; }
+.aq-head { overflow: hidden; scrollbar-gutter: stable; }
+.aq-why-off { font-size: .78rem; color: #6c757d; text-align: right; margin-bottom: .25rem; }
 .aq-before { font-size: .8rem; margin-top: .5rem; }
 .aq-before table { font-size: .8rem; }
 "
@@ -57,20 +62,43 @@
 .ai_questions_js <- "
 (function() {
   function fire(el) { el.dispatchEvent(new Event('input', { bubbles: true })); }
-  function same(row) {
-    var f = row.querySelector('textarea'), c = row.querySelector('.aq-same input');
-    if (f && c) c.checked = f.value.trim() !== '' && f.value.trim() === (row.dataset.def || '').trim();
+  // a row brought to what its field holds: the field as high as its text
+  // (one line to eight, then it scrolls), the tick of 'the default as it
+  // is', the choice that is the field's text
+  function mark(row) {
+    var f = row.querySelector('.aq-ans textarea');
+    if (!f) return;
+    var v = f.value.trim(), c = row.querySelector('.aq-same input');
+    if (c) c.checked = v !== '' && v === (row.dataset.def || '').trim();
+    row.querySelectorAll('.aq-choice').forEach(function(b) {
+      b.classList.toggle('aq-chosen', v !== '' && v === (b.dataset.text || '').trim());
+    });
+    if (!f.offsetParent) return;
+    var cs = getComputedStyle(f), line = parseFloat(cs.lineHeight) || 19;
+    var extra = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    f.style.height = 'auto';
+    var want = f.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), max = 8 * line + extra;
+    f.style.height = Math.min(want, max) + 'px';
+    f.style.overflowY = want > max ? 'auto' : 'hidden';
   }
+  function all() { document.querySelectorAll('.aq-row').forEach(mark); }
   document.addEventListener('change', function(e) {
     var c = e.target;
     if (!c.matches) return;
     if (c.matches('.aq-filter input')) {
+      // (the rows answered now are hidden; a row answered later stays
+      // where it is until the filter is set again)
       var card = c.closest('.aq-card');
-      if (card) card.classList.toggle('aq-only-open', c.checked);
+      if (!card) return;
+      card.querySelectorAll('.aq-row').forEach(function(r) {
+        r.classList.toggle('aq-hide', c.checked && r.classList.contains('aq-answered') &&
+          !r.classList.contains('aq-dirty') && !r.classList.contains('aq-gone') && !r.contains(document.activeElement));
+      });
+      card.classList.toggle('aq-only-open', c.checked);
       return;
     }
     if (!c.matches('.aq-same input')) return;
-    var row = c.closest('.aq-row'), f = row.querySelector('textarea');
+    var row = c.closest('.aq-row'), f = row.querySelector('.aq-ans textarea');
     f.value = c.checked ? (row.dataset.def || '') : '';
     fire(f);
   });
@@ -82,16 +110,22 @@
       Shiny.setInputValue(b.dataset.input, row.dataset.n, { priority: 'event' });
       return;
     }
-    var f = row.querySelector('textarea');
+    var f = row.querySelector('.aq-ans textarea');
     f.value = b.dataset.text || '';
     fire(f);
-    same(row);
   });
   document.addEventListener('input', function(e) {
     var row = e.target.closest ? e.target.closest('.aq-row') : null;
-    if (row && e.target.tagName === 'TEXTAREA') same(row);
+    if (row && e.target.matches('.aq-ans textarea')) mark(row);
   });
   $(function() {
+    // (the server set a field; step 3 came into view; the window's width changed)
+    $(document).on('shiny:updateinput', function(e) {
+      var row = e.target.closest ? e.target.closest('.aq-row') : null;
+      if (row) setTimeout(function() { mark(row); }, 0);
+    });
+    $(document).on('shown.bs.tab', function() { setTimeout(all, 0); });
+    window.addEventListener('resize', all);
     Shiny.addCustomMessageHandler('ai-questions', function(x) {
       var card = document.getElementById(x.card);
       if (card) card.classList.toggle('aq-empty', !!x.empty);
@@ -101,7 +135,7 @@
         ['aq-answered', 'aq-dirty', 'aq-gone'].forEach(function(k) { row.classList.toggle(k, (r.cls || []).indexOf(k) >= 0); });
         var n = row.querySelector('.aq-note');
         if (n) n.textContent = r.note || '';
-        same(row);
+        mark(row);
       });
     });
   });
@@ -128,12 +162,16 @@ ai_questions_panel <- function(ns, t) {
       shiny::uiOutput(ns("q_buttons"), inline = TRUE)),
     bslib::card_body(
       class = "py-2",
+      shiny::div(
+      shiny::uiOutput(ns("q_why")),
       shiny::uiOutput(ns("q_note")),
       shiny::div(class = "aq-head",
                  shiny::div(t("Request")), shiny::div(t("No.")), shiny::div(t("Question")),
                  shiny::div(t("The default the AI took")), shiny::div(paste0(t("Answer"), " (answer)"))),
-      shiny::div(id = ns("q_rows")),
-      shiny::uiOutput(ns("q_before"))))
+      # (many questions: the rows scroll in their own place, so that the
+      # two buttons stay in view)
+      shiny::div(id = ns("q_rows"), class = "aq-rows"),
+      shiny::uiOutput(ns("q_before")))))
 }
 
 # A question's text for the row: its number, its request and the default it
@@ -164,7 +202,7 @@ ai_questions_panel <- function(ns, t) {
   text <- if (!is.null(q$question) && !is.na(q$question) && nzchar(q$question)) q$question else .ai_questions_label(q$text)
   ch <- if (is.null(q$choices)) NULL else q$choices[[1L]]
   field <- shiny::textAreaInput(ns(paste0("q_a_", n)), NULL, value = if (isTRUE(q$answered)) q$answer else "",
-                                rows = 1, width = "100%", placeholder = t("Type the answer"), resize = "vertical")
+                                rows = 1, width = "100%", placeholder = t("Type the answer"))
   shiny::div(
     id = ns(paste0("q_row_", n)), class = "aq-row", `data-n` = n, `data-def` = def,
     shiny::div(q$request),
@@ -178,15 +216,17 @@ ai_questions_panel <- function(ns, t) {
                      t("No default: the AI could not go on without an answer, so this request's draft is not written yet."))
       },
       if (!is.null(q$where) && !is.na(q$where) && nzchar(q$where)) shiny::div(class = "aq-why", q$where),
+      .ai_questions_ask(ns, q$request, q$id)),
+    shiny::div(if (nzchar(def)) def else "\u2014"),
+    shiny::div(
+      class = "aq-ans",
+      # (the choices the AI gave, the default first: a press fills the field)
       if (is.data.frame(ch) && nrow(ch)) {
         shiny::div(class = "aq-choices", lapply(seq_len(nrow(ch)), function(i) {
           shiny::tags$button(type = "button", class = "btn btn-outline-secondary aq-choice",
                              `data-text` = ch$text[i], title = ch$effect[i], ch$text[i])
         }))
       },
-      .ai_questions_ask(ns, q$request, q$id)),
-    shiny::div(if (nzchar(def)) def else "\u2014"),
-    shiny::div(
       field,
       if (nzchar(def)) {
         shiny::tags$label(class = "aq-same",
@@ -342,6 +382,9 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       }
       q <- x$q
       q <- if (is.null(q)) NULL else q[!is.na(q$id), , drop = FALSE]
+      # (those that need an answer first, then by request; a row there
+      # stays where it is)
+      if (!is.null(q)) q <- q[order(!(q$blocker & !q$answered), method = "radix"), , drop = FALSE]
       keys <- if (is.null(q)) character() else .ai_questions_key(q)
       for (k in setdiff(names(rows), keys)) {
         if (is_dirty(rows[[k]])) rows[[k]]$gone <<- TRUE else drop_row(k)
@@ -419,12 +462,15 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     p <- x$p
     c(.ai_jobs_can(p, jobs(), t), list(send = x$send %||% character()))
   }
+  # (why "send again" is off; when it is on, what goes: the requests by
+  # name up to three, their number beyond)
+  why_off <- function(c0, nd) if (!length(c0$send)) "" else if (nd) t("Save the answers first.") else c0$why
   output$q_buttons <- shiny::renderUI({
     x <- read()
     if (is.null(x) || is.null(x$q) || !nrow(x$q)) return(NULL)
     c0 <- can()
     nd <- n_dirty()
-    why <- if (!length(c0$send)) "" else if (nd) t("Save the answers first.") else c0$why
+    why <- why_off(c0, nd)
     off <- function(b, on) if (on) shiny::tagAppendAttributes(b, disabled = NA) else b
     shiny::tagList(
       off(shiny::actionButton(ns("q_save"), paste0(t("Save the answers"), " (tfl_ai_api_answer)"),
@@ -433,8 +479,18 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
                               paste0(sprintf(t("Send again the %d requests an answer changes"), length(c0$send)),
                                      " (answered = TRUE)"),
                               class = paste("btn-sm", if (length(c0$send) && !nzchar(why)) "btn-primary" else "btn-outline-primary")),
-          !length(c0$send) || nzchar(why)),
-      if (nzchar(why)) shiny::span(class = "small text-muted aq-why-off", why))
+          !length(c0$send) || nzchar(why)))
+  })
+  output$q_why <- shiny::renderUI({
+    x <- read()
+    if (is.null(x) || is.null(x$q) || !nrow(x$q)) return(NULL)
+    c0 <- can()
+    why <- why_off(c0, n_dirty())
+    if (!nzchar(why) && length(c0$send)) {
+      why <- if (length(c0$send) <= 3L) sprintf(t("Sent again: %s"), paste(c0$send, collapse = ", ")) else
+        sprintf(t("Sent again: %d requests"), length(c0$send))
+    }
+    if (nzchar(why)) shiny::div(class = "aq-why-off", why)
   })
 
   # Save: every changed row with one call; nothing is sent

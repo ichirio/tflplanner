@@ -1352,8 +1352,21 @@
     rv$studies_ver <- rv$studies_ver + 1L
     notify(sprintf(t("Unregistered %s"), id))
   })
-  open_row <- function(d) {
+  open_row <- function(d, answers = FALSE) {
     if (is.null(d)) return()
+    # (answers typed in the AI tab's questions and not saved: they would be
+    # gone with the study -- asked first, "Back" the button at hand)
+    nq <- tryCatch(session$userData$ai$api_questions$unsaved(), error = function(e) 0L)
+    if (!answers && length(nq) == 1L && nq > 0L) {
+      to_open(d)
+      return(shiny::showModal(shiny::modalDialog(
+        title = t("Answers to the AI's questions are not saved"),
+        sprintf(t("%d answers typed in the AI tab (step 3) are not saved. Opening %s throws them away."), nq, d$study_id),
+        footer = shiny::tagList(
+          .btn("open_answers_go", t("Open without saving the answers"), class = "btn-outline-secondary"),
+          shiny::tags$button(type = "button", class = "btn btn-primary", `data-bs-dismiss` = "modal",
+                             id = "open_answers_back", t("Back"))))))
+    }
     if (dirty()) {
       to_open(d)
       return(shiny::showModal(shiny::modalDialog(
@@ -1370,6 +1383,10 @@
     open_now(d)
   }
   to_open <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$open_answers_go, {
+    shiny::removeModal()
+    open_row(to_open(), answers = TRUE)
+  })
   shiny::observeEvent(input$open_save, {
     shiny::removeModal()
     if (isTRUE(do_save())) open_now(to_open())

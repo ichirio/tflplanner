@@ -248,3 +248,7 @@
 "A save of this study by %s on %s (started %s) has not finished. It can be opened from %s.","%s（%s）が始めたこの試験の保存（%s 開始）が終わっていません。%s 以降に開けます。"
 "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again.","ほかのセッションがこの試験のファイルを元に戻したため、保存を中止しました。変更はこの画面に残っています（未保存）。もう一度保存してください。"
 "The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s.","保存していない変更を読み戻せなかったため、何も戻していません: %s 変更は %s に残してあります。"
+"Answers to the AI's questions are not saved","AI の質問への答えが保存されていません"
+"%d answers typed in the AI tab (step 3) are not saved. Opening %s throws them away.","AI 連携タブ（手順 3）で入力した答え %d 件が保存されていません。%s を開くと、その入力は捨てられます。"
+"Open without saving the answers","答えを保存せずに開く"
+"Back","戻る"
