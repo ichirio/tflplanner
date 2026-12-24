@@ -23,9 +23,13 @@
 .ai_api_before_source <- function(id, request) sprintf("answered before, %s, %s", id, request)
 
 # A question's text for "is it the same question": its number, BLOCKER and
-# the default it took aside, blanks and case aside
+# the default it took aside, blanks and case aside.  Of a question in the
+# form of api-preamble.md the question alone, with its reports: the AI may
+# word the places and the choices otherwise when it is sent again
 .ai_api_question_key <- function(text) {
-  x <- sub("--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
+  x <- sub("(?is)\\n\\s*(?:--\\s*)?(?:where|choices?|default taken|no default)\\s*[:\uff1a].*$", "", as.character(text),
+           perl = TRUE)
+  x <- sub("--\\s*default taken:.*$", "", x, ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?", "", x)
   tolower(trimws(gsub("\\s+", " ", x)))
 }

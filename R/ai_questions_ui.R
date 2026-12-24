@@ -37,7 +37,7 @@
 .aq-row .aq-note { font-size: .78rem; color: #0d6efd; }
 .aq-row.aq-dirty .aq-note { color: #b45309; }
 .aq-row.aq-dirty .aq-ans textarea { border-color: #b45309; }
-.aq-row .aq-why { font-size: .78rem; color: #6c757d; }
+.aq-row .aq-why { font-size: .78rem; color: #6c757d; white-space: pre-line; }
 .aq-row .aq-choices { margin-bottom: .25rem; display: flex; flex-wrap: wrap; gap: .25rem; }
 .aq-row .aq-choice { font-size: .76rem; padding: .05rem .4rem; text-align: left; }
 .aq-row .aq-choice.aq-chosen { background: #0d6efd; border-color: #0d6efd; color: #fff; }
@@ -179,14 +179,17 @@ ai_questions_panel <- function(ns, t) {
 # A question's text for the row: its number, its request and the default it
 # took are in their own columns
 .ai_questions_label <- function(text) {
+  p <- .ai_api_question_parts(as.character(text)[1L])$question
+  if (!is.na(p)) return(p)
   x <- sub("\\s*--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?(\\[[^]]*\\]\\s*)?", "", x)
   trimws(x)
 }
 
-# A row's key: its request, its number and its text -- a request sent again
-# writes its questions anew, and the same number may then ask another thing
-.ai_questions_key <- function(q) paste(q$request, q$id, .ai_api_question_key(q$text), sep = "\r")
+# A row's key: its request, its number and its whole text -- a request sent
+# again writes its questions anew, and the same number may then ask another
+# thing, or the same with other choices: the row is then made anew
+.ai_questions_key <- function(q) paste(q$request, q$id, gsub("\\s+", " ", trimws(q$text)), sep = "\r")
 
 # An answer as it will be kept (tfl_ai_api_answer(): one line)
 .ai_questions_fold <- function(x) {
