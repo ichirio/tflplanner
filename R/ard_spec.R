@@ -714,6 +714,23 @@ study_ard_rows <- function(study, output_id) {
   file.rename(tmp, f)
 }
 
+# The analysis step's one mark of a report, from every ARD it can print
+# now: the working one (`working`: its ard_status() state), the preview's
+# (`preview`: ard_preview_state()) and the latest official run's (`run`:
+# its .ard_status() state).  "built" when any was made from the definition
+# as it is; else an error, else "outdated" when there is one at all.
+# `preview` and `run` are read only when the ones before do not say "built"
+.step_ard_state <- function(working, preview, run) {
+  if (identical(working, "built") || identical(preview, "current") ||
+      identical(run[1L], "built")) {
+    return("built")
+  }
+  has <- c(working, run)
+  if ("error" %in% has) return("error")
+  if ("outdated" %in% has || identical(preview, "outdated")) return("outdated")
+  working
+}
+
 #' Where each output's ARD stands
 #'
 #' For every output the ARD definition has analyses for: `built` (its rows

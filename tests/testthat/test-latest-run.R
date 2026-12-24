@@ -356,3 +356,25 @@ test_that("a failed ARD run of a definition changed since is outdated, as the re
   s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
   expect_identical(state(), "outdated")
 })
+
+test_that("the analysis step's mark: made when the working, the preview's or the run's ARD is current", {
+  expect_identical(.step_ard_state("outdated", "missing", "built"), "built")
+  expect_identical(.step_ard_state("not built", "current", "not built"), "built")
+  expect_identical(.step_ard_state("outdated", "missing", "not built"), "outdated")
+  expect_identical(.step_ard_state("not built", "outdated", character()), "outdated")
+  expect_identical(.step_ard_state("not built", "missing", "not built"), "not built")
+  local_home()
+  s <- lr_study("LR11")
+  s <- suppressMessages(save_study(s))
+  .write_ard_record(s, lr_ard_row(s, "DM", definition = "an earlier one"))
+  shiny::testServer(server_for("LR11"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "DM", nav = "make", step = "ard")
+    expect_match(output$step_mark_ard$html, "ARD: outdated", fixed = TRUE)
+    # an official run made it from the definition as it is
+    fake_run(s$path, "20260101_100000_all", "ard", "DM", ard_status = lr_ard_row(s, "DM"))
+    rv$status_ver <- rv$status_ver + 1L
+    session$flushReact()
+    expect_match(output$step_mark_ard$html, "ARD: made", fixed = TRUE)
+  })
+})
