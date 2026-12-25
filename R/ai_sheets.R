@@ -16,6 +16,19 @@
   "(?i)(^|[^a-z])(toc|contents?|index)([^a-z]|$)|table of contents|^lists?([^a-z]|$)|",
   "\u76ee\u6b21|\u4e00\u89a7\u8868|\u5e33\u7968\u4e00\u89a7|\u5e33\u7968\u30ea\u30b9\u30c8")
 
+# Does a report number name this sheet: in its name, or as the start of a
+# cell in its first rows with text?
+.ai_sheet_named <- function(sheet, cells, rows = 5L) {
+  if (nrow(.ai_ids_in(sheet)[[1L]])) return(TRUE)
+  d <- cells[cells$sheet == sheet & nzchar(trimws(cells$text)), , drop = FALSE]
+  top <- trimws(tflspec::.ai_half_width(d$text[d$row %in% utils::head(sort(unique(d$row)), rows)]))
+  any(vapply(top, function(x) {
+    z <- .ai_ids_in(x)[[1L]]
+    z <- z[!is.na(z$type), , drop = FALSE]
+    nrow(z) > 0L && any(startsWith(x, z$id))
+  }, NA))
+}
+
 # Each sheet's role: `toc`, `shell` or `other` -- a sheet named like a TOC
 # (none so named: the sheet listing the most report numbers, three at
 # least), a sheet of content (5 cells or more, not hidden) a shell, the
@@ -34,11 +47,13 @@
       any(vapply(h, function(z) nrow(z) > 0L && any(!is.na(z$type)), NA))
     }, NA)
   roles[(n_cells >= 5L | (numbered & n_cells > 0L)) & !hidden] <- "shell"
-  # a sheet of conventions, notes, a revision history, a legend: no shell,
-  # unless a report number names it
+  # 6-2-3-1-10: a sheet of conventions, notes, a revision history, a legend: no shell,
+  # unless a report number names it -- in its name, or at the head of the
+  # sheet ("Table 14.1.4" over "Medical history"); a number its text only
+  # mentions ("for example, Table 14.3.1.1") names nothing
   conv <- grepl("(?i)convention|instruction|notes?\\b|history|revision|readme|legend|abbreviation|glossary",
                 info$sheet, perl = TRUE)
-  roles[conv & !numbered] <- "other"
+  roles[conv & !vapply(info$sheet, .ai_sheet_named, NA, cells = cells)] <- "other"
   first <- info$book_path == info$book_path[1L]
   if (!is.null(toc_sheet)) {
     if (!(length(toc_sheet) == 1L && is.na(toc_sheet))) {
