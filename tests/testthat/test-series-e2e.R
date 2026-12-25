@@ -279,6 +279,7 @@ series_least <- list(
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(
   t_event = list(from = "ADAE", population = "SAF"),
+  f_rate_plot = list(from = "ADAE"),
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
   f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
