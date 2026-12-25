@@ -25,7 +25,8 @@
 # The card's place in step 2
 #' @noRd
 ai_api_jobs_panel <- function(ns) {
-  shiny::tagList(shiny::tags$style(shiny::HTML(.ai_jobs_css)), shiny::uiOutput(ns("api_jobs")))
+  shiny::tagList(shiny::tags$style(shiny::HTML(.ai_jobs_css)), shiny::tags$script(shiny::HTML(.ai_jobs_js)),
+                 shiny::uiOutput(ns("api_jobs")))
 }
 
 # What the poll looks at: the logs folder's time and its newest folder, and
@@ -98,10 +99,7 @@ ai_api_jobs_panel <- function(ns) {
   link <- function(id, label) shiny::actionLink(ns(id), label, class = "small")
   shiny::div(
     class = "ai-jobs-pick small my-2",
-    onchange = sprintf(paste0(
-      "var n = this.querySelectorAll('input:checked').length, b = document.getElementById('%s'),",
-      " w = document.getElementById('%s'); if (b && b.dataset.can === '1') b.disabled = n === 0;",
-      " if (w) w.hidden = n > 0;"), ns("api_send"), ns("api_none")),
+    onchange = sprintf("aiJobsPick(this, '%s', '%s')", ns("api_send"), ns("api_none")),
     shiny::div(class = "d-flex gap-3 align-items-baseline",
                shiny::strong(t("Requests to send"), " (requests)"),
                link("api_all_on", t("Tick all")), link("api_all_off", t("Untick all")),
@@ -295,6 +293,17 @@ ai_api_jobs_panel <- function(ns) {
     shiny::tags$thead(shiny::tags$tr(lapply(head, shiny::tags$th))),
     shiny::tags$tbody(rows))
 }
+
+# With no request ticked "Send to the AI" is off and the line says so (the
+# button's `data-can`: nothing else holds it off)
+.ai_jobs_js <- "
+function aiJobsPick(el, send, none) {
+  var n = el.querySelectorAll('input:checked').length;
+  var b = document.getElementById(send), w = document.getElementById(none);
+  if (b && b.dataset.can === '1') b.disabled = n === 0;
+  if (w) w.hidden = n > 0;
+}
+"
 
 .ai_jobs_css <- "
 .ai-jobs-tbl { font-size: .76rem; }
