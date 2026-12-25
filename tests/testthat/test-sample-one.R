@@ -62,6 +62,13 @@ test_that("with its results the reports are made and current, and the study open
   expect_identical(nrow(list_batches(s)), 1L)
   # every report has its RTF in the run, a table its ARD
   expect_true(all(file.exists(st$rtf_path)))
+  # a figure's record names the ARD it was made from, as this study defines it (a run writes the same)
+  run <- list.files(file.path(s$path, "runs"), full.names = TRUE)
+  rec <- utils::read.csv(file.path(run, "output", "tfl", "report_status.csv"), colClasses = "character")
+  figs <- st$output_id[st$type == "figure"]
+  expect_gt(length(figs), 0L)
+  for (id in figs) expect_identical(rec$ard[rec$output_id == id], .ard_hash_now(s, id), info = id)
+  expect_setequal(rec$ard[!rec$output_id %in% figs], "")
   # opened again, in another session's way, nothing is to be made again
   s2 <- open_study(s$path)
   expect_setequal(study_status(s2)$status, "ok")
