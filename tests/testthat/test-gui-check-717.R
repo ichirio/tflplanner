@@ -24,7 +24,9 @@ gc717_study <- function(home, id, args) {
   s$planner <- suppressWarnings(.spec_add_output(s$planner, o))
   # (a report missing its required arguments: the save writes the spec and
   # stops at its program, as the screen's save does -- the note there)
-  tryCatch(suppressMessages(save_study(s)), tflspec_template_args_missing = function(e) NULL)
+  tryCatch(suppressMessages(save_study(s)), error = function(e) {
+    if (!grepl("tflspec_v1/t_summary needs ", conditionMessage(e), fixed = TRUE)) stop(e)
+  })
   id
 }
 
