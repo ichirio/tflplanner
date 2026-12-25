@@ -44,21 +44,26 @@
 # NA for none: no label is made up.
 .toc_first_title <- function(spec, id) {
   d <- spec$titles
+  in_header <- isTRUE(attr(spec, "titles_in_header"))
   txt <- character()
-  if (isTRUE(attr(spec, "titles_in_header"))) {
-    # (the first title line already left the lines: it is the token's)
+  if (in_header) {
+    # (the first title line already left the lines: it is the token's; the
+    # title lines left follow it)
     f <- attr(spec, "first_titles")
     if (!is.null(f) && id %in% names(f)) txt <- unname(f[[id]])
-  } else if (!is.null(d) && nrow(d)) {
+  }
+  if (!is.null(d) && nrow(d)) {
     i <- which(!is.na(d$output_id) & d$output_id == id)
     i <- i[order(suppressWarnings(as.integer(d$line[i])))]
-    txt <- vapply(i, function(k) {
+    lines <- vapply(i, function(k) {
       v <- unlist(d[k, intersect(c("center", "left", "right"), names(d))])
       v <- v[!is.na(v) & nzchar(trimws(v))]
       if (length(v)) trimws(v[[1L]]) else NA_character_
     }, "")
+    txt <- c(txt, lines)
     pop <- attr(spec, "populations")
-    if (length(txt) && !is.null(pop) && id %in% names(pop) && !is.na(pop[[id]]) &&
+    # (the analysis set line a TOC adds last: in a header it left the lines too)
+    if (!in_header && length(txt) && !is.null(pop) && id %in% names(pop) && !is.na(pop[[id]]) &&
         identical(txt[[length(txt)]], pop[[id]])) txt <- txt[-length(txt)]
   }
   for (x in txt[!is.na(txt)]) {
