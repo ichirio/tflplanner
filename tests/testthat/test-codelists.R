@@ -78,11 +78,11 @@ test_that("1-1: the report's code lists, edited, a file read", {
     session$setInputs(adata_id = "adsl_saf", adata_add = "TRT01A", adata_keep = NULL)
     # no copy from the company standards or another report (canon 11-29:
     # company -> study -> report only)
-    expect_false(grepl("_copy", output$adata_cl$html, fixed = TRUE))
+    expect_false(grepl("_copy", output$rep_cl$html, fixed = TRUE))
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "TRT01A"], c("Placebo", "Drug"))
     # part 4 shows what the program makes of TRT01A's values
-    expect_match(output$adata_cl$html, "Drug \u2192 Drug X", fixed = TRUE)
+    expect_match(output$rep_cl$html, "Drug \u2192 Drug X", fixed = TRUE)
     # the editor: this data's columns (TRT01A), COUNTRY hidden and said so
     session$setInputs(cl21_open = 1)
     expect_false(grepl("COUNTRY", paste(output$cl21_hot, collapse = ""), fixed = TRUE))
@@ -171,21 +171,21 @@ test_that("1-1 part 4: the values a list does not have, added from there", {
     session$setInputs(ard_adata_pick = "adsl_saf")
     expect_match(output$adata_detail$html, "Column definitions", fixed = TRUE)
     # 1-1's list says which of its columns have one, and where
-    expect_match(output$ard_adata$html, "Code lists: SEX, OLD (Column definitions", fixed = TRUE)
+    expect_match(output$ard_adata$html, "Code lists: SEX, OLD", fixed = TRUE)
     session$setInputs(adata_id = "adsl_saf", adata_from = "ADSL", adata_add = NULL, adata_keep = NULL)
-    h <- output$adata_cl$html
-    # the columns of this data: SEX (ADSL's) and OLD (made), not COUNTRY
+    h <- output$rep_cl$html
+    # every list of the report, also COUNTRY, a column its data has not
     expect_match(h, "F \u2192 Female", fixed = TRUE)
     expect_match(h, "Y \u2192 75 or older, N \u2192 Under 75", fixed = TRUE)
-    expect_false(grepl("COUNTRY", h, fixed = TRUE))
+    expect_match(h, "COUNTRY", fixed = TRUE)
     # M: ADSL has it, the list not (a blank is no value)
     expect_match(h, "SEX: the data has values its code list does not", fixed = TRUE)
     expect_match(h, "would stop): M<", fixed = TRUE)
-    session$setInputs(adata_cl_add = "SEX")
+    session$setInputs(rep_cl_add = "SEX")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "SEX"], c("F", "M"))
     expect_identical(d$label[d$variable == "SEX"], c("Female", "M"))
-    expect_false(grepl("would stop", output$adata_cl$html, fixed = TRUE))
+    expect_false(grepl("would stop", output$rep_cl$html, fixed = TRUE))
     # nothing added to another report
     expect_identical(nrow(sheet_rows(rv$p, "codelists", "T2")), 0L)
     # step 2's table points to 1-1
@@ -270,12 +270,13 @@ test_that("a listing's data: its code lists, where the data is made", {
     rv <- session$userData$rv
     # the listing: after the condition, before the order
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
-    expect_match(output$lf_form$html, "lf_cl", fixed = TRUE)
-    h <- output$lf_cl$html
+    # (the card at the top of the data step, no box in the form)
+    expect_false(grepl("lf_cl", paste(output$lf_form$html, output$lf_data_form$html), fixed = TRUE))
+    h <- output$rep_cl$html
     expect_match(h, "MILD \u2192 Mild, MODERATE \u2192 Moderate", fixed = TRUE)
     expect_match(h, "AESEV: the data has values its code list does not", fixed = TRUE)
     expect_match(h, "SEVERE", fixed = TRUE)
-    session$setInputs(lf_cl_add = "AESEV")
+    session$setInputs(rep_cl_add = "AESEV")
     expect_identical(sheet_rows(rv$p, "codelists", "L-AE")$value,
                      c("MILD", "MODERATE", "SEVERE"))
   })
@@ -391,23 +392,23 @@ test_that("under in the app: the grids show it, edits and copies keep it", {
     session$setInputs(adata_id = "adsl_saf", adata_add = c("SEX", "AEDECOD"), adata_keep = NULL)
     hdr <- function(id) unlist(jsonlite::fromJSON(output[[id]], simplifyVector = FALSE)$x$colHeaders)
     # SEX: no under, none shown; AEDECOD: shown
-    session$setInputs(adata_cl_pick = "SEX")
-    expect_identical(hdr("adata_cl_hot"), c("value", "label", "order"))
-    session$setInputs(adata_cl_pick = "AEDECOD")
-    expect_identical(hdr("adata_cl_hot"), c("value", "label", "order", "under"))
-    expect_match(output$adata_cl_detail$html, "under: the value one level out", fixed = TRUE)
+    session$setInputs(rep_cl_pick = "SEX")
+    expect_identical(hdr("rep_cl_hot"), c("value", "label", "order"))
+    session$setInputs(rep_cl_pick = "AEDECOD")
+    expect_identical(hdr("rep_cl_hot"), c("value", "label", "order", "under"))
+    expect_match(output$rep_cl_detail$html, "under: the value one level out", fixed = TRUE)
     # another column edited: under as it was; under itself edited
-    grid_edit(session, output, "adata_cl_hot", 1L, "label", "Blurred vision")
+    grid_edit(session, output, "rep_cl_hot", 1L, "label", "Blurred vision")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$label[d$value == "VISION BLURRED"], "Blurred vision")
     expect_identical(d$under[d$variable == "AEDECOD"], c("EYE DISORDERS", "EYE DISORDERS"))
-    grid_edit(session, output, "adata_cl_hot", 2L, "under", "EYE DISORDER")
+    grid_edit(session, output, "rep_cl_hot", 2L, "under", "EYE DISORDER")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$under[d$variable == "AEDECOD"], c("EYE DISORDERS", "EYE DISORDER"))
     # SEX edited (its grid without under): the AE rows as they were
     before <- d[d$variable != "SEX", ]
-    session$setInputs(adata_cl_pick = "SEX")
-    grid_edit(session, output, "adata_cl_hot", 2L, "label", "Men")
+    session$setInputs(rep_cl_pick = "SEX")
+    grid_edit(session, output, "rep_cl_hot", 2L, "label", "Men")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d[d$variable != "SEX", ], before)
     expect_identical(d$label[d$variable == "SEX"], c("Female", "Men"))
@@ -478,11 +479,10 @@ test_that("an old spec/codelists.yml in a study is noted, once opened", {
   expect_match(tr(msg, "ja"), "^spec/codelists.yml \u306f\u8aad\u307e\u308c\u307e\u305b\u3093")
 })
 
-test_that("a place's code lists part has no copy button (company -> study -> report)", {
-  expect_false("copy" %in% names(.codelist_part_ids("lf_cl", "cllf")))
-  expect_false("copy" %in% names(.codelist_part_ids("adata_cl", "cl21")))
+test_that("the card has no copy button (company -> study -> report)", {
+  expect_false("copy" %in% names(.codelist_part_ids("rep_cl", "cl21")))
   html <- as.character(.codelist_part_ui(list(), list(), function(x) x,
-                                         .codelist_part_ids("adata_cl", "cl21"), "tip"))
+                                         .codelist_part_ids("rep_cl", "cl21"), "tip"))
   expect_false(grepl("Copy", html, fixed = TRUE))
   ui <- as.character(.codelist_editor_ui("cl21", function(x) x))
   expect_false(grepl("Copy code lists", ui, fixed = TRUE))

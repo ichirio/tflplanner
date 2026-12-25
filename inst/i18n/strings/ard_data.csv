@@ -122,7 +122,7 @@
 "The checks' messages","チェックのメッセージ（詳細）"
 "Columns of the subjects' data (the population's, or the analysis data its subjects are kept to) joined by the subject key. Nothing chosen: nothing added. A column of the same name takes the subjects' values.","被験者側のデータ（解析対象集団のデータ、または被験者を絞った解析データ）の列を被験者 ID で結合して足します。選ばなければ何も足しません。同じ名前の列は被験者側の値に置き換わります。"
 "Column definitions","列定義"
-"The columns of this analysis data, in the order its program makes them: ① added from the subjects' data, ② made or changed, ③ kept, ④ the code lists put on them.","この解析データの列を、プログラムが作る順に定義します：① 被験者のデータから加える列、② 作る・変える列、③ 残す列、④ 列に当てるコードリスト。"
+"The columns of this analysis data, in the order its program makes them: ① added from the subjects' data, ② made or changed, ③ kept.","この解析データの列を、プログラムが作る順に定義します：① 被験者のデータから加える列、② 作る・変える列、③ 残す列。"
 "The columns this data makes, or changes when the name is a column it has: split by conditions, cut a number into groups, days between two dates, or any R (mutate()). The sheet keeps each as NAME = R (derive, | between them); one the form cannot draw is kept as written.","このデータで作る列です。名前がすでにある列なら、その列を変えます。条件で分ける、数値を区切る、2 つの日付の間の日数、または任意の R（mutate()）。シートには 名前 = R の形で残ります（derive。| で区切る）。フォームで描けないものは書いたまま残ります。"
 "The columns kept (select()). Given, the subject key and the columns this report's analyses read are kept too, without naming them.","残す列です（select()）。指定したときも、被験者のキーと、この帳票の解析が読む列は書かなくても残ります。"
 "Columns made or changed","作る・変える列"

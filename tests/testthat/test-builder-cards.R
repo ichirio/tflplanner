@@ -262,6 +262,8 @@ test_that("the Code lines' map is on the page for the code view; a hint has the 
   expect_match(.builder_cards_css, "html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-card-selected", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-ln-hl", fixed = TRUE)
+  # (a press on the heading does both)
+  expect_match(.builder_cards_js, "$(document).on('click', '.rp-card-head'", fixed = TRUE)
   # the page carries the style and the script
   ui <- as.character(app_ui())
   expect_match(ui, ".rp-card-head {", fixed = TRUE)

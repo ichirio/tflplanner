@@ -183,7 +183,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written - with two groups, the other one; with three or more groups the report stops and names them. Needs ref_group."
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: with two groups, the other one; with more, the groups of the report's own code list of the by variable, in its order; with no such list the program stops and names the groups to write here. Five or more groups do not fit one line each: compare fewer, or give your own widths in a `plan_columns:` line under `content:` (every difference column named). Needs ref_group."
   risk_diff_method:
     type: enum[newcombe]
     input: pick
@@ -377,8 +377,14 @@ derive:
   event_rd_head_one: {if: "{event_rd_groups}", then: "{event_rd_head_one_pair}", else: "{event_rd_head_one_plain}"}
   event_rd_head_pairs: {if: "{event_rd_multi}", then: "{event_rd_pair_head}"}
   event_rd_head: {if: "{event_rd_single}", then: "{event_rd_head_one}"}
-  event_rd_pair_rows: {each: "{event_rd_groups}", to: {name: "{item} vs {ref_group}", width: 24}}
-  event_rd_rows: {value: [{name: row_label, width: 40}, {name: .values, width: 18}, "{event_rd_pair_rows}"]}
+  # (three differences or more: narrower row-title and group columns, so that "17.4 (-10.8, 21.1)" stays on one line)
+  event_rd_g2: {rest: "{event_rd_groups}"}
+  event_rd_g3: {rest: "{event_rd_g2}"}
+  event_rd_w_label: {if: "{event_rd_g3}", then: 26, else: 40}
+  event_rd_w_values: {if: "{event_rd_g3}", then: 16, else: 18}
+  event_rd_w_pair: {if: "{event_rd_g3}", then: 28, else: 24}
+  event_rd_pair_rows: {each: "{event_rd_groups}", to: {name: "{item} vs {ref_group}", width: "{event_rd_w_pair}"}}
+  event_rd_rows: {value: [{name: row_label, width: "{event_rd_w_label}"}, {name: .values, width: "{event_rd_w_values}"}, "{event_rd_pair_rows}"]}
   event_rd_widths_many: {pairs: "{event_rd_rows}", key: name, value: width}
   event_header_one:
     value:
