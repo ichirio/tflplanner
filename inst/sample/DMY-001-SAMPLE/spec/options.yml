@@ -1,0 +1,5 @@
+rounding: r
+tokens:
+  COMPANY: Example Pharma Co., Ltd.
+  ANALYSIS_TYPE: Final Analysis
+  STATUS: DRAFT

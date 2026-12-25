@@ -52,7 +52,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (about 15 seconds: it runs the report's ARD code in another R process)
 s <- create_sample_study(run = FALSE)
-m <- fetch_ard(s, "T-14-1-1")
+m <- fetch_ard(s, "14.1.1")
 m$by          # the column variables of its ARD
 m$variables[c("variable", "kind", "n_levels")]
 }

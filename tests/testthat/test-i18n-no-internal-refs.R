@@ -26,6 +26,8 @@ test_that("no screen text (en or ja) nor other user text in inst/ carries an int
   # (every CSV of inst/ is read or listed here: a new one is not missed)
   all_csv <- list.files(root, "[.]csv$", recursive = TRUE)
   all_csv <- all_csv[!grepl("^(tests|testthat)/", all_csv)]
+  # (the finished sample study's ARD files are its results, not text of the app)
+  all_csv <- all_csv[!grepl("^sample/[^/]+/results/", all_csv)]
   expect_identical(setdiff(all_csv, names(files)), character())
   bad <- character()
   for (f in names(files)) {
