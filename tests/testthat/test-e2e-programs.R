@@ -303,7 +303,7 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   p <- mk(p, "D-EV", "tflspec_v1/t_event", list(population = "SAF", by = "TRT01A", from = "ADAE", ref_group = "Control", compare = three,
             events = ev))
   p <- mk(p, "D-RP", "tflspec_v1/f_rate_plot", list(population = "SAF", by = "TRT01A", ref_group = "Control", compare = "Drug X",
-            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X"), kind = "figure")
+            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X", sort_by = "none"), kind = "figure")
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
   e2e_run(s)
@@ -324,6 +324,8 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   rtf <- function(id) list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
   official <- lapply(c("D-HD", "D-HP", "D-EV"), function(id) { f <- rtf(id); expect_true(file.exists(f), info = id); e2e_number_cells(f) })
   for (id in c("D-HD", "D-HP", "D-EV", "D-RP")) expect_true(file.exists(rtf(id)), info = id)
+  # (the rate plot's order, sort_by: written into its program)
+  expect_true(any(grepl("sort_by", readLines(file.path(s$path, "programs", "tfl", "D-RP.R"), warn = FALSE))))
   for (i in seq_along(official)) expect_true(length(official[[i]]) > 3L, info = as.character(i))
   for (i in seq_along(official)) {
     id <- c("D-HD", "D-HP", "D-EV")[i]
