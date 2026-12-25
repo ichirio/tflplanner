@@ -89,9 +89,6 @@
     if (link) shiny::tags$a(href = "#", class = "ai-job-see", `data-study` = study_id, t("See the result")))
 }
 
-# The message is read over the tables: nothing shines through it
-.ai_job_notice_css <- ".shiny-notification:has(.ai-job-ended) { opacity: 1; }"
-
 # The marks are put on by the page: no list is drawn again for a number.  In
 # the list of studies a row is found by its cell's first word, the study ID
 # (.study_list_ids(); an ID has no space)
