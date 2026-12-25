@@ -408,7 +408,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     todo <- intersect(todo, which(r$request %in% requests))
   }
   # (6-6-1-2-3: the check of one draft being mended, .ai_api_check(only = ):
-  # the request's others are not built, which would write their widths)
+  # the request's others are not built -- no time lost on them, and none of
+  # their problems in the mending)
   only <- getOption("tflplanner.ai_only")
   if (!is.null(only)) {
     for (i in todo[!r$output_id[todo] %in% only]) keep_as(i)
@@ -424,6 +425,23 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     st <- tryCatch(tflspec::tfl_read_study_spec("."), error = function(e) e)
     outs <- if (!inherits(st, "error")) {
       tryCatch(suppressWarnings(tflspec::tfl_read_outputs(".", skip_bad = TRUE)), error = function(e) e)
+    }
+    # (what the check adds to a draft, .ai_answer_overall(): for the build too)
+    # (the ARD is built from the report files: from a copy that has them)
+    from <- NULL
+    if (is.list(outs) && !inherits(outs, "error")) {
+      a <- .ai_answer_overall(list(outputs = outs))
+      if (!is.null(a$assumption_rows)) {
+        from <- tempfile("ai-run-outputs-")
+        dir.create(from)
+        on.exit(unlink(from, recursive = TRUE), add = TRUE)
+        file.copy(list.files(tflspec::.outputs_dir("."), full.names = TRUE), from)
+        for (id in unique(a$assumption_rows$output_id)) {
+          tflspec::tfl_write_output(a$outputs[[id]], file.path(from, paste0(id, ".yml")))
+        }
+        from <- normalizePath(from, winslash = "/")
+        outs <- a$outputs
+      }
     }
     if (inherits(st, "error") || inherits(outs, "error")) {
       e <- if (inherits(st, "error")) st else outs
@@ -450,6 +468,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
           next
         }
         made <- tryCatch({
+          # (a listing whose columns have no widths: fitted to its data, for
+          # this build alone, as a table's below)
+          outs[[id]] <- tflspec::.ai_listing_widths_set(outs[id], ".")$outs[[id]]
           o <- tflspec::tfl_resolve_output(outs[[id]], st)
           dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
           f <- file.path(out_dir, paste0(id, ".rtf"))
@@ -483,26 +504,22 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # reads each object by name: the ARD, the records)
             # (a table of its own content code: what it reads, as its program
             # reads it, .own_content_data())
-            ard <- if (inherits(o$content, "tfl_r")) tflspec::.own_content_data(o, st, ".") else
-              if (any(vapply(o$content, tflspec::.is_part, NA))) tflspec::.parts_objects(o, st, ".") else {
-              a <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
-              if (!is.null(a$output_id)) a[a$output_id %in% id, , drop = FALSE] else a
-            }
+            files <- options(tflspec.outputs_dir = from %||% getOption("tflspec.outputs_dir"))
+            ard <- tryCatch(
+              if (inherits(o$content, "tfl_r")) tflspec::.own_content_data(o, st, ".") else
+                if (any(vapply(o$content, tflspec::.is_part, NA))) tflspec::.parts_objects(o, st, ".") else {
+                  a <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
+                  if (!is.null(a$output_id)) a[a$output_id %in% id, , drop = FALSE] else a
+                }, finally = options(files))
             # a table whose columns have no widths: the usual layout's
-            # (the stub wider), written into its report file -- what a
-            # person then changes is a value, not an argument to add
-            widened <- FALSE
-            if (isTRUE(rtf) || !tflspec::.ai_has_widths(o)) {
+            # (the stub wider), for this build alone -- the draft is read, not
+            # written; step 4 writes them when it copies it (.ai_adopt_widths())
+            if (isTRUE(rtf)) {
               plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
               w <- tflspec::.ai_table_widths(outs[[id]], o, plan)
               if (!is.null(w)) {
-                outs[[id]] <- w
-                tflspec::tfl_write_output(w, file.path(tflspec::.outputs_dir("."), paste0(id, ".yml")))
-                pc <- Filter(function(it) identical(it$fn, "plan_columns"), w$content)
-                tflspec::.ai_widths_remember(".", id, pc[[1L]]$args$widths, tflspec::.ai_widths_print(outs[[id]], st))
                 o <- tflspec::tfl_resolve_output(w, st)
-                if (isTRUE(rtf)) plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
-                widened <- TRUE
+                plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
               }
             }
             doc <- if (isTRUE(rtf)) {
@@ -514,7 +531,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # code, its parts)
             .ai_review_write(o, st, id, f, doc, subject_ids(),
                              records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L)
-            list(rtf = if (isTRUE(rtf)) f, widened = widened)
+            list(rtf = if (isTRUE(rtf)) f)
           }
         }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
         if (inherits(made, "failed")) {
@@ -529,8 +546,6 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                                    png = NA_character_, problem = r$rtf_problem[i],
                                    stringsAsFactors = FALSE))
         } else {
-          # (its report file given widths: the key of the file as it is now)
-          if (isTRUE(made$widened)) key <- .ai_built_key(id, common)
           if (!is.null(made$rtf)) r$rtf[i] <- gsub("\\\\", "/", made$rtf)
           if (!is.null(made$png)) r$png[i] <- gsub("\\\\", "/", made$png)
           r$built[i] <- "built"
