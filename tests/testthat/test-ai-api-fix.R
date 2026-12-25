@@ -186,3 +186,52 @@ test_that("6-6-1-2-2: step 3's row has the button beside the copy button, off wi
     expect_identical(asked, list(list(fix = "T-14-3-1", dry_run = TRUE)))
   })
 })
+
+test_that("the amounts have one form; the reason beside another card names the stop button's step", {
+  expect_identical(vapply(c(0.2, 0, 0.0042, 12.345), .ai_cost_text, ""), c("USD 0.20", "USD 0.00", "USD 0.0042", "USD 12.35"))
+  j <- data.frame(state = "running", waiting = "network", log_dir = "x")
+  why <- function(step2) tr(.ai_jobs_can(tempdir(), j, identity, step2 = step2)$why, "ja")
+  expect_match(why(TRUE), "止めるには「中止」を", fixed = TRUE)
+  expect_match(why(FALSE), "止めるには、手順 2 の「中止」を", fixed = TRUE)
+})
+
+test_that("step 3's banner: what is left first (questions, ERROR, WARNING), no number of an old check, nothing when nothing is left", {
+  ja <- function(x) tr(x, "ja")
+  st <- function(e = 0L, w = 0L) c(ok = 6L, warning = w, error = e, `no answer` = 0L)
+  expect_identical(.ai_left_words(1L, st(w = 2L), FALSE, ja, "、"), "答えが要る質問が 1 件、WARNING が 2 件あります。")
+  expect_identical(.ai_left_words(0L, st(e = 1L), FALSE, ja, "、"), "ERROR が 1 件あります。")
+  expect_identical(.ai_left_words(0L, st(e = 1L, w = 2L), TRUE, ja, "、"),
+                   "このチェックの後に下書きが変わりました。もう一度チェックしてください。")
+  expect_identical(.ai_left_words(0L, st(), FALSE, ja), "")
+})
+
+test_that("step 3's banner in the app: step 4 is the main button only when nothing is left", {
+  local_home()
+  path <- ai_study()
+  ai_drafts_of(path, "demographics-1")
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  left <- 0L
+  local_mocked_bindings(.ai_left_words = function(...) if (left) "Left to do first: x." else "")
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-status_reread` = 1)
+    h <- output$`ai-taken_note`$html
+    expect_match(h, "btn-sm btn-primary", fixed = TRUE)
+    expect_match(h, "alert-info", fixed = TRUE)
+    left <<- 1L
+    session$setInputs(`ai-status_reread` = 2)
+    h <- output$`ai-taken_note`$html
+    expect_match(h, "Left to do first: x.", fixed = TRUE)
+    expect_match(h, "btn-outline-primary", fixed = TRUE)
+    expect_match(h, "To step 4", fixed = TRUE)
+  })
+})
+
+test_that("6-6-1-2-2: the findings may be given: any screen can send one", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- fix_study()
+  writeLines(api_study_cache$good[["T-14-1-1"]], fix_draft(d, "T-14-1-1"))
+  local_api_mock(list())
+  x <- suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", findings = "The footnote is missing.", dry_run = TRUE))
+  expect_identical(x$text, "The footnote is missing.")
+})

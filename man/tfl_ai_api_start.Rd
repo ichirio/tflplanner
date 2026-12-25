@@ -16,6 +16,7 @@ tfl_ai_api_start(
   max_tokens = 16000L,
   fix = NULL,
   instruction = NULL,
+  findings = NULL,
   dry_run = FALSE
 )
 
@@ -52,6 +53,9 @@ and the request's questions and answers stay.}
 
 \item{instruction}{With \code{fix}: your own words to the AI.  When the first
 reply has come they are written into \code{ai/decisions.md} for this report.}
+
+\item{findings}{With \code{fix}: what is wrong, one text; \code{NULL}: what the check
+of the draft says.}
 
 \item{dry_run}{With \code{fix}: \code{TRUE} sends and writes nothing and gives a list:
 \code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated),

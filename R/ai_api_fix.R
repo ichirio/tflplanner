@@ -13,17 +13,25 @@
 
 # What is to be mended: `fix` a report's id.  list(id, request, text -- what
 # the copy button gives --, instruction)
-.ai_api_fix <- function(study_dir, fix, instruction = NULL) {
+.ai_api_fix <- function(study_dir, fix, instruction = NULL, findings = NULL) {
   if (!is.character(fix) || length(fix) != 1L || is.na(fix) || !nzchar(fix)) {
     .ai_api_stop("`fix` is one report's id (\"14.3.4.2\").")
   }
-  if (!is.null(instruction) && (!is.character(instruction) || length(instruction) != 1L || is.na(instruction))) {
-    .ai_api_stop("`instruction` is one text, or NULL.")
-  }
+  one <- function(x) is.null(x) || (is.character(x) && length(x) == 1L && !is.na(x))
+  if (!one(instruction) || !one(findings)) .ai_api_stop("`instruction` and `findings` are one text each, or NULL.")
   ids <- .ai_api_request_ids(study_dir)
   req <- names(ids)[vapply(ids, function(x) fix %in% x, NA)]
   if (!length(req)) .ai_api_stop("No AI request has the report ", fix, ".")
   if (!file.exists(.ai_api_fix_draft(study_dir, fix))) .ai_api_stop("The report ", fix, " has no draft to mend.")
+  if (is.null(findings)) findings <- .ai_api_fix_findings(study_dir, fix, req[1L])
+  say <- trimws(instruction %||% "")
+  gate <- .ai_gate(study_dir)
+  list(id = fix, request = req[1L], text = gate(findings, quoted = FALSE),
+       instruction = if (nzchar(say)) gate(gsub("\\s*[\r\n]+\\s*", " / ", say), quoted = FALSE))
+}
+
+# What the check says of the report, as the copy button gives it
+.ai_api_fix_findings <- function(study_dir, fix, request) {
   # (the last check, while the drafts are the same; else this one checked now)
   chk <- .ai_check_kept(study_dir)$checks %||% .ai_check_drafts(study_dir, build = TRUE, output_id = fix)
   # (without its last paragraph: "say so here when it is saved" is for an
@@ -32,15 +40,13 @@
   # (a draft that does not read as one: the request's repair, as the last
   # check wrote it and the copy button gives it)
   if (!length(text) || is.na(text)) {
-    f <- file.path(study_dir, .ai_repairs_dir, paste0(req[1L], ".md"))
+    f <- file.path(study_dir, .ai_repairs_dir, paste0(request, ".md"))
     text <- if (file.exists(f)) .aitab_read_text(f) else ""
   }
   if (!nzchar(text)) {
     .ai_api_stop("The check finds nothing in the draft of ", fix, " that the AI could mend.")
   }
-  say <- trimws(instruction %||% "")
-  list(id = fix, request = req[1L], text = unname(text),
-       instruction = if (nzchar(say)) .ai_gate(study_dir)(gsub("\\s*[\r\n]+\\s*", " / ", say), quoted = FALSE))
+  unname(text)
 }
 
 .ai_api_fix_draft <- function(study_dir, id) file.path(study_dir, "ai", "spec", "outputs", paste0(id, ".yml"))

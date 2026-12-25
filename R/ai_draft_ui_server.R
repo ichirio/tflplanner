@@ -126,6 +126,15 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
              paste0(id, ".md"))
     }
 
+    # (a draft written since the check, by a send or by hand: the table is of
+    # before; looked at when a send's row changes, and when the check is read)
+    check_old <- shiny::reactiveVal(FALSE)
+    shiny::observe({
+      api_jobs$jobs()
+      p <- path()
+      check_old(!is.null(collected()) && !is.null(p) && file.exists(.ai_check_keep_file(p)) && is.null(.ai_check_kept(p)))
+    })
+
     # -- the status line ----------------------------------------------------
     output$status_line <- shiny::renderUI({
       if (!has_study()) {
@@ -139,7 +148,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
-        paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", ")
+        paste0(paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", "),
+               if (check_old()) paste0(" ", t("(the check before the drafts changed)")))
       # (6-1-5-1: the questions waiting, when the AI asked any)
       nq <- api_questions$counts()
       shiny::tagList(
@@ -339,15 +349,20 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         return(shiny::div(class = "alert alert-secondary py-2 small",
                           t("No report could be taken in: see each request's next step.")))
       }
+      # (what is left comes first; step 4 is then not the main thing to press)
+      left <- if (k$drafts) {
+        .ai_left_words(api_questions$need(), .ai_counts(requests(), collected())$status, check_old(), t,
+                       if (identical(lang, "ja")) "\u3001" else ", ")
+      } else ""
       shiny::div(
         class = paste("alert py-2 d-flex flex-wrap gap-2 align-items-center",
-                      if (k$drafts) "alert-info" else "alert-success"),
-        shiny::span(class = "me-auto", if (k$drafts) {
+                      if (nzchar(left)) "alert-warning" else if (k$drafts) "alert-info" else "alert-success"),
+        shiny::span(class = "me-auto", if (nzchar(left)) shiny::tagList(shiny::strong(left), " "), if (k$drafts) {
           sprintf(t("%d drafts taken in. Next: adopt (copy) them into the study in step 4; the Report list shows only the adopted ones."),
                   length(k$ok))
         } else sprintf(t("%d reports taken in: on the Report list."), length(k$ok))),
         if (k$drafts) .btn(ns("to_list2"), paste0(t("To step 4"), " (", t("Copy into the study"), ")"),
-                           class = "btn-sm btn-primary"))
+                           class = paste("btn-sm", if (nzchar(left)) "btn-outline-primary" else "btn-primary")))
     })
     shiny::observeEvent(input$to_list2, bslib::nav_select("step", "list", session = session))
     shiny::observeEvent(input$open_report, open_report(input$open_report$id, input$open_report$item))
@@ -1259,14 +1274,6 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       adopted <- file.exists(file.path(tflspec::.study_path("outputs", path()), paste0(id, ".yml")))
       .ai_notes_block(asm, cf, id, adopted, ns(""), t)
     }
-    # (a draft written since the check, by a send or by hand: the table is of
-    # before; looked at when a send's row changes, and when the check is read)
-    check_old <- shiny::reactiveVal(FALSE)
-    shiny::observe({
-      api_jobs$jobs()
-      p <- path()
-      check_old(!is.null(collected()) && !is.null(p) && file.exists(.ai_check_keep_file(p)) && is.null(.ai_check_kept(p)))
-    })
     output$result_all <- shiny::renderUI({
       co <- collected()
       if (is.null(co)) {

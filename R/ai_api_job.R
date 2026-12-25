@@ -130,6 +130,8 @@
 #'   and the request's questions and answers stay.
 #' @param instruction With `fix`: your own words to the AI.  When the first
 #'   reply has come they are written into `ai/decisions.md` for this report.
+#' @param findings With `fix`: what is wrong, one text; `NULL`: what the check
+#'   of the draft says.
 #' @param dry_run With `fix`: `TRUE` sends and writes nothing and gives a list:
 #'   `request`, `text` (what the check found), `tokens` (the input, estimated),
 #'   `shared` (of them the shared text's) and `instruction` (the one of a
@@ -161,11 +163,11 @@
 #' }
 #' @export
 tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effort = NULL, rest = FALSE,
-                             answered = FALSE, max_tokens = 16000L, fix = NULL, instruction = NULL, dry_run = FALSE) {
+                             answered = FALSE, max_tokens = 16000L, fix = NULL, instruction = NULL, findings = NULL, dry_run = FALSE) {
   study_dir <- normalizePath(study_dir, winslash = "/", mustWork = TRUE)
   id <- .ai_api_study_id(study_dir)
-  if (is.null(fix) && (!is.null(instruction) || isTRUE(dry_run))) {
-    .ai_api_stop("`instruction` and `dry_run` go with `fix`, the report to mend.")
+  if (is.null(fix) && (!is.null(instruction) || !is.null(findings) || isTRUE(dry_run))) {
+    .ai_api_stop("`instruction`, `findings` and `dry_run` go with `fix`, the report to mend.")
   }
   if (!is.null(fix) && (!is.null(requests) || isTRUE(rest) || isTRUE(answered))) {
     .ai_api_stop("`fix` sends the request of the report to mend: not with `requests`, `rest` or `answered`.")
@@ -182,7 +184,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   # 6-6-1-2-2: what would go, nothing sent and nothing written
   if (isTRUE(dry_run)) {
-    fx <- .ai_api_fix(study_dir, fix, instruction)
+    fx <- .ai_api_fix(study_dir, fix, instruction, findings)
     type <- { r <- tfl_ai_requests(study_dir); r$type[match(fx$request, r$request)] }
     est <- .ai_api_ask_estimate(conn, .ai_api_first(study_dir, conn, .ai_api_system(study_dir, type), fx$request,
                                                     effort, as.integer(max_tokens), fx))
@@ -207,7 +209,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     }
   }
   # 6-6-1-2-2: a draft to mend
-  fx <- if (!is.null(fix)) .ai_api_fix(study_dir, fix, instruction)
+  fx <- if (!is.null(fix)) .ai_api_fix(study_dir, fix, instruction, findings)
   if (!is.null(fx)) {
     requests <- fx$request
     if (nrow(last)) after <- last$job[1L]

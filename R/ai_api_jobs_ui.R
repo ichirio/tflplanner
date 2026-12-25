@@ -72,7 +72,8 @@ ai_api_jobs_panel <- function(ns) {
 # send button is off ("" when it is on).  `off`: the requests not ticked;
 # `pick` those that go with "Send to the AI", `all` every one (request,
 # outputs)
-.ai_jobs_can <- function(study_dir, d, t, off = character()) {
+# `step2`: said beside the stop button; elsewhere the words name its step
+.ai_jobs_can <- function(study_dir, d, t, off = character(), step2 = TRUE) {
   all <- tryCatch(tfl_ai_requests(study_dir)[c("request", "outputs")], error = function(e) NULL)
   n <- if (is.null(all)) 0L else nrow(all)
   conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
@@ -81,9 +82,13 @@ ai_api_jobs_panel <- function(ns) {
   rest <- if (has && !runs) tryCatch(.ai_api_rest(d$log_dir[1L]), error = function(e) character()) else character()
   waits <- has && any(d$state == "running" & !is.na(d$waiting))
   wk <- if (waits) d$waiting[d$state == "running" & !is.na(d$waiting)][1L]
-  why <- if (waits) t(if (identical(wk, "keys"))
-    "Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\"."
-    else "Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\".") else
+  why <- if (waits) t(if (identical(wk, "keys")) {
+    if (step2) "Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\"." else
+      "Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\" in step 2."
+  } else {
+    if (step2) "Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\"." else
+      "Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\" in step 2."
+  }) else
     if (runs) t("A send is going on.") else
     if (!n) t("No requests yet: write them first (Write the requests).") else
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
@@ -166,6 +171,12 @@ ai_api_jobs_panel <- function(ns) {
   lab <- c(running = t("running"), done = t("done"), cancelled = t("stopped by the user"),
            stopped = t("stopped"), partly = t("partly stopped"), waiting = t("Waiting"))
   shiny::span(class = paste("badge", cls[[state]] %||% "text-bg-light"), lab[[state]] %||% state)
+}
+
+# An amount on the screen, everywhere the same: "USD 0.20" (four digits
+# below one cent, but for nothing at all)
+.ai_cost_text <- function(x) {
+  paste("USD", formatC(x, format = "f", digits = if (!is.na(x) && x > 0 && x < 0.01) 4L else 2L))
 }
 
 # A job's time as the table and the line show it: "12-25 10:16"
@@ -260,7 +271,7 @@ ai_api_jobs_panel <- function(ns) {
     ifelse(nzchar(r), r, x)
   }
   head <- c(t("Started"), t("State"), t("Requests done"), t("Results by status"), t("Questions"),
-            t("Cost so far (USD)"), t("Ended"), t("Log folder"))
+            t("Cost so far"), t("Ended"), t("Log folder"))
   rows <- lapply(seq_len(nrow(d)), function(i) {
     # (why it stopped, only under the newest job: after a later send -- the rest, or
     # everything again -- an older row's line would send the user to what is
@@ -276,7 +287,7 @@ ai_api_jobs_panel <- function(ns) {
       shiny::tags$td(.ai_jobs_progress(d[i, ]), .ai_jobs_now(d[i, ], t)),
       shiny::tags$td(.ai_jobs_results(d[i, ], t)),
       shiny::tags$td(class = "text-end", d$questions[i]),
-      shiny::tags$td(class = "text-end", formatC(d$cost_usd[i], format = "f", digits = 2)),
+      shiny::tags$td(class = "text-end", .ai_cost_text(d$cost_usd[i])),
       shiny::tags$td(.ai_jobs_hm(d$ended[i])),
       shiny::tags$td(shiny::tags$a(
         href = "#", title = d$log_dir[i], class = "ai-jobs-log",

@@ -9,7 +9,7 @@
 # Why the button is off ("" when it is on): `d` the jobs card's list
 .ai_fix_why <- function(study_dir, d, t) {
   if (is.null(study_dir)) return("")
-  why <- .ai_jobs_can(study_dir, d, t)$why
+  why <- .ai_jobs_can(study_dir, d, t, step2 = FALSE)$why
   if (nzchar(why)) sprintf(t("\"Mend it through the AI\" cannot be pressed: %s"), why) else ""
 }
 
@@ -19,6 +19,18 @@
                           `data-ns` = ns(""), `data-kind` = "mend", `data-what` = "fix", `data-id` = id,
                           t("Mend it through the AI..."))
   if (off) shiny::tagAppendAttributes(b, disabled = NA) else b
+}
+
+# What step 3 leaves open, in one sentence ("" when nothing): `need` the
+# questions a draft waits for, `status` the last check's counts by status
+# (.ai_counts()), `old` whether a draft has changed since -- then the check
+# counts no more, and a new one is what is left
+.ai_left_words <- function(need, status, old, t, sep = ", ") {
+  n <- if (old) c(0L, 0L) else unname(status[c("error", "warning")])
+  k <- c(if (need) sprintf(t("questions that need an answer: %d"), need),
+         if (n[1L]) sprintf(t("reports at ERROR: %d"), n[1L]), if (n[2L]) sprintf(t("reports at WARNING: %d"), n[2L]))
+  paste(c(if (length(k)) sprintf(t("Left to do first: %s."), paste(k, collapse = sep)),
+          if (old) t("The drafts have changed since this check: check again.")), collapse = " ")
 }
 
 # `x` the dry run's list, `adopted` whether the report is in the study

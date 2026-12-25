@@ -322,7 +322,7 @@ ai_questions_panel <- function(ns, t) {
 
 # The server part, in the AI module: `path()` the study's folder, `jobs()`
 # the jobs card's list (a send going on turns only "send again" off).
-# Gives list(counts(): n, open; unsaved(): the rows whose field holds text
+# Gives list(counts(): n, open; need(): the open ones a draft waits for; unsaved(): the rows whose field holds text
 # that is not saved; reads()).
 #' @noRd
 ai_questions_server <- function(input, output, session, path, t, guarded = identity, jobs = function() NULL) {
@@ -495,7 +495,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   can <- function() {
     x <- read()
     p <- x$p
-    c(.ai_jobs_can(p, jobs(), t), list(send = x$send %||% character()))
+    c(.ai_jobs_can(p, jobs(), t, step2 = FALSE), list(send = x$send %||% character()))
   }
   # (why "send again" is off; when it is on, what goes: the requests by
   # name up to three, their number beyond)
@@ -577,6 +577,11 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   list(counts = shiny::reactive({
          q <- read()$q
          if (is.null(q)) list(n = 0L, open = 0L) else list(n = nrow(q), open = sum(!q$answered))
+       }),
+       # (those without an answer whose drafts wait for it)
+       need = shiny::reactive({
+         q <- read()$q
+         if (is.null(q)) 0L else sum(q$blocker & !q$answered)
        }),
        unsaved = function() shiny::isolate(n_dirty() + n_gone()),
        rows = function() rows, reads = function() reads)

@@ -10,3 +10,8 @@
 "This report is already copied into the study: copy it again in step 4 afterwards.","この帳票は試験にコピー済みです。直った後に、手順 4 でもう一度コピーしてください。"
 "The drafts have changed since this check: check again.","このチェックの後に下書きが変わりました。もう一度チェックしてください。"
 "Sends about %s tokens. It costs once more. The AI may need more rounds until the check passes.","送る量は約 %s トークンです。費用ももう一度かかります。チェックに通るまで、AI が何回か直すことがあります。"
+"(the check before the drafts changed)","（下書きが変わる前のチェック）"
+"questions that need an answer: %d","答えが要る質問が %d 件"
+"reports at ERROR: %d","ERROR が %d 件"
+"reports at WARNING: %d","WARNING が %d 件"
+"Left to do first: %s.","%sあります。"
