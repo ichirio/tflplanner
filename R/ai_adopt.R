@@ -93,7 +93,12 @@
 #'   `NA` for `skipped (error)`, `refused` and `no draft`), `problem` (the
 #'   draft's first error for `skipped (error)`; for `refused`, each function
 #'   and the place of its R; else `NA`), `toc` (`added`: its entry was
-#'   added to `spec/toc.yml`; with `dry_run`, `add`).  The adoptions are recorded in
+#'   added to `spec/toc.yml`; with `dry_run`, `add`), `title` and `label`
+#'   (a draft with no `label:` of its own: `filled`, and `label` the title the
+#'   list of reports (`spec/toc.yml`) gave it, written as the draft's and the
+#'   study's `label:`; or `missing`, the list has none either, copied without
+#'   -- the Check shows the ERROR --; a draft's own label is never touched,
+#'   `NA`).  The adoptions are recorded in
 #'   `ai/adopted.csv` (the report, when, the draft's md5).
 #' @seealso [tfl_ai_migrate()], [tfl_ai_collect_answers()]
 #' @export
@@ -117,6 +122,8 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   want_ok <- setdiff(want, names(bad))
   dest_dir <- file.path(tflspec::.spec_dir(study_dir), "outputs")
   dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)
+  # (a draft with no `label:`: the list of reports' title, else none)
+  titles <- .ai_label_plan(study_dir, drafts[match(want_ok, ids)], want_ok)
   # (a draft about to be adopted that has no widths gets tflspec's first,
   # written into the draft: the study's file is then the draft, as when the
   # draft went through tfl_ai_collect_answers() or tfl_ai_run())
@@ -127,6 +134,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     both <- todo & file.exists(dest_of)
     todo[both] <- unname(tools::md5sum(src_of[both])) != unname(tools::md5sum(dest_of[both]))
     if (any(todo)) .ai_adopt_widths(study_dir, a, want_ok[todo])
+    .ai_label_write(src_of[todo], want_ok[todo], titles)
   }
   log <- .ai_adopted_read(study_dir)
   rows <- lapply(want, function(id) {
@@ -162,7 +170,11 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
                                           file = character())), rows))
   rownames(out) <- NULL
   out$problem <- unname(bad[out$output_id])
-  out <- out[c("output_id", "status", "file", "problem")]
+  # (the title of a draft with no label: only for a draft that is copied)
+  k <- out$status %in% c("adopted", "new", "replace")
+  out$title <- ifelse(k, attr(titles, "state")[out$output_id], NA_character_)
+  out$label <- ifelse(k & out$title %in% "filled", unname(titles[out$output_id]), NA_character_)
+  out <- out[c("output_id", "status", "file", "problem", "title", "label")]
   # (the report list shows what spec/toc.yml lists: a report adopted that
   # it does not -- a part, a report the AI named -- gets its entry)
   in_toc <- .ai_toc_ids(study_dir)
@@ -176,6 +188,18 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out$toc <- ifelse(out$output_id %in% added, "added", NA_character_)
   tflspec::.csv_write(log, .ai_adopted_file(study_dir))
   rownames(out) <- NULL
+  filled <- out[out$title %in% "filled" & !is.na(out$title), , drop = FALSE]
+  if (nrow(filled)) {
+    message(sprintf("tfl_ai_adopt(): %s had no `label:`; the title from the list of reports was filled in: %s.",
+                    if (nrow(filled) == 1L) "a draft" else sprintf("%d drafts", nrow(filled)),
+                    paste(sprintf("%s: \"%s\"", filled$output_id, filled$label), collapse = "; ")))
+  }
+  nolab <- out$output_id[out$title %in% "missing" & !is.na(out$title)]
+  if (length(nolab)) {
+    message(sprintf(paste0("tfl_ai_adopt(): %s has no `label:` and the list of reports has no title for it either; ",
+                           "copied without. The Check shows the ERROR: write the report's Description."),
+                    paste(nolab, collapse = ", ")))
+  }
   skipped <- out$output_id[out$status == "skipped (error)"]
   if (length(skipped)) {
     all_bad <- all(out$status %in% c("skipped (error)", "no draft"))
@@ -200,6 +224,54 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
                     paste(kept, collapse = ", ")))
   }
   out
+}
+
+# A draft with no `label:`: its report's title in the list of reports
+# (spec/toc.yml), else none.  Named by report id: the title ("" for a draft
+# with a label of its own, or with no title in the list too), attribute
+# `state`: "filled" (the list gave one), "missing" (the list has none either),
+# NA (the draft has its own label: never touched, or it does not read)
+.ai_label_plan <- function(study_dir, src, ids) {
+  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
+  e <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list() else list()
+  list_title <- function(id) {
+    for (x in e) if (is.list(x) && identical(as.character(x$id %||% NA), id)) {
+      l <- x$label
+      if (is.character(l) && length(l) == 1L && !is.na(l) && nzchar(trimws(l))) return(trimws(l))
+    }
+    NA_character_
+  }
+  state <- rep(NA_character_, length(ids))
+  title <- rep("", length(ids))
+  for (i in seq_along(ids)) {
+    if (is.na(src[i])) next
+    o <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_output(src[i]))), error = function(e) NULL)
+    if (is.null(o)) next
+    lab <- unlist(o$label)
+    if (length(lab) && !all(is.na(lab) | !nzchar(trimws(as.character(lab))))) next
+    t <- list_title(ids[i])
+    if (is.na(t)) state[i] <- "missing" else {
+      state[i] <- "filled"
+      title[i] <- t
+    }
+  }
+  structure(stats::setNames(title, ids), state = stats::setNames(state, ids))
+}
+
+# The titles filled in: `label: <title>` written after the draft's `kind:` line
+# (else after `id:`), into the draft -- the study's file is then the draft, as
+# with the widths.  `src`: the drafts' files, `titles` the plan's, the same order.
+.ai_label_write <- function(src, ids, titles) {
+  st <- attr(titles, "state")[ids]
+  titles <- titles[ids]
+  for (i in seq_along(src)) {
+    if (!identical(unname(st[i]), "filled") || is.na(src[i])) next
+    x <- readLines(src[i], warn = FALSE, encoding = "UTF-8")
+    k <- c(grep("^kind:", x), grep("^id:", x), 0L)[1L]
+    line <- paste0("label: ", .ai_yaml_str(unname(titles[i])))
+    writeLines(enc2utf8(append(x, line, after = k)), src[i], useBytes = TRUE)
+  }
+  invisible()
 }
 
 # The drafts whose R calls a function a draft may not

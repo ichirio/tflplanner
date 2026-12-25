@@ -431,6 +431,19 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                     paste0(names(skipped), ": ", skipped, collapse = "; ")),
              "error")
     }
+    # (a draft with no `label:`: the title the list of reports gave it, or none)
+    for (r in list(r_fresh, r_over)) {
+      fl <- .ai_adopt_filled(r)
+      if (length(fl)) {
+        notify(paste0(t("A report had no title (label): the list of reports' title was filled in:"), " ",
+                      paste0(names(fl), ": \"", fl, "\"", collapse = "; ")), "message")
+      }
+      ms <- .ai_adopt_untitled(r)
+      if (length(ms)) {
+        notify(paste0(t("No title in the list of reports either; copied without. Write the report's Description (the Check shows the ERROR):"),
+                      " ", paste(ms, collapse = ", ")), "warning")
+      }
+    }
     fresh <- setdiff(if (!is.null(r_fresh)) fresh, names(skipped))
     over <- setdiff(if (!is.null(r_over)) over, names(skipped))
     n_fresh <- length(fresh)
@@ -466,6 +479,22 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   why <- if ("problem" %in% names(res)) as.character(res$problem[i]) else rep(NA_character_, sum(i))
   why[is.na(why) | !nzchar(why)] <- "ERROR"
   stats::setNames(why, as.character(res$output_id[i]))
+}
+
+# The titles tfl_ai_adopt() filled in from the list of reports, named by the
+# report; none: character()
+.ai_adopt_filled <- function(res) {
+  if (!is.data.frame(res) || !all(c("output_id", "title", "label") %in% names(res))) return(character())
+  i <- res$title %in% "filled"
+  if (!any(i)) return(character())
+  stats::setNames(as.character(res$label[i]), as.character(res$output_id[i]))
+}
+
+# The reports copied with no title at all (a draft with no `label:`, the list
+# of reports with none either)
+.ai_adopt_untitled <- function(res) {
+  if (!is.data.frame(res) || !all(c("output_id", "title") %in% names(res))) return(character())
+  as.character(res$output_id[res$title %in% "missing"])
 }
 
 # Whether a report's file (from the study folder) is the study's own,
