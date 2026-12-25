@@ -18,7 +18,7 @@ jobs:
         r: ['release', '4.3']
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: no
+      R_KEEP_PKG_SOURCE: 'no'
       TFLPLANNER_TEST_WORKERS: 4
       _R_CHECK_FORCE_SUGGESTS_: 'false'
       _R_CHECK_CRAN_INCOMING_: 'false'
@@ -31,6 +31,7 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          cache-version: no-source  # (not the packages kept from before, with their source)
           extra-packages: any::rcmdcheck
           needs: check
       - name: Check, the tests only, with the memory written every 20 s
