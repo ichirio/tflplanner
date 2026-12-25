@@ -37,7 +37,8 @@
   short <- vapply(seq_len(nrow(q)), function(i) {
     tflspec::.ai_one_line(if (is.na(q$question[i])) .ai_questions_label(q$text[i]) else q$question[i])
   }, "")
-  stats::setNames(short, paste0(q$request, ":", q$id))
+  # (sprintf(): no question gives no name)
+  stats::setNames(short, sprintf("%s:%s", q$request, q$id))
 }
 
 .ai_talk_before <- "(before)"
