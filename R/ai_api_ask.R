@@ -33,14 +33,6 @@
   file.path(study_dir, "ai", "api", sprintf("ask-%s-%s-%s.yml", request, id, .ai_api_ask_hash(text)))
 }
 
-# (a finding of the check has its talk in the same form, R/ai_talk.R)
-.ai_api_ask_file_of <- function(study_dir, q) {
-  if (isTRUE(q$finding)) .ai_talk_file(study_dir, q$id, q$text) else .ai_api_ask_file(study_dir, q$request, q$id, q$text)
-}
-.ai_api_ask_new <- function(q) {
-  c(list(request = q$request, id = q$id, question = q$text), if (isTRUE(q$finding)) list(level = q$level), list(turns = list()))
-}
-
 .ai_api_ask_read <- function(f) {
   x <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   if (is.list(x)) x
@@ -60,7 +52,6 @@
 
 # One question by "Q2" or "<request>:Q2": its row of tfl_ai_api_questions()
 .ai_api_ask_question <- function(study_dir, question) {
-  if (.ai_talk_is_finding(question)) return(.ai_talk_finding(study_dir, question))
   if (!is.character(question) || length(question) != 1L || is.na(question) || !nzchar(question)) {
     .ai_api_stop("`question` is one question's id, \"Q2\" or \"<request>:Q2\" (tfl_ai_api_questions()).")
   }
@@ -80,7 +71,6 @@
 
 # The body: the job's system blocks, the request and the question, the talk
 .ai_api_ask_body <- function(study_dir, conn, q, turns, text) {
-  if (isTRUE(q$finding)) return(.ai_talk_body(study_dir, conn, q, turns, text))
   reqs <- tfl_ai_requests(study_dir)
   at <- match(q$request, reqs$request)
   if (is.na(at)) .ai_api_stop("The study has no request ", q$request, " any more: its questions cannot be asked about.")
@@ -175,37 +165,32 @@ tfl_ai_api_ask <- function(study_dir, question, text = NULL, connection = NULL, 
   text <- .ai_api_ask_text(study_dir, text)
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (.ai_api_fallbacks(conn)) conn$beta <- .ai_api_fallback_beta
-  f <- .ai_api_ask_file_of(study_dir, q)
-  talk <- .ai_api_ask_read(f) %||% .ai_api_ask_new(q)
-  # (6-6-6-8-4: what the check said of a proposal taken goes with the next message)
-  note <- if (isTRUE(q$finding)) .ai_talk_note(talk)
-  base <- if (isTRUE(q$finding)) .ai_talk_drafts_md5(study_dir, q$id)
-  body <- .ai_api_ask_body(study_dir, conn, q, talk$turns, paste(c(note, text), collapse = "\n\n"))
+  f <- .ai_api_ask_file(study_dir, q$request, q$id, q$text)
+  talk <- .ai_api_ask_read(f) %||% list(request = q$request, id = q$id, question = q$text, turns = list())
+  body <- .ai_api_ask_body(study_dir, conn, q, talk$turns, text)
   if (isTRUE(dry_run)) return(.ai_api_ask_estimate(conn, body))
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
   res <- .ai_api_send(conn, body)$response
   u <- .ai_api_usage(res, conn$model)
   cost <- .ai_api_round_cost(res, conn$model)
   full <- .ai_api_reply_text(res)
-  answer <- if (isTRUE(q$finding)) NA_character_ else .ai_api_tag(full, "answer")
-  proposal <- if (isTRUE(q$finding)) .ai_talk_proposal(study_dir, q, full, base)
-  reply <- trimws(gsub("(?s)<answer>.*?</answer>|<file\\s.*?</file>", "", full, perl = TRUE))
+  answer <- .ai_api_tag(full, "answer")
+  reply <- trimws(gsub("(?s)<answer>.*?</answer>", "", full, perl = TRUE))
   # (refused or cut: billed all the same, so kept, and said)
   why <- as.character(res$stop_reason %||% NA_character_)
   if (identical(why, "refusal")) reply <- "(The AI refused to reply.)"
   if (identical(why, "max_tokens")) reply <- paste0(reply, "\n\n(The reply reached the length limit and is cut.)")
   if (!nzchar(reply)) reply <- "(The AI gave no text.)"
   turn <- list(at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), text = text, reply = reply,
-               note = note, answer = if (!is.na(answer) && nzchar(answer)) answer, proposal = proposal,
+               answer = if (!is.na(answer) && nzchar(answer)) answer,
                model = as.character(res$model %||% conn$model),
                input_tokens = sum(u[c("input", "cache_write", "cache_read")]), output_tokens = u[["output"]],
                cost_usd = if (cost$unpriced == 0L) cost$usd)
   talk$turns <- c(talk$turns, list(turn[!vapply(turn, is.null, NA)]))
-  if (!is.null(note)) talk$adopted$told <- TRUE
   talk$asking <- NULL
   talk$error <- NULL
   .ai_api_ask_write(f, talk)
-  invisible(list(reply = reply, answer = turn$answer %||% NA_character_, proposal = proposal$text, input_tokens = turn$input_tokens,
+  invisible(list(reply = reply, answer = turn$answer %||% NA_character_, input_tokens = turn$input_tokens,
                  output_tokens = turn$output_tokens, cost_usd = turn$cost_usd %||% NA_real_))
 }
 
@@ -257,14 +242,13 @@ tfl_ai_api_asks <- function(study_dir) {
   text <- .ai_api_ask_text(study_dir, text)
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
-  f <- .ai_api_ask_file_of(study_dir, q)
+  f <- .ai_api_ask_file(study_dir, q$request, q$id, q$text)
   dir <- sub("[.]yml$", "-run", f)
   unlink(dir, recursive = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  saveRDS(list(study_dir = study_dir, question = if (isTRUE(q$finding)) question else paste0(q$request, ":", q$id), text = text,
-               connection = conn$name,
+  saveRDS(list(study_dir = study_dir, question = paste0(q$request, ":", q$id), text = text, connection = conn$name,
                file = f, options = .ai_api_spawn_options(), dev = .ai_api_dev_path()), file.path(dir, "ask-in.rds"))
-  talk <- .ai_api_ask_read(f) %||% .ai_api_ask_new(q)
+  talk <- .ai_api_ask_read(f) %||% list(request = q$request, id = q$id, question = q$text, turns = list())
   talk$error <- NULL
   talk$asking <- list(at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), text = text)
   .ai_api_ask_write(f, talk)
@@ -296,7 +280,7 @@ tfl_ai_api_asks <- function(study_dir) {
 # process asks); error (stage, message, text, status) of the last try.  A
 # process that is gone with nothing written is an error of the stage "gone".
 .ai_api_ask_state <- function(study_dir, q) {
-  talk <- .ai_api_ask_read(.ai_api_ask_file_of(study_dir, q))
+  talk <- .ai_api_ask_read(.ai_api_ask_file(study_dir, q$request, q$id, q$text))
   a <- talk$asking
   # (the first minute the process may not have said its pid yet)
   alive <- !is.null(a) && if (is.null(a$pid)) {

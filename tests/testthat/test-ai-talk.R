@@ -1,0 +1,196 @@
+# "Talk it over with the AI" (R/ai_talk.R, R/ai_talk_ui.R; spec 6-6-6-8 and
+# 6-6-6-8-1 to -7): the items, one message about several, a cut reply, the
+# proposals taken or left.  Every reply comes from the mock transport.
+
+# T-14-1-1 (request demographics-1) at ERROR, one question of ae-1
+tk_study <- function(env = parent.frame()) {
+  d <- api_study(env)
+  local_api_run_home(env)
+  dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  writeLines(bad_yml("T-14-1-1"), tk_draft(d, "T-14-1-1"))
+  .ai_api_questions_write(d, withr::local_tempdir(), "ae-1", list(list(
+    id = "Q2", text = "Q2 BLOCKER [ae-1] T-14-3-1: which events?", blocker = TRUE)))
+  tfl_ai_api_study_connection_set(d, "claude")
+  suppressMessages(.ai_check_keep(d, .ai_collect(d, build = TRUE)))
+  d
+}
+tk_draft <- function(d, id) file.path(d, "ai", "spec", "outputs", paste0(id, ".yml"))
+# every message gets `reply` (text, or a function of the number of the call)
+tk_mock <- function(reply, stop_reason = "end_turn", env = parent.frame()) {
+  seen <- new.env()
+  seen$bodies <- list()
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    seen$bodies[[length(seen$bodies) + 1L]] <- body
+    api_reply(if (is.function(reply)) reply(length(seen$bodies)) else reply, stop_reason = stop_reason)
+  }, .local_envir = env)
+  seen
+}
+tk_said <- function(seen, i) seen$bodies[[i]]$messages[[1L]]$content[[1L]]$text
+tk_reply <- function(yml = api_study_cache$good[["T-14-1-1"]]) {
+  paste0("Two things are left.\n<item id=\"i1\">Which events count.\n<answer>TRTEMFL == \"Y\"</answer></item>\n",
+         "<item id=\"i2\">The method has a wrong name.</item>\n<item id=\"i9\">unknown</item>\n",
+         "<draft report=\"T-14-1-1\" mends=\"i2\">\n", yml, "\n</draft>\n<draft report=\"T-99\" mends=\"i2\">\nid: T-99\n</draft>")
+}
+
+test_that("6-6-6-8, 6-6-6-8-2, 6-6-6-8-4, 6-6-6-8-5: all explained in one send; nothing written by the reply; the draft and the answer taken", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  i <- tfl_ai_talk_items(d)
+  # the question that needs an answer first, then the ERRORs (the method is
+  # found wrong twice: by the check of the draft and by the ARD's)
+  expect_identical(i$kind, c("needed", "error", "error"))
+  expect_identical(i$item[1L], "ae-1:Q2")
+  expect_identical(i$output_id[2L], "T-14-1-1")
+  expect_identical(attr(i, "check"), "now")
+  e <- tfl_ai_talk(d, dry_run = TRUE)
+  expect_gt(e$tokens, e$shared)
+  expect_false(e$warm)
+  expect_gt(e$cost_usd, 0)
+  seen <- tk_mock(tk_reply())
+  before <- tools::md5sum(tk_draft(d, "T-14-1-1"))
+  tfl_ai_talk(d)
+  m <- tk_said(seen, 1L)
+  for (x in c("id: i1", "id: i2", "nonsense_method", "=== THE PRESENT DRAFTS ===", "which events?")) expect_match(m, x, fixed = TRUE)
+  expect_no_match(m, "#[0-9a-f]{8}")
+  expect_identical(tools::md5sum(tk_draft(d, "T-14-1-1")), before)
+  i <- tfl_ai_talk_items(d)
+  # (the third had no part in the reply)
+  expect_identical(i$explained, c(TRUE, TRUE, FALSE))
+  expect_identical(i$proposal, c("answer", "draft", NA))
+  g <- tfl_ai_talk_get(d)
+  expect_identical(g$turns[[1L]]$reply, "Two things are left.")
+  expect_identical(names(g$drafts), "T-14-1-1")
+  expect_true(any(grepl("nonsense_method", g$drafts[[1L]]$diff$now)))
+  expect_true(tfl_ai_talk(d, dry_run = TRUE)$warm)
+  expect_true(.ai_talk_warm(d))
+  expect_false(.ai_talk_warm(d, now = Sys.time() + 300))
+  # both at once: a row each; the draft before is kept, the report checked
+  r <- tfl_ai_talk_adopt(d, c("T-14-1-1", "ae-1:Q2", "T-99"))
+  expect_identical(r$ok, c(TRUE, TRUE, FALSE))
+  expect_identical(r$level[1L], "OK")
+  expect_identical(r$left[1L], 0L)
+  expect_identical(tfl_ai_api_questions(d)$answer, "TRTEMFL == \"Y\"")
+  kept <- list.files(file.path(d, "ai", ".backup"), "T-14-1-1[.]yml$", recursive = TRUE, full.names = TRUE)
+  expect_length(kept, 1L)
+  i <- tfl_ai_talk_items(d)
+  expect_identical(i$how, c("answered", "mended", "mended"))
+  expect_false(anyNA(i$by[2:3]))
+  expect_identical(attr(i, "check"), "now")
+})
+
+test_that("6-6-6-8-2: a reply cut at the limit: the whole parts count, the others have no explanation yet", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  full <- tk_reply()
+  tk_mock(substr(full, 1L, regexpr("The method has", full) + 5L), stop_reason = "max_tokens")
+  tfl_ai_talk(d)
+  i <- tfl_ai_talk_items(d)
+  expect_identical(i$explained, c(TRUE, FALSE, FALSE))
+  g <- tfl_ai_talk_get(d)
+  expect_identical(g$turns[[1L]]$cut, "max_tokens")
+  expect_identical(g$turns[[1L]]$reply, "Two things are left.")
+  expect_length(g$drafts, 0L)
+})
+
+test_that("6-6-6-8-4: a draft changed since the proposal is never replaced", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  tk_mock(tk_reply())
+  tfl_ai_talk(d)
+  cat("# my own change\n", file = tk_draft(d, "T-14-1-1"), append = TRUE)
+  mine <- readLines(tk_draft(d, "T-14-1-1"))
+  expect_true(tfl_ai_talk_get(d)$drafts[["T-14-1-1"]]$old)
+  r <- tfl_ai_talk_adopt(d, "T-14-1-1")
+  expect_false(r$ok)
+  expect_match(r$message, "has changed since", fixed = TRUE)
+  expect_identical(readLines(tk_draft(d, "T-14-1-1")), mine)
+  expect_identical(attr(tfl_ai_talk_items(d), "check"), "old")
+})
+
+test_that("6-6-6-8-6: left with a reason, back when the draft changes; an ERROR never; the AI is told what is left as it is", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  err <- tfl_ai_talk_items(d)$item[2L]
+  expect_error(tfl_ai_talk_leave(d, err, "fine"), "ERROR cannot be left")
+  # the same report with a WARNING beside the ERROR
+  co <- readRDS(.ai_check_keep_file(d))$collected
+  co$checks$problems <- rbind(co$checks$problems, data.frame(
+    output_id = "T-14-1-1", level = "warning", part = "ard", item = "analysis A", message = "counts records"))
+  .ai_check_keep(d, co)
+  i <- tfl_ai_talk_items(d)
+  w <- i$item[i$kind == "warning"]
+  tfl_ai_talk_leave(d, w, "Records are meant here.")
+  i <- tfl_ai_talk_items(d)
+  expect_identical(i$how[i$item == w], "left")
+  seen <- tk_mock("Yes.")
+  tfl_ai_talk(d, items = err, text = "Only this one, please.")
+  m <- tk_said(seen, 1L)
+  expect_match(m, "LEFT AS IT IS BY THE PERSON: DO NOT CHANGE", fixed = TRUE)
+  expect_match(m, "Records are meant here.", fixed = TRUE)
+  expect_match(m, "=== THE PERSON ===\nOnly this one, please.", fixed = TRUE)
+  # taken back, and by a change of the draft
+  tfl_ai_talk_leave(d, w, NULL)
+  expect_true(is.na(tfl_ai_talk_items(d)$how[i$item == w]))
+  tfl_ai_talk_leave(d, w, "Records are meant here.")
+  cat("# changed\n", file = tk_draft(d, "T-14-1-1"), append = TRUE)
+  expect_true(is.na(tfl_ai_talk_items(d)$how[i$item == w]))
+})
+
+test_that("6-6-6-8-3, 6-6-6-8-4: the next message has the talk so far and what the check said of the draft taken", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  bad2 <- sub("method: continuous", "method: another_nonsense", api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
+  seen <- tk_mock(tk_reply(bad2))
+  tfl_ai_talk(d)
+  r <- tfl_ai_talk_adopt(d, "T-14-1-1")
+  expect_identical(r$level, "ERROR")
+  expect_gt(r$left, 0L)
+  i <- tfl_ai_talk_items(d)
+  tfl_ai_talk(d, items = i$item[i$kind == "error"], text = "Still wrong.")
+  m <- tk_said(seen, 2L)
+  expect_match(m, "TAKEN BEFORE, AND WHAT THE CHECK SAID THEN ===\n- T-14-1-1: ERROR", fixed = TRUE)
+  expect_match(m, "another_nonsense", fixed = TRUE)
+  expect_match(m, "=== THE TALK SO FAR ===", fixed = TRUE)
+})
+
+test_that("6-6-6-8-7: what comes first is the same bytes for every message of the study, whatever it is about", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  seen <- tk_mock("Yes.")
+  i <- tfl_ai_talk_items(d)$item
+  tfl_ai_talk(d, items = i[1L], text = "One.")
+  tfl_ai_talk(d, items = i[2L], text = "Two.")
+  expect_identical(seen$bodies[[1L]]$system, seen$bodies[[2L]]$system)
+  # each block ends with its mark, and the first ones are those of a send
+  expect_true(all(vapply(seen$bodies[[1L]]$system, function(b) !is.null(b$cache_control), NA)))
+  expect_identical(seen$bodies[[1L]]$system[1:2], .ai_api_system(d, "table"))
+  s <- paste(vapply(seen$bodies[[1L]]$system, function(b) b$text, ""), collapse = "\n")
+  expect_no_match(s, format(Sys.Date()), fixed = TRUE)
+})
+
+test_that("6-6-6-8-3: a reply that never came is said, with the words to ask again; never an endless wait", {
+  d <- withr::local_tempdir()
+  f <- .ai_talk_files(d)$talk
+  .ai_api_ask_write(f, list(turns = list(), asking = list(at = "2026-12-25 10:00:00", items = list("a:Q1"), text = "Why?")))
+  g <- .ai_talk_now(d)
+  expect_null(g$asking)
+  expect_identical(g$error[c("stage", "text")], list(stage = "gone", text = "Why?"))
+})
+
+test_that("Enter sends, Shift+Enter and the Enter that ends a Japanese conversion do not", {
+  skip_if_not_installed("V8")
+  v <- V8::v8()
+  v$eval(.ai_talk_key_js)
+  on <- function(...) v$call("tfplTalkEnter", list(...))
+  expect_true(on(key = "Enter", shiftKey = FALSE, isComposing = FALSE, keyCode = 13))
+  expect_false(on(key = "Enter", shiftKey = TRUE, isComposing = FALSE, keyCode = 13))
+  expect_false(on(key = "Enter", shiftKey = FALSE, isComposing = TRUE, keyCode = 229))
+  expect_false(on(key = "Enter", shiftKey = FALSE, isComposing = FALSE, keyCode = 229))
+  expect_false(on(key = "a", shiftKey = FALSE, isComposing = FALSE, keyCode = 65))
+})

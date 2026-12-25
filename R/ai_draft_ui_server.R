@@ -41,7 +41,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # what is left, talked over one by one (R/ai_talk_ui.R)
     ai_talk <- ai_talk_server(input, output, session, path, t, guarded, ver = ver,
-                              on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all())
+                              on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all(), notify = notify)
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
