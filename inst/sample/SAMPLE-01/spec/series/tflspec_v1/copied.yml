@@ -244,10 +244,10 @@ templates/t_pk_conc.yml:
 templates/t_shift.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: t_shift
   at: 2026-12-24 02:26:11
-  md5: 805edd7bf3a838b07ee5340bb276d6be
+  md5: ffae2fe64a4905b951d68c8c1f63035b
 templates/t_summary.yml:
   from:
     source: package
