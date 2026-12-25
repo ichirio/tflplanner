@@ -630,3 +630,30 @@ test_that("step 1: after a study change the datasets to send come from the new s
     expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
   })
 })
+
+test_that("6-2-3-1-10-2: step 1 has the general sheet chosen at first; taken out, or kept empty with the study, it stays out", {
+  skip_on_cran()
+  local_home()
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  k <- .ai_sample_kit(withr::local_tempdir())
+  p <- ai_study()
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-toc_path` = k$toc, `ai-shell_paths` = k$shells)
+    expect_identical(sent$sheets$selected, "General conventions")
+    # taken out by the person: the same workbooks with one more do not bring it back
+    session$setInputs(`ai-sheets` = character())
+    more <- file.path(withr::local_tempdir(), "more.xlsx")
+    file.copy(ai_toc, more)
+    session$setInputs(`ai-shell_paths` = paste(k$shells, more, sep = "\n"))
+    expect_false("General conventions" %in% sent$sheets$selected)
+  })
+  # a study whose step 1 was kept with none: none
+  .ai_step1_write(p, list(toc = k$toc, shells = k$shells, sheets = character()))
+  Sys.setFileTime(.ai_step1_file(p), Sys.time() + 60)
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-toc_path` = k$toc, `ai-shell_paths` = k$shells)
+    expect_length(sent$sheets$selected, 0L)
+  })
+})

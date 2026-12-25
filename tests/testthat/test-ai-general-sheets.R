@@ -73,3 +73,22 @@ test_that("a line of the person's own in decisions.md stands in a request as it 
   b <- .ai_decisions_block(d, "T-1")
   expect_identical(grep("^- ", b, value = TRUE), c(own, "- D1 [T-1] missing: a row", "- Q2 [T-1] the arms as planned"))
 })
+
+test_that("6-2-3-1-10-2: the shells' general sheet is one for every request by itself; the argument wins", {
+  skip_on_cran()
+  x <- general_prepare()
+  expect_identical(nrow(x$r$requests), 6L)
+  expect_match(general_text(file.path(x$ai, "general_sheets.md")), general_said, fixed = TRUE)
+  expect_match(general_text(file.path(x$dir, x$r$requests$file[1L])), "general sheets (General conventions) are in", fixed = TRUE)
+  suppressMessages(tfl_ai_prepare(x$dir, x$kit$toc, x$kit$adam, shells = x$kit$shells, sheets = character(), quiet = TRUE,
+                                  overwrite = TRUE))
+  expect_false(file.exists(file.path(x$ai, "general_sheets.md")))
+  # by its name, no shell, not of the TOC's workbook when the shells are apart, not hidden
+  s <- data.frame(sheet = c("TOC", "Notes", "General conventions", "Revision history", "Legend", "Abbreviations", "T-DM"),
+                  role = c("toc", "other", "other", "other", "shell", "other", "shell"),
+                  hidden = c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE), book = c("t.xlsx", "t.xlsx", rep("s.xlsx", 5L)))
+  expect_identical(.ai_general_sheets(s), "General conventions")
+  s$book <- "t.xlsx"
+  expect_identical(.ai_general_sheets(s), c("Notes", "General conventions"))
+})
+

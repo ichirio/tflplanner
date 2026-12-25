@@ -54,7 +54,10 @@ last call's settings, \code{ai/prepare.yml} (see \emph{Repeating a call}).}
 wrong.}
 
 \item{sheets}{The sheets every request gets, whole: they are written once,
-to \code{ai/general_sheets.md}, which each request names.}
+to \code{ai/general_sheets.md}, which each request names.  \code{NULL}, the
+default: the shells' general sheets -- by their names: conventions,
+instructions, notes, a legend, abbreviations -- that are no shells
+themselves; \code{character()} for none.}
 
 \item{size, language, workbook, max_chars}{As \code{\link[=tfl_ai_write_requests]{tfl_ai_write_requests()}}:
 the reports a request holds (\code{NULL}, the default: 1), the language of

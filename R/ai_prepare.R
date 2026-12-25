@@ -95,7 +95,10 @@
 #' @param toc_sheet As [tfl_ai_read_shell()]: the TOC sheet when the guess is
 #'   wrong.
 #' @param sheets The sheets every request gets, whole: they are written once,
-#'   to `ai/general_sheets.md`, which each request names.
+#'   to `ai/general_sheets.md`, which each request names.  `NULL`, the
+#'   default: the shells' general sheets -- by their names: conventions,
+#'   instructions, notes, a legend, abbreviations -- that are no shells
+#'   themselves; `character()` for none.
 #' @param size,language,workbook,max_chars As [tfl_ai_write_requests()]:
 #'   the reports a request holds (`NULL`, the default: 1), the language of
 #'   the assumptions -- and of the agent's questions in the chat: it is
@@ -392,8 +395,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   shell <- do.call(tfl_ai_read_shell, c(list(toc), Filter(Negate(is.null), list(
     toc_sheet = toc_sheet, shells = shells, toc_cols = toc_cols,
     sheet_roles = sheet_roles))))
-  # the sheets for every request
-  if (!is.null(sheets)) {
+  # the sheets for every request: the ones given, else the general ones
+  if (is.null(sheets)) {
+    sheets <- .ai_general_sheets(shell$sheets)
+  } else {
     if (is.numeric(sheets)) sheets <- shell$sheets$sheet[sheets]
     .ai_shell_keep(shell$cells, shell$info, shell$toc, NULL, NULL, sheets, fn)
   }
