@@ -490,7 +490,7 @@ open_study <- function(study, home = tflplanner_home()) {
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once
-  s <- .adopt_spec(st, home, full = is.null(st$files) || .state_is_old(st))
+  s <- .adopt_spec(st, home, full = is.null(st$files) || .state_is_old(st) || .other_build(st))
   if (moved && !identical(s$spec$status, "invalid")) .write_state(s, home)
   .spec_note(s)
   # a report's argument saved as R code text by an old card (rtfreporter#958)
@@ -515,6 +515,16 @@ open_study <- function(study, home = tflplanner_home()) {
             "tflspec no longer reads; the study is open as last saved and cannot ",
             "be saved until they are changed as each line says (then ",
             "reload_from_spec()):\n",
+            paste0("  ", sp$problems$file, ": ", sp$problems$message,
+                   collapse = "\n"))
+  } else if (identical(sp$status, "invalid") && isTRUE(sp$not_changed)) {
+    pk <- sp$packages
+    message("The files below cannot be read with the packages installed now. ",
+            "Nobody changed them, and they stay as they are; the study is open ",
+            "as last saved and cannot be saved until this is put right. Update ",
+            "the packages (update_tflplanner()), start R again and open the study.\n",
+            if (NROW(pk)) paste0("  ", pk$package, ": last opened with ", pk$was, ifelse(pk$older, ", now an older one: ", ", now "),
+                               pk$now, "\n", collapse = ""),
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
   } else if (identical(sp$status, "invalid")) {

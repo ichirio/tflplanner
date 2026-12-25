@@ -98,7 +98,7 @@ register_study <- function(path, home = tflplanner_home()) {
     st <- .read_state(id, home)
     if (!is.null(st)) {
       st$path <- normalizePath(path, "/")
-      s <- .adopt_spec(st, home, full = is.null(st$files))
+      s <- .adopt_spec(st, home, full = is.null(st$files) || .other_build(st))
       if (!identical(s$spec$status, "invalid")) .write_state(s, home)
       .spec_note(s)
       .set_config("last_study", id, home)
