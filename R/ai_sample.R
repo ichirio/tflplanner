@@ -23,7 +23,7 @@
 # The AI sample as a study of its own (New study > the sample for the AI
 # tab): root/<id> made at once with tfl_ai_study_init() over the sample's
 # ADaM, copied into its data/adam; the TOC, the shells and the ADaM spec in
-# its docs/, the SAP in ai/docs/; registered.  Gives list(study, kit), the
+# its docs/, the SAP in docs/ too; registered.  Gives list(study, kit), the
 # kit's paths those in the study (the AI tab's step 1 filled with them),
 # and the study's copy of its `series`.  Nothing is left behind when it
 # fails.
@@ -52,7 +52,7 @@
               shells = vapply(kit$shells, put, "", sub = "docs", USE.NAMES = FALSE),
               adam = normalizePath(file.path(dir, adam), "/", mustWork = FALSE),
               adam_spec = put(kit$adam_spec, "docs"),
-              docs = vapply(kit$docs, put, "", sub = "ai/docs", USE.NAMES = FALSE))
+              docs = vapply(kit$docs, put, "", sub = "docs", USE.NAMES = FALSE))
   tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
   .study_series_copy(dir, series)
   s <- register_study(dir, home = home)
@@ -68,7 +68,7 @@
 #' spec and a SAP; no answers) into `samples/ai-sample` under the home; the
 #' study `root/<study_id>` is then made over the sample's ADaM
 #' ([tfl_ai_study_init()]) with the TOC, the shells and the ADaM
-#' spec in its `docs/`, the ADaM in `data/adam/` and the SAP in `ai/docs/`,
+#' spec in its `docs/` (the SAP too), the ADaM in `data/adam/`,
 #' with its copy of the template series `series` ([create_study()]), and
 #' registered.  Everything in it is fictional.
 #'

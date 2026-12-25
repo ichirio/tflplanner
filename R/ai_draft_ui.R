@@ -179,7 +179,7 @@ ai_ui <- function(id, lang = "en") {
                                  selectize = FALSE),
               shiny::selectizeInput(ns("sheets"),
                                     with_tip(paste0(t("Sheets for every request"), " (sheets)"),
-                                             t("Usually blank: each request carries the shell sheets found for its reports (the TOC table's shell column). Choose sheets only to add them whole to every request -- a sheet of notes common to all, or the shell of a report none was found for. Several can be chosen.")),
+                                             t("Each request carries the shell sheets found for its reports (the TOC table's shell column). The sheets here go into every request as well: the shells' general sheets (conventions, notes) are chosen at first; take one out, or add others. Several can be chosen. They are sent once, in the part all requests share.")),
                                     choices = character(), multiple = TRUE, width = "16rem",
                                     options = list(placeholder = t("none (the shells found)")))),
             # (fields side by side: their boxes level, whatever their labels' lines)
@@ -303,7 +303,7 @@ ai_ui <- function(id, lang = "en") {
           bslib::card_header(
             class = "d-flex flex-wrap gap-2 align-items-center",
             shiny::span(class = "me-auto", with_tip(
-              paste0(t("The agent's SPEC drafts"), " (ai/spec/outputs)"),
+              paste0(t("The AI's SPEC drafts"), " (ai/spec/outputs)"),
               t("Check reads every draft and checks it: ERROR, the SPEC does not read (it cannot be copied); WARNING, it reads but no program can be made from it yet; OK, a program can be made (whether the report is right is yours to see). An ERROR or WARNING row's fix text goes to the agent's chat. A row opened shows what the agent assumed and what it left to confirm."))),
             .btn(ns("status_reread"), paste0(t("Check"), " (tfl_ai_collect_answers, tfl_check_spec)"),
                  class = "btn-sm btn-primary"),
@@ -436,7 +436,7 @@ ai_ui <- function(id, lang = "en") {
 # and when (the button by its own name); what stops it when a package is missing
 .ai_refs_note <- function(t) {
   shiny::tagList(
-    shiny::div(sprintf(t("Copied into ai/docs/ when you press \"%s\"."), t("Write the requests"))),
+    shiny::div(sprintf(t("Put in docs/, their text made in ai/docs/, when you press \"%s\"."), t("Write the requests"))),
     shiny::div(t("Can be read: Word, PowerPoint, PDF, Excel, RTF, HTML, text (.txt, .md, .csv, .xml and so on)")))
 }
 
@@ -444,9 +444,9 @@ ai_ui <- function(id, lang = "en") {
 # follows what tfl_ai_doc_text() reads
 .ai_docs_help <- function(t) {
   if (.ai_dialog_ok()) {
-    return(sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose files with Browse...: they are added to the list below at once, and the \u00d7 beside one takes it off the list (the file itself is not deleted). Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
+    return(sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose files with Browse...: they are added to the list below at once, and the \u00d7 beside one takes it off the list (the file itself is not deleted). Formats read: %s. Every file stands in the study's docs/ (one from elsewhere is copied there); the agent and the send read only its text in ai/docs/ (made from %s, copied for the others). None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
                    .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE)))
   }
-  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
+  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. Every file stands in the study's docs/ (one from elsewhere is copied there); the agent and the send read only its text in ai/docs/ (made from %s, copied for the others). None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
           .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE))
 }

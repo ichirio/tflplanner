@@ -119,7 +119,7 @@
 #' @inheritParams tfl_ai_api_run
 #' @param rest `TRUE`: send what the study's sends have left -- the requests
 #'   not sent, stopped, or ended by an error or a time-out; a request that
-#'   "could not be fixed" is finished (send it with `requests =`) (6-6-1-17).
+#'   ended with an ERROR left is finished (send it with `requests =`) (6-6-1-17).
 #'   One left stays left until a later send finishes it, also when others are
 #'   sent on their own in between; one that was written anew since is not left.
 #'   It is sent from the start.
@@ -339,7 +339,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
 }
 
 # The requests a job did not finish (6-6-1-17): not sent, stopped (an
-# error, a time-out, a refusal, the job stopped); "could not be fixed" is
+# error, a time-out, a refusal, the job stopped); one with an ERROR left is
 # finished
 .ai_api_rest <- function(log) {
   st <- .ai_api_job_read(log)

@@ -54,7 +54,10 @@ last call's settings, \code{ai/prepare.yml} (see \emph{Repeating a call}).}
 wrong.}
 
 \item{sheets}{The sheets every request gets, whole: they are written once,
-to \code{ai/general_sheets.md}, which each request names.}
+to \code{ai/general_sheets.md}, which each request names.  \code{NULL}, the
+default: the shells' general sheets -- by their names: conventions,
+instructions, notes, a legend, abbreviations -- that are no shells
+themselves; \code{character()} for none.}
 
 \item{size, language, workbook, max_chars}{As \code{\link[=tfl_ai_write_requests]{tfl_ai_write_requests()}}:
 the reports a request holds (\code{NULL}, the default: 1), the language of
@@ -162,17 +165,18 @@ whatever tool the PC has (PowerShell, Python, R).  \code{character()}
 (default): neither, and \code{AGENTS.md} says not to open them.}
 
 \item{docs}{Documents the agent may read for what a request leaves
-unclear (a SAP, a data guide): their paths.  A study's documents live
-in the study folder (its \verb{docs/}): one inside the folder is read where
-it is, never copied -- a \code{.md} / \code{.txt} at its own path; a \code{.docx},
-\code{.pptx}, \code{.pdf}, workbook, \code{.csv} / \code{.tsv}, \code{.rtf} or \code{.html}, which
-an agent in the editor cannot read well, as its
-text written to \verb{ai/docs/<name>.md} (\code{\link[=tfl_ai_doc_text]{tfl_ai_doc_text()}}: the headings
-and tables kept).  One outside the study folder is copied into
-\verb{ai/docs/} (the agent works in the study folder), the text beside it
-for those kinds.  \code{AGENTS.md} names what the agent reads and which
-document a text stands for; the agent reads no other document.  \code{NULL}
-(default): none.}
+unclear (a SAP, a data guide): their paths.  Every one stands in the
+study's \verb{docs/}: one inside the study folder stays where it is, one
+from elsewhere is copied there (another file of that name in \verb{docs/}
+stops; to replace it, put the new file over it).  \verb{ai/docs/} holds the
+text the agent and the send read: for a \code{.docx}, \code{.pptx}, \code{.pdf},
+workbook, \code{.csv} / \code{.tsv}, \code{.rtf} or \code{.html}, which an agent in the
+editor cannot read well, the text written to \verb{ai/docs/<name>.md}
+(\code{\link[=tfl_ai_doc_text]{tfl_ai_doc_text()}}: the headings and tables kept); for a \code{.md},
+\code{.txt} or other text file, its copy.  A document an earlier version
+put into \verb{ai/docs/} and named from there stays there, its text beside
+it.  \code{AGENTS.md} names what the agent reads and which document a text
+stands for; the agent reads no other document.  \code{NULL} (default): none.}
 
 \item{agent_max_reads}{How many times for a request the agent may open
 a file or run a command beyond the request and the files it names;

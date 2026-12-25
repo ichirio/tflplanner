@@ -449,8 +449,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 # template report's parts (`template`, `data`, `content`, as the file
 # writes them) -- so tfl_ai_collect_answers() checks,
 # repairs, numbers the assumptions and writes the status as it does for an
-# answer.  A list: `blocks` (the drafts' `ai:` blocks, to be put back
-# after), `bad` (the files refused, with why) and `stray` (the drafts no
+# answer.  A list: `blocks` (the drafts read, with their `ai:` blocks), `bad` (the files refused, with why) and `stray` (the drafts no
 # request asks for).
 .ai_drafts_to_answers <- function(study_dir, ctxs, answers) {
   .ai_drafts_footer_below(study_dir)
@@ -502,38 +501,6 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 .ai_drafts_footer_below <- function(study_dir) {
   # (the study's footer lines are its configuration's `last` block: a draft's
   # footer lines are body lines, printed above them, so they cannot collide)
-  invisible(NULL)
-}
-
-# The drafts' `ai:` blocks put back on the files the check wrote (the check
-# writes a draft from the answer, without it); a draft the check did not
-# write (an answer refused) keeps the agent's file as it was.  What the
-# check assumed on its own -- the column widths it filled (item `widths`,
-# spec/_assumptions.yml) -- joins the draft's assumptions, so that the next
-# check, finding the widths there, still says they were the default ones.
-.ai_draft_blocks_restore <- function(study_dir, blocks) {
-  area <- file.path(study_dir, "ai", "spec", "outputs")
-  af <- tflspec::.study_path("assumptions", study_dir)
-  asm <- if (file.exists(af)) tryCatch(tflspec::.yaml_read(af), error = function(e) NULL)
-  if (!is.list(asm)) asm <- list()
-  for (id in names(blocks)) {
-    f <- file.path(area, paste0(id, ".yml"))
-    if (!file.exists(f)) next
-    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
-    if (is.null(o)) next
-    ai <- blocks[[id]]$ai
-    own <- Filter(function(e) is.list(e) && identical(.ai_file_id(e$output_id %||% ""), id) &&
-                    identical(e$item, "widths"), asm)
-    had <- any(vapply(ai$assumptions %||% list(), function(e) identical(e$item, "widths"), NA))
-    if (length(own) && !had) {
-      ai$assumptions <- c(ai$assumptions %||% list(), lapply(own, function(e) {
-        e[intersect(names(e), c("where", "item", "assumption", "value", "question"))]
-      }))
-    }
-    if (is.null(ai)) next
-    o$ai <- ai
-    tflspec::tfl_write_output(o, f)
-  }
   invisible(NULL)
 }
 

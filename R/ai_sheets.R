@@ -16,6 +16,22 @@
   "(?i)(^|[^a-z])(toc|contents?|index)([^a-z]|$)|table of contents|^lists?([^a-z]|$)|",
   "\u76ee\u6b21|\u4e00\u89a7\u8868|\u5e33\u7968\u4e00\u89a7|\u5e33\u7968\u30ea\u30b9\u30c8")
 
+# The sheets meant for every report -- conventions, instructions, notes, a
+# legend, abbreviations -- by their names (not a revision history, a readme):
+# those every request gets unless the person says otherwise
+.ai_general_name <- function(sheet) {
+  grepl("(?i)convention|instruction|notes?\\b|legend|abbreviation|glossary", sheet, perl = TRUE) &
+    vapply(.ai_ids_in(sheet), nrow, 1L) == 0L
+}
+
+# ... of the workbooks read (`info`: tfl_ai_read_shell()$sheets): in the
+# shells' workbooks, when they are apart from the TOC's; no shell, not hidden
+.ai_general_sheets <- function(info) {
+  hidden <- if (is.null(info$hidden)) FALSE else info$hidden %in% TRUE
+  apart <- length(unique(info$book)) > 1L & info$book == info$book[1L]
+  info$sheet[info$role %in% "other" & !hidden & !apart & .ai_general_name(info$sheet)]
+}
+
 # 6-2-3-1-10-1, ai/general_sheets.md: the text of the sheets for every request, once for the
 # study: it is in the part of a send all requests share, which the cache keeps
 .ai_general_file <- "general_sheets.md"

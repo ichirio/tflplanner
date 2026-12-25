@@ -645,8 +645,9 @@
   if (file.exists(to)) {
     same <- identical(unname(tools::md5sum(f)), unname(tools::md5sum(to)))
     if (same) return(normalizePath(to, "/"))
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(f)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(f), basename(f)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(file.copy(f, to))) {
@@ -670,8 +671,9 @@
                 normalizePath(to, "/", mustWork = FALSE))) return(to)
   if (file.exists(to)) {
     if (identical(unname(tools::md5sum(toc)), unname(tools::md5sum(to)))) return(to)
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(name)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(name), basename(name)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(suppressWarnings(file.copy(toc, to)))) {
@@ -936,21 +938,46 @@
   normalizePath(out, "/", mustWork = FALSE)
 }
 
-# The documents already in a study's ai/docs/ (a SAP the study came with, say),
-# as step 1's references before any request is written -- not the text made
-# from one (sap.md beside sap.docx), which the requests write themselves.  Their
-# paths ("/" separated); none when there is no such folder
+# The documents a study already has, as step 1's references before any request
+# is written: those in its docs/ -- not the workbooks (the TOC, the shells, the
+# ADaM spec: step 1 has fields for them, and a data guide is added by hand) nor
+# a define.xml -- and the documents an earlier version put into ai/docs/ (a
+# SAP the study came with, say), not the text made from one (sap.md beside
+# sap.docx), which the requests write themselves.  Their paths ("/"
+# separated); none when there is no such folder
 .ai_docs_in_study <- function(dir) {
-  d <- file.path(dir, "ai", "docs")
-  if (is.null(dir) || !dir.exists(d)) return(character())
-  f <- list.files(d, full.names = FALSE)
+  if (is.null(dir)) return(character())
+  list_in <- function(d) if (dir.exists(d)) list.files(d, full.names = FALSE) else character()
+  docs <- list_in(file.path(dir, "docs"))
+  ext <- tolower(tools::file_ext(docs))
+  docs <- docs[ext %in% names(.ai_doc_formats()) & !ext %in% c("xlsx", "xlsm", "xls") &
+                 !grepl("^define.*[.]xml$", docs, ignore.case = TRUE)]
+  f <- list_in(file.path(dir, "ai", "docs"))
   stem <- tools::file_path_sans_ext(f)
   ext <- tolower(tools::file_ext(f))
-  # (a .md written from a document of the same name: its text)
-  made <- ext == "md" & stem %in% stem[ext %in% setdiff(.ai_doc_exts(), "md")]
-  f <- f[!made]
-  if (!length(f)) return(character())
-  normalizePath(file.path(d, f), "/", mustWork = FALSE)
+  # (a .md written from a document of the same name -- there or in docs/ --: its text;
+  # a copy of one in docs/)
+  conv <- setdiff(.ai_doc_exts(), "md")
+  from <- c(stem[ext %in% conv], tools::file_path_sans_ext(docs)[tolower(tools::file_ext(docs)) %in% conv])
+  made <- ext == "md" & stem %in% from
+  f <- f[!made & !f %in% docs]
+  out <- c(if (length(docs)) file.path(dir, "docs", docs), if (length(f)) file.path(dir, "ai", "docs", f))
+  if (!length(out)) return(character())
+  normalizePath(out, "/", mustWork = FALSE)
+}
+
+# 6-2-3-4-5-1: how many of the person's documents go with the requests -- those
+# the last writing of the requests was given, their text in ai/docs/ (what a
+# send takes along, .ai_api_docs()) -- as the status line says it.  In the
+# warning colour when the study has documents and none goes.
+.ai_refs_count <- function(dir) {
+  f <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(dir)$docs)))
+  sum(file.exists(file.path(dir, "ai", f)) & tolower(tools::file_ext(f)) %in% names(.ai_doc_formats()))
+}
+.ai_refs_said <- function(dir, t) {
+  n <- tryCatch(.ai_refs_count(dir), error = function(e) 0L)
+  if (n) return(shiny::span(class = "ai-refs-n", sprintf(t("references %d"), n)))
+  shiny::span(class = paste("ai-refs-n", if (length(.ai_docs_in_study(dir))) "text-warning-emphasis fw-bold"), t("references: none"))
 }
 
 # A dialog of utils (or tcltk) that could not open: said so, with what to

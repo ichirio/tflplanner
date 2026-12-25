@@ -118,7 +118,7 @@ ai_api_jobs_panel <- function(ns) {
 # How a request stands, beside its tick: an answer's status, or that there is
 # none -- one written anew since its answer is not sent yet, never its old "OK"
 .ai_jobs_pick_state <- function(state, t) {
-  w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("could not be fixed"))
+  w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("ERROR remains: go on in step 3"))
   if (is.null(state) || !state %in% names(w)) return(NULL)
   shiny::span(class = paste("text-nowrap", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
 }
@@ -233,7 +233,7 @@ ai_api_jobs_panel <- function(ns) {
 # places.  The results by status:
 .ai_jobs_results <- function(d, t) {
   k <- c(OK = d$ok, WARNING = d$warning)
-  k[t("could not be fixed")] <- d$could_not_fix
+  k[t("ERROR remains")] <- d$could_not_fix
   k[t("stopped")] <- d$stopped
   k <- k[k > 0L]
   if (!length(k)) "" else paste(sprintf("%s %d", names(k), k), collapse = " \u00b7 ")

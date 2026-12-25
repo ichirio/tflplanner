@@ -24,6 +24,7 @@
 "Send again the requests an answer changes","答えで変わる依頼を送り直す"
 "These requests are sent once more. It costs once more.","これらの依頼をもう一度送ります。費用ももう一度かかります。"
 "No question from the AI yet.","AI からの質問はまだありません。"
+"No question without an answer.","未回答の質問はありません。"
 "%d questions, %d not answered","%d 件、未回答 %d 件"
 "%d questions need an answer: without it their requests' drafts are not written.","答えが要る質問が %d 件あります。答えがないと、その依頼の下書きは書かれません。"
 "Save the answers first.","先に答えを保存してください。"

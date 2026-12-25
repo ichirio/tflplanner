@@ -589,16 +589,17 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   parent <- sp$parent
   # the agent's drafts (ai/spec/outputs/<id>.yml) are the answers: each
   # request's become one answer in a folder of the check's own, read as an
-  # answer is; the drafts' `ai:` blocks (assumptions, confirm) are put back
-  # after
+  # answer is.  The check reads them: what it makes of an answer (its form,
+  # its column widths) goes into a folder of its own (`apart`), never into
+  # the draft, which stays as the agent or the person left it
   answers <- tempfile("tfl-ai-answers-")
-  dir.create(answers)
+  apart <- file.path(answers, "outputs")
+  dir.create(apart, recursive = TRUE)
   on.exit(unlink(answers, recursive = TRUE), add = TRUE)
   drafts <- .ai_drafts_to_answers(study_dir, ctxs, answers)
   blocks <- drafts$blocks
-  if (length(blocks)) on.exit(.ai_draft_blocks_restore(study_dir, blocks), add = TRUE)
   drafts_of <- function(ids) paste(sprintf("ai/spec/outputs/%s.yml", ids), collapse = ", ")
-  # (a study with the AI's drafts apart: the answers write them there)
+  # (a study with the AI's drafts apart: read there)
   area_opt <- .ai_area_options(study_dir)
   if (!is.null(area_opt)) on.exit(options(area_opt), add = TRUE)
   # each request's study folder is this one, wherever it was written (a
@@ -723,15 +724,11 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
            repair = rel(repairs, paste0(nm, ".md")), drafts = drafts_of(ids))
     } else {
       # only the reports this request asked for (another is warned of)
-      # (6-6-1-2-3: while one draft is mended, .ai_api_check(only = ), only it
-      # is written: the others' files stay as they are, to the byte)
-      only <- getOption("tflplanner.ai_only")
-      take <- if (is.null(only)) ids else intersect(ids, only)
       keep <- a
-      keep$outputs <- a$outputs[names(a$outputs) %in% take]
+      keep$outputs <- a$outputs[names(a$outputs) %in% ids]
       if (!is.null(keep$assumption_rows)) {
         r <- keep$assumption_rows
-        keep$assumption_rows <- r[(is.null(only) & is.na(r$output_id)) | r$output_id %in% take, , drop = FALSE]
+        keep$assumption_rows <- r[is.na(r$output_id) | r$output_id %in% ids, , drop = FALSE]
       }
       # (the ADaM's variables: a listing's columns given their widths)
       keep$vars <- ctxs[[nm]]$context$datasets
@@ -747,11 +744,10 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
             keep$outputs[[ids[1L]]] <- own
           }
         }
-        if (!is.null(only)) keep$outputs <- keep$outputs[names(keep$outputs) %in% only]
       }
       if (is.null(wrote)) {
         wrote <- tryCatch({
-          if (length(keep$outputs)) tfl_ai_unpack(keep, study_dir, overwrite = overwrite)
+          if (length(keep$outputs)) .ai_unpack_apart(keep, study_dir, overwrite, normalizePath(apart, winslash = "/"))
           NULL
         }, error = function(e) conditionMessage(e))
       }
@@ -959,6 +955,14 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   }
   if (!nrow(rl)) return(NULL)
   cbind(request = request, rl, stringsAsFactors = FALSE)
+}
+
+# An answer's report files made in the folder `to` instead of the drafts',
+# its tables not built for their widths (the build makes its own, .ai_run())
+.ai_unpack_apart <- function(answer, study_dir, overwrite, to) {
+  old <- options(tflspec.outputs_dir = to)
+  on.exit(options(old), add = TRUE)
+  .ai_unpack_table(answer, study_dir, overwrite, widths = FALSE)
 }
 
 # A report's reason when another draft of its request has the error (the
