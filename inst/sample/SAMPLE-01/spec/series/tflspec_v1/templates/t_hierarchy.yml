@@ -738,10 +738,10 @@ content:
     when: "{hierarchy_rd_multi}"
   # (the widths with the difference's column: style_table's, and
   # the difference; a later plan_columns() replaces the widths whole)
-  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}}
+  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}, cell_format: !r rtfreporter::fmt_value_paren}
     id: risk_diff_columns
     when: "{hierarchy_rd_single}"
-  - plan_columns: {widths: "{hierarchy_rd_widths_many}"}
+  - plan_columns: {widths: "{hierarchy_rd_widths_many}", cell_format: !r rtfreporter::fmt_value_paren}
     id: risk_diff_pairs_columns
     when: "{hierarchy_rd_multi}"
   - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}

@@ -7,7 +7,7 @@
 a2t_sets <- c(`T-14-1-1` = "SAF", `T-14-1-1C` = "SAF", `T-14-1-1S` = "SAF", `T-14-1-2` = "SAF",
               `T-14-1-3` = "SAF", `T-14-1-4` = "SCRF", `T-14-1-5` = "ENR", `T-14-1-6` = "ENR",
               `T-14-2-1` = "SAF", `T-14-2-2` = "SAF", `T-14-2-3` = "SAF", `T-14-3-1` = "SAF",
-              `T-14-3-1C` = "SAF", `F-14-2-4` = "SAF")
+              `T-14-3-1C` = "SAF", `T-14-3-2` = "SAF", `F-14-2-4` = "SAF")
 
 a2t_sample_dir <- function() system.file("sample", "SAMPLE-01", package = "tflplanner")
 
@@ -39,7 +39,7 @@ test_that("SAMPLE-01's reports: each set read where its data says it, the progra
   new <- file.path(root, "SAMPLE-01")
   sn <- tflspec::tfl_read_study_spec(new)
   on <- tflspec::tfl_read_outputs(new)
-  expect_length(on, 19L)
+  expect_length(on, 20L)
   for (id in names(a2t_sets)) {
     expect_identical(tflspec::tfl_report_set(on[[id]]), a2t_sets[[id]], info = id)
   }
