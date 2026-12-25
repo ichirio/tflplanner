@@ -953,6 +953,20 @@
   normalizePath(file.path(d, f), "/", mustWork = FALSE)
 }
 
+# 6-2-3-4-5-1: how many of the person's documents go with the requests -- those
+# the last writing of the requests was given, their text in ai/docs/ (what a
+# send takes along, .ai_api_docs()) -- as the status line says it.  In the
+# warning colour when the study has documents and none goes.
+.ai_refs_count <- function(dir) {
+  f <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(dir)$docs)))
+  sum(file.exists(file.path(dir, "ai", f)) & tolower(tools::file_ext(f)) %in% names(.ai_doc_formats()))
+}
+.ai_refs_said <- function(dir, t) {
+  n <- tryCatch(.ai_refs_count(dir), error = function(e) 0L)
+  if (n) return(shiny::span(class = "ai-refs-n", sprintf(t("references %d"), n)))
+  shiny::span(class = paste("ai-refs-n", if (length(.ai_docs_in_study(dir))) "text-warning-emphasis fw-bold"), t("references: none"))
+}
+
 # A dialog of utils (or tcltk) that could not open: said so, with what to
 # do instead
 .ai_dialog_try <- function(expr) {

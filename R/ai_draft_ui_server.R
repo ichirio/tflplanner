@@ -147,7 +147,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
                 sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
                 if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
-              collapse = "  |  "))
+              collapse = "  |  "),
+        " | ", .ai_refs_said(path(), t))
     })
 
     # -- 6-2-7-3: instruction files of another version -----------------------
