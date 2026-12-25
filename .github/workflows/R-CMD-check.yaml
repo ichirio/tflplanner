@@ -93,7 +93,9 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
+      # (no R_KEEP_PKG_SOURCE: with it every warning of a test carried the
+      # packages' source in its trace, up to 47 MB each, and the process that
+      # collects the results grew until the runner was lost)
       # (the tests' workers, tests/testthat.R; the macOS runner has 3 cores)
       TFLPLANNER_TEST_WORKERS: ${{ matrix.config.os == 'macos-latest' && 3 || 4 }}
 
@@ -110,6 +112,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          cache-version: no-source  # (not the packages kept from before, with their source)
           extra-packages: any::rcmdcheck
           needs: check
 
@@ -133,7 +136,7 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
+      # (no R_KEEP_PKG_SOURCE: as in R-CMD-check above)
       TFLPLANNER_TEST_WORKERS: 4
       R_MIN: '4.3'
       PPM_DATE: '2026-07-07'
@@ -198,6 +201,7 @@ jobs:
           dependencies: '"hard"'
           # no `needs: check`: the pinned packages' own Config/Needs/check
           # (shiny's: shinytest2) would ask for newer packages than the minimums
+          cache-version: no-source  # (not the packages kept from before, with their source)
           extra-packages: any::rcmdcheck ${{ steps.pins.outputs.refs }} ggsurvfit@1.1.0
 
       - name: The repository and the versions installed
