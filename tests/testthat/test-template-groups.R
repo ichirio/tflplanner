@@ -40,6 +40,22 @@ test_that("an argument stands with the one thing it shapes, or with the common o
   expect_identical(g[["both"]], "common")
   expect_identical(g[["last"]], "content:own_layout")
   expect_identical(g[["order"]], "content:plan_sort")
+  # shared by one always there and two made only when asked for: common
+  d <- groups_def()
+  d$analysis[[4L]] <- list(id = "RATIO", when = "{ref}", vars = "{vars}")
+  g <- .tpl_arg_groups(d)
+  expect_identical(g[["vars"]], "common")
+  # (by two made only when asked for: common too)
+  d$analysis[[4L]] <- list(id = "RATIO", when = "{ref}", args = "{level_text}")
+  g <- .tpl_arg_groups(d)
+  expect_identical(g[["vars"]], "analysis:MAIN")
+  expect_identical(g[["level"]], "common")
+})
+
+test_that("a definition that makes nothing (a page only) has common arguments only", {
+  d <- list(params = list(size = list(step = "page"), by = list(step = "analysis")), page = list(rtf_page = list()))
+  expect_identical(nrow(.tpl_objects(d)), 0L)
+  expect_identical(unname(.tpl_arg_groups(d)), c("common", "common"))
 })
 
 test_that("the groups in order: the common ones first, then as the definition has them; the words of their headings", {
@@ -76,7 +92,7 @@ test_that("a group shows its key arguments, the others folded with their count; 
     g, up = "x", row = function(a, upper) shiny::span(paste0("field-", a)), lang = "en")))
   expect_match(h, "(?s)Rate.*[(]A[)].*field-x.*More settings [(]1[)].*field-y.*Test", perl = TRUE)
   b <- sub("(?s).*(<details[^>]*data-group=\"analysis:B\".*)", "\\1", h, perl = TRUE)
-  expect_match(b, "(?s)<summary.*Test.*[(]B[)].*>2<.*</summary>.*field-z.*field-w", perl = TRUE)
+  expect_match(b, "(?s)<summary.*Test.*[(]B[)].*>[(]2[)]<.*</summary>.*field-z.*field-w", perl = TRUE)
   expect_false(grepl("^<details[^>]* open", b))
   # (opened before: open when it is drawn again)
   h <- as.character(shiny::tagList(.tpl_groups_ui(

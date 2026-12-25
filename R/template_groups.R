@@ -26,8 +26,8 @@
 # The group of each argument of `def` (tflspec's record of a definition):
 # a named character vector, "<step>:<id>" of the one object of its step it
 # shapes, "common" when it shapes several of them, or none of its own step.
-# An object made only when an argument asks for it (`when:`) leaves an
-# argument with the object that is always there.
+# One shared by just two, one always there and one made only when an argument
+# asks for it (`when:`), stays with the one always there.
 .tpl_arg_groups <- function(def) {
   prm <- def$params
   der <- def$derive
@@ -43,8 +43,9 @@
   uses <- lapply(obj$entry, function(e) full(.tpl_reads(e)))
   vapply(names(prm), function(a) {
     k <- which(obj$step == as.character(prm[[a]]$step %||% "")[1L] & vapply(uses, function(u) a %in% u, NA))
-    if (length(k) > 1L && !all(obj$when[k])) k <- k[!obj$when[k]]
+    always <- unique(obj$key[k][!obj$when[k]])
     k <- unique(obj$key[k])
+    if (length(k) == 2L && length(always) == 1L) k <- always
     if (length(k) == 1L) k else "common"
   }, "")
 }
@@ -68,7 +69,7 @@
                     label = get("label", ""), when = get("when", NA))
   # (a function's items are one group: the cells of the counts and those of
   # the events)
-  out$key <- paste0(out$step, ":", ifelse(is.na(out$fn), out$id, out$fn))
+  out$key <- sprintf("%s:%s", out$step, ifelse(is.na(out$fn), out$id, out$fn))
   out$entry <- lapply(x, function(o) o$entry)
   out
 }
@@ -142,7 +143,7 @@
         open = if (isTRUE(open(fold))) NA,
         ontoggle = sprintf("Shiny.setInputValue('%s', this.open)", fold),
         shiny::tags$summary(class = "rp-arg-group-line", head,
-                            shiny::tags$span(class = "rp-group-id", sprintf("%d", length(low)))),
+                            shiny::tags$span(class = "small", sprintf("(%d)", length(low)))),
         shiny::div(class = "rp-card-body", fields())))
     }
     shiny::div(
