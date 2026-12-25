@@ -8,8 +8,7 @@ skip_on_cran()
 # a study with tflspec's fictional ADaM data and a series template report
 gc717_study <- function(home, id, args) {
   skip_if_not_installed("cards")
-  need <- c("tfl_arg_defs", "tfl_ai_study_init")
-  skip_if_not(all(need %in% getNamespaceExports("tflspec")), "this tflspec has no series templates")
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"), "this tflspec has no series templates")
   skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                        error = function(e) FALSE), "this tflspec has no series templates")
   d <- file.path(studies_root(home), id)
@@ -53,7 +52,7 @@ test_that("a series template's columns are the data row's dataset's, not every d
 
 test_that("a template card's switch with no default is drawn off: its first FALSE is no edit", {
   home <- local_home()
-  id <- gc717_study(home, "G717", list(by = "TRT01A", continuous = "AGE"))
+  id <- gc717_study(home, "G717", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-717-1", nav = "make", step = "content", content_nav = "content")
@@ -143,7 +142,8 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
   skip_if_quick()
   home <- local_home()
-  id <- gc717_study(home, "G717A", list(by = "TRT01A"))
+  # (the one missing: the variables of the rows, continuous or categorical)
+  id <- gc717_study(home, "G717A", list(population = "SAF", by = "TRT01A"))
   p <- open_study(id)$planner
   e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
   skip_if_not(inherits(e, "tflspec_template_args_missing"),
