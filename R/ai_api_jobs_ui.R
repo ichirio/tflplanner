@@ -94,7 +94,7 @@ ai_api_jobs_panel <- function(ns) {
     cur <- if (!is.na(d$waiting[i])) {
       # (6-6-1-17-2: what it waits for and since when; the date too after midnight)
       since <- as.POSIXct(d$waiting_since[i], format = "%Y-%m-%d %H:%M:%S")
-      at <- if (is.na(since)) "" else format(since, if (as.Date(since) == Sys.Date()) "%H:%M" else "%m/%d %H:%M")
+      at <- if (is.na(since)) "" else format(since, if (identical(format(since, "%Y%m%d"), format(Sys.time(), "%Y%m%d"))) "%H:%M" else "%m/%d %H:%M")
       shiny::div(class = "text-warning-emphasis", sprintf(
         t(if (identical(d$waiting[i], "keys"))
           "Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself."
