@@ -1457,7 +1457,15 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       invisible(TRUE)
     }
-    shiny::observeEvent(path(), restore_step1(path()), ignoreNULL = FALSE)
+    # (the study read again -- a connection chosen, a save -- is the same study:
+    # what is typed in step 1 stays)
+    step1_of <- NULL
+    shiny::observeEvent(path(), {
+      p <- path()
+      if (!is.null(p) && identical(p, step1_of)) return()
+      step1_of <<- p
+      restore_step1(p)
+    }, ignoreNULL = FALSE)
     output$step1_note <- shiny::renderUI({
       from <- step1_from()
       err <- step1_error()

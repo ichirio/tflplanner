@@ -146,6 +146,22 @@
   out
 }
 
+# Questions just answered (`q`: request, text) that were answered before and
+# are asked again: the older answer's line goes from decisions.md, the new one
+# in its place (the AI would be sent both).  Gives `rec` (what each answer
+# answers) without the lines gone.  Called under the lock
+.ai_api_older_answers_drop <- function(study_dir, rec, q) {
+  b <- .ai_api_answers_before(study_dir)
+  key <- function(request, text) paste(request, .ai_api_question_key(text))
+  gone <- b$decision[!is.na(b$question) & key(b$request, b$question) %in% key(q$request, q$text)]
+  gone <- gone[!is.na(gone)]
+  if (!length(gone)) return(rec)
+  dec <- tfl_ai_decisions_read(study_dir)
+  f <- file.path(study_dir, "ai", "decisions.md")
+  .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-dec$line[dec$id %in% gone]], f)
+  rec[setdiff(names(rec), gone)]
+}
+
 # The default a question says it took ("-- default taken: <x>"; on a line of
 # its own also without the dashes), NA when none
 .ai_api_default_taken <- function(text) {
@@ -298,7 +314,8 @@
 #' [tfl_ai_decisions_write()]; its source becomes `(answer, Q<n>,
 #' <request>)`.  A question with no such line (a BLOCKER: there was no
 #' default) gets a new line, its scope the request's reports.  The file's
-#' other lines are kept.  Answering a question again replaces its answer.
+#' other lines are kept.  Answering a question again replaces its answer,
+#' also when the AI asked it anew and the answer given before was kept.
 #'
 #' @param study_dir The study folder.
 #' @param answers The answers: a data frame with `id` (`"Q2"`), `answer`
@@ -432,7 +449,7 @@ tfl_ai_api_answer <- function(study_dir, answers) {
       rec[[now$id[k]]] <- list(request = q$request[at[i]], id = q$id[at[i]], question = q$text[at[i]])
     }
   }
-  .ai_api_answers_write(study_dir, rec)
+  .ai_api_answers_write(study_dir, .ai_api_older_answers_drop(study_dir, rec, q[at, , drop = FALSE]))
   # 6-6-6-7: the same as the default taken, or not (a BLOCKER had none)
   differs <- q$blocker[at] | q$late[at] | !.ai_api_same(a$answer, q$default_taken[at])
   reqs <- unique(q$request[at])

@@ -52,6 +52,25 @@ test_that("6-6-6-4-2: an answer stays with its question when the new reply asks 
   expect_true("mean" %in% tfl_ai_decisions_read(d)$decision)
 })
 
+test_that("6-6-6-4-2: a question answered before and asked again: the newer answer replaces the older", {
+  d <- kept_study()
+  pop <- "Q1 [demographics-1] T-14-1-1: which population?"
+  other <- "Q1 [demographics-1] T-14-1-1: mean or median first?"
+  answer <- function(id, x) suppressMessages(tfl_ai_api_answer(d, stats::setNames(list(x), paste0("demographics-1:", id))))
+  tfl_ai_decisions_write(d, data.frame(scope = "all", topic = "mine", decision = "my own", source = "person"))
+  ask(d, "demographics-1", pop)
+  answer("Q1", "the safety population")
+  # the next reply does not ask it (its answer is given before), the one after does
+  ask(d, "demographics-1", other)
+  answer("Q1", "mean")
+  expect_identical(.ai_api_answers_before(d)$answer, "the safety population")
+  ask(d, "demographics-1", c(other, "Q2 [demographics-1] T-14-1-1: Which population? -- default taken: SAF"))
+  answer("Q2", "the ITT population")
+  expect_identical(tfl_ai_decisions_read(d)$decision, c("my own", "mean", "the ITT population"))
+  expect_identical(nrow(.ai_api_answers_before(d)), 0L)
+  expect_identical(tfl_ai_api_questions(d)$answer, c("mean", "the ITT population"))
+})
+
 test_that("6-6-6-4-2: an answer line of before the question's text was kept is listed with its number and topic", {
   d <- kept_study()
   ask(d, "demographics-1", "Q1 [demographics-1] T-14-1-1: mean or median first?")

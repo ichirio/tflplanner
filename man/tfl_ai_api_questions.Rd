@@ -49,7 +49,8 @@ Where the AI would have asked, it took a default and recorded it in
 replaces that line's decision, in its place, through
 \code{\link[=tfl_ai_decisions_write]{tfl_ai_decisions_write()}}; its source becomes \verb{(answer, Q<n>, <request>)}.  A question with no such line (a BLOCKER: there was no
 default) gets a new line, its scope the request's reports.  The file's
-other lines are kept.  Answering a question again replaces its answer.
+other lines are kept.  Answering a question again replaces its answer,
+also when the AI asked it anew and the answer given before was kept.
 }
 \examples{
 \dontrun{
