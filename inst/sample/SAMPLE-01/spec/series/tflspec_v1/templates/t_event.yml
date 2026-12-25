@@ -548,10 +548,10 @@ content:
     when: "{event_rd_multi}"
   # (the widths with the difference's column; a later plan_columns() replaces
   # the widths whole)
-  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}}
+  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}, cell_format: !r rtfreporter::fmt_value_paren}
     id: risk_diff_columns
     when: "{event_rd_single}"
-  - plan_columns: {widths: "{event_rd_widths_many}"}
+  - plan_columns: {widths: "{event_rd_widths_many}", cell_format: !r rtfreporter::fmt_value_paren}
     id: risk_diff_pairs_columns
     when: "{event_rd_multi}"
   - plan_col_header: {header: "{event_header}"}

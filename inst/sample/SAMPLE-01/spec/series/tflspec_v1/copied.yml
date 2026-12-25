@@ -197,15 +197,15 @@ templates/t_event.yml:
     source: package
     version: 0.0.24.9238
     template: t_event
-  at: 2026-12-25 10:26:23
-  md5: 68bbdda06edc521c1db546a115dad802
+  at: 2026-12-25 10:35:43
+  md5: 7d335808a945173b1ddf7de407814660
 templates/t_hierarchy.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 09:18:49
-  md5: 4d12a8e3e63d23988bd11ca32685bd5e
+  at: 2026-12-25 10:35:43
+  md5: 7cde0b9b00de8c53b0d5f676ee846605
 templates/t_lab_shift.yml:
   from:
     source: package
