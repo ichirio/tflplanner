@@ -57,8 +57,11 @@
   b <- serialize(list(.program_key(p, id, with_dir), .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
 }
-# (the definition as the records had it until the study's folder left the key:
-# such a record of a study still in its folder counts as today's)
+# (the definition as the records had it until the study's folder left the key
+# (versions up to 0.0.2.9286): such a record of a study still in its folder counts
+# as today's, and the next save writes today's.  It can go, with `def_old`
+# and `with_dir`, from the release after the next one: every study in use
+# has been saved by then)
 .program_def_md5_old <- function(p, id) {
   tryCatch(.program_def_md5(p, id, with_dir = TRUE), error = function(e) NULL)
 }
