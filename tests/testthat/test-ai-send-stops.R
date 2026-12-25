@@ -22,6 +22,8 @@ test_that("6-6-1-13: a refused key or an unknown model ends the send at once; th
     auth = refused(401L, "authentication_error", "invalid x-api-key"),
     auth = refused(403L, "permission_error", "no access"),
     model = refused(404L, "not_found_error", "model: claude-none"),
+    # (Bedrock: an unknown model is a 400)
+    model = refused(400L, "ValidationException", "The provided model identifier is invalid."),
     not_service = list(status = 403L, body = "<html><body>Sign in, A. Person</body></html>"))
   for (i in seq_along(cases)) {
     r <- good_replies()
@@ -40,12 +42,15 @@ test_that("6-6-1-13: a refused key or an unknown model ends the send at once; th
     expect_no_match(said, "stopped at|Person")
   }
   # one request may be wrong by itself: the next one is sent
-  r <- good_replies()
-  r[["demographics-1"]] <- list(refused(400L, "invalid_request_error", "messages: too long"))
-  seen <- local_api_mock(r)
-  res <- suppressMessages(tfl_ai_api_run(d, requests = two, connection = "claude"))
-  expect_identical(res$status, c("stopped", "ok"))
-  expect_identical(length(seen$calls), 2L)
+  # (also when its text has the word model in it)
+  for (said in c("messages: too long", "thinking is not supported for this model")) {
+    r <- good_replies()
+    r[["demographics-1"]] <- list(refused(400L, "invalid_request_error", said))
+    seen <- local_api_mock(r)
+    res <- suppressMessages(tfl_ai_api_run(d, requests = two, connection = "claude"))
+    expect_identical(res$status, c("stopped", "ok"))
+    expect_identical(length(seen$calls), 2L)
+  }
 })
 
 test_that("6-6-1-13, 6-6-1-17: after a refused key 'send the rest' takes every request that has no answer", {

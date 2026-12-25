@@ -1163,10 +1163,11 @@ print.tfl_ai_api_run <- function(x, ...) {
       cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
                           conditionMessage(sent))
       message("  ", cur$reason)
-      # (every request after this one would fail the same way; a 400 may be
-      # about this request alone)
+      # (every request after this one would fail the same way.  Stage "model"
+      # is a 404, or a 400 that says the model ID is wrong, as Bedrock
+      # answers; any other 400 may be about this request alone)
       words <- switch(sent$stage %||% "", expired = "the AWS keys have expired", auth = "the key was refused",
-                      model = if (identical(sent$status, 404L)) "the model was not found")
+                      model = "the model was not found")
       if (!is.null(words)) runs$ends <- list(reason = cur$reason, words = words)
       cur$reason <- back(cur$reason)
       .ai_api_run_row(log, runs, req, round, if (identical(sent$stage, "timeout")) "timeout" else "error",
