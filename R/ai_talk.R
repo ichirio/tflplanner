@@ -156,13 +156,15 @@
 #'   `"question"`), `request`, `output_id`, `short`, `text`, `done`, `how`
 #'   (`"answered"`, `"mended"`, `"left"`; `NA` while it is left to do), `by`
 #'   (of a finding mended with others: when), `explained`, `proposal`
-#'   (`"answer"`, `"draft"`, `NA`); its attribute `check` says whether the
+#'   (`"answer"`, `"draft"`, `NA`), `lost` (mended here, and a later send of
+#'   the request took the mend out again: [tfl_ai_api_rewritten()]); its attribute `check` says whether the
 #'   check is of the present drafts (`"now"`, `"old"`, `"none"`).
 #'   `tfl_ai_talk()`: invisibly, the turn as kept.
 #'   `tfl_ai_talk_get()`: a list: `turns`, `asking`, `error`, `cost_usd`,
 #'   `answers` (the open answers by item) and `drafts` (the open drafts by
 #'   report: `turn`, `mends`, `old` -- whether the draft has changed since --,
-#'   `diff`), `taken` (by report: `turn`, `at`, `level`, `first`).
+#'   `diff`), `taken` (by report: `turn`, `at`, `level`, `first`), `rewritten`
+#'   ([tfl_ai_api_rewritten()]).
 #'   `tfl_ai_talk_adopt()`: invisibly, a data frame, a row a proposal:
 #'   `what`, `kind`, `ok`, `level` (the check's, of the report), `left` (how
 #'   many of its findings are still there), `message` (why it failed).
@@ -183,12 +185,17 @@ tfl_ai_talk_items <- function(study_dir) {
   talk <- .ai_talk_talk(study_dir)
   told <- unique(unlist(lapply(talk$turns, function(x) names(x$parts))))
   open <- .ai_talk_open(talk, state)
+  # 6-6-1-2-7: the items mended here whose mend a send took out again
+  gone_at <- tfl_ai_api_rewritten(study_dir)
+  lost <- unlist(lapply(names(state$reports), function(id) {
+    if (any(gone_at$where[gone_at$output_id == id] %in% unlist(state$reports[[id]]$where))) unlist(state$reports[[id]]$items)
+  }))
   row <- function(item, kind, request, output_id, short, text, how, by = NA_character_) {
     prop <- if (!is.null(open$answers[[item]])) "answer" else
       if (.ai_talk_is_finding(item) && item %in% unlist(open$drafts[[output_id]]$mends)) "draft" else NA_character_
     data.frame(item = item, kind = kind, request = request, output_id = output_id, short = tflspec::.ai_one_line(short),
                text = text, done = !is.na(how), how = how, by = by, explained = item %in% told,
-               proposal = if (is.na(how)) prop else NA_character_, stringsAsFactors = FALSE)
+               proposal = if (is.na(how)) prop else NA_character_, lost = is.na(how) && item %in% lost, stringsAsFactors = FALSE)
   }
   left <- function(item, of, text) if (is.null(.ai_talk_left(study_dir, state, item, of, text))) NA_character_ else "left"
   q <- tfl_ai_api_questions(study_dir)
@@ -210,10 +217,11 @@ tfl_ai_talk_items <- function(study_dir) {
   # (findings once talked about that the check has no more: done)
   gone <- state$items[!names(state$items) %in% c(f$item, vapply(qs, function(x) x$item, ""))]
   gone <- Filter(function(x) !is.null(x$level) && x$output_id %in% unlist(ids), gone)
-  was <- if (identical(fd$state, "now")) lapply(names(gone), function(k) {
+  if (!identical(fd$state, "now")) gone <- gone[names(gone) %in% lost]
+  was <- lapply(names(gone), function(k) {
     x <- gone[[k]]
-    row(k, x$level, req_of(x$output_id), x$output_id, x$text, x$text, "mended",
-        as.character(state$reports[[x$output_id]]$at %||% NA_character_))
+    row(k, x$level, req_of(x$output_id), x$output_id, x$text, x$text,
+        if (k %in% lost) left(k, x$output_id, x$text) else "mended", as.character(state$reports[[x$output_id]]$at %||% NA_character_))
   })
   out <- do.call(rbind, c(list(row("", "", "", "", "", "", NA_character_)[0L, ]), qs, now, was))
   out <- out[order(match(out$kind, c("needed", "error", "warning", "question")), method = "radix"), , drop = FALSE]
@@ -293,7 +301,8 @@ tfl_ai_talk_items <- function(study_dir) {
     if (nrow(d)) c("=== THE ITEMS NOW ===", vapply(seq_len(nrow(d)), function(i) {
       sprintf("id: %s\nkind: %s\nreport: %s\n%s\n", .ai_talk_ref(d)[i],
               c(needed = "question, an answer is needed", error = "ERROR of the check", warning = "WARNING of the check",
-                question = "question")[[d$kind[i]]], d$output_id[i], d$text[i])
+                question = "question")[[d$kind[i]]], d$output_id[i],
+              paste0(d$text[i], if (d$lost[i]) "\n(This was mended before; the request was sent again, and the mend is not in the new draft.)"))
     }, "")),
     "=== THE PERSON ===", text), collapse = "\n")
 }
@@ -539,15 +548,7 @@ tfl_ai_talk <- function(study_dir, items = NULL, text = NULL, connection = NULL,
   f <- tempfile("talk-", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeLines(enc2utf8(text), f, useBytes = TRUE)
-  new <- tryCatch(.ai_yaml_paths(f), error = function(e) NULL)
-  if (is.null(new) || !length(new)) return(NULL)
-  old <- tryCatch(.ai_yaml_paths(.ai_api_fix_draft(study_dir, id)), error = function(e) character())
-  keys <- union(names(old), names(new))
-  o <- unname(old[keys])
-  n <- unname(new[keys])
-  keep <- is.na(o) | is.na(n) | o != n
-  data.frame(where = keys[keep], change = ifelse(is.na(o), "added", ifelse(is.na(n), "removed", "changed"))[keep],
-             now = o[keep], new = n[keep], stringsAsFactors = FALSE)
+  .ai_draft_diff(.ai_api_fix_draft(study_dir, id), f)
 }
 
 #' @rdname tfl_ai_talk_items
@@ -563,40 +564,15 @@ tfl_ai_talk_get <- function(study_dir) {
   })
   c(list(turns = talk$turns), .ai_talk_now(study_dir, talk),
     list(cost_usd = sum(vapply(talk$turns, function(x) as.numeric(x$cost_usd %||% 0), 0)),
-         answers = open$answers, drafts = drafts, taken = state$reports))
-}
-
-# One report checked and built again, and the kept check brought up to it
-# (step 3 shows the same); the report's row of it
-.ai_check_again <- function(study_dir, id) {
-  f <- .ai_check_keep_file(study_dir)
-  co <- if (file.exists(f)) tryCatch(readRDS(f)$collected, error = function(e) NULL)
-  if (!is.list(co)) co <- list(checks = list())
-  fresh <- suppressMessages(tfl_ai_collect_answers(study_dir))
-  new <- .ai_check_drafts(study_dir, build = TRUE, output_id = id)
-  old <- co$checks
-  put <- function(a, b) {
-    if (is.null(a)) return(b)
-    a <- a[!a$output_id %in% id, , drop = FALSE]
-    if (is.null(b)) a else rbind(a, b[b$output_id %in% id, names(a), drop = FALSE])
-  }
-  ck <- list(reports = put(old$reports, new$reports),
-             fix = c(old$fix[!names(old$fix) %in% id], new$fix[names(new$fix) %in% id]),
-             problems = put(old$problems, new$problems), settled = put(old$settled, new$settled))
-  co[names(fresh)] <- fresh
-  co$time <- Sys.time()
-  co$confirm <- .ai_confirm(study_dir)
-  co$checks <- ck
-  co$reports <- .ai_merge_levels(fresh$reports, ck)
-  .ai_check_keep(study_dir, co)
-  co$reports[match(id, co$reports$output_id), ]
+         answers = open$answers, drafts = drafts, taken = state$reports, rewritten = tfl_ai_api_rewritten(study_dir)))
 }
 
 .ai_talk_take <- function(study_dir, id, p) {
   if (!identical(p$base, .ai_talk_md5(study_dir, id))) {
     .ai_api_stop("The draft of ", id, " has changed since this proposal was made: nothing was written. Ask again.")
   }
-  if (is.null(.ai_talk_diff(study_dir, id, p$text))) {
+  d <- .ai_talk_diff(study_dir, id, p$text)
+  if (is.null(d)) {
     .ai_api_stop("The proposal for ", id, " is no draft that can be read: nothing was written. Ask again.")
   }
   # (the report's findings, known when the check has them no more)
@@ -606,11 +582,16 @@ tfl_ai_talk_get <- function(study_dir) {
     state$items[[f$item[i]]] <- utils::modifyList(state$items[[f$item[i]]] %||% list(), list(
       level = f$level[i], output_id = id, text = f$text[i]))
   }
-  .ai_api_fix_keep(study_dir, id)
+  now <- .ai_api_fix_draft(study_dir, id)
+  req <- names(Filter(function(x) id %in% x, .ai_api_request_ids(study_dir)))[1L]
+  .ai_copy_to(now, file.path(study_dir, .ai_api_backup_dir(study_dir, req), "ai", "spec", "outputs", basename(now)))
   .ai_api_write_files(study_dir, data.frame(path = paste0("spec/outputs/", id, ".yml"), text = p$text), id)
   r <- .ai_check_again(study_dir, id)
   level <- .ai_check_level(r$status)
-  state$reports[[id]] <- c(list(turn = p$turn, at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), level = level),
+  # (`where`, `items`: what was changed for which, should a send undo it)
+  was <- state$reports[[id]]
+  state$reports[[id]] <- c(list(turn = p$turn, at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), level = level,
+                                where = as.list(union(unlist(was$where), d$where)), items = as.list(union(unlist(was$items), unlist(p$mends)))),
                            if (!is.na(r$first)) list(first = r$first))
   .ai_api_ask_write(.ai_talk_files(study_dir)$items, state)
   list(level = level, left = sum(.ai_talk_findings(study_dir)$rows$output_id == id))
@@ -641,7 +622,8 @@ tfl_ai_talk_adopt <- function(study_dir, what) {
 #' @export
 tfl_ai_talk_leave <- function(study_dir, item, reason) {
   d <- .ai_talk_pick(study_dir, item)
-  if (identical(d$kind, "error")) .ai_api_stop("An ERROR cannot be left as it is: the report cannot be made.")
+  # (one the check has no more: only its mend is gone, the person may take that)
+  if (identical(d$kind, "error") && !(d$lost && !item %in% .ai_talk_findings(study_dir)$rows$item)) .ai_api_stop("An ERROR cannot be left as it is: the report cannot be made.")
   if (identical(d$kind, "needed")) .ai_api_stop("This question cannot be left as it is: without its answer the draft is not written.")
   state <- .ai_talk_state(study_dir)
   x <- state$items[[item]] %||% list()

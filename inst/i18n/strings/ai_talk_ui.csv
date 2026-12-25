@@ -11,7 +11,6 @@
 "The draft of %s has changed since this proposal was made, so it cannot be taken.","この案を作った後に %s の下書きが変わったので、この案は使えません。"
 "The proposal for %s is no draft that can be read.","%s の案は、下書きとして読めません。"
 "Proposal for %s: %d changes in the draft, for %d findings (nothing is written yet)","%s を直す案: 下書きの変更 %d か所、問題 %d 件分（まだ何も書いていません）"
-"Now","今"
 "Proposal","案"
 "Mend it with this proposal and check","この案で直してチェック"
 "Answer with this","この答えにする"
@@ -55,3 +54,4 @@
 "Leave it as it is","このままでよい"
 "This is an example study: nothing is sent again from it.","見本の試験では送れません。"
 "Earlier question","前の質問"
+"The mend is not in the draft written anew","直した所が、書き直しで戻りました"

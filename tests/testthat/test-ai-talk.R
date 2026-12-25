@@ -160,6 +160,51 @@ test_that("6-6-6-8-3, 6-6-6-8-4: the next message has the talk so far and what t
   expect_match(m, "=== THE TALK SO FAR ===", fixed = TRUE)
 })
 
+test_that("6-6-1-2-6, 6-6-1-2-7: a mend taken here, a question of the same request answered, the request sent again: the mend goes along, and is left again when the new draft does not have it", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  testthat::local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) list(get_pid = function() NA_integer_),
+                                  .record_run = function(...) NULL)
+  send <- function(...) {
+    j <- suppressMessages(tfl_ai_api_start(d, ...))
+    suppressMessages(.ai_api_job_main(j$log_dir))
+  }
+  # the AI's draft at ERROR, then the talk's proposal taken
+  bad <- list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", bad_yml("T-14-1-1")))))
+  local_api_mock(bad)
+  send(requests = "demographics-1")
+  .ai_api_questions_write(d, withr::local_tempdir(), "demographics-1", list(list(
+    id = "Q1", text = "Q1 [demographics-1] T-14-1-1: which title?\n  -- default taken: the shell's", blocker = FALSE)))
+  suppressMessages(.ai_check_keep(d, .ai_collect(d, build = TRUE)))
+  i <- tfl_ai_talk_items(d)
+  err <- i[i$kind == "error", ]
+  tk_mock(sprintf("<draft report=\"T-14-1-1\">\n%s\n</draft>", api_study_cache$good[["T-14-1-1"]]))
+  tfl_ai_talk(d, items = err$item)
+  expect_identical(tfl_ai_talk_adopt(d, "T-14-1-1")$level, "OK")
+  mended <- readLines(tk_draft(d, "T-14-1-1"))
+  suppressMessages(tfl_ai_api_answer(d, data.frame(request = "demographics-1", id = "Q1", answer = "Another title")))
+  # the reply has the old fault again
+  seen <- local_api_mock(bad)
+  send(answered = TRUE)
+  said <- paste(vapply(seen$bodies[[1L]]$messages[[1L]]$content, function(b) b$text, ""), collapse = "\n")
+  expect_match(said, "CHANGED SINCE YOU WROTE THEM: KEEP ===", fixed = TRUE)
+  expect_no_match(sub("(?s)^.*KEEP ===", "", said, perl = TRUE), "nonsense_method", fixed = TRUE)
+  # left again, also before a new check
+  now <- tfl_ai_talk_items(d)
+  now <- now[now$item %in% err$item, ]
+  expect_identical(nrow(now), nrow(err))
+  expect_true(all(now$lost) && !any(now$done))
+  h <- as.character(.ai_talk_log(tfl_ai_talk_items(d), tfl_ai_talk_get(d), NULL, identity, identity))
+  expect_match(h, "Put the draft before back", fixed = TRUE)
+  # one press
+  suppressMessages(tfl_ai_api_draft_back(d, "T-14-1-1"))
+  expect_identical(.ai_yaml_paths(tk_draft(d, "T-14-1-1"))[["id"]], "T-14-1-1")
+  expect_no_match(paste(readLines(tk_draft(d, "T-14-1-1")), collapse = "\n"), "nonsense_method", fixed = TRUE)
+  now <- tfl_ai_talk_items(d)
+  expect_identical(unique(now$how[now$item %in% err$item]), "mended")
+})
+
 test_that("a new question of the same number has nothing of the one before: no explanation, no answer, not left as it is", {
   skip_on_cran()
   skip_if_not_installed("haven")
@@ -240,7 +285,7 @@ test_that("a made-up example turn is marked, costs nothing and is never sent as 
   x <- list(at = "2026-12-28 09:00:00", items = list("T-1#0a1b2c3d"), text = "Explain.", explain = TRUE, example = TRUE,
             parts = list("T-1#0a1b2c3d" = list(text = "Made up.")))
   expect_null(.ai_talk_history(list(turns = list(x)), "T-1#0a1b2c3d", "i1", "T-1"))
-  items <- data.frame(item = "T-1#0a1b2c3d", kind = "warning", output_id = "T-1", short = "s", done = FALSE)
+  items <- data.frame(item = "T-1#0a1b2c3d", kind = "warning", output_id = "T-1", short = "s", done = FALSE, lost = FALSE)
   h <- as.character(.ai_talk_turn(1L, x, items, list(answers = list(), drafts = list()), identity, identity))
   expect_match(h, "It is no reply of an AI", fixed = TRUE)
   expect_no_match(h, "USD", fixed = TRUE)

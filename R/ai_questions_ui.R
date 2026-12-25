@@ -309,12 +309,13 @@ ai_questions_panel <- function(ns, t) {
 }
 
 # The dialog before the requests are sent again
-.ai_questions_modal <- function(n, conn, ns, t) {
+.ai_questions_modal <- function(send, conn, ns, t, study_dir) {
   shiny::modalDialog(
     title = t("Send again the requests an answer changes"),
     shiny::tags$ul(
-      shiny::tags$li(sprintf(t("Requests: %d"), n)),
-      shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-"))),
+      shiny::tags$li(sprintf(t("Requests: %d (%s)"), length(send), paste(send, collapse = ", "))),
+      shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
+      .ai_again_said(study_dir, send, t)),
     shiny::p(.ai_api_sends_said(t)),
     shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
     footer = shiny::tagList(
@@ -570,7 +571,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     c0 <- can()
     if (!length(c0$send) || nzchar(c0$why) || n_dirty() || is.null(c0$conn)) return()
     armed <<- list(p = path())
-    shiny::showModal(.ai_questions_modal(length(c0$send), c0$conn, ns, t))
+    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path()))
   }
   shiny::observeEvent(input$q_send, send_again())
   shiny::observeEvent(input$q_send_go, {

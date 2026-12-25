@@ -52,13 +52,15 @@ questions' items.}
 \code{"question"}), \code{request}, \code{output_id}, \code{short}, \code{text}, \code{done}, \code{how}
 (\code{"answered"}, \code{"mended"}, \code{"left"}; \code{NA} while it is left to do), \code{by}
 (of a finding mended with others: when), \code{explained}, \code{proposal}
-(\code{"answer"}, \code{"draft"}, \code{NA}); its attribute \code{check} says whether the
+(\code{"answer"}, \code{"draft"}, \code{NA}), \code{lost} (mended here, and a later send of
+the request took the mend out again: \code{\link[=tfl_ai_api_rewritten]{tfl_ai_api_rewritten()}}); its attribute \code{check} says whether the
 check is of the present drafts (\code{"now"}, \code{"old"}, \code{"none"}).
 \code{tfl_ai_talk()}: invisibly, the turn as kept.
 \code{tfl_ai_talk_get()}: a list: \code{turns}, \code{asking}, \code{error}, \code{cost_usd},
 \code{answers} (the open answers by item) and \code{drafts} (the open drafts by
 report: \code{turn}, \code{mends}, \code{old} -- whether the draft has changed since --,
-\code{diff}), \code{taken} (by report: \code{turn}, \code{at}, \code{level}, \code{first}).
+\code{diff}), \code{taken} (by report: \code{turn}, \code{at}, \code{level}, \code{first}), \code{rewritten}
+(\code{\link[=tfl_ai_api_rewritten]{tfl_ai_api_rewritten()}}).
 \code{tfl_ai_talk_adopt()}: invisibly, a data frame, a row a proposal:
 \code{what}, \code{kind}, \code{ok}, \code{level} (the check's, of the report), \code{left} (how
 many of its findings are still there), \code{message} (why it failed).

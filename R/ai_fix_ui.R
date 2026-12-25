@@ -21,6 +21,41 @@
   if (off) shiny::tagAppendAttributes(b, disabled = NA) else b
 }
 
+# 6-6-1-2-6: what a send writes anew, for its dialog
+.ai_again_said <- function(study_dir, requests, t) {
+  d <- tryCatch(.ai_api_again_list(study_dir, requests), error = function(e) NULL)
+  if (is.null(d) || !nrow(d)) return(NULL)
+  one <- ifelse(d$changes > 0L, sprintf(t("%s (%d places changed since the AI wrote it)"), d$output_id, d$changes), d$output_id)
+  shiny::tagList(
+    shiny::tags$li(sprintf(t("Drafts written anew: %s."), paste(one, collapse = ", ")), " ",
+                   t("The ones before are kept in ai/.backup/.")),
+    if (any(d$changes > 0L)) shiny::tags$li(
+      t("The AI is asked to keep what was changed. After the send this is checked, and step 3 says what is not there any more.")))
+}
+
+# 6-6-1-2-7: the changes of a report `d` (rows of tfl_ai_api_rewritten()) the
+# send did not keep, with the way back
+.ai_rewritten_note <- function(d, ns, t) {
+  id <- d$output_id[1L]
+  ch <- c(added = t("added"), removed = t("removed"), changed = t("changed"))
+  btn <- function(kind, label, cls) {
+    shiny::tags$button(type = "button", class = paste("btn btn-sm ai-act", cls), `data-ns` = ns(""), `data-kind` = kind,
+                       `data-what` = "rewritten", `data-id` = id, label)
+  }
+  shiny::div(
+    class = "alert alert-warning py-2 my-1 ai-rewritten",
+    shiny::strong(sprintf(t("%s was written anew: %d of the places changed before the send are not in the new draft."), id, nrow(d))),
+    shiny::tags$table(
+      class = "table table-sm small my-2", style = "table-layout: fixed;",
+      shiny::tags$thead(shiny::tags$tr(lapply(c(t("Where"), t("Change"), t("Before the send"), t("Now")), shiny::tags$th))),
+      shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) shiny::tags$tr(lapply(
+        list(d$where[i], ch[[d$change[i]]], if (is.na(d$mine[i])) "" else d$mine[i], if (is.na(d$now[i])) "" else d$now[i]),
+        shiny::tags$td, style = "overflow-wrap: anywhere;"))))),
+    btn("back", t("Put the draft before back"), "btn-primary"), " ",
+    btn("keepnew", t("The new draft is right as it is"), "btn-outline-secondary"),
+    shiny::span(class = "small text-muted ms-2", t("The draft before does not have the new answers.")))
+}
+
 # What step 3 leaves open, in one sentence ("" when nothing): `need` the
 # questions a draft waits for, `status` the last check's counts by status
 # (.ai_counts()), `old` whether a draft has changed since -- then the check
@@ -59,10 +94,32 @@
 }
 
 # The server part, in the AI module.  Gives list(why(): why the buttons are
-# off; open(id): the dialog of a report)
+# off; open(id): the dialog of a report; rewritten(): what the last sends did
+# not keep; back(id, back): the draft before put back, or the new one taken)
 #' @noRd
 ai_fix_server <- function(input, output, session, path, t, guarded = identity, jobs = function() NULL,
-                          on_send = function() NULL) {
+                          on_send = function() NULL, on_check = function() NULL) {
+  dir <- NULL
+  shiny::observe(dir <<- path())
+  look <- function() {
+    if (is.null(dir)) return(NULL)
+    fs <- list.files(file.path(dir, "ai", "api", "rewritten"), full.names = TRUE)
+    if (length(fs)) fs <- c(fs, .ai_api_fix_draft(dir, sub("[.]yml$", "", basename(fs))))
+    list(dir, fs, file.info(fs, extra_cols = FALSE)$mtime)
+  }
+  seen <- shiny::reactivePoll(2000L, session, checkFunc = look, valueFunc = look)
+  tick <- shiny::reactiveVal(0L)
+  rewritten <- shiny::reactive({
+    seen()
+    tick()
+    if (is.null(path())) NULL else tryCatch(tfl_ai_api_rewritten(path()), error = function(e) NULL)
+  })
+  back <- function(id, back) {
+    r <- shiny::withProgress(message = t("Checking..."), value = 0.4,
+                             guarded(suppressMessages(tfl_ai_api_draft_back(path(), id, back = back))))
+    tick(shiny::isolate(tick()) + 1L)
+    if (back && !is.null(r)) on_check()
+  }
   # (set only when it changed: the check's table is drawn again only then)
   why <- shiny::reactiveVal("")
   shiny::observe(why(.ai_fix_why(path(), jobs(), t)))
@@ -87,5 +144,5 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
     guarded(suppressMessages(tfl_ai_api_start(a$p, fix = a$id, instruction = if (nzchar(say)) say)))
     on_send()
   })
-  list(why = why, open = open)
+  list(why = why, open = open, rewritten = rewritten, back = back)
 }

@@ -38,7 +38,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
     api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # step 3's "Mend it through the AI" (R/ai_fix_ui.R)
-    api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
+    api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs,
+                             on_check = function() collected(.ai_check_kept(path())))
     # what is left, talked over one by one (R/ai_talk_ui.R)
     ai_talk <- ai_talk_server(input, output, session, path, t, guarded, ver = ver,
                               on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all(), notify = notify,
@@ -297,6 +298,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       what <- a$what %||% "request"
       if (identical(a$kind, "view")) return(view_modal(what, a$id))
       if (identical(a$kind, "mend")) return(api_fix$open(a$id))
+      if (isTRUE(a$kind %in% c("back", "keepnew"))) return(api_fix$back(a$id, identical(a$kind, "back")))
       txt <- guarded(text_of(what, a$id))
       if (is.null(txt)) return()
       session$sendCustomMessage("ai-copy", list(text = txt, what = what, id = a$id,
@@ -1282,9 +1284,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     }
     output$result_all <- shiny::renderUI({
       co <- collected()
+      # (6-6-1-2-7: at its report; above the table where that has no row)
+      gone <- api_fix$rewritten()
+      gone_at <- function(ids) lapply(unique(gone$output_id[gone$output_id %in% ids]), function(id) {
+        .ai_rewritten_note(gone[gone$output_id == id, , drop = FALSE], ns, t)
+      })
       if (is.null(co)) {
-        return(shiny::p(class = "small text-muted mt-2",
-                        t("Check reads the agent's SPEC drafts. Every report the AI drafted is in step 4.")))
+        return(shiny::tagList(gone_at(gone$output_id), shiny::p(
+          class = "small text-muted mt-2", t("Check reads the agent's SPEC drafts. Every report the AI drafted is in step 4."))))
       }
       r <- co$reports
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",
@@ -1324,6 +1331,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                           } else t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
         if (check_old()) shiny::div(class = "small text-warning-emphasis ai-check-old",
                                     t("The drafts have changed since this check: check again.")),
+        gone_at(setdiff(gone$output_id, r$output_id)),
         shiny::tags$table(
           class = "table table-sm small mt-2 ai-result-all",
           if (nzchar(off)) shiny::tags$caption(class = "caption-top small text-muted py-1", off),
@@ -1340,6 +1348,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
                 shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
                 shiny::tags$td(fix_btn(i))),
+              if (r$output_id[i] %in% gone$output_id) shiny::tags$tr(shiny::tags$td(
+                colspan = 5, class = "border-0 pt-0", gone_at(r$output_id[i]))),
               # (opened: what the draft's ai: block says)
               if (!r$status[i] %in% "no answer") shiny::tags$tr(shiny::tags$td(
                 colspan = 5, class = "border-0 pt-0",

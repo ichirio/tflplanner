@@ -168,6 +168,7 @@ ai_talk_panel <- function(ns, t) {
       x$how, answered = if (x$request %in% send) sprintf(t("Answered. To take it into the draft, send request %s again."), x$request) else t("Answered"), left = t("Left as it is"),
       mended = paste(t("Mended"), .ai_talk_at(x$by)))))
   }
+  if (x$lost) return(shiny::div(class = "tk-at text-danger", t("The mend is not in the draft written anew")))
   shiny::div(class = "tk-at", if (!is.na(x$proposal)) t("There is a proposal") else
     if (x$explained) t("Explained") else t("Not explained yet"))
 }
@@ -255,9 +256,15 @@ ai_talk_panel <- function(ns, t) {
 .ai_talk_log <- function(items, g, conn, t, ns) {
   shiny::div(
     `data-turns` = length(g$turns) + !is.null(g$asking),
-    if (!length(g$turns) && is.null(g$asking) && is.null(g$error)) shiny::p(
+    if (!length(g$turns) && is.null(g$asking) && is.null(g$error) && !NROW(g$rewritten)) shiny::p(
       class = "text-muted mb-0", t("Nothing was sent yet. Have everything that is left explained at once, or write below.")),
     lapply(seq_along(g$turns), function(i) .ai_talk_turn(i, g$turns[[i]], items, g, t, ns)),
+    # (6-6-1-2-7: with step 3's buttons)
+    lapply(unique(g$rewritten$output_id), function(id) {
+      k <- items$item[items$output_id == id & items$lost]
+      shiny::div(class = "tk-part mt-3", `data-item` = if (length(k)) k[1L] else "",
+                 .ai_rewritten_note(g$rewritten[g$rewritten$output_id == id, , drop = FALSE], ns, t))
+    }),
     if (!is.null(g$asking)) shiny::tagList(
       shiny::div(class = "tk-me mt-3", .ai_talk_text(g$asking$text %||% sprintf(t("Explain what is left (%d items)"), length(g$asking$items)))),
       shiny::div(class = "small mt-2", role = "status", shiny::span(class = "spinner-border spinner-border-sm me-1"),
@@ -301,7 +308,7 @@ ai_talk_panel <- function(ns, t) {
   if (is.null(study_dir)) return(NULL)
   ai <- file.path(study_dir, "ai")
   fs <- c(list.files(file.path(ai, "api"), "[.]yml$", full.names = TRUE), file.path(ai, "decisions.md"),
-          .ai_check_keep_file(study_dir), list.files(file.path(ai, "spec", "outputs"), full.names = TRUE))
+          .ai_check_keep_file(study_dir), list.files(file.path(ai, "api", "rewritten"), full.names = TRUE), list.files(file.path(ai, "spec", "outputs"), full.names = TRUE))
   i <- file.info(fs, extra_cols = FALSE)
   list(study_dir, fs, i$mtime, i$size)
 }

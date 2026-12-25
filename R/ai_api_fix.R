@@ -7,7 +7,7 @@
 #  tfl_ai_api_start(fix = ) sends it as a job like any other (one way of
 #  sending).  Its first message is the request's, as ever, and after it the
 #  part made here.  The reply may write this one draft only (.ai_api_path()),
-#  the draft before is kept in ai/.backup/<stamp>/, the request's questions
+#  the draft before is kept (R/ai_api_keep.R), the request's questions
 #  and answers stay.  The instruction goes into ai/decisions.md when the
 #  first reply has come: a send that never got through leaves none there.
 
@@ -94,23 +94,6 @@
   tfl_ai_decisions_write(study_dir, data.frame(scope = fix$id, topic = "instruction", decision = fix$instruction,
                                                source = "person", stringsAsFactors = FALSE))
   invisible(TRUE)
-}
-
-# The draft kept before a reply replaces it, in ai/.backup/<stamp>/ as the
-# instruction files are, unless it is what this send left there (`left`, its
-# md5): a person's change is never lost.  The folder from the study's, or NULL
-.ai_api_fix_keep <- function(study_dir, id, left = NULL) {
-  f <- .ai_api_fix_draft(study_dir, id)
-  if (!file.exists(f) || identical(unname(tools::md5sum(f)), left)) return(NULL)
-  base <- file.path("ai", ".backup", format(Sys.time(), "%Y%m%d-%H%M%S"))
-  to <- base
-  i <- 1L
-  while (dir.exists(file.path(study_dir, to))) to <- paste0(base, "-", i <- i + 1L)
-  at <- file.path(study_dir, to, "ai", "spec", "outputs")
-  dir.create(at, recursive = TRUE)
-  if (!file.copy(f, at, copy.date = TRUE)) stop("Could not keep the draft of ", id, " in ", to, ".", call. = FALSE)
-  message("  The draft before is kept in ", to, "/.")
-  to
 }
 
 # The request's questions with the new ones of a mending added: those there
