@@ -168,3 +168,37 @@ test_that("6-6-1-17: a job.json without the texts' checksums (0.0.2.9286.5): the
   rest_job(d, "20261225-110000", c("r-5", "r-6"), "r-5")
   expect_identical(.ai_api_left(d), "r-6")
 })
+
+test_that("6-6-1-17: a request answered or left, then written anew with another text, stands as not sent yet in the send card's list", {
+  local_home()
+  local_api_run_home()
+  d <- rest_study()
+  tfl_ai_api_study_connection_set(d, "claude")
+  said <- function() {
+    shiny::testServer(pick_server(d), h <<- as.character(output$api_jobs$html))
+    x <- regmatches(h, gregexpr("value=\"r-[0-9]\"[^>]*>.*?</label>", gsub("\n", " ", h), perl = TRUE))[[1L]]
+    stats::setNames(trimws(gsub("\\s+", " ", gsub("<[^>]*>", " ", sub("^[^>]*>", "", x)))), substr(x, 8L, 10L))
+  }
+  h <- NULL
+  # (nothing sent yet: no state)
+  expect_no_match(said()[["r-1"]], "sent", fixed = TRUE)
+  rest_job(d, "20261225-100000", paste0("r-", 1:6), c("r-1", "r-2"))
+  x <- said()
+  expect_match(x[["r-1"]], "OK$")
+  expect_match(x[["r-3"]], "no answer yet$")
+  rest_write(d, c("r-1", "r-3"), "another text")
+  x <- said()
+  for (r in c("r-1", "r-3")) expect_match(x[[r]], "not sent yet$", info = r)
+  expect_match(x[["r-2"]], "OK$")
+  expect_match(x[["r-4"]], "no answer yet$")
+  expect_match(h, "No answer yet: r-4, r-5, r-6", fixed = TRUE)
+  # sent as it is written now: its new answer
+  rest_job(d, "20261225-110000", "r-1", "r-1", state = "done")
+  expect_match(said()[["r-1"]], "OK$")
+  # an older version's job, without the texts' checksums: its answer is none once the request is written anew
+  d <- rest_study()
+  rest_job(d, "20261225-100000", paste0("r-", 1:6), paste0("r-", 1:6), md5 = FALSE)
+  Sys.setFileTime(file.path(d, "ai", "requests", paste0("r-", 1:6, ".md")), as.POSIXct("2026-12-25 09:00:00"))
+  Sys.setFileTime(file.path(d, "ai", "requests", "r-2.md"), as.POSIXct("2026-12-25 11:00:00"))
+  expect_identical(unname(.ai_api_request_states(d)), c("ok", "new", "ok", "ok", "ok", "ok"))
+})

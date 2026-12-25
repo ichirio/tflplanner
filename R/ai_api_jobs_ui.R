@@ -88,7 +88,17 @@ ai_api_jobs_panel <- function(ns) {
     if (!n) t("No requests yet: write them first (Write the requests).") else
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
   list(n = n, conn = conn, before = has, runs = runs, rest = rest, why = why,
-       all = all, pick = setdiff(all$request, off))
+       all = all, pick = setdiff(all$request, off),
+       # (how each stands; nothing before the first send)
+       state = if (has) tryCatch(.ai_api_request_states(study_dir, d), error = function(e) character()) else character())
+}
+
+# How a request stands, beside its tick: an answer's status, or that there is
+# none -- one written anew since its answer is not sent yet, never its old "OK"
+.ai_jobs_pick_state <- function(state, t) {
+  w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("could not be fixed"))
+  if (is.null(state) || !state %in% names(w)) return(NULL)
+  shiny::span(class = paste("ms-1", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
 }
 
 # The requests to tick, each with its reports: which go with "Send to the
@@ -109,7 +119,8 @@ ai_api_jobs_panel <- function(ns) {
       ns("api_pick"), NULL, selected = can$pick, width = "100%",
       choiceValues = can$all$request,
       choiceNames = lapply(seq_len(can$n), function(i) shiny::tagList(
-        can$all$request[i], shiny::span(class = "text-muted", sprintf("(%s)", can$all$outputs[i]))))))
+        can$all$request[i], shiny::span(class = "text-muted", sprintf("(%s)", can$all$outputs[i])),
+        .ai_jobs_pick_state(as.list(can$state)[[can$all$request[i]]], t)))))
 }
 
 # The buttons: send, stop (while a job runs), send the rest (when requests

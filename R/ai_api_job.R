@@ -311,28 +311,45 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   st$requests[!status %in% .ai_api_done_status]
 }
 
-# The study's rest (6-6-1-17): the requests with no answer yet, over all its
-# jobs, the oldest first -- those a job did not finish are left until a later
-# job finishes them, whatever else it sent; a request a job finished drops
-# out.  So a send of every request starts afresh.  One that step 1 has written
-# anew since (another text) or taken away is no rest: it was never sent.  A
-# job that kept no checksum of the texts (an older version's) cannot say so:
-# it counts only while it is the last one, by the names.
-# `jobs`: tfl_ai_api_jobs(); in the requests' order
-.ai_api_left <- function(study_dir, jobs = tfl_ai_api_jobs(study_dir)) {
+# How each request of the study stands, over all its jobs (`jobs`,
+# tfl_ai_api_jobs()), by its name: "new" (never sent as it is written now),
+# "open" (sent, no answer yet: the rest) or its answer's status ("ok",
+# "warning", "could_not_fix").  A job says nothing of a request that step 1
+# has written anew since: another text is not sent yet, whatever the old one's
+# answer was.  A job that kept no checksum of the texts (an older version's)
+# cannot tell: what it left counts only while it is the last one, and an
+# answer older than the request's file is none.
+.ai_api_request_states <- function(study_dir, jobs = tfl_ai_api_jobs(study_dir)) {
   all <- tfl_ai_requests(study_dir)
   now <- .ai_api_request_md5(study_dir, all)
-  left <- character()
+  written <- file.mtime(file.path(study_dir, all$file))
+  out <- stats::setNames(rep("new", nrow(all)), all$request)
   for (log in rev(jobs$log_dir)) {
     st <- .ai_api_job_read(log)
-    if (is.null(st)) next
-    undone <- .ai_api_rest(log)
-    was <- vapply(undone, function(r) as.character(st$request_md5[[r]] %||% NA_character_), "")
-    same <- if (is.null(st$request_md5)) identical(log, jobs$log_dir[1L]) else (was == now[undone]) %in% TRUE
-    left <- union(setdiff(left, unlist(st$requests)), undone[same])
+    for (r in intersect(unlist(st$requests), all$request)) {
+      status <- as.character(st$status[[r]] %||% NA_character_)
+      if (!status %in% .ai_api_done_status) status <- "open"
+      if (!is.null(st$request_md5)) {
+        if (identical(as.character(st$request_md5[[r]]), now[[r]])) out[[r]] <- status
+      } else if (identical(status, "open")) {
+        out[[r]] <- if (identical(log, jobs$log_dir[1L])) "open" else "new"
+      } else {
+        start <- as.POSIXct(st$started %||% NA_character_, format = "%Y-%m-%d %H:%M:%S")
+        out[[r]] <- if (isTRUE(written[match(r, all$request)] > start)) "new" else status
+      }
+    }
   }
-  # (no requests written now: the send is off, and says so)
-  if (!nrow(all)) left else all$request[all$request %in% left]
+  out
+}
+
+# The study's rest (6-6-1-17): the requests sent that have no answer yet.  One
+# stays until a later job finishes it, whatever else is sent in between; a
+# send of every request starts afresh.  (No requests written now: the last
+# job's; the send is off then, and says so)
+.ai_api_left <- function(study_dir, jobs = tfl_ai_api_jobs(study_dir)) {
+  st <- .ai_api_request_states(study_dir, jobs)
+  if (!length(st)) return(if (nrow(jobs)) .ai_api_rest(jobs$log_dir[1L]) else character())
+  names(st)[st == "open"]
 }
 
 # The text of each request (`req`, tfl_ai_requests()) as a checksum, by its name
