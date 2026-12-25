@@ -479,7 +479,7 @@
     m <- tryCatch(.draft_on(d, s), error = function(e) {
       kept <- .keep_draft_aside(s$meta$study_id)
       notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
-                     .error_view(conditionMessage(e), t), kept), "error")
+                     .error_text(e, t), kept), "error")
       NULL
     })
     if (is.null(m)) return(invisible())
