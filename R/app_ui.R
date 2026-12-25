@@ -1097,6 +1097,11 @@ app_ui <- function(lang = "en") {
                    t("Choose a report above, or in the list on the left (> opens it)."))),
         # (a report being opened: its steps hidden until drawn -- .tpl_js)
         shiny::div(class = "rp-report-loading text-muted my-3", t("Loading ...")),
+        shiny::div(class = "rp-choosing-note rp-long text-muted my-3", t("Still working ...")),
+        shiny::div(class = "rp-choosing-note rp-lost my-3",
+                   shiny::p(t("The app has not answered the choice of the report. You can show the form again and choose once more.")),
+                   shiny::tags$button(type = "button", id = "rp_choosing_show", class = "btn btn-sm btn-outline-primary",
+                                      t("Show the form"))),
         # the steps on the left, what they make on the right (preview_col)
         shiny::div(
           id = "rp_make", class = "rp-make", `data-step` = "data", `data-rp-forms` = "report",

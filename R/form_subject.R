@@ -7,8 +7,9 @@
 # .form_values(), Shiny's input handler for such values, compares the two
 # before any observer runs: a stale one never becomes an input, so that
 # nothing fires, and the screen says so (8-7-8-1).  From the choice of another
-# report until a part is drawn for it, the part takes no key and no click
-# (8-7-8-2); text typed just before the choice is sent first (8-7-8-3).
+# report until the server has answered it, the page covers the form: it takes no
+# key and no click (8-7-8-2); text typed just before the choice is sent first
+# (8-7-8-3).
 #
 # A value without a stamp is taken: what the server sets, what a control says
 # when it is drawn, a test's session$setInputs(); a tab, too (which view is
@@ -67,22 +68,59 @@
       if (x.hasAttribute('data-rp-forms')) break;
     }
   }
-  function lock(u, k) {
-    var on = KINDS[k] !== undefined && drawnFor(u) !== (want[k] || KINDS[k]);
-    if (on !== !!u.rpLocked) { u.rpLocked = on; u.inert = on; }
-  }
-  function locks() { parts(lock); }
   function stamp(u, k) {
     if (KINDS[k] === undefined) return;
     u.rpFor = KINDS[k];
-    lock(u, k);
+    $(u).removeClass('rp-old');
   }
-  // (an output of display: contents has no box of its own: what is in it)
-  function seen(u) {
-    return u.offsetParent !== null || u.getClientRects().length > 0 ||
-      (getComputedStyle(u).display === 'contents' && Array.prototype.some.call(u.children, seen));
-  }
+  // (an output that is to be drawn again is said so by the server, also when
+  // it is out of sight: Shiny's class `recalculating`)
   function waits(u) { return $(u).is('.recalculating, .rp-due') || $(u).closest('.recalculating, .rp-due').length > 0; }
+
+  // -- the cover ------------------------------------------------------------
+  // One for the whole form (its look: .tpl_css, as the server's own while it
+  // opens a report): put on by the page as the user chooses, so also when the
+  // server is busy, or as the server says that the subject changed; taken off
+  // at the server's answer to a question asked after that, whatever it did --
+  // the report open, a question asked, nothing.  A part that waits to be drawn
+  // again then and still is of the subject before stays out of sight.
+  var covered = null, slow = null;
+  function cover(kind) {
+    covered = covered || {};
+    covered[kind] = true;
+    wantAt = asks;
+    $('[data-rp-forms=' + kind + ']').prop('inert', true);
+    if (kind === 'report') $('body').addClass('rp-choosing');
+    if (!slow) slow = setInterval(late, 1000);
+    late.since = late.since || Date.now();
+    askSoon();
+  }
+  // (the list marks the report chosen at once, and at the end the one open)
+  function mark(subject) {
+    var id = subject.split('|').slice(1).join('|');
+    $('.rp-picker .rp-item').each(function() { $(this).toggleClass('rp-now', this.getAttribute('data-id') === id); });
+  }
+  function uncover() {
+    if (covered) for (var k in covered) $('[data-rp-forms=' + k + ']').prop('inert', false);
+    covered = null;
+    want = {};
+    clearInterval(slow);
+    slow = null;
+    late.since = 0;
+    $('body').removeClass('rp-choosing rp-choosing-long rp-choosing-lost');
+    if (KINDS.report !== undefined) mark(KINDS.report);
+    parts(function(u, k) {
+      if (drawn(u)) $(u).toggleClass('rp-old', KINDS[k] !== undefined && drawnFor(u) !== KINDS[k] && waits(u));
+    });
+  }
+  // (after 30 s: that the server is still at work, or, when it is not, a way out)
+  function late() {
+    if (Date.now() - late.since < (window.rpForm.patience || 30000)) return;
+    var busy = document.documentElement.classList.contains('shiny-busy');
+    $('body').toggleClass('rp-choosing-long', busy).toggleClass('rp-choosing-lost', !busy);
+  }
+  $(document).on('click', '#rp_choosing_show', uncover);
+  $(document).on('shiny:disconnected', uncover);
 
   // -- a part drawn: for the subject the server has now -------------------
   $(document).on('shiny:value shiny:error', function(e) {
@@ -99,17 +137,17 @@
     if (e.message && e.message.value !== undefined) el.rpWas = JSON.stringify(e.message.value);
     if (u && !drawn(u) && kindOf(u)) stamp(u, kindOf(u));
   });
-  // the rest (fixed fields, a part that is the same for both): once the
-  // server has answered, what was in sight when it was asked
+  // the rest (fixed fields, a part that is the same for both), in sight or
+  // not: once the server, asked after the change, has answered
   function ask() {
     if (!(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
     var list = [];
-    parts(function(u, k) { if (KINDS[k] !== undefined && drawnFor(u) !== KINDS[k] && seen(u) && !waits(u)) list.push([u, k]); });
+    parts(function(u, k) { if (KINDS[k] !== undefined && drawnFor(u) !== KINDS[k] && !waits(u)) list.push([u, k]); });
     var areas = $('[data-rp-forms]').filter(function() {
       var k = this.getAttribute('data-rp-forms');
       return !drawn(this) && KINDS[k] !== undefined && this.rpFor !== KINDS[k];
     });
-    if (!list.length && !areas.length && !Object.keys(want).length) return;
+    if (!list.length && !areas.length && !covered) return;
     asked[++asks] = {list: list, areas: areas, subject: $.extend({}, KINDS)};
     Shiny.setInputValue('rp_form_ask', asks, {priority: 'event'});
   }
@@ -127,8 +165,13 @@
   $(document).on('shiny:connected', function() {
     Shiny.addCustomMessageHandler('rp-form-subject', function(m) {
       KINDS[m.kind] = m.subject;
-      locks();
-      askSoon();
+      cover(m.kind);
+      // (a form that names its report -- the page's -- may be drawn for the one
+      // chosen while the app still asks about unsaved changes: it is that one's)
+      if (m.kind === 'report') $('[data-pg-target]').each(function() {
+        var u = unit(this);
+        if (u && kindOf(u) === 'report' && m.subject === studyOf('report') + '|' + this.getAttribute('data-pg-target')) u.rpFor = m.subject;
+      });
     });
     Shiny.addCustomMessageHandler('rp-form-answer', function(m) {
       var a = asked[m.n];
@@ -141,9 +184,7 @@
         var k = this.getAttribute('data-rp-forms');
         if (a.subject[k] === KINDS[k]) this.rpFor = KINDS[k];
       });
-      locks();
-      // (the choice was answered: that report, or the one before is kept)
-      if (m.n > wantAt) { want = {}; locks(); }
+      if (covered && m.n > wantAt) uncover();
     });
     Shiny.addCustomMessageHandler('rp-form-refused', function(m) {
       if (Shiny.forgetLastInputValue) Shiny.forgetLastInputValue(m.name);
@@ -173,18 +214,19 @@
     if (!el || !el.getAttribute) return;
     var u = unit(el);
     if (u) u.rpUser = Date.now();
-    if (e.type === 'input' && u && kindOf(u)) dirty = {el: el, u: u, at: Date.now()};
+    if (e.type === 'input' && u && kindOf(u)) dirty = {el: el, u: u};
     last = {el: el, at: Date.now()};
   }
-  ['pointerdown', 'keydown', 'input', 'change', 'click', 'drop', 'paste'].forEach(function(ev) {
+  // (`input` comes with every way of text: keys, a Japanese input method, drop,
+  // undo, the browser's own corrections and filling in)
+  ['pointerdown', 'keydown', 'beforeinput', 'input', 'change', 'click', 'compositionstart', 'drop', 'paste'].forEach(function(ev) {
     document.addEventListener(ev, touched, true);
   });
   // A stale value is said unless it is known that no user made it: what a
-  // field says first, once it is bound, or says again; the rows a grid says it
-  // has loaded (rhandsontable: no changes; an edit names them) or fills up to
-  // its least number, untouched since it was drawn; a table's view
-  // (DT: its rows shown, its search); what else a part sends within 1.5 s of
-  // its drawing, nothing in it having been touched since
+  // field says first, once it is bound, or says again; what a part sends when
+  // nothing in it was touched since it was drawn (a grid that fills up its rows,
+  // a table's state); the rows a grid says it has loaded (rhandsontable: no
+  // changes; an edit names them), a table's view (DT: its rows shown, its search)
   $(document).on('shiny:bound', function(e) { if (e.bindingType === 'input') e.target.rpBound = Date.now(); });
   function byItself(el, u, value, name) {
     var v = JSON.stringify(value), at = u.rpUser || 0, same;
@@ -193,11 +235,8 @@
       el.rpWas = v;
       return same;
     }
-    var alone = !!u.rpDrawn && at < u.rpDrawn, did = value && value.params && value.changes;
-    if (did && did.event === 'afterChange' && !did.changes) return true;
-    if (did && did.event && did.event !== 'afterChange') return alone;
-    if (/_(rows_current|rows_all|state|search)$/.test(name)) return true;
-    return alone && Date.now() - u.rpDrawn < 1500;
+    return (!!u.rpDrawn && at < u.rpDrawn) || /_(rows_current|rows_all|state|search)$/.test(name) ||
+      !!(value && value.params && value.changes && value.changes.event === 'afterChange' && !value.changes.changes);
   }
   // (the part a value sent by hand is of: a grid or a table by its name
   // -- what is clicked as its editor closes may be anywhere --, else what
@@ -223,19 +262,23 @@
     return {k: k, s: drawnFor(u) || '', w: user && want[k] || '', u: user ? 1 : 0, x: x};
   }
   function choose(kind, subject) {
-    if (KINDS[kind] === undefined || !subject) return;
+    if (KINDS[kind] === undefined || !subject || (subject === KINDS[kind] && !covered)) return;
     want[kind] = subject;
-    wantAt = asks;
-    locks();
+    mark(subject);
+    cover(kind);
   }
   function studyOf(k) { return String(KINDS[k] || '').split('|')[0]; }
   // (the open field, before the choice leaves: a click in the list leaves it
   // by itself, the arrow keys and a program's click may not)
   function flush() {
-    if (dirty && dirty.el.isConnected && Date.now() - dirty.at < 5000) {
+    if (dirty && dirty.el.isConnected) {
       var grid = $(dirty.el).hasClass('handsontableInput') && window.HTMLWidgets && HTMLWidgets.getInstance(dirty.u);
       if (grid && grid.hot && grid.hot.getActiveEditor()) grid.hot.getActiveEditor().finishEditing();
-      else $(dirty.el).trigger('change');
+      else {
+        // (left: a field that is sent on leaving it is sent by nothing else)
+        if (document.activeElement === dirty.el) dirty.el.blur();
+        if (dirty) $(dirty.el).trigger('change').trigger('blur');
+      }
     }
     dirty = null;
   }
@@ -246,7 +289,6 @@
       // (a value and a choice never in one message)
       if (Object.keys(stamps).length) Shiny.setInputValue('rp_form_first', Date.now(), {priority: 'event'});
       if (e.value) choose('report', studyOf('report') + '|' + e.value);
-      askSoon();
       return;
     }
     // (nor Shiny's own words, .clientdata_...: which outputs are in sight)
@@ -261,18 +303,20 @@
     var s = stampOf(u, el, !byItself(el, u, e.value, e.name));
     if (s) stamps[e.name] = s;
   });
-  // (the choice in the list, before its own click handler sends it)
-  function picked(it) {
-    var id = it && it.getAttribute('data-id');
+  // (the user's choice in the list or in the folded chooser, before its own
+  // handler sends it)
+  function picked(id) {
     if (!id || KINDS.report === undefined) return;
     flush();
     choose('report', studyOf('report') + '|' + id);
   }
   document.addEventListener('click', function(e) {
-    picked(e.target && e.target.closest && e.target.closest('.rp-picker .rp-item'));
+    var it = e.target && e.target.closest && e.target.closest('.rp-picker .rp-item');
+    if (it) picked(it.getAttribute('data-id'));
   }, true);
+  $(document).on('change', '.rp-compact select', function() { if (!this.rpServer) picked($(this).val()); });
   window.rpForm = {
-    parts: function() { var o = []; parts(function(u, k) { o.push([u.id || u.className, k, drawnFor(u), !!u.rpLocked]); }); return o; },
+    parts: function() { var o = []; parts(function(u, k) { o.push([u.id || u.className, k, drawnFor(u), $(u).hasClass('rp-old')]); }); return o; },
     subject: function() { return KINDS; }
   };
 })();

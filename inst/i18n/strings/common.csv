@@ -1645,3 +1645,6 @@
 "This change was made on the screen of study %s, but another study is open now, so it was not taken in. If you need it, open %s and make it again.","試験 %s の画面での変更でしたが、いまは別の試験を開いているため、反映していません。必要なら %s を開いて、もう一度入力してください。"
 "This change was made before the form was ready, so it was not taken in. If you need it, make it again.","画面の準備ができる前の変更だったため、反映していません。必要なら、もう一度入力してください。"
 "What you typed: %s","入力した文：%s"
+"Still working ...","まだ作業中です"
+"The app has not answered the choice of the report. You can show the form again and choose once more.","帳票の切り替えに応答がありません。画面を表示し直して、もう一度選んでください。"
+"Show the form","画面を表示する"
