@@ -776,7 +776,7 @@
     shiny::req(!is.null(it), identical(bform$id, bcur()))
     txt <- input$b_r_text %||% ""
     args <- tryCatch(args_from_r(it$fn, txt), error = function(e) {
-      notify(conditionMessage(e), "error")
+      notify(.error_text(e, t), "error")
       NULL
     })
     shiny::req(!is.null(args))

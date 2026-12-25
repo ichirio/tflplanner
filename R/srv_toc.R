@@ -182,7 +182,7 @@
     fd <- toc_found()
     if (inherits(fd, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The file cannot be read: %s"), conditionMessage(fd))))
+                        sprintf(t("The file cannot be read: %s"), .error_text(fd, t))))
     }
     det <- fd$detection
     shiny::tagList(
@@ -483,7 +483,7 @@
     ch <- toc_ch()
     if (inherits(ch, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The TOC cannot be read: %s"), conditionMessage(ch))))
+                        sprintf(t("The TOC cannot be read: %s"), .error_text(ch, t))))
     }
     sp <- toc_spec()
     r <- ch$reports
@@ -638,7 +638,7 @@
     if (!dlg_require(stats::setNames(t("TOC file"), toc_id("file")))) return(refuse(NULL))
     sp <- toc_spec()
     ch <- toc_ch()
-    if (inherits(ch, "error")) return(refuse(conditionMessage(ch), "error"))
+    if (inherits(ch, "error")) return(refuse(.error_text(ch, t), "error"))
     r <- ch$reports
     l <- ch$lines
     types <- vapply(which(r$status == "new"), function(i)

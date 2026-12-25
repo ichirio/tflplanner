@@ -566,11 +566,11 @@
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
         keep(list(id = id, pages = pages, note = .dropped_parts_note(pages, t)))
-      }, error = function(e) list(id = id, error = conditionMessage(e))))
+      }, error = function(e) list(id = id, error = .error_text(e, t))))
     }
     d <- tryCatch(preview_data(rv$p, id), error = function(e) e)
     if (inherits(d, "error")) {
-      return(list(id = id, error = paste(t("normalize_ard() stopped:"), conditionMessage(d))))
+      return(list(id = id, error = paste(t("normalize_ard() stopped:"), .error_text(d, t))))
     }
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
@@ -578,7 +578,7 @@
                     t("No data to show yet: Update preview makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
-             error = function(e) list(id = id, error = conditionMessage(e)))
+             error = function(e) list(id = id, error = .error_text(e, t)))
   })
   # a change typed in the builder: drawn once the typing stops; another
   # report: drawn at once (the waiting is for the typing, and a debounced

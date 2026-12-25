@@ -192,6 +192,13 @@ templates/t_by_visit.yml:
     template: t_by_visit
   at: 2026-12-24 02:15:51
   md5: a9538c899847ee69fcdc62e551489c31
+templates/t_disposition.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_disposition
+  at: 2026-12-25 10:30:00
+  md5: 3049915950a125c3dec4b3f81b4b9f3c
 templates/t_dm_baseline.yml:
   from:
     source: package
