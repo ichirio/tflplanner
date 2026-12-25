@@ -365,6 +365,21 @@
                                        style = "white-space: pre-wrap;",
                                        pr$message[i]))))))
   }
+  # does a file of the study's copy of its series not read (what the renewal can mend)?
+  renewable_copy <- function() {
+    pr <- rv$spec$problems
+    path <- rv$study$path
+    !is.null(path) && !is.null(pr) && any(grepl("^spec/series/", pr$file)) &&
+      isTRUE(tryCatch(any(.series_renew_plan(path, pr)$unreadable), error = function(e) FALSE))
+  }
+  open_renew <- function() {
+    shiny::req(has_study())
+    if (isTRUE(dirty())) return(notify(t("There are unsaved changes. Save first."), "warning"))
+    shiny::removeModal()
+    if (!renew_offer(rv$study$path, rv$spec$problems, reload = TRUE)) spec_modal()
+  }
+  shiny::observeEvent(input$spec_renew, open_renew())
+  shiny::observeEvent(input$spec_renew_m, open_renew())
   # (an old form of the SPEC, which this tflspec no longer reads: changed by
   # hand as each line says, then read again; the last save is of the old
   # form too, so overwriting the files with it is not offered).  A button
@@ -407,6 +422,9 @@
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
+        # (a copy of the series older than this version: the renewal, as the register dialog offers it)
+        if (old && renewable_copy()) .btn(paste0("spec_renew", sfx), t("Renew the copy of the series"),
+                                          class = "btn-sm btn-primary"),
         .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
         if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
@@ -1336,13 +1354,88 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
-    s <- guarded(try_study(register_study(trimws(input$reg_path))))
+    path <- trimws(input$reg_path)
+    s <- guarded(tryCatch(try_study(register_study(path)),
+                          tflplanner_spec_invalid = function(e) {
+                            # a copy of the series older than this version: the offer to renew it,
+                            # else the refusal as it is
+                            if (!renew_offer(path, e$problems)) stop(e)
+                            NULL
+                          }))
     if (is.null(s)) return()
+    registered(s)
+  })
+  registered <- function(s) {
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
     set_study(s)
     notify(sprintf(t("Registered %s"), s$meta$study_id))
     bslib::nav_select("nav", "outputs")
+  }
+  # The study's copy of its series is of an earlier version (7-6-4-3, 7-6-4-4):
+  # the refusal's files are named and the renewal offered; nothing is written
+  # until the button is pressed (the plan only reads).  TRUE: the offer is
+  # shown; FALSE: nothing to offer (the refusal stands).
+  renew_pending <- shiny::reactiveVal(NULL)
+  renew_offer <- function(path, problems, reload = FALSE) {
+    pl <- tryCatch(.series_renew_plan(path, problems), error = function(e) NULL)
+    if (is.null(pl) || !any(pl$unreadable)) return(FALSE)
+    renew_pending(list(path = path, problems = problems, plan = pl, reload = reload))
+    base <- function(ids) sub("^[^/]+/", "", ids)
+    some <- function(x) if (length(x) > 6L) paste0(paste(x[1:6], collapse = ", "), ", ...") else paste(x, collapse = ", ")
+    unread <- pl[pl$unreadable, , drop = FALSE]
+    stays <- pl[pl$action %in% c("keep", "both") & !pl$unreadable, , drop = FALSE]
+    gone <- pl[pl$action == "gone", , drop = FALSE]
+    ask <- unread[unread$action %in% c("keep", "both"), , drop = FALSE]
+    shiny::showModal(shiny::modalDialog(
+      title = t("The copy of the series in this study is of an earlier version"),
+      shiny::p(sprintf(t("This version cannot read: %s."), some(basename(unread$rel)))),
+      shiny::p(t("Renewing the copy opens the study.")),
+      shiny::tags$ul(
+        shiny::tags$li(sprintf(t("Files renewed: %d"), sum(pl$action == "renew"))),
+        if (nrow(stays)) shiny::tags$li(sprintf(
+          t("Files the study changed, which stay as they are: %d (%s)"), nrow(stays), some(base(stays$id)))),
+        if (nrow(gone)) shiny::tags$li(sprintf(
+          t("Files this version no longer ships, which stay: %d (%s)"), nrow(gone), some(base(gone$id)))),
+        shiny::tags$li(t("The files now in the copy stay in the study folder, in spec/.backup/<date and time>/."))),
+      if (nrow(ask)) shiny::checkboxGroupInput(
+        "renew_aside",
+        t("The study changed these files and this version cannot read them. Tick each one to put it aside and renew it (the old one is kept); none is ticked:"),
+        choices = stats::setNames(ask$id, basename(ask$rel))),
+      footer = shiny::tagList(shiny::modalButton(t("Cancel")),
+                              .btn("renew_ok", t("Renew the copy and open"), class = "btn-primary")),
+      easyClose = TRUE))
+    TRUE
+  }
+  shiny::observeEvent(input$renew_ok, {
+    o <- renew_pending()
+    shiny::req(o)
+    renew_pending(NULL)
+    r <- guarded(.series_renew(o$path, aside = input$renew_aside %||% character(), problems = o$problems))
+    if (is.null(r)) return()
+    say_reports <- function() if (NROW(r$reports)) notify(paste0(
+      t("Reports that still name something this version no longer reads; change them in the report:"), " ",
+      paste0(r$reports$id, " (", r$reports$message, ")", collapse = "; ")), "warning")
+    back <- if (is.null(r$backup)) NULL else sub(paste0("^", o$path, "/?"), "", r$backup)
+    if (isTRUE(o$reload)) {
+      # (a study already open: its files are read again, as Reload does)
+      shiny::removeModal()
+      do_reload()
+      if (!is.null(back)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done), back))
+      say_reports()
+      return()
+    }
+    s <- guarded(try_study(register_study(o$path)))
+    if (is.null(s)) {
+      if (!is.null(r$backup)) notify(sprintf(
+        t("The old files are in %s; copy them back over the files in spec/series/ to undo."),
+        sub(paste0("^", o$path, "/?"), "", r$backup)), "warning")
+      return()
+    }
+    registered(s)
+    if (!is.null(r$backup)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done),
+                                           sub(paste0("^", o$path, "/?"), "", r$backup)))
+    say_reports()
   })
   to_unregister <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$unregister, {
