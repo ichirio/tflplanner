@@ -179,7 +179,7 @@ ai_ui <- function(id, lang = "en") {
                                  selectize = FALSE),
               shiny::selectizeInput(ns("sheets"),
                                     with_tip(paste0(t("Sheets for every request"), " (sheets)"),
-                                             t("Each request carries the shell sheets found for its reports (the TOC table's shell column). The sheets here go into every request as well: the shells' general sheets (conventions, notes) are chosen at first; take one out, or add another. They are sent once, in the part all requests share.")),
+                                             t("Each request carries the shell sheets found for its reports (the TOC table's shell column). The sheets here go into every request as well: the shells' general sheets (conventions, notes) are chosen at first; take one out, or add others. Several can be chosen. They are sent once, in the part all requests share.")),
                                     choices = character(), multiple = TRUE, width = "16rem",
                                     options = list(placeholder = t("none (the shells found)")))),
             # (fields side by side: their boxes level, whatever their labels' lines)
