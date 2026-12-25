@@ -1,65 +1,9 @@
 spec_version: 3
 id: 14.3.4.2
 kind: table
-label: 'Shift Table of Laboratory Values: Baseline versus Worst Post-baseline Normal
-  Range Category'
+label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: Low Values'
 template:
-  name: tflspec_v1/t_shift
-  from: ADLB
-  subject_from: ADSL
-  value_labels:
-    PARAMCD: !r study$codelists$PARAMCD
+  name: tflspec_v1/t_lab_shift_grade
   by: TRT01A
-  denominator: lb_den
-  col_header:
-    - {line: '1', cols: row_label}
-    - {line: '1', cols: .values, span: TRT01A, text: '{col1} (N={n})'}
-    - {line: '2', cols: row_label}
-    - {line: '2', cols: .values, span: TRT01A, text: 'Worst Post-baseline [a]'}
-    - {line: '3', cols: row_label, text: Baseline category}
-    - {line: '3', cols: .values, span: each, text: '{col}'}
-  where: !r PARAMCD %in% c("ALT", "AST", "BILI", "HGB", "NEUT", "PLAT") & ONTRTFL
-    == "Y" & !ABLFL %in% "Y"
-codelists:
-  BNRIND:
-    - {value: LOW, label: Low}
-    - {value: NORMAL, label: Normal}
-    - {value: HIGH, label: High}
-  ANRIND:
-    - {value: LOW, label: Low}
-    - {value: NORMAL, label: Normal}
-    - {value: HIGH, label: High}
-content:
-  - plan_cells:
-      categorical:
-        - !r n == 0 ~ "0"
-        - !r p %in% c(1, 100) ~ "{n} (100.0%)"
-        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
-        - '{n} ({p:.1f%}%)'
-page:
-  footnotes:
-    '1':
-      left: 'Source: ADLB; Data cut-off: {DATACUT}'
-    '2':
-      left: '[a] Worst = the category furthest from Normal over all post-baseline
-        on-treatment values.'
-    '3':
-      left: Low / Normal / High = below / within / above the laboratory normal range
-        (ADLB.ANRLO, ADLB.ANRHI).
-    '4':
-      left: Percentages are based on the number of subjects with at least one post-baseline
-        value in each treatment (the Total row).
-    '5':
-      left: Baseline is the last non-missing value on or before the first dose of
-        study drug (ADLB.ABLFL = 'Y').
-    '6':
-      left: Subjects are analysed according to the treatment actually received.
-data:
-  # The template picks no worst record: one record a subject and parameter, the category furthest from Normal
-  # (High, then Low, then Normal) -- a subject with both Low and High counts as High.
-  - id: rec_sub
-    then: !r 'dplyr::arrange(match(ANRIND, c("HIGH", "LOW", "NORMAL"))) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'
-  # The denominator of the percentages: the subjects with a post-baseline value, one row a subject and parameter.
-  - id: lb_den
-    from: rec_sub
-    distinct: [USUBJID, PARAMCD]
+  param: [HGB, NEUT, PLAT]
+  direction: low

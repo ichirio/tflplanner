@@ -20,25 +20,25 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center",
 | `data:`（任意） | 帳票自身のデータ行（`id`・`from`・`population`・`where`・`then` …）。テンプレートの行と同じ `id` の行は、その行に足す・変える |
 | `content:`（任意） | 帳票自身の項目（関数呼び出し 1 つが 1 項目）。テンプレートの項目の後、描画（`rtfplot()`）の前に入る |
 
-例：サンプル試験 DMY-001-SAMPLE の皮膚障害までの時間の KM 曲線を、65 歳以上で描き、180 日に縦線を引く。
+例：サンプル試験の無増悪生存期間（PFS）の KM 曲線を、65 歳以上で描き、6 か月に縦線を引く。
 
 ```yaml
-id: F-14-2-5
+id: 14.2.2.9
 kind: figure
-label: KM curves of the time to first skin disorder, 65 years or over
+label: Kaplan-Meier Plot of Progression-Free Survival, 65 Years or Over
 template:
   name: tflspec_v1/f_km
   from: ADTTE
-  param: TTSKIN
-  by: TRT01A
-  population: SAF
-  time_unit: days
+  param: PFS
+  by: TRT01P
+  population: FAS
+  time_unit: months
   median_line: true
 data:
   - id: adsl_sub          # f_km の被験者の行に条件を足す
     where: !r AGE >= 65
 content:
-  - geom_vline: {xintercept: 180, linetype: dotted}
+  - geom_vline: {xintercept: 6, linetype: dotted}
 ```
 
 図のテンプレートは試験のシリーズにあります（`spec/series/<シリーズ>/templates/f_*.yml`）。
@@ -90,13 +90,13 @@ ARD を作らない帳票（既定の引数の `f_km`）では、ARD の 2 つ�
 
 ```{r add}
 s$planner <- add_output(
-  s$planner, "F-14-2-5", type = "figure",
-  description = "KM curves of the time to first skin disorder",
-  template = list(name = "tflspec_v1/f_km", from = "ADTTE", param = "TTSKIN",
-                  by = "TRT01A", time_unit = "days", median_line = TRUE),
-  population = "SAF", params = "minimal")
+  s$planner, "14.2.2.9", type = "figure",
+  description = "Kaplan-Meier Plot of Progression-Free Survival",
+  template = list(name = "tflspec_v1/f_km", from = "ADTTE", param = "PFS",
+                  by = "TRT01P", time_unit = "months", median_line = TRUE),
+  population = "FAS", params = "minimal")
 s <- save_study(s)
-cat(readLines(file.path(s$path, "spec/outputs/F-14-2-5.yml")), sep = "\n")
+cat(readLines(file.path(s$path, "spec/outputs/14.2.2.9.yml")), sep = "\n")
 ```
 
 プレビューと同じ図は、帳票を解決して（`tflspec::tfl_resolve_output()`）、その内容を実行すると得られます（`tflspec::tfl_content_run()`）。
@@ -104,7 +104,7 @@ cat(readLines(file.path(s$path, "spec/outputs/F-14-2-5.yml")), sep = "\n")
 
 ```{r draw, fig.width = 7.3, fig.height = 4.2}
 p <- s$planner
-o <- tflspec::tfl_resolve_output(p$spec$outputs[["F-14-2-5"]], p$spec$study)
+o <- tflspec::tfl_resolve_output(p$spec$outputs[["14.2.2.9"]], p$spec$study)
 adam <- file.path(s$path, "data/adam")
 d <- list(adsl = haven::read_xpt(file.path(adam, "adsl.xpt")),
           adtte = haven::read_xpt(file.path(adam, "adtte.xpt")))
@@ -114,7 +114,7 @@ tflspec::tfl_content_run(o, d, study = p$spec$study)
 RTF は帳票のプログラムを実行して作ります。
 
 ```{r, eval = FALSE}
-run_study(s, "F-14-2-5")   # output/tfl/F-14-2-5.rtf
+run_study(s, "14.2.2.9")   # output/tfl/14.2.2.9.rtf
 ```
 
 ## AI の答え
@@ -126,14 +126,14 @@ AI 連携（[AI 連携の流れ](ja-ai-flow.html)）では、図の答えも同�
 ```{r ai}
 answer <- c(
   "```yaml",
-  "tflspec_ai: {task: figure, version: 1, output_id: F-14-2-5}",
+  "tflspec_ai: {task: figure, version: 1, output_id: 14.2.2.9}",
   "template:",
   "  name: tflspec_v1/f_km",
   "  from: ADTTE",
-  "  population: SAF",
-  "  param: TTSKIN",
-  "  by: TRT01A",
-  "  time_unit: days",
+  "  population: FAS",
+  "  param: PFS",
+  "  by: TRT01P",
+  "  time_unit: months",
   "content:",
   "- geom_hline: {yintercept: 0.5, linetype: dashed}",
   "assumptions:",

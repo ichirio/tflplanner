@@ -1,5 +1,5 @@
 rounding: r
 tokens:
-  COMPANY: Example Pharma Co., Ltd.
-  PROTOCOL: DMY-001
-  DATACUT: 30JUN2026
+  COMPANY: Sample Pharma Ltd.
+  ANALYSIS_TYPE: Final Analysis
+  STATUS: DRAFT

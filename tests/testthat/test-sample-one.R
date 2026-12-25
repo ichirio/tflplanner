@@ -103,8 +103,10 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
   have <- setdiff(have, "adrs.xpt")
   skip_if_not_installed("haven")
   for (f in have) {
+    # (haven keeps the file's own times beside the data: no part of them)
     expect_equal(as.data.frame(haven::read_xpt(file.path(s$path, "data", "adam", f))),
-                 as.data.frame(haven::read_xpt(file.path(kit, "adam", f))), info = f)
+                 as.data.frame(haven::read_xpt(file.path(kit, "adam", f))), info = f,
+                 ignore_attr = "haven_meta")
   }
 })
 
@@ -119,20 +121,45 @@ test_that("nothing shipped holds a path of this PC, a log or a build's own time"
       expect_length(grepRaw(pat, x, fixed = TRUE), 0L)
     }
   }
-  # the footer of a result names the program as a study has it
+  # the footer of every result names its program by the mark, where a run prints the full path
   rtf <- list.files(file.path(one_sample_results(), "tfl"), "[.]rtf$", full.names = TRUE)
   expect_gt(length(rtf), 0L)
-  txt <- paste(readLines(rtf[1L], warn = FALSE), collapse = "\n")
-  expect_match(txt, "programs/tfl/", fixed = TRUE)
+  for (f in rtf) expect_gt(length(grepRaw("@RUN@/programs/tfl/", readBin(f, "raw", file.size(f)), fixed = TRUE)), 0L)
+})
+
+test_that("a study made in a folder with a blank and a Japanese letter holds no mark: its pages name its own programs", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  home <- file.path(withr::local_tempdir(), "my home \u8a66\u9a13")
+  dir.create(home)
+  withr::local_options(tflplanner.home = home)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(tflplanner::create_sample_study())
+  files <- list.files(s$path, recursive = TRUE, full.names = TRUE, all.files = TRUE)
+  for (f in files) expect_length(grepRaw("@RUN@", readBin(f, "raw", file.size(f)), fixed = TRUE), 0L)
+  # the path as rtfreporter writes it (the blank as it is, the Japanese letters escaped), in every page
+  id <- s$planner$outputs$output_id[1L]
+  info <- report_info(s$planner, id)
+  run <- list.files(file.path(s$path, "runs"), full.names = TRUE)
+  expect_length(run, 1L)
+  rel <- file.path(study_layout()[["programs_tfl"]], info$program)
+  expect_true(file.exists(file.path(run, rel)))  # (the program the page names is there)
+  want <- .sample_path_rtf(run, rel)
+  expect_match(want, "my home ", fixed = TRUE)
+  expect_match(want, "\\u", fixed = TRUE)
+  page <- list.files(file.path(s$path, "runs"), paste0("^", gsub(".", "[.]", basename(info$file), fixed = TRUE), "$"),
+                     recursive = TRUE, full.names = TRUE)
+  expect_length(page, 1L)
+  expect_gt(length(grepRaw(want, readBin(page, "raw", file.size(page)), fixed = TRUE)), 0L)
 })
 
 test_that("the sample's size stays small enough to grow with its reports", {
   skip_on_cran()
   sz <- sum(file.size(list.files(one_sample(), recursive = TRUE, full.names = TRUE)))
   n <- length(one_sample_ids())
-  # the results are one zip: about 1 MB for 25 reports (8 reports: under 0.8 MB, and not more a report)
-  expect_lt(sz, 0.1e6 * max(n, 8L))
-  expect_lt(file.size(file.path(one_sample(), "results.zip")), 0.04e6 * max(n, 8L))
+  # the results are one zip, about 0.04 MB a report (six figures among them)
+  expect_lt(sz, 0.05e6 * n)
+  expect_lt(file.size(file.path(one_sample(), "results.zip")), 0.04e6 * n)
 })
 
 test_that("no finished answer reaches the AI sample's kit or the folders the AI reads", {
@@ -160,6 +187,11 @@ test_that("no finished answer reaches the AI sample's kit or the folders the AI 
   spec_lines <- unlist(lapply(
     list.files(file.path(one_sample(), "spec", "outputs"), full.names = TRUE), readLines, warn = FALSE))
   spec_lines <- unique(spec_lines[nchar(trimws(spec_lines)) > 40L])
+  # (a line a report shares with the series' own templates is the series' text, no answer:
+  # every study has its copy of the series)
+  series <- unlist(lapply(list.files(system.file("series", .sample_series, package = "tflspec"),
+                                     recursive = TRUE, full.names = TRUE), readLines, warn = FALSE))
+  spec_lines <- setdiff(spec_lines, series)
   txt <- seen[grepl("[.](yml|md|csv|txt|R)$", seen)]
   hits <- vapply(txt, function(f) any(spec_lines %in% readLines(f, warn = FALSE)), NA)
   expect_false(any(hits), info = paste(txt[hits], collapse = ", "))
@@ -174,6 +206,63 @@ test_that("setup_tflplanner(sample = TRUE) adds the sample once", {
   expect_message(setup_tflplanner(sample = TRUE), "already there")
 })
 
+test_that("setup_tflplanner(sample = TRUE) leaves a SAMPLE-01 folder of an earlier version as it is", {
+  skip_on_cran()
+  home <- withr::local_tempdir()
+  withr::local_options(tflplanner.home = home)
+  old <- file.path(home, "studies", "SAMPLE-01")
+  dir.create(old, recursive = TRUE)
+  writeLines("study_id: SAMPLE-01", file.path(old, "study.yml"))
+  writeLines("mine", file.path(old, "my-notes.txt"))
+  before <- tools::md5sum(list.files(old, full.names = TRUE))
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies"), sample = TRUE))
+  expect_true(dir.exists(file.path(home, "studies", "DMY-001-SAMPLE")))
+  expect_identical(tools::md5sum(list.files(old, full.names = TRUE)), before)
+})
+
+test_that("every report template of the series has a report in the sample, but the known gaps", {
+  skip_on_cran()
+  shipped <- sub("[.]yml$", "", list.files(system.file("series", .sample_series, "templates", package = "tflspec"),
+                                           "[.]yml$"))
+  # (no report templates: the pages and styles a report puts under its own, the series' samples of
+  # writing a template, and f_km_fn, f_km's twin by a function)
+  shipped <- shipped[!grepl("^(page|style|sample)_", shipped) & shipped != "f_km_fn"]
+  expect_gt(length(shipped), 10L)
+  used <- unique(unlist(lapply(
+    list.files(file.path(one_sample(), "spec", "outputs"), full.names = TRUE),
+    function(f) sub("^.*/", "", unlist(yaml::read_yaml(f)$template$name)))))
+  # the templates still without a report: a new template of the series belongs into the sample,
+  # with a report of its own (and a report added for one of these takes it off this list)
+  gaps <- c("f_scatter_ref", "t_listing_summary", "t_pk_conc", "t_response", "t_shift")
+  none <- setdiff(shipped, used)
+  expect(setequal(none, gaps), paste0(
+    "The series' templates without a report in the sample study are not the known ones.  ",
+    if (length(setdiff(none, gaps))) paste0(
+      "New without a report: ", paste(setdiff(none, gaps), collapse = ", "),
+      " -- add a report to the sample study (inst/sample/DMY-001-SAMPLE/spec), or the name to this list.  "),
+    if (length(setdiff(gaps, none))) paste0(
+      "On the list, but it has a report now (or is no template of the series): ",
+      paste(setdiff(gaps, none), collapse = ", "), " -- take the name off this list.")))
+})
+
+test_that("the sample has every report of the AI sample's table of contents, and its guide says under which number", {
+  skip_on_cran()
+  skip_if_not_installed("readxl")
+  toc <- as.data.frame(readxl::read_excel(system.file("ai-sample", "toc.xlsx", package = "tflplanner")))
+  asked <- as.character(toc[[1L]])
+  expect_length(asked, 8L)
+  guide <- readLines(file.path(one_sample(), "README.md"), warn = FALSE)
+  rows <- strsplit(grep("^[|] *[0-9]", guide, value = TRUE), " *[|] *")
+  map <- stats::setNames(lapply(rows, function(r) strsplit(r[3L], ", *")[[1L]]), vapply(rows, `[`, "", 2L))
+  expect_setequal(names(map), asked)
+  expect_true(all(unlist(map) %in% one_sample_ids()))
+  # (a report by its kind too: a table is a table here)
+  kind <- function(id) yaml::read_yaml(file.path(one_sample(), "spec", "outputs", paste0(id, ".yml")))$kind
+  for (i in seq_along(asked)) {
+    expect_setequal(vapply(map[[asked[i]]], kind, ""), tolower(toc[[2L]][i]))
+  }
+})
+
 test_that("the numbers of two tables are the data's, as values labelled by arm", {
   skip_on_cran()
   ard <- function(id) {
@@ -186,15 +275,15 @@ test_that("the numbers of two tables are the data's, as values labelled by arm",
   arms <- c("Placebo", "Drug A 10 mg", "Drug A 20 mg")
   d <- .ai_sample_adam()
   saf <- d$adsl[d$adsl$SAFFL == "Y", ]
-  # 14.1.1: the subjects of the safety set in each arm (the column headings' N)
-  a <- ard("14.1.1")
+  # 14.1.3: the subjects of the safety set in each arm (the column headings' N)
+  a <- ard("14.1.3")
   a <- a[a$variable == "TRT01A" & a$stat_name == "n", ]
   got <- stats::setNames(as.numeric(unlist(a$stat)), as.character(unlist(a$variable_level)))[arms]
   want <- stats::setNames(as.numeric(table(factor(saf$TRT01A, arms))), arms)
   expect_identical(got, want)
   # 14.3.1.1: the subjects with at least one TEAE in each arm
   a <- ard("14.3.1.1")
-  a <- a[grepl("overall", a$variable) & a$stat_name == "n", ]
+  a <- a[a$variable == "ANY" & a$stat_name == "n" & !is.na(a$group1), ]
   ae <- d$adae[d$adae$TRTEMFL == "Y" & d$adae$USUBJID %in% saf$USUBJID, ]
   who <- saf[saf$USUBJID %in% ae$USUBJID, ]
   want <- stats::setNames(as.numeric(table(factor(who$TRT01A, arms))), arms)
@@ -203,9 +292,7 @@ test_that("the numbers of two tables are the data's, as values labelled by arm",
 
 test_that("the listing of deaths has one row for each death, and the counts by group are the data's", {
   skip_on_cran()
-  skip_if_not("16.2.7.2" %in% one_sample_ids(), "the sample has no listing of deaths")
-  rtf <- file.path(one_sample_results(), "tfl", "16.2.7.2.rtf")
-  skip_if_not(file.exists(rtf), "the results are not built with the listing of deaths yet")
+    rtf <- file.path(one_sample_results(), "tfl", "16.2.2.rtf")
   txt <- paste(readLines(rtf, warn = FALSE), collapse = "\n")
   got <- regmatches(txt, gregexpr("DMY-001-[0-9]+-[0-9]+", txt))[[1L]]
   d <- .ai_sample_adam()$adsl

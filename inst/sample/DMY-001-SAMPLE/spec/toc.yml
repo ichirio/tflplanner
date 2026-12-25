@@ -1,40 +1,164 @@
 outputs:
   - id: 14.1.1
     kind: table
-    label: Demographic and Baseline Characteristics
-    population: SAF
+    label: Analysis Sets
+    section: 14.1 Demographic Data and Subject Disposition
+    population: ENRL
   - id: 14.1.2
     kind: table
-    label: Demographic and Baseline Characteristics
+    label: Subject Disposition
+    section: 14.1 Demographic Data and Subject Disposition
+    population: ENRL
+  - id: 14.1.3
+    kind: table
+    label: Demographic Characteristics
+    section: 14.1 Demographic Data and Subject Disposition
+    population: SAF
+  - id: 14.1.4
+    kind: table
+    label: Baseline Disease Characteristics
+    section: 14.1 Demographic Data and Subject Disposition
+    population: SAF
+  - id: 14.1.5
+    kind: table
+    label: Exposure to Study Treatment
+    section: 14.1 Demographic Data and Subject Disposition
+    population: SAF
+  - id: 14.1.6
+    kind: table
+    label: Demographic Characteristics
+    section: 14.1 Demographic Data and Subject Disposition
     population: FAS
-  - id: 14.2.1
+  - id: 14.2.1.1
+    kind: table
+    label: Overall Survival
+    section: 14.2 Efficacy Data
+    population: FAS
+  - id: 14.2.1.2
+    kind: table
+    label: Progression-Free Survival
+    section: 14.2 Efficacy Data
+    population: FAS
+  - id: 14.2.2.1
+    kind: figure
+    label: Kaplan-Meier Plot of Overall Survival
+    section: 14.2 Efficacy Data
+    population: FAS
+  - id: 14.2.2.2
     kind: figure
     label: Kaplan-Meier Plot of Progression-Free Survival
+    section: 14.2 Efficacy Data
+    population: FAS
+  - id: 14.2.3.1
+    kind: figure
+    label: 'Forest Plot of the Hazard Ratio for Overall Survival by Subgroup: Drug
+      A 10 mg vs Placebo'
+    section: 14.2 Efficacy Data
+    population: FAS
+  - id: 14.2.3.2
+    kind: figure
+    label: 'Forest Plot of the Hazard Ratio for Overall Survival by Subgroup: Drug
+      A 20 mg vs Placebo'
+    section: 14.2 Efficacy Data
     population: FAS
   - id: 14.3.1.1
     kind: table
-    label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+    label: Overview of Treatment-Emergent Adverse Events
+    section: 14.3 Safety Data
     population: SAF
   - id: 14.3.1.2
     kind: table
+    label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.1.3
+    kind: table
+    label: Treatment-Emergent Adverse Events Reported by 20% or More of Subjects in
+      Any Treatment Group
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.1.4
+    kind: table
+    label: Treatment-Emergent Adverse Events Related to Study Drug by System Organ
+      Class and Preferred Term
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.1.5
+    kind: table
     label: Serious Treatment-Emergent Adverse Events by System Organ Class and Preferred
       Term
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.1.6
+    kind: table
+    label: Treatment-Emergent Adverse Events Leading to Study Drug Withdrawal by System
+      Organ Class and Preferred Term
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.1.7
+    kind: table
+    label: Treatment-Emergent Adverse Events of Grade 3 or Higher by System Organ
+      Class and Preferred Term
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.2
+    kind: table
+    label: Deaths
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.3.1
+    kind: table
+    label: 'Hematology by Visit: Values and Change from Baseline'
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.3.2
+    kind: table
+    label: 'Clinical Chemistry by Visit: Values and Change from Baseline'
+    section: 14.3 Safety Data
     population: SAF
   - id: 14.3.4.1
     kind: table
-    label: Summary of Laboratory Parameters and Change from Baseline by Visit
+    label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: High Values'
+    section: 14.3 Safety Data
     population: SAF
   - id: 14.3.4.2
     kind: table
-    label: 'Shift Table of Laboratory Values: Baseline versus Worst Post-baseline
-      Normal Range Category'
+    label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: Low Values'
+    section: 14.3 Safety Data
     population: SAF
-  - id: 16.2.7.1
+  - id: 14.3.4.3
+    kind: table
+    label: 'Shift in Laboratory Reference Range Category from Baseline to Worst Post-Baseline Value'
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.5
+    kind: table
+    label: 'Vital Signs by Visit: Values and Change from Baseline'
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.6.1
+    kind: figure
+    label: Mean (95% CI) of Systolic Blood Pressure by Visit
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.3.6.2
+    kind: figure
+    label: Box Plot of Hemoglobin by Visit
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 16.2.1
     kind: listing
-    label: Listing of Serious Adverse Events
+    label: Subjects Who Stopped Study Treatment Because of an Adverse Event
+    section: 16.2 Listings of Individual Subject Data
+    population: ENRL
+  - id: 16.2.2
+    kind: listing
+    label: Deaths
+    section: 16.2 Listings of Individual Subject Data
+    population: SAF
+  - id: 16.2.7
+    kind: listing
+    label: Serious Adverse Events
+    section: 16.2 Listings of Individual Subject Data
     population: SAF
 
-  - id: 16.2.7.2
-    kind: listing
-    label: Listing of Deaths
-    population: SAF

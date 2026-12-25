@@ -26,4 +26,8 @@ populations:
     dataset: ADSL
     where: !r FASFL == "Y"
     label: Full Analysis Set
+  - id: ENRL
+    dataset: ADSL
+    where: !r ENRLFL == "Y"
+    label: Enrolled Set
 

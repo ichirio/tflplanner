@@ -1,88 +1,9 @@
 spec_version: 3
 id: 14.3.4.1
 kind: table
-label: Summary of Laboratory Parameters and Change from Baseline by Visit
+label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: High Values'
 template:
-  name: tflspec_v1/t_by_visit
-  from: ADLB
-  subject_from: ADSL
-  param:
-    - ALT
-    - AST
-    - BILI
-    - HGB
-    - NEUT
-    - PLAT
+  name: tflspec_v1/t_lab_shift_grade
   by: TRT01A
-  # the shell: an SD of fewer than two values is a hyphen; no subject at a visit is 0 (also for the change)
-  cells:
-    'n':
-      - !r is.na(N) ~ "0"
-      - '{N}'
-    Mean (SD):
-      - !r N < 2 ~ "{mean} (-)"
-      - '{mean} ({sd})'
-    Median: '{median}'
-    Min, Max: '{min}, {max}'
-  where: !r (ABLFL == "Y" | ONTRTFL == "Y") & AVISIT != "WORST POST-BASELINE"
-  value_labels:
-    PARAMCD: !r study$codelists$PARAMCD
-    AVISIT: !r study$codelists$AVISIT
-  formats:
-    ALT:
-      mean: 1.0
-      sd: 2.0
-      median: 1.0
-      min: 0.0
-      max: 0.0
-    AST:
-      mean: 1.0
-      sd: 2.0
-      median: 1.0
-      min: 0.0
-      max: 0.0
-    BILI:
-      mean: 2.0
-      sd: 3.0
-      median: 2.0
-      min: 1.0
-      max: 1.0
-    HGB:
-      mean: 1.0
-      sd: 2.0
-      median: 1.0
-      min: 0.0
-      max: 0.0
-    NEUT:
-      mean: 3.0
-      sd: 4.0
-      median: 3.0
-      min: 2.0
-      max: 2.0
-    PLAT:
-      mean: 1.0
-      sd: 2.0
-      median: 1.0
-      min: 0.0
-      max: 0.0
-  population: SAF
-content:
-  # 30 rows a page (6 visits of 5 rows) and a page per parameter; this card replaces the template's own page card
-  - plan_paginate_rows: {page_by: param, max_rows: 30, split: group_safe, heading: "Parameter: {value}", heading_at: title}
-    id: paginate
-  - plan_hide: {cols: [param]}
-page:
-  footnotes:
-    '1':
-      left: 'Source: ADLB; Data cut-off: {DATACUT}'
-    '2':
-      left: Baseline is the last non-missing value on or before the first dose of
-        study drug (ADLB.ABLFL = 'Y').
-    '3':
-      left: n = number of subjects with a value at the visit. N = number of subjects
-        in the Safety Analysis Set.
-    '4':
-      left: SD = Standard deviation.
-    '5':
-      left: Subjects are analysed according to the treatment actually received.
-
+  param: [ALT, AST, BILI]
+  direction: high

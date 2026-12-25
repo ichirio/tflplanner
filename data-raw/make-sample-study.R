@@ -2,29 +2,27 @@
 # one command rebuilds them from the study's SPEC, so that a change of a
 # template (or of the SPEC) is one run of this script.
 #
-#   Rscript data-raw/make-sample-study.R [--migrate]      (from the repository's root)
+#   Rscript data-raw/make-sample-study.R      (from the repository's root)
 #
 # What it does:
 #   1. makes the study the way a user gets it, in a temporary folder: the SPEC
 #      of inst/sample/DMY-001-SAMPLE, the data from the AI sample's generator,
 #      the series copied from the installed tflspec (create_sample_study(run = FALSE));
-#   2. with --migrate: converts the SPEC's reports to the form the installed tflspec
-#      reads (data-raw/migrate-col-header.R: heading / value_header / post_header
-#      become col_header; then data-raw/full-params.R writes every template report in
-#      full) and writes the converted SPEC files back into inst/;
-#   3. runs every report of the study's SPEC as an official run (run_batch()) with
+#   2. runs every report of the study's SPEC as an official run (run_batch()) with
 #      the clock of the page footers fixed, so that a rebuild with nothing changed
 #      writes the same files;
-#   4. writes the reports' ARDs and RTFs into one zip, inst/sample/DMY-001-SAMPLE/results.zip
-#      (fixed file times and order: the same results give the same file), and stops
-#      when a file carries a path of this PC.
+#   3. writes the reports' ARDs and RTFs into one zip, inst/sample/DMY-001-SAMPLE/results.zip
+#      (fixed file times and order: the same results give the same file).  The
+#      pages' footers name the program by its full path: a mark is written in its
+#      place ("@RUN@/programs/tfl/<program>"), which create_sample_study() replaces
+#      by the path of the run's folder it makes.  It stops when a file still carries a
+#      path of this PC.
 # The time in the footers is fixed on purpose (24Dec2026 09:00): so that a rebuild
 # without a change gives the same files.  The Runs tab shows the time the study was made.
 # The reports are the ones the SPEC's outputs folder has: no list of ids is kept.
 # Needs the installed tflspec, rtfreporter, cards, cardx and haven; run it with
 # tflplanner installed from this checkout (or pkgload).
 
-args <- commandArgs(TRUE)
 repo <- normalizePath(".", "/")
 stopifnot("run it from the repository's root" = file.exists(file.path(repo, "DESCRIPTION")),
           "run it from tflplanner's repository" = grepl("^Package: tflplanner", readLines(file.path(repo, "DESCRIPTION"), 1L)))
@@ -40,24 +38,6 @@ dir.create(work)
 home <- file.path(work, "home")
 setup_tflplanner(home = home)
 s <- suppressMessages(create_sample_study(root = file.path(work, "studies"), run = FALSE, home = home))
-if ("--migrate" %in% args) {
-  source(file.path(repo, "data-raw", "migrate-col-header.R"), local = new.env())
-  changed <- migrate_col_header(s$path)
-  for (id in changed) {
-    file.copy(file.path(s$path, "spec", "outputs", paste0(id, ".yml")),
-              file.path(ship, "spec", "outputs", paste0(id, ".yml")), overwrite = TRUE)
-  }
-  cat("converted to col_header:", length(changed), "report(s) in inst/sample/DMY-001-SAMPLE/spec/outputs\n")
-  # last: every report on a template in full (its text must not change: the run below
-  # and the drift test show it)
-  full <- local({ source(file.path(repo, "data-raw", "full-params.R"), local = TRUE); full_params(s$path) })
-  for (id in full) {
-    file.copy(file.path(s$path, "spec", "outputs", paste0(id, ".yml")),
-              file.path(ship, "spec", "outputs", paste0(id, ".yml")), overwrite = TRUE)
-  }
-  cat("written in full:", length(full), "report(s)\n")
-  s <- open_study(s$path, home = home)
-}
 s <- suppressMessages(save_study(s, home = home))
 # the clock of the footers, in the study's own R file the programs read
 user <- file.path(s$path, "programs", "study_user.R")
@@ -78,9 +58,22 @@ ard_to <- file.path(res, "ard", "report")
 tfl_to <- file.path(res, "tfl")
 for (d in c(ard_to, tfl_to)) dir.create(d, recursive = TRUE)
 ids <- s$planner$outputs$output_id
+# (the page footer names the program by its full path on this PC: a mark in its
+# place, which create_sample_study() replaces by the path of the run's folder it makes)
+path_swap <- utils::getFromNamespace(".sample_path_swap", "tflplanner")
+lay <- study_layout()
 for (id in ids) {
-  rtf <- report_info(s$planner, id)$file  # relative to the run's folder (output/tfl/<id>.rtf)
+  info <- report_info(s$planner, id)
+  rtf <- info$file  # relative to the run's folder (output/tfl/<id>.rtf)
   stopifnot(file.copy(file.path(bdir, rtf), file.path(tfl_to, basename(rtf))))
+  n <- path_swap(file.path(tfl_to, basename(rtf)), bdir, file.path(lay[["programs_tfl"]], info$program), "mark")
+  if (!n) {
+    page <- readLines(file.path(tfl_to, basename(rtf)), warn = FALSE)
+    stop("the page of ", id, " does not name its program by the path expected (",
+         utils::getFromNamespace(".sample_path_rtf", "tflplanner")(bdir, file.path(lay[["programs_tfl"]], info$program)),
+         "): ", paste(unique(regmatches(page, regexpr("[^ {}]*Generated on", page))), collapse = " | "),
+         " | ", paste(unique(unlist(regmatches(page, gregexpr("[^ {}]*programs[^ {}]*", page)))), collapse = " | "), call. = FALSE)
+  }
 }
 for (f in list.files(file.path(bdir, "output", "ard", "report"), full.names = TRUE)) {
   stopifnot(file.copy(f, ard_to))
@@ -123,4 +116,4 @@ unlink(res, recursive = TRUE)
 sz <- file.size(zipfile)
 cat(sprintf("results: %d reports, %d files, %.2f MB unpacked, %.2f MB in the zip (the package gets the zip)\n",
             length(ids), length(fs), unpacked / 1e6, sz / 1e6))
-unlink(work, recursive = TRUE)
+if (!nzchar(Sys.getenv("SAMPLE_KEEP"))) unlink(work, recursive = TRUE) else cat("kept:", work, "\n")

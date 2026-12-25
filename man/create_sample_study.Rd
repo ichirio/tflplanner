@@ -35,13 +35,18 @@ The study, invisibly.
 }
 \description{
 Copies tflplanner's sample study into a studies folder and registers it:
-the fictional study DMY-001 of Example Pharma (Placebo, Drug A 10 mg and
-Drug A 20 mg), finished -- the answer to the AI sample's materials
-(\code{\link[=create_ai_sample_study]{create_ai_sample_study()}}).  It holds the SPEC of the reports the AI
-sample's table of contents lists (demographics, adverse events, laboratory
-tables, a Kaplan-Meier figure and a listing), the ADaM data, the study's
-copy of the template series, and the results of one official run of every
-report, so the study opens with its reports made and current.  Changing a
+the fictional study DMY-001 of Sample Pharma Ltd. (Placebo, Drug A 10 mg and
+Drug A 20 mg), finished.  It holds the SPEC of about thirty reports --
+tables, figures and listings of the subjects, efficacy and safety, nearly
+every one made with a template of the series, so each shows how its
+template is used -- the ADaM data, the study's copy of the template series,
+and the results of one official run of every report, so the study opens
+with its reports made and current.  The reports the AI sample's table of
+contents asks for (\code{\link[=create_ai_sample_study]{create_ai_sample_study()}}) are all among them; the
+study's \code{README.md} says under which number.  The page
+footers of those results show a fixed time (24Dec2026 09:00, on purpose: a
+rebuild of the results without a change gives the same files); the Runs
+tab shows the time the study was made.  Changing a
 report's SPEC marks that report, and no other, to be made again.
 }
 \details{

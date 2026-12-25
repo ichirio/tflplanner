@@ -177,7 +177,6 @@ test-review-facts.R,2,0.0
 test-rounding-default.R,2,0.2
 test-row-gaps.R,2,1.0
 test-runner-run.R,2,2.2
-test-sample-series-sync.R,2,0.0
 test-sample-session-build.R,2,0.7
 test-save-cut.R,2,4.6
 test-steps-on-open.R,2,3.0

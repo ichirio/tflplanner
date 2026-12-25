@@ -1,48 +1,59 @@
 spec_version: 3
 id: 14.3.1.1
 kind: table
-label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+label: Overview of Treatment-Emergent Adverse Events
 template:
-  name: tflspec_v1/t_hierarchy
+  name: tflspec_v1/t_event
+  population: SAF
+  subject_where: ~
   from: ADAE
   subject_from: ADSL
-  by: TRT01A
   where: !r TRTEMFL == "Y"
-  any_row_label: Subjects with at least one TEAE
-  heading:
-    - System Organ Class
-    - '  Preferred Term'
-  sort_column: Drug A 20 mg
-  value_header: |-
-    {col}
-    (N={n})
-  empty_text: No serious TEAEs reported.
-content:
-  # shell: n (xx.x%); a zero count is "0"; a percent above 0 and below 0.05 is "<0.1%"
-  - plan_cells:
-      categorical:
-        - !r n == 0 ~ "0"
-        - !r p %in% c(1, 100) ~ "{n} (100.0%)"
-        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
-        - '{n} ({p:.1f%}%)'
+  by: TRT01A
+  page_by: ~
+  page_heading: ~
+  missing_label: Missing
+  events:
+    - id: ANY
+      label: Any TEAE
+    - id: REL
+      label: Any TEAE related to study drug
+      where: !r AEREL == "RELATED"
+    - id: G3
+      label: Any TEAE of grade 3 or higher
+      where: !r as.numeric(AETOXGR) >= 3
+    - id: SER
+      label: Any serious TEAE
+      where: !r AESER == "Y"
+    - id: WDR
+      label: Any TEAE leading to study drug withdrawal
+      where: !r AEACN == "DRUG WITHDRAWN"
+    - id: FAT
+      label: Any TEAE with a fatal outcome
+      where: !r AEOUT == "FATAL"
+  event_count: false
+  total: true
+  total_label: Total
+  col_header_n_data: adsl_sub
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  count_cell: ~
+  col_header: ~
+  max_rows: 24
+content: []
 page:
   footnotes:
     '1':
-      left: 'Source: ADAE; Data cut-off: {DATACUT}'
+      left: TEAE = treatment-emergent adverse event.
     '2':
-      left: TEAE = treatment-emergent adverse event (ADAE.TRTEMFL = 'Y').
-    '3':
-      left: Subjects with more than one event within a SOC or PT are counted only
-        once in that SOC or PT.
-    '4':
-      left: Percentages are based on the number of subjects in the Safety Analysis
-        Set in each column (N).
-    '5':
-      left: Adverse events are coded with the Example Pharma AE Dictionary, version
-        1.0.
-    '6':
-      left: Subjects are analysed according to the treatment actually received.
-    '7':
-      left: System organ classes and preferred terms are sorted by descending frequency
-        in the Drug A 20 mg group.
+      left: Percentages are of the subjects of each treatment group; a subject is
+        counted once per row.
 

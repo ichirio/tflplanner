@@ -1032,7 +1032,7 @@
         .btn("register2", t("Register a study folder"),
              class = "btn btn-outline-secondary")),
       shiny::p(class = "small text-muted mb-0",
-               t("The sample is a finished fictional study: its data, its SPEC and the results of its reports (tables, a figure and a listing), to look at and change.")))
+               t("The sample is a finished fictional study: its data, its SPEC and the results of its reports (tables, figures and listings), to look at and change.")))
   })
   # both open the New study dialog: the sample chosen, or nothing chosen
   # yet; the study's ID is given there

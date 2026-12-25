@@ -133,8 +133,9 @@ run_app()
 `sample = TRUE` (or `create_sample_study()`, or *Add the sample study* in
 the app's settings) copies the sample study **DMY-001-SAMPLE** into the studies
 folder: a finished fictional study (Placebo, Drug A 10 mg and Drug A 20 mg).
-It holds its data, its SPEC and the results of its eight reports --
-demographics, adverse events, laboratory tables, a Kaplan-Meier figure and
-a listing -- as one official run made them, so it opens with every report
-made and current.  It is the answer to the AI sample's materials
-(`create_ai_sample_study()`), the same fictional study.
+It holds its data, its SPEC and the results of its about thirty reports --
+tables, figures and listings of the subjects, efficacy and safety, nearly
+every one made with a template of the series -- as one official run made
+them, so it opens with every report made and current.  The eight reports of
+the AI sample (`create_ai_sample_study()`, the same fictional study) are
+among them; the study's `README.md` says under which number.
