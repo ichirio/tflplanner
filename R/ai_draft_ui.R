@@ -434,7 +434,7 @@ ai_ui <- function(id, lang = "en") {
 # and when (the button by its own name); what stops it when a package is missing
 .ai_refs_note <- function(t) {
   shiny::tagList(
-    shiny::div(sprintf(t("Kept in the study's docs/, their text made in ai/docs/, when you press \"%s\"."), t("Write the requests"))),
+    shiny::div(sprintf(t("Put in docs/, their text made in ai/docs/, when you press \"%s\"."), t("Write the requests"))),
     shiny::div(t("Can be read: Word, PowerPoint, PDF, Excel, RTF, HTML, text (.txt, .md, .csv, .xml and so on)")))
 }
 

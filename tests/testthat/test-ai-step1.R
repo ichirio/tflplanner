@@ -404,10 +404,10 @@ test_that("6-2-3-4-3: with the computer's dialog the references have a button an
   # the other paths stay, and show the chosen path
   expect_true(grepl('id="ai-toc_path"', html, fixed = TRUE))
   expect_true(grepl("Can be read: Word, PowerPoint, PDF", html, fixed = TRUE))
-  expect_true(grepl("Copied into ai/docs/ when you press \"Write the requests\"", html, fixed = TRUE))
+  expect_true(grepl("Put in docs/, their text made in ai/docs/, when you press \"Write the requests\"", html, fixed = TRUE))
   expect_true(grepl("officer", html, fixed = TRUE))  # (in the tooltip)
   ja <- as.character(ai_ui("ai", "ja"))
-  expect_true(grepl("「依頼を書く」を押すと ai/docs/ にコピーされます", ja, fixed = TRUE))
+  expect_true(grepl("「依頼を書く」を押すと、docs/ に置き、そのテキストを ai/docs/ に作ります", ja, fixed = TRUE))
   # no dialog (a server): the box stays, its placeholder names no single format
   local_mocked_bindings(.ai_dialog_ok = function() FALSE)
   html <- as.character(ai_ui("ai", "en"))

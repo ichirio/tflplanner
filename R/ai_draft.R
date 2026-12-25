@@ -955,8 +955,11 @@
   f <- list_in(file.path(dir, "ai", "docs"))
   stem <- tools::file_path_sans_ext(f)
   ext <- tolower(tools::file_ext(f))
-  # (a .md written from a document of the same name: its text; a copy of one in docs/)
-  made <- ext == "md" & stem %in% stem[ext %in% setdiff(.ai_doc_exts(), "md")]
+  # (a .md written from a document of the same name -- there or in docs/ --: its text;
+  # a copy of one in docs/)
+  conv <- setdiff(.ai_doc_exts(), "md")
+  from <- c(stem[ext %in% conv], tools::file_path_sans_ext(docs)[tolower(tools::file_ext(docs)) %in% conv])
+  made <- ext == "md" & stem %in% from
   f <- f[!made & !f %in% docs]
   out <- c(if (length(docs)) file.path(dir, "docs", docs), if (length(f)) file.path(dir, "ai", "docs", f))
   if (!length(out)) return(character())
