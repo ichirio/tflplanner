@@ -308,6 +308,10 @@
 # edited made every report's key new, and a save made all their programs
 # again -- #1203 G3)
 .program_key_spec_study <- function(st, id = NULL) {
+  # (the study's folder is no part of what a program is written from -- a
+  # program holds no path of it: a study moved, copied or taken in elsewhere
+  # keeps its definitions, and no program is made again to compare)
+  if (is.list(st)) st$dir <- NULL
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
     if (length(st$study$tokens)) st$study$tokens <- .program_key_tokens(st$study$tokens)
