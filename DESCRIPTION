@@ -53,7 +53,7 @@ Suggests:
     broom.helpers (>= 1.17.0),
     bslib (>= 0.6.0),
     chromote,
-    curl (>= 6.0.0),
+    curl (>= 6.4.0),
     dplyr,
     DT (>= 0.27),
     ggsurvfit,

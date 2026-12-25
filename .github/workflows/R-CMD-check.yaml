@@ -94,6 +94,8 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # (the tests' workers, tests/testthat.R; the macOS runner has 3 cores)
+      TFLPLANNER_TEST_WORKERS: ${{ matrix.config.os == 'macos-latest' && 3 || 4 }}
 
     steps:
       - uses: actions/checkout@v4
@@ -132,6 +134,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      TFLPLANNER_TEST_WORKERS: 4
       R_MIN: '4.3'
       PPM_DATE: '2026-07-07'
       # suggested packages left out (space-separated): the newest one the
