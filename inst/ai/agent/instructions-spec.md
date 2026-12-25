@@ -279,7 +279,7 @@ this report; no `dataset`, no `population`: the set is on the row), `where`, `by
 `reason` -- no other key.  `method` is one of: continuous, categorical,
 dichotomous, missing, hierarchical, max, subjects, total_n,
 proportion_ci, mean_ci, ttest, wilcox, chisq, fisher, cmh, prop_diff,
-lsmeans, lsmeans_diff, km, logrank, abnormal, incidence_rate, regression,
+lsmeans, lsmeans_diff, adjusted_means, km, logrank, abnormal, incidence_rate, regression,
 anova, kruskal, paired_ttest, paired_wilcox, mcnemar, km_diff,
 hierarchical_count, onesample_ttest, onesample_wilcox, smd, poisson,
 oneway, aov, mcnemar_long, records, labels, nested_models,
