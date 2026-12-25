@@ -144,11 +144,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
   r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts, .review_coded(p)),
                          facts)
-  r <- .review_study_cells(r, p)
-  # (a figure with analyses -- its template's or its own -- is no table:
-  # tflspec's table rules, T09 the column key ..., are not about it, as in
-  # the AI review)
-  r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
+  r <- .review_no_false_rows(r, .review_figure_ids(p), .cells_study(p))
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p), .rules_study_codes(p)))
 }
 
@@ -195,16 +191,23 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
                                          "figure"), NA)]
 }
 
-# tflspec's T10 "analyses but no cells row" looks for a report's own cells
-# rows and the study's (rows with no output_id); the study's are no sheet
-# rows now but the plan_cells card of its copy of its series' style_table
-# (tflspec#1078, .cells_study()), which tflspec's review of the sheets does
-# not see: with that card, every table has cells, and T10 is dropped
-.review_study_cells <- function(r, p) {
-  if (!is.data.frame(r) || !any(r$rule %in% "T10")) return(r)
-  sc <- tryCatch(.cells_study(p), error = function(e) list())
-  if (!length(sc)) return(r)
-  r[!r$rule %in% "T10", , drop = FALSE]
+# tflspec's rows without those the sheets alone get wrong: the one place for
+# the Check screen and the AI review (.ai_review_book()), so that both say
+# the same (#1404).
+#   figures   the ids of the study's figures: tflspec's table rules (the
+#             catalog's area "table": T09 the column key ...) take every
+#             report with analyses for a table, and a figure is none
+#   cells     the plan_cells card of the study's copy of its series'
+#             style_table (.cells_study()): no sheet row (tflspec#1078), so
+#             T10 "analyses but no cells row" does not see it; with that
+#             card every table has cells.  Read only when there is a T10
+.review_no_false_rows <- function(r, figures, cells) {
+  if (!is.data.frame(r) || !nrow(r)) return(r)
+  rules <- tflspec::tfl_review_rules()
+  no <- r$rule %in% rules$rule[rules$area %in% "table"] & r$output_id %in% figures
+  t10 <- r$rule %in% "T10" & !no
+  if (any(t10) && length(tryCatch(cells, error = function(e) NULL))) no <- no | t10
+  r[!no, , drop = FALSE]
 }
 
 # The page sheet's "(none)" (a value left out here, `!unset` in the YAML; the
