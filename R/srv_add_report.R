@@ -1250,13 +1250,14 @@
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
       low <- g$low
-      def <- if (all(secs %in% c("ard", "content"))) {
-        tryCatch(get0(".tpl_def", envir = asNamespace("tflspec"), inherits = FALSE)(tp$name, study$dir), error = function(e) NULL)
+      # (a table's and a listing's analyses and content: a frame for each
+      # thing made, 3-1-2-4)
+      groups <- if (all(secs %in% c("ard", "content")) && kind %in% c("table", "listing")) {
+        .tpl_groups_of(tp$name, study$dir, nm, lang)
       }
-      if (!is.null(def)) {
+      if (length(groups)) {
         return(shiny::tagList(.tpl_groups_ui(
-          .tpl_group_list(def, nm, lang), up, row,
-          open = function(k) shiny::isolate(input[[k]]), lang = lang)))
+          groups, up, row, open = function(k) shiny::isolate(input[[k]]), lang = lang)))
       }
       key <- paste0("tpl_open_", secs[1L])
       shiny::tagList(

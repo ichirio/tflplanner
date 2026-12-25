@@ -515,9 +515,6 @@
   }
   tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
   up <- keys[tier %in% c("required", "key") | vapply(keys, function(k) any(places[[k]] %in% ask), NA)]
-  # PROTOTYPE (pictures only): the added R code kept on top.  To build: its
-  # tier "key" in tflspec's definition, no name here
-  up <- union(up, intersect("then", keys))
   low <- setdiff(keys, up)
   set <- low[vapply(low, has, NA)]
   fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]

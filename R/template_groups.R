@@ -50,9 +50,9 @@
 }
 
 # The objects a definition makes, in its order: a data frame of `step`,
-# `key` ("<step>:<id>"), `id`, `fn` (a content item's function), `label` (as
-# the definition says it), `when` (made only when an argument asks) and
-# `entry`
+# `key` ("<step>:<id>"; a content item's "content:<function>"), `id`, `fn` (a
+# content item's function), `label` (as the definition says it), `when` (made
+# only when an argument asks) and `entry`
 .tpl_objects <- function(def) {
   one <- function(step) {
     lapply(Filter(is.list, def[[step]] %||% list()), function(e) {
@@ -66,7 +66,9 @@
   get <- function(k, kind) vapply(x, function(o) o[[k]], kind)
   out <- data.frame(step = get("step", ""), id = get("id", ""), fn = get("fn", ""),
                     label = get("label", ""), when = get("when", NA))
-  out$key <- paste0(out$step, ":", out$id)
+  # (a function's items are one group: the cells of the counts and those of
+  # the events)
+  out$key <- paste0(out$step, ":", ifelse(is.na(out$fn), out$id, out$fn))
   out$entry <- lapply(x, function(o) o$entry)
   out
 }
@@ -74,20 +76,38 @@
 # The groups of the arguments `nm` drawn in one step, in order: the common
 # ones first, then an object at a time as the definition has them.  A list of
 # list(key, args, id, title): the words of the heading and the id after them.
-.tpl_group_list <- function(def, nm, lang = "en") {
+# `groups`: .tpl_arg_groups(); `obj`: .tpl_objects()
+.tpl_group_list <- function(groups, obj, nm, lang = "en") {
   t <- function(x) tr(x, lang)
-  g <- .tpl_arg_groups(def)[nm]
+  g <- stats::setNames(groups[nm], nm)
   g[is.na(g)] <- "common"
-  obj <- .tpl_objects(def)
   keys <- c("common", unique(obj$key))
   lapply(keys[keys %in% g], function(k) {
     o <- obj[match(k, obj$key), ]
     fn <- !is.na(o$fn)
-    title <- if (identical(k, "common")) t("Common") else if (fn) t(.tpl_fn_words[[o$fn]] %||% o$fn) else
+    title <- if (identical(k, "common")) t("Common") else if (fn) t(.tpl_fn_word(o$fn)) else
       if (!is.na(o$label)) t(o$label) else o$id
     list(key = k, args = names(g)[g == k], title = title, when = isTRUE(o$when),
          id = if (!identical(k, "common")) if (fn) o$fn else o$id)
   })
+}
+
+# ... of the template `name` as the study has it; NULL when its definition
+# cannot be read, or when it makes nothing the arguments could be told apart
+# by (the common ones only): the arguments are drawn without frames.  The
+# groups are kept with the definition they came from
+.tpl_groups_cache <- new.env(parent = emptyenv())
+.tpl_groups_of <- function(name, study_dir, nm, lang = "en") {
+  def <- tryCatch(.tflspec_fn(".tpl_def")(name, study_dir), error = function(e) NULL)
+  if (is.null(def)) return(NULL)
+  key <- paste(name, collapse = "+")
+  hit <- .tpl_groups_cache[[key]]
+  if (is.null(hit) || !identical(hit$def, def)) {
+    hit <- list(def = def, groups = .tpl_arg_groups(def), objects = .tpl_objects(def))
+    .tpl_groups_cache[[key]] <- hit
+  }
+  out <- .tpl_group_list(hit$groups, hit$objects, nm, lang)
+  if (!identical(vapply(out, `[[`, "", "key"), "common")) out
 }
 
 # What a content function's arguments shape, in a word
@@ -96,7 +116,12 @@
   plan_labels = "Labels of the rows", plan_col_header = "Column header", plan_total = "Total column",
   plan_compare = "Comparison columns", plan_columns = "Columns", plan_nest = "Rows under each other",
   plan_paginate_rows = "Pages", plan_paginate_group = "Pages", plan_paginate_cols = "Pages across",
-  plan_empty = "No record", normalize_ard = "Rows of the ARD", plan_append = "Summary rows")
+  plan_empty = "No record", normalize_ard = "Rows of the ARD", plan_append = "Summary rows",
+  plan_levels = "Order of the values", plan_stub = "Row label column", plan_blanks = "Blank rows",
+  plan_hide = "Columns not printed", plan_listing = "Columns of the listing",
+  plan_row_group = "Groups of rows", plan_style = "Looks", rework = "Rework of the data")
+# (a function with none -- a company's own, say -- is its name)
+.tpl_fn_word <- function(fn) if (fn %in% names(.tpl_fn_words)) .tpl_fn_words[[fn]] else fn
 
 # The arguments of a step, a frame a group: its heading, the arguments kept on
 # top (`up`), the others folded in it (`low`).  `row(a, upper)` draws one.
