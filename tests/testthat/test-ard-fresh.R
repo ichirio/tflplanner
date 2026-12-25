@@ -19,7 +19,8 @@ fresh_run <- function(s, id, versions = NULL, libs = .libPaths()) {
   h <- function(k) if (k %in% names(st)) .setup_md5(st[[k]]) else ""
   put(data.frame(output_id = id, definition = "x", built = "", rows = 1, error = "",
                  company = h("company"), setup = h("setup"), user = h("user")), "output/ard/ard_status.csv")
-  r <- .setup_series_r_files(s$path)
+  # (every file of programs/ and spec/, as the runner keeps it)
+  r <- c(.setup_series_r_files(s$path), file.path(s$path, "programs", "study_helpers.R"))
   put(data.frame(path = sub(paste0(s$path, "/"), "", r, fixed = TRUE), size = rep(1, length(r)),
                  md5 = unname(tools::md5sum(r))), "snapshot.csv")
   v <- .installed_now(c("tflspec", "rtfreporter", "cards", "survival"))
@@ -34,6 +35,44 @@ fresh_run <- function(s, id, versions = NULL, libs = .libPaths()) {
   root
 }
 a_table <- "T-14-1-2"
+
+test_that("a file the study's own code sources counts, and one that cannot be told", {
+  skip_on_cran()
+  local_home()
+  s <- fresh_study()
+  dir.create(file.path(s$path, "programs", "own"), recursive = TRUE, showWarnings = FALSE)
+  x <- file.path(s$path, "programs", "own", "x.R")
+  y <- file.path(s$path, "programs", "own", "y.R")
+  writeLines(c("# source(\"programs/own/not.R\")", "source('programs/own/y.R')"), x)
+  writeLines("k <- 1", y)
+  user <- file.path(s$path, .study_setup_files()[["user"]])
+  writeLines("source(\"programs/own/x.R\", local = TRUE)", user)
+  own <- unname(.study_setup_present(s$path))
+  got <- .sourced_files(s$path, own)
+  expect_true(all(c("programs/own/x.R", "programs/own/y.R") %in% got$files))
+  expect_false("programs/own/not.R" %in% got$files)
+  expect_true(got$all)
+  # an official run: by its record of the files
+  root <- fresh_run(s, a_table)
+  expect_false(.run_ard_same(s, a_table, root))
+  snap <- utils::read.csv(file.path(root, "snapshot.csv"), colClasses = "character")
+  f <- got$files
+  utils::write.csv(rbind(snap, data.frame(path = f, size = "1", md5 = .md5_kept(.data_file(s$path, f)))),
+                   file.path(root, "snapshot.csv"), row.names = FALSE)
+  expect_true(.run_ard_same(s, a_table, root))
+  # the file sourced by a sourced one changed
+  was <- .ard_print(s, a_table)
+  writeLines("k <- 22", y)
+  expect_false(identical(.ard_print(s, a_table), was))
+  expect_false(.run_ard_same(s, a_table, root))
+  # which file it is cannot be told: every program counts, a run's ARD is not read
+  writeLines("source(file.path(\"programs\", \"own\", \"y.R\"))", user)
+  expect_false(.sourced_files(s$path, own)$all)
+  was <- .ard_print(s, a_table)
+  writeLines("k <- 333", y)
+  expect_false(identical(.ard_print(s, a_table), was))
+  expect_identical(.ard_print(s, a_table), .ard_print(s, a_table))
+})
 
 test_that("an official run's ARD is read while its data, setup and packages are the same, by its record", {
   skip_on_cran()

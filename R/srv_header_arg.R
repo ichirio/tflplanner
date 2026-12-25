@@ -39,7 +39,8 @@
     if (isTRUE(pv$waiting)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
   })
   hda_seen <- shiny::reactiveVal(NULL)
-  shiny::observe(hda_seen(hda_page()))
+  # (before the header is read below)
+  shiny::observe(hda_seen(hda_page()), priority = 1)
   shiny::observe({
     h <- hda_of(current())
     hda_seen()

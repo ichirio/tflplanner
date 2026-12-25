@@ -307,15 +307,14 @@ fetch_ard <- function(study, output_id, timeout = 300,
     }
     if (!is.null(rows) && nrow(rows)) {
       made <- "study"
-      # (the rows are the latest official run's, not the working ARD's: the
-      # code reads them from a file of its own in place of the study ARD's)
-      if (!identical(where, "work")) {
-        f_rows <- file.path(tmp, "study_ard.rds")
-        saveRDS(rows, f_rows)
-        ard_code <- gsub(.path_lit(.report_ard_rel(output_id)),
-                         encodeString(normalizePath(f_rows, "/", FALSE), quote = "\""),
-                         ard_code, fixed = TRUE)
-      }
+      # (the code reads these rows from a file of its own in place of the
+      # study ARD's: they may be the latest official run's, and the working
+      # file may be written again meanwhile)
+      f_rows <- file.path(tmp, "study_ard.rds")
+      saveRDS(rows, f_rows)
+      ard_code <- gsub(.path_lit(.report_ard_rel(output_id)),
+                       encodeString(normalizePath(f_rows, "/", FALSE), quote = "\""),
+                       ard_code, fixed = TRUE)
     } else {
       rows <- NULL
       f_make <- file.path(tmp, "make_ard.R")
@@ -456,7 +455,8 @@ fetch_ard <- function(study, output_id, timeout = 300,
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
   # (with the study's rounding and its adam_meta, .ard_fp_spec())
   defn <- if (.ard_from_definition(p, output_id)) {
-    tryCatch(.ard_hash_now(study, output_id), error = function(e) NA_character_)
+    # (one that cannot be worked out is not the same as any)
+    tryCatch(.ard_hash_now(study, output_id), error = function(e) basename(tempfile("untold")))
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]
@@ -468,6 +468,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .report_setup_hash(study$path),
+           .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
            data, .ard_packages_print(study, c(code, proc %||% "")))
   .md5_lines(txt)
 }

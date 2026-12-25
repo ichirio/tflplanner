@@ -149,6 +149,45 @@
   isTRUE(all(!loose | (now$lib %in% attr(was, "libs") & now$at <= made)))
 }
 
+# The R files the study's own code sources (`files`: its setup files, `code`:
+# a report's), and those they source: their paths, from the study's folder.
+# `all`: FALSE when a source() names no file as text, so that which one it
+# reads cannot be told (study_setup.R's own: the series' R files, counted
+# beside this)
+.sourced_files <- function(root, files, code = character()) {
+  setup <- basename(files) == "study_setup.R"
+  todo <- c(list(list(txt = code, own = TRUE)), Map(function(f, s) list(
+    txt = readLines(f, warn = FALSE, encoding = "UTF-8"), own = !s), files, setup))
+  out <- character()
+  all <- TRUE
+  lit <- "(?<![A-Za-z0-9_.])(?:sys[.])?source[(]\\s*(?:file\\s*=\\s*)?[\"']([^\"']+)[\"']"
+  any <- "(?<![A-Za-z0-9_.])(?:sys[.])?source[(]"
+  while (length(todo)) {
+    txt <- unlist(strsplit(as.character(todo[[1L]]$txt), "\n", fixed = TRUE))
+    own <- todo[[1L]]$own
+    todo <- todo[-1L]
+    txt <- paste(txt[!is.na(txt) & !grepl("^\\s*#", txt)], collapse = "\n")
+    n <- function(re) lengths(regmatches(txt, gregexpr(re, txt, perl = TRUE)))
+    if (own && n(any) > n(lit)) all <- FALSE
+    f <- sub(lit, "\\1", regmatches(txt, gregexpr(lit, txt, perl = TRUE))[[1L]], perl = TRUE)
+    f <- setdiff(f, c(out, substring(files, nchar(root) + 2L)))
+    out <- c(out, f)
+    full <- .data_file(root, f)
+    todo <- c(todo, lapply(full[file.exists(full)], function(x) list(
+      txt = readLines(x, warn = FALSE, encoding = "UTF-8"), own = TRUE)))
+  }
+  list(files = out, all = all)
+}
+
+# ... as one text for .ard_print().  Which file cannot be told: every R file
+# of the study's programs folder counts
+.sourced_print <- function(root, files, code = character()) {
+  s <- .sourced_files(root, files, code)
+  f <- .data_file(root, s$files)
+  if (!s$all) f <- c(f, sort(list.files(file.path(root, "programs"), "[.][Rr]$", recursive = TRUE, full.names = TRUE)))
+  if (length(f)) paste(f, .md5_kept(f), collapse = ";")
+}
+
 # md5 of files, kept while a file's size and times are the same
 .md5_kept_cache <- new.env(parent = emptyenv())
 .md5_kept <- function(files) {
@@ -189,6 +228,16 @@
     # (<series>/R/<file>: the end of both paths)
     end3 <- function(p) sub("^.*/([^/]+/[^/]+/[^/]+)$", "\\1", gsub("\\", "/", p, fixed = TRUE))
     if (is.null(s) || !identical(s$md5[match(end3(r), end3(s$path))], .md5_kept(r))) return(FALSE)
+  }
+  # the other files its code sources
+  own <- unname(.study_setup_present(study$path))
+  code <- tryCatch(.ard_code_of(study$planner, id), error = function(e) NULL)
+  o <- .sourced_files(study$path, own, code)
+  if (!o$all) return(FALSE)
+  if (length(o$files)) {
+    s <- .read_run_csv(root, "snapshot.csv", c("path", "md5"))
+    if (is.null(s) || !identical(s$md5[match(o$files, gsub("\\", "/", s$path, fixed = TRUE))],
+                                 .md5_kept(.data_file(study$path, o$files)))) return(FALSE)
   }
   .run_packages_same(study, root)
 }
