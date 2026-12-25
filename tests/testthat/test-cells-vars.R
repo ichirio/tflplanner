@@ -254,3 +254,43 @@ test_that("a style file with CRLF keeps it when the spec is written", {
   # (a report's file as before: LF)
   expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\n"))
 })
+
+test_that("the plan_cells card of a style file: no arguments, a flow content, the file's own indent, a comment", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  with_text <- function(lines) {
+    p <- .spec_ensure(p0)
+    p$spec$text[[.study_table_style(p)$rel]] <- lines
+    p
+  }
+  text_of <- function(p) .study_table_style(p)$text
+  old <- text_of(p0)
+  # no arguments: the card is out of the file (as before), the rest as it was,
+  # and the arguments back give the old lines
+  q <- .spec_set_study_cells(p0, list())
+  expect_false(any(grepl("plan_cells", text_of(q), fixed = TRUE)))
+  expect_length(.cells_study(q), 0L)
+  cd <- .cells_card_lines(old)
+  expect_identical(text_of(q), old[-(cd$from:cd$to)])
+  expect_identical(text_of(.spec_set_study_cells(q, .cells_study(p0))), old)
+  # content: in flow form (no line of a card): written as before, the other card kept
+  flow <- c("name: style_table", "label: Standard table look",
+            "content: [{id: cells, plan_cells: {categorical: ['{n} ({p:.1f%})'], na: '-'}}, {id: stub, plan_stub: {name: row_label, heading: '', before: true}}]")
+  pf <- with_text(flow)
+  expect_identical(.cells_study(pf)$na, "-")
+  qf <- .spec_set_study_cells(pf, utils::modifyList(.cells_study(pf), list(na = "n/a")))
+  expect_identical(.cells_study(qf)$na, "n/a")
+  expect_true(any(grepl("plan_stub", text_of(qf), fixed = TRUE)))
+  # the cards at the file's own indent, a new card beside them
+  four <- c("name: style_table", "label: Standard table look", "content:",
+            "    - id: stub", "      plan_stub: {name: row_label, heading: '', before: true}",
+            "    # plan_cells: only a comment")
+  p4 <- with_text(four)
+  expect_length(.cells_study(p4), 0L)
+  q4 <- .spec_set_study_cells(p4, list(na = "-"))
+  expect_identical(.cells_study(q4)$na, "-")
+  expect_identical(text_of(q4)[1:5], four[1:5])
+  expect_true(any(grepl("^    - id: cells$", text_of(q4))))
+  # (the comment is not the card)
+  expect_null(.cells_card_lines(four))
+})
