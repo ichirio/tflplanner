@@ -109,7 +109,7 @@ test_that("6-6-1-2-2: the request's questions and answers stay, a new one gets a
   expect_false(any(tfl_ai_decisions_read(d)$topic %in% "instruction"))
 })
 
-test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruction and no change; the rest is the mending again", {
+test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruction and no change; it is no rest, and its instruction stands in the dialog again", {
   skip_on_cran()
   skip_if_not_installed("haven")
   d <- fix_study()
@@ -121,11 +121,9 @@ test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruct
   expect_false(any(tfl_ai_decisions_read(d)$topic %in% "instruction"))
   expect_identical(readLines(fix_draft(d, "T-14-1-1")), was)
   expect_false(dir.exists(file.path(d, "ai", ".backup")))
-  seen <- local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  Sys.sleep(1.1)
-  fix_send(d, rest = TRUE)
-  expect_match(seen$bodies[[1L]]$messages[[1L]]$content[[2L]]$text, "Low first", fixed = TRUE)
-  expect_identical(sum(tfl_ai_decisions_read(d)$topic %in% "instruction"), 1L)
+  expect_length(.ai_api_rest(j$log_dir), 0L)
+  local_api_mock(list())
+  expect_identical(suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", dry_run = TRUE))$instruction, "Low first")
 })
 
 test_that("6-6-1-2-2: the button is off without a connection and says why; the dialog shows the dry run, its 'Send' calls the function once", {
@@ -133,7 +131,7 @@ test_that("6-6-1-2-2: the button is off without a connection and says why; the d
   conn <- NULL
   calls <- list()
   local_mocked_bindings(
-    tfl_ai_requests = function(...) data.frame(request = "r-1"),
+    tfl_ai_requests = function(...) data.frame(request = "r-1", outputs = "T-1"),
     tfl_ai_api_study_connection = function(...) conn,
     tfl_ai_api_start = function(study_dir, ...) {
       calls[[length(calls) + 1L]] <<- list(...)

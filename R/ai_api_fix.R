@@ -45,6 +45,15 @@
 
 .ai_api_fix_draft <- function(study_dir, id) file.path(study_dir, "ai", "spec", "outputs", paste0(id, ".yml"))
 
+# The instruction of the report's last mending when that was stopped (its
+# words are in no decision then): for the dialog's field, not to be typed again
+.ai_api_fix_said <- function(study_dir, id) {
+  j <- tfl_ai_api_jobs(study_dir)
+  j <- j[j$fix %in% id, , drop = FALSE]
+  if (!nrow(j) || (identical(j$state[1L], "done") && j$stopped[1L] == 0L)) return(NULL)
+  .ai_api_job_read(j$log_dir[1L])$fix$instruction
+}
+
 # The part of the first message for the mending
 .ai_api_fix_text <- function(study_dir, fix) {
   ai <- file.path(study_dir, "ai")

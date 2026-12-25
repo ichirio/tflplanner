@@ -27,8 +27,8 @@
     title = sprintf(t("Mend %s through the AI"), id), size = "l",
     shiny::tags$label(class = "form-label", `for` = ns("mend_text"), t("What the check found (sent as it stands)")),
     shiny::tags$pre(id = ns("mend_text"), class = "border rounded p-2 small",
-                    style = "max-height: 14rem; overflow-y: auto; white-space: pre-wrap;", x$text),
-    shiny::textAreaInput(ns("mend_say"), t("Your instruction to the AI (may stay empty)"), rows = 3, width = "100%"),
+                    style = "max-height: max(14rem, 42vh); overflow-y: auto; white-space: pre-wrap;", x$text),
+    shiny::textAreaInput(ns("mend_say"), t("Your instruction to the AI (may stay empty)"), value = x$instruction %||% "", rows = 3, width = "100%"),
     shiny::p(class = "small text-muted",
              t("The instruction is also written into ai/decisions.md: every later send of this report goes by it.")),
     shiny::tags$ul(

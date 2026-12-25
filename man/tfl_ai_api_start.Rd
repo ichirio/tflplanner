@@ -54,8 +54,9 @@ and the request's questions and answers stay.}
 reply has come they are written into \code{ai/decisions.md} for this report.}
 
 \item{dry_run}{With \code{fix}: \code{TRUE} sends and writes nothing and gives a list:
-\code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated)
-and \code{shared} (of them the shared text's).}
+\code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated),
+\code{shared} (of them the shared text's) and \code{instruction} (the one of a
+mending of this report that was stopped last, else \code{NULL}).}
 }
 \value{
 \code{tfl_ai_api_start()}: (invisibly) a list: \code{job} (its id, the log

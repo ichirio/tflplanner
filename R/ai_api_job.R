@@ -131,8 +131,9 @@
 #' @param instruction With `fix`: your own words to the AI.  When the first
 #'   reply has come they are written into `ai/decisions.md` for this report.
 #' @param dry_run With `fix`: `TRUE` sends and writes nothing and gives a list:
-#'   `request`, `text` (what the check found), `tokens` (the input, estimated)
-#'   and `shared` (of them the shared text's).
+#'   `request`, `text` (what the check found), `tokens` (the input, estimated),
+#'   `shared` (of them the shared text's) and `instruction` (the one of a
+#'   mending of this report that was stopped last, else `NULL`).
 #' @return `tfl_ai_api_start()`: (invisibly) a list: `job` (its id, the log
 #'   folder's name), `log_dir`, `requests`, `input_tokens` (the estimate)
 #'   and `process` (the [processx::process]).  `tfl_ai_api_jobs()`: a data
@@ -185,7 +186,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     type <- { r <- tfl_ai_requests(study_dir); r$type[match(fx$request, r$request)] }
     est <- .ai_api_ask_estimate(conn, .ai_api_first(study_dir, conn, .ai_api_system(study_dir, type), fx$request,
                                                     effort, as.integer(max_tokens), fx))
-    return(list(request = fx$request, text = fx$text, tokens = est$tokens, shared = est$shared))
+    return(list(request = fx$request, text = fx$text, tokens = est$tokens, shared = est$shared,
+                instruction = .ai_api_fix_said(study_dir, fix)))
   }
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
   # 6-6-4-3-1: what is sent, said before the send
@@ -204,13 +206,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
       return(invisible(NULL))
     }
   }
-  # 6-6-1-2-2: a draft to mend; the rest of a job that was to mend one is
-  # that mending again, not its whole request
-  if (isTRUE(rest)) {
-    was <- .ai_api_job_read(last$log_dir[1L])$fix
-    fix <- was$id
-    instruction <- was$instruction
-  }
+  # 6-6-1-2-2: a draft to mend
   fx <- if (!is.null(fix)) .ai_api_fix(study_dir, fix, instruction)
   if (!is.null(fx)) {
     requests <- fx$request
@@ -341,7 +337,9 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
 # finished
 .ai_api_rest <- function(log) {
   st <- .ai_api_job_read(log)
-  if (is.null(st)) return(character())
+  # (a job that was to mend one draft leaves no rest: its request has its
+  # answer, and the mending is started again with `fix`)
+  if (is.null(st) || !is.null(st$fix$id)) return(character())
   status <- vapply(st$requests, function(r) as.character(st$status[[r]] %||% NA_character_), "")
   st$requests[!status %in% .ai_api_done_status]
 }
