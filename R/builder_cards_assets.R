@@ -24,7 +24,7 @@
 .rp-card[data-path] > .rp-card-head { cursor: pointer; }
 .rp-group-id { font-family: Consolas, 'Courier New', monospace; font-size: 12px; color: #6b7280; }
 .rp-arg-group { margin-bottom: .5rem; }
-.rp-arg-group-line { padding: .3rem .6rem; }
+.rp-arg-group-line { padding: .3rem .5rem; }
 .rp-arg-group-line > .rp-group-id { margin-left: .4rem; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
@@ -120,6 +120,11 @@
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
+/* ... in a group's frame: the frame's own padding, small, so that the
+   labels keep their room at 1100 */
+.card-body .rp-arg-group .rp-tpl-arg-row { margin-left: 0; margin-right: 0; }
+.rp-arg-group .rp-card-body { padding: .2rem .5rem .5rem; }
+.rp-arg-group .rp-card-head { padding-left: .5rem; padding-right: .5rem; }
 /* a field's own notes (its in-order mark, a template's value): small and
    grey, under its control, never read as the next field's heading */
 .rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; line-height: 1.3; }

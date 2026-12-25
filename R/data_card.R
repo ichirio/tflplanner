@@ -471,7 +471,7 @@
     # (what a blank field is: the template's value, else the definition's
     # default -- a value it gives, not a study key it reads, .def_blank())
     # (added to the template's: a "{name}" nothing is given for is no value of it)
-    idle <- is.null(a) && !is.null(r$over[[k]]) && k %in% .dcard_both_keys() && !.dcard_filled(r$tpl[[k]])
+    idle <- is.null(a) && k %in% .dcard_both_keys() && !.dcard_filled(r$tpl[[k]])
     tpl_hint <- if (tpl && !idle) .dcard_text(r$tpl[[k]])
     hint <- tpl_hint %||% .def_blank(d)
     v <- if (identical(k, "id")) .dcard_name(r) else r$over[[k]]

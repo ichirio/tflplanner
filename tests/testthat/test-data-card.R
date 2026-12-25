@@ -340,6 +340,8 @@ test_that("a report's condition and R code are said to be added to the template'
   tpl[[1L]]$then <- "{evt_page_then}"
   h <- dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl)
   expect_no_match(h, "evt_page_then", fixed = TRUE)
+  # (nor is it one in a field the report leaves blank)
+  expect_no_match(dc_html(list(), tpl = tpl), "evt_page_then", fixed = TRUE)
   tpl[[1L]]$then <- theirs
   expect_match(dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl),
                "The template's own R code runs after it", fixed = TRUE)
