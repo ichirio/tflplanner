@@ -236,7 +236,19 @@
   whiskers = "Whisker rule",
   outliers = "Outliers as points",
   mean_point = "Mean point",
-  box_width = "Box width"
+  box_width = "Box width",
+  # (f_rate_plot: the rows, the two axes, the text beside the figure)
+  row_var = "Row variable",
+  row_labels = "Row labels",
+  risk_diff_text = "Risk difference as text",
+  rate_label = "Title of the left axis",
+  rate_max = "End of the left axis",
+  rate_breaks = "Ticks of the left axis",
+  risk_diff_label = "Title of the right axis",
+  risk_diff_min = "Start of the right axis",
+  risk_diff_max = "End of the right axis",
+  risk_diff_breaks = "Ticks of the right axis",
+  shapes = "Group point shapes"
 )
 
 .tpl_doc_labels <- c(
@@ -272,5 +284,11 @@
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
   "The treatment variable compared." = "Group",
-  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
+  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks",
+  # (f_rate_plot, f_scatter_ref: a name another figure uses for another meaning)
+  "The group variable; a point a group in each row." = "Variable that splits the points",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
+  "The groups whose subjects (n/N) are shown as text, a column each; empty for none." = "Subjects (n/N) by arm",
+  "The widths of the row labels, the left figure and the right figure, as a ratio. None - the row labels as wide as the longest name, the two figures share the rest equally." =
+    "Widths of the labels and the two plots"
 )
