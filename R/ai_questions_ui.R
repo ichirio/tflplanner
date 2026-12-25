@@ -559,12 +559,13 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
 
   # Send again: the dialog first; its button works once
   armed <- NULL
-  shiny::observeEvent(input$q_send, {
+  send_again <- function() {
     c0 <- can()
     if (!length(c0$send) || nzchar(c0$why) || n_dirty() || is.null(c0$conn)) return()
     armed <<- list(p = path())
     shiny::showModal(.ai_questions_modal(length(c0$send), c0$conn, ns, t))
-  })
+  }
+  shiny::observeEvent(input$q_send, send_again())
   shiny::observeEvent(input$q_send_go, {
     a <- armed
     armed <<- NULL
@@ -583,6 +584,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
          q <- read()$q
          if (is.null(q)) 0L else sum(q$blocker & !q$answered)
        }),
+       # (the same send from another screen: which requests, why not now, its dialog)
+       again = list(send = function() as.character(can()$send), why = function() why_off(can(), n_dirty()), open = send_again),
        unsaved = function() shiny::isolate(n_dirty() + n_gone()),
        rows = function() rows, reads = function() reads)
 }

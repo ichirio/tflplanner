@@ -41,7 +41,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # what is left, talked over one by one (R/ai_talk_ui.R)
     ai_talk <- ai_talk_server(input, output, session, path, t, guarded, ver = ver,
-                              on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all(), notify = notify)
+                              on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all(), notify = notify,
+                              again = api_questions$again)
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
@@ -364,6 +365,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
           sprintf(t("%d drafts taken in. Next: adopt (copy) them into the study in step 4; the Report list shows only the adopted ones."),
                   length(k$ok))
         } else sprintf(t("%d reports taken in: on the Report list."), length(k$ok))),
+        if (nzchar(left) && ai_talk$on()) shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-primary tk-go", `data-ns` = ns(""), t("Talk it over with the AI")),
         if (k$drafts) .btn(ns("to_list2"), paste0(t("To step 4"), " (", t("Copy into the study"), ")"),
                            class = paste("btn-sm", if (nzchar(left)) "btn-outline-primary" else "btn-primary")))
     })

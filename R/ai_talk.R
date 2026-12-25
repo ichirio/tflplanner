@@ -15,6 +15,9 @@
 #  asking, error), written before a send and by the process that sends;
 #  ai/api/talk-items.yml, what the person did (items: left; reports: taken).
 #
+#  A turn with `example: yes` was made up for a study that shows the screen:
+#  marked on the screen, never sent as something the AI said, no cost.
+#
 #  Every send is one message of its own behind the shared text (the same
 #  bytes for the whole study, .ai_talk_system()): the drafts as they are
 #  now, what is left as it is, what the check said since, the talk so far.
@@ -26,6 +29,31 @@
 .ai_talk_read <- function(study_dir) .ai_api_ask_read(.ai_talk_files(study_dir)$talk) %||% list(turns = list())
 .ai_talk_state <- function(study_dir) {
   .ai_api_ask_read(.ai_talk_files(study_dir)$items) %||% list(items = list(), reports = list())
+}
+
+# The questions as they are asked now: their text on one line, by item
+.ai_talk_questions <- function(study_dir, q = tfl_ai_api_questions(study_dir)) {
+  q <- q[!is.na(q$id), , drop = FALSE]
+  short <- vapply(seq_len(nrow(q)), function(i) {
+    tflspec::.ai_one_line(if (is.na(q$question[i])) .ai_questions_label(q$text[i]) else q$question[i])
+  }, "")
+  stats::setNames(short, paste0(q$request, ":", q$id))
+}
+
+# The talk as it holds now.  A new send numbers its questions from Q1 again:
+# a part about a question that is no longer asked (`q`, its text) is one of
+# before, and says nothing about the new question of that number
+.ai_talk_talk <- function(study_dir) {
+  talk <- .ai_talk_read(study_dir)
+  now <- .ai_talk_questions(study_dir)
+  talk$turns <- lapply(talk$turns, function(x) {
+    k <- names(x$parts)
+    old <- vapply(k, function(i) !is.null(x$parts[[i]]$q) && !identical(x$parts[[i]]$q, unname(now[i])), NA)
+    names(x$parts)[old] <- paste(k[old], "(before)")
+    x$items <- setdiff(unlist(x$items), k[old])
+    x
+  })
+  talk
 }
 
 # ---- the items ----------------------------------------------------------------
@@ -72,9 +100,9 @@
   paste(ifelse(file.exists(f), unname(tools::md5sum(f)), "-"), collapse = " ")
 }
 # (a reason holds while the drafts are those it was said of)
-.ai_talk_left <- function(study_dir, state, item, ids) {
+.ai_talk_left <- function(study_dir, state, item, ids, text) {
   x <- state$items[[item]]$left
-  if (!is.null(x) && identical(x$drafts, .ai_talk_md5(study_dir, ids))) x$reason
+  if (!is.null(x) && identical(x$drafts, .ai_talk_md5(study_dir, ids)) && identical(x$text, .ai_api_ask_hash(text))) x$reason
 }
 
 #' Talk over what is left of a study's AI drafts
@@ -136,7 +164,7 @@ tfl_ai_talk_items <- function(study_dir) {
   ids <- .ai_api_request_ids(study_dir)
   req_of <- function(id) c(names(ids)[vapply(ids, function(x) id %in% x, NA)], NA_character_)[1L]
   state <- .ai_talk_state(study_dir)
-  talk <- .ai_talk_read(study_dir)
+  talk <- .ai_talk_talk(study_dir)
   told <- unique(unlist(lapply(talk$turns, function(x) names(x$parts))))
   open <- .ai_talk_open(talk, state)
   row <- function(item, kind, request, output_id, short, text, how, by = NA_character_) {
@@ -146,21 +174,21 @@ tfl_ai_talk_items <- function(study_dir) {
                text = text, done = !is.na(how), how = how, by = by, explained = item %in% told,
                proposal = if (is.na(how)) prop else NA_character_, stringsAsFactors = FALSE)
   }
-  left <- function(item, of) if (is.null(.ai_talk_left(study_dir, state, item, of))) NA_character_ else "left"
+  left <- function(item, of, text) if (is.null(.ai_talk_left(study_dir, state, item, of, text))) NA_character_ else "left"
   q <- tfl_ai_api_questions(study_dir)
   q <- q[!is.na(q$id), , drop = FALSE]
+  short <- .ai_talk_questions(study_dir, q)
   qs <- lapply(seq_len(nrow(q)), function(i) {
     item <- paste0(q$request[i], ":", q$id[i])
     rs <- ids[[q$request[i]]] %||% character()
     row(item, if (q$blocker[i]) "needed" else "question", q$request[i], paste(rs, collapse = ", "),
-        if (is.na(q$question[i])) .ai_questions_label(q$text[i]) else q$question[i], q$text[i],
-        if (q$answered[i]) "answered" else left(item, rs))
+        short[[i]], q$text[i], if (q$answered[i]) "answered" else left(item, rs, q$text[i]))
   })
   fd <- .ai_talk_findings(study_dir)
   f <- fd$rows
   now <- lapply(seq_len(nrow(f)), function(i) {
     row(f$item[i], f$level[i], req_of(f$output_id[i]), f$output_id[i], f$text[i], f$text[i],
-        if (f$level[i] == "warning") left(f$item[i], f$output_id[i]) else NA_character_)
+        if (f$level[i] == "warning") left(f$item[i], f$output_id[i], f$text[i]) else NA_character_)
   })
   # (findings once talked about that the check has no more: done)
   gone <- state$items[!names(state$items) %in% c(f$item, vapply(qs, function(x) x$item, ""))]
@@ -202,7 +230,8 @@ tfl_ai_talk_items <- function(study_dir) {
 
 # What was said about `items` before: the person's words, the AI's parts
 .ai_talk_history <- function(talk, items, refs, reports, max_turns = 8L) {
-  said <- lapply(talk$turns, function(x) {
+  # (a turn made up as an example was never the AI's)
+  said <- lapply(Filter(function(x) !isTRUE(x$example), talk$turns), function(x) {
     hit <- intersect(names(x$parts), items)
     if (!length(hit) && !length(intersect(unlist(x$items), items)) && !nzchar(x$reply %||% "")) return(NULL)
     c(paste0("PERSON: ", x$text),
@@ -216,7 +245,7 @@ tfl_ai_talk_items <- function(study_dir) {
 
 .ai_talk_message <- function(study_dir, d, text) {
   ai <- file.path(study_dir, "ai")
-  talk <- .ai_talk_read(study_dir)
+  talk <- .ai_talk_talk(study_dir)
   state <- .ai_talk_state(study_dir)
   open <- .ai_talk_open(talk, state)
   finding <- .ai_talk_is_finding(d$item)
@@ -238,7 +267,7 @@ tfl_ai_talk_items <- function(study_dir) {
     unlist(lapply(names(asked), function(id) sprintf("<draft report=\"%s\">\n%s\n</draft>", id, asked[[id]]$text))),
     if (nrow(keep)) c("=== LEFT AS IT IS BY THE PERSON: DO NOT CHANGE ===", vapply(seq_len(nrow(keep)), function(i) {
       sprintf("- %s: %s\n  the reason: %s", keep$output_id[i], keep$text[i],
-              .ai_talk_left(study_dir, state, keep$item[i], .ai_talk_report(keep$item[i])))
+              .ai_talk_left(study_dir, state, keep$item[i], .ai_talk_report(keep$item[i]), keep$text[i]))
     }, "")),
     if (length(taken)) c("=== TAKEN BEFORE, AND WHAT THE CHECK SAID THEN ===", vapply(names(taken), function(id) {
       sprintf("- %s: %s%s", id, taken[[id]]$level, if (is.null(taken[[id]]$first)) "" else paste0(": ", taken[[id]]$first))
@@ -263,7 +292,7 @@ tfl_ai_talk_items <- function(study_dir) {
 # message, or a round of a send of the study, less than five minutes ago;
 # not known: no
 .ai_talk_warm <- function(study_dir, now = Sys.time()) {
-  x <- .ai_talk_read(study_dir)$turns
+  x <- Filter(function(x) !isTRUE(x$example), .ai_talk_read(study_dir)$turns)
   logs <- list.files(file.path(study_dir, "ai", "api", "logs"), full.names = TRUE)
   runs <- if (length(logs)) file.path(max(logs), "run.csv") else ""
   # (the times as written: a copied study's files have the time of the copy)
@@ -290,43 +319,86 @@ tfl_ai_talk_items <- function(study_dir) {
 
 # ---- the reply --------------------------------------------------------------------
 
-# `parts` by item (text, answer), `drafts` by report (mends, text), `reply`
-# the text outside them; only items and reports the message was about, and
-# only parts that are whole
-.ai_talk_parse <- function(full, d) {
+# `parts` by item (text, answer), `drafts` by report (mends, text), `broken`
+# the reports whose draft is not whole, `reply` the text outside them; only
+# items and reports the message was about.  Read as it is meant where that
+# does no harm: a missing end mark, a code fence, another order, an id
+# written in another way.  Not for a draft: it has its end mark, reads as
+# YAML and has the report's own id, or it is not offered.  `cut`: the reply
+# stopped before its end, so a last part with no end mark is not whole
+.ai_talk_parse <- function(full, d, cut = FALSE) {
   attr_of <- function(tag, name) {
-    m <- regmatches(tag, regexec(sprintf("%s\\s*=\\s*[\"']([^\"']*)[\"']", name), tag))[[1L]]
-    if (length(m)) trimws(m[2L]) else ""
+    m <- regmatches(tag, regexec(sprintf("%s\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", name), tag, perl = TRUE))[[1L]]
+    if (length(m)) trimws(gsub("[\"']", "", m[2L])) else ""
   }
-  blocks <- function(tag) regmatches(full, gregexpr(sprintf("(?s)<%s\\s[^>]*>.*?</%s>", tag, tag), full, perl = TRUE))[[1L]]
-  inner <- function(b, tag) trimws(sub(sprintf("(?s)^<%s[^>]*>(.*)</%s>$", tag, tag), "\\1", b, perl = TRUE))
-  parts <- list()
-  for (b in blocks("item")) {
-    id <- d$item[match(attr_of(sub("(?s)>.*$", "", b, perl = TRUE), "id"), .ai_talk_ref(d))]
-    if (is.na(id)) next
-    x <- inner(b, "item")
-    ans <- .ai_api_tag(x, "answer")
-    x <- trimws(gsub("(?s)<answer>.*?</answer>", "", x, perl = TRUE))
-    parts[[id]] <- c(list(text = x), if (!.ai_talk_is_finding(id) && !is.na(ans) && nzchar(ans)) list(answer = ans))
+  refs <- .ai_talk_ref(d)
+  item_of <- function(x) {
+    n <- regmatches(x, gregexpr("[0-9]+", x))[[1L]]
+    if (grepl("^\\s*[iI]?\\s*[0-9]+\\s*$", x)) d$item[match(paste0("i", n), refs)] else NA_character_
   }
+  finding <- .ai_talk_is_finding(d$item)
+  full <- gsub("\r\n?", "\n", full)
+
+  # the drafts first, wherever they stand
   drafts <- list()
-  reports <- unique(d$output_id[.ai_talk_is_finding(d$item)])
-  for (b in blocks("draft")) {
-    head <- sub("(?s)>.*$", "", b, perl = TRUE)
+  broken <- character()
+  open <- "<draft\\s[^>]*>"
+  for (b in regmatches(full, gregexpr(sprintf("(?s)%s(?:(?!<draft\\s).)*?(?:</draft>|(?=<draft\\s|<item\\s)|$)", open), full, perl = TRUE))[[1L]]) {
+    head <- regmatches(b, regexpr(open, b, perl = TRUE))
     id <- attr_of(head, "report")
-    if (!id %in% reports) next
-    mine <- d$item[d$output_id == id & .ai_talk_is_finding(d$item)]
-    said <- intersect(d$item[match(trimws(strsplit(attr_of(head, "mends"), ",", fixed = TRUE)[[1L]]), .ai_talk_ref(d))], mine)
-    text <- sub("\n```\\s*$", "", sub("^```[A-Za-z]*[ \t]*\r?\n", "", inner(b, "draft")))
+    if (!id %in% d$output_id[finding]) next
+    text <- if (endsWith(b, "</draft>")) .ai_talk_draft_text(substr(b, nchar(head) + 1L, nchar(b) - nchar("</draft>")), id)
+    if (is.null(text)) {
+      broken <- c(broken, id)
+      next
+    }
+    mine <- d$item[d$output_id == id & finding]
+    said <- vapply(strsplit(attr_of(head, "mends"), "[,;[:space:]]+")[[1L]], item_of, "", USE.NAMES = FALSE)
+    said <- intersect(said, mine)
     drafts[[id]] <- list(mends = as.list(if (length(said)) said else mine), text = text)
   }
-  reply <- full
-  for (tag in c("item", "draft")) {
-    reply <- gsub(sprintf("(?s)<%s\\s[^>]*>.*?</%s>", tag, tag), "", reply, perl = TRUE)
-    # (a part cut at the end: not shown half)
-    reply <- sub(sprintf("(?s)<%s\\s.*$", tag), "", reply, perl = TRUE)
+  rest <- gsub(sprintf("(?s)%s(?:(?!<draft\\s).)*?(?:</draft>|(?=<draft\\s|<item\\s)|$)", open), "\n", full, perl = TRUE)
+  rest <- gsub("(?m)^[ \t]*```[A-Za-z]*[ \t]*$", "", rest, perl = TRUE)
+
+  # then the items: each up to its end mark, or to the next one
+  at <- gregexpr("<item\\s[^>]*>", rest, perl = TRUE)[[1L]]
+  reply <- rest
+  parts <- list()
+  if (at[1L] > 0L) {
+    reply <- substr(rest, 1L, at[1L] - 1L)
+    to <- c(at[-1L] - 1L, nchar(rest))
+    for (i in seq_along(at)) {
+      seg <- substr(rest, at[i], to[i])
+      head <- regmatches(seg, regexpr("<item\\s[^>]*>", seg, perl = TRUE))
+      seg <- substr(seg, nchar(head) + 1L, nchar(seg))
+      end <- regexpr("</item>", seg, fixed = TRUE)
+      id <- item_of(attr_of(head, "id"))
+      if (end < 0L && cut && i == length(at)) next
+      # (an answer behind the end mark is this item's all the same)
+      ans <- .ai_api_tag(seg, "answer")
+      drop_answer <- function(x) trimws(gsub("(?s)<answer>.*?</answer>", "", x, perl = TRUE))
+      if (end > 0L) reply <- paste0(reply, "\n", drop_answer(substr(seg, end + nchar("</item>"), nchar(seg))))
+      if (is.na(id)) next
+      parts[[id]] <- c(list(text = drop_answer(if (end > 0L) substr(seg, 1L, end - 1L) else seg)),
+                       if (!.ai_talk_is_finding(id) && !is.na(ans) && nzchar(trimws(ans))) list(answer = tflspec::.ai_one_line(ans)))
+    }
   }
-  list(parts = parts, drafts = drafts, reply = trimws(gsub("\n{3,}", "\n\n", reply)))
+  c(list(parts = parts, drafts = drafts), if (length(broken <- setdiff(broken, names(drafts)))) list(broken = as.list(broken)),
+    list(reply = trimws(gsub("\n{3,}", "\n\n", reply))))
+}
+
+# A draft's text out of its marks, without a code fence around it; NULL when
+# it is not the report's whole draft
+.ai_talk_draft_text <- function(x, id) {
+  fence <- regmatches(x, gregexpr("(?s)(?:^|\n)[ \t]*```[A-Za-z]*[ \t]*\n.*?\n[ \t]*```", x, perl = TRUE))[[1L]]
+  if (length(fence) > 1L) return(NULL)
+  if (length(fence)) x <- sub("(?s)\n[ \t]*```$", "", sub("(?s)^\\s*```[A-Za-z]*[ \t]*\n", "", fence, perl = TRUE), perl = TRUE)
+  x <- sub("\\s+$", "", sub("^([ \t]*\n)+", "", x))
+  f <- tempfile("talk-", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(enc2utf8(x), f, useBytes = TRUE)
+  k <- tryCatch(.ai_yaml_paths(f), error = function(e) NULL)
+  if (length(k) && identical(unname(k["id"]), id)) x
 }
 
 # The proposals not taken yet: `answers` by item (turn, answer), `drafts` by
@@ -369,8 +441,9 @@ tfl_ai_talk <- function(study_dir, items = NULL, text = NULL, connection = NULL,
   u <- .ai_api_usage(res, conn$model)
   cost <- .ai_api_round_cost(res, conn$model)
   why <- as.character(res$stop_reason %||% NA_character_)
-  x <- .ai_talk_parse(.ai_api_reply_text(res), d)
+  x <- .ai_talk_parse(.ai_api_reply_text(res), d, cut = why %in% "max_tokens")
   for (id in names(x$drafts)) x$drafts[[id]]$base <- base[[id]]
+  for (k in names(x$parts)) if (!.ai_talk_is_finding(k)) x$parts[[k]]$q <- d$short[match(k, d$item)]
   turn <- c(list(at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), items = as.list(d$item), text = said, explain = explain),
             x, list(cut = if (why %in% c("max_tokens", "refusal")) why, model = as.character(res$model %||% conn$model),
                     input_tokens = sum(u[c("input", "cache_write", "cache_read")]), output_tokens = u[["output"]],
@@ -463,7 +536,7 @@ tfl_ai_talk <- function(study_dir, items = NULL, text = NULL, connection = NULL,
 #' @rdname tfl_ai_talk_items
 #' @export
 tfl_ai_talk_get <- function(study_dir) {
-  talk <- .ai_talk_read(study_dir)
+  talk <- .ai_talk_talk(study_dir)
   state <- .ai_talk_state(study_dir)
   open <- .ai_talk_open(talk, state)
   drafts <- lapply(stats::setNames(names(open$drafts), names(open$drafts)), function(id) {
@@ -529,7 +602,7 @@ tfl_ai_talk_get <- function(study_dir) {
 #' @rdname tfl_ai_talk_items
 #' @export
 tfl_ai_talk_adopt <- function(study_dir, what) {
-  open <- .ai_talk_open(.ai_talk_read(study_dir), .ai_talk_state(study_dir))
+  open <- .ai_talk_open(.ai_talk_talk(study_dir), .ai_talk_state(study_dir))
   rows <- lapply(unique(what), function(w) {
     draft <- !is.null(open$drafts[[w]])
     r <- tryCatch({
@@ -562,7 +635,7 @@ tfl_ai_talk_leave <- function(study_dir, item, reason) {
     }
     ids <- if (.ai_talk_is_finding(item)) d$output_id else .ai_api_request_ids(study_dir)[[d$request]]
     x$left <- list(reason = .ai_gate(study_dir)(trimws(reason), quoted = FALSE),
-                   at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), drafts = .ai_talk_md5(study_dir, ids))
+                   at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), drafts = .ai_talk_md5(study_dir, ids), text = .ai_api_ask_hash(d$text))
   }
   state$items[[item]] <- x
   .ai_api_ask_write(.ai_talk_files(study_dir)$items, state)

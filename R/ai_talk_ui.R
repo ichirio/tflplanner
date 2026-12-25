@@ -17,6 +17,9 @@
 .tk-list, .tk-log { overflow-y: auto; }
 .tk-list { max-height: max(20rem, calc(100vh - 15rem)); }
 .tk-log { height: max(16rem, calc(100vh - 25rem)); }
+/* (the line on top takes its height from the talk, so that the field stays in sight) */
+.tab-pane:has(.tk-next) .tk-log { height: max(16rem, calc(100vh - 31rem)); }
+.tab-pane:has(.tk-next) .tk-list { max-height: max(20rem, calc(100vh - 21rem)); }
 .tk-item { display: grid; grid-template-columns: auto 1fr; gap: .5rem; padding: .45rem .6rem; cursor: pointer;
   border: 1px solid transparent; border-bottom-color: var(--bs-border-color); }
 .tk-item:hover { background: var(--bs-tertiary-bg); }
@@ -158,10 +161,11 @@ ai_talk_panel <- function(ns, t) {
 .ai_talk_text <- function(x) shiny::span(class = "tk-text", x)
 
 # How an item stands, under its short text
-.ai_talk_stands <- function(x, t) {
+.ai_talk_stands <- function(x, t, send = character()) {
   if (x$done) {
-    return(shiny::div(class = "tk-at", "✓ ", switch(
-      x$how, answered = t("Answered"), left = t("Left as it is"),
+    return(shiny::div(class = "tk-at", "\u2713 ", switch(
+      # (6-6-6-8-5: an answer is in the draft only after a new send)
+      x$how, answered = if (x$request %in% send) sprintf(t("Answered. To take it into the draft, send request %s again."), x$request) else t("Answered"), left = t("Left as it is"),
       mended = paste(t("Mended"), .ai_talk_at(x$by)))))
   }
   shiny::div(class = "tk-at", if (!is.na(x$proposal)) t("There is a proposal") else
@@ -180,6 +184,7 @@ ai_talk_panel <- function(ns, t) {
       t("The proposal for %s is no draft that can be read."), id), " ", again))
   }
   d <- p$diff
+  if (!nrow(d)) return(shiny::div(class = "tk-at mt-2", sprintf(t("The proposal for %s changes nothing in the draft."), id)))
   ch <- c(added = t("added"), removed = t("removed"), changed = t("changed"))
   cell <- function(x, cls) shiny::tags$td(class = if (!is.na(x)) cls, if (is.na(x)) "" else x)
   shiny::div(
@@ -203,7 +208,7 @@ ai_talk_panel <- function(ns, t) {
 .ai_talk_turn <- function(i, x, items, g, t, ns) {
   of <- function(k) {
     r <- items[match(k, items$item), ]
-    if (is.na(r$item)) shiny::strong(.ai_talk_report(k)) else
+    if (is.na(r$item)) shiny::tagList(shiny::strong(.ai_talk_report(k)), " ", shiny::span(class = "tk-at", x$parts[[k]]$q)) else
       shiny::tagList(.ai_talk_badge(r$kind, t), shiny::strong(r$output_id), " ",
                      shiny::span(class = "tk-at", substr(r$short, 1L, 90L)))
   }
@@ -228,14 +233,20 @@ ai_talk_panel <- function(ns, t) {
       sprintf(t("The proposal for %s was taken (%s). The check says: %s."), id, .ai_talk_at(k$at), k$level), " ",
       if (left) paste(sprintf(t("Findings still there: %d."), left), k$first %||% ""))
   })
+  ex <- isTRUE(x$example)
   shiny::tagList(
+    if (ex) shiny::div(class = "alert alert-secondary py-2 mt-3 mb-0", shiny::span(class = "badge text-bg-dark me-1", t("Example")),
+                       t("This part of the talk was made up to show the screen. It is no reply of an AI, and cost nothing.")),
     shiny::div(class = "tk-me mt-3", if (isTRUE(x$explain)) sprintf(t("Explain what is left (%d items)"), length(x$items)) else .ai_talk_text(x$text)),
     if (nzchar(x$reply %||% "")) shiny::div(class = "tk-ai mt-2", .ai_talk_text(x$reply)),
     parts, drafts,
+    lapply(setdiff(unlist(x$broken), names(g$drafts)), function(id) shiny::div(
+      class = "tk-offer alert alert-warning py-2 mt-2", sprintf(t("The changed draft of %s did not come whole."), id), " ",
+      .ai_talk_button(ns, "again", t("Ask for a new one"), "btn-outline-primary", what = id))),
     if (!is.null(x$cut)) shiny::div(
       class = "tk-at text-warning-emphasis mt-1",
       if (identical(x$cut, "refusal")) t("The AI refused to reply.") else t("The reply reached its length limit: what was whole stands here.")),
-    shiny::div(class = "tk-at mt-1", .ai_talk_at(x$at), " · ", .ai_ask_cost_words(x, t)))
+    if (!ex) shiny::div(class = "tk-at mt-1", .ai_talk_at(x$at), " \u00b7 ", .ai_ask_cost_words(x, t)))
 }
 
 .ai_talk_log <- function(items, g, conn, t, ns) {
@@ -251,6 +262,26 @@ ai_talk_panel <- function(ns, t) {
     if (!is.null(g$error)) shiny::div(
       class = "alert alert-danger py-2 mt-2", if (length(g$error$text)) shiny::div(class = "fst-italic", .ai_talk_text(g$error$text)),
       .ai_ask_error_words(g$error, conn, t), " ", .ai_talk_button(ns, "retry", t("Ask again"), "btn-outline-danger")))
+}
+
+# What comes next, on top: the requests an answer changes, with step 3's send
+# of them; the way to step 4 when nothing is left
+.ai_talk_next <- function(d, send, why, t, ns) {
+  if (length(send)) {
+    n <- sum(!d$done & d$request %in% send & d$kind %in% c("needed", "question"))
+    return(shiny::div(
+      class = "tk-next alert alert-info py-2 mb-2 d-flex flex-wrap gap-2 align-items-center",
+      shiny::span(class = "me-auto", shiny::strong(sprintf(t("Requests an answer changes: %d (%s)."), length(send), paste(send, collapse = ", "))), " ",
+                  if (nzchar(why)) why else if (n) sprintf(t("They have %d questions without an answer: answered first, one send is enough."), n) else
+                    t("Send them again, and the AI writes these drafts anew with the answers.")),
+      shiny::tagAppendAttributes(
+        .ai_talk_button(ns, "send", t("Send them again..."), if (n) "btn-outline-primary" else "btn-primary", once = FALSE),
+        disabled = if (nzchar(why)) NA)))
+  }
+  if (any(!d$done) || !identical(attr(d, "check"), "now")) return(NULL)
+  shiny::div(class = "tk-next alert alert-success py-2 mb-2 d-flex flex-wrap gap-2 align-items-center",
+             shiny::span(class = "me-auto", t("Nothing is left. Next: copy the reports into the study in step 4.")),
+             .ai_talk_button(ns, "list", t("To step 4"), "btn-primary", once = FALSE))
 }
 
 # The line at the field: what the message sends, what it may cost
@@ -273,10 +304,13 @@ ai_talk_panel <- function(ns, t) {
 }
 
 # The server part, in the AI module.  `on_check()`: the kept check has
-# changed (step 3 reads it again); `check_all()`: a new check of everything
+# changed (step 3 reads it again); `check_all()`: a new check of everything;
+# `again`: step 3's send of the requests an answer changes (which, why not
+# now, its dialog)
 #' @noRd
 ai_talk_server <- function(input, output, session, path, t, guarded = identity, ver = function() NULL,
-                           on_check = function() NULL, check_all = function() NULL, notify = function(...) NULL) {
+                           on_check = function() NULL, check_all = function() NULL, notify = function(...) NULL,
+                           again = list(send = function() character(), why = function() "", open = function() NULL)) {
   ns <- session$ns
   dir <- NULL
   shiny::observe(dir <<- path())
@@ -289,14 +323,18 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
     p <- path()
     if (!is.null(p)) tryCatch(tfl_ai_api_study_connection(p), error = function(e) NULL)
   })
-  # (6-6-6-8: not on the agent route)
-  shiny::observe(if (is.null(conn())) bslib::nav_hide("step", "talk", session = session) else
+  # (6-6-6-8: not on the agent route; a talk that is there can be read)
+  on <- shiny::reactive({
+    stamp()
+    !is.null(conn()) || (!is.null(path()) && length(.ai_talk_read(path())$turns) > 0L)
+  })
+  shiny::observe(if (!on()) bslib::nav_hide("step", "talk", session = session) else
     bslib::nav_show("step", "talk", session = session))
   items <- shiny::reactive({
     stamp()
     tick()
     p <- path()
-    if (is.null(p) || is.null(conn())) return(NULL)
+    if (is.null(p) || !on()) return(NULL)
     tryCatch(tfl_ai_talk_items(p), error = function(e) NULL)
   })
   talk <- shiny::reactive({
@@ -326,7 +364,7 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
     new <- sum(!d$done & !d$explained)
     some <- any(d$explained)
     st <- attr(d, "check")
-    shiny::div(
+    shiny::tagList(.ai_talk_next(d, again$send(), again$why(), t, ns), shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mb-2",
       shiny::h6(class = "mb-0", sprintf(t("%d of %d left"), sum(!d$done), nrow(d))),
       if (new) shiny::tagAppendAttributes(
@@ -336,13 +374,14 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
       if (!identical(st, "now")) shiny::span(
         class = "small text-warning-emphasis",
         if (identical(st, "old")) t("The drafts have changed since this check: check again.") else t("The drafts are not checked yet."), " ",
-        .ai_talk_button(ns, "check", t("Check"), "btn-outline-primary")))
+        .ai_talk_button(ns, "check", t("Check"), "btn-outline-primary"))))
   })
   output$talk_list <- shiny::renderUI({
     d <- items()
     if (is.null(d) || !nrow(d)) return(shiny::p(class = "text-muted p-3 mb-0", t("Nothing is left.")))
     on <- open()
     tk <- ticks()
+    send <- again$send()
     lapply(seq_len(nrow(d)), function(i) {
       x <- d[i, ]
       shiny::div(
@@ -351,7 +390,7 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
                           checked = if (x$item %in% tk) NA, `aria-label` = t("Write about this item")),
         shiny::tags$button(type = "button", class = "tk-open", `data-ns` = ns(""), `data-item` = x$item,
                            .ai_talk_badge(x$kind, t), shiny::strong(x$output_id),
-                           shiny::div(class = "tk-short", x$short), .ai_talk_stands(x, t)))
+                           shiny::div(class = "tk-short", x$short), .ai_talk_stands(x, t, send)))
     })
   })
   output$talk_log <- shiny::renderUI({
@@ -437,8 +476,6 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
   said <- function(r) {
     bad <- r[!r$ok, , drop = FALSE]
     if (nrow(bad)) notify(paste(sprintf("%s: %s", bad$what, bad$message), collapse = "\n"), "error")
-    k <- r[r$ok & r$kind == "draft", , drop = FALSE]
-    if (nrow(k)) notify(paste(sprintf(t("%s taken: the check says %s."), k$what, k$level), collapse = " "), "message")
   }
   leaving <- NULL
   shiny::observeEvent(input$talk_act, {
@@ -450,6 +487,8 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
     switch(
       a$act,
       later = nxt(),
+      send = again$open(),
+      list = bslib::nav_select("step", "list", session = session),
       check = check_all(),
       explain = ask(d$item[!d$done & !d$explained], NULL),
       retry = {
@@ -483,5 +522,5 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
       nxt()
     }
   })
-  list(items = items, talk = talk, about = about, on = function() !is.null(conn()))
+  list(items = items, talk = talk, about = about, on = function() on())
 }

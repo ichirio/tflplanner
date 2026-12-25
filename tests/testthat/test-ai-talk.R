@@ -158,6 +158,28 @@ test_that("6-6-6-8-3, 6-6-6-8-4: the next message has the talk so far and what t
   expect_match(m, "=== THE TALK SO FAR ===", fixed = TRUE)
 })
 
+test_that("a new question of the same number has nothing of the one before: no explanation, no answer, not left as it is", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  ask <- function(x) .ai_api_questions_write(d, withr::local_tempdir(), "ae-1", list(list(
+    id = "Q2", text = paste("Q2 [ae-1] T-14-3-1:", x), blocker = FALSE)))
+  ask("which events?")
+  seen <- tk_mock("<item id=\"i1\">The first one.<answer>All</answer></item>")
+  tfl_ai_talk(d, items = "ae-1:Q2")
+  tfl_ai_talk_leave(d, "ae-1:Q2", "As it is.")
+  one <- function() { i <- tfl_ai_talk_items(d); i[i$item == "ae-1:Q2", ] }
+  expect_identical(one()$how, "left")
+  ask("which grade?")
+  expect_identical(one()[c("how", "explained", "proposal")], data.frame(how = NA_character_, explained = FALSE, proposal = NA_character_),
+                   ignore_attr = TRUE)
+  expect_false(tfl_ai_talk_adopt(d, "ae-1:Q2")$ok)
+  tfl_ai_talk(d, items = "ae-1:Q2", text = "Which?")
+  expect_no_match(tk_said(seen, 2L), "The first one.", fixed = TRUE)
+  # (the part of before stands in the talk, with its question)
+  expect_identical(tfl_ai_talk_get(d)$turns[[1L]]$parts[["ae-1:Q2 (before)"]]$q, "T-14-3-1: which events?")
+})
+
 test_that("6-6-6-8-7: what comes first is the same bytes for every message of the study, whatever it is about", {
   skip_on_cran()
   skip_if_not_installed("haven")
@@ -193,4 +215,134 @@ test_that("Enter sends, Shift+Enter and the Enter that ends a Japanese conversio
   expect_false(on(key = "Enter", shiftKey = FALSE, isComposing = TRUE, keyCode = 229))
   expect_false(on(key = "Enter", shiftKey = FALSE, isComposing = FALSE, keyCode = 229))
   expect_false(on(key = "a", shiftKey = FALSE, isComposing = FALSE, keyCode = 65))
+})
+
+test_that("a made-up example turn is marked, costs nothing and is never sent as the AI's words", {
+  x <- list(at = "2026-12-28 09:00:00", items = list("T-1#0a1b2c3d"), text = "Explain.", explain = TRUE, example = TRUE,
+            parts = list("T-1#0a1b2c3d" = list(text = "Made up.")))
+  expect_null(.ai_talk_history(list(turns = list(x)), "T-1#0a1b2c3d", "i1", "T-1"))
+  items <- data.frame(item = "T-1#0a1b2c3d", kind = "warning", output_id = "T-1", short = "s", done = FALSE)
+  h <- as.character(.ai_talk_turn(1L, x, items, list(answers = list(), drafts = list()), identity, identity))
+  expect_match(h, "It is no reply of an AI", fixed = TRUE)
+  expect_no_match(h, "USD", fixed = TRUE)
+})
+
+# ---- a reply as a model may write it --------------------------------------------
+
+tk_d <- data.frame(item = c("ae-1:Q2", "T-1#0a1b2c3d", "T-1#1a1b2c3d", "T-2#2a1b2c3d"), kind = c("needed", "error", "warning", "warning"),
+                   output_id = c("T-3", "T-1", "T-1", "T-2"), stringsAsFactors = FALSE)
+tk_yml <- "id: T-1\nkind: table\ntemplate:\n  name: tflspec_v1/t_shift\n  where: !r A < 2"
+
+test_that("a missing end mark does no harm; at the end of a cut reply the part is not whole", {
+  x <- .ai_talk_parse("<item id=\"i1\">One.<answer>Yes</answer>\n<item id=\"i2\">Two.\n<item id=\"i4\">Three", tk_d)
+  expect_identical(lapply(x$parts, `[[`, "text"), list("ae-1:Q2" = "One.", "T-1#0a1b2c3d" = "Two.", "T-2#2a1b2c3d" = "Three"))
+  expect_identical(x$parts[[1L]]$answer, "Yes")
+  x <- .ai_talk_parse("<item id=\"i1\">One.\n<item id=\"i2\">Tw", tk_d, cut = TRUE)
+  expect_identical(names(x$parts), "ae-1:Q2")
+})
+
+test_that("a code fence around the draft or the whole reply", {
+  x <- .ai_talk_parse(paste0("```xml\n<item id=\"i2\">Two.</item>\n<draft report=\"T-1\" mends=\"i2\">\n```yaml\n", tk_yml, "\n```\n</draft>\n```"), tk_d)
+  expect_identical(x$drafts[["T-1"]], list(mends = list("T-1#0a1b2c3d"), text = tk_yml))
+  expect_identical(x$reply, "")
+})
+
+test_that("another order: the drafts first, a draft inside an item, an answer behind the end mark", {
+  dr <- paste0("<draft mends='i3; i2' report='T-1'>\n", tk_yml, "\n</draft>")
+  for (y in c(paste0(dr, "\n<item id=\"i2\">Two.</item>\nAll said."), paste0("All said.\n<item id=\"i2\">Two.\n", dr, "\n</item>"))) {
+    x <- .ai_talk_parse(y, tk_d)
+    expect_setequal(unlist(x$drafts[["T-1"]]$mends), tk_d$item[2:3])
+    expect_identical(x$parts[["T-1#0a1b2c3d"]]$text, "Two.")
+    expect_identical(x$reply, "All said.")
+  }
+  x <- .ai_talk_parse("<item id=\"i1\">One.</item>\n<answer>Yes</answer>\nBye.", tk_d)
+  expect_identical(x$parts[[1L]], list(text = "One.", answer = "Yes"))
+  expect_identical(x$reply, "Bye.")
+})
+
+test_that("an id written in another way is known; an unknown one is left out", {
+  for (id in c("id=i2", "id='I2'", "id = \" i2 \"", "id=\"2\"")) {
+    expect_identical(names(.ai_talk_parse(sprintf("<item %s>Two.</item>", id), tk_d)$parts), "T-1#0a1b2c3d", info = id)
+  }
+  expect_length(.ai_talk_parse("<item id=\"i7\">x</item><item id=\"T-1\">y</item>", tk_d)$parts, 0L)
+})
+
+test_that("a draft not whole, not readable, of another report or with another id is not offered, and said", {
+  part <- "<item id=\"i2\">Two.</item>\n"
+  for (b in c(paste0("<draft report=\"T-1\" mends=\"i2\">\n", tk_yml),
+              "<draft report=\"T-1\" mends=\"i2\">\nid: T-1\n  bad: [\n</draft>",
+              paste0("<draft report=\"T-1\" mends=\"i2\">\n", sub("T-1", "T-2", tk_yml), "\n</draft>"),
+              "<draft report=\"T-1\" mends=\"i2\">\nOnly the denominator changes.\n</draft>")) {
+    x <- .ai_talk_parse(paste0(part, b), tk_d)
+    expect_length(x$drafts, 0L)
+    expect_identical(x$broken, list("T-1"), info = b)
+    expect_identical(x$parts[["T-1#0a1b2c3d"]]$text, "Two.")
+  }
+  # (a report the message was not about, or only asked a question of)
+  x <- .ai_talk_parse(paste0("<draft report=\"T-3\">\n", sub("T-1", "T-3", tk_yml), "\n</draft>"), tk_d)
+  expect_length(x$drafts, 0L)
+  expect_null(x$broken)
+})
+
+# ---- the screen -------------------------------------------------------------------
+
+test_that("6-6-6-8-1, 6-6-6-8-3, 6-6-6-8-5, 6-6-6-8-6: the screen: what a message is about, a proposal and an answer taken, what comes next", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- tk_study()
+  tk_mock(tk_reply())
+  tfl_ai_talk(d)
+  sent <- list()
+  local_mocked_bindings(.ai_talk_start = function(study_dir, items = NULL, text = NULL) {
+    sent[[length(sent) + 1L]] <<- list(items = items, text = text)
+    invisible("f")
+  })
+  checked <- 0L
+  opened <- 0L
+  told <- character()
+  due <- shiny::reactiveVal(character())
+  mod <- function(input, output, session) {
+    ai_talk_server(input, output, session, shiny::reactive(d), t = identity, on_check = function() checked <<- checked + 1L,
+                   notify = function(x, ...) told <<- c(told, x),
+                   again = list(send = function() due(), why = function() "", open = function() opened <<- opened + 1L))
+  }
+  shiny::testServer(mod, {
+    item <- tfl_ai_talk_items(d)$item
+    html <- function(x) as.character(x$html)
+    expect_match(html(output$talk_head), "3 of 3 left", fixed = TRUE)
+    expect_match(html(output$talk_head), "Explain the remaining 1", fixed = TRUE)
+    # nothing picked: all that are left; one opened; the ones ticked
+    session$setInputs(talk_say = list(text = "a", n = 1))
+    session$setInputs(talk_pick = list(item = item[2L], n = 2))
+    session$setInputs(talk_say = list(text = "b", n = 3))
+    session$setInputs(talk_tick = list(item = item[1L], on = TRUE, n = 4))
+    session$setInputs(talk_say = list(text = "c", n = 5))
+    session$setInputs(talk_act = list(act = "explain", n = 6))
+    expect_identical(sent, list(list(items = NULL, text = "a"), list(items = item[2L], text = "b"),
+                                list(items = item[1L], text = "c"), list(items = item[3L], text = NULL)))
+    # from step 3, by the report
+    session$setInputs(talk_pick = list(item = item[2L], n = 7))
+    session$setInputs(talk_go = list(id = "T-14-1-1", n = 8))
+    expect_match(html(output$talk_about), "T-14-1-1 ERROR", fixed = TRUE)
+    # the draft taken: the talk says so, no other message lies over it
+    session$setInputs(talk_act = list(act = "adopt", what = "T-14-1-1", n = 9))
+    expect_identical(checked, 1L)
+    expect_length(told, 0L)
+    expect_match(html(output$talk_log), "alert-success", fixed = TRUE)
+    # the answer taken: its request is to be sent again, by step 3's dialog
+    session$setInputs(talk_act = list(act = "adopt", what = item[1L], n = 10))
+    due("ae-1")
+    session$flushReact()
+    expect_match(html(output$talk_head), "Requests an answer changes: 1 (ae-1).", fixed = TRUE)
+    expect_match(html(output$talk_list), "send request ae-1 again", fixed = TRUE)
+    session$setInputs(talk_act = list(act = "send", n = 11))
+    expect_identical(opened, 1L)
+    # and nothing left: on to step 4
+    due(character())
+    session$flushReact()
+    expect_match(html(output$talk_head), "Nothing is left.", fixed = TRUE)
+    # a proposal that cannot be taken is said
+    session$setInputs(talk_act = list(act = "adopt", what = "T-14-1-1", n = 12))
+    expect_match(told, "no proposal for T-14-1-1", fixed = TRUE)
+  })
 })
