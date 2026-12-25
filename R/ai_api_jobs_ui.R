@@ -253,11 +253,12 @@ ai_api_jobs_panel <- function(ns) {
 # and the line on the questions' card (.ai_jobs_line()) read it from the same
 # places.  The results by status:
 .ai_jobs_results <- function(d, t) {
-  k <- c(OK = d$ok, WARNING = d$warning)
-  k[t("WARNING (no program yet)")] <- d$could_not_fix
-  k[t("stopped")] <- d$stopped
-  k <- k[k > 0L]
-  if (!length(k)) "" else paste(sprintf("%s %d", names(k), k), collapse = " \u00b7 ")
+  # (6-5-1-8: no level word for the requests left unmended: this count cannot
+  # tell an unreadable draft from one that reads)
+  parts <- c(if (d$ok > 0L) sprintf("OK %d", d$ok), if (d$warning > 0L) sprintf("WARNING %d", d$warning),
+             if (d$could_not_fix > 0L) sprintf(t("%d to finish in step 3"), d$could_not_fix),
+             if (d$stopped > 0L) sprintf("%s %d", t("stopped"), d$stopped))
+  if (!length(parts)) "" else paste(parts, collapse = " \u00b7 ")
 }
 
 # n of N requests, with the bar
