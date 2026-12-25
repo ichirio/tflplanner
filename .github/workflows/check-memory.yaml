@@ -9,8 +9,13 @@ permissions:
 jobs:
   memory:
     runs-on: ubuntu-latest
-    name: memory (ubuntu-latest, release)
-    timeout-minutes: 150
+    name: memory (ubuntu-latest, ${{ matrix.r }})
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # (the jobs that lost their runner; release did not)
+        r: ['oldrel-1', '4.3']
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -21,6 +26,7 @@ jobs:
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: ${{ matrix.r }}
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
