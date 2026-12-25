@@ -424,13 +424,8 @@ derive:
     pairs:
       - name: "{lab_hr}"
         text:
-          - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, NE)"'
-          - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} (NE, {{conf.high:.{fm_hr}f}})"'
-          - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} (NE, NE)"'
-          - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"'
-          - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_hr}f}}, NE)"'
-          - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_hr}f}})"'
-          - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
+          - !r 'is.na(estimate) ~ "NE (NE, NE)"'
+          - !r 'is.infinite(conf.high) ~ "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, NE)"'
           - "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"
     key: name
     value: text
@@ -445,28 +440,21 @@ derive:
       - {name: "{lab_pvalue}", text: "{{p.value:.{fm_pvalue}f}}"}
     key: name
     value: text
-  # a quantile or a rate the data cannot reach is NE: each of the estimate and its two limits on its own, NE where it is
-  # missing ("NE (20.0, NE)": no estimate, but a lower limit)
+  # a quantile or a rate the data cannot reach is NE: each of the estimate and its limits on its own, NE where it is missing
+  # ("NE (20.0, NE)": no estimate, but a lower limit).  The first condition that holds is the cell: a median has these
+  # cases (no estimate and no limit, no estimate, no lower limit, no upper limit), a rate the one (no limit), a hazard
+  # ratio two (not estimated, an upper limit that is infinite); the tests draw many small groups to see no number drops
   sv_cells:
     value:
       categorical: "{count_cell}"
       prob:
-        - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
-        - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_median}f}} (NE, {{conf.high:.{fm_median}f}})"'
-        - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_median}f}} (NE, NE)"'
-        - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"'
-        - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_median}f}}, NE)"'
-        - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_median}f}})"'
-        - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
+        - !r 'is.na(estimate) & is.na(conf.low) ~ "NE (NE, NE)"'
+        - !r 'is.na(estimate) ~ "NE ({{conf.low:.{fm_median}f}}, NE)"'
+        - !r 'is.na(conf.low) ~ "{{estimate:.{fm_median}f}} (NE, NE)"'
+        - !r 'is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
         - "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"
       time:
-        - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, NE)"'
-        - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} (NE, {{conf.high:.{fm_rate}f%}})"'
-        - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} (NE, NE)"'
-        - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"'
-        - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_rate}f%}}, NE)"'
-        - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_rate}f%}})"'
-        - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
+        - !r 'is.na(conf.low) ~ "{{estimate:.{fm_rate}f%}} (NE, NE)"'
         - "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"
       HR: "{sv_hr_cells}"
       PVALUE: "{sv_p_cells}"
