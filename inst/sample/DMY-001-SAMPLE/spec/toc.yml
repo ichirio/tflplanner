@@ -166,6 +166,11 @@ outputs:
     label: 'Alanine Aminotransferase: Baseline versus Worst Post-Baseline Value'
     section: 14.3 Safety Data
     population: SAF
+  - id: 14.3.7
+    kind: table
+    label: 'Systolic Blood Pressure by Subject and Visit'
+    section: 14.3 Safety Data
+    population: SAF
   - id: 14.4.1
     kind: table
     label: 'Plasma Concentrations of Drug A by Nominal Time'
@@ -184,10 +189,5 @@ outputs:
   - id: 16.2.7
     kind: listing
     label: Serious Adverse Events
-    section: 16.2 Listings of Individual Subject Data
-    population: SAF
-  - id: 16.2.9
-    kind: table
-    label: 'Systolic Blood Pressure by Subject and Visit'
     section: 16.2 Listings of Individual Subject Data
     population: SAF

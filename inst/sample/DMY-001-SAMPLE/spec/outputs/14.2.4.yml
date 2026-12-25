@@ -20,3 +20,7 @@ data:
   # the categories in the order of the response (the template's own check of the responders kept)
   - id: resp_sub
     then: !r 'tfl_check_values("AVALC", c("CR", "PR"), arg = "responders") |> set_levels(AVALC = c("CR", "PR", "SD", "PD", "NE"))'
+page:
+  footnotes:
+    '1':
+      left: '95% CI: Clopper-Pearson (exact) for the response rate, Newcombe hybrid score method for the difference.'

@@ -12,3 +12,7 @@ template:
   row_var: AEDECOD
   min_pct: 20
   min_pct_in: any
+page:
+  footnotes:
+    '1':
+      left: '95% CI of the risk difference: Newcombe hybrid score method.'
