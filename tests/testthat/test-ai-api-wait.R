@@ -335,13 +335,13 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
     expect_match(h, "badge text-bg-warning\">Waiting<", fixed = TRUE)
     expect_no_match(h, ">running<", fixed = TRUE)
   })
-  # another day: the date shows
-  d2 <- wait_view_study(list(kind = "keys", since = "2026-12-26 18:05:00"))
+  # another day (never today): the date shows
+  d2 <- wait_view_study(list(kind = "keys", since = "2020-01-15 18:05:00"))
   shiny::testServer(function(input, output, session) {
     p <- shiny::reactiveVal(d2)
     session$userData$jobs <- ai_api_jobs_server(input, output, session, path = p, t = identity)
   }, {
-    expect_match(as.character(output$api_jobs$html), "Waiting for new keys (since 12/26 18:05). Put new keys in at", fixed = TRUE)
+    expect_match(as.character(output$api_jobs$html), "Waiting for new keys (since 01/15 18:05). Put new keys in at", fixed = TRUE)
   })
   # (its process gone: stopped, never waiting)
   d3 <- wait_view_study(list(kind = "network", since = today), alive = FALSE)
