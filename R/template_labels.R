@@ -17,8 +17,8 @@
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
   event_count = "Number of events",
-  risk_diff = "Risk difference column",
-  risk_diff_arms = "Risk difference groups",
+  ref_group = "Control group",
+  compare = "Groups compared",
   risk_diff_method = "Risk difference interval method",
   risk_diff_cell = "Risk difference cell format",
   worst_var = "Worst-level variable",
@@ -34,6 +34,7 @@
   per = "Person-years unit for rates",
   overall = "Overall row label",
   grade = "Grade variable",
+  base_grade = "Baseline grade variable",
   grade_levels = "Grade levels in order",
   grade_in = "Grades as rows or columns",
   data_id = "Analysis data ID",
@@ -42,12 +43,11 @@
   term = "Term variable",
   analysis_id = "Analysis ID",
   analysis_label = "Analysis label",
-  sort_by = "Column that orders terms",
+  sort_by = "How the rows are ordered",
   param = "Parameter",
   visit = "Visit",
   response = "Response variable",
   covariates = "Covariates",
-  ref = "Reference treatment group",
   continuous = "Continuous variables",
   categorical = "Categorical variables",
   labels = "Variable headings",
@@ -57,7 +57,6 @@
   # word for the same meaning in every template, #868)
   group = "Group",
   subgroups = "Subgroup variables",
-  comparison = "Group compared with reference",
   time = "Time variable",
   censor = "Censoring variable",
   event = "Event definition",
@@ -148,7 +147,7 @@
   worst_by = "Worst order by parameter",
   percent_of = "Percent of",
   missing_label = "Missing row label",
-  total_label = "All-subjects row label",
+  total_label = "Total column heading",
   page_by = "Variable that starts a page",
   header_n = "N= in the arm headings",
   page_heading = "Heading of each page",
@@ -222,7 +221,6 @@
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
   summary_stats = "Summary table statistics",
-  summary_position = "Summary table corner",
   summary_labels = "Summary table headings",
   # (f_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
@@ -238,7 +236,19 @@
   whiskers = "Whisker rule",
   outliers = "Outliers as points",
   mean_point = "Mean point",
-  box_width = "Box width"
+  box_width = "Box width",
+  # (f_rate_plot: the rows, the two axes, the text beside the figure)
+  row_var = "Row variable",
+  row_labels = "Row labels",
+  risk_diff_text = "Risk difference as text",
+  rate_label = "Title of the left axis",
+  rate_max = "End of the left axis",
+  rate_breaks = "Ticks of the left axis",
+  risk_diff_label = "Title of the right axis",
+  risk_diff_min = "Start of the right axis",
+  risk_diff_max = "End of the right axis",
+  risk_diff_breaks = "Ticks of the right axis",
+  shapes = "Group point shapes"
 )
 
 .tpl_doc_labels <- c(
@@ -261,6 +271,9 @@
   "The variables that divide the listing (by_break); the records are ordered by them first. Empty for one listing." =
     "Variables that divide the listing",
   "the Total column's heading" = "Total column heading",
+  # (missing_label: a row's label in t_summary and t_shift, a page's heading here)
+  "The heading of the last page of the subjects with no value of page_by." =
+    "Heading of the page of subjects with no value",
   # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
   # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
@@ -269,6 +282,13 @@
   "The subgroup rows, one a subgroup level, after the ALL row." = "Subgroup rows",
   "The group variable; one curve a group." = "Variable that splits the curves",
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
   "The treatment variable compared." = "Group",
-  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
+  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks",
+  # (f_rate_plot, f_scatter_ref: a name another figure uses for another meaning)
+  "The group variable; a point a group in each row." = "Variable that splits the points",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
+  "The groups whose subjects (n/N) are shown as text, a column each; empty for none." = "Subjects (n/N) by arm",
+  "The widths of the row labels, the left figure and the right figure, as a ratio. None - the row labels as wide as the longest name, the two figures share the rest equally." =
+    "Widths of the labels and the two plots"
 )

@@ -1,4 +1,4 @@
-# The reference group is required: f_forest_hr's `ref` always, f_km's
+# The reference group is required: f_forest_hr's `ref_group` always, f_km's
 # `ref_group` with hr or hr_ci in summary_stats (tflspec SR0833, SR1390,
 # SR1220, SR1391).  A report written before that has none: the study still
 # opens, its page opens, the card says the field is empty and offers the
@@ -26,7 +26,7 @@ rr_study <- function(id = "REFREQ") {
   structure(id, path = s$path)
 }
 
-test_that("SR0833 SR1390 a forest report written without ref opens: the field empty, marked, the groups to choose from; picking one makes it run", {
+test_that("SR0833 SR1390 a forest report written without ref_group opens: the field empty, marked, the groups to choose from; picking one makes it run", {
   id <- rr_study()
   shiny::testServer(server_for(as.character(id)), {
     rv <- session$userData$rv
@@ -36,25 +36,25 @@ test_that("SR0833 SR1390 a forest report written without ref opens: the field em
       paste(as.character(suppressWarnings(output[[o]]$html)), collapse = ""), ""), collapse = "")
     cards <- html()
     # (empty and required: said in the head with a link, marked in its field)
-    expect_true("ref" %in% .tpl_missing_report(rv$p, "F-98-1"))
+    expect_true("ref_group" %in% .tpl_missing_report(rv$p, "F-98-1"))
     expect_match(cards, "to check", fixed = TRUE)
-    expect_match(cards, "tpl_tflspec_v1_f_forest_hr__ref", fixed = TRUE)
+    expect_match(cards, "tpl_tflspec_v1_f_forest_hr__ref_group", fixed = TRUE)
     expect_match(cards, "rp-tpl-missing", fixed = TRUE)
     # (the groups of the data to choose from)
     expect_match(cards, "Control", fixed = TRUE)
     expect_match(cards, "Drug X", fixed = TRUE)
     # until it is given only this report can not be made: the others run
     expect_error(suppressMessages(tflspec::tfl_resolve_output(rv$p$spec$outputs[["F-98-1"]], rv$p$spec$study)),
-                 "needs ref: give the reference group, one of the values of TRT01A.", fixed = TRUE)
+                 "needs ref_group: give the control group, one of the values of TRT01A.", fixed = TRUE)
     expect_no_error(suppressMessages(tflspec::tfl_resolve_output(rv$p$spec$outputs[["F-14-2-4"]], rv$p$spec$study)))
     # picking one: nothing is missing, the report resolves, and it is saved
-    tpl_fill(session, output, "F-98-1", list(ref = "Control"))
-    expect_identical(.tpl_of(rv$p, "F-98-1")$args$ref, "Control")
-    expect_false("ref" %in% .tpl_missing_report(rv$p, "F-98-1"))
+    tpl_fill(session, output, "F-98-1", list(ref_group = "Control"))
+    expect_identical(.tpl_of(rv$p, "F-98-1")$args$ref_group, "Control")
+    expect_false("ref_group" %in% .tpl_missing_report(rv$p, "F-98-1"))
     expect_no_error(suppressMessages(tflspec::tfl_resolve_output(rv$p$spec$outputs[["F-98-1"]], rv$p$spec$study)))
     suppressWarnings(suppressMessages(session$setInputs(save = 1L)))
     expect_match(paste(readLines(file.path(attr(id, "path"), "spec", "outputs", "F-98-1.yml")), collapse = "\n"),
-                 "ref: Control", fixed = TRUE)
+                 "ref_group: Control", fixed = TRUE)
   })
 })
 
@@ -72,6 +72,24 @@ test_that("SR1220 SR1391 a KM report with hr written without ref_group opens: th
     tpl_fill(session, output, "F-98-2", list(ref_group = "Control"))
     expect_identical(.tpl_of(rv$p, "F-98-2")$args$ref_group, "Control")
     expect_false("ref_group" %in% .tpl_missing_report(rv$p, "F-98-2"))
+  })
+})
+
+test_that("SR0939 f_km's compare offers the groups of the data, as ref_group does; one picked is the report's", {
+  id <- rr_study("REFREQ4")
+  shiny::testServer(server_for(as.character(id)), {
+    rv <- session$userData$rv
+    session$setInputs(target = "F-98-2", nav = "make", step = "analysis", content_nav = "content")
+    cards <- paste(vapply(c("tpl_card_head", "tpl_card_data", "tpl_card_ard", "tpl_card"), function(o)
+      paste(as.character(suppressWarnings(output[[o]]$html)), collapse = ""), ""), collapse = "")
+    at <- regexpr("tpl_tflspec_v1_f_km__compare", cards, fixed = TRUE)
+    expect_gt(at, 0L)
+    field <- substr(cards, at, at + 2500L)
+    expect_match(field, "Control", fixed = TRUE)
+    expect_match(field, "Drug X", fixed = TRUE)
+    tpl_fill(session, output, "F-98-2", list(ref_group = "Control", compare = "Drug X"))
+    expect_identical(as.character(unlist(.tpl_of(rv$p, "F-98-2")$args$compare)), "Drug X")
+    expect_no_error(suppressMessages(tflspec::tfl_resolve_output(rv$p$spec$outputs[["F-98-2"]], rv$p$spec$study)))
   })
 })
 

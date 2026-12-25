@@ -280,14 +280,18 @@
     # (its step may still be to be drawn: looked for until it is there)
     session$sendCustomMessage("rp-into-view", to$field)
   })
-  # the report head's mark of the template: "Template: tflspec_v1/f_km"
+  # the report head's mark of the template: "Template: tflspec_v1/f_km", or
+  # "Report template: <name> (layout: <name>)"
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
+    # (one made on a layout names it, 2-4-5)
+    layout <- .tpl_layout_of(tp$name, .tpl_tree_rows(rv$study$path, of = tp$name))
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
-      paste0(t("Template"), ": ", tp$name))
+      if (is.null(layout)) paste0(t("Template"), ": ", tp$name) else
+        sprintf(t("Report template: %s (layout: %s)"), tp$name, layout))
   }
   # a template report made a code one: the template's items, with the
   # study's defaults and the report's own over them, written into the
@@ -615,7 +619,7 @@
     id <- current()
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp) || !identical(tp$name, name)) return()
-    prm <- .tpl_params(name)[[a]]
+    prm <- .tpl_series_default(.tpl_params(name)[[a]], rv$p$spec$study, name)
     type <- .tpl_type(prm, tpl_all_cols())
     # (the field as it is on the page)
     said <- v
@@ -660,7 +664,11 @@
     if (.tpl_flag_off_drawn(type, val, shown, input[[paste0(tpl_iid(name, a), "__none")]])) return()
     if (.tpl_table_none_drawn(type, val, shown)) return()
     list_key <- function(z) .tpl_list_text(z, prm) %||% .tpl_yaml_block(z)
-    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (identical(type, "table")) {
+    # (a report's own empty list, `[]`, is drawn as an empty field too)
+    empty <- function(z) is.null(z) || (!length(z) && !.is_unset(z))
+    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (empty(val) && empty(shown)) {
+      TRUE
+    } else if (identical(type, "table")) {
       identical(.tpl_table_key(val, prm), .tpl_table_key(shown, prm))
     } else if (type %in% c("list", "columns")) {
       identical(list_key(val), list_key(shown))
@@ -904,7 +912,8 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
+    }, places = places, param_ui = param_ui, ask = ask,
+    written = c(.written_in(rv$p$spec$study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -1139,6 +1148,22 @@
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
+    written <- .written_in(study, tp$name)
+    # (the file the value of argument `a`, marked as `b`, is written in)
+    file_of <- function(a, b) {
+      switch(b,
+             own = , same = written$report(id),
+             study = written$study("defaults.yml"),
+             report = written$study("toc.yml"),
+             fallback = written$arg(a, "params"),
+             written$arg(a) %||% if (!is.null(prm[[a]]$default)) written$arg(a, "params"))
+    }
+    in_file <- function(tag, a, b) {
+      say <- .written_say(file_of(a, b), lang)
+      if (is.null(say)) return(tag)
+      tag$attribs$title <- paste(c(tag$attribs$title, say), collapse = " \u2014 ")
+      tag
+    }
     # where an argument's value is from: one short badge on its label's
     # line, its whole words in the badge's title (.tpl_from_badge())
     from_of <- function(a) {
@@ -1166,46 +1191,56 @@
         if (identical(b$kind, "own") && !is.null(over)) {
           tag <- htmltools::tagAppendAttributes(tag, title = paste(tag$children[[1L]], "\u2014", over))
         }
-        return(tag)
+        return(in_file(tag, a, b$kind))
       }
       own_word <- .report_own_word(kind, t)
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
-        return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))
+        return(in_file(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)),
+                       a, "own"))
       }
       if (identical(og$from, "study")) {
         std <- if (!is.na(og$source)) sprintf(t("Study standard (%s)"), og$source) else t("Study standard")
-        return(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))))
+        return(in_file(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))),
+                       a, "study"))
       }
-      .tpl_from_badge(t("Default"), "default", t("The function's default"))
+      in_file(.tpl_from_badge(t("Default"), "default", t("The function's default")), a, "default")
+    }
+    # (the series' values, read once and only for a `!series` default)
+    series_read <- NULL
+    series_values <- function() {
+      if (is.null(series_read)) series_read <<- list(.tpl_series_values(study, tp$name))
+      series_read[[1L]]
     }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
-      x <- prm[[a]]
+      x <- .tpl_series_default(prm[[a]], study, tp$name)
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
+      # (the report's own value: a press on its badge takes it out, 3-3-5)
       from <- from_of(a)
-      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, params = prm,
+      if (!is.null(from) && upper && !isTRUE(x$required) && a %in% chg) {
+        from <- .badge_press(from, t, onclick = sprintf(
+          "event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a))
+      }
+      w <- tpl_widget(tpl_iid(tp$name, a), x,
+                      args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
+                      params = prm,
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", from)))
-      back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
-        title = t("Back to the default (the line is taken out of args)"),
-        onclick = sprintf("event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
-        t("Revert"))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
       shiny::div(class = paste("rp-tpl-arg-row", if (a %in% miss_all) "rp-tpl-missing"),
                  .tpl_arg_marked(
-                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)), a,
+                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
-                   list(as.character(from), is.null(back), is.null(nk), is.null(args[[a]]),
+                   list(as.character(from), is.null(nk), is.null(args[[a]]),
                         .is_unset(args[[a]]))))
     }
     # a section's arguments: those required, given or key, then the others folded
@@ -1347,6 +1382,8 @@
   # what the figure's own ARD of the preview was made from (a table's is kept
   # by its Update preview; ard_preview_state())
   tpl_fig_ard <- shiny::reactiveVal(NULL)
+  # (the ARD the last preview read: read again while it stands, .preview_ard())
+  tpl_fig_made <- shiny::reactiveVal(NULL)
   tpl_fig_draw <- function() {
     id <- current()
     p <- rv$p
@@ -1367,15 +1404,17 @@
       # the helpers (ard_stats ...) when it has `ard`
       src <- .fig_ard_source(p, id)
       if (src$kind %in% c("own", "table")) {
-        shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
-                                                  NROW(ard_rows(p, "analyses", src$id))))
-        a <- run_ard(current_study(), src$id)
+        a <- .preview_ard(current_study(), src$id, tpl_fig_made(), making = function() {
+          shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
+                                                    NROW(ard_rows(p, "analyses", src$id))))
+        })
         if (is.null(a$ard)) stop(paste(t("The preview's ARD could not be made:"), a$error), call. = FALSE)
+        tpl_fig_made(a)
         d$ard <- a$ard
         if (identical(src$kind, "own")) {
           # (the ARD result tab shows it; what it was made from says when it is outdated)
           ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
-          tpl_fig_ard(list(id = id, print = .ard_print(current_study(), id)))
+          tpl_fig_ard(list(id = id, print = a$print))
           rv$ard_ver <- rv$ard_ver + 1L
         }
       }
@@ -1384,10 +1423,14 @@
       # for stops with its message, said below as any error of the preview)
       .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
-      f <- tempfile("tplfig", fileext = ".png")
       save <- getExportedValue("ggplot2", "ggsave")
-      save(f, g, width = 7.3, height = 4.2, dpi = 110)
-      list(id = id, png = f)
+      # (a figure of several pages: a list of plots, each its own page)
+      f <- vapply(.fig_page_list(g), function(x) {
+        f <- tempfile("tplfig", fileext = ".png")
+        save(f, x, width = 7.3, height = 4.2, dpi = 110)
+        f
+      }, "")
+      list(id = id, png = unname(f))
     }, error = function(e) list(id = id, error = conditionMessage(e))))
     res$key <- tpl_def_key(id)
     tpl_fig(res)
@@ -1430,11 +1473,16 @@
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
     } else {
-      bytes <- readBin(r$png, "raw", file.size(r$png))
+      n <- length(r$png)
       shiny::tagList(
         if (old) shiny::p(class = "small text-warning mb-1", t("Changed: preview again")),
-        shiny::tags$img(src = paste0("data:image/png;base64,", jsonlite::base64_enc(bytes)),
-                        style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))
+        lapply(seq_len(n), function(i) shiny::tagList(
+          if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
+          shiny::tags$img(
+            src = paste0("data:image/png;base64,",
+                         jsonlite::base64_enc(readBin(r$png[[i]], "raw", file.size(r$png[[i]])))),
+            class = "d-block mb-2",
+            style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))))
     }
     # (not a card: it sits in the Result tab; the expanded code is in
     # R code)
@@ -1515,7 +1563,6 @@
   # the datasets it makes -- made again after an edit (not during it: 0.8 s
   # after the last), only while the tab is shown, or on Make them again.  A
   # program with no section that makes them: its data part, as written.
-  tpl_data_kept <- new.env(parent = emptyenv())
   tpl_data_code <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
@@ -1523,7 +1570,7 @@
       sp <- .code_spec(rv$p)
       o <- sp$outputs[[id]]
       # (the rows as tflspec resolves them -- the template's and the report's own)
-      ro <- .tpl_resolve_kept(o, sp$study, tpl_data_kept)
+      ro <- .tpl_resolve_kept(o, sp$study)
       rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
       ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
       prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))

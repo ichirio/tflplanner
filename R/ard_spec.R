@@ -414,7 +414,10 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' }
 #' options(old)
 #' @export
-run_ard <- function(study, output_id = NULL, timeout = 600) {
+run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, output_id, timeout)
+
+# (`warm`: a preview's, in the R started ahead for it)
+.run_ard <- function(study, output_id = NULL, timeout = 600, warm = FALSE) {
   # (a definition tflspec's check refuses -- a function the installed
   # package has not, say: said as the run's error, nothing run)
   spec <- tryCatch(.ard_spec(study$planner$ard), tflspec_spec_error = function(e) e)
@@ -439,7 +442,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
-    file = f)
+    file = f, warm = warm)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
        objects = if (ok && file.exists(objs)) readRDS(objs),
@@ -529,9 +532,12 @@ study_ard_rows <- function(study, output_id) {
     id <- ids[i]
     now <- .ard_hash_accepted(study, id)
     r <- wst[wst$output_id == id, , drop = FALSE][1L, ]
-    if (identical(.ard_row_state(study, r, now), "built")) next
     pth <- .ard_run_current(study, id, ok[i, ], now)
     if (is.na(pth)) next
+    # (the working ARD first, but for one the previews would not read while
+    # the run's is good: .ard_rows_where())
+    if (identical(.ard_row_state(study, r, now), "built") &&
+        !identical(.ard_rows_where(study, id, data.frame(output_id = id, state = "built")), pth)) next
     b <- tryCatch(.read_study_ard(.run_ard_file(pth)), error = function(e) NULL)
     if (is.null(b) || !"output_id" %in% names(b)) next
     from_run <- c(from_run, id)
@@ -604,32 +610,53 @@ study_ard_rows <- function(study, output_id) {
 
 # An output's ARD rows are there for the design aids to read: the working
 # ARD's are made from the definition as it is now (`st`, ard_status()'s
-# data frame), or the latest official run's are
-# -- and no data file is newer than them: rows made from an earlier delivery
-# of the data are not the report's any more, its ARD is made again
-.ard_rows_ready <- function(study, id, st) {
-  f <- if (identical(st$state[match(id, st$output_id)], "built")) {
-    file.path(study$path, .report_ard_rel(id))
-  } else {
-    run <- .ard_run_current(study, id)
-    if (is.na(run)) return(FALSE)
-    .run_ard_file(run)
-  }
-  !.data_newer(study, f)
+# data frame), or the latest official run's are -- and nothing else they were
+# made from has changed since (the data, the setup, the packages:
+# R/ard_fresh.R), or its ARD is made again
+.ard_rows_ready <- function(study, id, st) !is.na(.ard_rows_where(study, id, st))
+
+# ... and where: "work" (the working ARD), the run's folder, or NA.  A
+# working ARD with no record of what it was made from (its program run by
+# hand before the official run, say) does not hide the run's
+.ard_rows_where <- function(study, id, st) {
+  if (identical(st$state[match(id, st$output_id)], "built") && .work_ard_same(study, id)) return("work")
+  run <- .ard_run_current(study, id)
+  if (!is.na(run) && .run_ard_same(study, id, run)) run else NA_character_
 }
 
-# A data file of the study came after the file `f` was written.  A copy may
-# keep the time its original was written (a delivery made last week, copied
-# in today): the later of that and the time it came to its place counts.
-.data_newer <- function(study, f) {
-  at <- function(x) {
-    i <- file.info(x)
-    pmax(as.numeric(i$mtime), as.numeric(i$ctime))
+# The ARD a figure's preview reads (run_ard()'s list), by a table preview's
+# rule (fetch_ard(), ard_preview_state()): the one the last preview made
+# (`kept`: its id, its .ard_print() and its `ard`) while what it is made from
+# is the same; else the study's rows of the report while they are the
+# definition's as it is now -- the latest official run's, say; else made, in
+# the R started ahead (`making`: called first, to say so)
+.preview_ard <- function(study, id, kept = NULL, force = FALSE, making = NULL) {
+  print <- .ard_print(study, id)
+  # (one made here is kept in tflplanner's home, as a table's is: an app
+  # started again reads it)
+  file <- tryCatch(sub("[.]rds$", "_fig.rds", .meta_file(study, id)), error = function(e) NA_character_)
+  if (!force && !(identical(kept$id, id) && identical(kept$print, print)) && isTRUE(file.exists(file))) {
+    kept <- tryCatch(readRDS(file), error = function(e) NULL)
   }
-  ds <- study$planner$ard$datasets$path
-  ds <- ds[!is.na(ds) & nzchar(ds)]
-  if (!length(ds)) return(FALSE)
-  any(at(.data_file(study$path, ds)) > at(f), na.rm = TRUE)
+  if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
+  a <- NULL
+  if (!force) {
+    st <- tryCatch(.ard_status(study, only = id), error = function(e) NULL)
+    if (!is.null(st) && isTRUE(tryCatch(.ard_rows_ready(study, id, st), error = function(e) FALSE))) {
+      rows <- tryCatch(study_ard_rows(study, id), error = function(e) NULL)
+      if (NROW(rows)) a <- list(ard = rows, seconds = 0)
+    }
+  }
+  if (is.null(a)) {
+    if (!is.null(making)) making()
+    a <- c(.run_ard(study, id, warm = TRUE), list(id = id, print = print))
+    if (!is.null(a$ard) && !is.na(file)) {
+      dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+      tryCatch(saveRDS(a, file), error = function(e) NULL)
+    }
+    return(a)
+  }
+  c(a, list(id = id, print = print))
 }
 
 # An ARD file read once: every report asks for its rows as a study opens
@@ -714,6 +741,23 @@ study_ard_rows <- function(study, output_id) {
   file.rename(tmp, f)
 }
 
+# The analysis step's one mark of a report, from every ARD it can print
+# now: the working one (`working`: its ard_status() state), the preview's
+# (`preview`: ard_preview_state()) and the latest official run's (`run`:
+# its .ard_status() state).  "built" when any was made from the definition
+# as it is; else an error, else "outdated" when there is one at all.
+# `preview` and `run` are read only when the ones before do not say "built"
+.step_ard_state <- function(working, preview, run) {
+  if (identical(working, "built") || identical(preview, "current") ||
+      identical(run[1L], "built")) {
+    return("built")
+  }
+  has <- c(working, run)
+  if ("error" %in% has) return("error")
+  if ("outdated" %in% has || identical(preview, "outdated")) return("outdated")
+  working
+}
+
 #' Where each output's ARD stands
 #'
 #' For every output the ARD definition has analyses for: `built` (its rows
@@ -785,8 +829,12 @@ ard_status <- function(study, from = c("working", "run")) {
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
     now <- now_of[[id]]
-    state <- if (failed) "error" else .ard_row_state(study, r, now)
-    err <- if (failed) {
+    # (a failure of what has changed since: to be made again, not an error)
+    changed <- failed && length(.changed_since_attempt(study, id, att[i, ], id)) > 0L
+    if (changed) failed <- FALSE
+    state <- if (changed) "outdated" else if (failed) "error" else
+      .ard_row_state(study, r, now)
+    err <- if (changed) "" else if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"
     } else if (is.na(r$error)) "" else r$error
     data.frame(output_id = id, analyses = sum(a$analyses$output_id %in% id),

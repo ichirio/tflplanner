@@ -454,12 +454,10 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the template reports' files as the last save wrote them, and the view
   # they were saved with: what a write of the spec from this state puts
   # back for a report the view has not changed, .spec_kept_texts())
-  if (length(st$spec_text)) {
-    s$spec_kept <- list(
-      text = lapply(st$spec_text, function(e) list(file = as.character(e$file),
-                                                   lines = as.character(unlist(e$lines)))),
-      body = .planner_body(s$planner))
-  }
+  s$spec_kept <- list(
+    text = lapply(st$spec_text %||% list(), function(e) list(file = as.character(e$file),
+                                                             lines = as.character(unlist(e$lines)))),
+    body = .planner_body(s$planner))
   s
 }
 

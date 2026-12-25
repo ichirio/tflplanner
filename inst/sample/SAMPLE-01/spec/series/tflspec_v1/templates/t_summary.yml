@@ -420,6 +420,8 @@ analysis:
     denominator: "{denominator_row}"
     missing_row: "{missing_row}"
     missing_label: "{missing_label}"
+    # (a nested variable: its missing row is of the parent's level only)
+    missing_under: "{nest}"
     formats: "{formats}"
 content:
   - table_plan: {cols: "{by}", rows: "{sum_rows}"}

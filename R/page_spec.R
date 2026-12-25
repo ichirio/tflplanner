@@ -30,7 +30,7 @@
 # size first, as their cards show it
 .pgs_band_fields <- list(
   list(arg = "font_size_half_points", label = "Font size (pt)", kind = "pt"),
-  list(arg = "row_height_twips", label = "Row height (twips)", kind = "number"),
+  list(arg = "row_height_twips", label = "Row height (twips)", kind = "number", rule = "count"),
   list(arg = "markup", label = "Markup", kind = "choice",
        choices = c("script", "relational", "all", "none")),
   list(arg = "font", label = "Font", kind = "text", choices = c("Courier", "Courier New")),
@@ -38,31 +38,34 @@
 
 # One card a function; its fields in the function's order (formals).  kind:
 # choice, number, pt (half points shown as points), text, logical, inches
-# (twips shown as inches, or fit).  `arg` is the YAML key.
+# (twips shown as inches, or fit).  `arg` is the YAML key.  `rule`: what a
+# number must be, as rtfreporter's function checks it ("positive": its
+# .chk_pos_in(); "count": a whole number, 0 or more, its .check_row_height());
+# a "pt" and an "inches" field have theirs by their kind (.pgs_rule()).
 .pgs_fields <- list(
   rtf_page = list(
     list(arg = "paper_size", label = "Paper", kind = "choice",
          choices = c("letter", "legal", "A4", "A3", "A5")),
     list(arg = "orientation", label = "Orientation", kind = "choice",
          choices = c("landscape", "portrait")),
-    list(arg = "width_in", label = "Width (in)", kind = "number"),
-    list(arg = "height_in", label = "Height (in)", kind = "number"),
-    list(arg = "margin_top_in", label = "Top (in)", kind = "number"),
-    list(arg = "margin_bottom_in", label = "Bottom (in)", kind = "number"),
-    list(arg = "margin_left_in", label = "Left (in)", kind = "number"),
-    list(arg = "margin_right_in", label = "Right (in)", kind = "number"),
-    list(arg = "header_dist_in", label = "Header distance (in)", kind = "number"),
-    list(arg = "footer_dist_in", label = "Footer distance (in)", kind = "number")),
+    list(arg = "width_in", label = "Width (in)", kind = "number", rule = "positive"),
+    list(arg = "height_in", label = "Height (in)", kind = "number", rule = "positive"),
+    list(arg = "margin_top_in", label = "Top (in)", kind = "number", rule = "positive"),
+    list(arg = "margin_bottom_in", label = "Bottom (in)", kind = "number", rule = "positive"),
+    list(arg = "margin_left_in", label = "Left (in)", kind = "number", rule = "positive"),
+    list(arg = "margin_right_in", label = "Right (in)", kind = "number", rule = "positive"),
+    list(arg = "header_dist_in", label = "Header distance (in)", kind = "number", rule = "positive"),
+    list(arg = "footer_dist_in", label = "Footer distance (in)", kind = "number", rule = "positive")),
   # rtf_style()'s shared level (its sections, table: titles: ..., have no
   # fields: kept as the YAML says them)
   rtf_style = list(
     list(arg = "font", label = "Font family", kind = "text", choices = c("Courier", "Courier New")),
     list(arg = "font_size_half_points", label = "Font size (pt)", kind = "pt"),
-    list(arg = "row_height_twips", label = "Row height (twips)", kind = "number"),
-    list(arg = "cell_padding_left_twips", label = "Cell padding, left (twips)", kind = "number"),
-    list(arg = "cell_padding_right_twips", label = "Cell padding, right (twips)", kind = "number"),
-    list(arg = "cell_padding_top_twips", label = "Cell padding, top (twips)", kind = "number"),
-    list(arg = "cell_padding_bottom_twips", label = "Cell padding, bottom (twips)", kind = "number"),
+    list(arg = "row_height_twips", label = "Row height (twips)", kind = "number", rule = "count"),
+    list(arg = "cell_padding_left_twips", label = "Cell padding, left (twips)", kind = "number", rule = "count"),
+    list(arg = "cell_padding_right_twips", label = "Cell padding, right (twips)", kind = "number", rule = "count"),
+    list(arg = "cell_padding_top_twips", label = "Cell padding, top (twips)", kind = "number", rule = "count"),
+    list(arg = "cell_padding_bottom_twips", label = "Cell padding, bottom (twips)", kind = "number", rule = "count"),
     list(arg = "markup", label = "Markup", kind = "choice",
          choices = c("script", "relational", "all", "none")),
     list(arg = "color", label = "Text colour", kind = "text"),
@@ -107,6 +110,68 @@
 .pgs_field <- function(fn, arg) {
   for (f in .pgs_fields[[fn]]) if (identical(f$arg, arg)) return(f)
   NULL
+}
+
+# ---- what a field accepts ---------------------------------------------------
+
+.pgs_rule <- function(f) {
+  switch(f$kind, pt = "points", inches = "inches", f$rule)
+}
+
+# Is the YAML value `v` one the field's function refuses?  (NULL, !unset and
+# a field with no rule: no)
+.pgs_bad_value <- function(f, v) {
+  rule <- .pgs_rule(f)
+  if (is.null(rule) || is.null(v) || .pgs_unset(v)) return(FALSE)
+  if (rule == "inches" && identical(tolower(as.character(v))[1L], "fit")) return(FALSE)
+  if (!is.numeric(v) || length(v) != 1L || !is.finite(v)) return(TRUE)
+  switch(rule,
+         positive = , inches = v <= 0,
+         count = v < 0 || v != round(v),
+         points = v <= 0 || v != round(v))
+}
+
+# Is it a value a template fills in: `{name}` in its own page (f_forest_hr's
+# figure width follows its panels)?  Not a value to judge here.
+.pgs_filled <- function(a) {
+  is.character(a$value) && length(a$value) == 1L && grepl("^[{][A-Za-z_.][A-Za-z0-9_.]*[}]$", a$value) &&
+    startsWith(as.character(a$from %||% ""), "def:")
+}
+
+# ... and the same of a text typed into the field, as it would be written
+.pgs_bad_text <- function(f, text) {
+  if (is.null(.pgs_rule(f))) return(FALSE)
+  .pgs_bad_value(f, tryCatch(.pgs_value(text, f$kind), error = function(e) NA))
+}
+
+.pgs_problem_text <- function(f, t = identity) {
+  switch(.pgs_rule(f),
+         positive = t("Give a number more than 0 (0.75)."),
+         count = t("Give a whole number, 0 or more."),
+         points = t("Give a number of points, more than 0 and at most 72."),
+         inches = t("Give a number more than 0, or fit."))
+}
+
+# The fields of a target's page whose value is not accepted: what its page
+# says now (any layer), and the texts typed but not written (`typed`, by
+# "<function>:<argument>").  `kind`: the report's (rtf_figures() is a
+# figure's call only)
+.pgs_problems <- function(sp, target, kind = NULL, typed = list()) {
+  if (is.null(sp)) return(list())
+  fns <- names(.pgs_fields)
+  if (!is.null(kind)) fns <- setdiff(fns, if (identical(kind, "figure")) "rtf_tables" else "rtf_figures")
+  out <- list()
+  for (fn in fns) {
+    for (f in .pgs_fields[[fn]]) {
+      if (is.null(.pgs_rule(f))) next
+      key <- paste(fn, f$arg, sep = ":")
+      v <- typed[[key]]
+      a <- if (is.null(v)) .pgs_arg(sp, target, fn, f$arg)
+      if (is.null(v) && (.pgs_filled(a) || !.pgs_bad_value(f, a$value))) next
+      out[[key]] <- list(fn = fn, field = f, value = v)
+    }
+  }
+  out
 }
 
 # ---- reading ---------------------------------------------------------------

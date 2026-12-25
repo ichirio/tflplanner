@@ -90,12 +90,28 @@ set_report_datasets <- function(x, output_id, datasets) {
 # Is the step the report's own code?
 .is_code_step <- function(x, output_id, step) !is.na(step_code(x, output_id, step))
 
-# Does a report's own code have its ARD (`ard`) in reach?  A figure's as its
-# ARD source says.  A table's data step of its own code makes its data
-# itself (its ARD, when it has one, is what its definition's data step
-# reads); a listing has none.
-.code_reads_ard <- function(x, output_id, type = report_info(x, output_id)$type) {
-  identical(type, "figure") && !identical(.fig_ard_source(x, output_id)$kind, "none")
+# Does a report's own code of `step` have its ARD (`ard`) in reach?  A
+# figure's as its ARD source says.  A table's content code: when the data
+# before it makes `ard` (the report's ARD read by the program, or the data
+# step's own code leaving it).  A table's data step of its own code
+# makes its data itself (its ARD, when it has one, is what its definition's
+# data step reads); a listing has none.
+.code_reads_ard <- function(x, output_id, type = report_info(x, output_id)$type,
+                            step = "data") {
+  if (identical(type, "figure")) return(!identical(.fig_ard_source(x, output_id)$kind, "none"))
+  identical(type, "table") && identical(step, "content") && .data_part_makes_ard(x, output_id)
+}
+
+# Does what runs before a table's content code assign `ard`?  A data step of
+# its own code is given no ARD, so only its code can; else the data part of
+# the program as written.  TRUE when it cannot be told (the program is not
+# made, or the code does not read as R: U01 says so)
+.data_part_makes_ard <- function(x, output_id) {
+  tryCatch({
+    code <- step_code(x, output_id, "data")
+    if (is.na(code)) code <- .with_study_code(.report_program(x, output_id, part = "data"))
+    "ard" %in% .tflspec_fn(".code_assigned")(parse(text = code, keep.source = FALSE))
+  }, error = function(e) TRUE)
 }
 
 # A step's code checked against the rules (tflspec::tfl_check_code()): the
@@ -106,7 +122,9 @@ set_report_datasets <- function(x, output_id, datasets) {
   tflspec::tfl_check_code(code, step, report_info(x, output_id)$type,
                           datasets = report_datasets(x, output_id),
                           catalog = x$ard$datasets$dataset,
-                          ard = .code_reads_ard(x, output_id),
+                          # (worked out only for code that says `ard`)
+                          ard = grepl("\\bard\\b", code) &&
+                            .code_reads_ard(x, output_id, step = step),
                           output_id = output_id)
 }
 

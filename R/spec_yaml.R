@@ -261,15 +261,41 @@
   p
 }
 
-# ... and with the ADaM levels (`adam_meta:`) of the folder's defaults.yml,
-# which no sheet holds: a definition written whole keeps them, for the
-# programs too
-.spec_keep_levels <- function(p, root) {
-  rel <- tflspec::.study_path("defaults")
-  block <- .levels_block(root)
-  if (!length(block) || .adam_meta_has_rows(p)) return(p)
-  p$spec$text[[rel]] <- .set_study_block(p$spec$text[[rel]], "adam_meta", block)
-  p$spec$study$adam_meta <- .adam_meta_parse(block)
+# ... and with the folder's other study files as they are written there, but
+# for what the sheets change: data.yml and toc.yml when they say the same
+# (their comments, their form), options.yml's company words and options
+# (`tokens:`, `options:`), defaults.yml's blocks (`codelists:`, `adam_meta:`,
+# `figure_style:` ...) -- what no sheet holds, for the programs too
+.spec_keep_study_files <- function(p, root) {
+  y <- .study_spec_read(root)
+  now <- function(part) {
+    f <- tflspec::.study_path(part, root)
+    if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
+  }
+  put <- function(p, part, lines) {
+    if (!is.null(lines)) p$spec$text[[tflspec::.study_path(part)]] <- lines
+    p
+  }
+  for (part in c("data", "toc")) {
+    if (identical(p$spec$study[[part]], y[[part]])) p <- put(p, part, now(part))
+  }
+  op <- .options_kept(p$spec$study$options, y$options)
+  p$spec$study["options"] <- list(op)
+  was <- .options_kept(y$options, y$options)
+  if (identical(op[order(names(op))], was[order(names(was))])) {
+    p <- put(p, "options", now("options"))
+  } else if (length(op)) {
+    p <- put(p, "options", .study_part_lines(p$spec$study, "options"))
+  }
+  old <- now("defaults")
+  if (!is.null(old)) {
+    text <- .keep_study_blocks(p$spec$text[[tflspec::.study_path("defaults")]], old)
+    keys <- function(x) names(.yaml_key_chunks(x))
+    # (no other block: the file as it is, its own comments too)
+    p <- put(p, "defaults", if (setequal(keys(text), keys(old))) old else text)
+    for (k in c("adam_meta", "figure_style")) p$spec$study[k] <- list(y[[k]])
+  }
+  p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
 }
 
@@ -303,10 +329,10 @@
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
-  # key no sheet holds -- kept from the file as it is; the ADaM levels of
-  # defaults.yml too)
+  # key no sheet holds -- kept from the file as it is; spec/'s study files too)
   if (whole) {
-    p <- .spec_keep_levels(.spec_keep_file_blocks(p, root), root)
+    p <- .spec_keep_file_blocks(p, root)
+    if (.has_yaml_spec(root)) p <- .spec_keep_study_files(p, root)
     p <- .spec_put_kept(p, kept)
   }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
@@ -381,19 +407,51 @@
   p
 }
 
-# The template reports' files a planner with no spec was saved with, for the
-# reports its view has not changed since (`study$spec_kept`, made when the
-# study was read from its state): list by report id of file and lines; NULL
-# when there are none.  A view that differs by more than reports' own rows
-# (the list of reports, the study's rows) keeps none.
-.spec_kept_texts <- function(study) {
+# The reports' files for a planner with no spec, of the reports its view has
+# not changed since the study was read from its state (`study$spec_kept`:
+# `text`, the template reports' files as the state has them, `body`, the
+# view then): list by report id of file and lines; NULL when there are none.
+# The other reports' files are the study folder's, where it has them as the
+# last save wrote them (`same`: those files, relative to the folder), but
+# for the reports `spec_kept$changed` (.spec_kept_taken()).  A view that
+# differs by more than reports' own rows (the list of reports, the study's
+# rows) keeps none.
+.spec_kept_texts <- function(study, same = character()) {
   k <- study$spec_kept
-  if (is.null(k) || !length(k$text)) return(NULL)
+  if (is.null(k)) return(NULL)
   now <- .planner_body(study$planner)
   gone <- if (identical(now, k$body)) character() else .rows_changed_ids(now, k$body)
   if (is.null(gone)) return(NULL)
   out <- k$text[setdiff(names(k$text), gone)]
+  for (id in setdiff(now$outputs$output_id, c(names(k$text), gone, k$changed))) {
+    f <- paste0(tflspec::.study_path("outputs"), "/", id, ".yml")
+    if (f %in% same) {
+      out[[id]] <- list(file = f, lines = readLines(file.path(study$path, f), encoding = "UTF-8", warn = FALSE))
+    }
+  }
   if (length(out)) out
+}
+
+# The study `s` (from its state, no spec) with the parts `take` of `inc`, the
+# study as its files changed outside say it, put in: its `spec_kept` with
+# those files for the reports that are now as `inc` has them.  Written from
+# the sheets, a template report was written out as its items, its template
+# lost.  `cur`: the study the parts that differ, `parts`, were told from.  A
+# report with a part taken and another not is written from the sheets.
+.spec_kept_taken <- function(s, cur, inc, parts, take) {
+  sp <- inc$planner$spec
+  left <- .changed_outputs(cur, inc, setdiff(parts, take))
+  text <- .spec_kept_texts(s) %||% list()
+  for (id in setdiff(.changed_outputs(cur, inc, take), left)) {
+    rel <- unname(sp$where[id])
+    if (is.na(rel) || sum(sp$where == rel) != 1L) next
+    text[[id]] <- list(file = rel, lines = sp$text[[rel]])
+  }
+  # (the folder's files are `inc`'s: not those of the parts left, nor one
+  # changed outside in what no part shows -- a label the TOC says too)
+  out <- names(sp$where)[sp$where %in% inc$spec$files$file]
+  s$spec_kept <- list(text = text, body = .planner_body(s$planner), changed = union(left, out))
+  s
 }
 
 # A report's rows of a sheet the same in two views, column by column by name:
@@ -440,8 +498,8 @@
   if (ok) unique(ids)
 }
 
-# A planner with no spec, written whole: for each report in `kept` (the
-# template reports it has not changed) the file as it was saved -- its
+# A planner with no spec, written whole: for each report in `kept`
+# (.spec_kept_texts()) the file as it was saved -- its
 # template, its arguments, its own data rows, page and cards -- in the place
 # of the expanded items the sheets bridge.
 .spec_put_kept <- function(p, kept) {

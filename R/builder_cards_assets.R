@@ -21,6 +21,7 @@
 .rp-card-toggle::before { content: '\\25b8'; }
 .rp-card.rp-card-open > .rp-card-head .rp-card-toggle::before { content: '\\25be'; }
 .rp-card-title { font-weight: 600; }
+.rp-card[data-path] > .rp-card-head { cursor: pointer; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
   font-size: 11.5px; color: #6b7280; letter-spacing: .02em; }
@@ -44,6 +45,10 @@
   border-radius: .6rem; background: var(--bs-tertiary-bg, #f3f4f6); color: #4b5563;
   border: 1px solid #e5e7eb; white-space: nowrap; vertical-align: middle; }
 .rp-badge-own { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+/* the badge of a value set here, pressed to take it out (.badge_press()) */
+.rp-badge-press { font-family: inherit; cursor: pointer; flex-shrink: 0; }
+.rp-badge-press:hover, .rp-badge-press:focus-visible { filter: brightness(.92); outline: 2px solid currentColor; outline-offset: 1px; }
+.rp-badge-back { margin-left: .25rem; }
 .rp-badge-absent { background: none; border-style: dashed; color: #6b7280; }
 .rp-badge-when { background: none; border: 1px dotted #9ca3af; color: #6b7280; }
 .rp-card.rp-card-absent { border-style: dashed; }
@@ -55,8 +60,6 @@
 .rp-card-stage + .rp-card-menu { margin-left: 0; }
 .rp-card-sep-note { color: #9ca3af; letter-spacing: 0; }
 .rp-revert { padding: 0 .3rem; font-size: 12px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
-/* the template card's Revert (one line, its text is the width it needs) */
-button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* One rule for every field of a card, a template's argument's too (#1234):
    its label and its control on the card's left and right edges -- a select
    as wide as a text box, none indented, the folded ones neither; the
@@ -97,7 +100,7 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* a template argument's label line as a field's, whatever its kind
    (switch, select, text, lines): its label on the left on one line (cut,
    whole in its title), its marks and controls -- Main, where its value is
-   from, (none), Revert -- on one line at the right edge (.tpl_arg_marks_line());
+   from, (none) -- on one line at the right edge (.tpl_arg_marks_line());
    nothing under the label but the control */
 .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-check-label,
 .rp-tpl-arg-row .checkbox > label { display: block; width: 100%; }
@@ -110,7 +113,6 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
   flex: 0 0 auto; white-space: nowrap; }
 .rp-tpl-arg-marks .none-row { display: inline-flex; margin: 0; min-height: 0; }
-.rp-tpl-arg-marks > .rp-tpl-revert { padding: 0 .35rem; font-size: 11px; line-height: 1.5; }
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
@@ -178,10 +180,23 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) :is(td, th) { padding-left: .15rem; padding-right: .15rem; }
 .rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; white-space: nowrap; }
 .rp-tbl-table td { padding: .1rem .25rem; vertical-align: top; }
+/* a table with a label and an R cell (events: a condition): the condition is
+   what tells the rows apart, so it stands on a second line of its row, with
+   the row's buttons (its heading under the headings); the label takes the
+   room of the first line */
+.rp-tbl-table.rp-tbl-lined, .rp-tbl-table.rp-tbl-lined :is(thead, tbody) { display: block; }
+.rp-tbl-table.rp-tbl-lined tr { display: flex; flex-wrap: wrap; align-items: flex-start; border-bottom: 1px solid var(--bs-border-color-translucent, #e5e7eb); padding: .1rem 0; }
+.rp-tbl-table.rp-tbl-lined thead tr { border-bottom: 1px solid currentColor; }
+.rp-tbl-table.rp-tbl-lined tr > :is(td, th) { flex: 0 0 3.8rem; min-width: 0; width: auto; border: 0; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-c-label { flex: 1 1 7rem; width: auto; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-tools { flex: 0 0 auto; width: auto; order: 3; margin-left: auto; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-k-r { flex: 1 1 calc(100% - 5.5rem); width: auto; order: 2; padding-left: 1.2rem; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-none { flex-basis: 100%; }
 .rp-tbl-table td.rp-tbl-tools, .rp-tbl-table th.rp-tbl-tools { width: 1%; white-space: nowrap; }
 .rp-tbl-tools .btn { padding: 0 .2rem; text-decoration: none; color: #6b7280; }
 .rp-tbl-k-r .rp-tbl-cell { font-family: Consolas, 'Courier New', monospace; }
 .rp-tbl-td .selectize-control.rp-tbl-multi { min-width: 9rem; }
+textarea.rp-tbl-cell.rp-tbl-r { field-sizing: content; min-height: 0; resize: none; overflow-wrap: anywhere; }
 .rp-tbl-ro td { color: #6b7280; background: var(--bs-tertiary-bg, #f6f7f9); }
 .rp-tbl-table td.rp-tbl-none { color: #9ca3af; font-size: 12.5px; }
 .rp-tbl-addrow { padding: 0; font-size: 12.5px; text-decoration: none; }
@@ -590,8 +605,11 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       rows.push(r);
     });
     var parse = function(k) { try { return JSON.parse(el.getAttribute(k) || '[]'); } catch (e) { return []; } };
-    return JSON.stringify({shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
-                           kinds: parse('data-kinds'), rows: rows});
+    var st = {shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
+              kinds: parse('data-kinds'), rows: rows};
+    // (the keys a row with no key is for: .tbl_read())
+    if (el.hasAttribute('data-rest')) st.rest = parse('data-rest');
+    return JSON.stringify(st);
   }
   // a list cell made a selectize: several values in order, the choices
   // offered, another typed (a comma kept in it: group2, group3)
@@ -849,11 +867,30 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   });
   // a card's field in focus lights its lines (and those of the items it
   // names in data-also: the decimals light plan_cells()'s formats)
-  $(document).on('focusin', '.rp-card', function() {
-    var ps = [this.getAttribute('data-path')]
-      .concat((this.getAttribute('data-also') || '').split(' ').filter(Boolean));
+  function lightLines(card) {
+    var ps = [card.getAttribute('data-path')]
+      .concat((card.getAttribute('data-also') || '').split(' ').filter(Boolean));
     $('.rp-ln').removeClass('rp-ln-hl');
     ps.forEach(function(p) { $('.rp-ln[data-path=\"' + p + '\"]').addClass('rp-ln-hl'); });
+  }
+  $(document).on('focusin', '.rp-card', function() { lightLines(this); });
+  // a card's heading (not a button or switch on it): the card marked, its
+  // lines lit, and the first of them brought into view in the code's own box
+  // only -- the cards and the page stay where they are
+  $(document).on('click', '.rp-card-head', function(e) {
+    if ($(e.target).closest('button, input, a, label, .dropdown-menu').length) return;
+    var card = $(this).closest('.rp-card')[0];
+    if (!card || !card.getAttribute('data-path')) return;
+    $('.rp-card').removeClass('rp-card-selected');
+    $(card).addClass('rp-card-selected');
+    lightLines(card);
+    var line = $('.rp-ln-hl:visible')[0];
+    var box = line && $(line).parents('.rp-preview-col *').filter(function() {
+      return this.scrollHeight > this.clientHeight + 1 && /auto|scroll/.test($(this).css('overflow-y'));
+    })[0];
+    if (!box) return;
+    var l = line.getBoundingClientRect(), r = box.getBoundingClientRect();
+    if (l.top < r.top || l.bottom > r.bottom) box.scrollTop += l.top - r.top - r.height / 3;
   });
   // the Layers menu: a card chosen is opened, selected and brought into view
   $(document).on('click', '.rp-layer-go', function(e) {

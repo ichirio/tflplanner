@@ -36,6 +36,7 @@
 "normalize_ard() stopped:","normalize_ard() が止まりました:"
 "The table is shown without it.","Table はそのパートを除いて表示しています。"
 "The part %s stopped: %s","部分 %s でエラーになりました: %s"
+"The page cannot be made from: ","次の値ではページを作れません："
 "The columns come from the table: make the preview first.","列は表から取ります。先にプレビューを作ってください。"
 "This header is more than the form shows (columns by position, one cell over columns apart): edit it in the report's SPEC.","この列見出しは、この画面で表せる範囲を超えています（列を位置で指すもの、離れた列にまたがるセル）。帳票の SPEC で直してください。"
 "%s needs a line of its own in the header: not changed.","%s の行は列見出しに必要です。変更していません。"
@@ -43,3 +44,5 @@
 "The column header has a line for %s now.","列見出しに %s の行を足しました。"
 "The column header's line of %s is taken out.","列見出しから %s の行を外しました。"
 "Left out of the joined cell: %s","1 つにしたセルに入らない文字: %s"
+"This template has no automatic column header. Add rows and write it.","このテンプレートには、自動の列見出しがありません。行を足して書いてください。"
+"No header is written: the table prints its column names.","見出しは書きません。表の列名がそのまま印刷されます。"

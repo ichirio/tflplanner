@@ -338,6 +338,7 @@ a card there: it is the study's `spec/options.yml` `rounding:`
 (`sas` or `r`), and a report does not write it:
 
 ```yaml
+# a part of spec/options.yml, not a report
 rounding: sas
 ```
 
@@ -575,7 +576,7 @@ shells, and what to read off them:
 | boxplots by arm | the parameter, the visit |
 | waterfall of best change | the parameter; the reference lines (20 %, -30 %) |
 | swimmer | the events in the legend |
-| forest plot of subgroups | the subgroups listed; the comparison arm |
+| forest plot of subgroups | the subgroups listed; the control group and the group compared |
 
 - A Kaplan-Meier shell is `tflspec_v1/f_km`, with the form written as its
   arguments: the survival (`y_type: survival, median_line: true,
@@ -700,6 +701,7 @@ Run through it; the review will.
   The example:
 
   ```yaml
+  # a part of spec/_assumptions.yml, not a report
   - where: spec/data.yml populations
     item: SAF
     assumption: "Safety set: the flag SAFFL == 'Y' on ADSL, because the TOC names the set SAF and no flag"

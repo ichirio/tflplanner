@@ -634,8 +634,8 @@ $(document).on('hidden.bs.modal', function() {
   invisible(TRUE)
 }
 
-.dt <- function(d, ..., selection = "single") {
-  DT::datatable(d, rownames = FALSE, selection = selection,
+.dt <- function(d, ..., selection = "single", escape = TRUE) {
+  DT::datatable(d, rownames = FALSE, selection = selection, escape = escape,
                 options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                scrollX = TRUE, ...))
 }
