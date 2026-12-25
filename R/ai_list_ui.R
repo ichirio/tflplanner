@@ -90,9 +90,52 @@
 # (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
-                error = function(e) NULL)
-  if (is.data.frame(d) && nrow(d)) d else NULL
+  each <- tryCatch(lapply(ids, function(id) tfl_ai_adopted_diff(dir, id)), error = function(e) NULL)
+  d <- if (!is.null(each)) do.call(rbind, each)
+  if (!is.data.frame(d) || !nrow(d)) return(NULL)
+  same <- tryCatch(do.call(rbind, lapply(ids, function(id) .ai_diff_same(dir, id))), error = function(e) NULL)
+  if (is.data.frame(same) && nrow(same)) attr(d, "same") <- same
+  d
+}
+
+# The entries of a map the draft and the report agree on, where others of it
+# differ (`cells`: only Mean (SD) differs, or rows were added or taken away):
+# a list of only the changed ones reads as if the draft had no others.  A
+# data frame (output_id, where = the map's path, names = its equal entries,
+# one a line); no row when there is none.  Not a difference: it is not one
+# of the table's rows.
+.ai_diff_same <- function(dir, id) {
+  d <- tfl_ai_adopted_diff(dir, id)
+  a <- .ai_area(dir)
+  out <- data.frame(output_id = character(), where = character(), names = character(),
+                    stringsAsFactors = FALSE)
+  if (!nrow(d) || is.null(a)) return(out)
+  old <- .ai_yaml_paths(file.path(tflspec::.spec_dir(dir), "outputs", paste0(id, ".yml")))
+  new <- .ai_yaml_paths(file.path(dir, a, paste0(id, ".yml")))
+  both <- intersect(names(old), names(new))
+  same <- both[old[both] == new[both]]
+  parent <- function(x) sub("[.][^.]+$", "", x)
+  par <- unique(parent(d$where[grepl("[.]", d$where)]))
+  for (p in par) {
+    k <- same[parent(same) == p & !grepl("[.]", substring(same, nchar(p) + 2L))]
+    if (length(k)) {
+      out[nrow(out) + 1L, ] <- list(id, p, paste(substring(k, nchar(p) + 2L), collapse = "\n"))
+    }
+  }
+  out
+}
+
+# The line under the differences for one map: The other 3 rows are the same:
+# "n", "Median", "Min, Max" (the names when they are up to five, else the
+# count; one row, the singular); `t` the screen's translation.  The names are
+# the map's own, a comma in one is part of it.
+.ai_same_line <- function(where, names_text, t = tr) {
+  k <- strsplit(names_text, "\n", fixed = TRUE)[[1L]]
+  q <- vapply(k, function(x) sprintf(t("\"%s\""), x), "")
+  say <- if (length(k) > 5L) sprintf(t("The other %d rows are the same"), length(k))
+         else if (length(k) == 1L) sprintf(t("The other row is the same: %s"), q)
+         else sprintf(t("The other %d rows are the same: %s"), length(k), paste(q, collapse = t(", ")))
+  paste0(where, ": ", say)
 }
 
 #' @noRd
@@ -391,7 +434,12 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
         if (!is.null(diff)) shiny::tags$details(
           open = NA, shiny::tags$summary(sprintf(t("What replacing changes (%d)"), nrow(diff))),
           table_of(diff, c("output_id", "where", "change", "adopted", "draft"),
-                   c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))))),
+                   c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))),
+          # (not differences: what is left as it is, under the table)
+          if (!is.null(attr(diff, "same"))) lapply(seq_len(nrow(attr(diff, "same"))), function(i) {
+            x <- attr(diff, "same")[i, ]
+            shiny::p(class = "small text-muted mb-0", paste0(x$output_id, " ", .ai_same_line(x$where, x$names, t)))
+          }))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         if (length(s$over)) .btn(ns("adopt_over"), sprintf(t("Overwrite %d and copy"), length(s$over)),
