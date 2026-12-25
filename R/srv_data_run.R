@@ -219,9 +219,33 @@
       return()
     }
     before <- list_batches(rv$study)$batch
-    px <- guarded(try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
-                                      exclude = exclude, batch = set, wait = FALSE)))
+    # the programs written again before the run, or edited by hand (5-2-11,
+    # 5-2-11-1): said now, and with the run's end
+    said <- NULL
+    px <- guarded(tryCatch(
+      withCallingHandlers(
+        try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
+                            exclude = exclude, batch = set, wait = FALSE)),
+        tflplanner_programs = function(m) {
+          said <<- .run_programs_text(m, t, ui = TRUE)
+          invokeRestart("muffleMessage")
+        }),
+      tflplanner_programs_unknown = function(e) {
+        notify(.run_programs_text(e, t, ui = TRUE), "error")
+        NULL
+      },
+      tflplanner_programs_unwritten = function(e) {
+        notify(sprintf(t(.run_programs_unwritten[["ui"]]), paste(e$files, collapse = ", "),
+                       .error_view(e$why, t)), "error")
+        NULL
+      },
+      # (the files changed since the study was opened: the save's dialog)
+      tflplanner_spec_changed = function(e) {
+        do_save()
+        NULL
+      }))
     if (is.null(px)) return()
+    rv$job_programs <- said
     # the batch folder of this run: the one that was not there before (the
     # runs table says it is running, and the end says how it went)
     rv$job_batches_before <- before
@@ -1058,6 +1082,8 @@
                          t("Finished with errors: %s"), rv$job_what),
                if (identical(rc, 0L)) "message" else "warning")
       }
+      if (length(rv$job_programs)) notify(said(paste(rv$job_programs, collapse = " ")), "warning")
+      rv$job_programs <- NULL
       rv$job_batches_before <- NULL
       rv$job <- NULL
       rv$job_kind <- NULL
@@ -1071,7 +1097,8 @@
     if (is.null(rv$job)) return(NULL)
     shiny::div(class = "alert alert-info py-2 small my-2",
                shiny::span(class = "spinner-border spinner-border-sm me-2"),
-               sprintf(t("Running %s ..."), rv$job_what))
+               sprintf(t("Running %s ..."), rv$job_what),
+               lapply(rv$job_programs, shiny::div))
   })
   # a study opened with its official run going on (started before this
   # app, or by another): the app follows it as one it started
