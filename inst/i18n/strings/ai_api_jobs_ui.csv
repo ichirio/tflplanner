@@ -1,6 +1,7 @@
 "en","ja"
 "stopped by the user","ユーザーが中止"
-"could not be fixed","修正できず"
+"ERROR remains","ERROR が残っています"
+"ERROR remains: go on in step 3","ERROR が残っています（手順 3 で直します）"
 "Requests done","済んだ依頼"
 "Results by status","結果（状態別）"
 "Questions","質問"

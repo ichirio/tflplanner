@@ -36,7 +36,7 @@ tfl_ai_api_stop(study_dir)
 
 \item{rest}{\code{TRUE}: send what the study's sends have left -- the requests
 not sent, stopped, or ended by an error or a time-out; a request that
-"could not be fixed" is finished (send it with \verb{requests =}) (6-6-1-17).
+ended with an ERROR left is finished (send it with \verb{requests =}) (6-6-1-17).
 One left stays left until a later send finishes it, also when others are
 sent on their own in between; one that was written anew since is not left.
 It is sent from the start.}

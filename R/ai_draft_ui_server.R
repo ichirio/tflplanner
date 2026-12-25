@@ -1287,7 +1287,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       })
       if (is.null(co)) {
         return(shiny::tagList(gone_at(gone$output_id), shiny::p(
-          class = "small text-muted mt-2", t("Check reads the agent's SPEC drafts. Every report the AI drafted is in step 4."))))
+          class = "small text-muted mt-2", t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4."))))
       }
       r <- co$reports
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",

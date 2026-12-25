@@ -251,7 +251,7 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # the request's text, as the copy and View give it
     expect_identical(ai$text("ae-1"), .ai_request_text(path, "ae-1"))
     # before a check: what Check does
-    expect_match(output$`ai-result_all`$html, "Check reads the agent's SPEC drafts", fixed = TRUE)
+    expect_match(output$`ai-result_all`$html, "Check reads the AI's SPEC drafts", fixed = TRUE)
     # the agent writes the drafts (ae-1's, one of them with a place to confirm)
     ai_drafts_of(path, "ae-1")
     ai_draft_confirm(path, "T-14-3-1")

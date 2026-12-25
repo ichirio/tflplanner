@@ -478,8 +478,12 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   })
 
   output$q_count <- shiny::renderUI({
-    q <- read()$q
-    if (is.null(q) || !nrow(q)) return(shiny::span(class = "small text-muted", t("No question from the AI yet.")))
+    x <- read()
+    q <- x$q
+    if (is.null(q) || !nrow(q)) {
+      return(shiny::span(class = "small text-muted",
+                         if (NROW(x$before)) t("No question without an answer.") else t("No question from the AI yet.")))
+    }
     shiny::span(class = "small text-muted",
                 sprintf(t("%d questions, %d not answered"), nrow(q), sum(!q$answered)))
   })

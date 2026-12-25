@@ -113,7 +113,7 @@
 "The language the agent asks in, in its chat, and writes its notes in (its assumptions, what is to confirm): study.yml's ai: language. Not the language of the reports' titles and labels (those stay as in the shell).","エージェントがチャットで質問し、注記（仮定・要確認）を書く言語です（study.yml の ai: language）。帳票のタイトルやラベルの言語ではありません（それはシェルのままです）。"
 "The agent writes the SPEC","エージェントで SPEC を作成"
 "Check the SPEC","SPEC をチェック"
-"The agent's SPEC drafts","エージェントの SPEC の下書き"
+"The AI's SPEC drafts","AI の SPEC の下書き"
 "WARNING","WARNING"
 "ERROR","ERROR"
 "Give the agent the first message above; it reads these requests itself, in their order, asks in its chat what it cannot decide, and writes each report's SPEC draft (ai/spec/outputs/<id>.yml). Everything else is between you and the agent, in its chat.","上の最初の 1 通をエージェントに渡します。エージェントはこの依頼を順に読み、決められないことをチャットで聞いてから、帳票ごとの SPEC の下書き（ai/spec/outputs/<id>.yml）を書きます。やり取りはすべてエージェントのチャットで行います。"

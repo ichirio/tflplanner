@@ -306,5 +306,5 @@ test_that("6-1-4-1: the requests stand one a line, with their reports and their 
   expect_identical(lengths(regmatches(h, gregexpr("<tr>", h, fixed = TRUE))), 3L)
   # (shiny's container is 300 px wide: the states would be cut off)
   expect_no_match(h, "shiny-input-container", fixed = TRUE)
-  expect_match(h, "r-2</label> </td> <td class=\"text-muted\">T-3</td> <td> <span[^>]*>could not be fixed</span>")
+  expect_match(h, "r-2</label> </td> <td class=\"text-muted\">T-3</td> <td> <span[^>]*>ERROR remains: go on in step 3</span>")
 })

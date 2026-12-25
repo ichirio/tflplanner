@@ -312,7 +312,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     d <- listed()
     if (is.null(d) || !nrow(d)) {
       shiny::p(class = "small text-muted",
-               t("No report listed yet: write the requests (step 1), then check the agent's SPEC drafts (step 3)."))
+               t("No report listed yet: write the requests (step 1), then check the AI's SPEC drafts (step 3)."))
     }
   })
   output$list_table <- DT::renderDT({
