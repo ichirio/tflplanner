@@ -1322,6 +1322,8 @@
     r <- .tpl_args_missing_of(e)
     return(.tpl_args_missing_text(r$template, r$args, r$any, t))
   }
+  # (a send with no key, 6-6-3-3: the button to press, not R's names)
+  if (inherits(e, "tflplanner_ai_api_error") && identical(e$stage, "no_key")) return(.ai_settings_no_key_text(e, t))
   .error_view(conditionMessage(e), t)
 }
 
