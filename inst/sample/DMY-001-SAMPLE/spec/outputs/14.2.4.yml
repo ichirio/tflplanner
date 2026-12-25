@@ -16,3 +16,7 @@ template:
       SD: Stable disease (SD)
       PD: Progressive disease (PD)
       NE: Not evaluable (NE)
+data:
+  # the categories in the order of the response (the template's own check of the responders kept)
+  - id: resp_sub
+    then: !r 'tfl_check_values("AVALC", c("CR", "PR"), arg = "responders") |> set_levels(AVALC = c("CR", "PR", "SD", "PD", "NE"))'

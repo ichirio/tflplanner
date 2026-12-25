@@ -1,6 +1,6 @@
 spec_version: 3
 id: 16.2.9
-kind: listing
+kind: table
 label: Systolic Blood Pressure by Subject and Visit
 template:
   name: tflspec_v1/t_listing_summary

@@ -18,6 +18,6 @@ template:
 page:
   footnotes:
     '1':
-      left: 'Reference lines: the upper limit of normal (40 U/L) and three times it (120 U/L); the diagonal line marks no change from baseline.'
+      left: 'Dashed lines: upper limit of normal (40 U/L) and three times it; diagonal: no change.'
     '2':
-      left: 'Worst post-baseline value: the record with the highest toxicity grade (the earliest of equal grades); a subject with no graded value is shown with the first post-baseline record.'
+      left: 'Worst post-baseline value: the record with the highest toxicity grade.'
