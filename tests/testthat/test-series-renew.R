@@ -155,3 +155,78 @@ test_that("a study already registered whose copy does not read: the same offer i
   }))
   expect_true(dir.exists(file.path(x$path, "spec", ".backup")))
 })
+
+# ------------------------------------------------ a report's own `figure:`
+
+test_that("the lines for an old `figure:` block are made from its own text and read back to the same values", {
+  old <- c("figure:", "  name: km_curves", "  args:", "    by: TRT01A", "    time: AVAL",
+           "    legend: bottom   # kept as written", "    labels: {Drug X: \"薬 X\", Control: 'Ctrl: 1'}",
+           "    where: !r PARAMCD == \"TTSKIN\" & SEX %in% c(\"F\", \"M\")",
+           "    panels:", "      - {id: 1, text: \"it's, nested\"}")
+  r <- .figure_new_lines(old)
+  expect_true(r$ok)
+  expect_identical(r$new[1:2], c("content:", "  - km_curves:"))
+  # the arguments' own lines, moved in, comment and quotes as they were
+  expect_true(any(grepl("legend: bottom   # kept as written", r$new, fixed = TRUE)))
+  expect_true(any(grepl("labels: {Drug X: \"薬 X\", Control: 'Ctrl: 1'}", r$new, fixed = TRUE)))
+  expect_true(any(grepl("!r PARAMCD", r$new, fixed = TRUE)))
+  a <- .figure_yaml_read(old)$figure$args
+  b <- .figure_yaml_read(r$new)$content[[1L]]$km_curves
+  expect_equal(unclass(b$where), unclass(a$where))
+  expect_equal(b$labels, a$labels)
+  expect_equal(b$panels, a$panels)
+  # flow forms
+  f <- .figure_new_lines("figure: {name: km_curves, args: {by: TRT01A, time_unit: days}}")
+  expect_true(f$ok)
+  expect_equal(.figure_yaml_read(f$new)$content[[1L]]$km_curves, list(by = "TRT01A", time_unit = "days"))
+  n <- .figure_new_lines("figure: km_curves")
+  expect_true(n$ok)
+  expect_identical(n$new, c("content:", "  - km_curves: {}"))
+})
+
+test_that("every report with an old `figure:` is listed, the content already there is told", {
+  x <- old_copy_study()
+  out <- file.path(x$path, "spec", "outputs")
+  w <- function(id, extra) writeLines(c("spec_version: 3", paste0("id: ", id), "kind: figure",
+                                        "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
+                                        "figure:", "  name: km_curves", "  args:", "    by: TRT01A", extra),
+                                      file.path(out, paste0(id, ".yml")))
+  w("OLD-A", "tokens: {OUTPUT_TITLE: A}")
+  w("OLD-B", c("content:", "  - other: {x: 1}"))
+  r <- .figure_old_form(x$path)
+  expect_identical(sort(r$id), c("OLD-A", "OLD-B"))
+  expect_true(all(r$ok))
+  expect_identical(r$has_content[r$id == "OLD-B"], TRUE)
+  expect_identical(r$has_content[r$id == "OLD-A"], FALSE)
+  # the block ends before the next key
+  expect_identical(r$old[[which(r$id == "OLD-A")]], c("figure:", "  name: km_curves", "  args:", "    by: TRT01A"))
+  # put the lines of one in its file: the study reads
+  f <- file.path(out, "OLD-A.yml")
+  l <- readLines(f)
+  i <- grep("^figure:", l)
+  writeLines(c(l[seq_len(i - 1L)], r$new[[which(r$id == "OLD-A")]], l[-seq_len(i + 3L)]), f)
+  expect_false("OLD-A" %in% .figure_old_form(x$path)$id)
+})
+
+test_that("the register dialog shows the lines for an old `figure:` report, copyable, and changes nothing", {
+  home <- local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE, study_id = "FIG-001"))
+  suppressMessages(create_sample_study(run = FALSE, study_id = "OPEN-001"))
+  writeLines(c("spec_version: 3", "id: OLD-A", "kind: figure",
+               "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
+               "figure:", "  name: km_curves", "  args:", "    by: TRT01A", "    legend: bottom",
+               "tokens: {OUTPUT_TITLE: A}"), file.path(s$path, "spec", "outputs", "OLD-A.yml"))
+  suppressMessages(unregister_study("FIG-001"))
+  unlink(file.path(s$path, ".tflplanner"), recursive = TRUE)
+  shown <- NULL
+  testthat::local_mocked_bindings(showModal = function(ui, session = NULL) shown <<- as.character(ui), .package = "shiny")
+  before <- tree_md5(s$path)
+  suppressWarnings(shiny::testServer(server_for("OPEN-001"), {
+    session$setInputs(reg_path = s$path, reg_ok = 1L)
+    expect_match(shown, "OLD-A.yml", fixed = TRUE)
+    expect_match(shown, "  - km_curves:", fixed = TRUE)
+    expect_match(shown, "data-copy", fixed = TRUE)
+    expect_identical(session$userData$rv$study$meta$study_id, "OPEN-001")
+  }))
+  expect_identical(tree_md5(s$path), before)
+})

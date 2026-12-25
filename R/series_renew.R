@@ -80,3 +80,90 @@
   }
   if (length(out)) do.call(rbind, out) else data.frame(id = character(), message = character())
 }
+
+# ---------------------------------------------------- a report's own `figure:`
+# An older report file names its figure function at the top of the file,
+# `figure: {name: km_curves, args: {...}}` (or `figure: km_curves`); this
+# version reads the function as the one card of `content:`.  The lines to put
+# in are made from the report's own text (the arguments' lines are kept as
+# they are, only moved in), and checked by reading both back and comparing
+# the values.  Nothing is written: the study's files are the study's.
+
+.figure_yaml_read <- function(lines) {
+  keep <- function(x) x
+  yaml::yaml.load(paste(lines, collapse = "\n"),
+                  handlers = list(r = function(x) structure(x, class = "tfl_r_value"), expr = keep))
+}
+
+# The report files of a study with a top-level `figure:` key, and what to put
+# instead, all of them (no stop at the first).  A data frame, one row a report:
+# file (under the study), id, old (the lines), new (the lines), `has_content`
+# (the report has a `content:` of its own already), ok (the new lines read back
+# to the same function and arguments) and note.
+.figure_old_form <- function(study_dir) {
+  dir <- file.path(study_dir, study_layout()[["spec"]], "outputs")
+  rows <- list()
+  for (f in sort(list.files(dir, "[.]ya?ml$", full.names = TRUE))) {
+    lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    i <- grep("^figure:", lines)
+    if (!length(i)) next
+    i <- i[[1L]]
+    # the block: the key's line and the lines after it that are indented or empty or comments
+    j <- i
+    while (j < length(lines) && grepl("^(\\s|#|$)", lines[j + 1L])) j <- j + 1L
+    while (j > i && grepl("^\\s*(#.*)?$", lines[j])) j <- j - 1L
+    old <- lines[i:j]
+    fix <- .figure_new_lines(old)
+    # what this version says to the report with those lines in it (an argument the
+    # function calls otherwise now, say): told, never changed for the study
+    check <- if (isTRUE(fix$ok)) .figure_check(study_dir, c(lines[seq_len(i - 1L)], fix$new, lines[-seq_len(j)])) else ""
+    rows[[length(rows) + 1L]] <- data.frame(
+      file = substring(normalizePath(f, "/"), nchar(normalizePath(study_dir, "/")) + 2L),
+      id = sub("[.]ya?ml$", "", basename(f)), stringsAsFactors = FALSE,
+      old = I(list(old)), new = I(list(fix$new)), has_content = any(grepl("^content:", lines)),
+      ok = fix$ok, note = fix$note, check = check)
+  }
+  if (length(rows)) do.call(rbind, rows) else
+    data.frame(file = character(), id = character(), old = I(list()), new = I(list()),
+               has_content = logical(), ok = logical(), note = character(), check = character(), stringsAsFactors = FALSE)
+}
+
+# The `content:` lines for the old `figure:` block `old` (its lines).
+.figure_new_lines <- function(old) {
+  v <- tryCatch(.figure_yaml_read(old)$figure, error = function(e) NULL)
+  if (is.null(v)) return(list(new = character(), ok = FALSE, note = "the block does not read as YAML"))
+  name <- if (is.character(v) && length(v) == 1L) v else v$name
+  args <- if (is.list(v)) v$args else NULL
+  if (!is.character(name) || length(name) != 1L || !nzchar(name)) {
+    return(list(new = character(), ok = FALSE, note = "no function name in it"))
+  }
+  # block form: the `args:` lines kept as written, moved in by two spaces
+  a <- grep("^\\s+args:\\s*$", old)
+  new <- if (length(a) == 1L && a < length(old)) {
+    body <- old[(a + 1L):length(old)]
+    c("content:", paste0("  - ", name, ":"), ifelse(nzchar(body), paste0("  ", body), body))
+  } else if (is.null(args) || !length(args)) {
+    c("content:", paste0("  - ", name, ": {}"))
+  } else {
+    # (flow form: written from the values)
+    y <- yaml::as.yaml(args, indent.mapping.sequence = TRUE)
+    c("content:", paste0("  - ", name, ":"), paste0("      ", strsplit(sub("\n$", "", y), "\n", fixed = TRUE)[[1L]]))
+  }
+  back <- tryCatch(.figure_yaml_read(new)$content, error = function(e) NULL)
+  same <- !is.null(back) && length(back) == 1L && identical(names(back[[1L]]), name) &&
+    isTRUE(all.equal(back[[1L]][[name]] %||% list(), args %||% list(), check.attributes = FALSE))
+  list(new = new, ok = same,
+       note = if (same) "" else "the new lines do not read back to the same values: write them by hand")
+}
+
+# What tflspec says to a report file made of `lines` ("" when it is content it
+# can work out): its function's arguments are checked as a run checks them.
+.figure_check <- function(study_dir, lines) {
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(lines, f, useBytes = TRUE)
+  tryCatch({
+    tflspec::tfl_content_code(tflspec::tfl_template_resolve(f, study = study_dir), study = study_dir)
+    ""
+  }, error = function(e) sub("^[^:]*: ", "", conditionMessage(e)))
+}

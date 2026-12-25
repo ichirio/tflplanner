@@ -378,6 +378,13 @@
     shiny::removeModal()
     if (!renew_offer(rv$study$path, rv$spec$problems, reload = TRUE)) spec_modal()
   }
+  open_figure <- function() {
+    shiny::req(has_study())
+    shiny::removeModal()
+    if (!figure_offer(rv$study$path)) spec_modal()
+  }
+  shiny::observeEvent(input$spec_figure, open_figure())
+  shiny::observeEvent(input$spec_figure_m, open_figure())
   shiny::observeEvent(input$spec_renew, open_renew())
   shiny::observeEvent(input$spec_renew_m, open_renew())
   # (an old form of the SPEC, which this tflspec no longer reads: changed by
@@ -425,6 +432,8 @@
         # (a copy of the series older than this version: the renewal, as the register dialog offers it)
         if (old && renewable_copy()) .btn(paste0("spec_renew", sfx), t("Renew the copy of the series"),
                                           class = "btn-sm btn-primary"),
+        if (old && !is.null(rv$study$path) && nrow(tryCatch(.figure_old_form(rv$study$path), error = function(e) NULL) %||% data.frame()))
+          .btn(paste0("spec_figure", sfx), t("Show the lines for the reports' figures"), class = "btn-sm btn-primary"),
         .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
         if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
@@ -1359,7 +1368,7 @@
                           tflplanner_spec_invalid = function(e) {
                             # a copy of the series older than this version: the offer to renew it,
                             # else the refusal as it is
-                            if (!renew_offer(path, e$problems)) stop(e)
+                            if (!renew_offer(path, e$problems) && !figure_offer(path)) stop(e)
                             NULL
                           }))
     if (is.null(s)) return()
@@ -1407,6 +1416,37 @@
       easyClose = TRUE))
     TRUE
   }
+  # Reports that name their figure function the older way, `figure: {name, args}`
+  # at the top of the report's own file: the lines this version reads instead,
+  # made from the report's own text, to copy.  The app changes nothing (7-6-4-3).
+  figure_offer <- function(path) {
+    fx <- tryCatch(.figure_old_form(path), error = function(e) NULL)
+    if (is.null(fx) || !nrow(fx)) return(FALSE)
+    one <- function(i) {
+      old <- fx$old[[i]]; new <- fx$new[[i]]
+      shiny::tagList(
+        shiny::h6(shiny::code(fx$file[i])),
+        shiny::p(class = "small mb-1", t("Now in the file:")),
+        shiny::tags$pre(class = "small", paste(old, collapse = "\n")),
+        if (isTRUE(fx$ok[i])) shiny::tagList(
+          shiny::p(class = "small mb-1", t("Put these lines in their place:")),
+          shiny::tags$pre(class = "small", paste(new, collapse = "\n")),
+          shiny::tags$button(
+            type = "button", class = "btn btn-sm btn-outline-primary mb-2", `data-copy` = paste(new, collapse = "\n"),
+            onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines")),
+          if (nzchar(fx$check[i])) shiny::p(
+            class = "small", t("With these lines this version still says:"), " ", shiny::code(fx$check[i])))
+        else shiny::p(class = "small text-danger", t("These lines could not be made from the file; write them by hand.")),
+        if (isTRUE(fx$has_content[i])) shiny::p(
+          class = "small", t("The report has a `content:` of its own already: the lines are not put together with it; make this function one more card of that list.")))
+    }
+    shiny::showModal(shiny::modalDialog(
+      title = t("Reports whose figure is written the older way"),
+      shiny::p(t("This version reads a figure function as a card of `content:`. The lines below are made from each report's own file; nothing is changed by the app. Put them in the file (spec/outputs/), save it, then register the study again.")),
+      lapply(seq_len(nrow(fx)), one), size = "l", easyClose = TRUE,
+      footer = shiny::modalButton(t("Close"))))
+    TRUE
+  }
   shiny::observeEvent(input$renew_ok, {
     o <- renew_pending()
     shiny::req(o)
@@ -1425,7 +1465,11 @@
       say_reports()
       return()
     }
-    s <- guarded(try_study(register_study(o$path)))
+    s <- guarded(tryCatch(try_study(register_study(o$path)),
+                          tflplanner_spec_invalid = function(e) {
+                            if (!figure_offer(o$path)) stop(e)
+                            NULL
+                          }))
     if (is.null(s)) {
       if (!is.null(r$backup)) notify(sprintf(
         t("The old files are in %s; copy them back over the files in spec/series/ to undo."),
@@ -1433,6 +1477,9 @@
       return()
     }
     registered(s)
+    # the programs of the study written anew with the renewed series (the figure setup among them),
+    # as any save does: the reports' programs are not run from the old ones
+    guarded(do_save())
     if (!is.null(r$backup)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done),
                                            sub(paste0("^", o$path, "/?"), "", r$backup)))
     say_reports()
