@@ -65,8 +65,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   spec <- file.path(base, "studies", "SAMPLE-01", "spec")
   files <- function() tools::md5sum(list.files(spec, recursive = TRUE, full.names = TRUE))
   label <- function(id) yaml::read_yaml(file.path(spec, "outputs", paste0(id, ".yml")))$label
-  # (those said to the user)
-  n_refused <- function() if (file.exists(refused)) sum(grepl("TRUE$", readLines(refused))) else 0L
+  n_refused <- function() if (file.exists(refused)) length(readLines(refused)) else 0L
 
   invisible(b$Page$navigate(url, timeout_ = 90))
   expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm"))
@@ -193,7 +192,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     open(r[1L], "page")
     expect_identical(js("document.getElementById('description').value"), label(r[1L]))
   }
-  expect_identical(n_refused(), n, info = paste(grep("TRUE$", readLines(refused), value = TRUE), collapse = "\n"))
+  expect_identical(n_refused(), n, info = paste(readLines(refused), collapse = "\n"))
   # the same for a field that is sent when it is left (a template's)
   n <- n_refused()
   field <- "$('#rp_make input[id$=__x_label]')[0]"
@@ -257,6 +256,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   Sys.sleep(1)
   idle()
   expect_null(covers())
+  was <- files()
   js(sprintf("(async () => { for (const s of ['%s', '%s', '%s']) { document.querySelector(s).click();
     await new Promise(r => setTimeout(r, 40)); } return true; })()", item(reports[2L]), item("T-14-0-1"), item("F-14-2-3")))
   expect_true(wait_for("rpForm.subject().report.endsWith('|F-14-2-3')"))
@@ -265,6 +265,10 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_identical(covers(), c(TRUE, FALSE))
   expect_identical(marked(), "F-14-2-3")
   expect_identical(js("document.getElementById('description').value"), label("F-14-2-3"))
+  # (no edit: nothing to save, no file changed.  The fields the server fills
+  # say each report's text back, late: none may be taken for an edit)
+  save()
+  expect_identical(files(), was)
   js("$('.bslib-sidebar-layout:has(.rp-picker) > .collapse-toggle').click(); true")
   expect_true(wait_for("$('.rp-compact .selectize-input').is(':visible')"))
   idle()
@@ -399,7 +403,7 @@ test_that("what comes into a part without a word is the part's: edited at once i
       await new Promise(r => setTimeout(r, 50)); } return false; })()", cond)))
   }
   lines <- function(f) if (file.exists(f)) readLines(f) else character()
-  said <- function() sum(grepl("TRUE$", lines(refused)))
+  said <- function() length(lines(refused))
   # typed into the field at the very moment it is another one than before
   type_new <- function(id, press, text) {
     js(sprintf("(async () => { const was = document.getElementById('%1$s'); document.getElementById('%2$s').click();

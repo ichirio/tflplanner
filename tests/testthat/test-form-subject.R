@@ -2,12 +2,12 @@
 # the server's half.  The page's half, in a browser: test-e2e-form-subject.R.
 
 # the values of one message from the page, into a testServer() session
-fs_send <- function(session, ..., stamp, kind = "report", chosen = "", user = TRUE, text = FALSE) {
+fs_send <- function(session, ..., stamp, kind = "report", chosen = "", text = FALSE) {
   v <- list(...)
   page <- list(userData = session$userData, sendCustomMessage = function(...) NULL,
                manageInputs = function(data, ...) do.call(session$setInputs, data))
   .form_values(lapply(names(v), function(n) list(n = n, v = v[[n]], k = kind, s = stamp, w = chosen,
-                                                 u = as.integer(user), x = as.integer(text))), page, "rp_form_in")
+                                                 x = as.integer(text))), page, "rp_form_in")
 }
 
 test_that("a value of the report open is taken; a stale one changes nothing and is said (8-7-8, 8-7-8-1)", {
@@ -32,15 +32,9 @@ test_that("a value of the report open is taken; a stale one changes nothing and 
     # (chosen on the page, not yet open here: no more A's either)
     fs_send(session, description = "late", stamp = "S1|C", chosen = "S1|A", text = TRUE)
     expect_identical(rv$p, before)
-    expect_identical(session$userData$form_refusals$said, c(TRUE, TRUE))
+    expect_identical(session$userData$form_refusals$input, c("description", "description"))
     expect_identical(session$userData$form_refusals$stamp, c("S1|A", "S1|C"))
     expect_match(shown[length(shown) - 1L], "report A, .*What you typed: x{200} [.]{3}$")
-    # a control's own word when it is drawn: dropped, not said
-    n <- length(shown)
-    fs_send(session, description = "drawn", stamp = "S1|A", user = FALSE)
-    expect_identical(rv$p, before)
-    expect_length(shown, n)
-    expect_identical(session$userData$form_refusals$said[3L], FALSE)
   })
 })
 
@@ -83,7 +77,7 @@ test_that("values keep the type Shiny's own handlers give them", {
                manageInputs = function(data, ...) got <<- data)
   v <- list(`d:shiny.date` = "2027-01-04", `n:shiny.number` = 3, `m:shiny.number` = NULL, `a:shiny.action` = 2L,
             tick = TRUE, many = list("a", "b"), none = NULL)
-  .form_values(lapply(names(v), function(n) list(n = n, v = v[[n]], k = "study", s = "S", w = "", u = 1L, x = 0L)),
+  .form_values(lapply(names(v), function(n) list(n = n, v = v[[n]], k = "study", s = "S", w = "", x = 0L)),
                page, "rp_form_in")
   want <- utils::getFromNamespace("applyInputHandlers", "shiny")(v, page)
   expect_identical(got, want)

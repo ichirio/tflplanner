@@ -11,9 +11,10 @@
 # key and no click (8-7-8-2); text typed just before the choice is sent first
 # (8-7-8-3).
 #
-# A value without a stamp is taken: what the server sets, what a control says
-# when it is drawn, a test's session$setInputs(); a tab, too (which view is
-# shown is no edit).
+# Only what the user did is judged.  A value without a stamp is taken, as ever:
+# what the server sets and the field says back (the app counts on it: fill(),
+# R/srv_figure_page.R), what a control says when it is drawn, a test's
+# session$setInputs(); a tab, too (which view is shown is no edit).
 #
 # options(tflplanner.form_subject = FALSE) switches it off;
 # options(tflplanner.form_refused_file = ), or the environment variable
@@ -222,7 +223,7 @@
   ['pointerdown', 'keydown', 'beforeinput', 'input', 'change', 'click', 'compositionstart', 'drop', 'paste'].forEach(function(ev) {
     document.addEventListener(ev, touched, true);
   });
-  // A stale value is said unless it is known that no user made it: what a
+  // Known to be no user's, so not stamped: what a
   // field says first, once it is bound, or says again; what a part sends when
   // nothing in it was touched since it was drawn (a grid that fills up its rows,
   // a table's state); the rows a grid says it has loaded (rhandsontable: no
@@ -253,13 +254,11 @@
     return !ev && last && Date.now() - last.at < 1000 ? last.el : null;
   }
 
-  function stampOf(u, el, user) {
+  function stampOf(u, el) {
     var k = kindOf(u);
     if (!k || KINDS[k] === undefined) return null;
     var x = el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio|button)$/.test(el.type) ? 1 : 0;
-    // (what a part says by itself belongs to its own subject, whatever is
-    // chosen meanwhile: the choice may not be followed)
-    return {k: k, s: drawnFor(u) || '', w: user && want[k] || '', u: user ? 1 : 0, x: x};
+    return {k: k, s: drawnFor(u) || '', w: want[k] || '', x: x};
   }
   function choose(kind, subject) {
     if (KINDS[kind] === undefined || !subject || (subject === KINDS[kind] && !covered)) return;
@@ -299,8 +298,8 @@
     if (el && dirty && dirty.el === el) dirty = null;
     if (el && el.rpServer) return;
     var from = el || origin(e.name), u = from && unit(from);
-    if (!u) return;
-    var s = stampOf(u, el, !byItself(el, u, e.value, e.name));
+    if (!u || byItself(el, u, e.value, e.name)) return;
+    var s = stampOf(u, el);
     if (s) stamps[e.name] = s;
   });
   // (the user's choice in the list or in the folded chooser, before its own
@@ -325,7 +324,7 @@
 # The values of one message sent for parts of forms, each with its stamp:
 # `n` the input (with its type), `v` the value, `k` the kind of subject, `s`
 # the subject the part was drawn for, `w` the one chosen on the page
-# meanwhile, `u` whether the user did it, `x` whether it is text.  Those of
+# meanwhile, `x` whether it is text.  Those of
 # the subject open now are handed on, made by Shiny's own handler of their
 # type; the others are no input at all (an input set again to the same value
 # would fire its observers).
@@ -339,8 +338,7 @@
   for (x in xs[!fine]) {
     input <- sub(":.*", "", x$n)
     session$sendCustomMessage("rp-form-refused", list(name = input))
-    # (a control's own word when it is drawn is no change of the user's)
-    session$userData$form_refused(input, x$k, x$s, .form_subject_now(x$k, session$userData), if (x$x) x$v, x$u)
+    session$userData$form_refused(input, x$k, x$s, .form_subject_now(x$k, session$userData), if (x$x) x$v)
   }
   NULL
 }
@@ -360,17 +358,15 @@
 # subject now, a string ("" for none).
 .form_subject_server <- function(session, subjects, t) {
   if (!.form_subject_on()) return(invisible())
-  # (what was refused, `said` to the user or not: for the tests, and a pass
-  # through all screens)
-  session$userData$form_refusals <- data.frame(input = character(), stamp = character(), subject = character(),
-                                               said = logical())
-  session$userData$form_refused <- function(name, kind, stamp, now, text = NULL, user = TRUE) {
-    row <- data.frame(input = name, stamp = stamp, subject = now, said = as.logical(user))
+  # (what was refused: for the tests, and a pass through all screens)
+  session$userData$form_refusals <- data.frame(input = character(), stamp = character(), subject = character())
+  session$userData$form_refused <- function(name, kind, stamp, now, text = NULL) {
+    row <- data.frame(input = name, stamp = stamp, subject = now)
     session$userData$form_refusals <- rbind(session$userData$form_refusals, row)
     f <- getOption("tflplanner.form_refused_file", Sys.getenv("TFLPLANNER_FORM_REFUSED_FILE"))
     if (nzchar(f)) cat(paste(c(format(Sys.time()), unlist(row)), collapse = "\t"), "\n", file = f, append = TRUE, sep = "")
-    if (row$said) shiny::showNotification(.form_refused_text(kind, stamp, text, t), type = "warning",
-                                          duration = 20, id = "form_refused", session = session)
+    shiny::showNotification(.form_refused_text(kind, stamp, text, t), type = "warning", duration = 20,
+                            id = "form_refused", session = session)
   }
   lapply(names(subjects), function(k) .form_subject_tell(session, k, subjects[[k]]))
   shiny::observeEvent(session$input$rp_form_ask, {
