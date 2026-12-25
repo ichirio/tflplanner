@@ -131,8 +131,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the comparison rows (hr, pvalue): each group compared with it, from the records of that group and this one. Written - the comparison rows appear (hr is in the default stats); not written - none. Needed for pvalue; a group no record has stops the report, naming the groups the data have."
-    help: {ja: "比較の行（hr・pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。書くと比較の行が出る（hr は stats のデフォルトにある）。書かない時は比較の行は出ない。pvalue には必須。データにない群を指定すると、データにある群を示して止まる。"}
+    description: "The control group of the comparison rows (hr, pvalue): each group compared with it, from the records of that group and this one. Written - the comparison rows appear (hr is in the default stats); not written - none. Needed for pvalue; a group no record has stops the report, naming the groups the data have. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not."
+    help: {ja: "比較の行（hr・pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。書くと比較の行が出る（hr は stats のデフォルトにある）。書かない時は比較の行は出ない。pvalue には必須。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。1 人の被験者が複数の群に入るクロスオーバー試験では、独立ではない。"}
   compare:
     type: list<level>
     input: pick

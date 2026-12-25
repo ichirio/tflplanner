@@ -132,8 +132,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the comparison rows (diff, odds_ratio, pvalue): each group compared with it, from the subjects of the two groups alone. Written - the comparison rows appear (diff is in the default stats; the generated program needs the package ratesci for its interval); not written - none. Needed for odds_ratio and pvalue; a group no subject has stops the report, naming the groups the data have."
-    help: {ja: "比較の行（diff・odds_ratio・pvalue）の対照群。比べる群ごとに、2 群の被験者だけから求める。書くと比較の行が出る（diff は stats のデフォルトにある。差の信頼区間には、生成プログラムに ratesci パッケージが要る）。書かない時は比較の行は出ない。odds_ratio と pvalue には必須。データにない群を書くと、データにある群を示して止まる。"}
+    description: "The control group of the comparison rows (diff, odds_ratio, pvalue): each group compared with it, from the subjects of the two groups alone. Written - the comparison rows appear (diff is in the default stats; the generated program needs the package ratesci for its interval); not written - none. Needed for odds_ratio and pvalue; a group no subject has stops the report, naming the groups the data have. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not."
+    help: {ja: "比較の行（diff・odds_ratio・pvalue）の対照群。比べる群ごとに、2 群の被験者だけから求める。書くと比較の行が出る（diff は stats のデフォルトにある。差の信頼区間には、生成プログラムに ratesci パッケージが要る）。書かない時は比較の行は出ない。odds_ratio と pvalue には必須。データにない群を書くと、データにある群を示して止まる。比較は、群を互いに独立とみなす。1 人の被験者が複数の群に入るクロスオーバー試験では、独立ではない。"}
   compare:
     type: list<level>
     input: pick

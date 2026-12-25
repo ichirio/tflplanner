@@ -79,14 +79,14 @@ templates/f_forest_hr.yml:
     version: 0.0.24.9238
     template: f_forest_hr
   at: 2026-12-24 14:41:18
-  md5: 5a505279d7cfd2b7a41e61c75fe48a8a
+  md5: 5b658efce9affd2c7605d1e5a8757dd2
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_km
   at: 2026-12-25 12:00:00
-  md5: 0a0ef7ddb7ecdfe2e02c8506818e5bbc
+  md5: b3d1e11e191fe0923473670b28f864f4
 templates/f_km_fn.yml:
   from:
     source: package
@@ -205,7 +205,7 @@ templates/t_hierarchy.yml:
     version: 0.0.24.9238
     template: t_hierarchy
   at: 2026-12-25 07:06:27
-  md5: a92ee99469912d5e970ac6a9ae7a18ad
+  md5: a664ef2321d66f5a760babc4360fb7de
 templates/t_lab_shift.yml:
   from:
     source: package
@@ -254,11 +254,11 @@ templates/t_response.yml:
     version: 0.0.24.9239
     template: t_response
   at: 2026-12-25 03:01:34
-  md5: a5c269f3705df43ebad9f22074fb14d8
+  md5: 1a48745143eeae4d6a76145fe6f45f66
 templates/t_survival.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: t_survival
   at: 2026-12-25 03:01:18
-  md5: 59edce6316dfb3cf3fbb21251b169655
+  md5: f36d2cfb06637ab27bd8528004d4ae0c

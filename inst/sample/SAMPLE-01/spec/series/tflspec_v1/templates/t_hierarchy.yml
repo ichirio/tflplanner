@@ -227,7 +227,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with worst_var.
+    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with worst_var. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not.
   compare:
     label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
