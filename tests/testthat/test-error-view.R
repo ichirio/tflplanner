@@ -53,3 +53,19 @@ test_that("tflspec's no-`ard` error is said whole in Japanese, the ids kept (tfl
   expect_match(out, "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`", fixed = TRUE)
   expect_identical(.error_view(m, identity), m)
 })
+
+test_that("an error is shown without the functions that said it (#1390)", {
+  ja <- function(x) tr(x, "ja")
+  expect_identical(.error_view("tfl_x(): something odd", ja), "something odd")
+  expect_identical(.error_view("tflspec::tfl_x(): .plan_y2(): f(): odd", identity), "odd")
+  # (a function in the sentence stays)
+  expect_identical(.error_view("use plan_cells(): it has them", identity), "use plan_cells(): it has them")
+  # a message known by its words is known behind a function too
+  m <- "Study 'S1' is already registered."
+  expect_identical(.error_view(paste("open_it():", m), ja), .error_view(m, ja))
+  # a template's rule: its own words
+  e <- structure(class = c("tflspec_template_refused", "simpleError", "error", "condition"),
+                 list(message = "tfl_resolve_output(): tflspec_v1/t_x: compare needs ref_group.", call = NULL,
+                      template = "tflspec_v1/t_x", args = "compare", text = "compare needs ref_group."))
+  expect_identical(.error_text(e, identity), "compare needs ref_group.")
+})
