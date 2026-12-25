@@ -300,9 +300,9 @@ report_population <- function(x, output_id) {
 #' \donttest{
 #' # (a few seconds: the sample study and its data)
 #' s <- create_sample_study(run = FALSE)
-#' # the report moves from the safety set to the screened set
-#' p <- set_report_population(s$planner, "T-14-1-2", "ENR")
-#' p$outputs$population[p$outputs$output_id == "T-14-1-2"]
+#' # the report moves from the safety set to the full analysis set
+#' p <- set_report_population(s$planner, "14.1.1", "FAS")
+#' p$outputs$population[p$outputs$output_id == "14.1.1"]
 #' }
 #' options(old)
 #' @export
