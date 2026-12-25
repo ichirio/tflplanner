@@ -36,10 +36,11 @@
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
-    if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+    if (isTRUE(pv$waiting)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
   })
   hda_seen <- shiny::reactiveVal(NULL)
-  shiny::observe(hda_seen(hda_page()))
+  # (before the header is read below)
+  shiny::observe(hda_seen(hda_page()), priority = 1)
   shiny::observe({
     h <- hda_of(current())
     hda_seen()
@@ -51,6 +52,14 @@
     now <- list(h$id, h$name, h$args, hda_seen())
     if (identical(now, hda_was$args)) return()
     hda_was$args <- now
+    # (a report just opened: read once, with its table's columns)
+    hda_was$wait <- identical(hda_seen(), "waiting")
+    if (hda_was$wait) {
+      hda$lines <- hda$sel <- hda_was$typed <- NULL
+      hda$key <- h$iid
+      hda$ver <- hda$ver + 1L
+      return()
+    }
     f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
     hda_was$id <- h$id
     hda_was$error <- if (inherits(f, "error")) conditionMessage(f)
@@ -78,6 +87,7 @@
     id <- hda_fid(iid)
     lines <- hda$lines
     say <- function(x) shiny::div(class = "small text-muted", x)
+    if (isTRUE(hda_was$wait)) return(say(t("Loading ...")))
     # (what tflspec says, without its function's name)
     if (!is.null(hda_was$error)) return(say(sub("^[A-Za-z_.]+\\(\\): ", "", hda_was$error)))
     if (isTRUE(hda_was$none)) return(say(t("No header is written: the table prints its column names.")))
@@ -115,8 +125,16 @@
       })
     })
   })
+  # (the outputs of the lines shown now: another report's, or a line taken
+  # out, go -- each was worked out again at every report opened after it)
+  hda_say <- character()
   shiny::observe({
     iid <- hda$key
+    now <- if (!is.null(iid)) {
+      vapply(hda$lines, function(l) hda_fid(iid)(sprintf("h%d_say", l$uid)), "")
+    }
+    for (nm in setdiff(hda_say, now)) output[[nm]] <- NULL
+    hda_say <<- as.character(now)
     if (is.null(iid)) return()
     hda$ver
     lapply(seq_along(hda$lines), function(i) {
@@ -142,7 +160,7 @@
   # columns need is not written: said, and drawn as it was
   hda_write <- function(lines, draw = FALSE, sel = NULL) {
     h <- hda_of(current())
-    if (is.null(h) || !identical(h$iid, hda$key)) return()
+    if (is.null(h) || isTRUE(hda_was$wait) || !identical(h$iid, hda$key)) return()
     cells <- .header_list(header_write(lines))
     if (!identical(cells, hda_was$cells)) {
       fit <- tryCatch(.header_arg_fit(rv$p, h$id, h$args, h$a, cells), error = function(e) e)

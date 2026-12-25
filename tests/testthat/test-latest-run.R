@@ -406,3 +406,25 @@ test_that("the analysis step's mark: made when the working, the preview's or the
     expect_match(output$step_mark_ard$html, "ARD: made", fixed = TRUE)
   })
 })
+
+test_that("a file a program sources is compared by the run's record, by time without one", {
+  root <- tempfile("study")
+  run <- file.path(root, "runs", "r1")
+  dir.create(file.path(root, "programs", "tfl"), recursive = TRUE)
+  dir.create(run, recursive = TRUE)
+  prog <- file.path(root, "programs", "tfl", "T1.R")
+  own <- file.path(root, "programs", "own.R")
+  writeLines('source("programs/own.R")', prog)
+  writeLines("x <- 1", own)
+  md5 <- unname(tools::md5sum(prog))
+  # the run ended long before the files came here (a study copied)
+  ended <- Sys.time() - 86400
+  expect_true(.program_changed(prog, root, md5, ended, run))
+  utils::write.csv(data.frame(path = "programs/own.R", size = 7, md5 = unname(tools::md5sum(own))),
+                   file.path(run, "snapshot.csv"), row.names = FALSE)
+  expect_false(.program_changed(prog, root, md5, ended, run))
+  # another content, whatever its time
+  writeLines("x <- 12", own)
+  Sys.setFileTime(own, ended - 86400)
+  expect_true(.program_changed(prog, root, md5, ended, run))
+})

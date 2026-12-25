@@ -663,9 +663,14 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     attr(res, "part_errors") <- stats::setNames(why_dropped, dropped)
   }
   # where each part's rows start (the cut pages do not say which rows are a
-  # part's; the table before it is cut does): .part_start_page()
-  attr(res, "part_first") <- .part_first_rows(
-    tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
+  # part's; the table before it is cut does): .part_start_page().  (Only a
+  # table with parts is made a second time for it: it is half the preview's
+  # work.  A content written as R code may have some)
+  if (inherits(r$content, "tfl_r") ||
+      any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))) {
+    attr(res, "part_first") <- .part_first_rows(
+      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
+  }
   res
 }
 
