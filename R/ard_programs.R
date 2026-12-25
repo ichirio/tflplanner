@@ -112,9 +112,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   if (!length(chk) && any(grepl("^#  Generated  : tflplanner", have))) {
     return("generated")
   }
-  h <- .body_hash(have)
-  if (!length(chk) || !identical(chk[1L], h)) return("edited")
-  if (identical(h, .body_hash(code))) "current" else "generated"
+  if (!.body_intact(have, chk)) return("edited")
+  if (identical(.body_hash(have), .body_hash(code))) "current" else "generated"
 }
 
 # write a generated program (one edited by hand copied to
@@ -298,7 +297,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     # a program tflplanner wrote (with a checksum); a file of one's own,
     # never written by it, is not its to remove
     if (!length(chk)) next
-    if (!identical(chk[1L], .body_hash(have))) .back_up_edited(p, root)
+    if (!.body_intact(have, chk)) .back_up_edited(p, root)
     file.remove(p)
     out[nrow(out) + 1L, ] <- list(p, "removed")
   }
