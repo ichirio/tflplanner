@@ -18,6 +18,130 @@
 # The source of an answer's line
 .ai_api_answer_source <- function(id, request) sprintf("answer, %s, %s", id, request)
 
+# An answer whose question is no longer asked (6-6-6-4-2): its line stays a
+# decision of the file, its source says it was given before
+.ai_api_before_source <- function(id, request) sprintf("answered before, %s, %s", id, request)
+
+# A question's text for "is it the same question": its number, BLOCKER and
+# the default it took aside, blanks and case aside
+.ai_api_question_key <- function(text) {
+  x <- sub("--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
+  x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?", "", x)
+  tolower(trimws(gsub("\\s+", " ", x)))
+}
+
+# What each answer was the answer to (ai/api/answers.yml; by the id of its
+# line in decisions.md): request, id (the question's number then), question
+.ai_api_answers_file <- function(study_dir) file.path(study_dir, "ai", "api", "answers.yml")
+.ai_api_answers_read <- function(study_dir) {
+  f <- .ai_api_answers_file(study_dir)
+  y <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
+  if (is.list(y) && is.list(y$answers)) y$answers else list()
+}
+.ai_api_answers_write <- function(study_dir, rec) {
+  f <- .ai_api_answers_file(study_dir)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  yaml::write_yaml(list(answers = rec), f)
+}
+
+# The answers a request is sent with: the lines of decisions.md that are a
+# person's answer to one of its questions (id, decision), read just before
+# its message is made
+.ai_api_answers_sent <- function(study_dir, request) {
+  dec <- tfl_ai_decisions_read(study_dir)
+  rx <- "^answer,\\s*(Q[0-9]+),\\s*(.*)$"
+  src <- ifelse(is.na(dec$source), "", dec$source)
+  dec[grepl(rx, src) & trimws(sub(rx, "\\2", src)) == request, c("id", "decision"), drop = FALSE]
+}
+
+# The questions a new reply does not ask, whose answer was saved (or
+# changed) after the request was sent (6-6-6-4-2): the drafts were written
+# without that answer, so the question stays, `late`, with a number the new
+# ones do not use, and its request can be sent again.  `sent`:
+# .ai_api_answers_sent(); NULL (not known): none.
+.ai_api_questions_late <- function(study_dir, request, questions, sent) {
+  if (is.null(sent)) return(list())
+  now <- .ai_api_answers_sent(study_dir, request)
+  now <- now[!paste(now$id, now$decision) %in% paste(sent$id, sent$decision), , drop = FALSE]
+  if (!nrow(now)) return(list())
+  dec <- tfl_ai_decisions_read(study_dir)
+  old <- .ai_api_questions_read(study_dir)
+  old <- old[old$request == request & !is.na(old$id), , drop = FALSE]
+  src <- dec$source[match(now$id, dec$id)]
+  old <- old[.ai_api_answer_source(old$id, request) %in% src, , drop = FALSE]
+  text <- vapply(questions, function(q) as.character(q$text %||% "")[1L], "")
+  old <- old[!.ai_api_question_key(old$text) %in% .ai_api_question_key(text), , drop = FALSE]
+  used <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
+  lapply(seq_len(nrow(old)), function(i) {
+    id <- old$id[i]
+    if (id %in% used) {
+      n <- suppressWarnings(as.integer(sub("^Q", "", c(used, old$id))))
+      id <- paste0("Q", max(n, na.rm = TRUE) + 1L)
+    }
+    used <<- c(used, id)
+    list(id = id, text = sub("^(\\s*(?:-\\s*)?)Q[0-9]+", paste0("\\1", id), old$text[i], perl = TRUE),
+         blocker = old$blocker[i], late = TRUE)
+  })
+}
+
+# A request's questions are written anew (a reply came): each answer given
+# to it stays with its question when the new reply asks the same question
+# -- under its new number --, else it becomes an answer "given before"
+# (6-6-6-4-2).  `questions`: the new ones (list(id, text)).  Called under
+# the lock, before the questions file is written (the old file is read).
+.ai_api_answers_rebind <- function(study_dir, request, questions) {
+  dec <- tfl_ai_decisions_read(study_dir)
+  rx <- "^answer,\\s*(Q[0-9]+),\\s*(.*)$"
+  src <- ifelse(is.na(dec$source), "", dec$source)
+  mine <- which(grepl(rx, src) & trimws(sub(rx, "\\2", src)) == request & grepl("^D[0-9]+$", dec$id))
+  if (!length(mine)) return(invisible(0L))
+  old <- .ai_api_questions_read(study_dir)
+  old <- old[old$request == request, , drop = FALSE]
+  rec <- .ai_api_answers_read(study_dir)
+  new_id <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
+  new_key <- .ai_api_question_key(vapply(questions, function(q) as.character(q$text %||% "")[1L], ""))
+  changed <- list()
+  for (k in mine) {
+    qid <- sub(rx, "\\1", src[k])
+    text <- rec[[dec$id[k]]]$question %||% old$text[match(qid, old$id)]
+    j <- if (length(text) && !is.na(text)) match(.ai_api_question_key(text), new_key) else NA_integer_
+    if (!is.na(j) && is.na(new_id[j])) j <- NA_integer_
+    to <- if (is.na(j)) .ai_api_before_source(qid, request) else .ai_api_answer_source(new_id[j], request)
+    if (length(text) && !is.na(text)) {
+      rec[[dec$id[k]]] <- list(request = request, id = if (is.na(j)) qid else new_id[j], question = text)
+    }
+    if (identical(to, src[k])) next
+    changed[[length(changed) + 1L]] <- data.frame(id = dec$id[k], scope = dec$scope[k], topic = dec$topic[k],
+                                                  decision = dec$decision[k], source = to, stringsAsFactors = FALSE)
+  }
+  if (length(changed)) tfl_ai_decisions_write(study_dir, do.call(rbind, changed))
+  .ai_api_answers_write(study_dir, rec)
+  invisible(length(changed))
+}
+
+# The answers given before (6-6-6-4-2): the lines of decisions.md that are a
+# person's answer to a question no longer asked -- request, id (the number
+# it had), topic, question (NA for a line of before this was kept), answer,
+# decision (the line's id).  They are still decisions of the file.
+.ai_api_answers_before <- function(study_dir) {
+  dec <- tfl_ai_decisions_read(study_dir)
+  src <- ifelse(is.na(dec$source), "", dec$source)
+  rx <- "^(answered before|answer),\\s*(Q[0-9]+),\\s*(.*)$"
+  at <- which(grepl(rx, src))
+  q <- .ai_api_questions_read(study_dir)
+  asked <- paste(q$request, q$id)
+  req <- trimws(sub(rx, "\\3", src[at]))
+  qid <- sub(rx, "\\2", src[at])
+  keep <- grepl("^answered before", src[at]) | !paste(req, qid) %in% asked
+  rec <- .ai_api_answers_read(study_dir)
+  at <- at[keep]
+  out <- data.frame(request = req[keep], id = qid[keep], topic = dec$topic[at],
+                    question = vapply(dec$id[at], function(d) as.character(rec[[d]]$question %||% NA_character_)[1L], ""),
+                    answer = dec$decision[at], decision = dec$id[at], stringsAsFactors = FALSE)
+  rownames(out) <- NULL
+  out
+}
+
 # The default a question says it took ("-- default taken: <x>"), NA when none
 .ai_api_default_taken <- function(text) {
   m <- regmatches(text, regexec("--\\s*default taken:\\s*([^\n]*)", text, ignore.case = TRUE))
@@ -31,7 +155,8 @@
   !is.na(a) & !is.na(b) & norm(a) == norm(b)
 }
 
-# The questions of ai/api/questions-*.yml: request, id, text, blocker
+# The questions of ai/api/questions-*.yml: request, id, text, blocker, late
+# (answered after its request was sent: .ai_api_questions_late())
 .ai_api_questions_read <- function(study_dir) {
   fs <- sort(list.files(file.path(study_dir, "ai", "api"), "^questions-.*[.]yml$", full.names = TRUE))
   rows <- lapply(fs, function(f) {
@@ -42,10 +167,11 @@
     data.frame(request = as.character(y$request %||% sub("^questions-(.*)[.]yml$", "\\1", basename(f))),
                id = vapply(qs, one, "", k = "id", na = NA_character_),
                text = vapply(qs, one, "", k = "text", na = ""),
-               blocker = vapply(qs, function(q) isTRUE(q$blocker), NA), stringsAsFactors = FALSE)
+               blocker = vapply(qs, function(q) isTRUE(q$blocker), NA),
+               late = vapply(qs, function(q) isTRUE(q$late), NA), stringsAsFactors = FALSE)
   })
   out <- do.call(rbind, c(list(data.frame(request = character(), id = character(), text = character(),
-                                          blocker = logical(), stringsAsFactors = FALSE)), rows))
+                                          blocker = logical(), late = logical(), stringsAsFactors = FALSE)), rows))
   rownames(out) <- NULL
   out
 }
@@ -98,7 +224,9 @@
 #'   `"<request>:Q2"`).
 #' @return `tfl_ai_api_questions()`: a data frame, a row a question:
 #'   `request`, `id`, `text`, `blocker`, `default_taken` (the default the
-#'   AI took; `NA` for a BLOCKER), `answered`, `answer`.
+#'   AI took; `NA` for a BLOCKER), `answered`, `answer`; `late`: answered
+#'   after its request was sent, so the drafts are written without the
+#'   answer.
 #'   `tfl_ai_api_answer()`: invisibly, a row a request the answers touch:
 #'   `request`, `questions` (the ids answered), `differs` (`TRUE` when an
 #'   answer differs from the default taken, or answers a BLOCKER: the
@@ -156,7 +284,9 @@ tfl_ai_api_questions <- function(study_dir) {
   }
   a$request <- as.character(a$request)
   a$id <- as.character(a$id)
-  a$answer <- trimws(as.character(a$answer))
+  # (6-6-6-4-3: a decision is one line of the file: an answer's lines are joined, " / "
+  # between them, so that a list of points keeps its sense)
+  a$answer <- gsub("\\s*[\r\n]+\\s*", " / ", trimws(as.character(a$answer)))
   a[, c("request", "id", "answer")]
 }
 
@@ -193,8 +323,18 @@ tfl_ai_api_answer <- function(study_dir, answers) {
   })
   # 6-6-6-4: into decisions.md, the defaults' lines replaced
   tfl_ai_decisions_write(study_dir, do.call(rbind, rows))
+  # (what each answer answers, kept with it: 6-6-6-4-2)
+  now <- tfl_ai_decisions_read(study_dir)
+  rec <- .ai_api_answers_read(study_dir)
+  for (i in seq_len(nrow(a))) {
+    k <- match(.ai_api_answer_source(q$id[at[i]], q$request[at[i]]), now$source)
+    if (!is.na(k) && !is.na(now$id[k])) {
+      rec[[now$id[k]]] <- list(request = q$request[at[i]], id = q$id[at[i]], question = q$text[at[i]])
+    }
+  }
+  .ai_api_answers_write(study_dir, rec)
   # 6-6-6-7: the same as the default taken, or not (a BLOCKER had none)
-  differs <- q$blocker[at] | !.ai_api_same(a$answer, q$default_taken[at])
+  differs <- q$blocker[at] | q$late[at] | !.ai_api_same(a$answer, q$default_taken[at])
   reqs <- unique(q$request[at])
   out <- data.frame(request = reqs,
                     questions = vapply(reqs, function(r) paste(q$id[at][q$request[at] == r], collapse = ", "), ""),
@@ -254,7 +394,8 @@ tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = F
 .ai_api_answered <- function(study_dir) {
   q <- tfl_ai_api_questions(study_dir)
   q <- q[!is.na(q$id), , drop = FALSE]
-  q$differs <- q$answered & (q$blocker | !.ai_api_same(q$answer, q$default_taken))
+  # (late: the drafts were written without the answer, whatever it is)
+  q$differs <- q$answered & (q$blocker | q$late | !.ai_api_same(q$answer, q$default_taken))
   reqs <- unique(q$request)
   send <- reqs[vapply(reqs, function(r) any(q$differs[q$request == r]), NA)]
   rest <- setdiff(reqs, send)
