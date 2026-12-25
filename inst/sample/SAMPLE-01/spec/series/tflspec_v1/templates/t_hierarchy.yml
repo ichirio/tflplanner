@@ -152,15 +152,15 @@ params:
       number of events, the records, counted at each row of the hierarchy.  Not with
       worst_var or ref_group.
   sort_by:
-    type: enum[frequency|levels]|map<column,enum[frequency|levels]>
+    type: enum[frequency|levels|risk_diff]|map<column,enum[frequency|levels|risk_diff]>
     input: table
     columns: {key: {label: {en: "Variable", ja: "変数"}}, value: {label: {en: "Order", ja: "並べ方"}}}
     choices: from_args(hierarchy)
     default: frequency
     step: content
     tier: other
-    description: "How the rows are ordered - frequency, the most frequent first (sort_column picks the count); levels, the code list's order, else the letters'. One word for every variable of hierarchy, or a word by variable ({AETOXGR: levels}); a variable not named takes frequency."
-    help: {ja: "行の並べ方。frequency は件数の多い順（件数の列は `sort_column` で選ぶ）、levels はコードリストの順、コードリストが無い変数は文字の順。1 つの値は `hierarchy` のすべての変数に使う。変数ごとにも書ける（例 `{AETOXGR: levels}`）。書かない変数は frequency になる。"}
+    description: "How the rows are ordered - frequency, the most frequent first (sort_column picks the count); levels, the code list's order, else the letters'; risk_diff, the largest risk difference first (signed; the first comparison when there are several; a row with no estimate last; equal differences by the total count, then the label; needs ref_group, and sort_column has no meaning for it). One word for every variable of hierarchy, or a word by variable ({AETOXGR: levels}); a variable not named takes frequency."
+    help: {ja: "行の並べ方。frequency は件数の多い順（件数の列は `sort_column` で選ぶ）、levels はコードリストの順、コードリストが無い変数は文字の順、risk_diff はリスク差（符号付き）の大きい順（比べる群が 2 つ以上の時は最初の比較の差。差を推定できない行は同じまとまりの最後。差が同じ時は全体の件数、次にラベルの順。`ref_group` が必要。`sort_column` は risk_diff の変数には使わない）。1 つの値は `hierarchy` のすべての変数に使う。変数ごとにも書ける（例 `{AETOXGR: levels}`）。書かない変数は frequency になる。"}
   col_header_n_data:
     type: string
     input: pick
@@ -191,13 +191,27 @@ params:
       A row of an outer level (a class) goes when no term under it reaches the limit,
       and keeps the count of all its records when it stays.
   min_pct_in:
-    type: enum[any|all|total]
+    type: string
+    values: [any, all, total]
     input: pick
-    choices: fixed
+    choices: fixed, levels(from_args(by))
+    free: true
     default: any
     step: analysis
     tier: other
-    description: Where min_pct must be reached; any group, all groups or the Total column.
+    description: Where min_pct must be reached; any group, all groups, the Total column, or
+      one group (its name; only that group's percentage counts). A group named any, all or total
+      cannot be chosen.
+  min_diff:
+    type: number
+    input: text
+    default: ~
+    step: analysis
+    tier: other
+    description: Keep only the rows whose risk difference is at least this many percentage
+      points (the group compared minus the control group, signed; negative values allowed).
+      With several groups compared, a row stays when any comparison reaches it. With min_pct
+      both must hold. Needs ref_group.
   analysis_ids:
     type: map<string,string>
     input: table
@@ -483,6 +497,9 @@ derive:
   hierarchy_keys: {if: "{page_by}", then: "{hierarchy_keys_page}", else: "{hierarchy_keys_plain}"}
   # (checks: compare without ref_group; compare of more than one group)
   hierarchy_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  # min_diff: the rows whose risk difference reaches it; the same step in the counts' analysis and the difference's
+  hierarchy_min_diff_step: {if: "{min_diff}", then: " | keep_min_diff({min_diff}, ref_group = \"{ref_group}\"{hierarchy_rd_compare_arg}{hierarchy_args_page})", else: ""}
+  hierarchy_min_diff_no_ref: {if: "{ref_group}", then: "", else: "{min_diff}"}
   hierarchy_rd_and_worst: {if: "{worst_var}", then: "{hierarchy_rd_on}"}
   # the column header: col_header whole when the report gives it (SR1399), else the one
   # the table's own arguments make (SR1400)
@@ -593,15 +610,38 @@ derive:
   hierarchy_outer_firsts: {each: "{hierarchy_sort_outer}", from: "{hierarchy_g1_no}", to: "{item}{index}"}
   hierarchy_outer_counts: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "frequency{index}", value: "-n@group{index}{hierarchy_count}"}}
   hierarchy_outer_names: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "levels{index}", value: "group{index}"}}
-  hierarchy_outer_keys: {pairs: ["{hierarchy_outer_counts}", "{hierarchy_outer_names}"], key: name, value: value}
+  # (risk_diff: the level's own difference of the first comparison, largest first, signed, a
+  # level with none last; equal differences by the level's count, then its name.  Each level
+  # is three keys, a (its order), b (its tie), c (its name): the slots a1 b1 c1 a2 b2 c2 ..
+  # are picked in that order, and a key that stands twice (a frequency level's b is its a)
+  # once.)
+  hierarchy_rd_first: {first: "{hierarchy_rd_groups}"}
+  hierarchy_rd_pick: {if: "{hierarchy_rd_multi}", then: "[{hierarchy_rd_first} vs {ref_group}]", else: ""}
+  hierarchy_outer_diffs: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "risk_diff{index}", value: "-estimate@group{index}{hierarchy_rd_pick}"}}
+  hierarchy_outer_keys: {pairs: ["{hierarchy_outer_counts}", "{hierarchy_outer_names}", "{hierarchy_outer_diffs}"], key: name, value: value}
   hierarchy_outer_first: {pick: "{hierarchy_outer_firsts}", from: "{hierarchy_outer_keys}"}
-  hierarchy_outer_pairs: {each: "{hierarchy_outer_first}", from: "{hierarchy_g1_no}", to: ["{item}", "group{index}"]}
+  hierarchy_outer_tie_counts: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "tie_frequency{index}", value: "-n@group{index}{hierarchy_count}"}}
+  hierarchy_outer_tie_names: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "tie_levels{index}", value: "group{index}"}}
+  hierarchy_outer_tie_diffs: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "tie_risk_diff{index}", value: "-n@group{index}"}}
+  hierarchy_outer_tie_keys: {pairs: ["{hierarchy_outer_tie_counts}", "{hierarchy_outer_tie_names}", "{hierarchy_outer_tie_diffs}"], key: name, value: value}
+  hierarchy_outer_tie_words: {each: "{hierarchy_sort_outer}", from: "{hierarchy_g1_no}", to: "tie_{item}{index}"}
+  hierarchy_outer_tie: {pick: "{hierarchy_outer_tie_words}", from: "{hierarchy_outer_tie_keys}"}
+  hierarchy_slot_a: {each: "{hierarchy_outer_first}", from: "{hierarchy_g1_no}", to: {name: "a{index}", value: "{item}"}}
+  hierarchy_slot_b: {each: "{hierarchy_outer_tie}", from: "{hierarchy_g1_no}", to: {name: "b{index}", value: "{item}"}}
+  hierarchy_slot_c: {each: "{hierarchy_outer_first}", from: "{hierarchy_g1_no}", to: {name: "c{index}", value: "group{index}"}}
+  hierarchy_slot_map: {pairs: ["{hierarchy_slot_a}", "{hierarchy_slot_b}", "{hierarchy_slot_c}"], key: name, value: value}
+  hierarchy_slot_names: {each: "{hierarchy_outer_first}", from: "{hierarchy_g1_no}", to: ["a{index}", "b{index}", "c{index}"]}
+  hierarchy_outer_pairs: {pick: "{hierarchy_slot_names}", from: "{hierarchy_slot_map}"}
   hierarchy_outer_sort: {unique: "{hierarchy_outer_pairs}"}
   hierarchy_inner_sort: {if: "{hierarchy_sort_inner}", is: frequency, then: ["-n{hierarchy_count}", label]}
+  hierarchy_inner_sort_rd: {if: "{hierarchy_sort_inner}", is: risk_diff, then: ["-estimate{hierarchy_rd_pick}", "-n", label]}
   hierarchy_sort:
-    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "{hierarchy_inner_sort}"]
+    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "{hierarchy_inner_sort}", "{hierarchy_inner_sort_rd}"]
   # (check: sort_column with no level by frequency)
   hierarchy_levels_column: {if: "{hierarchy_sort_values}", has: frequency, then: "", else: "{sort_column}"}
+  # (check: risk_diff with no ref_group)
+  hierarchy_sort_rd: {if: "{hierarchy_sort_values}", has: risk_diff, then: true}
+  hierarchy_sort_rd_no_ref: {if: "{ref_group}", then: "", else: "{hierarchy_sort_rd}"}
 check:
   - fail: {value: "{hierarchy_rd_by_many}"}
     args: [ref_group, by]
@@ -609,11 +649,17 @@ check:
   - fail: {value: "{hierarchy_rd_no_ref}"}
     args: [compare]
     message: "compare needs ref_group, the control group the difference is taken from."
+  - fail: {value: "{hierarchy_min_diff_no_ref}"}
+    args: [min_diff]
+    message: "min_diff is a risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_rd_and_worst}"}
     message: "ref_group (the risk difference) and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_levels_column}"}
     args: [sort_by, sort_column]
-    message: "sort_column picks the count of the frequency order; it is not used with sort_by levels."
+    message: "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff."
+  - fail: {value: "{hierarchy_sort_rd_no_ref}"}
+    args: [sort_by, ref_group]
+    message: "sort_by risk_diff orders the rows by the risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_events_worst}"}
     args: [event_count, worst_var]
     message: "event_count and worst_var are two layouts of the columns; give one of them."
@@ -651,7 +697,7 @@ analysis:
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}{hierarchy_worst_arg}{hierarchy_events_arg}
-    post: !r keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page})
+    post: !r keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}){hierarchy_min_diff_step}
     formats: "{formats}"
   # the risk difference of each row (ref_group): the same nested count, its
   # rows the terms HIER keeps, then the difference's (study helper
@@ -668,7 +714,7 @@ analysis:
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}
-    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(ref_group = "{ref_group}"{hierarchy_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page}{hierarchy_rd_one_other})'
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}){hierarchy_min_diff_step} | ard_risk_diff(ref_group = "{ref_group}"{hierarchy_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page}{hierarchy_rd_one_other})'
 content:
   - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}", keys: "{hierarchy_keys}"}
   - table_plan: {cols: "{hierarchy_cols}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
