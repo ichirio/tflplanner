@@ -48,7 +48,7 @@
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
-      return(shiny::div(class = "small text-muted",
+      return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()

@@ -153,6 +153,12 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
              md5 = x$md5[i], stringsAsFactors = FALSE)
 }
 
+# The RTF a report's latest OK run made (NA: no such run)
+.run_rtf <- function(study, id) {
+  root <- .latest_ok(study, id)$path[1L]
+  if (is.na(root)) NA_character_ else file.path(root, report_info(study$planner, id)$file)
+}
+
 # The newest row of each id and part, whatever its status: `output_id`,
 # `status`, `path`, `finished`, `program` (study-relative) and its `md5`,
 # `log` (absolute) and `note` (what run.csv says of it).  NA where no run
