@@ -172,7 +172,7 @@ test_that("step 4: the buttons tick the new, the updated and the changed drafts"
   })
 })
 
-test_that("step 4: a draft unticked stays so when the open study is read again; another study has its own ticks", {
+test_that("6-5-1-9: a draft unticked stays so when the open study is read again; another study has its own ticks", {
   .copy_mocks()
   # (the folder is read, as the real one does: read again with the study)
   local_mocked_bindings(.ai_list = function(dir) {
@@ -198,6 +198,51 @@ test_that("step 4: a draft unticked stays so when the open study is read again; 
     session$flushReact()
     session$flushReact()
     expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+  })
+})
+
+test_that("6-5-1-9: what the person unticked only the person ticks again, also after an ERROR in between; a draft never seen is ticked", {
+  st <- c(A = "ok", B = "ok", C = "no answer")
+  local_mocked_bindings(
+    .ai_list = function(dir) {
+      force(dir)
+      d <- .copy_list()[1:3, ]
+      d$status <- unname(st)
+      d$file <- "ai/spec/outputs/x.yml"
+      d
+    },
+    .ai_adopt_plan = function(dir, ids) data.frame(output_id = ids, status = "new"))
+  ver <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, function() tempdir(), ver, function(...) TRUE, notify = function(...) NULL,
+                   guarded = function(x) x, t = function(x) x)
+  }, {
+    said <- function(...) {
+      now <- c(...)
+      st[names(now)] <<- now
+      ver(shiny::isolate(ver()) + 1L)
+      session$flushReact()
+      session$flushReact()
+      output$list_ticked$html
+    }
+    session$flushReact()
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+    # by its box: A away, at ERROR, mended
+    session$setInputs(ck_toggle = list(id = "A", on = FALSE))
+    expect_match(said(A = "error"), "1 ticked", fixed = TRUE)
+    expect_match(said(A = "ok"), "1 ticked", fixed = TRUE)
+    # B, still ticked, comes back ticked; C, answered for the first time, is ticked
+    said(B = "error")
+    expect_match(said(B = "ok"), "1 ticked", fixed = TRUE)
+    expect_match(said(C = "ok"), "2 ticked", fixed = TRUE)
+    # ticked again by the person: it counts as any other
+    session$setInputs(ck_toggle = list(id = "A", on = TRUE))
+    said(A = "error")
+    expect_match(said(A = "ok"), "3 ticked", fixed = TRUE)
+    # by a button: none, then one mended
+    session$setInputs(list_none = 1)
+    said(A = "error")
+    expect_match(said(A = "ok"), "0 ticked", fixed = TRUE)
   })
 })
 

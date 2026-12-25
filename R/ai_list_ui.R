@@ -262,7 +262,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   ticked <- shiny::reactiveVal(character())
   redraw <- shiny::reactiveVal(0L)
   # (the list read again: the ticks the person left kept, the drafts new
-  # to the list ticked as at first)
+  # to the list ticked as at first; 6-5-1-9: what the person unticked, `off`,
+  # only the person ticks again -- also a draft that was at ERROR in between)
   seen <- new.env()
   shiny::observeEvent(listed(), {
     d <- listed()
@@ -270,7 +271,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       seen$ids <- NULL
       return(ticked(character()))
     }
-    first <- .ai_ticked_first(d, copy_state())
+    first <- setdiff(.ai_ticked_first(d, copy_state()), seen$off)
     ticked(if (is.null(seen$ids)) first
            else union(intersect(ticked(), d$output_id[.ai_adoptable(d)]), setdiff(first, seen$ids)))
     # (a report with no draft yet -- "not answered" -- is not seen: its draft,
@@ -280,14 +281,19 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   # (another study: its own ticks, before its list is read; the same one read
   # again keeps them)
   shiny::observeEvent(path(), {
-    if (!is.null(seen$path) && !identical(seen$path, path())) seen$ids <- NULL
+    if (!is.null(seen$path) && !identical(seen$path, path())) seen$ids <- seen$off <- NULL
     seen$path <- path()
   }, priority = 1)
   shiny::observeEvent(input$ck_toggle, {
     id <- input$ck_toggle$id
-    ticked(if (isTRUE(input$ck_toggle$on)) union(ticked(), id) else setdiff(ticked(), id))
+    on <- isTRUE(input$ck_toggle$on)
+    seen$off <- if (on) setdiff(seen$off, id) else union(seen$off, id)
+    ticked(if (on) union(ticked(), id) else setdiff(ticked(), id))
   })
+  # (a button: what it leaves out is unticked by the person, too)
   set_ticked <- function(ids) {
+    d <- listed()
+    seen$off <- setdiff(union(seen$off, if (!is.null(d)) d$output_id[.ai_adoptable(d)]), ids)
     ticked(ids)
     redraw(redraw() + 1L)
   }
