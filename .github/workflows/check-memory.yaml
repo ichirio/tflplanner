@@ -1,0 +1,36 @@
+# s1/check-memory only, never merged: why the check jobs lose their runner in the tests
+on:
+  push:
+    branches: [s1/check-memory]
+  workflow_dispatch:
+name: check-memory
+permissions:
+  contents: read
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    name: memory (ubuntu-latest, release)
+    timeout-minutes: 150
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      _R_CHECK_FORCE_SUGGESTS_: 'false'
+      _R_CHECK_CRAN_INCOMING_: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+      - name: Check, the tests only, with the memory written every 20 s
+        shell: bash
+        run: |
+          export MEM_LOG="$RUNNER_TEMP/files.log"; touch "$MEM_LOG"
+          free -m; df -m; mount | grep -E ' /tmp ' || echo "/tmp is no mount of its own"
+          bash tools/mem-watch.sh /tmp "$MEM_LOG" & w=$!
+          Rscript -e 'rcmdcheck::rcmdcheck(args = c("--no-manual", "--as-cran", "--no-examples", "--ignore-vignettes", "--no-codoc"), build_args = c("--no-manual", "--no-build-vignettes"), error_on = "never", check_dir = "check")'; s=$?
+          kill $w; cat "$MEM_LOG"; exit $s
