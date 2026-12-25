@@ -605,8 +605,11 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       rows.push(r);
     });
     var parse = function(k) { try { return JSON.parse(el.getAttribute(k) || '[]'); } catch (e) { return []; } };
-    return JSON.stringify({shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
-                           kinds: parse('data-kinds'), rows: rows});
+    var st = {shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
+              kinds: parse('data-kinds'), rows: rows};
+    // (the keys a row with no key is for: .tbl_read())
+    if (el.hasAttribute('data-rest')) st.rest = parse('data-rest');
+    return JSON.stringify(st);
   }
   // a list cell made a selectize: several values in order, the choices
   // offered, another typed (a comma kept in it: group2, group3)

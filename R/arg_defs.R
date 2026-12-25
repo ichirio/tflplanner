@@ -226,7 +226,11 @@
     populations = , study_data = , stats = , format_sets = , styles = ,
     tokens = .choice_ctx(ctx, p$name),
     fixed = values,
-    from_args = unique(unlist(lapply(ctx$args[p$args], function(v) if (is.atomic(v)) as.character(v)))),
+    # (an argument not written: its default, as .choice_ref() reads it)
+    from_args = unique(unlist(lapply(p$args, function(a) {
+      v <- ctx$args[[a]] %||% ctx$defaults[[a]]
+      if (is.atomic(v)) as.character(v)
+    }))),
     .choice_unknown_stop(p$name))
   .choice_vec(x)
 }

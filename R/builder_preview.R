@@ -436,6 +436,19 @@ header_token_labels <- function(choices, tokens = NULL) {
        style = sprintf("width: calc(%dch + %dpx);", sum(as.integer(fallback)), 12L * n))
 }
 
+# Each page's heading where the RTF prints one (plan_paginate_group(heading = ,
+# heading_at = ): "Parameter: Hemoglobin (g/L)"): the page's name, without the
+# "...2" that keeps the names of a value's further pages apart; NULL: none
+.pv_page_headings <- function(pages) {
+  lapply(seq_along(pages), function(i) {
+    at <- attr(pages[[i]], "rtf_heading_at", exact = TRUE)
+    nm <- names(pages)[i]
+    if (!length(at) || !length(nm) || is.na(nm)) return(NULL)
+    nm <- sub("[.]{3}[0-9]+$", "", nm)
+    if (nzchar(nm)) nm
+  })
+}
+
 #' @rdname preview_pages
 #' @noRd
 preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL) {
@@ -519,6 +532,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     htmltools::tagList(
       if (length(pages) > 1L) htmltools::div(
         class = "rp-pv-page", sprintf("%d / %d", i, length(pages))),
+      if (!is.null(heads[[i]])) htmltools::div(class = "rp-pv-heading", heads[[i]]),
       # (wider than the card: it scrolls, it is not cut)
       htmltools::div(
         class = "rp-pv-wrap",
@@ -530,6 +544,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
           htmltools::tags$thead(head), htmltools::tags$tbody(body))))
   }
   n <- min(length(pages), max_pages)
+  heads <- .pv_page_headings(pages[seq_len(n)])
   htmltools::tagList(lapply(seq_len(n), function(i) one(pages[[i]], i)))
 }
 
