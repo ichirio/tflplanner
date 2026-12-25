@@ -1,0 +1,147 @@
+spec_version: 3
+id: 14.3.4.2
+kind: table
+label: 'Shift Table of Laboratory Values: Baseline versus Worst Post-baseline Normal
+  Range Category'
+template:
+  name: tflspec_v1/t_shift
+  from: ADLB
+  subject_from: ADSL
+  population: SAF
+  by: TRT01A
+  where: ONTRTFL == "Y" & !(ABLFL %in% "Y") & AVISIT != "WORST POST-BASELINE"
+  denominator: rec_sub
+  heading: Baseline category
+  post_header: 'Worst post-baseline [a]: {col}'
+  baseline_total_label: Total [b]
+  value_labels:
+    PARAMCD:
+      ALT: Alanine Aminotransferase (U/L)
+      AST: Aspartate Aminotransferase (U/L)
+      BILI: Bilirubin (umol/L)
+      HGB: Hemoglobin (g/L)
+      NEUT: Neutrophils (10^9/L)
+      PLAT: Platelets (10^9/L)
+codelists:
+  BNRIND:
+    - value: LOW
+      label: Low
+    - value: NORMAL
+      label: Normal
+    - value: HIGH
+      label: High
+  ANRIND:
+    - value: LOW
+      label: Low
+    - value: NORMAL
+      label: Normal
+    - value: HIGH
+      label: High
+data:
+  - id: rec_sub
+    then: !r dplyr::group_by(USUBJID, PARAMCD) |> dplyr::mutate(ANRIND = ifelse(any(ANRIND
+      == "HIGH"), "HIGH", ifelse(any(ANRIND == "LOW"), "LOW", "NORMAL"))) |> dplyr::ungroup()
+      |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)
+content:
+  - plan_levels:
+      TRT01A:
+        - Placebo
+        - Drug A 10 mg
+        - Drug A 20 mg
+  - plan_cells:
+      categorical:
+        - !r n == 0 ~ "0"
+        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+        - '{n} ({p:.1f%}%)'
+  - plan_columns:
+      widths:
+        row_label: 2
+        .values: 1
+page:
+  footer:
+    '1':
+      left: '[a] Worst = the category furthest from Normal over all post-baseline
+        on-treatment values.'
+    '2':
+      left: Low / Normal / High = below / within / above the laboratory normal range
+        (ADLB.ANRLO, ADLB.ANRHI).
+    '3':
+      left: Percentages are based on the number of subjects with at least one post-baseline
+        value in each treatment (the Total row).
+    '4':
+      left: Baseline is the last non-missing value on or before the first dose of
+        study drug (ADLB.ABLFL = 'Y').
+ai:
+  assumptions:
+    - where: data
+      item: population
+      assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and
+        SAP 9.4
+      value: SAF
+      from: shell
+    - where: analysis
+      item: arm
+      assumption: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug
+        A 20 mg
+      value: TRT01A
+      from: shell
+    - where: data
+      item: where
+      assumption: the on-treatment post-baseline records (ONTRTFL == 'Y', not the
+        baseline record) of the scheduled visits; the derived WORST POST-BASELINE
+        visit is not used, the worst is made from the records
+      value: ONTRTFL == "Y" & !(ABLFL %in% "Y") & AVISIT != "WORST POST-BASELINE"
+      from: shell
+    - where: data
+      item: worst
+      assumption: the worst post-baseline category of a subject and parameter is High
+        if any value is High, else Low if any is Low, else Normal; a subject with
+        both Low and High counts as High
+      value: ANRIND worst by USUBJID and PARAMCD
+      from: SAP 9.4
+    - where: analysis
+      item: denominator
+      assumption: the percent is of the subjects with at least one post-baseline value
+        for the parameter in the arm, the Total row; a subject without one is not
+        in the table; the header N is the arm's subjects in ADSL
+      value: lb_den, one row a subject and parameter
+      from: shell
+    - where: content
+      item: baseline category
+      assumption: rows Low, Normal, High from BNRIND, then Missing when a subject
+        has no baseline category, then Total
+      value: BNRIND
+      from: shell
+    - where: content
+      item: plan_cells
+      assumption: a zero count prints 0 without a percent and a percent above 0 and
+        below 0.05 prints <0.1% (SAP 5.5)
+      value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+      from: SAP 5.5
+    - where: content
+      item: widths
+      assumption: 'the stub twice a value column: the baseline labels are short but
+        the nine value columns hold cells such as xx (xx.x%) and a long header'
+      value: row_label 2, .values 1
+      from: programmer convention
+    - where: data
+      item: param
+      assumption: all parameters of ADLB, a page each, in the order ALT, AST, BILI,
+        HGB, NEUT, PLAT (the code order), the page heading shows PARAM
+      value: PARAMCD
+      from: shell
+  confirm:
+    - where: template
+      item: tflspec_v1/t_shift
+      why: the request's likely template; the shell's baseline rows by worst post-baseline
+        columns per arm fit it
+    - where: data
+      item: rec_sub
+      why: the worst category is made by a then step on the template's records and
+        a one-row-a-subject denominator row; the template takes it as written and
+        no build has checked it
+    - where: content
+      item: header
+      why: the shell repeats Worst post-baseline [a] in every column; here it is each
+        column's heading text under the arm
+

@@ -1,0 +1,8 @@
+request: T-LB-SUM
+questions:
+- id: Q1
+  text: "Q1 [T-LB-SUM] 14.3.4.1: 検査値の小数の桁は、何から決めますか。\n  where: SAP 5.5: 平均は元のデータより 1 桁多く、SD は 2 桁多く\n    シェル T-LB-SUM: 桁の指定なし\n  choices: (a) 全項目 2 桁とみなす: 平均 3 桁、SD 4 桁; (b) 検査項目ごとの元の桁: 項目ごとに桁が変わる\n  -- default taken: 全項目 2 桁とみなす"
+  blocker: no
+- id: Q2
+  text: "Q2 [T-LB-SUM] 14.3.4.1: ベースラインの行に、投与後の値がない被験者も入れますか。\n  where: SAP 9.3: 投与後の来院に値がある被験者だけ\n    シェル T-LB-SUM: 記載なし\n  choices: (a) 入れる: ベースラインの値がある全員; (b) 入れない: SAP のとおり\n  -- default taken: 入れる"
+  blocker: no

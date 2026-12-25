@@ -1,0 +1,22 @@
+templates: yes
+adam: data/adam
+book: docs/toc.xlsx
+reads: []
+docs: ai/docs/sap.md
+docs_from: ai/docs/sap.docx
+max_reads: 3
+tflplanner: 0.0.2.9286
+tflspec: 0.0.24.9239
+kit_md5:
+  ai/AGENTS.md: 0e8c2d1617bef3e5978908d1a63dd6b5
+  AGENTS.md: f46081b9249d0378804e536dfdef81e8
+  .github/copilot-instructions.md: f46081b9249d0378804e536dfdef81e8
+  ai/.github/copilot-instructions.md: 5d805994e4ad7b160859eef741cb9908
+  ai/CLAUDE.md: 10dc16a3b255012a7b9565e156f54b0d
+  ai/.claude/settings.json: 5646b5ed70f1eca3d01575b9119fcd8a
+  run.R: 7681f9997f0cc5bd61574faed40082ab
+  ai/agent_prompt.md: 6c6057d772cb4ca77e939636e069f226
+  ai/instructions-figure.md: 1d92a28166008e4728e4890e202f8eee
+  ai/instructions-table.md: b712b10869345fba535fbd9c5aabb77b
+  ai/knowledge/index.md: a5787bad77e0ec9bc135f58dc83c1443
+  made_by: tflplanner 0.0.2.9286 tflspec 0.0.24.9239

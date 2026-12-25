@@ -1,0 +1,11 @@
+spec_version: 3
+study_id: DMY-TALK
+title: '見本: AI と相談する (fictional)'
+settings:
+  output_path: output/tfl
+  program_dir: programs/tfl
+  file: '{output_id}.rtf'
+keys:
+  id: USUBJID
+ai:
+  language: Japanese

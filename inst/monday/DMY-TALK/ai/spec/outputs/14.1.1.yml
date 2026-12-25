@@ -1,0 +1,224 @@
+spec_version: 3
+id: 14.1.1
+kind: table
+label: Demographic and Baseline Characteristics
+template:
+  name: tflspec_v1/t_dm_baseline
+  from: ADSL
+  population: SAF
+  by: TRT01A
+  continuous:
+    - AGE
+    - BMIBL
+  categorical:
+    - AGEGR1
+    - SEX
+    - RACE
+    - ETHNIC
+    - ECOGBL
+  total: true
+  total_label: Total
+  missing_row: false
+  labels:
+    AGE: Age (years)
+    AGEGR1: Age group, n (%)
+    BMIBL: Body mass index (kg/m2)
+    SEX: Sex, n (%)
+    RACE: Race, n (%)
+    ETHNIC: Ethnicity, n (%)
+    ECOGBL: Baseline ECOG performance status, n (%)
+  value_labels:
+    AGEGR1:
+      <65: <65
+      '>=65': '>=65'
+    SEX:
+      M: Male
+      F: Female
+    RACE:
+      ASIAN: Asian
+      BLACK OR AFRICAN AMERICAN: Black or African American
+      WHITE: White
+      OTHER: Other
+    ETHNIC:
+      HISPANIC OR LATINO: Hispanic or Latino
+      NOT HISPANIC OR LATINO: Not Hispanic or Latino
+      NOT REPORTED: Not reported
+    ECOGBL:
+      '0': '0'
+      '1': '1'
+      '2': '2'
+  cells:
+    'n': '{N}'
+    Mean (SD):
+      - !r N < 3 ~ "{mean} (-)"
+      - '{mean} ({sd})'
+    Median: '{median}'
+    Min, Max: '{min}, {max}'
+  formats:
+    AGE:mean: 1
+    AGE:sd: 2
+    AGE:median: 1
+    AGE:min: 0
+    AGE:max: 0
+    BMIBL:mean: 1
+    BMIBL:sd: 2
+    BMIBL:median: 1
+    BMIBL:min: 1
+    BMIBL:max: 1
+codelists:
+  AGEGR1:
+    - value: <65
+      label: <65
+    - value: '>=65'
+      label: '>=65'
+  SEX:
+    - value: M
+      label: Male
+    - value: F
+      label: Female
+  RACE:
+    - value: ASIAN
+      label: Asian
+    - value: BLACK OR AFRICAN AMERICAN
+      label: Black or African American
+    - value: WHITE
+      label: White
+    - value: OTHER
+      label: Other
+  ETHNIC:
+    - value: HISPANIC OR LATINO
+      label: Hispanic or Latino
+    - value: NOT HISPANIC OR LATINO
+      label: Not Hispanic or Latino
+    - value: NOT REPORTED
+      label: Not reported
+  ECOGBL:
+    - value: '0'
+      label: '0'
+    - value: '1'
+      label: '1'
+    - value: '2'
+      label: '2'
+content:
+  - plan_levels:
+      variable:
+        - AGE
+        - AGEGR1
+        - BMIBL
+        - SEX
+        - RACE
+        - ETHNIC
+        - ECOGBL
+      TRT01A:
+        - Placebo
+        - Drug A 10 mg
+        - Drug A 20 mg
+  - plan_cells:
+      categorical:
+        - !r n == 0 ~ "0"
+        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+        - '{n} ({p:.1f%}%)'
+  - plan_columns:
+      widths:
+        row_label: 3
+        .values: 1
+page:
+  footer:
+    '1':
+      left: Percentages are based on the number of subjects in the population in each
+        column (N).
+    '2':
+      left: SD = Standard deviation. ECOG = Eastern Cooperative Oncology Group.
+ai:
+  assumptions:
+    - where: data
+      item: population
+      assumption: Safety Analysis Set (SAFFL == 'Y'), the flag in the shell's programming
+        note
+      value: SAF
+      from: shell
+    - where: analysis
+      item: arm
+      assumption: columns by TRT01A as the shell and SAP 7 say; Placebo, Drug A 10
+        mg, Drug A 20 mg in this order
+      value: TRT01A
+      from: shell
+    - where: template
+      item: total
+      assumption: a Total column of all three arms combined; the SAP's "All Drug A"
+        column (SAP 5.1, 12) is not used because the shell has Total
+      value: 'total: true'
+      from: shell
+    - where: analysis
+      item: denominator
+      assumption: percentages are of the subjects of the population in each column,
+        the column's N
+      value: column N
+      from: shell
+    - where: analysis
+      item: variables
+      assumption: only the variables of the shell are shown; SAP 7 also lists region,
+        weight, height, tumour type, time since diagnosis and prior regimens, which
+        the shell leaves out
+      value: AGE, AGEGR1, BMIBL, SEX, RACE, ETHNIC, ECOGBL
+      from: shell
+    - where: content
+      item: ECOGBL levels
+      assumption: ECOG 0, 1 and 2 are shown, as the shell lists them, though SAP 7
+        names only 0 and 1
+      value: 0, 1, 2
+      from: shell
+    - where: content
+      item: missing_row
+      assumption: 'no Missing row: the shell has none and the summary shows no missing
+        value for these variables'
+      value: 'missing_row: false'
+      from: shell
+    - where: content
+      item: plan_cells
+      assumption: a zero count prints 0 without a percent and a percent above 0 and
+        below 0.05 prints <0.1% (SAP 5.5)
+      value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+      from: SAP 5.5
+    - where: content
+      item: Mean (SD)
+      assumption: the SD prints as - when fewer than 3 subjects have a value (SAP
+        5.5)
+      value: N < 3
+      from: SAP 5.5
+    - where: content
+      item: digits
+      assumption: 'digits as the shell shows them: age mean xx.x, SD xx.xx, median
+        xx.x, min and max whole; BMI one decimal for mean, median, min and max, SD
+        two'
+      value: formats AGE, BMIBL
+      from: shell
+    - where: content
+      item: labels
+      assumption: row labels and category order as the shell writes them (title case;
+        Other, Not reported)
+      value: value_labels and codelists
+      from: shell
+    - where: content
+      item: widths
+      assumption: 'stub about 3 times a value column: the longest label, Baseline
+        ECOG performance status, n (%), against a cell such as xx.x (xx.xx) with four
+        value columns'
+      value: row_label 3, .values 1
+      from: programmer convention
+    - where: page
+      item: footnotes
+      assumption: the shell's two footnotes in the footer; the Program line is the
+        study's own footer
+      value: 2 lines
+      from: shell
+  confirm:
+    - where: template
+      item: tflspec_v1/t_dm_baseline
+      why: the TOC and shell name no template; this one is the series' demographics
+        template and fits the layout
+    - where: content
+      item: stub heading
+      why: the shell's stub heading cell is empty; the template's default header prints
+        Characteristic over the stub
+

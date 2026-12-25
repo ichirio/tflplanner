@@ -1,0 +1,136 @@
+spec_version: 3
+id: 16.2.7.1
+kind: listing
+label: Listing of Serious Adverse Events
+template:
+  name: tflspec_v1/l_records
+  from: ADAE
+  subject_from: ADSL
+  population: SAF
+  where: AESER == "Y"
+  subject_vars:
+    - AGE
+    - SEX
+  sort:
+    - TRT01AN
+    - USUBJID
+    - ASTDT
+    - AEDECOD
+  columns:
+    - vars: TRT01A
+      label: Treatment
+      width: 10
+      collapse_repeats: true
+    - vars: USUBJID
+      label: Subject ID
+      width: 16
+      collapse_repeats: true
+    - vars: AGESEX
+      label: Age/Sex
+      width: 8
+    - vars:
+        - AEBODSYS
+        - AEDECODM
+        - AETERM
+      label: |-
+        System Organ Class/
+        Preferred Term/
+        Verbatim Term
+      width: 20
+    - vars: ASTDTC
+      label: |-
+        Start Date
+        (Study Day)
+      width: 15
+    - vars: AENDTC
+      label: |-
+        End Date
+        (Study Day)
+      width: 15
+    - vars: AESEV
+      label: Severity
+      width: 8
+    - vars: AERELC
+      label: Related
+      width: 7
+    - vars: AEACN
+      label: Action Taken
+      width: 11
+    - vars: AEOUT
+      label: Outcome
+      width: 12
+data:
+  - id: lst_sub
+    derive: !r 'AGESEX = paste0(AGE, "/", SEX) | AEDECODM = ifelse(TRTEMFL == "Y",
+      AEDECOD, paste0(AEDECOD, " #")) | ASTDTC = ifelse(is.na(ASTDT), "", paste0(format(ASTDT,
+      "%Y-%m-%d"), " (", ASTDY, ")")) | AENDTC = ifelse(is.na(AENDT), "", paste0(format(AENDT,
+      "%Y-%m-%d"), " (", AENDY, ")")) | AERELC = ifelse(AEREL == "RELATED", "Yes",
+      "No")'
+content: []
+page:
+  footer:
+    '1':
+      left: '# Not treatment-emergent.'
+    '2':
+      left: Study day is relative to the first dose of study drug (Day 1).
+ai:
+  assumptions:
+    - where: data
+      item: population
+      assumption: Safety Analysis Set (SAFFL == 'Y'), as the shell and SAP 10 say;
+        the TOC's Full Analysis Set is taken as a slip
+      value: SAF
+      from: D2
+      question: Q2
+    - where: data
+      item: where
+      assumption: every serious adverse event, treatment-emergent or not
+      value: AESER == "Y"
+      from: shell
+    - where: data
+      item: sort
+      assumption: sorted by treatment (TRT01AN), USUBJID, ASTDT, AEDECOD
+      value: TRT01AN, USUBJID, ASTDT, AEDECOD
+      from: shell
+    - where: data
+      item: age/sex
+      assumption: age and sex come from ADSL by USUBJID and print as 64/M
+      value: AGE/SEX
+      from: shell
+    - where: data
+      item: related
+      assumption: Related is Yes when AEREL is RELATED, else No
+      value: AEREL == "RELATED"
+      from: shell
+    - where: data
+      item: not treatment-emergent
+      assumption: 'an event with TRTEMFL not Y has # after the PT'
+      value: TRTEMFL != "Y"
+      from: shell
+    - where: content
+      item: dates
+      assumption: start and end dates print as YYYY-MM-DD (study day); a missing end
+        date is blank
+      value: ASTDT (ASTDY), AENDT (AENDY)
+      from: shell
+    - where: content
+      item: widths
+      assumption: 'each column wide enough for its longest word or value: a subject
+        id on one line (16), dates 15, short columns 7 to 8, the term column takes
+        the rest; scaled to the page'
+      value: 10, 16, 8, 20, 15, 15, 8, 7, 11, 12
+      from: programmer convention
+  confirm:
+    - where: template
+      item: tflspec_v1/l_records
+      why: the request's likely template; one record a serious event with the shell's
+        columns fits it
+    - where: data
+      item: derive
+      why: 'the derived columns (Age/Sex, PT with #, dates, Related) are written on
+        the template''s record row and no build has checked them'
+    - where: data
+      item: population
+      why: the TOC names the Full Analysis Set while the shell and the SAP name the
+        Safety Analysis Set
+

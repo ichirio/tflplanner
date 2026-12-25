@@ -1,0 +1,117 @@
+# Defaults
+
+Every default the drafts took, the most important first. The questions (ai/questions-end.md) are the ones the agent was unsure of; read these too.
+
+## For the person: the defaults the agent chose
+
+Only the defaults whose source is no document (not the shell, the SAP, the TOC, the define, a dataset or a decision from the chat): the agent's own conventions. A line a topic across the reports, the most reports first.
+
+### 1. Changes the numbers (0)
+
+- (none)
+
+### 2. Changes the rows or statistics (0)
+
+- (none)
+
+### 3. Changes the text or the look (5)
+
+- widths: row_label 3, .values 1 (2 reports: 14.1.1, 14.1.2) (from: programmer convention)
+- widths: row_label 4, .values 1 (2 reports: 14.3.1.1, 14.3.1.2) (from: programmer convention)
+- widths: row_label 1, .values 1 (1 report: 14.3.4.1) (from: programmer convention)
+- widths: row_label 2, .values 1 (1 report: 14.3.4.2) (from: programmer convention)
+- widths: 10, 16, 8, 20, 15, 15, 8, 7, 11, 12 (1 report: 16.2.7.1) (from: programmer convention)
+
+## Every default, by report
+
+### 1. Changes the numbers (39)
+
+- 14.1.1 data/population: Safety Analysis Set (SAFFL == 'Y'), the flag in the shell's programming note (from: shell)
+- 14.1.1 analysis/arm: columns by TRT01A as the shell and SAP 7 say; Placebo, Drug A 10 mg, Drug A 20 mg in this order (from: shell)
+- 14.1.1 analysis/denominator: percentages are of the subjects of the population in each column, the column's N (from: shell)
+- 14.1.1 content/missing_row: no Missing row: the shell has none and the summary shows no missing value for these variables (from: shell)
+- 14.1.2 data/population: Full Analysis Set (FASFL == 'Y'), the flag in the shell's programming note (from: shell)
+- 14.1.2 analysis/arm: columns by TRT01P as the shell and SAP 7 say; Placebo, Drug A 10 mg, Drug A 20 mg in this order (from: shell)
+- 14.1.2 analysis/denominator: percentages are of the subjects of the population in each column, the column's N (from: shell)
+- 14.1.2 content/missing_row: no Missing row: the shell has none and the summary shows no missing value for these variables (from: shell)
+- 14.2.1 data/population: Full Analysis Set: the TOC leaves the population empty and the shell does not name one, SAP 5.1 gives FAS for the primary PFS analyses (Figure 14.2.1) (from: SAP)
+- 14.2.1 data/param: the parameter is PFS, as the shell's note (from: shell)
+- 14.2.1 analysis/arm: one curve per planned treatment TRT01P, as the shell and SAP 5.1 (from: shell)
+- 14.2.1 data/censoring: an event when CNSR is 0, censored when CNSR is 1, as the shell (from: shell)
+- 14.3.1.1 data/population: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell, the TOC and SAP 5.1 (from: shell)
+- 14.3.1.1 analysis/arm: columns by actual treatment TRT01A in the order Placebo, Drug A 10 mg, Drug A 20 mg (from: shell)
+- 14.3.1.1 data/where: treatment-emergent is TRTEMFL == 'Y', as the shell's programming note (from: shell)
+- 14.3.1.1 analysis/denominator: percentages are of the subjects of the Safety Analysis Set in each column (the N under the arm); a subject is counted once in a SOC and once in a PT (from: shell)
+- 14.3.1.2 data/population: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell, the TOC and SAP 5.1 (from: shell)
+- 14.3.1.2 analysis/arm: columns by actual treatment TRT01A in the order Placebo, Drug A 10 mg, Drug A 20 mg (from: shell)
+- 14.3.1.2 data/where: treatment-emergent (TRTEMFL == 'Y') and serious (AESER == 'Y'), as the TOC note and the shell (from: shell)
+- 14.3.1.2 analysis/denominator: percentages are of the subjects of the Safety Analysis Set in each column (the N under the arm); a subject is counted once in a SOC and once in a PT (from: shell)
+- 14.3.4.1 data/population: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and SAP 9.4 (from: shell)
+- 14.3.4.1 analysis/arm: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug A 20 mg (from: shell)
+- 14.3.4.1 data/param: all six parameters of ADLB, a page each, in the order ALT, AST, BILI, HGB, NEUT, PLAT; the page heading shows PARAM (from: shell)
+- 14.3.4.1 data/where: the baseline record (ABLFL == 'Y') and the on-treatment records (ONTRTFL == 'Y') of the scheduled visits; the derived WORST POST-BASELINE visit is not a visit of the table (from: shell)
+- 14.3.4.1 analysis/baseline row: the baseline row shows every subject with a baseline value; SAP 9.4 limits it to the subjects who contribute to the post-baseline visits, the shell does not say so, and the shell's layout is taken (from: shell)
+- 14.3.4.1 content/visit labels: visits as Cycle 2 Day 1 in the order of AVISITN, the label's case as the shell writes it (the shell's Cycle 3, Day 1 comma is taken as a slip) (from: shell)
+- 14.3.4.2 data/population: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and SAP 9.4 (from: shell)
+- 14.3.4.2 analysis/arm: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug A 20 mg (from: shell)
+- 14.3.4.2 data/where: the on-treatment post-baseline records (ONTRTFL == 'Y', not the baseline record) of the scheduled visits; the derived WORST POST-BASELINE visit is not used, the worst is made from the records (from: shell)
+- 14.3.4.2 data/worst: the worst post-baseline category of a subject and parameter is High if any value is High, else Low if any is Low, else Normal; a subject with both Low and High counts as High (from: SAP 9.4)
+- 14.3.4.2 analysis/denominator: the percent is of the subjects with at least one post-baseline value for the parameter in the arm, the Total row; a subject without one is not in the table; the header N is the arm's subjects in ADSL (from: shell)
+- 14.3.4.2 content/baseline category: rows Low, Normal, High from BNRIND, then Missing when a subject has no baseline category, then Total (from: shell)
+- 14.3.4.2 data/param: all parameters of ADLB, a page each, in the order ALT, AST, BILI, HGB, NEUT, PLAT (the code order), the page heading shows PARAM (from: shell)
+- 16.2.7.1 data/population: Safety Analysis Set (SAFFL == 'Y'), as the shell and SAP 10 say; the TOC's Full Analysis Set is taken as a slip (from: D2)
+- 16.2.7.1 data/where: every serious adverse event, treatment-emergent or not (from: shell)
+- 16.2.7.1 data/sort: sorted by treatment (TRT01AN), USUBJID, ASTDT, AEDECOD (from: shell)
+- 16.2.7.1 data/age/sex: age and sex come from ADSL by USUBJID and print as 64/M (from: shell)
+- 16.2.7.1 data/related: Related is Yes when AEREL is RELATED, else No (from: shell)
+- 16.2.7.1 data/not treatment-emergent: an event with TRTEMFL not Y has # after the PT (from: shell)
+
+### 2. Changes the rows or statistics (25)
+
+- 14.1.1 template/total: a Total column of all three arms combined; the SAP's "All Drug A" column (SAP 5.1, 12) is not used because the shell has Total (from: shell)
+- 14.1.1 content/ECOGBL levels: ECOG 0, 1 and 2 are shown, as the shell lists them, though SAP 7 names only 0 and 1 (from: shell)
+- 14.1.1 content/plan_cells: a zero count prints 0 without a percent and a percent above 0 and below 0.05 prints <0.1% (SAP 5.5) (from: SAP 5.5)
+- 14.1.1 content/Mean (SD): the SD prints as - when fewer than 3 subjects have a value (SAP 5.5) (from: SAP 5.5)
+- 14.1.1 content/digits: digits as the shell shows them: age mean xx.x, SD xx.xx, median xx.x, min and max whole; BMI one decimal for mean, median, min and max, SD two (from: shell)
+- 14.1.1 content/labels: row labels and category order as the shell writes them (title case; Other, Not reported) (from: shell)
+- 14.1.2 template/total: a Total column of all three arms combined; the SAP's "All Drug A" column (SAP 5.1, 12) is not used because the shell has Total (from: shell)
+- 14.1.2 content/ECOGBL levels: ECOG 0, 1 and 2 are shown, as the shell lists them, though SAP 7 names only 0 and 1 (from: shell)
+- 14.1.2 content/plan_cells: a zero count prints 0 without a percent and a percent above 0 and below 0.05 prints <0.1% (SAP 5.5) (from: SAP 5.5)
+- 14.1.2 content/Mean (SD): the SD prints as - when fewer than 3 subjects have a value (SAP 5.5) (from: SAP 5.5)
+- 14.1.2 content/digits: digits as the shell shows them: age mean xx.x, SD xx.xx, median xx.x, min and max whole; BMI one decimal for mean, median, min and max, SD two (from: shell)
+- 14.1.2 content/labels: row labels and category order as the shell writes them (title case; Other, Not reported) (from: shell)
+- 14.3.1.1 content/sort: SOCs and PTs by descending frequency in the Drug A 20 mg column, then alphabetically (from: shell)
+- 14.3.1.1 template/columns: no All Drug A column, no overview rows beyond the first and the sort by Drug A 20 mg: the shell has only the any-TEAE row and sorts by Drug A 20 mg (SAP 9.2 adds All Drug A, more overview rows and sorts by All Drug A) (from: shell)
+- 14.3.1.1 content/plan_cells: a zero count prints 0 without a percent and a percent above 0 and below 0.05 prints <0.1% (SAP 5.5) (from: SAP 5.5)
+- 14.3.1.1 content/stub heading: the heading is System Organ Class over Preferred Term, as the shell (from: shell)
+- 14.3.1.2 content/sort: SOCs and PTs by descending frequency in the Drug A 20 mg column, then alphabetically (from: shell)
+- 14.3.1.2 template/columns: no All Drug A column, no overview rows beyond the first and the sort by Drug A 20 mg: the shell has only the any-TEAE row and sorts by Drug A 20 mg (SAP 9.2 adds All Drug A, more overview rows and sorts by All Drug A) (from: shell)
+- 14.3.1.2 content/plan_cells: a zero count prints 0 without a percent and a percent above 0 and below 0.05 prints <0.1% (SAP 5.5) (from: SAP 5.5)
+- 14.3.1.2 content/stub heading: the heading is System Organ Class over Preferred Term, as the shell (from: shell)
+- 14.3.4.1 content/digits: no digits in the shell: the mean and the median one decimal more, the SD two more and min and max the same as the original precision (SAP 5.5), with the define's 2 decimals of AVAL and CHG taken as the original precision of every parameter (from: D1)
+- 14.3.4.1 content/Mean (SD): the SD prints as - when fewer than 3 subjects have a value (SAP 5.5) (from: SAP 5.5)
+- 14.3.4.1 content/stub heading: Visit over Statistic, as the shell (from: shell)
+- 14.3.4.2 content/plan_cells: a zero count prints 0 without a percent and a percent above 0 and below 0.05 prints <0.1% (SAP 5.5) (from: SAP 5.5)
+- 16.2.7.1 content/dates: start and end dates print as YYYY-MM-DD (study day); a missing end date is blank (from: shell)
+
+### 3. Changes the text or the look (18)
+
+- 14.1.1 analysis/variables: only the variables of the shell are shown; SAP 7 also lists region, weight, height, tumour type, time since diagnosis and prior regimens, which the shell leaves out (from: shell)
+- 14.1.1 content/widths: stub about 3 times a value column: the longest label, Baseline ECOG performance status, n (%), against a cell such as xx.x (xx.xx) with four value columns (from: programmer convention)
+- 14.1.1 page/footnotes: the shell's two footnotes in the footer; the Program line is the study's own footer (from: shell)
+- 14.1.2 analysis/variables: only the variables of the shell are shown; SAP 7 also lists region, weight, height, tumour type, time since diagnosis and prior regimens, which the shell leaves out (from: shell)
+- 14.1.2 content/widths: stub about 3 times a value column: the longest label, Baseline ECOG performance status, n (%), against a cell such as xx.x (xx.xx) with four value columns (from: programmer convention)
+- 14.1.2 page/footnotes: the shell's two footnotes in the footer; the Program line is the study's own footer (from: shell)
+- 14.2.1 analysis/time: time is AVAL in months (AVALU of PFS is months, so no conversion) (from: shell)
+- 14.2.1 analysis/median CI: median with the 95% CI by the log-log transformation (Brookmeyer-Crowley), the template's default interval (from: shell)
+- 14.2.1 figure/axes: time axis 0 to 24 with ticks every 3, probability 0 to 1 with ticks every 0.2, labels as the shell writes them (from: shell)
+- 14.2.1 figure/censor marks: censored times marked on the curves, the number at risk under the axis at each tick, no confidence band (SAP 8.2.3) (from: shell)
+- 14.2.1 figure/colours: SAP 8.2.3 asks Placebo in grey, different line types for the Drug A arms and the log-rank p-values in the footnote; the shell shows none of these, so they are not applied and the study palette is used (from: shell)
+- 14.3.1.1 page/footnotes: the shell's footnotes, except SD = Standard deviation, which the table does not use (from: shell)
+- 14.3.1.1 content/widths: stub about 4 times a value column: SOC and PT terms are long, the cells are xx (xx.x%) in three value columns (from: programmer convention)
+- 14.3.1.2 page/footnotes: the shell's footnotes, except SD = Standard deviation, which the table does not use (from: shell)
+- 14.3.1.2 content/widths: stub about 4 times a value column: SOC and PT terms are long, the cells are xx (xx.x%) in three value columns (from: programmer convention)
+- 14.3.4.1 content/widths: the stub as wide as a value column: the longest visit label is 14 characters, a cell such as 123.456 (12.3456) is about 17, and there are six value columns (from: programmer convention)
+- 14.3.4.2 content/widths: the stub twice a value column: the baseline labels are short but the nine value columns hold cells such as xx (xx.x%) and a long header (from: programmer convention)
+- 16.2.7.1 content/widths: each column wide enough for its longest word or value: a subject id on one line (16), dates 15, short columns 7 to 8, the term column takes the rest; scaled to the page (from: programmer convention)
+

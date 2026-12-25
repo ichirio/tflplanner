@@ -1,0 +1,2 @@
+# the study's rounding, used by every report (sas: half away from zero; r: half to even)
+rounding: r

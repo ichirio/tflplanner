@@ -1,0 +1,130 @@
+spec_version: 3
+id: 14.3.1.1
+kind: table
+label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+template:
+  name: tflspec_v1/t_hierarchy
+  population: SAF
+  from: ADAE
+  subject_from: ADSL
+  by: TRT01A
+  where: TRTEMFL == "Y"
+  any_row_label: Subjects with at least one TEAE
+  sort_column: Drug A 20 mg
+  col_header:
+    - line: '1'
+      cols: row_label
+      text: System Organ Class
+    - line: '1'
+      cols: .values
+      span: each
+      text: '{col}'
+    - line: '2'
+      cols: row_label
+      text: '  Preferred Term'
+    - line: '2'
+      cols: .values
+      span: each
+      text: (N={n})
+content:
+  - plan_levels:
+      TRT01A:
+        - Placebo
+        - Drug A 10 mg
+        - Drug A 20 mg
+  - plan_cells:
+      categorical:
+        - !r n == 0 ~ "0"
+        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+        - '{n} ({p:.1f%}%)'
+  - plan_columns:
+      widths:
+        row_label: 4
+        .values: 1
+page:
+  footer:
+    '1':
+      left: TEAE = treatment-emergent adverse event (ADAE.TRTEMFL = 'Y').
+    '2':
+      left: Subjects with more than one event within a SOC or PT are counted only
+        once in that SOC or PT.
+    '3':
+      left: Percentages are based on the number of subjects in the Safety Analysis
+        Set in each column (N).
+    '4':
+      left: Adverse events are coded with the Example Pharma AE Dictionary, version
+        1.0.
+ai:
+  assumptions:
+    - where: data
+      item: population
+      assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell, the
+        TOC and SAP 5.1
+      value: SAF
+      from: shell
+    - where: analysis
+      item: arm
+      assumption: columns by actual treatment TRT01A in the order Placebo, Drug A
+        10 mg, Drug A 20 mg
+      value: TRT01A
+      from: shell
+    - where: data
+      item: where
+      assumption: treatment-emergent is TRTEMFL == 'Y', as the shell's programming
+        note
+      value: TRTEMFL == "Y"
+      from: shell
+    - where: analysis
+      item: denominator
+      assumption: percentages are of the subjects of the Safety Analysis Set in each
+        column (the N under the arm); a subject is counted once in a SOC and once
+        in a PT
+      value: column N, subjects
+      from: shell
+    - where: content
+      item: sort
+      assumption: SOCs and PTs by descending frequency in the Drug A 20 mg column,
+        then alphabetically
+      value: 'sort_column: Drug A 20 mg'
+      from: shell
+    - where: template
+      item: columns
+      assumption: 'no All Drug A column, no overview rows beyond the first and the
+        sort by Drug A 20 mg: the shell has only the any-TEAE row and sorts by Drug
+        A 20 mg (SAP 9.2 adds All Drug A, more overview rows and sorts by All Drug
+        A)'
+      value: 'total: false'
+      from: shell
+    - where: content
+      item: plan_cells
+      assumption: a zero count prints 0 without a percent and a percent above 0 and
+        below 0.05 prints <0.1% (SAP 5.5)
+      value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+      from: SAP 5.5
+    - where: page
+      item: footnotes
+      assumption: the shell's footnotes, except SD = Standard deviation, which the
+        table does not use
+      value: 4 lines
+      from: shell
+    - where: content
+      item: widths
+      assumption: 'stub about 4 times a value column: SOC and PT terms are long, the
+        cells are xx (xx.x%) in three value columns'
+      value: row_label 4, .values 1
+      from: programmer convention
+    - where: content
+      item: stub heading
+      assumption: the heading is System Organ Class over Preferred Term, as the shell
+      value: col_header
+      from: shell
+  confirm:
+    - where: template
+      item: tflspec_v1/t_hierarchy
+      why: the TOC and shell name no template; this is the series' SOC / PT template
+        and fits the layout
+    - where: content
+      item: sort
+      why: the alphabetical tie-break after the frequency order is the template's
+        default and was not checked by a build
+

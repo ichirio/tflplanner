@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": ["Bash(Rscript ../run.R *)", "Edit(spec/outputs/**)", "Write(spec/outputs/**)", "Edit(decisions.md)", "Write(decisions.md)", "Edit(progress.md)", "Write(progress.md)", "Edit(questions-end.md)", "Write(questions-end.md)"],
+    "deny": ["Bash(pip *)", "Bash(curl *)", "Bash(wget *)", "Bash(Rscript -e *)", "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)"],
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true
+  }
+}

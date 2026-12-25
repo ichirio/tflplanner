@@ -1,0 +1,36 @@
+outputs:
+  - id: 14.1.1
+    kind: table
+    label: Demographic and Baseline Characteristics
+    section: '14.1'
+  - id: 14.1.2
+    kind: table
+    label: Demographic and Baseline Characteristics
+    section: '14.1'
+  - id: 14.2.1
+    kind: figure
+    label: Kaplan-Meier Plot of Progression-Free Survival
+    section: '14.2'
+  - id: 14.3.1.1
+    kind: table
+    label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+    section: 14.3.1
+  - id: 14.3.1.2
+    kind: table
+    label: Serious Treatment-Emergent Adverse Events by System Organ Class and Preferred
+      Term
+    section: 14.3.1
+  - id: 14.3.4.1
+    kind: table
+    label: Summary of Laboratory Parameters and Change from Baseline by Visit
+    section: 14.3.4
+  - id: 14.3.4.2
+    kind: table
+    label: Shift from Baseline to Worst Post-Baseline Normal Range Category for Laboratory
+      Parameters
+    section: 14.3.4
+  - id: 16.2.7.1
+    kind: listing
+    label: Listing of Serious Adverse Events
+    section: 16.2.7
+

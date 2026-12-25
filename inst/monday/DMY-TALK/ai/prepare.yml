@@ -1,0 +1,38 @@
+# The settings of the last tfl_ai_prepare() call that wrote this study's requests.
+# tfl_ai_prepare(dir) with no other argument repeats them (tfl_ai_prepare_settings()
+# reads this file); the arguments of a call win over them.
+# A path inside the study is from its folder (forward slashes); one outside is absolute.
+# A key that is missing is the argument's default.
+# Not kept: dir, overwrite, dry_run, quiet, progress, add, outputs (they describe the call, not
+# the settings), adam_summary (an R object) and numbers (ai/sheet_numbers.csv holds them).
+version: 1
+written: "2026-12-25 09:54:00"
+tflspec: "0.0.24.9239"
+tflplanner: "0.0.2.9286"
+toc: "docs/toc.xlsx"
+sheets:
+- "General conventions"
+shells:
+- "docs/shells.xlsx"
+sheet_roles:
+  TOC: "toc"
+  Revision history: "other"
+  Notes: "other"
+  General conventions: "other"
+  T-DM: "shell"
+  T-AE: "shell"
+  T-LB-SUM: "shell"
+  T-LB-SHIFT: "shell"
+  F-KM: "shell"
+  L-SAE: "shell"
+adam: "data/adam"
+adam_spec: "docs/adam_spec.xlsx"
+docs:
+- "ai/docs/sap.docx"
+size: 1
+language: "Japanese"
+templates: yes
+area: yes
+max_levels: 15
+agent_reads: []
+agent_max_reads: 3

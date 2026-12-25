@@ -1,0 +1,202 @@
+turns:
+- at: 2026-12-25 17:33:18
+  example: yes
+  items:
+  - 14.2.1#d9fba5ba
+  - 14.3.4.2#08a975cb
+  - T-LB-SUM:Q1
+  - T-LB-SUM:Q2
+  text: Explain each of these items to me, and propose how to settle it.
+  explain: yes
+  parts:
+    14.3.4.2#08a975cb:
+      text: |-
+        シフト表の % の分母が違います。
+
+        どこか: 下書きの分析 SHIFT が、分母に rec_sub を使っています。rec_sub には投与後の区分 (ANRIND) の列があるので、同じ区分の被験者だけが分母になります。シェル T-LB-SHIFT の注と SAP 9.4 では、分母は「各投与群で、その検査項目に投与後の値がある被験者数」です。
+
+        直すと: % が変わります。例えば 8 (53.3%) は 8 (10.7%) になります。人数は変わりません。
+    14.2.1#d9fba5ba:
+      text: |-
+        図の横軸の名前が「Time」だけで、単位がありません。
+
+        どこか: 下書きの x_label です。シェル F-KM の軸の名前も「Time」で、月という単位は注の「Median in months」にだけあります。
+
+        直すと: 「Time (Months)」に変わるだけで、曲線も数値も変わりません。シェルのとおりにするなら、このままでも構いません。
+    T-LB-SUM:Q1:
+      text: |-
+        検査値の小数の桁を、何から決めるかです。
+
+        どこか: SAP 5.5 は、平均は元のデータより 1 桁多く、SD は 2 桁多く、です。シェルには桁の指定がありません。今の下書きは、元のデータを全項目 2 桁とみなしています。実際の ALT は整数です。
+
+        答えで変わること: 今は ALT の平均 (SD) が 22.808 (10.3761) と出ます。項目ごとに元の桁を使うと 22.8 (10.38) になります。
+      answer: 検査項目ごとに、データの元の桁を使う（平均は 1 桁多く、SD は 2 桁多く）
+      q: 検査値の小数の桁は、何から決めますか。
+    T-LB-SUM:Q2:
+      text: |-
+        ベースラインの行に、だれを入れるかです。
+
+        どこか: SAP 9.3 は「投与後の来院に値がある被験者」だけです。シェルにはその指定がなく、今の下書きはベースラインの値がある全員を数えています。
+
+        答えで変わること: ベースラインの行の人数、平均、SD などが変わります。例えばプラセボ群の ALT は、今の 78 人が 75 人になります。
+      answer: SAP 9.3 のとおり、投与後の来院に値がある被験者だけにする
+      q: ベースラインの行に、投与後の値がない被験者も入れますか。
+  drafts:
+    14.3.4.2:
+      mends:
+      - 14.3.4.2#08a975cb
+      text: |-
+        spec_version: 3
+        id: 14.3.4.2
+        kind: table
+        label: 'Shift Table of Laboratory Values: Baseline versus Worst Post-baseline Normal
+          Range Category'
+        template:
+          name: tflspec_v1/t_shift
+          from: ADLB
+          subject_from: ADSL
+          population: SAF
+          by: TRT01A
+          where: ONTRTFL == "Y" & !(ABLFL %in% "Y") & AVISIT != "WORST POST-BASELINE"
+          denominator: lb_den
+          heading: Baseline category
+          post_header: 'Worst post-baseline [a]: {col}'
+          baseline_total_label: Total [b]
+          value_labels:
+            PARAMCD:
+              ALT: Alanine Aminotransferase (U/L)
+              AST: Aspartate Aminotransferase (U/L)
+              BILI: Bilirubin (umol/L)
+              HGB: Hemoglobin (g/L)
+              NEUT: Neutrophils (10^9/L)
+              PLAT: Platelets (10^9/L)
+        codelists:
+          BNRIND:
+            - value: LOW
+              label: Low
+            - value: NORMAL
+              label: Normal
+            - value: HIGH
+              label: High
+          ANRIND:
+            - value: LOW
+              label: Low
+            - value: NORMAL
+              label: Normal
+            - value: HIGH
+              label: High
+        data:
+          - id: rec_sub
+            then: !r dplyr::group_by(USUBJID, PARAMCD) |> dplyr::mutate(ANRIND = ifelse(any(ANRIND
+              == "HIGH"), "HIGH", ifelse(any(ANRIND == "LOW"), "LOW", "NORMAL"))) |> dplyr::ungroup()
+              |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)
+          - id: lb_den
+            from: rec_sub
+            distinct:
+              - USUBJID
+              - PARAMCD
+        content:
+          - plan_levels:
+              TRT01A:
+                - Placebo
+                - Drug A 10 mg
+                - Drug A 20 mg
+          - plan_cells:
+              categorical:
+                - !r n == 0 ~ "0"
+                - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+                - '{n} ({p:.1f%}%)'
+          - plan_columns:
+              widths:
+                row_label: 2
+                .values: 1
+        page:
+          footer:
+            '1':
+              left: '[a] Worst = the category furthest from Normal over all post-baseline
+                on-treatment values.'
+            '2':
+              left: Low / Normal / High = below / within / above the laboratory normal range
+                (ADLB.ANRLO, ADLB.ANRHI).
+            '3':
+              left: Percentages are based on the number of subjects with at least one post-baseline
+                value in each treatment (the Total row).
+            '4':
+              left: Baseline is the last non-missing value on or before the first dose of
+                study drug (ADLB.ABLFL = 'Y').
+        ai:
+          assumptions:
+            - where: data
+              item: population
+              assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and
+                SAP 9.4
+              value: SAF
+              from: shell
+            - where: analysis
+              item: arm
+              assumption: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug
+                A 20 mg
+              value: TRT01A
+              from: shell
+            - where: data
+              item: where
+              assumption: the on-treatment post-baseline records (ONTRTFL == 'Y', not the
+                baseline record) of the scheduled visits; the derived WORST POST-BASELINE
+                visit is not used, the worst is made from the records
+              value: ONTRTFL == "Y" & !(ABLFL %in% "Y") & AVISIT != "WORST POST-BASELINE"
+              from: shell
+            - where: data
+              item: worst
+              assumption: the worst post-baseline category of a subject and parameter is High
+                if any value is High, else Low if any is Low, else Normal; a subject with
+                both Low and High counts as High
+              value: ANRIND worst by USUBJID and PARAMCD
+              from: SAP 9.4
+            - where: analysis
+              item: denominator
+              assumption: the percent is of the subjects with at least one post-baseline value
+                for the parameter in the arm, the Total row; a subject without one is not
+                in the table; the header N is the arm's subjects in ADSL
+              value: lb_den, one row a subject and parameter
+              from: shell
+            - where: content
+              item: baseline category
+              assumption: rows Low, Normal, High from BNRIND, then Missing when a subject
+                has no baseline category, then Total
+              value: BNRIND
+              from: shell
+            - where: content
+              item: plan_cells
+              assumption: a zero count prints 0 without a percent and a percent above 0 and
+                below 0.05 prints <0.1% (SAP 5.5)
+              value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+              from: SAP 5.5
+            - where: content
+              item: widths
+              assumption: 'the stub twice a value column: the baseline labels are short but
+                the nine value columns hold cells such as xx (xx.x%) and a long header'
+              value: row_label 2, .values 1
+              from: programmer convention
+            - where: data
+              item: param
+              assumption: all parameters of ADLB, a page each, in the order ALT, AST, BILI,
+                HGB, NEUT, PLAT (the code order), the page heading shows PARAM
+              value: PARAMCD
+              from: shell
+          confirm:
+            - where: template
+              item: tflspec_v1/t_shift
+              why: the request's likely template; the shell's baseline rows by worst post-baseline
+                columns per arm fit it
+            - where: data
+              item: rec_sub
+              why: the worst category is made by a then step on the template's records and
+                a one-row-a-subject denominator row; the template takes it as written and
+                no build has checked it
+            - where: content
+              item: header
+              why: the shell repeats Worst post-baseline [a] in every column; here it is each
+                column's heading text under the arm
+      base: af69f6da17890b81617f4bbace4c8032
+  reply: 残っている 4 件を見ました。% が変わるのは 14.3.4.2 の分母です。ここから決めてください。
+

@@ -1,0 +1,17 @@
+items:
+  14.2.1#d9fba5ba:
+    level: warning
+    output_id: 14.2.1
+    text: 'figure, x_label: the time axis "Time" has no unit: write it with the data''s
+      (AVALU), "Time (Months)"'
+  14.3.4.2#08a975cb:
+    level: warning
+    output_id: 14.3.4.2
+    text: 'analysis, SHIFT$denominator: analysis SHIFT: its denominator rec_sub has
+      ANRIND, a column its calls count by besides the groups (TRT01A, PARAMCD), so
+      each percentage is of the subjects with the same ANRIND, not of the group''s.
+      For the percent of the subjects of rec_sub, name a data row of its own, one
+      record a subject and PARAMCD: `{id: <name>, from: rec_sub, distinct: [USUBJID,
+      PARAMCD]}`'
+reports: []
+

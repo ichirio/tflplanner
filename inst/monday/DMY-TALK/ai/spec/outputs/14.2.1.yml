@@ -1,0 +1,114 @@
+spec_version: 3
+id: 14.2.1
+kind: figure
+label: Kaplan-Meier Plot of Progression-Free Survival
+template:
+  name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
+  population: FAS
+  param: PFS
+  by: TRT01P
+  time_unit: months
+  x_breaks:
+    - 0
+    - 3
+    - 6
+    - 9
+    - 12
+    - 15
+    - 18
+    - 21
+    - 24
+  x_max: 24
+  y_breaks:
+    - 0
+    - 0.2
+    - 0.4
+    - 0.6
+    - 0.8
+    - 1
+  x_label: Time
+  y_label: Progression-Free Survival Probability
+  legend_position: inside
+  legend_inside: top_right
+  summary_stats:
+    - median
+    - median_ci
+  summary_position: top_right
+content: []
+page:
+  footer:
+    '1':
+      left: CI = confidence interval. Median in months.
+    '2':
+      left: Progression-free survival is defined as the time from randomisation to
+        disease progression or death from any cause.
+ai:
+  assumptions:
+    - where: data
+      item: population
+      assumption: 'Full Analysis Set: the TOC leaves the population empty and the
+        shell does not name one, SAP 5.1 gives FAS for the primary PFS analyses (Figure
+        14.2.1)'
+      value: FAS
+      from: SAP
+    - where: data
+      item: param
+      assumption: the parameter is PFS, as the shell's note
+      value: PARAMCD == 'PFS'
+      from: shell
+    - where: analysis
+      item: arm
+      assumption: one curve per planned treatment TRT01P, as the shell and SAP 5.1
+      value: TRT01P
+      from: shell
+    - where: data
+      item: censoring
+      assumption: an event when CNSR is 0, censored when CNSR is 1, as the shell
+      value: CNSR
+      from: shell
+    - where: analysis
+      item: time
+      assumption: time is AVAL in months (AVALU of PFS is months, so no conversion)
+      value: months
+      from: shell
+    - where: analysis
+      item: median CI
+      assumption: median with the 95% CI by the log-log transformation (Brookmeyer-Crowley),
+        the template's default interval
+      value: conf_type log-log, 0.95
+      from: shell
+    - where: figure
+      item: axes
+      assumption: time axis 0 to 24 with ticks every 3, probability 0 to 1 with ticks
+        every 0.2, labels as the shell writes them
+      value: x 0-24 by 3, y 0-1 by 0.2
+      from: shell
+    - where: figure
+      item: censor marks
+      assumption: censored times marked on the curves, the number at risk under the
+        axis at each tick, no confidence band (SAP 8.2.3)
+      value: censor_mark true, risktable true, conf_band none
+      from: shell
+    - where: figure
+      item: colours
+      assumption: SAP 8.2.3 asks Placebo in grey, different line types for the Drug
+        A arms and the log-rank p-values in the footnote; the shell shows none of
+        these, so they are not applied and the study palette is used
+      value: study palette, no p-value
+      from: shell
+  confirm:
+    - where: template
+      item: tflspec_v1/f_km
+      why: the request's likely template for a Kaplan-Meier figure with the number
+        at risk
+    - where: figure
+      item: legend
+      why: the shell puts Median (95% CI) of each arm in the legend box top right;
+        the template has a summary table of the median and its CI placed top right
+        beside the inside legend, which may overlap
+    - where: figure
+      item: x_label
+      why: the shell's axis title is Time without the unit; the unit is in the footnote
+

@@ -1,0 +1,740 @@
+- id: A1
+  kind: K1
+  output_id: 14.1.1
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), the flag in the shell's programming
+    note
+  value: SAF
+  from: shell
+- id: A2
+  kind: K2
+  output_id: 14.1.1
+  where: analysis
+  item: arm
+  assumption: columns by TRT01A as the shell and SAP 7 say; Placebo, Drug A 10 mg,
+    Drug A 20 mg in this order
+  value: TRT01A
+  from: shell
+- id: A3
+  kind: K3
+  output_id: 14.1.1
+  where: template
+  item: total
+  assumption: a Total column of all three arms combined; the SAP's "All Drug A" column
+    (SAP 5.1, 12) is not used because the shell has Total
+  value: 'total: true'
+  from: shell
+- id: A4
+  kind: K4
+  output_id: 14.1.1
+  where: analysis
+  item: denominator
+  assumption: percentages are of the subjects of the population in each column, the
+    column's N
+  value: column N
+  from: shell
+- id: A5
+  kind: K5
+  output_id: 14.1.1
+  where: analysis
+  item: variables
+  assumption: only the variables of the shell are shown; SAP 7 also lists region,
+    weight, height, tumour type, time since diagnosis and prior regimens, which the
+    shell leaves out
+  value: AGE, AGEGR1, BMIBL, SEX, RACE, ETHNIC, ECOGBL
+  from: shell
+- id: A6
+  kind: K6
+  output_id: 14.1.1
+  where: content
+  item: ECOGBL levels
+  assumption: ECOG 0, 1 and 2 are shown, as the shell lists them, though SAP 7 names
+    only 0 and 1
+  value: 0, 1, 2
+  from: shell
+- id: A7
+  kind: K7
+  output_id: 14.1.1
+  where: content
+  item: missing_row
+  assumption: 'no Missing row: the shell has none and the summary shows no missing
+    value for these variables'
+  value: 'missing_row: false'
+  from: shell
+- id: A8
+  kind: K8
+  output_id: 14.1.1
+  where: content
+  item: plan_cells
+  assumption: a zero count prints 0 without a percent and a percent above 0 and below
+    0.05 prints <0.1% (SAP 5.5)
+  value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+  from: SAP 5.5
+- id: A9
+  kind: K9
+  output_id: 14.1.1
+  where: content
+  item: Mean (SD)
+  assumption: the SD prints as - when fewer than 3 subjects have a value (SAP 5.5)
+  value: N < 3
+  from: SAP 5.5
+- id: A10
+  kind: K10
+  output_id: 14.1.1
+  where: content
+  item: digits
+  assumption: 'digits as the shell shows them: age mean xx.x, SD xx.xx, median xx.x,
+    min and max whole; BMI one decimal for mean, median, min and max, SD two'
+  value: formats AGE, BMIBL
+  from: shell
+- id: A11
+  kind: K11
+  output_id: 14.1.1
+  where: content
+  item: labels
+  assumption: row labels and category order as the shell writes them (title case;
+    Other, Not reported)
+  value: value_labels and codelists
+  from: shell
+- id: A12
+  kind: K12
+  output_id: 14.1.1
+  where: content
+  item: widths
+  assumption: 'stub about 3 times a value column: the longest label, Baseline ECOG
+    performance status, n (%), against a cell such as xx.x (xx.xx) with four value
+    columns'
+  value: row_label 3, .values 1
+  from: programmer convention
+- id: A13
+  kind: K13
+  output_id: 14.1.1
+  where: page
+  item: footnotes
+  assumption: the shell's two footnotes in the footer; the Program line is the study's
+    own footer
+  value: 2 lines
+  from: shell
+- id: A14
+  kind: K14
+  output_id: 14.1.2
+  where: data
+  item: population
+  assumption: Full Analysis Set (FASFL == 'Y'), the flag in the shell's programming
+    note
+  value: FAS
+  from: shell
+- id: A15
+  kind: K15
+  output_id: 14.1.2
+  where: analysis
+  item: arm
+  assumption: columns by TRT01P as the shell and SAP 7 say; Placebo, Drug A 10 mg,
+    Drug A 20 mg in this order
+  value: TRT01P
+  from: shell
+- id: A16
+  kind: K3
+  output_id: 14.1.2
+  where: template
+  item: total
+  assumption: a Total column of all three arms combined; the SAP's "All Drug A" column
+    (SAP 5.1, 12) is not used because the shell has Total
+  value: 'total: true'
+  from: shell
+- id: A17
+  kind: K4
+  output_id: 14.1.2
+  where: analysis
+  item: denominator
+  assumption: percentages are of the subjects of the population in each column, the
+    column's N
+  value: column N
+  from: shell
+- id: A18
+  kind: K5
+  output_id: 14.1.2
+  where: analysis
+  item: variables
+  assumption: only the variables of the shell are shown; SAP 7 also lists region,
+    weight, height, tumour type, time since diagnosis and prior regimens, which the
+    shell leaves out
+  value: AGE, AGEGR1, BMIBL, SEX, RACE, ETHNIC, ECOGBL
+  from: shell
+- id: A19
+  kind: K6
+  output_id: 14.1.2
+  where: content
+  item: ECOGBL levels
+  assumption: ECOG 0, 1 and 2 are shown, as the shell lists them, though SAP 7 names
+    only 0 and 1
+  value: 0, 1, 2
+  from: shell
+- id: A20
+  kind: K7
+  output_id: 14.1.2
+  where: content
+  item: missing_row
+  assumption: 'no Missing row: the shell has none and the summary shows no missing
+    value for these variables'
+  value: 'missing_row: false'
+  from: shell
+- id: A21
+  kind: K8
+  output_id: 14.1.2
+  where: content
+  item: plan_cells
+  assumption: a zero count prints 0 without a percent and a percent above 0 and below
+    0.05 prints <0.1% (SAP 5.5)
+  value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+  from: SAP 5.5
+- id: A22
+  kind: K9
+  output_id: 14.1.2
+  where: content
+  item: Mean (SD)
+  assumption: the SD prints as - when fewer than 3 subjects have a value (SAP 5.5)
+  value: N < 3
+  from: SAP 5.5
+- id: A23
+  kind: K10
+  output_id: 14.1.2
+  where: content
+  item: digits
+  assumption: 'digits as the shell shows them: age mean xx.x, SD xx.xx, median xx.x,
+    min and max whole; BMI one decimal for mean, median, min and max, SD two'
+  value: formats AGE, BMIBL
+  from: shell
+- id: A24
+  kind: K11
+  output_id: 14.1.2
+  where: content
+  item: labels
+  assumption: row labels and category order as the shell writes them (title case;
+    Other, Not reported)
+  value: value_labels and codelists
+  from: shell
+- id: A25
+  kind: K12
+  output_id: 14.1.2
+  where: content
+  item: widths
+  assumption: 'stub about 3 times a value column: the longest label, Baseline ECOG
+    performance status, n (%), against a cell such as xx.x (xx.xx) with four value
+    columns'
+  value: row_label 3, .values 1
+  from: programmer convention
+- id: A26
+  kind: K13
+  output_id: 14.1.2
+  where: page
+  item: footnotes
+  assumption: the shell's two footnotes in the footer; the Program line is the study's
+    own footer
+  value: 2 lines
+  from: shell
+- id: A27
+  kind: K16
+  output_id: 14.3.1.1
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell, the TOC
+    and SAP 5.1
+  value: SAF
+  from: shell
+- id: A28
+  kind: K17
+  output_id: 14.3.1.1
+  where: analysis
+  item: arm
+  assumption: columns by actual treatment TRT01A in the order Placebo, Drug A 10 mg,
+    Drug A 20 mg
+  value: TRT01A
+  from: shell
+- id: A29
+  kind: K18
+  output_id: 14.3.1.1
+  where: data
+  item: where
+  assumption: treatment-emergent is TRTEMFL == 'Y', as the shell's programming note
+  value: TRTEMFL == "Y"
+  from: shell
+- id: A30
+  kind: K19
+  output_id: 14.3.1.1
+  where: analysis
+  item: denominator
+  assumption: percentages are of the subjects of the Safety Analysis Set in each column
+    (the N under the arm); a subject is counted once in a SOC and once in a PT
+  value: column N, subjects
+  from: shell
+- id: A31
+  kind: K20
+  output_id: 14.3.1.1
+  where: content
+  item: sort
+  assumption: SOCs and PTs by descending frequency in the Drug A 20 mg column, then
+    alphabetically
+  value: 'sort_column: Drug A 20 mg'
+  from: shell
+- id: A32
+  kind: K21
+  output_id: 14.3.1.1
+  where: template
+  item: columns
+  assumption: 'no All Drug A column, no overview rows beyond the first and the sort
+    by Drug A 20 mg: the shell has only the any-TEAE row and sorts by Drug A 20 mg
+    (SAP 9.2 adds All Drug A, more overview rows and sorts by All Drug A)'
+  value: 'total: false'
+  from: shell
+- id: A33
+  kind: K8
+  output_id: 14.3.1.1
+  where: content
+  item: plan_cells
+  assumption: a zero count prints 0 without a percent and a percent above 0 and below
+    0.05 prints <0.1% (SAP 5.5)
+  value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+  from: SAP 5.5
+- id: A34
+  kind: K22
+  output_id: 14.3.1.1
+  where: page
+  item: footnotes
+  assumption: the shell's footnotes, except SD = Standard deviation, which the table
+    does not use
+  value: 4 lines
+  from: shell
+- id: A35
+  kind: K23
+  output_id: 14.3.1.1
+  where: content
+  item: widths
+  assumption: 'stub about 4 times a value column: SOC and PT terms are long, the cells
+    are xx (xx.x%) in three value columns'
+  value: row_label 4, .values 1
+  from: programmer convention
+- id: A36
+  kind: K24
+  output_id: 14.3.1.1
+  where: content
+  item: stub heading
+  assumption: the heading is System Organ Class over Preferred Term, as the shell
+  value: col_header
+  from: shell
+- id: A37
+  kind: K16
+  output_id: 14.3.1.2
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell, the TOC
+    and SAP 5.1
+  value: SAF
+  from: shell
+- id: A38
+  kind: K17
+  output_id: 14.3.1.2
+  where: analysis
+  item: arm
+  assumption: columns by actual treatment TRT01A in the order Placebo, Drug A 10 mg,
+    Drug A 20 mg
+  value: TRT01A
+  from: shell
+- id: A39
+  kind: K25
+  output_id: 14.3.1.2
+  where: data
+  item: where
+  assumption: treatment-emergent (TRTEMFL == 'Y') and serious (AESER == 'Y'), as the
+    TOC note and the shell
+  value: TRTEMFL == "Y" & AESER == "Y"
+  from: shell
+- id: A40
+  kind: K19
+  output_id: 14.3.1.2
+  where: analysis
+  item: denominator
+  assumption: percentages are of the subjects of the Safety Analysis Set in each column
+    (the N under the arm); a subject is counted once in a SOC and once in a PT
+  value: column N, subjects
+  from: shell
+- id: A41
+  kind: K20
+  output_id: 14.3.1.2
+  where: content
+  item: sort
+  assumption: SOCs and PTs by descending frequency in the Drug A 20 mg column, then
+    alphabetically
+  value: 'sort_column: Drug A 20 mg'
+  from: shell
+- id: A42
+  kind: K21
+  output_id: 14.3.1.2
+  where: template
+  item: columns
+  assumption: 'no All Drug A column, no overview rows beyond the first and the sort
+    by Drug A 20 mg: the shell has only the any-TEAE row and sorts by Drug A 20 mg
+    (SAP 9.2 adds All Drug A, more overview rows and sorts by All Drug A)'
+  value: 'total: false'
+  from: shell
+- id: A43
+  kind: K8
+  output_id: 14.3.1.2
+  where: content
+  item: plan_cells
+  assumption: a zero count prints 0 without a percent and a percent above 0 and below
+    0.05 prints <0.1% (SAP 5.5)
+  value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+  from: SAP 5.5
+- id: A44
+  kind: K22
+  output_id: 14.3.1.2
+  where: page
+  item: footnotes
+  assumption: the shell's footnotes, except SD = Standard deviation, which the table
+    does not use
+  value: 4 lines
+  from: shell
+- id: A45
+  kind: K23
+  output_id: 14.3.1.2
+  where: content
+  item: widths
+  assumption: 'stub about 4 times a value column: SOC and PT terms are long, the cells
+    are xx (xx.x%) in three value columns'
+  value: row_label 4, .values 1
+  from: programmer convention
+- id: A46
+  kind: K24
+  output_id: 14.3.1.2
+  where: content
+  item: stub heading
+  assumption: the heading is System Organ Class over Preferred Term, as the shell
+  value: col_header
+  from: shell
+- id: A47
+  kind: K26
+  output_id: 14.3.4.1
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and SAP
+    9.4
+  value: SAF
+  from: shell
+- id: A48
+  kind: K27
+  output_id: 14.3.4.1
+  where: analysis
+  item: arm
+  assumption: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug A 20
+    mg
+  value: TRT01A
+  from: shell
+- id: A49
+  kind: K28
+  output_id: 14.3.4.1
+  where: data
+  item: param
+  assumption: all six parameters of ADLB, a page each, in the order ALT, AST, BILI,
+    HGB, NEUT, PLAT; the page heading shows PARAM
+  value: ALT, AST, BILI, HGB, NEUT, PLAT
+  from: shell
+- id: A50
+  kind: K29
+  output_id: 14.3.4.1
+  where: data
+  item: where
+  assumption: the baseline record (ABLFL == 'Y') and the on-treatment records (ONTRTFL
+    == 'Y') of the scheduled visits; the derived WORST POST-BASELINE visit is not
+    a visit of the table
+  value: (ABLFL == "Y" | ONTRTFL == "Y") & AVISIT != "WORST POST-BASELINE"
+  from: shell
+- id: A51
+  kind: K30
+  output_id: 14.3.4.1
+  where: analysis
+  item: baseline row
+  assumption: the baseline row shows every subject with a baseline value; SAP 9.4
+    limits it to the subjects who contribute to the post-baseline visits, the shell
+    does not say so, and the shell's layout is taken
+  value: no extra filter
+  from: shell
+- id: A52
+  kind: K31
+  output_id: 14.3.4.1
+  where: content
+  item: digits
+  assumption: 'no digits in the shell: the mean and the median one decimal more, the
+    SD two more and min and max the same as the original precision (SAP 5.5), with
+    the define''s 2 decimals of AVAL and CHG taken as the original precision of every
+    parameter'
+  value: mean 3, SD 4, median 3, min 2, max 2
+  question: Q1
+  from: SAP 5.5
+- id: A53
+  kind: K9
+  output_id: 14.3.4.1
+  where: content
+  item: Mean (SD)
+  assumption: the SD prints as - when fewer than 3 subjects have a value (SAP 5.5)
+  value: N < 3
+  from: SAP 5.5
+- id: A54
+  kind: K32
+  output_id: 14.3.4.1
+  where: content
+  item: visit labels
+  assumption: visits as Cycle 2 Day 1 in the order of AVISITN, the label's case as
+    the shell writes it (the shell's Cycle 3, Day 1 comma is taken as a slip)
+  value: Baseline, Cycle 2 Day 1 ... Cycle 29 Day 1
+  from: shell
+- id: A55
+  kind: K33
+  output_id: 14.3.4.1
+  where: content
+  item: widths
+  assumption: 'the stub as wide as a value column: the longest visit label is 14 characters,
+    a cell such as 123.456 (12.3456) is about 17, and there are six value columns'
+  value: row_label 1, .values 1
+  from: programmer convention
+- id: A56
+  kind: K34
+  output_id: 14.3.4.1
+  where: content
+  item: stub heading
+  assumption: Visit over Statistic, as the shell
+  value: heading
+  from: shell
+- id: A57
+  kind: K26
+  output_id: 14.3.4.2
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), N from ADSL, as the shell and SAP
+    9.4
+  value: SAF
+  from: shell
+- id: A58
+  kind: K27
+  output_id: 14.3.4.2
+  where: analysis
+  item: arm
+  assumption: columns by actual treatment TRT01A, Placebo, Drug A 10 mg, Drug A 20
+    mg
+  value: TRT01A
+  from: shell
+- id: A59
+  kind: K35
+  output_id: 14.3.4.2
+  where: data
+  item: where
+  assumption: the on-treatment post-baseline records (ONTRTFL == 'Y', not the baseline
+    record) of the scheduled visits; the derived WORST POST-BASELINE visit is not
+    used, the worst is made from the records
+  value: ONTRTFL == "Y" & !(ABLFL %in% "Y") & AVISIT != "WORST POST-BASELINE"
+  from: shell
+- id: A60
+  kind: K36
+  output_id: 14.3.4.2
+  where: data
+  item: worst
+  assumption: the worst post-baseline category of a subject and parameter is High
+    if any value is High, else Low if any is Low, else Normal; a subject with both
+    Low and High counts as High
+  value: ANRIND worst by USUBJID and PARAMCD
+  from: SAP 9.4
+- id: A61
+  kind: K37
+  output_id: 14.3.4.2
+  where: analysis
+  item: denominator
+  assumption: the percent is of the subjects with at least one post-baseline value
+    for the parameter in the arm, the Total row; a subject without one is not in the
+    table; the header N is the arm's subjects in ADSL
+  value: lb_den, one row a subject and parameter
+  from: shell
+- id: A62
+  kind: K38
+  output_id: 14.3.4.2
+  where: content
+  item: baseline category
+  assumption: rows Low, Normal, High from BNRIND, then Missing when a subject has
+    no baseline category, then Total
+  value: BNRIND
+  from: shell
+- id: A63
+  kind: K8
+  output_id: 14.3.4.2
+  where: content
+  item: plan_cells
+  assumption: a zero count prints 0 without a percent and a percent above 0 and below
+    0.05 prints <0.1% (SAP 5.5)
+  value: n == 0 ~ 0; p < 0.0005 ~ <0.1%
+  from: SAP 5.5
+- id: A64
+  kind: K39
+  output_id: 14.3.4.2
+  where: content
+  item: widths
+  assumption: 'the stub twice a value column: the baseline labels are short but the
+    nine value columns hold cells such as xx (xx.x%) and a long header'
+  value: row_label 2, .values 1
+  from: programmer convention
+- id: A65
+  kind: K40
+  output_id: 14.3.4.2
+  where: data
+  item: param
+  assumption: all parameters of ADLB, a page each, in the order ALT, AST, BILI, HGB,
+    NEUT, PLAT (the code order), the page heading shows PARAM
+  value: PARAMCD
+  from: shell
+- id: A66
+  kind: K41
+  output_id: 16.2.7.1
+  where: data
+  item: population
+  assumption: Safety Analysis Set (SAFFL == 'Y'), as the shell and SAP 10 say; the
+    TOC's Full Analysis Set is taken as a slip
+  value: SAF
+  question: Q2
+  from: D2
+- id: A67
+  kind: K42
+  output_id: 16.2.7.1
+  where: data
+  item: where
+  assumption: every serious adverse event, treatment-emergent or not
+  value: AESER == "Y"
+  from: shell
+- id: A68
+  kind: K43
+  output_id: 16.2.7.1
+  where: data
+  item: sort
+  assumption: sorted by treatment (TRT01AN), USUBJID, ASTDT, AEDECOD
+  value: TRT01AN, USUBJID, ASTDT, AEDECOD
+  from: shell
+- id: A69
+  kind: K44
+  output_id: 16.2.7.1
+  where: data
+  item: age/sex
+  assumption: age and sex come from ADSL by USUBJID and print as 64/M
+  value: AGE/SEX
+  from: shell
+- id: A70
+  kind: K45
+  output_id: 16.2.7.1
+  where: data
+  item: related
+  assumption: Related is Yes when AEREL is RELATED, else No
+  value: AEREL == "RELATED"
+  from: shell
+- id: A71
+  kind: K46
+  output_id: 16.2.7.1
+  where: data
+  item: not treatment-emergent
+  assumption: 'an event with TRTEMFL not Y has # after the PT'
+  value: TRTEMFL != "Y"
+  from: shell
+- id: A72
+  kind: K47
+  output_id: 16.2.7.1
+  where: content
+  item: dates
+  assumption: start and end dates print as YYYY-MM-DD (study day); a missing end date
+    is blank
+  value: ASTDT (ASTDY), AENDT (AENDY)
+  from: shell
+- id: A73
+  kind: K48
+  output_id: 16.2.7.1
+  where: content
+  item: widths
+  assumption: 'each column wide enough for its longest word or value: a subject id
+    on one line (16), dates 15, short columns 7 to 8, the term column takes the rest;
+    scaled to the page'
+  value: 10, 16, 8, 20, 15, 15, 8, 7, 11, 12
+  from: programmer convention
+- id: A74
+  kind: K49
+  output_id: 14.2.1
+  where: data
+  item: population
+  assumption: 'Full Analysis Set: the TOC leaves the population empty and the shell
+    does not name one, SAP 5.1 gives FAS for the primary PFS analyses (Figure 14.2.1)'
+  value: FAS
+  from: SAP
+- id: A75
+  kind: K50
+  output_id: 14.2.1
+  where: data
+  item: param
+  assumption: the parameter is PFS, as the shell's note
+  value: PARAMCD == 'PFS'
+  from: shell
+- id: A76
+  kind: K51
+  output_id: 14.2.1
+  where: analysis
+  item: arm
+  assumption: one curve per planned treatment TRT01P, as the shell and SAP 5.1
+  value: TRT01P
+  from: shell
+- id: A77
+  kind: K52
+  output_id: 14.2.1
+  where: data
+  item: censoring
+  assumption: an event when CNSR is 0, censored when CNSR is 1, as the shell
+  value: CNSR
+  from: shell
+- id: A78
+  kind: K53
+  output_id: 14.2.1
+  where: analysis
+  item: time
+  assumption: time is AVAL in months (AVALU of PFS is months, so no conversion)
+  value: months
+  from: shell
+- id: A79
+  kind: K54
+  output_id: 14.2.1
+  where: analysis
+  item: median CI
+  assumption: median with the 95% CI by the log-log transformation (Brookmeyer-Crowley),
+    the template's default interval
+  value: conf_type log-log, 0.95
+  from: shell
+- id: A80
+  kind: K55
+  output_id: 14.2.1
+  where: figure
+  item: axes
+  assumption: time axis 0 to 24 with ticks every 3, probability 0 to 1 with ticks
+    every 0.2, labels as the shell writes them
+  value: x 0-24 by 3, y 0-1 by 0.2
+  from: shell
+- id: A81
+  kind: K56
+  output_id: 14.2.1
+  where: figure
+  item: censor marks
+  assumption: censored times marked on the curves, the number at risk under the axis
+    at each tick, no confidence band (SAP 8.2.3)
+  value: censor_mark true, risktable true, conf_band none
+  from: shell
+- id: A82
+  kind: K57
+  output_id: 14.2.1
+  where: figure
+  item: colours
+  assumption: SAP 8.2.3 asks Placebo in grey, different line types for the Drug A
+    arms and the log-rank p-values in the footnote; the shell shows none of these,
+    so they are not applied and the study palette is used
+  value: study palette, no p-value
+  from: shell
+

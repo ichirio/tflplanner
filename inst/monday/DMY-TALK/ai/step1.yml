@@ -1,0 +1,25 @@
+toc: docs/toc.xlsx
+shells:
+- docs/shells.xlsx
+adam: data/adam
+adam_spec: docs/adam_spec.xlsx
+docs:
+- ai/docs/sap.docx
+language: Japanese
+templates: yes
+agent_reads: []
+agent_max_reads: 3
+max_levels: 15
+sheets:
+- General conventions
+sheet_roles:
+  TOC: toc
+  Revision history: other
+  Notes: other
+  General conventions: other
+  T-DM: shell
+  T-AE: shell
+  T-LB-SUM: shell
+  T-LB-SHIFT: shell
+  F-KM: shell
+  L-SAE: shell
