@@ -39,6 +39,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # step 3's "Mend it through the AI" (R/ai_fix_ui.R)
     api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
+    # what is left, talked over one by one (R/ai_talk_ui.R)
+    ai_talk <- ai_talk_server(input, output, session, path, t, guarded, ver = ver,
+                              on_check = function() collected(.ai_check_kept(path())), check_all = function() check_all())
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
@@ -1297,17 +1300,19 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # (6-6-1-2-2: sent from here through the API; when it cannot be, why)
       off <- if (any(r$status %in% c("error", "warning"))) api_fix$why() else ""
       level_of <- function(i) .ai_check_level(r$status[i])
+      talk_link <- function(id) if (ai_talk$on()) shiny::div(.ai_talk_link(ns, t, id = id))
       fix_btn <- function(i) {
         id <- r$output_id[i]
         if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
           return(shiny::tagList(shiny::HTML(act("fix", id, c(copy = t("Copy the fix text"), view = t("View")))),
-                                .ai_fix_button(ns, id, nzchar(off), t)))
+                                .ai_fix_button(ns, id, nzchar(off), t), talk_link(id)))
         }
         if (!r$status[i] %in% c("error", "warning") || is.na(r$repair[i])) return(NULL)
         shiny::tagList(
           shiny::HTML(act("repair", r$request[i], c(copy = t("Copy the fix text"), view = t("View")))),
           # (not where only another draft of the request has the error)
-          if (!identical(r$first[i], .ai_other_error_text(r$request[i]))) .ai_fix_button(ns, id, nzchar(off), t))
+          if (!identical(r$first[i], .ai_other_error_text(r$request[i]))) shiny::tagList(
+            .ai_fix_button(ns, id, nzchar(off), t), talk_link(id)))
       }
       shiny::tagList(
         if (!is.null(co$time)) shiny::div(class = "small text-muted mt-2",

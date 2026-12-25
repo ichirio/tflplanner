@@ -208,8 +208,8 @@ ai_questions_panel <- function(ns, t) {
 # their width, and after the answer's field -- the page's script takes a
 # row's first textarea for the answer
 .ai_questions_ask_id <- function(n) paste0("q_ask_", n)
-.ai_questions_ask <- function(ns, n, t) {
-  shiny::div(class = "aq-ask", ai_ask_ui(ns(.ai_questions_ask_id(n)), t))
+.ai_questions_ask <- function(ns, n, t, item) {
+  shiny::div(class = "aq-ask", .ai_talk_link(ns, t, item = item), ai_ask_ui(ns(.ai_questions_ask_id(n)), t))
 }
 
 # One row.  `n` the row's number on the page (never used again), `q` a row
@@ -252,7 +252,7 @@ ai_questions_panel <- function(ns, t) {
       shiny::div(class = "aq-note"),
       shiny::tags$button(type = "button", class = "btn btn-outline-secondary aq-drop",
                          `data-input` = ns("q_drop"), t("Throw this text away"))),
-    .ai_questions_ask(ns, n, t))
+    .ai_questions_ask(ns, n, t, paste0(q$request, ":", q$id)))
 }
 
 # What the poll looks at: the questions' files, what each answer answered

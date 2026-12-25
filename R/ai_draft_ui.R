@@ -309,6 +309,8 @@ ai_ui <- function(id, lang = "en") {
                  class = "btn-sm btn-primary"),
             shiny::uiOutput(ns("check_note_agent"), inline = TRUE)),
           shiny::uiOutput(ns("result_all")))),
+      # what is left, talked over one by one (R/ai_talk_ui.R; API route only)
+      ai_talk_panel(ns, t),
       # step 4: the reports, adopted into the study (R/ai_list_ui.R)
       ai_list_panel(ns, t),
       # the look of past reports, for every study (R/ai_style_ui.R)
