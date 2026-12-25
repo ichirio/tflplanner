@@ -266,6 +266,27 @@ Shiny.addCustomMessageHandler('rp-now', function(m) {
   var n = box.find('.rp-now')[0];
   if (n) rpInBox(n);
 });
+// the folded chooser set by the server, silently: no change event, so the
+// server's own value does not come back as a choice of the person
+Shiny.addCustomMessageHandler('rp-compact-set', function(m) {
+  var el = document.getElementById(m.id), s = el && el.selectize;
+  if (!s) return;
+  if (m.options) {
+    s.clear(true); s.clearOptions(true);
+    m.options.forEach(function(o) { s.addOption({value: o.value, label: o.label}); });
+    s.refreshOptions(false);
+  }
+  var cur = m.value || s.getValue();
+  if (cur && s.options[cur]) s.setValue(cur, true);
+  else if (m.options) s.clear(true);
+});
+// a choice of the person in the folded chooser: an event of its own (the
+// chooser's normal input would send nothing for the value it sent last,
+// after the server set another one silently, and the click would do nothing)
+$(document).on('change', '.rp-compact select', function() {
+  var v = $(this).val();
+  if (v) Shiny.setInputValue(this.id + '_pick', {value: v, n: Date.now()}, {priority: 'event'});
+});
 // a table's search (the report list, the runs), set without a search box
 Shiny.addCustomMessageHandler('rp-dt-search', function(m) {
   var el = $('#' + m.id + ' table.dataTable');
@@ -343,11 +364,13 @@ report_picker_compact_ui <- function(id, lang = "en") {
 # `folded` whether the list is folded away (its small chooser shown);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
-# list again
+# list again; `again` a reactive that changes when the chooser is to show
+# `now` again (a choice that was refused)
 report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
                                  folded = shiny::reactive(FALSE),
                                  counts = shiny::reactive(NULL),
-                                 marks = shiny::reactive(NULL)) {
+                                 marks = shiny::reactive(NULL),
+                                 again = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
     # a report's review: its errors, checks and what to set by hand (a
@@ -455,16 +478,18 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     shiny::observeEvent(marks(), {
       session$sendCustomMessage("rp-marks", .report_mark_msg(marks()$marks, t))
     })
-    # the folded chooser: the same values, its search selectize's own.  A
-    # value the server set comes back as input$compact too, maybe after the
-    # report changed: only a value the user chose is passed on
-    set_by_us <- new.env()
-    set_compact <- function(...) {
-      args <- list(...)
-      # (a value the chooser already has comes back as nothing: not marked,
-      # or the mark stays and swallows the user's next choice of it)
-      set_by_us$v <- if (identical(args$selected, shiny::isolate(input$compact))) NULL else args$selected
-      shiny::updateSelectizeInput(session, "compact", ...)
+    # the folded chooser: the same values, its search selectize's own.  It
+    # shows what the server has (`now()`) and the server sets it silently (a
+    # message, .rp-compact-set above): updateSelectizeInput() would come back
+    # as input$compact, taken for a choice, and the two would set each other
+    # (the report going round).  input$compact_pick is a choice of the person,
+    # sent as an event (.rp-compact-set above).
+    set_compact <- function(choices = NULL, selected = NULL) {
+      msg <- list(id = session$ns("compact"), value = selected %||% "")
+      if (!is.null(choices)) {
+        msg$options <- unname(Map(function(v, l) list(value = v, label = l), unname(choices), names(choices)))
+      }
+      session$sendCustomMessage("rp-compact-set", msg)
     }
     shiny::observe({
       d <- rows()
@@ -473,19 +498,17 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
               stats::setNames(d$output_id, lab))
       if (identical(ch, last$ch)) return()
       last$ch <- ch
-      set_compact(choices = ch, selected = shiny::isolate(now()), server = FALSE)
+      set_compact(choices = ch, selected = shiny::isolate(now()))
     })
-    shiny::observeEvent(now(), {
-      if (!identical(input$compact, now())) set_compact(selected = now())
-    }, ignoreNULL = TRUE)
-    shiny::observeEvent(input$compact, {
-      v <- input$compact
-      # (the echo of a value set here, shown or not: the mark is spent)
-      echo <- identical(v, set_by_us$v)
-      if (echo) set_by_us$v <- NULL
+    shiny::observeEvent(now(), set_compact(selected = now()), ignoreNULL = TRUE)
+    # a choice the server refused (the question about unsaved changes was
+    # answered Cancel): `now()` did not change, the chooser shows the server's
+    # value again when `again()` changes
+    shiny::observeEvent(again(), set_compact(selected = now()), ignoreInit = TRUE, ignoreNULL = TRUE)
+    shiny::observeEvent(input$compact_pick, {
+      v <- input$compact_pick$value
       # chosen there only while it is shown
       if (!isTRUE(shiny::isolate(folded()))) return()
-      if (echo) return()
       if (nzchar(v %||% "") && !identical(v, now())) pick(v)
     }, ignoreInit = TRUE)
   })

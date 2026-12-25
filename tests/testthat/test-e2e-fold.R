@@ -22,6 +22,7 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")
@@ -62,13 +63,32 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     Sys.sleep(0.8)
   }
 
-  invisible(b$Page$navigate(url))
+  # waits till no value has been sent to the app for `secs`, then clears the list
+  quiet <- function(secs = 5, max = 120) {
+    t0 <- Sys.time()
+    repeat {
+      js("(() => { window.rpSent = []; return true; })()")
+      Sys.sleep(secs)
+      if (length(unlist(js("window.rpSent"))) == 0L || difftime(Sys.time(), t0, units = "secs") > max) break
+    }
+    js("(() => { window.rpSent = []; return true; })()")
+  }
+
+  invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && window.Shiny && Shiny.setInputValue && $('#target').length && $('#target')[0].selectize", 60)
+  # (the start is over when the veil is off: nothing is pressed before)
+  wait_for("!document.documentElement.classList.contains('rp-starting')", 60)
   Sys.sleep(2)
   js("(() => { $('.modal.show button').last().click(); return true; })()")
   Sys.sleep(1)
+  # the report is chosen once, as soon as the list has entries, and it stays
+  # (a late fill of the list does not put the start report back, #1064)
+  wait_for("$('#target')[0].selectize && Object.keys($('#target')[0].selectize.options).length > 3", 120)
   js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
+  expect_true(wait_for("Shiny.shinyapp.$inputValues.target == 'T-14-1-1'", 30))
+  Sys.sleep(10)
+  expect_identical(js("$('#target')[0].selectize.getValue() + ' ' + Shiny.shinyapp.$inputValues.target"), "T-14-1-1 T-14-1-1")
   Sys.sleep(1)
   js("(() => { $('#nav a[data-value=\"make\"]').tab('show'); return true; })()")
   idle()
@@ -96,7 +116,10 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     idle()
     expect_true(isTRUE(js(sprintf("$('.rp-fold-scope[data-fold-stage=%s] > .rp-fold-bar:visible').length == 1", st))),
                 info = st)
-    js("(() => { window.rpSent = []; return true; })()")
+    # (the step's outputs are drawn first: a control drawn after the click
+    # sends its first value then, which is not the click's: the list is
+    # cleared when nothing has come for 5 s)
+    quiet()
     js(sprintf("(() => { $('.rp-fold-scope[data-fold-stage=%s] > .rp-fold-bar [data-fold=close]').click(); return true; })()", st))
     Sys.sleep(0.5)
     s <- state(st)
