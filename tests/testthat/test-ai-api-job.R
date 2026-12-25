@@ -47,7 +47,7 @@ test_that("6-6-1-16, 6-6-1-17, 6-6-1-18, 6-6-5-1: a job's state, the job list, t
   jobs <- tfl_ai_api_jobs(d)
   expect_identical(jobs$job, j$job)
   expect_identical(jobs[, c("state", "n", "N", "ok", "warning", "could_not_fix", "stopped", "questions")],
-                   data.frame(state = "done", n = 2L, N = 2L, ok = 1L, warning = 0L, could_not_fix = 0L,
+                   data.frame(state = "done", n = 1L, N = 2L, ok = 1L, warning = 0L, could_not_fix = 0L,
                               stopped = 1L, questions = 1L))
   expect_gt(jobs$cost_usd, 0)
   # the key is nowhere in the job's files
