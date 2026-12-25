@@ -16,6 +16,7 @@
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Groups the minimum is checked in",
+  min_diff = "Minimum risk difference to keep",
   event_count = "Number of events",
   ref_group = "Control group",
   compare = "Groups compared",

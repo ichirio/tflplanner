@@ -62,7 +62,10 @@
   r <- as.character(out$reason %||% character())
   r <- r[out$status %in% "stopped" & !is.na(r) & nzchar(r)]
   if (!length(r)) return(NULL)
-  list(kind = if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
+  # (6-6-1-17-5: stopped after 24 hours of waiting, for the network or for keys)
+  list(kind = if (grepl("after 24 hours of waiting", r[1L], fixed = TRUE)) {
+         if (grepl("new AWS keys", r[1L], fixed = TRUE)) "waited_keys" else "waited_network"
+       } else if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
        text = r[1L])
 }
 
@@ -98,6 +101,13 @@
 #' a script that reads R's output through a pipe (`Rscript ... | ...`)
 #' waits for the whole send; write that output to a file instead.
 #'
+#' A job that has had a reply and then finds no network, or its AWS keys
+#' expired, waits and looks again about every minute, and sends the round
+#' again by itself, up to 24 hours (a round sent again may be billed twice, and
+#' is counted; the same request timing out twice in a row stops the send); its
+#' row says what it waits for and since when (6-6-1-17).  A job that has had
+#' no reply yet fails at once.
+#'
 #' `tfl_ai_api_jobs()` lists the study's jobs, the newest first (6-6-1-18).
 #' A job whose process has gone without its end written (the PC turned off,
 #' the process killed) is `"stopped"`, never `"running"`.
@@ -121,9 +131,11 @@
 #'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
-#'   `current` (the request in hand), `log_dir`, `why` (`"expired"`: requests
+#'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests
 #'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
-#'   (the first stopped request's reason).  `tfl_ai_api_stop()`:
+#'   (the first stopped request's reason), `waiting` (`"network"` or `"keys"`
+#'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
+#'   (rounds sent again after a wait).  `tfl_ai_api_stop()`:
 #'   (invisibly) `TRUE` when a job was stopped.
 #' @seealso [tfl_ai_api_run()], [tfl_ai_api_questions()].
 #' @examples
@@ -184,10 +196,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   # 6-6-1-16-4
   message("The send goes on when the app or R is closed; turning the PC off or letting it sleep stops it.")
   log <- .ai_api_log_dir(study_dir)
-  opts <- options()
-  opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
   saveRDS(list(study_dir = study_dir, requests = requests, connection = conn$name, effort = effort,
-               max_tokens = as.integer(max_tokens), options = opts, dev = .ai_api_dev_path()),
+               max_tokens = as.integer(max_tokens), options = .ai_api_spawn_options(), dev = .ai_api_dev_path()),
           file.path(log, "job-in.rds"))
   st <- .ai_api_job_fill(list(job = basename(log), study_id = id, state = "running",
                               started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), ended = NA_character_,
@@ -206,25 +216,38 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
                  process = px))
 }
 
-# The job's process: Rscript reading neither .Rprofile nor .Renviron, this
-# R's library paths, the environment as it is (the key is read there, not
-# passed); detached (cleanup = FALSE)
+# The job's process (.ai_api_spawn()): its files are in its log folder
 .ai_api_job_spawn <- function(log, study_dir) {
+  .ai_api_spawn(log, "job", ".ai_api_job_main", study_dir)
+}
+
+# An R process that sends: Rscript reading neither .Rprofile nor .Renviron,
+# this R's library paths, the environment as it is (the key is read there,
+# not passed); detached (cleanup = FALSE).  `dir` has <name>-in.rds (its
+# `options`, `dev`) and gets <name>.R and <name>-output.txt; `main` is
+# called with `dir`
+.ai_api_spawn <- function(dir, name, main, study_dir) {
   script <- c(
-    "log <- commandArgs(TRUE)[1L]",
-    "inp <- readRDS(file.path(log, \"job-in.rds\"))",
+    "dir <- commandArgs(TRUE)[1L]",
+    sprintf("inp <- readRDS(file.path(dir, \"%s-in.rds\"))", name),
     "options(inp$options)",
     "if (!is.null(inp$dev)) {",
     "  suppressMessages(pkgload::load_all(inp$dev, quiet = TRUE, helpers = FALSE, export_all = FALSE))",
     "} else invisible(loadNamespace(\"tflplanner\"))",
-    "invisible(tflplanner:::.ai_api_job_main(log))")
-  writeLines(script, file.path(log, "job.R"))
+    sprintf("invisible(tflplanner:::%s(dir))", main))
+  f <- file.path(dir, paste0(name, ".R"))
+  writeLines(script, f)
   processx::process$new(
-    file.path(R.home("bin"), "Rscript"),
-    c("--no-init-file", "--no-environ", file.path(log, "job.R"), log),
+    file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", f, dir),
     wd = study_dir,
     env = c("current", R_LIBS = paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)),
-    stdout = file.path(log, "job-output.txt"), stderr = "2>&1", cleanup = FALSE)
+    stdout = file.path(dir, paste0(name, "-output.txt")), stderr = "2>&1", cleanup = FALSE)
+}
+
+# The options a sending process takes over: tflplanner's, functions aside
+.ai_api_spawn_options <- function() {
+  o <- options()
+  o[startsWith(names(o), "tflplanner.") & !vapply(o, is.function, NA)]
 }
 
 # In the job's process: tfl_ai_api_run(), job.json written at each request
@@ -242,7 +265,14 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     st[names(extra)] <- extra
     .ai_api_job_write(log, st)
   }
-  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_request = function(i, out, runs) {
+  # (waiting for the network or new keys: `w` the kind and since when, NULL when it is over)
+  on_wait <- function(w, resent) {
+    st <- .ai_api_job_read(log) %||% st0
+    st["waiting"] <- list(w)
+    st$resent <- as.integer(resent)
+    .ai_api_job_write(log, st)
+  }
+  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_wait = on_wait, on_request = function(i, out, runs) {
     put(out$status, sum(out$n_questions), runs$total %||% 0,
         if (i <= nrow(out)) out$request[i] else NA_character_, why = .ai_api_job_why(out))
   }))
@@ -289,6 +319,8 @@ tfl_ai_api_jobs <- function(study_dir) {
     if (identical(state, "running") && !.ai_api_job_alive(st)) state <- "stopped"
     ct <- function(s) as.integer(st$counts[[s]] %||% 0L)
     one <- function(x) if (is.null(x) || !length(x)) NA_character_ else as.character(x[[1L]])
+    # waiting for the network or new keys (ai_api_wait.R): only a job still running
+    wt <- identical(state, "running")
     data.frame(job = basename(log), state = state, started = one(st$started),
                ended = one(st$ended), n = as.integer(st$n %||% 0L), N = as.integer(st$N %||% 0L),
                ok = ct("ok"), warning = ct("warning"), could_not_fix = ct("could_not_fix"),
@@ -296,6 +328,9 @@ tfl_ai_api_jobs <- function(study_dir) {
                cost_usd = .ai_api_job_cost(log, st$cost_usd), after = one(st$after),
                current = if (identical(state, "running")) one(st$current) else NA_character_,
                log_dir = log, why = one(st$why$kind), reason = one(st$why$text %||% st$reason),
+               waiting = if (wt) one(st$waiting$kind) else NA_character_,
+               waiting_since = if (wt) one(st$waiting$since) else NA_character_,
+               resent = as.integer(st$resent %||% 0L),
                stringsAsFactors = FALSE)
   })
   rows <- Filter(Negate(is.null), rows)
@@ -305,6 +340,7 @@ tfl_ai_api_jobs <- function(study_dir) {
                       could_not_fix = integer(), stopped = integer(), questions = integer(),
                       cost_usd = numeric(), after = character(), current = character(),
                       log_dir = character(), why = character(), reason = character(),
+                      waiting = character(), waiting_since = character(), resent = integer(),
                       stringsAsFactors = FALSE))
   }
   out <- do.call(rbind, rows)

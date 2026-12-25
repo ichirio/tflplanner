@@ -153,3 +153,33 @@ fake_aws <- function(n = 900L) {
   list(id = "ASIAFICTIONAL0000TEST", secret = "fictional+Secret/Key0000000000000000TEST",
        token = paste0("FwoGZXIvYXdzEFICTIONAL", strrep("t0Ken+/", ceiling(n / 7)))[1L] |> substr(1L, n))
 }
+
+# ---- a question of the AI asked about (test-ai-api-ask.R, test-ai-ask-ui.R) ----
+
+ask_question <- paste0(
+  "Q1 [demographics-1] T-14-1-1: 投与群はどちらの変数で分けますか。\n",
+  "  where: シェル T-DM の 3 行目: 「by treatment」\n    SAP 5.5: \"as treated\"\n",
+  "  choices: (a) TRT01A: 列の (N) が実投与の人数になる; (b) TRT01P: 列の (N) が割付の人数になる\n",
+  "  -- default taken: TRT01A")
+
+ask_study <- function(question = ask_question, env = parent.frame()) {
+  d <- api_study(env)
+  dir.create(file.path(d, "ai", "api"), showWarnings = FALSE)
+  put_question(d, question)
+  d
+}
+put_question <- function(d, question) {
+  yaml::write_yaml(list(request = "demographics-1", questions = list(
+    list(id = "Q1", text = question, blocker = grepl("BLOCKER", question)))),
+    file.path(d, "ai", "api", "questions-demographics-1.yml"))
+}
+ask_mock <- function(replies, env = parent.frame()) {
+  seen <- new.env()
+  seen$bodies <- list()
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    seen$bodies[[length(seen$bodies) + 1L]] <- body
+    replies[[min(length(seen$bodies), length(replies))]]
+  }, .local_envir = env)
+  seen
+}
+said <- function(m) paste(vapply(m$content, function(b) b$text, ""), collapse = "\n")
