@@ -272,10 +272,12 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   n <- .ai_lock_held[[lock]] %||% 0L
   end <- Sys.time() + wait
   while (n == 0L && !dir.create(lock, showWarnings = FALSE)) {
-    age <- difftime(Sys.time(), file.mtime(lock), units = "secs")
+    # (its age by the time the drive itself stamps: a network drive's clock
+    # is the server's, not this PC's)
+    age <- difftime(.ai_decisions_now(dirname(lock)), file.mtime(lock), units = "secs")
     if (!is.na(age) && age > old) unlink(lock, recursive = TRUE) else if (Sys.time() > end) {
       stop("ai/decisions.md is being written by another R: nothing was changed. Try again.", call. = FALSE)
-    } else Sys.sleep(0.02)
+    } else .ai_decisions_wait()
   }
   .ai_lock_held[[lock]] <- n + 1L
   function() {
@@ -286,15 +288,33 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   }
 }
 
-# (written beside, then put in place: who reads it meanwhile has it whole)
+.ai_decisions_wait <- function() Sys.sleep(0.02)
+
+# "Now" as the drive of `dir` stamps it: the time of a file just made there
+.ai_decisions_now <- function(dir) {
+  p <- tempfile(".decisions-now-", tmpdir = dir)
+  on.exit(unlink(p), add = TRUE)
+  if (!file.create(p, showWarnings = FALSE)) return(Sys.time())
+  m <- file.mtime(p)
+  if (is.na(m)) Sys.time() else m
+}
+
+# (written beside, then put in place: who reads it meanwhile has it whole --
+# 6-6-6-4-1.  file.rename() replaces an existing file, on Windows too
+# (MoveFileEx with MOVEFILE_REPLACE_EXISTING); a program holding the file
+# open can refuse it there: tried again for 2 s, then the write stops and
+# the file is as it was -- it is never written in place, half-way)
+.ai_decisions_rename <- function(from, to) suppressWarnings(file.rename(from, to))
 .ai_decisions_put <- function(lines, f) {
-  tmp <- tempfile("decisions", tmpdir = dirname(f), fileext = ".tmp")
+  tmp <- tempfile(".decisions-", tmpdir = dirname(f), fileext = ".tmp")
   tflspec::.ai_write_text(lines, tmp)
-  if (!isTRUE(suppressWarnings(file.rename(tmp, f)))) {
-    unlink(tmp)
-    tflspec::.ai_write_text(lines, f)
+  for (i in seq_len(100L)) {
+    if (isTRUE(.ai_decisions_rename(tmp, f))) return(invisible(f))
+    .ai_decisions_wait()
   }
-  invisible(f)
+  unlink(tmp)
+  stop("Could not write ", f, ": another program holds it open. Nothing was written; close it and try again.",
+       call. = FALSE)
 }
 
 # The decisions that apply to a report (`id`), its dataset(s) and its

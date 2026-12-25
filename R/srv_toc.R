@@ -390,11 +390,10 @@
     }
     tryCatch(toc_import_spec(res), error = function(e) e)
   })
-  # the TOC as the study takes it: a header that says {OUTPUT_TITLE} has
-  # the title and analysis set, not the title lines
+  # the TOC as the study takes it: without what its reports print already
   toc_spec <- shiny::reactive({
     sp <- toc_read()
-    if (inherits(sp, "error")) sp else .toc_titles_in_header(rv$p, sp)
+    if (inherits(sp, "error")) sp else .toc_as_taken(rv$p, sp)
   })
   toc_offset <- shiny::reactive(toc_title_offset(rv$p))
   # the TOC's analysis sets: each text it uses, the study's set it is
@@ -661,8 +660,6 @@
                  paste(inf$output_id[iuse], "info", inf$name[iuse], sep = "|"))
     off <- toc_offset()
     last <- toc_last_now()
-    # (the footnotes as the preview had them: against the report's template)
-    sp <- .toc_footnote_split(rv$p, sp)
     p <- guarded(toc_apply(rv$p, sp, ch, use_toc = use_toc,
                            types = types[!is.na(types)],
                            populations = toc_pop_chosen(),
