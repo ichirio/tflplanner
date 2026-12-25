@@ -242,12 +242,15 @@ test_that("every template of the study's series makes its report in an official 
                   t_listing_summary = "ADVS")
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
-                   f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
+                   f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD),
+                   t_lab_shift = first(dat$adlb$PARAMCD), t_lab_shift_grade = first(dat$adlb$PARAMCD),
+                   t_response = "BOR", t_survival = first(dat$adtte$PARAMCD))
   # (what a template's required fields still lack: f_rate_plot's row, with its id,
   # f_scatter_ref's one record a subject)
   extra_of <- list(f_rate_plot = list(events = list(list(id = "ANY", label = "Any adverse event", where = "TRUE",
                                                               data = "rec_sub"))),
-                   f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'))
+                   f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'),
+                   t_lab_shift = list(where = 'AVISIT == "WORST POST-BASELINE"'))
 
   typed <- list(population = "SAF", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
