@@ -22,7 +22,13 @@ a named list or character vector, \code{list(Q2 = "...")} (a name may be
 \code{request}, \code{id}, \code{text}, \code{blocker}, \code{default_taken} (the default the
 AI took; \code{NA} for a BLOCKER), \code{answered}, \code{answer}; \code{late}: answered
 after its request was sent, so the drafts are written without the
-answer.
+answer; the question taken
+apart: \code{question} (alone), \code{where} (the places in the documents),
+\code{choices} (a list of data frames: \code{text}, \code{effect}, \code{default}, the
+default first) and, of a BLOCKER, \code{no_default} (why there is none) --
+\code{NA} and no rows for a question the AI wrote in one line; and
+\code{ask_tokens}, \code{ask_cost_usd}: what asking about it took so far
+(\code{\link[=tfl_ai_api_ask]{tfl_ai_api_ask()}}).
 \code{tfl_ai_api_answer()}: invisibly, a row a request the answers touch:
 \code{request}, \code{questions} (the ids answered), \code{differs} (\code{TRUE} when an
 answer differs from the default taken, or answers a BLOCKER: the
@@ -43,7 +49,8 @@ Where the AI would have asked, it took a default and recorded it in
 replaces that line's decision, in its place, through
 \code{\link[=tfl_ai_decisions_write]{tfl_ai_decisions_write()}}; its source becomes \verb{(answer, Q<n>, <request>)}.  A question with no such line (a BLOCKER: there was no
 default) gets a new line, its scope the request's reports.  The file's
-other lines are kept.  Answering a question again replaces its answer.
+other lines are kept.  Answering a question again replaces its answer,
+also when the AI asked it anew and the answer given before was kept.
 }
 \examples{
 \dontrun{
