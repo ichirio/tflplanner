@@ -174,7 +174,7 @@ params:
     tier: other
     description: The decimals (or the format) of each statistic of the ARD.
       A report's names go over the series' formats; `!unset` removes one.
-  sort:
+  sort_by:
     type: enum[risk_diff|none]
     input: pick
     choices: fixed
@@ -369,8 +369,8 @@ derive:
   rp_compare_checks: {each: "{compare}", to: ' |> tfl_check_ref("{by}", "{item}", arg = "compare", what = "comparison group")'}
   rp_compare_checks_joined: {join: "{rp_compare_checks}", sep: ""}
   rp_compare_checks_text: {if: "{compare}", then: "{rp_compare_checks_joined}", else: ""}
-  rp_sort_default: {if: "{row_var}", then: risk_diff, else: none}
-  rp_sort: {if: "{sort}", then: "{sort}", else: "{rp_sort_default}"}
+  rp_sort_by_default: {if: "{row_var}", then: risk_diff, else: none}
+  rp_sort_by: {if: "{sort_by}", then: "{sort_by}", else: "{rp_sort_by_default}"}
   rp_row_ids: {if: "{row_var}", then: RATE, else: "{event_ids}"}
   rp_row_labels: {if: "{row_var}", then: "{row_labels}", else: "{event_labels}"}
 check:
@@ -455,7 +455,7 @@ content:
       row_labels: "{rp_row_labels}"
       ref_group: "{ref_group}"
       compare: "{compare}"
-      sort: "{rp_sort}"
+      sort_by: "{rp_sort_by}"
       max_rows: "{max_rows}"
       heading: "{heading}"
       n_by_arm: "{n_by_arm}"
