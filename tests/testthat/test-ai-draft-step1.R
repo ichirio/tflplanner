@@ -343,7 +343,6 @@ test_that("Browse... for the references in the app: the dialog is given the TOC'
 })
 
 test_that("New study > the AI sample: the study made at once, open in the AI tab, step 1 filled", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
