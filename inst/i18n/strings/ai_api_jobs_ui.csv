@@ -39,8 +39,6 @@
 "The network was not back after 24 hours, so the send was stopped. When it is connected again, press ""Send the rest"".","24 時間たってもネットワークが戻らなかったので、送信を止めました。つながってから「残りを送る」を押してください。"
 "No new keys after 24 hours, so the send was stopped. Put new keys in at ""0 AI settings"", then press ""Send the rest"".","24 時間たっても新しいキーが入らなかったので、送信を止めました。「0 AI の設定」で新しいキーを入れてから「残りを送る」を押してください。"
 "Requests to send","送る依頼"
-"Tick all","すべて選ぶ"
-"Untick all","すべて外す"
 "No request is ticked.","依頼が選ばれていません。"
 "Requests: %d of %d (%s)","依頼の数: %2$d のうち %1$d（%3$s）"
 "A request that was sent before is sent once more. It costs once more.","前に送った依頼は、もう一度送ります。もう一度費用がかかります。"
