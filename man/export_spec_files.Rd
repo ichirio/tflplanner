@@ -24,13 +24,16 @@ name starts with.}
 
 \item{home}{tflplanner's home.}
 
-\item{parts}{The parts to take in (\code{preview_spec_import()$parts}
-names them); \code{NULL}: every part that differs.}
+\item{parts}{The files to take in, as \code{preview_spec_import()$parts} names
+them (\code{"spec/outputs/T-14-1-1.yml"}; \code{"series"}: the copy of the
+series); \code{NULL}: every file that differs.}
 }
 \value{
 \code{export_spec_files()}: the paths written.
 \code{preview_spec_import()}: a list -- \code{parts} (what differs), \code{labels},
-\code{outputs} (the reports touched), \code{problems}, \code{ok} (no error).
+\code{summary} (what changed in each, before and after, in a few words),
+\code{changes} (the same whole: a data frame a file, \code{place}, \code{before},
+\code{after}), \code{outputs} (the reports touched), \code{problems}, \code{ok} (no error).
 \code{import_spec_files()}: the study, with \code{backup} (the folder of the
 copy made before).
 }
@@ -48,12 +51,16 @@ workbook given to an import, on its own or in a zip or folder, stops it
 the copy is read in a temporary folder -- every reader's check, every
 cell that holds R parsed, tflspec's checks of the ARD definition and the
 figure designs, and the programs of the reports it touches written and
-parsed -- and compared with the study part by part.
+parsed -- and compared with the study file by file, each file that
+differs with what changed in it.
 
-\code{import_spec_files()} then takes in the parts chosen (all that differ,
-unless \code{parts} says which).  Before it changes anything it copies the
-study's definition files as they are to \verb{spec/.backup/<time>/}; after,
-the study is saved (its files written from it).  A copy with errors
+\code{import_spec_files()} then takes in the files chosen (all that differ,
+unless \code{parts} says which): each replaces the study's file as it is
+written in the copy, its comments too, and no other file is touched.  Of
+\code{study.yml} the study keeps its own ID and fields (its title, compound
+...), and a copy with no ADaM levels (\code{adam_meta:} in \code{defaults.yml})
+leaves the study's.  Before it changes anything it copies the study's definition files
+as they are to \verb{spec/.backup/<time>/}.  A copy with errors
 changes nothing (class \code{tflplanner_spec_invalid}, its \code{problems} the
 file, sheet, row, column and message of each); warnings do not stop it.
 An import that stops changes nothing either, and leaves no backup.
@@ -61,7 +68,7 @@ An import that stops changes nothing either, and leaves no backup.
 The copy holds the study's copy of its series too (\verb{spec/series/}: the
 study's look -- header and footer, font and size -- and the templates
 its reports name).  A copy whose series differs from the study's offers
-it as the part \code{"series"}, taken whole; a copy with none is read with
+it as \code{"series"}, taken whole; a copy with none is read with
 the study's.
 }
 \examples{
