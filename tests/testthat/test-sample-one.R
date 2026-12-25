@@ -48,6 +48,12 @@ test_that("the sample is the finished study: SPEC and data, its reports the TOC'
   # its programs are written, and no report is made yet
   expect_setequal(study_status(s)$program_state, "current")
   expect_setequal(study_status(s)$status, "not run")
+  # its review has no T02 or T04 row: the survival tables' own rows (RANGE, HR,
+  # PVALUE) and the variables the Kaplan-Meier call makes (prob, time) are no
+  # finding (tflspec SR1510, SR1511)
+  r <- study_review(s, lang = "en")
+  expect_false(any(r$rule %in% c("T02", "T04")),
+               info = paste(r$output_id[r$rule %in% c("T02", "T04")], collapse = ", "))
   # once only
   expect_error(tflplanner::create_sample_study(run = FALSE), "already registered")
 })
