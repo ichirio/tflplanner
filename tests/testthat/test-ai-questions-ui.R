@@ -195,3 +195,60 @@ test_that("6-6-6-3: a saved answer's note says why its request can be sent again
   expect_identical(note(def = NA_character_, blocker = TRUE), "Saved. ae-1 can be sent again.")
   expect_match(note(def = "a", late = TRUE), "The draft was written before this answer", fixed = TRUE)
 })
+
+# One job of tfl_ai_api_jobs(), running since 125 s; `...` what is other
+qc_job <- function(...) {
+  at <- function(ago) format(Sys.time() - ago, "%Y-%m-%d %H:%M:%S")
+  d <- data.frame(job = "20261225-140000", state = "running", started = at(125), ended = NA_character_, n = 1L, N = 3L,
+                  ok = 1L, warning = 0L, could_not_fix = 0L, stopped = 0L, questions = 0L, cost_usd = 0.2,
+                  after = NA_character_, current = "ae-1", log_dir = "x", why = NA_character_, reason = NA_character_,
+                  waiting = NA_character_, waiting_since = NA_character_, resent = 0L, stringsAsFactors = FALSE)
+  utils::modifyList(d, list(...))
+}
+
+test_that("6-6-6-6-1: the card says how far a send is, in step 2's words: running, waiting, ended, stopped", {
+  line <- function(...) as.character(.ai_jobs_line(qc_job(...), function(x) tr(x, "ja")))
+  h <- line()
+  expect_match(h, "1 / 3", fixed = TRUE)
+  expect_match(h, "送信中: ae-1", fixed = TRUE)
+  expect_match(h, "始まってから 2:0[5-9]")
+  h <- line(waiting = "network", waiting_since = format(Sys.time() - 5, "%Y-%m-%d %H:%M:%S"))
+  expect_match(h, "待機中", fixed = TRUE)
+  expect_match(h, "ネットワークを待っています", fixed = TRUE)
+  expect_no_match(h, "送信中: ", fixed = TRUE)
+  h <- line(state = "done", ended = "2026-12-25 14:06:00", n = 3L, ok = 2L, warning = 1L, current = NA_character_)
+  expect_match(h, "3 / 3", fixed = TRUE)
+  expect_match(h, "OK 2 · WARNING 1", fixed = TRUE)
+  expect_match(h, "終了 12-25 14:06", fixed = TRUE)
+  expect_no_match(h, "始まってから", fixed = TRUE)
+  h <- line(state = "done", ended = "2026-12-25 14:06:00", n = 3L, stopped = 2L, why = "expired", current = NA_character_)
+  expect_match(h, "一部中断", fixed = TRUE)
+  expect_match(h, "AWS のキーの有効期限が切れています", fixed = TRUE)
+  expect_null(.ai_jobs_line(NULL, identity))
+})
+
+test_that("6-6-6-6-1: the send goes on, the time is drawn again: an answer being typed and the rows stay", {
+  d <- qc_study()
+  qc_ask(d, "ae-1", c("Q1 [ae-1] T-14-3-1: which events? -- default taken: TRTEMFL", "Q2 [ae-1] T-14-3-1: which order?"))
+  j <- shiny::reactiveVal(qc_job())
+  shiny::testServer(qc_server(d, jobs = j), {
+    qs <- session$userData$q
+    session$flushReact()
+    args <- list("half an ans")
+    names(args) <- qc_field(qs, "ae-1", "Q2")
+    do.call(session$setInputs, args)
+    rows <- vapply(qs$rows(), function(r) r$n, 0L)
+    reads <- qs$reads()
+    expect_match(as.character(output$q_job$html), "1 / 3", fixed = TRUE)
+    session$elapse(.ai_questions_job_ms + 10)
+    j(qc_job(n = 2L, ok = 2L, current = "labs-1"))
+    session$flushReact()
+    expect_match(as.character(output$q_job$html), "2 / 3", fixed = TRUE)
+    j(qc_job(state = "done", n = 3L, ok = 3L, current = NA_character_))
+    session$flushReact()
+    expect_match(as.character(output$q_job$html), "OK 3", fixed = TRUE)
+    expect_identical(vapply(qs$rows(), function(r) r$n, 0L), rows)
+    expect_identical(qs$reads(), reads)
+    expect_identical(qs$unsaved(), 1L)
+  })
+})
