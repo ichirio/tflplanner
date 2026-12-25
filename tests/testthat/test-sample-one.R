@@ -67,7 +67,11 @@ test_that("with its results the reports are made and current, and the study open
   rec <- utils::read.csv(file.path(run, "output", "tfl", "report_status.csv"), colClasses = "character")
   figs <- st$output_id[st$type == "figure"]
   expect_gt(length(figs), 0L)
-  for (id in figs) expect_identical(rec$ard[rec$output_id == id], .ard_hash_now(s, id), info = id)
+  # (a figure with no ARD -- 14.3.6.3, one point a subject -- names none)
+  reads <- vapply(figs, function(id) length(.fig_ard_reads(s$planner, id)) > 0L, NA)
+  expect_true(any(reads) && any(!reads))
+  for (id in figs[reads]) expect_identical(rec$ard[rec$output_id == id], .ard_hash_now(s, id), info = id)
+  expect_setequal(rec$ard[rec$output_id %in% figs[!reads]], "")
   expect_setequal(rec$ard[!rec$output_id %in% figs], "")
   # opened again, in another session's way, nothing is to be made again
   s2 <- open_study(s$path)
