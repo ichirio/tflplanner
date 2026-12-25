@@ -1008,9 +1008,30 @@
 
 # ---- writing it --------------------------------------------------------------------
 
+# spec/_assumptions.yml written only when its rows are others than those
+# there: a file with the same ones stays to the byte, with a person's notes
+.ai_asm_put <- function(dir, rows) {
+  f <- tflspec::.study_path("assumptions", dir)
+  tmp <- tempfile("ai-asm-")
+  dir.create(dirname(tflspec::.study_path("assumptions", tmp)), recursive = TRUE)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  new <- tflspec::.ai_asm_write(tmp, rows)
+  has <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  # (in whatever order and numbered whatever: each request's rows are put last)
+  key <- function(x) sort(vapply(x, function(e) {
+    e$id <- NULL
+    paste(names(e), unlist(e), sep = "=", collapse = "\r")
+  }, ""))
+  if (!is.null(has) && identical(key(has), key(tflspec::.yaml_read(new)))) return(f)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  if (!file.copy(new, f, overwrite = TRUE)) tflspec::.ard_stop(sprintf("Could not write %s.", sQuote(f, FALSE)))
+  f
+}
+
 # A table answer's reports as spec/outputs/<id>.yml; its assumptions into
 # spec/_assumptions.yml (those of these reports replaced, the others kept).
-.ai_unpack_table <- function(answer, dir, overwrite) {
+# `widths`: a table without widths given its own, kept in ai/widths.yml
+.ai_unpack_table <- function(answer, dir, overwrite, widths = TRUE) {
   errs <- answer$problems[answer$problems$severity == "error", , drop = FALSE]
   if (!length(answer$outputs)) {
     tflspec::.ard_stop(sprintf("tfl_ai_unpack(): the answer holds no report it could read: %s",
@@ -1038,7 +1059,7 @@
   unset <- names(answer$outputs)[names(answer$outputs) %in% c(setdiff(unset, names(answer$outputs)[is_l]), lw$written)]
   # (a table's widths R gave it on an earlier run, while its draft is the
   # one they were made for)
-  known <- tflspec::.ai_widths_read(dir)
+  known <- if (widths) tflspec::.ai_widths_read(dir)
   if (length(known)) {
     old <- setwd(dir)
     tryCatch({
@@ -1049,7 +1070,7 @@
   for (i in seq_along(ids)) tflspec::tfl_write_output(answer$outputs[[i]], paths[i])
   # a table with no widths: built here when its data can be read, its
   # widths from its printed columns (else run.R gives them when it builds)
-  tflspec::.ai_widths_on_read(answer$outputs, paths, dir)
+  if (widths) tflspec::.ai_widths_on_read(answer$outputs, paths, dir)
   out <- paths
   a <- answer$assumption_rows
   aw <- tflspec::.ai_widths_assumptions(unset, tflspec::.ai_spec_settings(dir)$language, fitted = lw$fitted)
@@ -1067,7 +1088,7 @@
     mine <- !is.na(old$output_id) & old$output_id %in% ids
     # (an assumption the agent fixed from the person's answer: kept as fixed)
     rows <- .ai_rbind_fill(old[!mine, , drop = FALSE], .ai_asm_keep_fixed(old[mine, , drop = FALSE], a))
-    out <- c(out, tflspec::.ai_asm_write(dir, rows))
+    out <- c(out, .ai_asm_put(dir, rows))
   }
   invisible(normalizePath(out, winslash = "/"))
 }

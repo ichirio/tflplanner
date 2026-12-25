@@ -126,7 +126,10 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     todo <- !is.na(src_of) & (!file.exists(dest_of) | isTRUE(overwrite))
     both <- todo & file.exists(dest_of)
     todo[both] <- unname(tools::md5sum(src_of[both])) != unname(tools::md5sum(dest_of[both]))
-    if (any(todo)) .ai_adopt_widths(study_dir, a, want_ok[todo])
+    if (any(todo)) {
+      .ai_adopt_overall(study_dir, a, want_ok[todo])
+      .ai_adopt_widths(study_dir, a, want_ok[todo])
+    }
   }
   log <- .ai_adopted_read(study_dir)
   rows <- lapply(want, function(id) {
@@ -276,9 +279,44 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out
 }
 
+# What the check adds to a draft for itself (.ai_answer_overall(): the
+# overall row's `over_variables`), written into the drafts about to be
+# adopted, as their widths are: the check only reads them (6-4-1-7)
+.ai_adopt_overall <- function(study_dir, a, ids) {
+  for (id in ids) {
+    f <- file.path(study_dir, a, paste0(id, ".yml"))
+    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+    if (is.null(o)) next
+    x <- .ai_answer_overall(list(outputs = stats::setNames(list(o), id)))
+    if (!is.null(x$assumption_rows)) tflspec::tfl_write_output(x$outputs[[id]], f)
+  }
+  invisible()
+}
+
+# What the copy will write into these drafts, before it does (step 4's dialog
+# names it): `overall` the reports whose overall row gets `over_variables`,
+# `widths` those without column widths
+.ai_adopt_adds <- function(study_dir, ids) {
+  a <- .ai_area(study_dir)
+  out <- list(overall = character(), widths = character())
+  if (is.null(a) || !length(ids)) return(out)
+  old <- options(tflspec.outputs_dir = a)
+  on.exit(options(old), add = TRUE)
+  st <- tryCatch(tflspec::tfl_read_study_spec(study_dir), error = function(e) NULL)
+  for (id in ids) {
+    o <- tryCatch(tflspec::tfl_read_output(file.path(study_dir, a, paste0(id, ".yml"))), error = function(e) NULL)
+    if (is.null(o)) next
+    outs <- stats::setNames(list(o), id)
+    if (!is.null(.ai_answer_overall(list(outputs = outs))$assumption_rows)) out$overall <- c(out$overall, id)
+    # (widths that the study's defaults or the template give are there)
+    has <- tryCatch(tflspec::.ai_has_widths(tflspec::tfl_resolve_output(o, st)), error = function(e) TRUE)
+    if (length(tflspec::.ai_widths_unset(outs)) && !has) out$widths <- c(out$widths, id)
+  }
+  out
+}
+
 # The widths of the drafts about to be adopted, as tfl_fill_widths() writes
-# them into reports that have none (and tfl_ai_collect_answers() into the
-# AI's): written into the drafts in the drafts' folder `a`, with their
+# them into reports that have none: written into the drafts in the drafts' folder `a`, with their
 # assumption.  A draft that has widths is not touched.  A failure never
 # stops the adoption: it says so, one line.
 .ai_adopt_widths <- function(study_dir, a, ids) {

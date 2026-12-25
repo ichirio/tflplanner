@@ -380,6 +380,10 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     }
     diff <- .ai_adopt_diff(path(), s$over)
     if (!is.null(diff)) diff$change <- vapply(diff$change, t, "", USE.NAMES = FALSE)
+    # (6-4-1-7: the check writes nothing into a draft, the copy does: said here)
+    adds <- .ai_adopt_adds(path(), c(s$fresh, s$over))
+    adds <- c(if (length(adds$widths)) sprintf(t("Column widths (the usual proportions, the draft has none): %s"), paste(adds$widths, collapse = ", ")),
+              if (length(adds$overall)) sprintf(t("over_variables = TRUE for the overall row, which needs it: %s"), paste(adds$overall, collapse = ", ")))
     shiny::showModal(shiny::modalDialog(
       title = t("Adopt (copy) into the study"),
       if (length(s$fresh)) shiny::p(sprintf(t("Not in the study yet, copied to its Report list (%d): %s"),
@@ -392,6 +396,9 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
           open = NA, shiny::tags$summary(sprintf(t("What replacing changes (%d)"), nrow(diff))),
           table_of(diff, c("output_id", "where", "change", "adopted", "draft"),
                    c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))))),
+      if (length(adds)) shiny::div(
+        class = "small", t("The copy also adds, to the draft and to the study's report:"),
+        shiny::tags$ul(class = "mb-0", lapply(adds, shiny::tags$li))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         if (length(s$over)) .btn(ns("adopt_over"), sprintf(t("Overwrite %d and copy"), length(s$over)),
