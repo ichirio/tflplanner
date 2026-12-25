@@ -887,7 +887,8 @@
     if (is.null(own)) return(NULL)
     # (the template's rows as it gives them to this report: tflspec's
     # resolution, its extends: folded, its params filled)
-    rows <- .dcard_rows(.dcard_tpl(o, p$spec$study, .tpl_data_def_rows(tp$name)), own)
+    rows <- .dcard_rows(.dcard_tpl(o, p$spec$study, .tpl_data_def_rows(tp$name),
+                                   params = names(.tpl_params(tp$name))), own)
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
   }
