@@ -80,3 +80,51 @@ test_that("a report named 'shared' keys on its own rows; a report with no TOC en
   st <- list(toc = list(outputs = list(list(id = "T-1", label = "x"))))
   expect_identical(.program_key_spec_study(st, "T-1A"), st)
 })
+
+test_that("the same study in another folder: the same definition", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
+  s <- suppressMessages(save_study(suppressMessages(new_study("KEY9", planner = p))))
+  p <- .spec_ensure(s$planner)
+  moved <- file.path(withr::local_tempdir(), "moved")
+  dir.create(moved)
+  expect_true(file.copy(s$path, moved, recursive = TRUE))
+  q <- p
+  q$spec$study$dir <- file.path(moved, basename(s$path))
+  expect_true(dir.exists(q$spec$study$dir))
+  expect_false(identical(q$spec$study$dir, p$spec$study$dir))
+  # (each folder's definition as its own study in work has it: the series'
+  # files are read from the folder of the study in work)
+  def <- function(pl) .with_study_context(pl$spec$study$dir, .program_def_md5(pl, "T-A"))
+  expect_identical(def(q), def(p))
+  # (and what the definition is of still moves it: the folder's own copy of the
+  # series, read from that folder, and the report's rows)
+  f <- file.path(.series_copy_root(q$spec$study$dir), "tflspec_v1", "added-here.yml")
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  writeLines("name: added-here", f)
+  expect_false(identical(def(q), def(p)))
+  unlink(f)
+  expect_identical(def(q), def(p))
+  q$outputs$description[q$outputs$output_id == "T-A"] <- "edited"
+  expect_false(identical(def(q), def(p)))
+})
+
+test_that("a record made with the study's folder in the key counts as today's", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(new_planner(), "T-A", type = "table")
+  s <- suppressMessages(save_study(suppressMessages(new_study("KEY8", planner = p))))
+  p <- .spec_ensure(s$planner)
+  .with_study_context(s$path, {
+    f <- file.path(s$path, study_layout()[["programs_tfl"]], report_info(p, "T-A")$program)
+    chk <- .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8"))
+    old <- .program_def_md5_old(p, "T-A")
+    expect_false(identical(old, .program_def_md5(p, "T-A")))
+    .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
+    expect_false(.program_def_current(f, chk, .program_def_md5(p, "T-A")))
+    expect_true(.program_def_current(f, chk, .program_def_md5(p, "T-A"), old))
+    expect_true(.program_banner_current(p, "T-A", s$path))
+    expect_identical(.program_state(p, "T-A", f), "current")
+  })
+})
