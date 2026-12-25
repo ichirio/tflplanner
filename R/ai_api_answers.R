@@ -23,9 +23,13 @@
 .ai_api_before_source <- function(id, request) sprintf("answered before, %s, %s", id, request)
 
 # A question's text for "is it the same question": its number, BLOCKER and
-# the default it took aside, blanks and case aside
+# the default it took aside, blanks and case aside.  Of a question in the
+# form of api-preamble.md the question alone, with its reports: the AI may
+# word the places and the choices otherwise when it is sent again
 .ai_api_question_key <- function(text) {
-  x <- sub("--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
+  x <- sub("(?is)\\n\\s*(?:--\\s*)?(?:where|choices?|default taken|no default)\\s*[:\uff1a].*$", "", as.character(text),
+           perl = TRUE)
+  x <- sub("--\\s*default taken:.*$", "", x, ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?", "", x)
   tolower(trimws(gsub("\\s+", " ", x)))
 }
@@ -142,10 +146,105 @@
   out
 }
 
-# The default a question says it took ("-- default taken: <x>"), NA when none
+# Questions just answered (`q`: request, text) that were answered before and
+# are asked again: the older answer's line goes from decisions.md, the new one
+# in its place (the AI would be sent both).  Gives `rec` (what each answer
+# answers) without the lines gone.  Called under the lock
+.ai_api_older_answers_drop <- function(study_dir, rec, q) {
+  b <- .ai_api_answers_before(study_dir)
+  key <- function(request, text) paste(request, .ai_api_question_key(text))
+  gone <- b$decision[!is.na(b$question) & key(b$request, b$question) %in% key(q$request, q$text)]
+  gone <- gone[!is.na(gone)]
+  if (!length(gone)) return(rec)
+  dec <- tfl_ai_decisions_read(study_dir)
+  f <- file.path(study_dir, "ai", "decisions.md")
+  .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-dec$line[dec$id %in% gone]], f)
+  rec[setdiff(names(rec), gone)]
+}
+
+# The default a question says it took ("-- default taken: <x>"; on a line of
+# its own also without the dashes), NA when none
 .ai_api_default_taken <- function(text) {
-  m <- regmatches(text, regexec("--\\s*default taken:\\s*([^\n]*)", text, ignore.case = TRUE))
+  m <- regmatches(text, regexec("(?:--\\s*|\n\\s*)default taken\\s*[:\uff1a]\\s*([^\n]*)", text, ignore.case = TRUE, perl = TRUE))
   vapply(m, function(x) if (length(x)) trimws(x[2L]) else NA_character_, "")
+}
+
+# A question in the form of api-preamble.md, as data:
+#   Q<n> [<request>] <reports>: <the question>
+#     where: <sources, at most two lines>
+#     choices: (a) <choice>: <what it changes>; (b) <choice>: <...>
+#     -- default taken: <choice>          (a BLOCKER: no default: <why>)
+# list(question, where, choices, no_default); choices a data frame of text,
+# effect (NA: none given), default, the default first.  A model may keep to
+# it by half: each part is taken when it is there, five choices stay five,
+# and the default need not be among them.  The old one-line form (neither
+# `where:` nor `choices:`): NA and no rows, the text is shown as it stands.
+.ai_api_question_parts <- function(text, default = .ai_api_default_taken(text)) {
+  none <- list(question = NA_character_, where = NA_character_, no_default = NA_character_,
+               choices = data.frame(text = character(), effect = character(), default = logical(),
+                                    stringsAsFactors = FALSE))
+  text <- gsub("\r", "", text)
+  key <- "(?i)^\\s*(?:--\\s*)?(where|choices?|default taken|no default)\\s*[:\uff1a]\\s*"
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  at <- grepl(key, lines, perl = TRUE)
+  k <- ifelse(at, tolower(sub(paste0(key, ".*$"), "\\1", lines, perl = TRUE)), NA_character_)
+  if (!any(k %in% c("where", "choices", "choice"))) return(none)
+  part <- cumsum(at)
+  of <- function(name) {
+    g <- part[which(k %in% name)[1L]]
+    if (is.na(g)) return(NA_character_)
+    x <- lines[part == g]
+    x[1L] <- sub(key, "", x[1L], perl = TRUE)
+    x <- trimws(x)
+    x <- paste(x[nzchar(x)], collapse = "\n")
+    if (nzchar(x)) x else NA_character_
+  }
+  head <- paste(trimws(lines[part == 0L]), collapse = " ")
+  head <- sub("^Q[0-9]+(\\s+BLOCKER)?\\s*(\\[[^]]*\\])?\\s*", "", head)
+  # (the reports before the question: ids alone, then a colon)
+  head <- sub("^[A-Za-z0-9._, -]+(:\\s+|\uff1a\\s*)", "", head)
+  out <- none
+  out$question <- if (nzchar(trimws(head))) trimws(head) else NA_character_
+  out$where <- of("where")
+  out$no_default <- of("no default")
+  out$choices <- .ai_api_choices(of(c("choices", "choice")), default)
+  out
+}
+
+# "(a) TRT01A: the columns ...; (b) TRT01P: ..." as rows; full-width brackets
+# and colons too.  The effect is after the first colon that a space (or a
+# full-width colon) follows.
+.ai_api_choices <- function(x, default) {
+  none <- .ai_api_question_parts("")$choices
+  if (is.na(x)) return(none)
+  mark <- "(?:^|(?<=[\\s;\uff1b\u3001\u3002]))[(\uff08]([a-zA-Z])[)\uff09]\\s*"
+  m <- gregexpr(mark, x, perl = TRUE)[[1L]]
+  if (m[1L] < 0L) return(none)
+  at <- as.integer(m)
+  from <- at + attr(m, "match.length")
+  id <- tolower(gsub("[^a-zA-Z]", "", substring(x, at, from - 1L)))
+  # (the letters in their order: an "(N)" in an effect is not a choice)
+  use <- integer()
+  for (i in seq_along(id)) if (identical(id[i], letters[length(use) + 1L])) use <- c(use, i)
+  if (!length(use)) return(none)
+  at <- at[use]
+  from <- from[use]
+  id <- id[use]
+  to <- c(at[-1L] - 1L, nchar(x))
+  ch <- gsub("\\s+", " ", trimws(substring(x, from, to)))
+  ch <- sub("\\s*[;\uff1b]$", "", ch)
+  sep <- regexpr(":(?=\\s)|\uff1a", ch, perl = TRUE)
+  has <- sep > 0L
+  out <- data.frame(text = trimws(ifelse(has, substr(ch, 1L, sep - 1L), ch)),
+                    effect = ifelse(has, trimws(substring(ch, sep + 1L)), NA_character_), stringsAsFactors = FALSE)
+  d <- sub("^[(\uff08]([a-zA-Z])[)\uff09]\\s*", "", default %||% NA_character_)
+  letter <- if (!is.na(default)) regmatches(default, regexec("^[(\uff08]?([a-zA-Z])[)\uff09]?$", trimws(default)))[[1L]][2L] else NA
+  out$default <- .ai_api_same(out$text, d) | (!is.na(letter) & id == tolower(letter))
+  if (sum(out$default) > 1L) out$default <- seq_len(nrow(out)) == which(out$default)[1L]
+  out <- out[nzchar(out$text), , drop = FALSE]
+  out <- out[order(!out$default), , drop = FALSE]
+  rownames(out) <- NULL
+  out
 }
 
 # Whether an answer is the default (spaces, case, quotes around it and a
@@ -215,7 +314,8 @@
 #' [tfl_ai_decisions_write()]; its source becomes `(answer, Q<n>,
 #' <request>)`.  A question with no such line (a BLOCKER: there was no
 #' default) gets a new line, its scope the request's reports.  The file's
-#' other lines are kept.  Answering a question again replaces its answer.
+#' other lines are kept.  Answering a question again replaces its answer,
+#' also when the AI asked it anew and the answer given before was kept.
 #'
 #' @param study_dir The study folder.
 #' @param answers The answers: a data frame with `id` (`"Q2"`), `answer`
@@ -226,7 +326,13 @@
 #'   `request`, `id`, `text`, `blocker`, `default_taken` (the default the
 #'   AI took; `NA` for a BLOCKER), `answered`, `answer`; `late`: answered
 #'   after its request was sent, so the drafts are written without the
-#'   answer.
+#'   answer; the question taken
+#'   apart: `question` (alone), `where` (the places in the documents),
+#'   `choices` (a list of data frames: `text`, `effect`, `default`, the
+#'   default first) and, of a BLOCKER, `no_default` (why there is none) --
+#'   `NA` and no rows for a question the AI wrote in one line; and
+#'   `ask_tokens`, `ask_cost_usd`: what asking about it took so far
+#'   ([tfl_ai_api_ask()]).
 #'   `tfl_ai_api_answer()`: invisibly, a row a request the answers touch:
 #'   `request`, `questions` (the ids answered), `differs` (`TRUE` when an
 #'   answer differs from the default taken, or answers a BLOCKER: the
@@ -262,6 +368,17 @@ tfl_ai_api_questions <- function(study_dir) {
       q$default_taken[i] <- dec$decision[at]
     }
   }
+  p <- lapply(seq_len(nrow(q)), function(i) .ai_api_question_parts(q$text[i], q$default_taken[i]))
+  # (the default given by its letter, "(a)" or "(a) TRT01A": the choice's text)
+  for (i in seq_along(p)) {
+    d <- p[[i]]$choices
+    if (!q$blocker[i] && any(d$default) && grepl("^[(\uff08]?[a-zA-Z]([)\uff09]|$)", q$default_taken[i])) {
+      q$default_taken[i] <- d$text[d$default]
+    }
+  }
+  for (k in c("question", "where", "no_default")) q[[k]] <- vapply(p, `[[`, "", k)
+  q$choices <- lapply(p, `[[`, "choices")
+  q <- cbind(q, .ai_api_ask_cost(study_dir, q))
   rownames(q) <- NULL
   q
 }
@@ -332,7 +449,7 @@ tfl_ai_api_answer <- function(study_dir, answers) {
       rec[[now$id[k]]] <- list(request = q$request[at[i]], id = q$id[at[i]], question = q$text[at[i]])
     }
   }
-  .ai_api_answers_write(study_dir, rec)
+  .ai_api_answers_write(study_dir, .ai_api_older_answers_drop(study_dir, rec, q[at, , drop = FALSE]))
   # 6-6-6-7: the same as the default taken, or not (a BLOCKER had none)
   differs <- q$blocker[at] | q$late[at] | !.ai_api_same(a$answer, q$default_taken[at])
   reqs <- unique(q$request[at])
