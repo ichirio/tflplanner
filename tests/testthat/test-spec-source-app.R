@@ -149,8 +149,8 @@ test_that("Import in the app: the parts shown, the ones checked taken in, a brok
     rv <- session$userData$rv
     session$setInputs(spec_import = up(g))
     expect_true(rv$import$preview$ok)
-    expect_identical(rv$import$preview$parts, "sheet:titles")
-    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
     expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "From the copy")
     # what was taken in stays on the Study tab
     expect_identical(rv$spec$status, "imported")
@@ -191,8 +191,8 @@ test_that("Import definition files: a workbook is refused in one sentence; the a
     # the zip of YAML files: taken in
     session$setInputs(spec_import = up(z2))
     expect_true(rv$import$preview$ok)
-    expect_identical(rv$import$preview$parts, "sheet:titles")
-    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
     expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "From the zip")
   })
 })
@@ -233,8 +233,8 @@ test_that("Restore from a backup: listed, shown, the study as it is now kept fir
     session$setInputs(restore_open = 1)
     session$setInputs(restore_pick = b, restore_show = 1)
     expect_identical(rv$import$backup, b)
-    expect_identical(rv$import$preview$parts, "sheet:titles")
-    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
     expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "Old title")
     # the study before the restore is kept too
     expect_identical(nrow(list_spec_backups("SA-1")), 2L)

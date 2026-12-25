@@ -301,7 +301,12 @@
   t_hierarchy = list(kind = "table", args = c("population", "from", "by", "hierarchy", "any_row",
                                               "any_row_label")),
   t_shift = list(kind = "table", args = c("population", "from", "by", "count_cell")),
-  f_km = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend_position"))
+  f_km = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend_position")),
+  t_pk_conc = list(kind = "table", args = c("from", "across", "by", "param_var", "value", "blq")),
+  t_lab_shift = list(kind = "table", args = "param"),
+  t_lab_shift_grade = list(kind = "table", args = c("param", "where")),
+  t_response = list(kind = "table", args = c("param", "responders")),
+  t_survival = list(kind = "table", args = c("param", "times"))
 )
 
 # Each example template's name in the study's series (.ai_example_templates):
