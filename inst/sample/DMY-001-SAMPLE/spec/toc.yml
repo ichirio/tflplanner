@@ -61,6 +61,11 @@ outputs:
       A 20 mg vs Placebo'
     section: 14.2 Efficacy Data
     population: FAS
+  - id: 14.2.4
+    kind: table
+    label: 'Best Overall Response and Objective Response Rate'
+    section: 14.2 Efficacy Data
+    population: FAS
   - id: 14.3.1.1
     kind: table
     label: Overview of Treatment-Emergent Adverse Events
@@ -101,6 +106,11 @@ outputs:
       Class and Preferred Term
     section: 14.3 Safety Data
     population: SAF
+  - id: 14.3.1.8
+    kind: figure
+    label: 'Treatment-Emergent Adverse Events Reported by 20% or More of Subjects in Any Treatment Group: Percentage of Subjects and Risk Difference versus Placebo'
+    section: 14.3 Safety Data
+    population: SAF
   - id: 14.3.2
     kind: table
     label: Deaths
@@ -131,6 +141,11 @@ outputs:
     label: 'Shift in Laboratory Reference Range Category from Baseline to Worst Post-Baseline Value'
     section: 14.3 Safety Data
     population: SAF
+  - id: 14.3.4.4
+    kind: table
+    label: 'Shift in Laboratory Reference Range Category from Baseline to Last Post-Baseline Value'
+    section: 14.3 Safety Data
+    population: SAF
   - id: 14.3.5
     kind: table
     label: 'Vital Signs by Visit: Values and Change from Baseline'
@@ -146,6 +161,16 @@ outputs:
     label: Box Plot of Hemoglobin by Visit
     section: 14.3 Safety Data
     population: SAF
+  - id: 14.3.6.3
+    kind: figure
+    label: 'Alanine Aminotransferase: Baseline versus Worst Post-Baseline Value'
+    section: 14.3 Safety Data
+    population: SAF
+  - id: 14.4.1
+    kind: table
+    label: 'Plasma Concentrations of Drug A by Nominal Time'
+    section: 14.4 Pharmacokinetic Data
+    population: PK
   - id: 16.2.1
     kind: listing
     label: Subjects Who Stopped Study Treatment Because of an Adverse Event
@@ -161,4 +186,8 @@ outputs:
     label: Serious Adverse Events
     section: 16.2 Listings of Individual Subject Data
     population: SAF
-
+  - id: 16.2.9
+    kind: table
+    label: 'Systolic Blood Pressure by Subject and Visit'
+    section: 16.2 Listings of Individual Subject Data
+    population: SAF

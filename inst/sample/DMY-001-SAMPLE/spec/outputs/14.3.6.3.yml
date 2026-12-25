@@ -1,0 +1,23 @@
+spec_version: 3
+id: 14.3.6.3
+kind: figure
+label: 'Alanine Aminotransferase: Baseline versus Worst Post-Baseline Value'
+template:
+  name: tflspec_v1/f_scatter_ref
+  from: ADLB
+  where: !r PARAMCD == "ALT" & AVISIT == "WORST POST-BASELINE"
+  by: TRT01A
+  x: BASE
+  y: AVAL
+  # the upper limit of normal of the sample data (40 U/L) and three times it
+  ref_x: [40]
+  ref_y: [40, 120]
+  identity_line: true
+  x_label: Baseline (U/L)
+  y_label: Worst post-baseline value (U/L)
+page:
+  footnotes:
+    '1':
+      left: 'Reference lines: the upper limit of normal (40 U/L) and three times it (120 U/L); the diagonal line marks no change from baseline.'
+    '2':
+      left: 'Worst post-baseline value: the record with the highest toxicity grade (the earliest of equal grades); a subject with no graded value is shown with the first post-baseline record.'

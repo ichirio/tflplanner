@@ -1,0 +1,18 @@
+spec_version: 3
+id: 14.2.4
+kind: table
+label: Best Overall Response and Objective Response Rate
+template:
+  name: tflspec_v1/t_response
+  param: BOR
+  population: FAS
+  by: TRT01P
+  ref_group: Placebo
+  # the categories in the order of the response, with their names
+  value_labels:
+    AVALC:
+      CR: Complete response (CR)
+      PR: Partial response (PR)
+      SD: Stable disease (SD)
+      PD: Progressive disease (PD)
+      NE: Not evaluable (NE)
