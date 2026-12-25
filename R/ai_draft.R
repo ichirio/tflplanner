@@ -936,6 +936,23 @@
   normalizePath(out, "/", mustWork = FALSE)
 }
 
+# The documents already in a study's ai/docs/ (a SAP the study came with, say),
+# as step 1's references before any request is written -- not the text made
+# from one (sap.md beside sap.docx), which the requests write themselves.  Their
+# paths ("/" separated); none when there is no such folder
+.ai_docs_in_study <- function(dir) {
+  d <- file.path(dir, "ai", "docs")
+  if (is.null(dir) || !dir.exists(d)) return(character())
+  f <- list.files(d, full.names = FALSE)
+  stem <- tools::file_path_sans_ext(f)
+  ext <- tolower(tools::file_ext(f))
+  # (a .md written from a document of the same name: its text)
+  made <- ext == "md" & stem %in% stem[ext %in% setdiff(.ai_doc_exts(), "md")]
+  f <- f[!made]
+  if (!length(f)) return(character())
+  normalizePath(file.path(d, f), "/", mustWork = FALSE)
+}
+
 # A dialog of utils (or tcltk) that could not open: said so, with what to
 # do instead
 .ai_dialog_try <- function(expr) {
