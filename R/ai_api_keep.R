@@ -92,10 +92,20 @@
     w <- .ai_api_written_file(study_dir, id)
     if (file.exists(w)) .ai_copy_to(w, file.path(study_dir, to, "ai", "api", "written", basename(w)))
     # (one changed while the send ran: what is the AI's in it is not known)
-    out[[id]] <- list(path = rel, mends = if (is.na(own[id])) .ai_api_mends(study_dir, id, request))
+    m <- if (is.na(own[id])) .ai_api_mends(study_dir, id, request)
+    # (all of them noted already now, `open`: should the PC go off before
+    # .ai_api_drafts_after(), tfl_ai_api_rewritten() compares them itself)
+    if (!is.null(m)) .ai_api_rewritten_put(study_dir, id, request, rel, m, open = TRUE)
+    out[[id]] <- list(path = rel, mends = m)
   }
   if (!is.null(to)) message("  The draft before is kept in ", to, "/.")
   out
+}
+
+.ai_api_rewritten_put <- function(study_dir, id, request, kept, m, open = FALSE) {
+  .ai_api_ask_write(.ai_api_rewritten_file(study_dir, id), c(
+    list(at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), request = request, kept = kept), if (open) list(open = TRUE),
+    list(rows = lapply(seq_len(nrow(m)), function(i) Filter(Negate(is.na), as.list(m[i, ]))))))
 }
 
 .ai_api_backup_dir <- function(study_dir, request) {
@@ -120,11 +130,8 @@
       now <- .ai_paths_or_null(f)
       m$now <- unname(now[m$where])
       m <- m[if (fix) .ai_same(m$now, m$ai) else !.ai_same(m$now, m$mine), , drop = FALSE]
-      if (nrow(m)) {
-        x <- list(at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), request = request, kept = kept[[id]]$path,
-                  rows = lapply(seq_len(nrow(m)), function(i) Filter(Negate(is.na), as.list(m[i, ]))))
-        .ai_api_ask_write(.ai_api_rewritten_file(study_dir, id), x)
-      }
+      if (nrow(m)) .ai_api_rewritten_put(study_dir, id, request, kept[[id]]$path, m) else
+        unlink(.ai_api_rewritten_file(study_dir, id))
     }
     if (!fix) .ai_copy_to(f, .ai_api_written_file(study_dir, id))
   }
@@ -201,6 +208,7 @@ tfl_ai_api_rewritten <- function(study_dir) {
   out <- lapply(fs, function(f) {
     id <- sub("[.]yml$", "", basename(f))
     x <- .ai_api_ask_read(f)
+    if (isTRUE(x$open) && any(tfl_ai_api_jobs(study_dir)$state == "running")) return(NULL)
     now <- .ai_paths_or_null(.ai_api_fix_draft(study_dir, id))
     if (is.null(x) || !length(x$rows)) return(NULL)
     one <- function(k) vapply(x$rows, function(r) as.character(r[[k]] %||% NA_character_), "")
