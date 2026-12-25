@@ -179,6 +179,7 @@ used by the next calls until `numbers` is given again.
 unknown one stops the read):
 
 ```yaml
+# a part of study.yml, not a report
 ai:
   language: ja          # the chat's language ("en" by default)
   run: one              # "one": one request, then a menu; "batch": all the requests, the questions at the end

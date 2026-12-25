@@ -165,6 +165,7 @@ make = FALSE)`（参照だけ。依頼には参照として残る）か、`numbe
 知らない名前があると、読み込みが止まります）:
 
 ```yaml
+# a part of study.yml, not a report
 ai:
   language: ja          # チャットの言語（デフォルトは "en"）
   run: one              # "one": 依頼を 1 つ処理してメニュー。"batch": 全部を一度に、質問は最後にまとめて
