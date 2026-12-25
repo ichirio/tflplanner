@@ -1,0 +1,213 @@
+# app_server(): a template report's column header argument, in the column
+# header card's designer (R/col_header_form.R, spec tflplanner 3-9-1-1).  Run
+# in app_server()'s environment (.srv_part()); what it makes is copied back
+# there for the parts after it (.srv_keep()).  The argument is known by its
+# type (rows of line, cols, text: .tpl_is_header()), not by its name.  What the
+# header must have for the report's columns is tflspec's to say
+# (tfl_col_header_auto(), tfl_col_header_fit()).
+.srv_header_arg <- function() {
+  # the header shown: its report and argument (`key`), its lines, the cells
+  # they were read from, the variable of each line (NA: may be taken out)
+  hda <- shiny::reactiveValues(key = NULL, lines = NULL, sel = NULL, ver = 0L)
+  hda_was <- new.env()
+  hda_n <- 0L
+  hda_num <- function() hda_n <<- hda_n + 1L
+  hda_of <- function(id) {
+    tp <- .tpl_of(rv$p, id %||% "")
+    if (is.null(tp)) return(NULL)
+    prm <- .tpl_params(tp$name)
+    a <- names(prm)[vapply(prm, .tpl_is_header, NA)][1L]
+    if (is.na(a)) return(NULL)
+    list(id = id, name = tp$name, a = a, args = tp$args, iid = tpl_iid(tp$name, a))
+  }
+  hda_fid <- function(iid) function(x) paste0(iid, "__", x)
+  # its columns: the preview's, their variables' values as the header's
+  # tokens have them
+  hda_tab <- function(lines) {
+    pv <- shiny::isolate(tryCatch(preview_now(), error = function(e) NULL))
+    if (!identical(pv$id, hda_was$id) || !length(pv$pages)) return(NULL)
+    lev <- header_levels(attr(pv$pages, "header_tokens"), hda_was$keys)
+    if (is.null(lev)) return(NULL)
+    used <- unlist(lapply(lines, function(l) lapply(l$cells, `[[`, "at")))
+    header_columns(lev, names(pv$pages[[1L]]$data),
+                   Filter(function(x) is.null(.header_kv(x, hda_was$keys)), unique(used)))
+  }
+  # read again when the report's own arguments change otherwise than by this
+  # designer, or its columns do
+  hda_page <- shiny::reactive({
+    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+  })
+  hda_seen <- shiny::reactiveVal(NULL)
+  shiny::observe(hda_seen(hda_page()))
+  shiny::observe({
+    h <- hda_of(current())
+    hda_seen()
+    if (is.null(h)) {
+      hda_was$args <- NULL
+      hda$key <- NULL
+      return()
+    }
+    now <- list(h$id, h$name, h$args, hda_seen())
+    if (identical(now, hda_was$args)) return()
+    hda_was$args <- now
+    f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
+    hda_was$id <- h$id
+    hda_was$error <- if (inherits(f, "error")) conditionMessage(f)
+    hda_was$keys <- f$keys
+    hda_was$auto <- f$auto
+    hda_was$names <- f$names
+    hda_was$edited <- isTRUE(f$edited)
+    hda_was$none <- isTRUE(f$none)
+    # (taken away: no lines to show or to write)
+    lines <- if (is.null(hda_was$error) && !hda_was$none) header_read(f$cells, f$keys)
+    tab <- if (length(lines)) hda_tab(lines)
+    hda_was$cells <- if (length(lines)) .header_list(header_write(lines))
+    hda_was$refused <- NULL
+    hda_was$typed <- NULL
+    # (a cell on a column the table on the screen has not: its columns are
+    # not this header's yet, and no cell of it may go)
+    has <- if (!is.null(tab)) header_number(lines, tab, hda_num)
+    hda_was$old_page <- !is.null(tab) && !identical(.header_list(header_write(has)), hda_was$cells)
+    hda$lines <- if (is.null(tab) || hda_was$old_page) lines else has
+    hda$sel <- NULL
+    hda$key <- h$iid
+    hda$ver <- hda$ver + 1L
+  })
+  hda_ui <- function(iid) {
+    id <- hda_fid(iid)
+    lines <- hda$lines
+    say <- function(x) shiny::div(class = "small text-muted", x)
+    # (what tflspec says, without its function's name)
+    if (!is.null(hda_was$error)) return(say(sub("^[A-Za-z_.]+\\(\\): ", "", hda_was$error)))
+    if (isTRUE(hda_was$none)) return(say(t("No header is written: the table prints its column names.")))
+    tab <- hda_tab(lines)
+    if (is.null(tab) || hda_was$old_page) return(say(t("The columns come from the table: make the preview first.")))
+    if (!length(lines) || any(vapply(lapply(lines, header_layout, tab), is.null, NA))) {
+      return(say(t("This header is more than the form shows (columns by position, one cell over columns apart): edit it in the report's SPEC.")))
+    }
+    pv <- shiny::isolate(preview_now())
+    toks <- header_token_labels(header_token_choices(hda_was$keys), attr(pv$pages, "header_tokens"))
+    shiny::tagList(
+      shiny::div(
+        class = "d-flex flex-wrap gap-1 justify-content-end mb-2",
+        shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-outline-primary", t("Add a line above"),
+          onclick = sprintf("Shiny.setInputValue('%s', {act: 'add', t: Date.now()}, {priority: 'event'})", id("hdr_act")))),
+      shiny::div(class = "rp-hgrid-wrap",
+                 header_grid_ui(lines, tab, id, hda$sel, t, blur = TRUE,
+                                needs = header_line_needs(length(lines), hda_was$names))),
+      header_chips_ui(toks, t),
+      shiny::tags$script(shiny::HTML(.header_js)))
+  }
+  shiny::observe({
+    iid <- hda$key
+    if (is.null(iid)) return()
+    output[[paste0(iid, "__hdr")]] <- shiny::renderUI({
+      hda$ver
+      # (the card drawn again: its fields as the report has them)
+      tpl_ver()
+      shiny::isolate({
+        # (with what was typed and written since the last draw)
+        if (!is.null(hda_was$typed)) hda$lines <- hda_was$typed
+        hda_was$typed <- NULL
+        hda_ui(iid)
+      })
+    })
+  })
+  shiny::observe({
+    iid <- hda$key
+    if (is.null(iid)) return()
+    hda$ver
+    lapply(seq_along(hda$lines), function(i) {
+      nm <- hda_fid(iid)(sprintf("h%d_say", hda$lines[[i]]$uid))
+      output[[nm]] <- shiny::renderUI({
+        pv <- tryCatch(preview_now(), error = function(e) NULL)
+        hd <- if (length(pv$pages) && identical(pv$id, current())) pv$pages[[1L]]$col_header
+        lines <- shiny::isolate(hda$lines)
+        if (length(hd) != length(lines) || i > length(lines)) return(NULL)
+        tab <- hda_tab(lines)
+        if (!is.null(tab) && header_uses_tokens(lines[[i]])) header_printed(hd[[i]], tab)
+      })
+      shiny::outputOptions(output, nm, suspendWhenHidden = FALSE)
+    })
+  })
+  # the lines as the fields have them now
+  hda_now <- function() {
+    tab <- hda_tab(hda$lines)
+    if (is.null(tab) || hda_was$old_page) return(hda$lines)
+    header_inputs(hda$lines, tab, function(x) input[[hda_fid(hda$key)(x)]])
+  }
+  # the lines written as the argument.  A header that has lost a line its
+  # columns need is not written: said, and drawn as it was
+  hda_write <- function(lines, draw = FALSE, sel = NULL) {
+    h <- hda_of(current())
+    if (is.null(h) || !identical(h$iid, hda$key)) return()
+    cells <- .header_list(header_write(lines))
+    if (!identical(cells, hda_was$cells)) {
+      fit <- tryCatch(.header_arg_fit(rv$p, h$id, h$args, h$a, cells), error = function(e) e)
+      if (inherits(fit, "error") || length(fit$added)) {
+        notify(if (inherits(fit, "error")) conditionMessage(fit) else
+          sprintf(t("%s needs a line of its own in the header: not changed."), paste(fit$added, collapse = ", ")),
+          "warning")
+        # (its fields say it until they are drawn again: refused once)
+        hda_was$refused <- cells
+        hda$ver <- hda$ver + 1L
+        return()
+      }
+      args <- h$args
+      args[[h$a]] <- if (!identical(cells, hda_was$auto)) cells
+      # (edited now, or the automatic one again: the card drawn with its
+      # "Revert" or without, with these lines)
+      flip <- !identical(hda_was$edited, !is.null(args[[h$a]]))
+      if (flip) hda$lines <- lines
+      if (!isTRUE(tpl_write(h$id, args, redraw = flip))) return()
+      hda_was$cells <- cells
+      hda_was$typed <- lines
+      hda_was$names <- attr(fit$header, "lines")
+      hda_was$args <- list(h$id, h$name, hda_of(h$id)$args, hda_seen())
+      if (flip) draw <- TRUE
+      hda_was$edited <- !is.null(args[[h$a]])
+    }
+    if (draw) {
+      hda_was$typed <- NULL
+      hda$lines <- lines
+      hda$sel <- sel
+      hda$ver <- hda$ver + 1L
+    }
+  }
+  hda_in <- function(x) if (!is.null(hda$key)) input[[hda_fid(hda$key)(x)]]
+  shiny::observe({
+    shiny::req(hda$key)
+    hda$ver
+    lines <- hda_now()
+    shiny::isolate({
+      cells <- if (length(lines)) .header_list(header_write(lines))
+      if (is.null(cells) || identical(cells, hda_was$cells)) {
+        hda_was$refused <- NULL
+        return()
+      }
+      if (identical(cells, hda_was$refused)) return()
+      tab <- hda_tab(lines)
+      hda_write(if (is.null(tab)) lines else header_number(lines, tab, hda_num))
+    })
+  })
+  # (a click once: another template's report opened and this one again, the
+  # field still has the last click)
+  hda_done <- new.env()
+  shiny::observeEvent(hda_in("hdr_act"), {
+    a <- hda_in("hdr_act")
+    if (identical(a, hda_done[[hda$key]])) return()
+    hda_done[[hda$key]] <- a
+    lines <- hda_now()
+    tab <- hda_tab(lines)
+    if (is.null(tab) || hda_was$old_page) return()
+    r <- if (identical(a$act, "add")) {
+      list(lines = header_number(c(list(header_new_line(lines, tab, hda_was$keys[1L])), lines), tab, hda_num))
+    } else header_act(lines, a, tab, hda_num, header_read(.header_df(hda_was$auto), hda_was$keys))
+    if (is.null(r)) return()
+    if (length(r$left)) notify(header_left_say(r$left, t))
+    hda_write(r$lines, draw = TRUE, sel = r$sel)
+  })
+  .srv_keep(environment())
+}

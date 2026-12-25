@@ -406,6 +406,25 @@
            warning = function(w) NULL, error = function(e) NULL)
 }
 
+# A log's own error lines, for a reader who does not look to its end:
+# logrx's "Errors:" section, else (a preview's log) the first error R wrote
+# (.first_error()); none: character()
+.log_error_lines <- function(x) {
+  at <- grep("Errors and Warnings", x, fixed = TRUE)
+  if (length(at)) {
+    rest <- x[seq_along(x) > at[length(at)]]
+    from <- which(trimws(rest) == "Errors:")
+    if (length(from)) {
+      rest <- rest[seq_along(rest) > from[1L]]
+      to <- grep("^(Warnings:|-{10,})", rest)
+      if (length(to)) rest <- rest[seq_len(to[1L] - 1L)]
+      return(trimws(rest[nzchar(trimws(rest))]))
+    }
+  }
+  e <- .first_error(x)
+  if (is.na(e) || !nzchar(e)) character() else e
+}
+
 # Did the log stop with an error (a log not readable yet: no); R's error
 # line in any language the app speaks (.first_error(), #1299)
 .log_failed <- function(f) {

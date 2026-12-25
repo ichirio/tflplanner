@@ -280,3 +280,44 @@ test_that("the form's errors are said in the app's language", {
   }
   expect_match(.error_view("A connection of kind \"bedrock\" needs its `region`.", ja), "\"bedrock\"", fixed = TRUE)
 })
+
+test_that("6-6-3-3: a send of a connection with no key says so in the app's language and names the button", {
+  ring <- local_settings()
+  withr::local_envvar(AWS_ACCESS_KEY_ID = NA, AWS_SECRET_ACCESS_KEY = NA, AWS_SESSION_TOKEN = NA)
+  e <- tryCatch(.ai_api_fail_no_key(.ai_api_connection_get("bedrock-sigv4")), error = function(e) e)
+  # (R's own words stay for R)
+  expect_match(conditionMessage(e), "tfl_ai_api_key_set", fixed = TRUE)
+  en <- .error_text(e, function(x) tr(x, "en"))
+  expect_match(en, "no key (connection bedrock-sigv4). Nothing was sent.", fixed = TRUE)
+  expect_match(en, "\"Put the key in the keyring\"", fixed = TRUE)
+  ja <- .error_text(e, function(x) tr(x, "ja"))
+  expect_match(ja, "止まった所: キーが無い", fixed = TRUE)
+  expect_match(ja, "「キーを鍵の保管所に入れる」", fixed = TRUE)
+  expect_false(grepl("tfl_ai_api_key_set|AWS_", ja))
+})
+
+test_that("6-6-3-4: a kept OK is not shown while the connection has no key; an error is, and with a key the OK too", {
+  ring <- local_settings()
+  withr::local_envvar(AWS_ACCESS_KEY_ID = NA, AWS_SECRET_ACCESS_KEY = NA, AWS_SESSION_TOKEN = NA)
+  ok <- list(ok = TRUE, at = "2026-12-24 21:11", model = "m", input_tokens = 1L, output_tokens = 1L)
+  set <- function(lt) {
+    cs <- .ai_api_settings_read()
+    cs[["bedrock-sigv4"]]$last_test <- lt
+    .ai_api_settings_write(cs)
+  }
+  list_of <- function() {
+    h <- NULL
+    shiny::testServer(settings_server(ring$dir), {
+      session$setInputs(conn_pick = "bedrock-sigv4")
+      h <<- c(html_of(output$conn_list), paste(html_of(output$conn_test_out), collapse = ""))
+    })
+    h
+  }
+  set(ok)
+  expect_no_match(list_of(), "12-24 21:11", fixed = TRUE)
+  set(list(ok = FALSE, stage = "no_key", at = "2026-12-24 21:12"))
+  expect_match(list_of(), "12-24 21:12", fixed = TRUE)
+  set(ok)
+  withr::local_envvar(AWS_ACCESS_KEY_ID = "AKIDFICTIONAL", AWS_SECRET_ACCESS_KEY = "fictional-secret")
+  expect_match(list_of(), "12-24 21:11", fixed = TRUE)
+})

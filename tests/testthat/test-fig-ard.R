@@ -163,7 +163,7 @@ km_survival_args <- list(param = "PFS", by = "TRT01A", population = "SAF", y_typ
 test_that("a template figure with analyses of its own reads its own ARD; one without, none", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       by = "TRT01A", ref = "Control")
+                       by = "TRT01A", ref_group = "Control")
   expect_true(NROW(ard_rows(p, "analyses", "F-9-1")) > 0L)
   expect_true(is.na(p$sheets$report$ard_source[match("F-9-1", p$sheets$report$output_id)]) ||
                 !"ard_source" %in% names(p$sheets$report))
@@ -195,7 +195,7 @@ test_that("preview_figure() draws a template figure as a figure of its own code:
 test_that("a template figure's ARD tabs are on when it makes an ARD (f_forest_hr, f_trend), off when it does not (f_km) (#514)", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       by = "TRT01A", ref = "Control")
+                       by = "TRT01A", ref_group = "Control")
   expect_true(.report_uses_ard(p, "F-9-1"))
   p <- tpl_fig_planner(p, "tflspec_v1/f_trend", "F-9-2", from = "ADVS", param = "SYSBP", by = "TRT01A",
                        value = "AVAL", population = "SAF")
@@ -205,4 +205,31 @@ test_that("a template figure's ARD tabs are on when it makes an ARD (f_forest_hr
   # a table (template or not) and a figure of its own code keep their answers
   expect_true(.report_uses_ard(p, "T-14-1-1"))
   expect_false(.report_uses_ard(p, "F-14-2-1"))
+})
+
+test_that("a preview leaves nothing in the global environment, and an object of the user's keeps its value", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  ge <- globalenv()
+  had <- exists("adsl", envir = ge, inherits = FALSE)
+  was <- if (had) get("adsl", envir = ge)
+  assign("adsl", "the user's own", envir = ge)
+  withr::defer(if (had) assign("adsl", was, envir = ge) else rm(list = "adsl", envir = ge))
+  before <- ls(ge, all.names = TRUE)
+  opts <- options()
+  # a figure (its program's data part sources programs/tfl/fig_setup.R)
+  r <- suppressWarnings(suppressMessages(preview_figure(s, "F-14-2-3", max_px = 600)))
+  expect_null(r$error)
+  # (the options its setup sets -- warn, the rounding ... -- are the session's again)
+  now <- options()
+  expect_identical(now[names(opts)], opts)
+  expect_identical(grep("^(rtfreporter|tflspec)[.]", setdiff(names(now), names(opts)), value = TRUE), character())
+  expect_identical(setdiff(ls(ge, all.names = TRUE), c(before, ".Random.seed")), character())
+  expect_identical(get("adsl", envir = ge), "the user's own")
+  # a table and a listing (their records made under the study's setup)
+  for (id in c("T-14-1-1", "L-16-2-7")) {
+    suppressWarnings(suppressMessages(.preview_records(s$planner, id, s$path)))
+    expect_identical(setdiff(ls(ge, all.names = TRUE), c(before, ".Random.seed")), character(), label = id)
+  }
+  expect_identical(get("adsl", envir = ge), "the user's own")
 })

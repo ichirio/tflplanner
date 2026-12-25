@@ -261,6 +261,7 @@ test_that("tflspec's content calls get the study for a figure (its set's subject
   expect_null(.content_study(NULL, st))
   # the content pages of the builder's preview: the same rule (a table's
   # call given none)
+  local_home()
   p <- suppressMessages(sample_study_copy())$planner
   seen <- new.env()
   local_mocked_bindings(

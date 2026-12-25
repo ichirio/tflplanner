@@ -262,6 +262,8 @@ test_that("the Code lines' map is on the page for the code view; a hint has the 
   expect_match(.builder_cards_css, "html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-card-selected", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-ln-hl", fixed = TRUE)
+  # (a press on the heading does both)
+  expect_match(.builder_cards_js, "$(document).on('click', '.rp-card-head'", fixed = TRUE)
   # the page carries the style and the script
   ui <- as.character(app_ui())
   expect_match(ui, ".rp-card-head {", fixed = TRUE)
@@ -566,7 +568,7 @@ test_that("the ARD preview, the form as drawn and its other arguments leave the 
       d <- drawn()
       if (identical(id, "T-14-3-1")) {
         # a row-header cell's text with a line break: a field that keeps it
-        expect_match(d$html, "<textarea[^>]*_stub1\"[^>]*>System Organ Class\n", perl = TRUE)
+        expect_match(d$html, "<textarea[^>]*_text\"[^>]*>System Organ Class\n", perl = TRUE)
       }
       expect_gt(length(d$v), 0L)
       do.call(session$setInputs, d$v)

@@ -82,3 +82,17 @@ test_that("a template argument's own label heads its field, in the UI's language
   d <- data.frame(name = "where", type = "r", label_en = "Records kept", label_ja = NA_character_)
   expect_identical(.def_label(d), list(en = "Records kept", ja = NA_character_))
 })
+
+test_that("total_label, missing_label and sort_by are named by what they are in each template", {
+  short <- function(tpl, a) .tpl_arg_short(.tpl_params(paste0("tflspec_v1/", tpl))[[a]])
+  for (tpl in c("t_event", "t_hierarchy", "t_summary", "t_by_visit", "t_shift")) {
+    expect_identical(short(tpl, "total_label"), "Total column heading", info = tpl)
+  }
+  for (tpl in c("t_event", "t_hierarchy")) {
+    expect_identical(short(tpl, "missing_label"), "Heading of the page of subjects with no value", info = tpl)
+  }
+  for (tpl in c("t_summary", "t_shift")) {
+    expect_identical(short(tpl, "missing_label"), "Missing row label", info = tpl)
+  }
+  expect_identical(short("t_hierarchy", "sort_by"), "How the rows are ordered")
+})

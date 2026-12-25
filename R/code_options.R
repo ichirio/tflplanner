@@ -138,5 +138,14 @@
 .helpers_env <- function(parent = globalenv()) {
   e <- new.env(parent = parent)
   eval(parse(text = tflspec::tfl_helpers_code(), keep.source = FALSE), envir = e)
+  # (a program's `source("programs/tfl/fig_setup.R")`, the setup's
+  # `source("run_paths.R")`: without `local =`, source() writes into the
+  # global environment wherever it is called from -- right for a program run
+  # by itself, not for the session of whoever runs the app.  Here what such
+  # a line defines stays in this environment)
+  e$source <- function(file, local = FALSE, ...) {
+    if (isTRUE(local)) local <- parent.frame()
+    base::source(file, local = if (isFALSE(local)) e else local, ...)
+  }
   e
 }
