@@ -45,6 +45,9 @@
   }
   adam <- study_layout()[["adam"]]
   vapply(list.files(kit$adam, full.names = TRUE), put, "", sub = adam)
+  # the define.xml of the materials too, unchanged: beside the ADaM spec in docs/.  It is not
+  # in `kit`: step 1's ADaM spec stays the workbook, and nothing takes a file of docs/ by itself
+  put(file.path(dirname(kit$adam_spec), "define.xml"), "docs")
   out <- list(toc = put(kit$toc, "docs"),
               shells = vapply(kit$shells, put, "", sub = "docs", USE.NAMES = FALSE),
               adam = normalizePath(file.path(dir, adam), "/", mustWork = FALSE),
