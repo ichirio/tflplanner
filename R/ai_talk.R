@@ -40,6 +40,9 @@
   stats::setNames(short, paste0(q$request, ":", q$id))
 }
 
+.ai_talk_before <- "(before)"
+.ai_talk_is_before <- function(k) endsWith(k, .ai_talk_before)
+
 # The talk as it holds now.  A new send numbers its questions from Q1 again:
 # a part about a question that is no longer asked (`q`, its text) is one of
 # before, and says nothing about the new question of that number
@@ -49,7 +52,7 @@
   talk$turns <- lapply(talk$turns, function(x) {
     k <- names(x$parts)
     old <- vapply(k, function(i) !is.null(x$parts[[i]]$q) && !identical(x$parts[[i]]$q, unname(now[i])), NA)
-    names(x$parts)[old] <- paste(k[old], "(before)")
+    names(x$parts)[old] <- paste(k[old], .ai_talk_before)
     x$items <- setdiff(unlist(x$items), k[old])
     x
   })
@@ -407,7 +410,7 @@ tfl_ai_talk_items <- function(study_dir) {
   answers <- drafts <- list()
   for (i in seq_along(talk$turns)) {
     x <- talk$turns[[i]]
-    for (k in names(x$parts)) if (!is.null(x$parts[[k]]$answer)) answers[[k]] <- list(turn = i, answer = x$parts[[k]]$answer)
+    for (k in names(x$parts)) if (!is.null(x$parts[[k]]$answer) && !.ai_talk_is_before(k)) answers[[k]] <- list(turn = i, answer = x$parts[[k]]$answer)
     for (id in names(x$drafts)) drafts[[id]] <- c(list(turn = i), x$drafts[[id]])
   }
   after <- function(p, id) p$turn > (state$reports[[id]]$turn %||% 0L)

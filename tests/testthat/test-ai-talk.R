@@ -177,7 +177,11 @@ test_that("a new question of the same number has nothing of the one before: no e
   tfl_ai_talk(d, items = "ae-1:Q2", text = "Which?")
   expect_no_match(tk_said(seen, 2L), "The first one.", fixed = TRUE)
   # (the part of before stands in the talk, with its question)
-  expect_identical(tfl_ai_talk_get(d)$turns[[1L]]$parts[["ae-1:Q2 (before)"]]$q, "T-14-3-1: which events?")
+  g <- tfl_ai_talk_get(d)
+  expect_identical(g$turns[[1L]]$parts[["ae-1:Q2 (before)"]]$q, "T-14-3-1: which events?")
+  h <- as.character(.ai_talk_turn(1L, g$turns[[1L]], tfl_ai_talk_items(d), g, identity, identity))
+  expect_match(h, "Earlier question", fixed = TRUE)
+  expect_no_match(h, "Answer with this", fixed = TRUE)
 })
 
 test_that("6-6-6-8-7: what comes first is the same bytes for every message of the study, whatever it is about", {
@@ -335,8 +339,18 @@ test_that("6-6-6-8-1, 6-6-6-8-3, 6-6-6-8-5, 6-6-6-8-6: the screen: what a messag
     session$flushReact()
     expect_match(html(output$talk_head), "Requests an answer changes: 1 (ae-1).", fixed = TRUE)
     expect_match(html(output$talk_list), "send request ae-1 again", fixed = TRUE)
+    expect_no_match(html(output$talk_head), "disabled", fixed = TRUE)
     session$setInputs(talk_act = list(act = "send", n = 11))
     expect_identical(opened, 1L)
+    # (off in a study with an example talk)
+    f <- .ai_talk_files(d)$talk
+    x <- was <- .ai_api_ask_read(f)
+    x$turns[[1L]]$example <- TRUE
+    .ai_api_ask_write(f, x)
+    session$setInputs(talk_act = list(act = "none", n = 12))
+    expect_match(html(output$talk_head), "This is an example study", fixed = TRUE)
+    expect_match(html(output$talk_head), "disabled", fixed = TRUE)
+    .ai_api_ask_write(f, was)
     # and nothing left: on to step 4
     due(character())
     session$flushReact()

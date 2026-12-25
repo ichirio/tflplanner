@@ -208,6 +208,9 @@ ai_talk_panel <- function(ns, t) {
 .ai_talk_turn <- function(i, x, items, g, t, ns) {
   of <- function(k) {
     r <- items[match(k, items$item), ]
+    if (.ai_talk_is_before(k)) shiny::tagList(
+      shiny::span(class = "badge text-bg-light border me-1", t("Earlier question")), shiny::strong(sub(":.*$", "", k)), " ",
+      shiny::span(class = "tk-at", x$parts[[k]]$q)) else
     if (is.na(r$item)) shiny::tagList(shiny::strong(.ai_talk_report(k)), " ", shiny::span(class = "tk-at", x$parts[[k]]$q)) else
       shiny::tagList(.ai_talk_badge(r$kind, t), shiny::strong(r$output_id), " ",
                      shiny::span(class = "tk-at", substr(r$short, 1L, 90L)))
@@ -364,7 +367,10 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
     new <- sum(!d$done & !d$explained)
     some <- any(d$explained)
     st <- attr(d, "check")
-    shiny::tagList(.ai_talk_next(d, again$send(), again$why(), t, ns), shiny::div(
+    shiny::tagList(.ai_talk_next(
+      d, again$send(),
+      # (a study made to show the screen has no send before, to send again)
+      if (any(vapply(g$turns, function(x) isTRUE(x$example), NA))) t("This is an example study: nothing is sent again from it.") else again$why(), t, ns), shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mb-2",
       shiny::h6(class = "mb-0", sprintf(t("%d of %d left"), sum(!d$done), nrow(d))),
       if (new) shiny::tagAppendAttributes(
