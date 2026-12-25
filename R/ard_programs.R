@@ -112,9 +112,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   if (!length(chk) && any(grepl("^#  Generated  : tflplanner", have))) {
     return("generated")
   }
-  h <- .body_hash(have)
-  if (!length(chk) || !identical(chk[1L], h)) return("edited")
-  if (identical(h, .body_hash(code))) "current" else "generated"
+  if (!.body_intact(have, chk)) return("edited")
+  if (identical(.body_hash(have), .body_hash(code))) "current" else "generated"
 }
 
 # write a generated program (one edited by hand copied to
@@ -298,7 +297,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     # a program tflplanner wrote (with a checksum); a file of one's own,
     # never written by it, is not its to remove
     if (!length(chk)) next
-    if (!identical(chk[1L], .body_hash(have))) .back_up_edited(p, root)
+    if (!.body_intact(have, chk)) .back_up_edited(p, root)
     file.remove(p)
     out[nrow(out) + 1L, ] <- list(p, "removed")
   }
@@ -326,7 +325,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 #' \donttest{
 #' # (about 10 seconds: it saves the sample study and runs one ARD program)
 #' s <- save_study(create_sample_study(run = FALSE))
-#' r <- update_study_ard(s, "T-14-1-1")
+#' r <- update_study_ard(s, "14.1.1")
 #' r$ok
 #' r$rows  # its rows in the study's working ARD
 #' }
@@ -344,8 +343,11 @@ update_study_ard <- function(study, output_id, timeout = 600) {
     out <- strsplit(study$ard_problem, "\r?\n")[[1L]]
     px <- list(status = 1L)
   } else {
+    # (what it is made from, before it runs: R/ard_fresh.R)
+    print <- tryCatch(.ard_print(study, output_id), error = function(e) NULL)
     px <- .run_rscript(NULL, study$path, timeout, file = prog)
     out <- strsplit(px$stdout, "\r?\n")[[1L]]
+    .keep_work_ard(study, output_id, if (identical(px$status, 0L)) print)
   }
   ok <- identical(px$status, 0L)
   if (!ok) {

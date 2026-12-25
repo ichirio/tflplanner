@@ -22,6 +22,10 @@
 .rp-card.rp-card-open > .rp-card-head .rp-card-toggle::before { content: '\\25be'; }
 .rp-card-title { font-weight: 600; }
 .rp-card[data-path] > .rp-card-head { cursor: pointer; }
+.rp-group-id { font-family: Consolas, 'Courier New', monospace; font-size: 12px; color: #6b7280; }
+.rp-arg-group { margin-bottom: .5rem; }
+.rp-arg-group-line { padding: .3rem .5rem; }
+.rp-arg-group-line > .rp-group-id { margin-left: .4rem; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
   font-size: 11.5px; color: #6b7280; letter-spacing: .02em; }
@@ -113,9 +117,19 @@
 .rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
   flex: 0 0 auto; white-space: nowrap; }
 .rp-tpl-arg-marks .none-row { display: inline-flex; margin: 0; min-height: 0; }
+/* in a narrow window: a label that has no room beside its marks keeps its
+   line, and they go to the next one */
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  .rp-tpl-arg-head { flex-wrap: wrap; row-gap: .1rem; }
+}
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
+/* ... in a group's frame: the frame's own padding, small, so that the
+   labels keep their room at 1100 */
+.card-body .rp-arg-group .rp-tpl-arg-row { margin-left: 0; margin-right: 0; }
+.rp-arg-group .rp-card-body { padding: .2rem .5rem .5rem; }
+.rp-arg-group .rp-card-head { padding-left: .5rem; padding-right: .5rem; }
 /* a field's own notes (its in-order mark, a template's value): small and
    grey, under its control, never read as the next field's heading */
 .rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; line-height: 1.3; }
@@ -605,8 +619,11 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       rows.push(r);
     });
     var parse = function(k) { try { return JSON.parse(el.getAttribute(k) || '[]'); } catch (e) { return []; } };
-    return JSON.stringify({shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
-                           kinds: parse('data-kinds'), rows: rows});
+    var st = {shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
+              kinds: parse('data-kinds'), rows: rows};
+    // (the keys a row with no key is for: .tbl_read())
+    if (el.hasAttribute('data-rest')) st.rest = parse('data-rest');
+    return JSON.stringify(st);
   }
   // a list cell made a selectize: several values in order, the choices
   // offered, another typed (a comma kept in it: group2, group3)

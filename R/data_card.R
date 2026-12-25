@@ -84,11 +84,12 @@
 # template and arguments alone; its `extends:` chain folded, the
 # "{param}"s filled).  A field the resolution leaves empty, or a row it
 # cannot resolve, keeps the text the template writes (`raw`: its rows as
-# .tpl_data_def_rows() reads them).
-.dcard_resolved_cache <- new.env(parent = emptyenv())
-.dcard_tpl <- function(o, study, raw = NULL) {
+# .tpl_data_def_rows() reads them).  But a "{name}" that is none of the
+# template's arguments (`params`, their names; NULL: not asked) is a name
+# inside its definition, no word of the screen: that field is blank.
+.dcard_tpl <- function(o, study, raw = NULL, params = NULL) {
   bare <- .dcard_put_rows(o, NULL)
-  res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study, .dcard_resolved_cache)) %||% list())
+  res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study)) %||% list())
   raw <- Filter(.dcard_is_row, raw %||% list())
   # (each row keeps the template's text of it: attribute "raw")
   if (!length(res)) return(lapply(raw, function(r) structure(r, raw = r)))
@@ -96,9 +97,15 @@
   lapply(res, function(r) {
     k <- match(.dcard_id(r), rid)
     if (is.na(k)) return(r)
-    for (key in names(raw[[k]])) if (.dcard_empty(r[[key]])) r[key] <- list(raw[[k]][[key]])
+    for (key in names(raw[[k]])) {
+      if (.dcard_empty(r[[key]]) && !.dcard_inner(raw[[k]][[key]], params)) r[key] <- list(raw[[k]][[key]])
+    }
     structure(r, raw = raw[[k]])
   })
+}
+.dcard_inner <- function(v, params) {
+  !is.null(params) && length(v) == 1L && !.dcard_filled(v) && is.character(v) &&
+    !gsub("[{}]", "", v) %in% params
 }
 .dcard_empty <- function(v) is.null(v) || !length(v) || (is.character(v) && !any(nzchar(v)))
 

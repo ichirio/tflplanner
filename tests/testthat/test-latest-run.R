@@ -320,6 +320,34 @@ test_that("a report whose analyses changed since its run is to be made again on 
   expect_identical(st$log[st$output_id == "VS"], file.path(d, "logs", "VS.log"))
 })
 
+test_that("a study setup written again with the same text outdates no report; another text does", {
+  local_home()
+  s <- lr_study("LR9")
+  t0 <- Sys.time() + 60
+  fake_run(s$path, "20260101_100000_all", "tfl", "DM", finished = t0,
+           report_status = data.frame(output_id = "DM", ard = "", setup = .report_setup_hash(s$path)))
+  f <- .study_setup_present(s$path)[["setup"]]
+  # (the company's word set to another value and back: the same file, a later time)
+  Sys.setFileTime(f, t0 + 60)
+  expect_identical(light(s)[["DM"]], "ok")
+  cat("# another setup\n", file = f, append = TRUE)
+  expect_identical(.report_run_state(s)$why[1L], "setup")
+})
+
+test_that("a failed run whose setup is written again with the same text stays an error; another text is to be run again", {
+  local_home()
+  s <- lr_study("LR12")
+  t0 <- Sys.time() + 60
+  fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR", finished = t0,
+           report_status = data.frame(output_id = "DM", ard = "", setup = .report_setup_hash(s$path)))
+  f <- .study_setup_present(s$path)[["setup"]]
+  Sys.setFileTime(f, t0 + 60)
+  expect_identical(.report_run_state(s, "DM")$state, "error")
+  cat("# another setup\n", file = f, append = TRUE)
+  st <- .report_run_state(s, "DM")
+  expect_identical(c(st$state, st$why), c("outdated", "setup"))
+})
+
 test_that("a failed run of what has changed since is to be run again, not an error", {
   local_home()
   s <- lr_study("LR9")
@@ -377,4 +405,26 @@ test_that("the analysis step's mark: made when the working, the preview's or the
     session$flushReact()
     expect_match(output$step_mark_ard$html, "ARD: made", fixed = TRUE)
   })
+})
+
+test_that("a file a program sources is compared by the run's record, by time without one", {
+  root <- tempfile("study")
+  run <- file.path(root, "runs", "r1")
+  dir.create(file.path(root, "programs", "tfl"), recursive = TRUE)
+  dir.create(run, recursive = TRUE)
+  prog <- file.path(root, "programs", "tfl", "T1.R")
+  own <- file.path(root, "programs", "own.R")
+  writeLines('source("programs/own.R")', prog)
+  writeLines("x <- 1", own)
+  md5 <- unname(tools::md5sum(prog))
+  # the run ended long before the files came here (a study copied)
+  ended <- Sys.time() - 86400
+  expect_true(.program_changed(prog, root, md5, ended, run))
+  utils::write.csv(data.frame(path = "programs/own.R", size = 7, md5 = unname(tools::md5sum(own))),
+                   file.path(run, "snapshot.csv"), row.names = FALSE)
+  expect_false(.program_changed(prog, root, md5, ended, run))
+  # another content, whatever its time
+  writeLines("x <- 12", own)
+  Sys.setFileTime(own, ended - 86400)
+  expect_true(.program_changed(prog, root, md5, ended, run))
 })

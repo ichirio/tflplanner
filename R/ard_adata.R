@@ -66,6 +66,17 @@
   v
 }
 
+# The analysis data the `code` and `then` of the data `id` read by name
+.adata_code_reads <- function(ad, id) {
+  i <- match(id, ad$data_id)
+  txt <- c(ad[["code"]][i], ad[["then"]][i])
+  txt <- txt[!is.na(txt) & nzchar(trimws(txt))]
+  unique(unlist(lapply(txt, function(x) {
+    intersect(tryCatch(all.names(parse(text = x, keep.source = FALSE)),
+                       error = function(e) character()), setdiff(ad$data_id, id))
+  })))
+}
+
 # the datasets an analysis data is made from: the first one, its analysis
 # set's, and those of the data whose subjects it keeps (in that order)
 .adata_datasets <- function(ad, id, po = NULL, seen = character()) {
@@ -78,6 +89,11 @@
     if (!is.na(p) && !is.null(po)) out <- c(out, po$dataset[match(p, po$population_id)])
     s <- ad$subjects_in[i] %||% NA
     if (!is.na(s) && !s %in% c(seen, d)) out <- c(out, .adata_datasets(ad, s, po, c(seen, d)))
+    # (the data a `join` reads: its dataset is read too, t_response's adrs_sub)
+    # (and the data its `code` or `then` reads by name: a data made by R of its own)
+    for (j in c(.adata_join_data(ad[["join"]][i]), .adata_code_reads(ad, d))) {
+      if (j %in% ad$data_id && !j %in% c(seen, d)) out <- c(out, .adata_datasets(ad, j, po, c(seen, d)))
+    }
   }
   unique(out[!is.na(out)])
 }
@@ -459,8 +475,8 @@
 #' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the subjects aged 50 or more: a new analysis data made from ADSL
-#' x <- set_analysis_data(s$planner, "T-14-1-1", "adsl_old", from = "adsl", where = "AGE >= 50")
-#' ard_rows(x, "analysis_data", "T-14-1-1")[, c("data_id", "from", "where")]
+#' x <- set_analysis_data(s$planner, "14.1.1", "adsl_old", from = "adsl", where = "AGE >= 50")
+#' ard_rows(x, "analysis_data", "14.1.1")[, c("data_id", "from", "where")]
 #' }
 #' options(old)
 #' @export

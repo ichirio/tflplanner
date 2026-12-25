@@ -96,11 +96,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # on stops this one)
   .check_unfinished_save(study$path)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  # (the template reports the view has not changed since the state it came
-  # from: their files as they were saved)
-  kept <- .spec_kept_texts(study)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
+  was <- study
   study$planner <- p
   root <- study$path
   # its programs as its setup has it (its folders' variables, its packages)
@@ -113,6 +111,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  # (a definition written whole: the reports the view has not changed since
+  # the state it came from, their files as they were saved)
+  kept <- if (is.null(p$spec)) .spec_kept_texts(was, diff$file[diff$status == "same"])
   progs <- vapply(p$outputs$output_id, function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,

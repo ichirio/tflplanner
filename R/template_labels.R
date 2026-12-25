@@ -6,28 +6,29 @@
   population = "Analysis set",
   subset = "Subjects kept",
   subject_where = "Subjects kept",
-  hierarchy = "Levels, outer first",
+  hierarchy = "Levels of the rows, outer first",
   data = "Source dataset",
   where = "Subset",
   by = "Variable that splits the columns",
-  any_row = "Any-record row",
-  any_row_label = "Any-record row label",
+  any_row = "Row of subjects with at least one record",
+  any_row_label = "Label of the row of subjects with at least one record",
   heading = "Row-title column heading",
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
-  min_pct_in = "Where minimum applies",
+  min_pct_in = "Groups the minimum is checked in",
+  min_diff = "Minimum risk difference to keep",
   event_count = "Number of events",
   ref_group = "Control group",
   compare = "Groups compared",
   risk_diff_method = "Risk difference interval method",
   risk_diff_cell = "Risk difference cell format",
-  worst_var = "Worst-level variable",
-  worst_levels = "Worst-level order",
+  worst_var = "Severity variable that splits the columns",
+  worst_levels = "Order of severity, mildest first",
   count_cell = "Count cell format",
   sd_missing = "Missing SD",
   missing_row = "Missing row",
-  denominator = "Percentage denominator",
-  col_header_n_data = "Column-header N data",
+  denominator = "Data the percentages divide by",
+  col_header_n_data = "Data the headings' N counts",
   total = "Total column",
   exposure = "Exposure days variable",
   start = "Event start day",
@@ -60,7 +61,7 @@
   time = "Time variable",
   censor = "Censoring variable",
   event = "Event definition",
-  events = "Event rows",
+  events = "Conditions, one a row",
   time_unit = "Time unit",
   days_per_month = "Days in a month",
   y_type = "Y axis type",
@@ -169,7 +170,7 @@
   bold_headings = "Bold subgroup headings",
   n_by_arm = "Events/N by arm",
   subgroup_labels = "Subgroup headings' labels",
-  col_header_values = "Header token values",
+  col_header_values = "What {n} in the heading counts",
   by_break = "How the listing is divided",
   by_heading = "Page heading",
   by_na_label = "Text for a blank value",
@@ -181,8 +182,8 @@
   nest = "Nested rows",
   value_labels = "Value labels",
   from = "Dataset of the records",
-  analysis_ids = "Analysis ID of each depth",
-  sort_column = "Column that orders the rows",
+  analysis_ids = "Analysis ID of each level",
+  sort_column = "Column whose count orders the rows",
   empty_text = "Text when no record is left",
   subject_vars = "ADSL variables added to each record",
   param_var = "Parameter variable",
@@ -208,7 +209,7 @@
   dm_rows = "Analysis variable rows",
   subgroup_vars = "Subgroup variables",
   responder = "Response category",
-  overall_label = "Any-record row label",
+  overall_label = "Label of the row of subjects with at least one record",
   days_per_month = "Days per month",
   record_where = "Worst record of each subject",
   colours = "Group colours",
@@ -236,7 +237,19 @@
   whiskers = "Whisker rule",
   outliers = "Outliers as points",
   mean_point = "Mean point",
-  box_width = "Box width"
+  box_width = "Box width",
+  # (f_rate_plot: the rows, the two axes, the text beside the figure)
+  row_var = "Row variable",
+  row_labels = "Row labels",
+  risk_diff_text = "Risk difference as text",
+  rate_label = "Title of the left axis",
+  rate_max = "End of the left axis",
+  rate_breaks = "Ticks of the left axis",
+  risk_diff_label = "Title of the right axis",
+  risk_diff_min = "Start of the right axis",
+  risk_diff_max = "End of the right axis",
+  risk_diff_breaks = "Ticks of the right axis",
+  shapes = "Group point shapes"
 )
 
 .tpl_doc_labels <- c(
@@ -262,7 +275,7 @@
   # (missing_label: a row's label in t_summary and t_shift, a page's heading here)
   "The heading of the last page of the subjects with no value of page_by." =
     "Heading of the page of subjects with no value",
-  # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
+  # (analysis_ids: "of each level" is t_hierarchy's; demog's and
   # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
   "An analysis id for a parameter, keyed by its value (ALT); empty for the parameter's value." =
@@ -272,5 +285,11 @@
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
   "The treatment variable compared." = "Group",
-  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
+  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks",
+  # (f_rate_plot, f_scatter_ref: a name another figure uses for another meaning)
+  "The group variable; a point a group in each row." = "Variable that splits the points",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
+  "The groups whose subjects (n/N) are shown as text, a column each; empty for none." = "Subjects (n/N) by arm",
+  "The widths of the row labels, the left figure and the right figure, as a ratio. None - the row labels as wide as the longest name, the two figures share the rest equally." =
+    "Widths of the labels and the two plots"
 )

@@ -147,14 +147,20 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   NULL
 }
 
+# An error's message as the app shows it: in the UI language where it knows
+# the message, and without the functions that said it in front ("fn(): fn2():
+# ...", #1390): they are no word of the screen
 .error_view <- function(msg, t = identity) {
-  out <- .error_by_template(msg, .error_templates, t)
-  if (!is.null(out)) return(out)
+  bare <- sub("^(([A-Za-z][A-Za-z0-9.]*:::?)?[A-Za-z.][A-Za-z0-9._]*[(][)]: )+", "", msg)
+  for (m in unique(c(msg, bare))) {
+    out <- .error_by_template(m, c(.error_templates, .tpl_rule_texts), t)
+    if (!is.null(out)) return(out)
+  }
   for (p in .error_leads) {
-    if (grepl(p[1L], msg)) {
+    if (grepl(p[1L], msg) || grepl(p[1L], bare)) {
       lead <- t(p[2L])
-      return(if (identical(lead, p[2L])) msg else paste0(lead, "\uff1a", msg))
+      return(if (identical(lead, p[2L])) bare else paste0(lead, "\uff1a", bare))
     }
   }
-  msg
+  bare
 }

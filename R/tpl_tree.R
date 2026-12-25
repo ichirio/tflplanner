@@ -15,8 +15,10 @@
 # a template with processing), kinds (a list: the kinds of its blocks and
 # cards, none for none), parents (a list: the names its `extends:` gives
 # that are no style, in the order written).  `dir`: the study whose
-# series copies are listed (NULL: the installed series).
-.tpl_tree_rows <- function(dir = NULL, lister = NULL) {
+# series copies are listed (NULL: the installed series).  `of`: one
+# template's name -- only it and what it extends, up to the top, are read
+# (every file of a series takes seconds the first time).
+.tpl_tree_rows <- function(dir = NULL, lister = NULL, of = NULL) {
   if (is.null(lister)) lister <- if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir)
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   rows <- list()
@@ -24,9 +26,19 @@
     s <- s[!duplicated(s$name), , drop = FALSE]
     for (i in seq_len(nrow(s))) {
       files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
-      for (fl in files) {
-        nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
-        rows[[length(rows) + 1L]] <- .tpl_tree_head(nm, fl, dir)
+      names(files) <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)))
+      todo <- if (is.null(of)) names(files) else intersect(of, names(files))
+      done <- character()
+      while (length(todo)) {
+        nm <- todo[[1L]]
+        h <- .tpl_tree_head(nm, files[[nm]], dir)
+        rows[[length(rows) + 1L]] <- h
+        done <- c(done, nm)
+        todo <- todo[-1L]
+        if (!is.null(of)) {
+          up <- ifelse(grepl("/", h$extends, fixed = TRUE), h$extends, paste0(s$name[[i]], "/", h$extends))
+          todo <- setdiff(intersect(c(todo, up), names(files)), done)
+        }
       }
     }
   }
@@ -149,6 +161,23 @@
 # A report's template name as the screens show it (2-4-7-1-4, 2-4-7-4): no
 # series, several joined by " + " ("page_small + style_table")
 .tpl_name_shown <- function(name) gsub("+", " + ", sub("^[^/]*/", "", name), fixed = TRUE)
+
+# The layout template a report template is made on (spec 2-4-5): the last
+# one with processing of the chain of its `extends:`, up from `name`; NULL
+# for a layout itself, a style, several templates, or a chain that has two
+# parents, is not found or goes round (the add dialog marks those).
+.tpl_layout_of <- function(name, rows = .tpl_tree_rows(of = name)) {
+  seen <- name
+  repeat {
+    at <- match(seen[[length(seen)]], rows$name)
+    if (is.na(at)) return(NULL)
+    up <- rows$parents[[at]]
+    if (!length(up)) break
+    if (length(up) > 1L || up %in% seen) return(NULL)
+    seen <- c(seen, up)
+  }
+  if (length(seen) > 1L) seen[[length(seen)]]
+}
 
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
 # shown -- group (the kind, "other", then "page_look" at the bottom: the

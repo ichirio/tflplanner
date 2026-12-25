@@ -174,7 +174,10 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
     for (tb in need) {
-      if (!identical(st$state[match(tb, st$output_id)], "built")) update_study_ard(study, tb)
+      # (or from data or packages that are others now: R/ard_fresh.R)
+      ok <- identical(st$state[match(tb, st$output_id)], "built") &&
+        isTRUE(tryCatch(.work_ard_same(study, tb), error = function(e) FALSE))
+      if (!ok) update_study_ard(study, tb)
     }
   }
   progs <- vapply(ids, function(id) report_info(p, id)$program, "")

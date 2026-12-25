@@ -75,9 +75,15 @@
   }))
   # under a line with {tokens}: what each value column prints, as the preview
   # has it (drawn on its own, as the chips)
+  # (the outputs of the lines shown now; another report's go, as
+  # R/srv_header_arg.R's)
+  hdr_say <- character()
   shiny::observe(builder_guard({
     hdr_ver()
     hdr_page()
+    now <- vapply(bform$hdr, function(l) hid(l$uid, "say"), "")
+    for (nm in setdiff(hdr_say, now)) output[[nm]] <- NULL
+    hdr_say <<- as.character(now)
     lapply(bform$hdr, function(l) {
       output[[hid(l$uid, "say")]] <- shiny::renderUI({
         pv <- tryCatch(preview_now(), error = function(e) NULL)
@@ -403,11 +409,8 @@
     st <- bstate()
     m <- bform$meta
     n <- bform$n
-    # the statistics the table prints: a continuous variable's rows, a
-    # categorical one's template -- each only when the table has one
-    kinds <- st$variables$kind
-    tpl <- c(if (any(kinds %in% "continuous")) unlist(st$templates),
-             if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
+    # the statistics the table prints
+    tpl <- .kind_templates(st, shiny::isolate(.rows_for(rv$p, "cells", current() %||% "")$variable))
     miss <- if (!is.null(m) && length(tpl)) .missing_stats(tpl, m$stats) else character()
     # the decimals' fields: drawn again only when the statistics change (a
     # number typed is not drawn over), the variables' own when they change
@@ -515,9 +518,20 @@
   # (the last table made for each template report: shown dimmed while its
   # ARD is outdated)
   last_pv <- new.env(parent = emptyenv())
+  # A report just opened: its card is drawn first, and its table once that
+  # card is on the page (the page step's picture is the table: no wait there)
+  pv_wait <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(current(), {
+    id <- current()
+    if (on_page() || !tpl_late()) return()
+    pv_wait(id)
+    session$onFlushed(function() if (!session$isClosed()) pv_wait(NULL), once = TRUE)
+    # (before the preview's debounce, 100, asks for the table)
+  }, priority = 101)
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
+    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -552,11 +566,11 @@
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
         keep(list(id = id, pages = pages, note = .dropped_parts_note(pages, t)))
-      }, error = function(e) list(id = id, error = conditionMessage(e))))
+      }, error = function(e) list(id = id, error = .error_text(e, t))))
     }
     d <- tryCatch(preview_data(rv$p, id), error = function(e) e)
     if (inherits(d, "error")) {
-      return(list(id = id, error = paste(t("normalize_ard() stopped:"), conditionMessage(d))))
+      return(list(id = id, error = paste(t("normalize_ard() stopped:"), .error_text(d, t))))
     }
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
@@ -564,7 +578,7 @@
                     t("No data to show yet: Update preview makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
-             error = function(e) list(id = id, error = conditionMessage(e)))
+             error = function(e) list(id = id, error = .error_text(e, t)))
   })
   # a change typed in the builder: drawn once the typing stops; another
   # report: drawn at once (the waiting is for the typing, and a debounced
@@ -573,7 +587,7 @@
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id)) pv <- preview()
+    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
     pv
   })
   # the page step's picture reads it here: a table made again with nothing

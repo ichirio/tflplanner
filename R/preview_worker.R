@@ -15,7 +15,9 @@
 }
 
 .pv_worker_key <- function(wd) {
-  paste(normalizePath(wd, "/", FALSE), Sys.getenv("R_LIBS"), R.home("bin"), sep = "|")
+  # (its packages are loaded already: one installed since is not in it)
+  paste(c(normalizePath(wd, "/", FALSE), Sys.getenv("R_LIBS"), R.home("bin"),
+          .libPaths(), .came_at(.libPaths())), collapse = "|")
 }
 
 # Start the R a preview in `wd` runs in (nothing when one is ready)

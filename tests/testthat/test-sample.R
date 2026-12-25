@@ -29,7 +29,6 @@ test_that("the sample study is copied, registered and written", {
   expect_equal(unique(study_status(s)$program_state), "current")
   # once only
   expect_error(create_sample_study(run = FALSE), "already registered")
-  expect_message(setup_tflplanner(sample = TRUE), "already there")
 })
 
 test_that("the sample's T-14-1-1S is T-14-1-1's ARD as one ard_stack", {
@@ -89,8 +88,8 @@ test_that("the sample study makes its ARD and reports", {
   home <- withr_tempdir()
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
-  suppressMessages(setup_tflplanner(studies_root = file.path(home, "st"),
-                                    sample = TRUE))
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "st")))
+  suppressMessages(create_sample_study())  # (the tests' SAMPLE-01, its official run: helper-sample01.R)
   s <- open_study("SAMPLE-01")
   # its definition files are what its state records (#274)
   expect_identical(s$spec$status, "same")

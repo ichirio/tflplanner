@@ -1,0 +1,111 @@
+# tflspec_v1/templates/t_disposition.yml -- a report template: the disposition
+# of the subjects as t_summary with its defaults changed (spec 3-34-3-9,
+# SR1460).  Two blocks, each a status with the reasons under its Discontinued
+# row: the treatment (EOTSTT, reasons DCTREAS) and the study (EOSSTT, reasons
+# DCSREAS), the groups across.  The analysis set is the report's.
+# The order of a status without a code list: COMPLETED, ONGOING, DISCONTINUED,
+# then any other value; a status or a reason nobody has gets no row unless the
+# study's (or the report's) code list plans it.  A subject still taking part is
+# no missing reason: the Missing row of the reasons counts the discontinued only.
+name: t_disposition
+label: Subject disposition
+extends: t_summary
+params:
+  from:
+    default: ADSL
+  population:
+    sample: SAF
+    description: The analysis set adsl_sub keeps (data.yml's populations); no default, give the one the table is of (the enrolled or the randomised subjects, for instance).
+    help:
+      en: "The analysis set of the table (data.yml's populations).  No default: write the one the table is of, the enrolled or the randomised subjects for instance."
+      ja: "表の解析対象集団（data.yml の populations）。デフォルトはありません。表の対象（登録された被験者、割り付けられた被験者など）を書いてください。"
+  by:
+    default: [TRT01P]
+    required: false
+    tier: key
+    unset: stop
+    description: The column variable(s); the groups across.  TRT01P (the planned treatment) by default, the group variable of a disposition table (t_dm_baseline has TRT01A, each template its own).
+    help:
+      en: "The column variable(s); the groups across.  TRT01P (the planned treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01P（割り付けられた群）。"
+  categorical:
+    default: [EOTSTT, DCTREAS, EOSSTT, DCSREAS]
+    description: The variables of the rows, in order.  By default both blocks, the treatment (EOTSTT, reasons DCTREAS) and the study (EOSSTT, reasons DCSREAS).  A study with only one writes the list, categorical [EOSSTT, DCSREAS]; the other block's nest and labels are then left out.
+    help:
+      en: "The variables of the rows, in order.  By default both blocks: the treatment (EOTSTT, reasons DCTREAS) and the study (EOSSTT, reasons DCSREAS).  A study that has only one of them writes the list, for example categorical: [EOSSTT, DCSREAS]; the other block's nest and labels are then left out."
+      ja: "行の変数（順番どおり）。既定は 2 つのブロック、治験薬（EOTSTT、理由は DCTREAS）と試験（EOSSTT、理由は DCSREAS）。片方しかない試験は、変数の一覧を書く（例 categorical: [EOSSTT, DCSREAS]）。もう片方の入れ子とラベルは使われません。"
+  missing_row:
+    default: true
+  labels:
+    default:
+      EOTSTT: Study treatment, n (%)
+      DCTREAS: Reason for stopping study treatment
+      EOSSTT: Study status, n (%)
+      DCSREAS: Reason for leaving the study
+    help:
+      en: "The heading of each variable's rows.  By default the four of the disposition table; a variable not in the table is left out."
+      ja: "各変数の行の見出し。既定は処置状況表の 4 つ。表に無い変数は使われません。"
+  value_labels:
+    default:
+      EOTSTT: !r study$codelists$EOTSTT
+      DCTREAS: !r study$codelists$DCTREAS
+      EOSSTT: !r study$codelists$EOSSTT
+      DCSREAS: !r study$codelists$DCSREAS
+    help:
+      en: "The label of each value of a variable.  By default EOTSTT, DCTREAS, EOSSTT and DCSREAS take the study's code lists of those names; a list the study has not got, or a variable not in the table, is left out."
+      ja: "変数の値ごとのラベル。既定では、EOTSTT・DCTREAS・EOSSTT・DCSREAS に試験の同じ名前のコードリストを使う。試験に無いコードリストと、表に無い変数は除く。"
+  nest:
+    default: ~
+    description: "A variable's rows under one level of another, {nested variable: {parent variable: level}}.  Empty: the reasons (DCTREAS, DCSREAS) under the DISCONTINUED row of their status, for the blocks that are in the table."
+    help:
+      en: "A variable's rows under one level of another, {nested variable: {parent variable: level}}.  Empty: the reasons (DCTREAS, DCSREAS) under the DISCONTINUED row of their status, for the blocks that are in the table.  Written, the level is the row as the table prints it.  The default reads the study's code lists: a label written only in the report's own codelists: is not seen (write nest, or put the list in the study's defaults)."
+      ja: "ある変数の行を別の変数の 1 つの水準の下に入れる指定。空の時は、表にあるブロックの理由（DCTREAS、DCSREAS）を、それぞれの状況の DISCONTINUED の行の下に入れる。書く時の水準は、表に出る文字。既定の入れ子は試験のコードリストを読むので、報告書の codelists: だけに書いたラベルは見えない（nest を書くか、試験の defaults にリストを置く）。"
+derive:
+  # (the reasons under the Discontinued row of their status, for the blocks the
+  # table has: a block the report leaves out leaves no trace, no empty heading;
+  # the level as the table prints it: the code list's label of DISCONTINUED, else the code)
+  disp_nest_t:
+    if: "{categorical}"
+    has: DCTREAS
+    then:
+      EOTSTT: !r 'local({ cl <- tryCatch(study$codelists$EOTSTT, error = function(e) NULL); c(Filter(nzchar, unname(cl[names(cl) %in% "DISCONTINUED"])), "DISCONTINUED")[1] })'
+  disp_nest_s:
+    if: "{categorical}"
+    has: DCSREAS
+    then:
+      EOSSTT: !r 'local({ cl <- tryCatch(study$codelists$EOSSTT, error = function(e) NULL); c(Filter(nzchar, unname(cl[names(cl) %in% "DISCONTINUED"])), "DISCONTINUED")[1] })'
+  # (the ARD side takes the code: its missing row of the reasons is of the discontinued subjects)
+  disp_code_t: {if: "{categorical}", has: DCTREAS, then: {EOTSTT: DISCONTINUED}}
+  disp_code_s: {if: "{categorical}", has: DCSREAS, then: {EOSSTT: DISCONTINUED}}
+  disp_code_own: {value: {DCTREAS: "{disp_code_t}", DCSREAS: "{disp_code_s}"}}
+  disp_code: {if: "{nest}", then: "{nest}", else: "{disp_code_own}"}
+  disp_nest_own: {value: {DCTREAS: "{disp_nest_t}", DCSREAS: "{disp_nest_s}"}}
+  disp_nest: {if: "{nest}", then: "{nest}", else: "{disp_nest_own}"}
+  # (a status in the order a table reads it unless a code list has its own)
+  sum_page_then:
+    if: "{page_by}"
+    then: !r 'page_subjects("{page_by}", "{missing_label}") |> status_levels()'
+    else: !r 'status_levels()'
+  summary_header_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{summary_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "{summary_last}", cols: row_label, text: Disposition}
+      - "{summary_inner}"
+      - "{summary_total_cell}"
+  summary_header_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+      - {line: "2", cols: row_label, text: Disposition}
+      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
+analysis:
+  - id: CAT
+    missing_under: "{disp_code}"
+content:
+  - plan_nest: "{disp_nest}"
+    id: nest
+page:
+  footnotes:
+    '1':
+      left: 'Percentages are based on the number of subjects in the group (N).'
