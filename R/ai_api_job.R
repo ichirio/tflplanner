@@ -45,7 +45,8 @@
 # A job's state from the request statuses so far (`status`: NA not sent)
 .ai_api_job_fill <- function(st, status, questions = 0L, cost = 0, current = NA_character_) {
   st$status <- as.list(stats::setNames(as.character(status), st$requests))
-  st$n <- sum(status %in% c(.ai_api_done_status, "stopped"))
+  # (finished only: "5 / 5" with two broken off would read as if all were done)
+  st$n <- sum(status %in% .ai_api_done_status)
   st$counts <- as.list(stats::setNames(vapply(.ai_api_job_counts, function(s) sum(status %in% s), 0L),
                                        .ai_api_job_counts))
   st$questions <- as.integer(questions)
@@ -128,7 +129,7 @@
 #'   and `process` (the [processx::process]).  `tfl_ai_api_jobs()`: a data
 #'   frame, a row a job: `job`, `state` (`"running"`, `"done"`,
 #'   `"cancelled"` -- stopped by the user --, `"stopped"`), `started`,
-#'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
+#'   `ended`, `n` (requests finished), `N`, `ok`, `warning`,
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
 #'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests

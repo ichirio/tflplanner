@@ -85,7 +85,7 @@ test_that("6-6-1-16-2, 6-6-1-16-3, 6-6-1-17: stop ends the process at once; a de
   expect_false(px$is_alive())
   jobs <- tfl_ai_api_jobs(d)
   expect_identical(jobs$state, "cancelled")
-  expect_identical(c(jobs$n, jobs$ok, jobs$stopped), c(2L, 1L, 1L))
+  expect_identical(c(jobs$n, jobs$ok, jobs$stopped), c(1L, 1L, 1L))
   expect_identical(.ai_api_rest(log), c("r-2", "r-3"))
   expect_null(.live_run("DMY-001", kind = "ai_api"))
   # a process gone without its end written: stopped

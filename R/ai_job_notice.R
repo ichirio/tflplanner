@@ -69,20 +69,28 @@
        title = sprintf(t("The AI is working: %d of %d requests done"), d$n, d$N))
 }
 
+# Did a job that ended get through all its requests (none broken off, not
+# stopped by the user)?
+.ai_job_whole <- function(d) identical(d$state, "done") && d$stopped == 0L
+
 # The message of a job that ended: the study, the state, n of N, the results
 # by status, why it stopped, and the link to its result
 .ai_job_ended_ui <- function(study_id, d, t, link = TRUE) {
   res <- .ai_jobs_results(d, t)
   why <- .ai_jobs_why(d, t)
+  whole <- .ai_job_whole(d)
   shiny::div(
     class = "ai-job-ended", `data-job` = d$job,
     shiny::div(class = "d-flex flex-wrap gap-2 align-items-center",
-               shiny::strong(sprintf(t("%s: the AI send has ended"), study_id)), .ai_jobs_badge(d, t)),
+               shiny::strong(sprintf(if (whole) t("%s: the AI send has ended") else t("%s: the AI send stopped before its end"), study_id)), .ai_jobs_badge(d, t)),
     # (a fix is a job for one report: its ID, not "1 / 1")
     shiny::div(paste(c(if (isTRUE(!is.na(d$fix))) d$fix else sprintf("%d / %d", d$n, d$N), if (nzchar(res)) res), collapse = " \u00b7 ")),
     if (!is.null(why)) shiny::div(class = "small", why),
     if (link) shiny::tags$a(href = "#", class = "ai-job-see", `data-study` = study_id, t("See the result")))
 }
+
+# The message is read over the tables: nothing shines through it
+.ai_job_notice_css <- ".shiny-notification:has(.ai-job-ended) { opacity: 1; }"
 
 # The marks are put on by the page: no list is drawn again for a number.  In
 # the list of studies a row is found by its cell's first word, the study ID
@@ -158,7 +166,7 @@ ai_job_notice_server <- function(input, session, t, open_id, jobs, known, see) {
       # (stays until closed: it is told once)
       shiny::showNotification(
         .ai_job_ended_ui(r$study_id, r$d, t, link = isTRUE(known(r$study_id))), duration = NULL,
-        type = if (identical(r$d$state, "done") && r$d$stopped == 0L) "message" else "warning",
+        type = if (.ai_job_whole(r$d)) "message" else "warning",
         id = paste0("ai_job_ended_", r$d$job), session = session)
     })
   })

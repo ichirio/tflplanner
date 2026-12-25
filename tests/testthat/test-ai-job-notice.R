@@ -95,6 +95,21 @@ test_that("6-6-1-18-3: the message of a fix names its report", {
   expect_no_match(h, "3 / 3", fixed = TRUE)
 })
 
+test_that("6-6-1-18-3: with requests broken off, the message counts the finished ones and says it stopped", {
+  local_home()
+  notice_study("DMY-001", "done", 3L)
+  d <- .ai_untold_job(.ai_untold()[[1L]])
+  expect_match(as.character(.ai_job_ended_ui("DMY-001", d, identity)), "the AI send has ended", fixed = TRUE)
+  st <- .ai_api_job_fill(list(requests = paste0("r-", 1:5)), c("ok", "ok", "warning", "stopped", "stopped"))
+  d[c("n", "N", "ok", "warning", "stopped")] <- list(st$n, 5L, 2L, 1L, 2L)
+  h <- as.character(.ai_job_ended_ui("DMY-001", d, identity))
+  expect_match(h, "the AI send stopped before its end", fixed = TRUE)
+  expect_match(h, "3 / 5", fixed = TRUE)
+  # stopped by the user, none of them broken off
+  d[c("state", "stopped")] <- list("cancelled", 0L)
+  expect_match(as.character(.ai_job_ended_ui("DMY-001", d, identity)), "stopped before its end", fixed = TRUE)
+})
+
 test_that("6-6-1-18-4: a job that ended while the app was closed is told at the next start, once", {
   local_home()
   notice_study("DMY-001", "done", 3L)

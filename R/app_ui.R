@@ -863,6 +863,7 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.fit_js)),
                             shiny::tags$script(shiny::HTML(.keep_typing_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
+                            shiny::tags$style(shiny::HTML(.ai_job_notice_css)),
                             shiny::tags$script(shiny::HTML(.ai_job_notice_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
