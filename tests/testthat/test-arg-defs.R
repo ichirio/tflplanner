@@ -561,3 +561,14 @@ test_that("SR1464 t_hierarchy: ref_group and compare offer the data's groups; co
   expect_true(prm$compare$multiple)
   expect_true(prm$compare$ordered)
 })
+
+test_that("SR1478 SR1479 SR1481 t_hierarchy: min_pct_in is a pick that may be typed, min_diff a number, sort_by offers risk_diff", {
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"))
+  prm <- .tpl_params("tflspec_v1/t_hierarchy")
+  # (any, all, total in the list; a group's name is typed)
+  expect_identical(.tpl_type(prm$min_pct_in), "choice")
+  expect_true(all(c("any", "all", "total") %in% unlist(prm$min_pct_in$choices)))
+  expect_true(isTRUE(prm$min_pct_in$free))
+  expect_identical(.tpl_type(prm$min_diff), "number")
+  expect_true("risk_diff" %in% unlist(prm$sort_by$choices))
+})

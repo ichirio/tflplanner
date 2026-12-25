@@ -22,6 +22,7 @@
 # ============================================================================
 
 .ai_questions_poll_ms <- 3000L
+.ai_questions_job_ms <- 5000L
 
 .ai_questions_css <- "
 .aq-head, .aq-row { display: grid; grid-template-columns: 7.5rem 3rem minmax(0, 1fr) 13rem 18rem;
@@ -52,6 +53,7 @@
 .aq-card.aq-only-open .aq-row.aq-hide { display: none; }
 .aq-rows { max-height: max(18rem, calc(100vh - 17rem)); overflow-y: auto; scrollbar-gutter: stable; }
 .aq-head { overflow: hidden; scrollbar-gutter: stable; }
+.aq-job.recalculating { opacity: 1; }
 .aq-why-off { font-size: .78rem; color: #6c757d; text-align: right; margin-bottom: .25rem; }
 .aq-before { font-size: .8rem; margin-top: .5rem; }
 .aq-before table { font-size: .8rem; }
@@ -169,6 +171,7 @@ ai_questions_panel <- function(ns, t) {
     bslib::card_body(
       class = "py-2",
       shiny::div(
+      shiny::uiOutput(ns("q_job"), class = "aq-job"),
       shiny::uiOutput(ns("q_why")),
       shiny::uiOutput(ns("q_note")),
       shiny::div(class = "aq-head",
@@ -527,6 +530,13 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
                                      " (answered = TRUE)"),
                               class = paste("btn-sm", if (length(c0$send) && !nzchar(why)) "btn-primary" else "btn-outline-primary")),
           !length(c0$send) || nzchar(why)))
+  })
+  # (6-6-6-6-1: how far the send is, from the jobs card's list and in its
+  # words; drawn again for the time alone while it runs, the rows are not)
+  output$q_job <- shiny::renderUI({
+    d <- jobs()
+    if (!is.null(d) && nrow(d) && identical(d$state[1L], "running")) shiny::invalidateLater(.ai_questions_job_ms, session)
+    .ai_jobs_line(d, t)
   })
   output$q_why <- shiny::renderUI({
     x <- read()
