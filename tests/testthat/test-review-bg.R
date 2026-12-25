@@ -91,11 +91,18 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
   s <- suppressMessages(sample_study_copy())
   old <- options(tflplanner.review_background = TRUE)
   on.exit(options(old), add = TRUE)
+  # (the worker's rows held back while the test looks at the screen that waits
+  # for them: a slow computer has them before it has looked)
+  held <- TRUE
+  take <- .review_bg_take
+  local_mocked_bindings(.review_bg_take = function(w) if (!held) take(w))
   shiny::testServer(server_for(s$meta$study_id), {
     review_now <- session$userData$review_now
     waiting <- session$userData$review_waiting
     rv <- session$userData$rv
     settle <- function() {
+      held <<- FALSE
+      on.exit(held <<- TRUE)
       for (i in seq_len(1200L)) {
         session$elapse(300)
         if (!waiting()) return(TRUE)
