@@ -25,6 +25,9 @@ old_copy_study <- function(forest_changed = FALSE, registered = FALSE, env = par
   ff <- file.path(tpl, "f_forest_hr.yml"); ln <- readLines(ff, warn = FALSE)
   writeLines(base::append(ln, "figure: forest_hr", after = 4L), ff)
   if (!forest_changed) record("f_forest_hr")   # (changed: the record keeps the old md5, the study "changed" it)
+  # readable, the source moved on (the record says it is as copied): not needed, so left as it is
+  append(file.path(tpl, "f_km.yml"), "# an older line")
+  record("f_km")
   # the study's own edit (the source did not move)
   append(file.path(tpl, "t_summary.yml"), "# the study's own note")
   # the study's edit and a source that moved
@@ -68,17 +71,21 @@ test_that("renew: the files not changed by the study are renewed, the others sta
   e <- tryCatch(register_study(x$path), error = function(e) e)
   keep <- c("t_summary", "t_event", "compact")
   kept_before <- tree_md5(x$tpl)[paste0(keep, ".yml")]
+  f_km_before <- tree_md5(x$tpl)[["f_km.yml"]]
   old_forest <- readLines(file.path(x$tpl, "f_forest_hr.yml"))
   r <- .series_renew(x$path, problems = e$problems)
   expect_true("tflspec_v1/f_forest_hr" %in% r$done)
   expect_false(any(c("tflspec_v1/t_summary", "tflspec_v1/t_event", "tflspec_v1/compact") %in% r$done))
   expect_identical(tree_md5(x$tpl)[paste0(keep, ".yml")], kept_before)
-  # the file the old copy lacked is brought along
-  expect_true(file.exists(file.path(x$tpl, "t_by_visit.yml")))
-  expect_true("tflspec_v1/t_by_visit" %in% r$added)
-  # the report that still names `ref:` is said, by id
+  # only the file the refusal needs is renewed: a readable file of an older version stays (a report that
+  # ran with it keeps running), and a file the old copy lacks is not brought along unless a renewed one names it
+  expect_identical(r$done, "tflspec_v1/f_forest_hr")
+  expect_identical(tree_md5(x$tpl)[["f_km.yml"]], f_km_before)
+  expect_false(file.exists(file.path(x$tpl, "t_by_visit.yml")))
+  # the report that still names `ref:` is said, by id, with the line now and the line tflspec says
   expect_identical(r$reports$id, "F-14-2-4")
-  expect_match(r$reports$message, "ref_group", fixed = TRUE)
+  expect_identical(r$reports$new, sub("ref:", "ref_group:", r$reports$old, fixed = TRUE))
+  expect_match(r$reports$old, "^  ref: ")
   # the old files: one folder with a date, under spec/.backup/, not a series
   expect_match(basename(r$backup), "^[0-9]{8}-[0-9]{6}$")
   expect_identical(dirname(r$backup), file.path(x$path, "spec", ".backup"))
@@ -229,4 +236,19 @@ test_that("the register dialog shows the lines for an old `figure:` report, copy
     expect_identical(session$userData$rv$study$meta$study_id, "OPEN-001")
   }))
   expect_identical(tree_md5(s$path), before)
+})
+
+test_that("a template a renewed one extends that the old copy lacks is brought along, nothing else", {
+  x <- old_copy_study()
+  e <- tryCatch(register_study(x$path), error = function(e) e)
+  expect_s3_class(e, "tflplanner_spec_invalid")
+  root <- file.path(x$path, "spec", "series")
+  ent <- .copied_read(root, "tflspec_v1")
+  unlink(file.path(x$tpl, "style_figure.yml"))
+  ent[["templates/style_figure.yml"]] <- NULL
+  .copied_write(root, "tflspec_v1", ent)
+  r <- .series_renew(x$path, problems = e$problems)
+  expect_true("tflspec_v1/style_figure" %in% r$added)
+  expect_true(file.exists(file.path(x$tpl, "style_figure.yml")))
+  expect_false(file.exists(file.path(x$tpl, "t_by_visit.yml")))
 })

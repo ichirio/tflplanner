@@ -46,16 +46,31 @@
   stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
   old <- options(tflplanner.backup_stamp = stamp)
   on.exit(options(old), add = TRUE)
-  todo <- plan$id[plan$action == "renew" | (plan$id %in% aside & plan$action %in% c("keep", "both"))]
+  # only what the refusal needs: a renewed template takes its own parameter names, so a file that
+  # reads is left as it is (a report that runs with it keeps running); `aside`: ticked, changed by the study
+  todo <- plan$id[(plan$action == "renew" & plan$unreadable) | (plan$id %in% aside & plan$action %in% c("keep", "both"))]
   for (id in todo) suppressWarnings(tfl_recopy_templates(study_dir, id))
-  before <- paste0(plan$series, "/", plan$template)
+  # a template the renewed ones name in `extends:` that the old copy lacks is brought along; nothing else
   added <- character()
-  for (s in unique(plan$series)) {
-    r <- tryCatch(suppressMessages(tfl_copy_templates(study_dir, series = s)), error = function(e) NULL)
-    if (!is.null(r)) added <- c(added, paste0(r$series, "/", ifelse(is.na(r$template), "series.yml", r$template))[r$status == "copied"])
+  repeat {
+    miss <- character()
+    for (id in unique(c(todo, added))) {
+      sr <- sub("/.*$", "", id); nm <- sub("^[^/]+/", "", id)
+      f <- file.path(study_dir, study_layout()[["spec"]], "series", sr, "templates", paste0(nm, ".yml"))
+      ex <- tryCatch(yaml::read_yaml(f)$extends, error = function(e) NULL)
+      for (e in as.character(unlist(ex))) {
+        e <- sub("^[^/]+/", "", e)
+        have <- file.exists(file.path(study_dir, study_layout()[["spec"]], "series", sr, "templates", paste0(e, ".yml")))
+        if (!have) miss <- c(miss, paste0(sr, "/", e))
+      }
+    }
+    miss <- setdiff(unique(miss), added)
+    if (!length(miss)) break
+    for (m in miss) tryCatch(suppressMessages(tfl_copy_templates(study_dir, m)), error = function(e) NULL)
+    added <- c(added, miss)
   }
   bdir <- file.path(study_dir, study_layout()[["spec"]], ".backup")
-  list(plan = plan, done = todo, added = setdiff(added, before), reports = .series_renew_reports(study_dir),
+  list(plan = plan, done = todo, added = added, reports = .series_renew_reports(study_dir),
        backup = if (length(todo) && dir.exists(file.path(bdir, stamp))) file.path(bdir, stamp))
 }
 
@@ -73,12 +88,26 @@
       tflspec::tfl_template_resolve(y, study = study_dir)
       NA_character_
     }, error = function(e) conditionMessage(e))
-    if (!is.na(m) && grepl("no longer read", m, fixed = TRUE)) {
-      out[[length(out) + 1L]] <- data.frame(id = as.character(y$id %||% sub("[.]ya?ml$", "", basename(f))),
-                                            message = sub("^tfl_template_resolve\\(\\): ", "", m), stringsAsFactors = FALSE)
+    if (is.na(m) || !grepl("no longer read", m, fixed = TRUE)) next
+    m <- sub("^tfl_template_resolve\\(\\): ", "", m)
+    # tflspec's own words: "`ref` is no longer read: write `ref_group: Control`" -- the line in the file
+    # with that key, and the line tflspec says to write there; no guess beyond that
+    kv <- regmatches(m, regexec("`([^`]+)` is no longer read: write `([^`]+)`", m))[[1L]]
+    old <- new <- NA_character_
+    if (length(kv) == 3L) {
+      lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
+      i <- grep(paste0("^\\s+", gsub("([.])", "\\\\\\1", kv[2L]), ":( |$)"), lines)
+      if (length(i)) {
+        old <- lines[i[1L]]
+        new <- paste0(sub("^(\\s+).*$", "\\1", old), kv[3L])
+      }
     }
+    out[[length(out) + 1L]] <- data.frame(id = as.character(y$id %||% sub("[.]ya?ml$", "", basename(f))),
+                                          file = file.path("spec", "outputs", basename(f)), message = m,
+                                          old = old, new = new, stringsAsFactors = FALSE)
   }
-  if (length(out)) do.call(rbind, out) else data.frame(id = character(), message = character())
+  if (length(out)) do.call(rbind, out) else
+    data.frame(id = character(), file = character(), message = character(), old = character(), new = character())
 }
 
 # ---------------------------------------------------- a report's own `figure:`

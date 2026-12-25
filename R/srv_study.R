@@ -1407,6 +1407,7 @@
         if (nrow(gone)) shiny::tags$li(sprintf(
           t("Files this version no longer ships, which stay: %d (%s)"), nrow(gone), some(base(gone$id)))),
         shiny::tags$li(t("The files now in the copy stay in the study folder, in spec/.backup/<date and time>/."))),
+      shiny::p(class = "small", t("The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.")),
       if (nrow(ask)) shiny::checkboxGroupInput(
         "renew_aside",
         t("The study changed these files and this version cannot read them. Tick each one to put it aside and renew it (the old one is kept); none is ticked:"),
@@ -1453,9 +1454,25 @@
     renew_pending(NULL)
     r <- guarded(.series_renew(o$path, aside = input$renew_aside %||% character(), problems = o$problems))
     if (is.null(r)) return()
-    say_reports <- function() if (NROW(r$reports)) notify(paste0(
-      t("Reports that still name something this version no longer reads; change them in the report:"), " ",
-      paste0(r$reports$id, " (", r$reports$message, ")", collapse = "; ")), "warning")
+    # (reports that still write a name this version no longer reads: the report, the line now, the line
+    # tflspec says to write, each to copy -- all of them at once; changed by the person, never by the app)
+    say_reports <- function() if (NROW(r$reports)) shiny::showModal(shiny::modalDialog(
+      title = t("Reports that still write something this version no longer reads"),
+      shiny::p(t("Change these lines in the report files (spec/outputs/), as this version says; the app changes nothing in them.")),
+      shiny::tags$table(
+        class = "table table-sm small",
+        shiny::tags$thead(shiny::tags$tr(lapply(t(c("Report", "Line now", "Line to write")), shiny::tags$th), shiny::tags$th())),
+        shiny::tags$tbody(lapply(seq_len(nrow(r$reports)), function(i) {
+          x <- r$reports[i, ]
+          shiny::tags$tr(
+            shiny::tags$td(shiny::code(x$file)),
+            shiny::tags$td(if (is.na(x$old)) shiny::tags$pre(class = "mb-0 small", style = "white-space: pre-wrap;", x$message) else shiny::tags$pre(class = "mb-0 small", x$old)),
+            shiny::tags$td(if (!is.na(x$new)) shiny::tags$pre(class = "mb-0 small", x$new)),
+            shiny::tags$td(if (!is.na(x$new)) shiny::tags$button(
+              type = "button", class = "btn btn-sm btn-outline-primary", `data-copy` = trimws(x$new),
+              onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines"))))
+        }))),
+      size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close"))))
     back <- if (is.null(r$backup)) NULL else sub(paste0("^", o$path, "/?"), "", r$backup)
     if (isTRUE(o$reload)) {
       # (a study already open: its files are read again, as Reload does)
@@ -1478,7 +1495,7 @@
     }
     registered(s)
     # the programs of the study written anew with the renewed series (the figure setup among them),
-    # as any save does: the reports' programs are not run from the old ones
+    # as any save does; one edited by hand is kept in programs/.edited/ first
     guarded(do_save())
     if (!is.null(r$backup)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done),
                                            sub(paste0("^", o$path, "/?"), "", r$backup)))
