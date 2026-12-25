@@ -1053,7 +1053,8 @@
     same <- .spec_file_same(root, r, text[[r]])
     if (!same) {
       dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-      .save_write(to, writeLines(text[[r]], to, useBytes = TRUE))
+      eol <- .spec_line_end(to, r)
+      .save_write(to, writeLines(text[[r]], to, sep = eol, useBytes = TRUE))
       .save_step("spec file")
     }
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
@@ -1066,6 +1067,14 @@
     }
   }
   files
+}
+
+# The line end a spec file is written with: a style file of a series copy
+# (spec/series/<series>/templates/) that the folder has with CRLF keeps it
+# (the series' files are CRLF in some studies); every other file LF
+.spec_line_end <- function(to, rel) {
+  if (!file.exists(to) || !grepl("(^|/)series/[^/]+/templates/style_[^/]+[.]yml$", rel)) return("\n")
+  if (any(readBin(to, "raw", file.size(to)) == as.raw(13L))) "\r\n" else "\n"
 }
 
 # A spec file's text the same as the study folder's file (study.yml: but

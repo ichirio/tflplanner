@@ -211,3 +211,46 @@ test_that("the company standard is copied into the study's, the chosen items onl
   expect_type(cc$continuous, "list")
   expect_true(length(cc$continuous) > 0L)
 })
+
+test_that("copying a company item writes the plan_cells card only: the rest of the style file is as it was", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  old <- .study_table_style(p)$text
+  # (the sample's series copy has the count's cell as `!series count_cell`, in flow style)
+  expect_true(any(grepl("!series count_cell", old, fixed = TRUE)))
+  co <- list(default = "{n:.0f} ({p:.1f%})")
+  q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "default", co))
+  new <- .study_table_style(q)$text
+  expect_identical(.cells_study(q)$default, co$default)
+  # every line outside the card is the same, byte for byte
+  out <- function(x) { cd <- .cells_card_lines(x); x[-(cd$from:cd$to)] }
+  expect_identical(out(new), out(old))
+  # the item the copy did not touch keeps its `!series`
+  expect_true(any(grepl("!series count_cell", new, fixed = TRUE)))
+  expect_identical(.cells_study(q)$categorical, .cells_study(p)$categorical)
+  expect_false(identical(new, old))
+  # the copy undone: the old file
+  r <- .spec_set_study_cells(q, .cells_study(p))
+  expect_identical(.study_table_style(r)$text, old)
+  # a second item after the first, then both undone
+  q2 <- .spec_set_study_cells(q, utils::modifyList(.cells_study(q), list(na = "n/a")))
+  expect_identical(out(.study_table_style(q2)$text), out(old))
+  expect_identical(.cells_study(q2)$na, "n/a")
+  expect_identical(.cells_study(q2)$default, co$default)
+  expect_identical(.study_table_style(.spec_set_study_cells(q2, .cells_study(p)))$text, old)
+})
+
+test_that("a style file with CRLF keeps it when the spec is written", {
+  root <- withr_tempdir(environment())
+  rel <- "spec/series/tflspec_v1/templates/style_table.yml"
+  other <- "spec/outputs/T-1.yml"
+  dir.create(file.path(root, dirname(rel)), recursive = TRUE)
+  dir.create(file.path(root, dirname(other)), recursive = TRUE)
+  writeBin(charToRaw("name: style_table\r\ncontent: []\r\n"), file.path(root, rel))
+  writeBin(charToRaw("id: T-1\r\n"), file.path(root, other))
+  p <- list(spec = list(text = stats::setNames(list(c("name: style_table", "content: [a]"), c("id: T-2")), c(rel, other))))
+  .spec_write(p, root)
+  expect_identical(readBin(file.path(root, rel), "raw", 100L), charToRaw("name: style_table\r\ncontent: [a]\r\n"))
+  # (a report's file as before: LF)
+  expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\n"))
+})

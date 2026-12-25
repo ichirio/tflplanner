@@ -440,12 +440,16 @@
   sc
 }
 
-# The study standard's plan_cells() set to `args`: the `content:` of the
-# study's copy of its series' style_table.yml, edited in the spec's text
+# The study standard's plan_cells() set to `args`: the `plan_cells` card of
+# the study's copy of its series' style_table.yml, written in the spec's text
 # of that file (the save writes it; the sheets hold reports only, so no
-# study row takes it, tflspec#1078).  The card keeps its `id:` (a report's
-# card of the same id replaces it); a new one is `cells`.  The rest of the
-# file as it is.
+# study row takes it, tflspec#1078).  Only that card's lines change: every
+# other line stays as it is (its cards, comments, flow or block form), and
+# so does a value of the card that `args` leaves as it is now (a `!series K`
+# is written as `!series K`, not as the text it reads).  The card keeps its
+# `id:` (a report's card of the same id replaces it); a new one is `cells`.
+# `args` back to what the card held before this writer first changed it: the
+# card's old lines (the stash on the spec, `cells_card0`).
 .spec_set_study_cells <- function(p, args) {
   p <- .spec_ensure(p)
   p <- .spec_sync(p, p$spec$meta)
@@ -455,20 +459,91 @@
     stop("The study's copy of the series ", st$series, " has no style_table (", st$rel,
          "): copy it into the study first (tfl_copy_templates()).", call. = FALSE)
   }
-  items <- .cells_study_items(p, st)
-  at <- which(.content_fns(items) == "plan_cells")
-  item <- if (length(args)) tflspec::tfl_item("plan_cells", args)
-  if (!is.null(item)) item$id <- (if (length(at)) items[[at[1L]]][["id"]]) %||% "cells"
-  content <- .content_put(items, "plan_cells", 1L, item)
-  block <- character()
-  if (length(content)) {
-    y <- yaml::as.yaml(list(content = .tflspec_fn(".items_to_list")(content)),
-                       indent.mapping.sequence = TRUE, handlers = .tflspec_fn(".yaml_out_handlers")())
-    block <- strsplit(sub("\n$", "", y), "\n", fixed = TRUE)[[1L]]
+  now <- .cells_study(p)
+  if (identical(args, now)) return(p)
+  lines <- st$text
+  card <- .cells_card_lines(lines)
+  stash <- attr(p$spec, "cells_card0")[[st$rel]]
+  text <- if (!is.null(stash) && identical(args, stash$resolved) && !is.null(card)) {
+    attr(p$spec, "cells_card0")[[st$rel]] <- NULL
+    append(lines[-(card$from:card$to)], stash$lines, after = card$from - 1L)
+  } else if (is.null(card)) {
+    .cells_card_add(lines, args)
+  } else {
+    if (is.null(stash)) {
+      attr(p$spec, "cells_card0")[[st$rel]] <- list(lines = lines[card$from:card$to], resolved = now)
+    }
+    append(lines[-(card$from:card$to)], .cells_card_write(lines, card, args, now), after = card$from - 1L)
   }
-  text <- .style_page_block_set(st$text, block, key = "content")
   if (identical(text, st$text)) return(p)
   p$spec$text[[st$rel]] <- text
   p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
+}
+
+# The lines of the `plan_cells` card in the `content:` block of a style file's
+# lines, as list(from, to, indent) (the card's `- ` and its indent); NULL
+# when the file has no such card.  A card runs to the line before the next
+# `- ` at its indent, without the blank and comment lines at its end.
+.cells_card_lines <- function(lines) {
+  at <- grep("^content:([[:space:]]|$)", lines)
+  if (!length(at)) return(NULL)
+  at <- at[[1L]]
+  top <- which(grepl("^[^[:space:]-]", lines) & seq_along(lines) > at)
+  end <- if (length(top)) top[[1L]] - 1L else length(lines)
+  if (end <= at) return(NULL)
+  idx <- (at + 1L):end
+  dash <- idx[grepl("^[[:space:]]*-[[:space:]]", lines[idx])]
+  if (!length(dash)) return(NULL)
+  ind <- nchar(sub("^([[:space:]]*).*$", "\\1", lines[dash]))
+  dash <- dash[ind == min(ind)]
+  hit <- NULL
+  for (i in seq_along(dash)) {
+    to <- (if (i < length(dash)) dash[[i + 1L]] else end + 1L) - 1L
+    if (any(grepl("^[[:space:]]*(-[[:space:]]+)?plan_cells:", lines[dash[[i]]:to]))) {
+      hit <- list(from = dash[[i]], to = to, indent = min(ind))
+      break
+    }
+  }
+  if (is.null(hit)) return(NULL)
+  while (hit$to > hit$from && grepl("^[[:space:]]*(#.*)?$", lines[[hit$to]])) hit$to <- hit$to - 1L
+  hit
+}
+
+# The card's new lines: the card read with its tags kept (`!r`, `!series K`
+# ...), its plan_cells arguments `args` where they differ from `now` (the
+# arguments as they read, tags resolved) and as the card has them where they
+# do not, written at the card's indent
+.cells_card_write <- function(lines, card, args, now) {
+  # (a sequence stays a list: as a vector its items would lose their tags)
+  old <- yaml::yaml.load(paste(lines[card$from:card$to], collapse = "\n"),
+                         handlers = c(.style_page_handlers(), list(seq = function(x) x)))[[1L]]
+  raw <- old[["plan_cells"]] %||% list()
+  keep <- names(args)[vapply(names(args), function(k) k %in% names(raw) && identical(args[[k]], now[[k]]), NA)]
+  put <- c(intersect(names(raw), names(args)), setdiff(names(args), names(raw)))
+  old[["plan_cells"]] <- stats::setNames(lapply(put, function(k) if (k %in% keep) raw[[k]] else args[[k]]), put)
+  .cells_card_yaml(list(old), card$indent)
+}
+
+# A new `plan_cells` card (id `cells`) at the end of the `content:` block of
+# the file's lines (a file with no `content:` gets the block): the cards the
+# file has as they are
+.cells_card_add <- function(lines, args) {
+  item <- tflspec::tfl_item("plan_cells", args)
+  item$id <- "cells"
+  new <- .cells_card_yaml(.tflspec_fn(".items_to_list")(list(item)), 2L)
+  at <- grep("^content:([[:space:]]|$)", lines)
+  if (!length(at)) return(c(lines, "content:", new))
+  at <- at[[1L]]
+  top <- which(grepl("^[^[:space:]-]", lines) & seq_along(lines) > at)
+  end <- if (length(top)) top[[1L]] - 1L else length(lines)
+  while (end > at && grepl("^[[:space:]]*(#.*)?$", lines[[end]])) end <- end - 1L
+  append(lines, new, after = end)
+}
+
+# A card (a list of one list) as YAML lines at `indent` spaces, its sequences
+# indented under their keys as the series' files have them
+.cells_card_yaml <- function(card, indent) {
+  y <- yaml::as.yaml(card, indent.mapping.sequence = TRUE, handlers = .tflspec_fn(".yaml_out_handlers")())
+  paste0(strrep(" ", indent), strsplit(sub("\n$", "", y), "\n", fixed = TRUE)[[1L]])
 }
