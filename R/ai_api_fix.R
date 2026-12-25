@@ -26,7 +26,9 @@
   if (!file.exists(.ai_api_fix_draft(study_dir, fix))) .ai_api_stop("The report ", fix, " has no draft to mend.")
   # (the last check, while the drafts are the same; else this one checked now)
   chk <- .ai_check_kept(study_dir)$checks %||% .ai_check_drafts(study_dir, build = TRUE, output_id = fix)
-  text <- chk$fix[fix]
+  # (without its last paragraph: "say so here when it is saved" is for an
+  # agent's chat, which copies the text whole)
+  text <- sub("\n\n[^\n]*$", "", chk$fix[fix])
   # (a draft that does not read as one: the request's repair, as the last
   # check wrote it and the copy button gives it)
   if (!length(text) || is.na(text)) {

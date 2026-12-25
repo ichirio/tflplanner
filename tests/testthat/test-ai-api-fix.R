@@ -39,6 +39,8 @@ test_that("6-6-1-2-2: the dry run gives the fix text and the tokens, sends nothi
   x <- suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", instruction = "Low, Normal, High", dry_run = TRUE))
   expect_identical(x$request, "demographics-1")
   expect_match(x$text, "nonsense_method", fixed = TRUE)
+  # (the line for an agent's chat is not in it)
+  expect_no_match(x$text, "say so here", fixed = TRUE)
   expect_gt(x$tokens, x$shared)
   expect_identical(seen$calls, character())
   expect_identical(tools::md5sum(list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE)), before)
@@ -152,7 +154,7 @@ test_that("6-6-1-2-2: the button is off without a connection and says why; the d
     expect_length(calls, 2L)
   })
   h <- as.character(.ai_fix_modal("T-1", list(request = "r-1", text = "FOUND", tokens = 81234), conn, TRUE, identity, identity))
-  for (x in c("FOUND", "ai/.backup/", "copy it again in step 4", "81,000 tokens", "ai/decisions.md")) expect_match(h, x, fixed = TRUE)
+  for (x in c("FOUND", "ai/.backup/", "copy it again in step 4", "81,000 tokens", "costs once more", "ai/decisions.md")) expect_match(h, x, fixed = TRUE)
 })
 
 test_that("6-6-1-2-2: step 3's row has the button beside the copy button, off with why; its press opens the dialog of that report", {

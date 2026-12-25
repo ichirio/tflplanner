@@ -38,7 +38,7 @@
       shiny::tags$li(sprintf(t("The draft of %s is replaced; the one before is kept in ai/.backup/."), id)),
       if (adopted) shiny::tags$li(t("This report is already copied into the study: copy it again in step 4 afterwards.")),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
-      shiny::tags$li(sprintf(t("Sends about %s tokens. The AI may need more rounds until the check passes."),
+      shiny::tags$li(sprintf(t("Sends about %s tokens. It costs once more. The AI may need more rounds until the check passes."),
                              format(signif(x$tokens, 2), big.mark = ",", scientific = FALSE)))),
     footer = shiny::tagList(
       shiny::modalButton(t("Cancel")),

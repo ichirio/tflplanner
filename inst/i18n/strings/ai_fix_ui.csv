@@ -9,4 +9,4 @@
 "The draft of %s is replaced; the one before is kept in ai/.backup/.","%s の下書きは置き換わります。前の下書きは ai/.backup/ に残ります。"
 "This report is already copied into the study: copy it again in step 4 afterwards.","この帳票は試験にコピー済みです。直った後に、手順 4 でもう一度コピーしてください。"
 "The drafts have changed since this check: check again.","このチェックの後に下書きが変わりました。もう一度チェックしてください。"
-"Sends about %s tokens. The AI may need more rounds until the check passes.","送る量は約 %s トークンです。チェックに通るまで、AI が何回か直すことがあります。"
+"Sends about %s tokens. It costs once more. The AI may need more rounds until the check passes.","送る量は約 %s トークンです。費用ももう一度かかります。チェックに通るまで、AI が何回か直すことがあります。"
