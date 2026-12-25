@@ -448,7 +448,8 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     # (6-6-3-1-3: a key is never deleted without a word -- the save that
     # changes the way of signing in asks first)
     loses <- tryCatch(nzchar(name) && kind %in% names(.ai_api_kinds) &&
-                        .ai_api_auth_changes(name, kind, args$auth) && .ai_api_key_stored(name),
+                        .ai_api_auth_changes(name, kind, args$auth) && .ai_api_key_stored(name) &&
+                        !.ai_api_keyring_read_only(),
                       error = function(e) FALSE)
     if (isTRUE(loses)) {
       pending(args)
@@ -482,7 +483,8 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   shiny::observeEvent(input$conn_delete, {
     shiny::showModal(shiny::modalDialog(
       sprintf(t("Delete the connection %s?"), sel()), " ",
-      t("Its key in the keyring is deleted too."),
+      if (.ai_api_keyring_read_only()) t("Its key in the keyring stays: this install does not delete keys.")
+      else t("Its key in the keyring is deleted too."),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                               .btn(ns("conn_delete_ok"), t("Delete"), class = "btn-sm btn-danger"))))
   })

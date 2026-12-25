@@ -383,7 +383,7 @@ tfl_ai_api_connection_delete <- function(name) {
 # set with all the token's parts (those the head counts, and any beyond
 # them a broken set may have left)
 .ai_api_key_forget <- function(name) {
-  if (!.ai_api_keyring_ok()) return(invisible())
+  if (!.ai_api_keyring_ok() || .ai_api_keyring_read_only()) return(invisible())
   n <- .ai_api_aws_head(name)$parts %||% 0L
   i <- 0L
   repeat {
@@ -553,7 +553,17 @@ tfl_ai_api_key_set <- function(name) {
 
 # The keyring's entry set or deleted (the tests' seams: no test touches a
 # real keyring)
+# An install that only reads the keys another version put in the keyring
+# (TFLPLANNER_KEYRING=read, or option tflplanner.keyring = "read"): it writes
+# and deletes none
+.ai_api_keyring_read_only <- function() {
+  identical(getOption("tflplanner.keyring", Sys.getenv("TFLPLANNER_KEYRING")), "read")
+}
+
 .ai_api_keyring_set <- function(name, value = NULL) {
+  if (.ai_api_keyring_read_only()) {
+    .ai_api_stop("This install reads the keys of the other version and does not write them; to change a key, use the other version.")
+  }
   if (is.null(value)) {
     keyring::key_set(service = .ai_api_keyring_service, username = name,
                      prompt = sprintf("Key or token for the connection %s: ", name))
@@ -563,6 +573,7 @@ tfl_ai_api_key_set <- function(name) {
   invisible()
 }
 .ai_api_keyring_delete <- function(name) {
+  if (.ai_api_keyring_read_only()) return(invisible())
   tryCatch(keyring::key_delete(service = .ai_api_keyring_service, username = name),
            error = function(e) NULL)
   invisible()

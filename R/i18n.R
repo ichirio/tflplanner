@@ -87,6 +87,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
 # Errors said whole in the app's language: their English form (sprintf's,
 # each %s a name), and after it an English sentence the app also knows
 .error_templates <- c(
+  "This install reads the keys of the other version and does not write them; to change a key, use the other version.",
   "A study folder cannot go in %s: the home %s is inside it.",
   "A study folder cannot go in %s: it is inside the study folder %s.",
   "Could not make the folder %s (%s).",
