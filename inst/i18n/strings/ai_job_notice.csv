@@ -1,0 +1,4 @@
+"en","ja"
+"The AI is working: %d of %d requests done","AI が作業中です: %2$d 件の依頼のうち %1$d 件が済みました"
+"%s: the AI send has ended","%s: AI の送信が終わりました"
+"See the result","結果を見る"
