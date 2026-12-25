@@ -551,7 +551,7 @@
       spec_modal()
       NULL
     }, error = function(e) {
-      notify(.error_view(conditionMessage(e), t), "error")
+      notify(.error_text(e, t), "error")
       NULL
     })
     if (is.null(s)) return()
@@ -608,7 +608,7 @@
                     spec_modal()
                     NULL
                   }, error = function(e) {
-                    notify(.error_view(conditionMessage(e), t), "error")
+                    notify(.error_text(e, t), "error")
                     NULL
                   })
     if (is.null(s)) return(FALSE)
@@ -739,7 +739,7 @@
                   },
                   # (another session put the files back meanwhile: unsaved)
                   tflplanner_save_overtaken = function(e) {
-                    notify(t(conditionMessage(e)), "error")
+                    notify(.error_text(e, t), "error")
                     NULL
                   },
                   tflplanner_spec_changed = function(e) {
@@ -760,7 +760,7 @@
                   tflplanner_conflict = function(e) {
                     shiny::showModal(shiny::modalDialog(
                       title = t("Someone else saved the same part"),
-                      conditionMessage(e), easyClose = TRUE))
+                      .error_text(e, t), easyClose = TRUE))
                     NULL
                   },
                   error = function(e) {
@@ -1511,7 +1511,7 @@
     root <- trimws(input$ns_root %||% "")
     # the place: never one the home is in, nor inside a study (#359)
     path <- tryCatch(.study_path(root, id), error = function(e) e)
-    if (inherits(path, "error")) return(.error_view(conditionMessage(path), t))
+    if (inherits(path, "error")) return(.error_text(path, t))
     if (nzchar(root) && dir.exists(path)) {
       return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Study > Register a folder)."),
                      path))
