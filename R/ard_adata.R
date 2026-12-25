@@ -78,6 +78,10 @@
     if (!is.na(p) && !is.null(po)) out <- c(out, po$dataset[match(p, po$population_id)])
     s <- ad$subjects_in[i] %||% NA
     if (!is.na(s) && !s %in% c(seen, d)) out <- c(out, .adata_datasets(ad, s, po, c(seen, d)))
+    # (the data a `join` reads: its dataset is read too, t_response's adrs_sub)
+    for (j in .adata_join_data(ad[["join"]][i])) {
+      if (j %in% ad$data_id && !j %in% c(seen, d)) out <- c(out, .adata_datasets(ad, j, po, c(seen, d)))
+    }
   }
   unique(out[!is.na(out)])
 }

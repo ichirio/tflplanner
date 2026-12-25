@@ -15,3 +15,18 @@ test_that("the analysis data sheet's rows follow every change (it is normalized 
   # and back to the first planner's
   expect_identical(.adata_rows(x, "T1")$from, c("ADSL", "ADCM"))
 })
+
+test_that("the datasets of an analysis data include those its join reads", {
+  # t_response: the responses are joined on from a data made from ADRS, so ADRS is read too
+  ad <- data.frame(
+    data_id = c("adsl_sub", "adrs_sub", "resp_sub"),
+    from = c("ADSL", "ADRS", "adsl_sub"),
+    population_id = NA_character_,
+    subjects_in = c(NA, "adsl_sub", NA),
+    join = c(NA, NA, "join(adrs_sub, by = USUBJID, vars = AVALC)"),
+    stringsAsFactors = FALSE)
+  expect_identical(.adata_datasets(ad, "resp_sub"), c("ADSL", "ADRS"))
+  # a join of the data itself or of a name that is no data does not loop or add
+  ad$join[3] <- "join(resp_sub, by = X) | join(ADRS, by = Y)"
+  expect_identical(.adata_datasets(ad, "resp_sub"), "ADSL")
+})
