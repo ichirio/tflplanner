@@ -35,6 +35,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
     # step 2's API sends (R/ai_api_jobs_ui.R)
     api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
+    # (a send has ended: its drafts are read, as "Read again" does)
+    shiny::observeEvent(api_jobs$ended(), ver(ver() + 1L), ignoreInit = TRUE)
     # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
     api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # step 3's "Mend it through the AI" (R/ai_fix_ui.R)
