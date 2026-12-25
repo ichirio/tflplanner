@@ -39,7 +39,7 @@ test_that("6-6-1-18, 6-6-1-18-5: a job's row -- start, state, n of N, results, q
     expect_match(h, "3 / 3", fixed = TRUE)
     expect_match(h, "OK 1", fixed = TRUE)
     expect_match(h, "WARNING 1", fixed = TRUE)
-    expect_match(h, "WARNING (no program yet) 1", fixed = TRUE)
+    expect_match(h, "1 to finish in step 3", fixed = TRUE)
     # the cost: tfl_ai_api_jobs()'s, from run.csv
     expect_match(h, "0.75", fixed = TRUE)
     expect_match(h, "ai/api/logs/20261218-100000", fixed = TRUE)
