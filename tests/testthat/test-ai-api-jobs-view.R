@@ -44,8 +44,9 @@ test_that("6-6-1-18, 6-6-1-18-5: a job's row -- start, state, n of N, results, q
     expect_match(h, "0.75", fixed = TRUE)
     expect_match(h, "ai/api/logs/20261218-100000", fixed = TRUE)
     expect_match(h, "After 20261217-090000", fixed = TRUE)
-    # read only: no button to send or stop, the lines for R
-    expect_no_match(h, "<button", fixed = TRUE)
+    # no requests written here: the send is off, with the reason; no stop; the lines for R
+    expect_match(h, "No requests yet", fixed = TRUE)
+    expect_no_match(h, "Stop the send", fixed = TRUE)
     expect_match(h, "tfl_ai_api_stop(", fixed = TRUE)
     expect_match(h, "tfl_ai_api_start(", fixed = TRUE)
   })
@@ -113,6 +114,80 @@ test_that("the job's folder opens from its row; a name not in the list opens not
   expect_match(opened, "20261218-100000$")
 })
 
+# the buttons: tfl_ai_api_start() / _stop() as they are, only the job's
+# process mocked (nothing is sent)
+jobs_send_study <- function(env = parent.frame()) {
+  local_api_run_home(env)
+  d <- api_study(env)
+  tfl_ai_api_study_connection_set(d, "claude")
+  d
+}
+
+test_that("Send: off without a connection or requests, else a dialog first; one job for two clicks; stop while it runs", {
+  local_home()
+  d <- jobs_send_study()
+  spawned <- 0L
+  withr::defer(for (x in pxs) x$kill())
+  pxs <- list()
+  local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) {
+    spawned <<- spawned + 1L
+    px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", "Sys.sleep(60)"))
+    st <- .ai_api_job_read(log)
+    st$pid <- px$get_pid()
+    st$created <- format(.proc_created(st$pid), digits = 15)
+    .ai_api_job_write(log, st)
+    pxs[[length(pxs) + 1L]] <<- px
+    px
+  })
+  shiny::testServer(jobs_view_server(d), {
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "Send to the AI (tfl_ai_api_start)", fixed = TRUE)
+    expect_no_match(h, "disabled", fixed = TRUE)
+    # Send without the dialog's button: nothing goes out
+    session$setInputs(api_send_go = 1L)
+    expect_identical(spawned, 0L)
+    session$setInputs(api_send = 1L)
+    expect_identical(spawned, 0L)
+    suppressMessages(session$setInputs(api_send_go = 2L))
+    session$setInputs(api_send_go = 3L)
+    expect_identical(spawned, 1L)
+    d1 <- session$userData$jobs$jobs()
+    expect_identical(nrow(d1), 1L)
+    expect_identical(d1$state, "running")
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "disabled", fixed = TRUE)
+    expect_match(h, "A send is going on.", fixed = TRUE)
+    suppressMessages(session$setInputs(api_stop = 1L))
+    expect_identical(session$userData$jobs$jobs()$state, "cancelled")
+    # what the stopped job left can be sent
+    expect_match(as.character(output$api_jobs$html), "Send the rest (rest = TRUE)", fixed = TRUE)
+  })
+})
+
+test_that("Send is off, with the reason, for a study without a connection", {
+  local_home()
+  local_api_run_home()
+  d <- api_study()
+  shiny::testServer(jobs_view_server(d), {
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "No connection is chosen for this study yet.", fixed = TRUE)
+    expect_match(h, "disabled", fixed = TRUE)
+    session$setInputs(api_send = 1L, api_send_go = 1L)
+    expect_identical(nrow(session$userData$jobs$jobs()), 0L)
+  })
+})
+
+test_that("the dialog: how many requests, where to, what is sent, and that a second send costs again", {
+  can <- list(n = 6L, conn = list(name = "claude", model = "m-1"), before = TRUE, rest = "r-1")
+  h <- as.character(.ai_jobs_modal(can, FALSE, identity, identity))
+  for (x in c("Requests: 6", "Connection: claude (model m-1)", "The API is sent:", "It costs once more")) {
+    expect_match(h, x, fixed = TRUE)
+  }
+  h <- as.character(.ai_jobs_modal(can, TRUE, identity, identity))
+  expect_match(h, "Requests: 1", fixed = TRUE)
+  expect_no_match(h, "It costs once more", fixed = TRUE)
+})
+
 # A job that came to its end with requests stopped: r-1 OK, r-2 and r-3
 # stopped (`reason`), job.json as the job's process writes it
 jobs_stopped_study <- function(status, reason, env = parent.frame()) {
@@ -138,7 +213,7 @@ test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 
   expect_match(h, "text-bg-warning", fixed = TRUE)
   expect_no_match(h, "text-bg-success", fixed = TRUE)
   expect_match(h, "AWS のキーの有効期限が切れています", fixed = TRUE)
-  expect_match(h, "rest = TRUE", fixed = TRUE)
+  expect_match(h, "「残りを送る」", fixed = TRUE)
   expect_no_match(h, "The connection", fixed = TRUE)
   # nothing got through: "stopped"; another reason: the error file's sentence
   d2 <- jobs_stopped_study(rep("stopped", 3L), c("error: timed out after 600 s", "", ""))
@@ -154,6 +229,20 @@ test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 
   h3 <- as.character(.ai_jobs_table(j3, d, shiny::NS("ai"), identity))
   expect_match(h3, ">done<", fixed = TRUE)
   expect_no_match(h3, "ai-jobs-why-row", fixed = TRUE)
+})
+
+test_that("a rest to send: 'Send the rest' is the filled button, 'Send to the AI' the outlined one", {
+  can <- list(n = 6L, conn = list(name = "sso"), before = TRUE, runs = FALSE, rest = character(), why = "")
+  tag <- function(id) regmatches(h, regexpr(sprintf("<button[^>]*id=\"ai-%s\"[^>]*>", id), h))
+  h <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+  expect_match(tag("api_send"), "btn-primary", fixed = TRUE)
+  expect_no_match(tag("api_send"), "btn-outline-primary", fixed = TRUE)
+  expect_no_match(h, "api_rest", fixed = TRUE)
+  can$rest <- c("r-2", "r-3")
+  h <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+  expect_match(tag("api_rest"), "btn-primary", fixed = TRUE)
+  expect_no_match(tag("api_rest"), "btn-outline-primary", fixed = TRUE)
+  expect_match(tag("api_send"), "btn-outline-primary", fixed = TRUE)
 })
 
 test_that("the reason line stands under the newest job alone; the last of a chain carries its own", {

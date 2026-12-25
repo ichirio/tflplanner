@@ -9,7 +9,7 @@
 # Why the button is off ("" when it is on): `d` the jobs card's list
 .ai_fix_why <- function(study_dir, d, t) {
   if (is.null(study_dir)) return("")
-  why <- .ai_questions_can(study_dir, d, t)$why
+  why <- .ai_jobs_can(study_dir, d, t)$why
   if (nzchar(why)) sprintf(t("\"Mend it through the AI\" cannot be pressed: %s"), why) else ""
 }
 

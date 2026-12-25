@@ -1,10 +1,12 @@
 # ============================================================================
-#  The AI tab's API sends, read only (spec 6-6-1-18; #1146): in step "2 The
+#  The AI tab's API sends (spec 6-6-1-18; #1146): in step "2 The
 #  agent writes the SPEC", the open study's jobs as tfl_ai_api_jobs() gives
 #  them -- each job's start, its state, n of N requests, the results by
-#  status, the questions, the cost so far and its log folder.  Nothing is
-#  sent or stopped here: the R lines to do it are shown to copy
-#  (tfl_ai_api_start(), tfl_ai_api_stop()).
+#  status, the questions, the cost so far and its log folder.  Buttons send,
+#  stop and send the rest by the functions a script calls
+#  (tfl_ai_api_start(), tfl_ai_api_stop()); a dialog says before a send how
+#  much goes where.  The user ticks the requests that go, all at the start
+#  (6-1-4-1, 6-1-4-5).  The R lines stay, folded.
 #
 #  The list is read again only when a job's files changed: a poll every 3 s
 #  looks at the logs folder's time, and the times of job.json and run.csv in
@@ -23,7 +25,8 @@
 # The card's place in step 2
 #' @noRd
 ai_api_jobs_panel <- function(ns) {
-  shiny::tagList(shiny::tags$style(shiny::HTML(.ai_jobs_css)), shiny::uiOutput(ns("api_jobs")))
+  shiny::tagList(shiny::tags$style(shiny::HTML(.ai_jobs_css)), shiny::tags$script(shiny::HTML(.ai_jobs_js)),
+                 shiny::uiOutput(ns("api_jobs")))
 }
 
 # What the poll looks at: the logs folder's time and its newest folder, and
@@ -54,6 +57,104 @@ ai_api_jobs_panel <- function(ns) {
   p <- deparse(gsub("\\\\", "/", study_dir))
   c(sprintf("tfl_ai_api_start(%s)", p), sprintf("tfl_ai_api_stop(%s)", p),
     sprintf("tfl_ai_api_start(%s, rest = TRUE)", p))
+}
+
+# The R lines, folded
+.ai_jobs_r_fold <- function(study_dir, t) {
+  shiny::tags$details(
+    class = "small text-muted ai-jobs-r",
+    shiny::tags$summary(t("In R:")),
+    lapply(.ai_jobs_r_lines(study_dir), function(x) shiny::div(shiny::tags$code(x))))
+}
+
+# What a send needs, looked up without sending: the number of requests, the
+# study's connection, the requests the last job left; `why` the reason the
+# send button is off ("" when it is on).  `off`: the requests not ticked;
+# `pick` those that go with "Send to the AI", `all` every one (request,
+# outputs)
+.ai_jobs_can <- function(study_dir, d, t, off = character()) {
+  all <- tryCatch(tfl_ai_requests(study_dir)[c("request", "outputs")], error = function(e) NULL)
+  n <- if (is.null(all)) 0L else nrow(all)
+  conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
+  has <- !is.null(d) && nrow(d) > 0L
+  runs <- has && any(d$state == "running")
+  rest <- if (has && !runs) tryCatch(.ai_api_rest(d$log_dir[1L]), error = function(e) character()) else character()
+  waits <- has && any(d$state == "running" & !is.na(d$waiting))
+  wk <- if (waits) d$waiting[d$state == "running" & !is.na(d$waiting)][1L]
+  why <- if (waits) t(if (identical(wk, "keys"))
+    "Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\"."
+    else "Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\".") else
+    if (runs) t("A send is going on.") else
+    if (!n) t("No requests yet: write them first (Write the requests).") else
+      if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
+  list(n = n, conn = conn, before = has, runs = runs, rest = rest, why = why,
+       all = all, pick = setdiff(all$request, off))
+}
+
+# The requests to tick, each with its reports: which go with "Send to the
+# AI".  With none ticked the button is off (in the page at once: the card is
+# not drawn again for a tick)
+.ai_jobs_pick <- function(can, ns, t) {
+  if (!can$n) return(NULL)
+  link <- function(id, label) shiny::actionLink(ns(id), label, class = "small")
+  shiny::div(
+    class = "ai-jobs-pick small my-2",
+    onchange = sprintf("aiJobsPick(this, '%s', '%s')", ns("api_send"), ns("api_none")),
+    shiny::div(class = "d-flex gap-3 align-items-baseline",
+               shiny::strong(t("Requests to send"), " (requests)"),
+               link("api_all_on", t("Tick all")), link("api_all_off", t("Untick all")),
+               shiny::span(id = ns("api_none"), class = "text-muted", hidden = if (length(can$pick)) NA,
+                           t("No request is ticked."))),
+    shiny::checkboxGroupInput(
+      ns("api_pick"), NULL, selected = can$pick, width = "100%",
+      choiceValues = can$all$request,
+      choiceNames = lapply(seq_len(can$n), function(i) shiny::tagList(
+        can$all$request[i], shiny::span(class = "text-muted", sprintf("(%s)", can$all$outputs[i]))))))
+}
+
+# The buttons: send, stop (while a job runs), send the rest (when the last
+# job left something), and why the send is off
+.ai_jobs_buttons <- function(can, ns, t) {
+  btn <- function(id, label, class, off = FALSE) {
+    b <- shiny::actionButton(ns(id), label, class = paste("btn-sm", class))
+    if (off) shiny::tagAppendAttributes(b, disabled = NA) else b
+  }
+  off <- nzchar(can$why)
+  shiny::div(
+    class = "d-flex flex-wrap gap-2 align-items-center my-2 ai-jobs-buttons",
+    # (a rest to send: that is the filled button -- "Send to the AI" sends,
+    # and bills, every request again)
+    shiny::tagAppendAttributes(
+      btn("api_send", paste0(t("Send to the AI"), " (tfl_ai_api_start)"),
+          if (length(can$rest)) "btn-outline-primary" else "btn-primary", off || (length(can$all$request) && !length(can$pick))),
+      `data-can` = if (off) "0" else "1"),
+    if (can$runs) btn("api_stop", paste0(t("Stop the send"), " (tfl_ai_api_stop)"), "btn-outline-danger"),
+    if (length(can$rest)) btn("api_rest", paste0(t("Send the rest"), " (rest = TRUE)"), "btn-primary", off),
+    if (off) shiny::span(class = "small text-muted ai-jobs-why", can$why))
+}
+
+# The dialog before a send: how many requests, to which connection and
+# model, what is sent, that it goes on, that it costs again
+.ai_jobs_modal <- function(can, rest, ns, t) {
+  # (some of the requests ticked: how many of how many, by name)
+  part <- !rest && length(can$pick) > 0L && length(can$pick) < can$n
+  shiny::modalDialog(
+    title = t(if (rest) "Send the rest to the AI" else "Send the requests to the AI"),
+    shiny::tags$ul(
+      shiny::tags$li(if (part) sprintf(t("Requests: %d of %d (%s)"), length(can$pick), can$n, paste(can$pick, collapse = ", ")) else
+        sprintf(t("Requests: %d"), if (rest) length(can$rest) else can$n)),
+      shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-"))),
+    shiny::p(.ai_api_sends_said(t)),
+    shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
+    if (!rest && can$before) {
+      shiny::div(class = "alert alert-warning py-2 mb-0",
+                 if (part) t("A request that was sent before is sent once more. It costs once more.") else
+                   t("Every request is sent once more. It costs once more."))
+    },
+    footer = shiny::tagList(
+      shiny::modalButton(t("Cancel")),
+      shiny::actionButton(ns("api_send_go"), t("Send"), class = "btn-primary",
+                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
 }
 
 # A state's word and colour.  A job that came to its end with requests
@@ -119,12 +220,11 @@ ai_api_jobs_panel <- function(ns) {
 # any other reason as the error file has it (NULL: it did not stop)
 .ai_jobs_why <- function(d, t) {
   if (identical(d$why, "expired")) {
-    # (no send button on this screen yet: the R line, shown below the table)
-    t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
   } else if (identical(d$why, "waited_network")) {
-    t("The network was not back after 24 hours, so the send was stopped. When it is connected again, send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    t("The network was not back after 24 hours, so the send was stopped. When it is connected again, press \"Send the rest\".")
   } else if (identical(d$why, "waited_keys")) {
-    t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
   } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) d$reason
 }
 
@@ -194,6 +294,17 @@ ai_api_jobs_panel <- function(ns) {
     shiny::tags$tbody(rows))
 }
 
+# With no request ticked "Send to the AI" is off and the line says so (the
+# button's `data-can`: nothing else holds it off)
+.ai_jobs_js <- "
+function aiJobsPick(el, send, none) {
+  var n = el.querySelectorAll('input:checked').length;
+  var b = document.getElementById(send), w = document.getElementById(none);
+  if (b && b.dataset.can === '1') b.disabled = n === 0;
+  if (w) w.hidden = n > 0;
+}
+"
+
 .ai_jobs_css <- "
 .ai-jobs-tbl { font-size: .76rem; }
 .ai-jobs-tbl th { white-space: nowrap; font-weight: 600; color: var(--bs-secondary-color); }
@@ -202,6 +313,10 @@ ai_api_jobs_panel <- function(ns) {
 .ai-jobs-n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ai-jobs-line .progress { height: .45rem; width: 6rem; }
 .ai-jobs-r code { user-select: all; font-size: .74rem; }
+.ai-jobs-pick .shiny-options-group { max-height: 11rem; overflow-y: auto; display: grid; column-gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.ai-jobs-pick .checkbox { margin: 0; min-height: 0; }
+.ai-jobs-pick .form-group { margin-bottom: .25rem; }
 "
 
 # The server part, in the AI module: `path()` the study's folder, `t` the
@@ -217,7 +332,21 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   study_dir <- NULL
   stamp_now <- function() .ai_jobs_stamp(study_dir, running, seen)
   stamp <- shiny::reactivePoll(.ai_jobs_poll_ms, session, checkFunc = stamp_now, valueFunc = stamp_now)
+  # (the requests written, the study's or the PC's connections changed: the
+  # buttons are drawn again)
+  ready_now <- function() {
+    if (is.null(study_dir)) return(NULL)
+    fi <- file.info(c(file.path(study_dir, "ai", "requests", "_contexts.rds"),
+                      file.path(study_dir, "study.yml"), .ai_api_settings_file()), extra_cols = FALSE)
+    list(study_dir, fi$mtime, fi$size)
+  }
+  ready <- shiny::reactivePoll(.ai_jobs_poll_ms, session, checkFunc = ready_now, valueFunc = ready_now)
+  kick <- shiny::reactiveVal(0L)
   reads <- 0L
+  # the requests not ticked, of one study (a request written later is ticked;
+  # the card drawn again keeps them)
+  off <- shiny::reactiveVal(list(p = NULL, off = character()))
+  off_of <- function(p) { x <- off(); if (identical(x$p, p)) x$off else character() }
   # the list, set only when it was read again (a reactiveVal set to what it
   # holds tells no one: the card is not drawn again)
   jobs <- shiny::reactiveVal(NULL)
@@ -226,6 +355,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     p <- path()
     study_dir <<- p
     stamp()
+    kick()
     now <- stamp_now()
     if (identical(p, last$p) && identical(now, last$stamp)) return()
     last <<- list(p = p, stamp = now)
@@ -244,17 +374,19 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     p <- path()
     if (is.null(p)) return(NULL)
     d <- jobs()
+    ready()
+    can <- .ai_jobs_can(p, d, t, shiny::isolate(off_of(p)))
+    buttons <- shiny::tagList(.ai_jobs_pick(can, ns, t), .ai_jobs_buttons(can, ns, t))
     # (what is sent, before the first send, 6-6-4-3-1)
     said <- shiny::div(class = "small text-muted ai-sends", .ai_api_sends_said(t))
     head <- shiny::span(class = "me-auto", with_tip(
       paste0(t("API sends"), " (tfl_ai_api_jobs)"),
-      c(t("The study's sends to the AI's API, the newest first: read here, never sent or stopped. Send and stop from R with the lines below; a send goes on when the app is closed."),
+      c(t("The study's sends to the AI's API, the newest first. A send goes on when the app is closed."),
         t("A send whose R process has gone without its end (the PC turned off or asleep) is stopped. The cost is the replies billed so far."))))
     if (is.null(d) || !nrow(d)) {
       return(shiny::div(
         class = "small text-muted mb-2 ai-jobs-empty",
-        head, " ", t("No API send for this study yet."), " ",
-        shiny::tags$code(class = "user-select-all", .ai_jobs_r_lines(p)[1L]), said))
+        head, " ", t("No API send for this study yet."), buttons, said, .ai_jobs_r_fold(p, t)))
     }
     bslib::card(
       class = "mb-3",
@@ -262,10 +394,53 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
       bslib::card_body(
         class = "py-2",
         said,
+        buttons,
         .ai_jobs_table(d, p, ns, t),
-        shiny::div(class = "small text-muted ai-jobs-r d-flex flex-wrap gap-2 align-items-center",
-                   shiny::span(t("In R:")),
-                   lapply(.ai_jobs_r_lines(p), shiny::tags$code))))
+        .ai_jobs_r_fold(p, t)))
+  })
+  # Send: the dialog first; its button works once (a second click, or one
+  # that comes late, sends nothing)
+  armed <- NULL
+  shiny::observeEvent(input$api_pick, {
+    p <- path()
+    all <- if (!is.null(p)) tryCatch(tfl_ai_requests(p)$request, error = function(e) character())
+    off(list(p = p, off = setdiff(all, input$api_pick)))
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
+  tick_all <- function(on) {
+    p <- path()
+    shiny::req(p)
+    all <- tfl_ai_requests(p)$request
+    shiny::updateCheckboxGroupInput(session, "api_pick", selected = if (on) all else character())
+    off(list(p = p, off = if (on) character() else all))
+  }
+  shiny::observeEvent(input$api_all_on, tick_all(TRUE))
+  shiny::observeEvent(input$api_all_off, tick_all(FALSE))
+  ask <- function(rest) {
+    p <- shiny::isolate(path())
+    if (is.null(p)) return()
+    can <- .ai_jobs_can(p, shiny::isolate(jobs()), t, shiny::isolate(off_of(p)))
+    if (nzchar(can$why) || (rest && !length(can$rest)) || (!rest && !length(can$pick))) return()
+    # (what the dialog says is what goes)
+    armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick)
+    shiny::showModal(.ai_jobs_modal(can, rest, ns, t))
+  }
+  again <- function() kick(shiny::isolate(kick()) + 1L)
+  shiny::observeEvent(input$api_send, ask(FALSE))
+  shiny::observeEvent(input$api_rest, ask(TRUE))
+  shiny::observeEvent(input$api_send_go, {
+    a <- armed
+    armed <<- NULL
+    shiny::removeModal()
+    # (another study opened meanwhile: nothing is sent)
+    if (is.null(a) || !identical(a$p, path())) return()
+    guarded(tfl_ai_api_start(a$p, requests = a$requests, rest = a$rest))
+    again()
+  })
+  shiny::observeEvent(input$api_stop, {
+    p <- path()
+    shiny::req(p)
+    guarded(tfl_ai_api_stop(p))
+    again()
   })
   shiny::observeEvent(input$api_job_open, {
     d <- shiny::isolate(jobs())
