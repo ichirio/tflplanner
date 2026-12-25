@@ -203,8 +203,9 @@
     from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
                   tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(pds)]))
     # (what its join adds and its derive makes: after its condition)
-    later <- c(tflspec::.join_names(ad[["join"]][i]), tflspec::.derive_names(ad$derive[i]),
-               th[[length(th)]]$made)
+    # (not the row's own `then:`: it runs after the row's keep, distinct and
+    # arrange, so what it makes is for the rows below and the analyses)
+    later <- c(tflspec::.join_names(ad[["join"]][i]), tflspec::.derive_names(ad$derive[i]))
     for (cn in c("add", "keep", "distinct")) {
       have <- if (cn == "add") {
         if (is.null(pcols)) next
