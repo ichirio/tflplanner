@@ -4,6 +4,8 @@
 "Copy it into the study first (step 4)","先に試験エリアにコピー（手順 4）"
 "%d to confirm","要確認 %d 件"
 "drafts %d / %d","下書き %d / %d"
+"references %d","参考資料 %d 件"
+"references: none","参考資料 なし"
 "drafts","下書き"
 "What the agent assumed","エージェントの仮定"
 "from %s","%s から"

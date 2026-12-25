@@ -160,7 +160,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
                 sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
                 if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
-              collapse = "  |  "))
+              collapse = "  |  "),
+        " | ", .ai_refs_said(path(), t))
     })
 
     # -- 6-2-7-3: instruction files of another version -----------------------
@@ -672,13 +673,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       .ai_dry_requests(p$toc, size_now())
     })
     # the references the person chose (tfl_ai_prepare(docs = )): only
-    # these, listed, each removable
+    # these, listed, each removable (another study's: restore_step1(); the same
+    # study read again -- a connection chosen, a save -- keeps them)
     refs <- shiny::reactiveVal(character())
-    keep_refs <- NULL
-    shiny::observeEvent(path(), {
-      if (!identical(path(), keep_refs)) refs(character())
-      keep_refs <<- NULL
-    }, ignoreNULL = FALSE)
     ref_add <- function(f) {
       f <- trimws(gsub('^"|"$', "", as.character(f)))
       f <- f[nzchar(f)]
@@ -1371,7 +1368,6 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         shiny::updateTextInput(session, "new_id", value = x$study_id %||% "")
         shiny::updateTextInput(session, "new_title", value = x$title %||% "")
       }
-      keep_refs <<- x$path
       kept_for <<- x$path
       shiny::updateTextInput(session, "toc_path", value = x$toc %||% "")
       shiny::updateTextAreaInput(session, "shell_paths",
