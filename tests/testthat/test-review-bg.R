@@ -54,6 +54,31 @@ skip_on_cran()
     })
 }
 
+test_that("rows that cannot be read, or a study that cannot be sent: the review is made here", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  want <- .review_bg_job(list(n = 1L, study = s, lang = "en", home = tflplanner_home(), options = list()))$rows
+  # (no process: what it would leave is put there)
+  w <- .review_bg_new()
+  on.exit(.review_bg_stop(w), add = TRUE)
+  local_mocked_bindings(.review_bg_start = function(w) dir.create(w$dir, showWarnings = FALSE),
+                        .review_bg_alive = function(w) FALSE)
+  n <- .review_bg_send(w, s)
+  writeLines("not an rds file", file.path(w$dir, "res-1.rds"))
+  expect_message(res <- .review_bg_take(w), "could not be read (res-1.rds)", fixed = TRUE)
+  expect_identical(res$n, n)
+  expect_identical(res$rows$message, want$message)
+  expect_false(.review_bg_pending(w))
+  # job.rds cannot be put there: a folder with a file stands in its place
+  unlink(file.path(w$dir, "job.rds"))
+  dir.create(file.path(w$dir, "job.rds"))
+  file.create(file.path(w$dir, "job.rds", "x"))
+  expect_message(n <- .review_bg_send(w, s), "could not be sent", fixed = TRUE)
+  res <- .review_bg_take(w)
+  expect_identical(res$n, n)
+  expect_identical(res$rows$message, want$message)
+})
+
 test_that("the worker's rows are the session's study_review() after each kind of edit", {
   local_home()
   s <- suppressMessages(sample_study_copy())
