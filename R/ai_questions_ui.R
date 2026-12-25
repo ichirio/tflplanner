@@ -37,7 +37,7 @@
 .aq-row .aq-note { font-size: .78rem; color: #0d6efd; }
 .aq-row.aq-dirty .aq-note { color: #b45309; }
 .aq-row.aq-dirty .aq-ans textarea { border-color: #b45309; }
-.aq-row .aq-why { font-size: .78rem; color: #6c757d; }
+.aq-row .aq-why { font-size: .78rem; color: #6c757d; white-space: pre-line; }
 .aq-row .aq-choices { margin-bottom: .25rem; display: flex; flex-wrap: wrap; gap: .25rem; }
 .aq-row .aq-choice { font-size: .76rem; padding: .05rem .4rem; text-align: left; }
 .aq-row .aq-choice.aq-chosen { background: #0d6efd; border-color: #0d6efd; color: #fff; }
@@ -46,6 +46,8 @@
 .aq-row.aq-gone .aq-note { color: #b45309; }
 .aq-row.aq-gone .aq-drop { display: inline-block; }
 .aq-row.aq-gone .aq-same, .aq-row.aq-late .aq-same, .aq-row.aq-gone .aq-choices { display: none; }
+.aq-row > .aq-ask { grid-column: 3 / -1; }
+.aq-row.aq-gone .aq-ask { display: none; }
 .aq-card.aq-empty .aq-head, .aq-card.aq-empty .aq-filter { display: none; }
 .aq-card.aq-only-open .aq-row.aq-hide { display: none; }
 .aq-rows { max-height: max(18rem, calc(100vh - 17rem)); overflow-y: auto; scrollbar-gutter: stable; }
@@ -181,14 +183,17 @@ ai_questions_panel <- function(ns, t) {
 # A question's text for the row: its number, its request and the default it
 # took are in their own columns
 .ai_questions_label <- function(text) {
+  p <- .ai_api_question_parts(as.character(text)[1L])$question
+  if (!is.na(p)) return(p)
   x <- sub("\\s*--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?(\\[[^]]*\\]\\s*)?", "", x)
   trimws(x)
 }
 
-# A row's key: its request, its number and its text -- a request sent again
-# writes its questions anew, and the same number may then ask another thing
-.ai_questions_key <- function(q) paste(q$request, q$id, .ai_api_question_key(q$text), sep = "\r")
+# A row's key: its request, its number and its whole text -- a request sent
+# again writes its questions anew, and the same number may then ask another
+# thing, or the same with other choices: the row is then made anew
+.ai_questions_key <- function(q) paste(q$request, q$id, gsub("\\s+", " ", trimws(q$text)), sep = "\r")
 
 # An answer as it will be kept (tfl_ai_api_answer(): one line)
 .ai_questions_fold <- function(x) {
@@ -196,8 +201,13 @@ ai_questions_panel <- function(ns, t) {
   gsub("\\s*[\r\n]+\\s*", " / ", trimws(as.character(x)))
 }
 
-# The place of "Ask the AI" in a row (6-6-6-5): nothing yet
-.ai_questions_ask <- function(ns, request, question) NULL
+# "Ask the AI" in a row (6-6-6-5; R/ai_ask_ui.R): below the row's cells, over
+# their width, and after the answer's field -- the page's script takes a
+# row's first textarea for the answer
+.ai_questions_ask_id <- function(n) paste0("q_ask_", n)
+.ai_questions_ask <- function(ns, n, t) {
+  shiny::div(class = "aq-ask", ai_ask_ui(ns(.ai_questions_ask_id(n)), t))
+}
 
 # One row.  `n` the row's number on the page (never used again), `q` a row
 # of tfl_ai_api_questions()
@@ -219,8 +229,7 @@ ai_questions_panel <- function(ns, t) {
                    if (!is.null(q$no_default) && !is.na(q$no_default) && nzchar(q$no_default)) q$no_default else
                      t("No default: the AI could not go on without an answer, so this request's draft is not written yet."))
       },
-      if (!is.null(q$where) && !is.na(q$where) && nzchar(q$where)) shiny::div(class = "aq-why", q$where),
-      .ai_questions_ask(ns, q$request, q$id)),
+      if (!is.null(q$where) && !is.na(q$where) && nzchar(q$where)) shiny::div(class = "aq-why", q$where)),
     shiny::div(if (nzchar(def)) def else "\u2014"),
     shiny::div(
       class = "aq-ans",
@@ -239,7 +248,8 @@ ai_questions_panel <- function(ns, t) {
       },
       shiny::div(class = "aq-note"),
       shiny::tags$button(type = "button", class = "btn btn-outline-secondary aq-drop",
-                         `data-input` = ns("q_drop"), t("Throw this text away"))))
+                         `data-input` = ns("q_drop"), t("Throw this text away"))),
+    .ai_questions_ask(ns, n, t))
 }
 
 # What the poll looks at: the questions' files, what each answer answered
@@ -341,6 +351,14 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   # the rows on the page, by key: n, request, id, answered, saved (the
   # answer in decisions.md), sent (the text the last save wrote), gone
   rows <- list()
+  # each row's "Ask the AI", by the row's number: list(stop())
+  asks <- list()
+  ask_on <- function(n, p, request, id) {
+    asks[[as.character(n)]] <<- ai_ask_server(
+      .ai_questions_ask_id(n), p, request, id, t = t, session = session, on_change = again,
+      # (only the field: the person still saves)
+      on_answer = function(text) shiny::updateTextAreaInput(session, paste0("q_a_", n), value = text))
+  }
   count <- 0L
   rows_p <- NULL
   rows_ver <- shiny::reactiveVal(0L)
@@ -374,6 +392,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   }
   drop_row <- function(k) {
     shiny::removeUI(paste0("#", ns(paste0("q_row_", rows[[k]]$n))), immediate = TRUE)
+    asks[[as.character(rows[[k]]$n)]]$stop()
+    asks[[as.character(rows[[k]]$n)]] <<- NULL
     rows[[k]] <<- NULL
   }
   # the rows' notes and marks, told to the page when they changed
@@ -431,6 +451,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
                              saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
                              late = q$late[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
+          ask_on(count, x$p, q$request[i], q$id[i])
         } else {
           flush()
           r <- rows[[k]]
