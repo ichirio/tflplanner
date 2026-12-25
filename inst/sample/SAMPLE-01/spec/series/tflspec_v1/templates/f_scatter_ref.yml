@@ -380,6 +380,7 @@ derive:
   sp_q_fail: {if: "{quadrant_labels}", then: "{sp_q_bad}"}
 check:
   - fail: {value: "{sp_q_fail}"}
+    marks: [quadrant_labels, ref_x, ref_y]
     message: "quadrant_labels name the four areas the reference lines make: write one ref_x and one ref_y."
 data:
   - id: adsl_sub
