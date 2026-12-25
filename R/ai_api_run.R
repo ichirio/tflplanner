@@ -1132,7 +1132,7 @@ print.tfl_ai_api_run <- function(x, ...) {
   passed <- NULL
   # (6-6-4-3: a review cut off -- an error, the length limit -- gives the
   # drafts that had passed back, but not one a person changed since: `hand`,
-  # and what is not as the last round left it, `own`)
+  # and what is not as this send wrote it, `own`)
   hand <- character()
   give_back <- function() {
     b <- if (!is.null(passed)) .ai_api_restore(study_dir, passed, own, hand)
@@ -1212,9 +1212,16 @@ print.tfl_ai_api_run <- function(x, ...) {
       .ai_api_fix_decide(study_dir, fix)
     }
     k <- .ai_api_drafts_keep(study_dir, files, ids, req, own)
-    if (!is.null(passed)) hand <- union(hand, names(k))
+    # (kept, but still the draft that passed: one this send never wrote --
+    # nobody changed it since)
+    if (!is.null(passed)) hand <- union(hand, setdiff(names(k), .ai_api_unchanged(passed)))
     kept <- c(kept, k[setdiff(names(k), names(kept))])
     wrote <- .ai_api_write_files(study_dir, files, ids)
+    # (what this send wrote, noted before the check, which takes long: a draft
+    # this reply did not write may be a person's by now, and is not `own`)
+    just <- ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote]
+    written <- union(written, just)
+    own[just] <- tools::md5sum(.ai_api_fix_draft(study_dir, just))
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
     for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
     wrote <- grep("^R CODE ", wrote, value = TRUE, invert = TRUE)
@@ -1229,8 +1236,6 @@ print.tfl_ai_api_run <- function(x, ...) {
     # the check, again only when the reply wrote something
     if (is.null(chk) || any(startsWith(wrote, "WROTE "))) chk <- .ai_api_check(study_dir, req, fix$id)
     v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
-    written <- union(written, ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote])
-    own <- stats::setNames(tools::md5sum(.ai_api_fix_draft(study_dir, ids)), ids)
     nxt <- NULL
     note <- NULL
     if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed <- NULL
@@ -1303,8 +1308,14 @@ print.tfl_ai_api_run <- function(x, ...) {
   stats::setNames(lapply(f, function(x) readBin(x, "raw", file.info(x)$size)), f)
 }
 
+# The reports whose draft is still as `snap` holds it
+.ai_api_unchanged <- function(snap) {
+  same <- vapply(names(snap), function(f) file.exists(f) && identical(readBin(f, "raw", file.info(f)$size), snap[[f]]), NA)
+  sub("[.]yml$", "", basename(names(snap)[same]))
+}
+
 # The drafts `snap` holds back in their places: those a reply has replaced
-# since, as this send left them (`own`, md5 by report) and not changed by a
+# since, as this send wrote them (`own`, md5 by report) and not changed by a
 # person in between (`hand`, report ids).  Gives the ids put back
 .ai_api_restore <- function(study_dir, snap, own, hand = character()) {
   ids <- sub("[.]yml$", "", basename(names(snap)))

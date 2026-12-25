@@ -117,19 +117,25 @@ test_that("6-6-2-4-1: a page or a plain text with an OK status keeps its text up
   expect_match(conditionMessage(e), "web page", fixed = TRUE)
 })
 
-# A send whose review writes a draft that does not pass, and whose next round
-# is `last`; `at(round, file)` is called when a round is sent
-reviewed_send <- function(last, at = function(round, file) NULL, env = parent.frame()) {
+decisions_reply <- "<file path=\"decisions.md\">\n- demographics-1: read again\n</file>\n<questions></questions>\n<summary>done</summary>"
+
+# A send whose review writes a draft that does not pass (or what `review`
+# says), and whose next round is `last`; `at(round, file)` is called when a
+# round is sent.  `first`: the first reply, the draft being there already
+reviewed_send <- function(last, at = function(round, file) NULL, env = parent.frame(),
+                          review = draft_reply("T-14-1-1", bad_yml("T-14-1-1")), first = NULL) {
   d <- api_study(env)
   local_api_run_home(env)
   y <- yaml::read_yaml(file.path(d, "study.yml"))
   y$ai$review <- NULL
   write_study_yml(d, y)
   f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  if (!is.null(first)) {
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeLines(api_study_cache$good[["T-14-1-1"]], f)
+  }
   local_api_mock(list(`demographics-1` = list(
-    api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])),
-    api_reply(draft_reply("T-14-1-1", bad_yml("T-14-1-1"))),
-    last)), env)
+    api_reply(first %||% draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])), api_reply(review), last)), env)
   hook <- getOption("tflplanner.ai_api_transport")
   round <- 0L
   passed <- NULL
@@ -139,7 +145,8 @@ reviewed_send <- function(last, at = function(round, file) NULL, env = parent.fr
     at(round, f)
     hook(connection, body)
   }, .local_envir = env)
-  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  res <- tryCatch(suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude")),
+                  error = function(e) e)
   list(d = d, res = res, now = readLines(f), passed = passed, rounds = round)
 }
 
@@ -173,6 +180,45 @@ test_that("6-6-4-3: a draft that a person changed since is never written over", 
   expect_no_match(x$res$reason, "the checked drafts kept", fixed = TRUE)
   old <- list.files(file.path(x$d, "ai", ".backup"), "^T-14-1-1[.]yml$", recursive = TRUE, full.names = TRUE)
   expect_true(any(vapply(old, function(g) mine %in% readLines(g), NA)))
+})
+
+test_that("6-6-4-3: a person's draft that the review's reply did not write is never written over", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  # changed by hand, half done, while the review is on its way; its reply
+  # writes the notes only, the check does not pass, the next round is an error
+  # or there is none
+  half <- function(round, f) if (round == 2L) writeLines(bad_yml("T-14-1-1"), f)
+  for (last in list(refused(400L, "invalid_request_error", "too long"), api_reply(decisions_reply))) {
+    x <- reviewed_send(last, half, review = decisions_reply)
+    expect_identical(x$rounds, 3L)
+    expect_match(paste(x$now, collapse = "\n"), "nonsense_method", fixed = TRUE)
+    expect_no_match(x$res$reason, "the checked drafts kept", fixed = TRUE)
+  }
+})
+
+test_that("6-6-4-3: an error in the check after the review's reply gives the draft that had passed back", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  real <- .ai_api_check
+  n <- 0L
+  local_mocked_bindings(.ai_api_check = function(...) {
+    n <<- n + 1L
+    if (n == 2L) stop("the check broke off")
+    real(...)
+  })
+  x <- reviewed_send(api_reply(""))
+  expect_identical(x$rounds, 2L)
+  expect_identical(x$now, x$passed)
+})
+
+test_that("6-6-4-3: a draft that was there before the send and passed is given back too", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  x <- reviewed_send(refused(400L, "invalid_request_error", "too long"), first = decisions_reply)
+  expect_identical(x$rounds, 3L)
+  expect_match(x$res$reason, "the checked drafts kept", fixed = TRUE)
+  expect_identical(x$now, x$passed)
 })
 
 test_that("6-6-4-3: a draft that never passed is left as the last reply wrote it", {
