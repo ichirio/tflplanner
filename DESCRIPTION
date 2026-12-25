@@ -47,6 +47,7 @@ Imports:
     yaml (>= 2.3.8),
     zip (>= 2.1.0)
 Suggests:
+    askpass,
     arrow,
     broom (>= 1.0.8),
     broom.helpers (>= 1.17.0),

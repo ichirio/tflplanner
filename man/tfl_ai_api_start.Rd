@@ -50,7 +50,9 @@ frame, a row a job: \code{job}, \code{state} (\code{"running"}, \code{"done"},
 \code{ended}, \code{n} (requests finished or stopped), \code{N}, \code{ok}, \code{warning},
 \code{could_not_fix}, \code{stopped}, \code{questions}, \code{cost_usd}, \code{after} (the job
 it follows: the rest of it, or the requests its answers change),
-\code{current} (the request in hand), \code{log_dir}.  \code{tfl_ai_api_stop()}:
+\code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"expired"}: requests
+stopped because the AWS keys expired; \code{"other"}; else \code{NA}) and \code{reason}
+(the first stopped request's reason).  \code{tfl_ai_api_stop()}:
 (invisibly) \code{TRUE} when a job was stopped.
 }
 \description{

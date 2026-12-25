@@ -403,11 +403,8 @@
     st <- bstate()
     m <- bform$meta
     n <- bform$n
-    # the statistics the table prints: a continuous variable's rows, a
-    # categorical one's template -- each only when the table has one
-    kinds <- st$variables$kind
-    tpl <- c(if (any(kinds %in% "continuous")) unlist(st$templates),
-             if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
+    # the statistics the table prints
+    tpl <- .kind_templates(st, shiny::isolate(.rows_for(rv$p, "cells", current() %||% "")$variable))
     miss <- if (!is.null(m) && length(tpl)) .missing_stats(tpl, m$stats) else character()
     # the decimals' fields: drawn again only when the statistics change (a
     # number typed is not drawn over), the variables' own when they change

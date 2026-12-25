@@ -291,7 +291,7 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
   lines <- lines[-1L]
   chk <- sub("^#  Checksum   : *", "",
              grep("^#  Checksum   :", lines, value = TRUE, useBytes = TRUE))
-  length(chk) == 1L && identical(chk, .body_hash(lines))
+  length(chk) == 1L && .body_intact(lines, chk)
 }
 
 #' The study's setup programs
