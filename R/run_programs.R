@@ -6,8 +6,9 @@
 
 # The programs of a run that are not what the SPEC on file gives: a list of
 # list(file, code, state, def, id: its report's, NULL for a shared one).
-# Looked at are, of the reports `ids`, the ARD program and, with `tfl`, the report's own; with `batch`, what an official
-# run runs them by; the study's setup and helpers.  `study`: as on file.
+# Looked at are, of the reports `ids`, the ARD program and, with `tfl`, the
+# report's own; with `batch`, what an official run runs them by; the study's
+# setup and helpers.  `study`: as on file.
 # state: "missing", "generated" (made from an earlier definition), or for one
 # edited by hand "kept" (the SPEC has not changed for it since it was
 # written), "changed", or "unknown" (that cannot be told).
