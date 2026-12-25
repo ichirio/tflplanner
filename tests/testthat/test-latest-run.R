@@ -334,6 +334,20 @@ test_that("a study setup written again with the same text outdates no report; an
   expect_identical(.report_run_state(s)$why[1L], "setup")
 })
 
+test_that("a failed run whose setup is written again with the same text stays an error; another text is to be run again", {
+  local_home()
+  s <- lr_study("LR12")
+  t0 <- Sys.time() + 60
+  fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR", finished = t0,
+           report_status = data.frame(output_id = "DM", ard = "", setup = .report_setup_hash(s$path)))
+  f <- .study_setup_present(s$path)[["setup"]]
+  Sys.setFileTime(f, t0 + 60)
+  expect_identical(.report_run_state(s, "DM")$state, "error")
+  cat("# another setup\n", file = f, append = TRUE)
+  st <- .report_run_state(s, "DM")
+  expect_identical(c(st$state, st$why), c("outdated", "setup"))
+})
+
 test_that("a failed run of what has changed since is to be run again, not an error", {
   local_home()
   s <- lr_study("LR9")
