@@ -938,21 +938,29 @@
   normalizePath(out, "/", mustWork = FALSE)
 }
 
-# The documents already in a study's ai/docs/ (a SAP the study came with, say),
-# as step 1's references before any request is written -- not the text made
-# from one (sap.md beside sap.docx), which the requests write themselves.  Their
-# paths ("/" separated); none when there is no such folder
+# The documents a study already has, as step 1's references before any request
+# is written: those in its docs/ -- not the workbooks (the TOC, the shells, the
+# ADaM spec: step 1 has fields for them, and a data guide is added by hand) nor
+# a define.xml -- and the documents an earlier version put into ai/docs/ (a
+# SAP the study came with, say), not the text made from one (sap.md beside
+# sap.docx), which the requests write themselves.  Their paths ("/"
+# separated); none when there is no such folder
 .ai_docs_in_study <- function(dir) {
-  d <- file.path(dir, "ai", "docs")
-  if (is.null(dir) || !dir.exists(d)) return(character())
-  f <- list.files(d, full.names = FALSE)
+  if (is.null(dir)) return(character())
+  list_in <- function(d) if (dir.exists(d)) list.files(d, full.names = FALSE) else character()
+  docs <- list_in(file.path(dir, "docs"))
+  ext <- tolower(tools::file_ext(docs))
+  docs <- docs[ext %in% names(.ai_doc_formats()) & !ext %in% c("xlsx", "xlsm", "xls") &
+                 !grepl("^define.*[.]xml$", docs, ignore.case = TRUE)]
+  f <- list_in(file.path(dir, "ai", "docs"))
   stem <- tools::file_path_sans_ext(f)
   ext <- tolower(tools::file_ext(f))
-  # (a .md written from a document of the same name: its text)
+  # (a .md written from a document of the same name: its text; a copy of one in docs/)
   made <- ext == "md" & stem %in% stem[ext %in% setdiff(.ai_doc_exts(), "md")]
-  f <- f[!made]
-  if (!length(f)) return(character())
-  normalizePath(file.path(d, f), "/", mustWork = FALSE)
+  f <- f[!made & !f %in% docs]
+  out <- c(if (length(docs)) file.path(dir, "docs", docs), if (length(f)) file.path(dir, "ai", "docs", f))
+  if (!length(out)) return(character())
+  normalizePath(out, "/", mustWork = FALSE)
 }
 
 # A dialog of utils (or tcltk) that could not open: said so, with what to

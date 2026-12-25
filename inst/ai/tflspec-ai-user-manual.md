@@ -714,11 +714,11 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   that change the numbers first -- read it too, as the defaults can differ
   from run to run.  It reads the request and the
   files it names only (`agent_reads = c("workbook", "adam")` and `docs =`
-  allow more; a document inside the study folder -- its `docs/` -- is read
-  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pptx`,
-  `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html` is written as
-  Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
-  the agent reads the text), runs nothing, installs nothing.  `define =` (a `define.xml`)
+  allow more; every document stands in the study's `docs/` -- one
+  outside is copied there -- and the agent reads its text in `ai/docs/`:
+  a `.docx`, `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`
+  is written as Markdown there, `tfl_ai_doc_text()`; a `.md` or `.txt`
+  is copied), runs nothing, installs nothing.  `define =` (a `define.xml`)
   or `adam_spec =` (a Pinnacle 21 ADaM spec workbook) puts the study's
   code lists (in order, with decodes), digits and display formats --
   value level too, a lab parameter's AVAL -- into `ai/adam_summary.md`: the
