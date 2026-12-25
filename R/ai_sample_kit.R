@@ -93,6 +93,38 @@
   stats::setNames(out, names(.ai_sample_labels))
 }
 
+# The ADaM files the sample writes, by name: SAS transport files when haven
+# is installed, else .rds
+.ai_sample_adam_names <- function() {
+  paste0(names(.ai_sample_labels), if (requireNamespace("haven", quietly = TRUE)) ".xpt" else ".rds")
+}
+
+# The sample ADaM written into `dir` (made when missing): the one place the
+# data of the finished sample study and of the AI sample are made, so both
+# hold the same files.  Gives the file paths.
+.ai_sample_write_adam <- function(dir) {
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  files <- file.path(dir, .ai_sample_adam_names())
+  ds <- .ai_sample_adam()
+  for (i in seq_along(ds)) {
+    nm <- names(ds)[i]
+    x <- ds[[i]]
+    if (grepl("[.]xpt$", files[i])) {
+      for (v in names(x)) {
+        if (is.factor(x[[v]])) {
+          lb <- attr(x[[v]], "label")
+          x[[v]] <- as.character(x[[v]])
+          attr(x[[v]], "label") <- lb
+        }
+      }
+      haven::write_xpt(x, files[i], version = 5, name = toupper(nm), label = .ai_sample_labels[[nm]])
+    } else {
+      saveRDS(x, files[i])
+    }
+  }
+  files
+}
+
 #' Write the sample study for trying the AI flow
 #'
 #' Writes a made-up study, DMY-001 of Example Pharma, for trying the AI flow
@@ -135,34 +167,15 @@ tfl_ai_sample_study <- function(dir, overwrite = FALSE) {
   if (!nzchar(docs_from) || !all(file.exists(file.path(docs_from, c(docs, "GUIDE-ja.md"))))) {
     stop("The sample documents are not installed (inst/ai-sample).", call. = FALSE)
   }
-  xpt <- requireNamespace("haven", quietly = TRUE)
-  adam_files <- file.path("adam", paste0(names(.ai_sample_labels), if (xpt) ".xpt" else ".rds"))
+  adam_files <- file.path("adam", .ai_sample_adam_names())
   files <- c(adam_files, file.path("inputs", docs), "GUIDE-ja.md")
   there <- files[file.exists(file.path(dir, files))]
   if (length(there) && !isTRUE(overwrite)) {
     stop("Already there (use overwrite = TRUE): ", paste(there, collapse = ", "), call. = FALSE)
   }
 
-  dir.create(file.path(dir, "adam"), recursive = TRUE, showWarnings = FALSE)
   dir.create(file.path(dir, "inputs"), recursive = TRUE, showWarnings = FALSE)
-  ds <- .ai_sample_adam()
-  for (i in seq_along(ds)) {
-    nm <- names(ds)[i]
-    x <- ds[[i]]
-    if (xpt) {
-      for (v in names(x)) {
-        if (is.factor(x[[v]])) {
-          lb <- attr(x[[v]], "label")
-          x[[v]] <- as.character(x[[v]])
-          attr(x[[v]], "label") <- lb
-        }
-      }
-      haven::write_xpt(x, file.path(dir, adam_files[i]), version = 5, name = toupper(nm),
-                       label = .ai_sample_labels[[nm]])
-    } else {
-      saveRDS(x, file.path(dir, adam_files[i]))
-    }
-  }
+  .ai_sample_write_adam(file.path(dir, "adam"))
   file.copy(file.path(docs_from, docs), file.path(dir, "inputs", docs), overwrite = TRUE)
   file.copy(file.path(docs_from, "GUIDE-ja.md"), dir, overwrite = TRUE)
   invisible(structure(dir, files = file.path(dir, files)))

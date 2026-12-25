@@ -1,0 +1,87 @@
+spec_version: 3
+id: 14.2.2.2
+kind: figure
+label: Kaplan-Meier Plot of Progression-Free Survival
+template:
+  name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
+  param: PFS
+  by: TRT01P
+  population: FAS
+  time_unit: months
+  where: ~
+  subject_where: ~
+  time: AVAL
+  censor: CNSR
+  conf_level: 0.95
+  conf_type: log-log
+  y_type: survival
+  colours: ~
+  linetypes: ~
+  shapes: ~
+  censor_mark: true
+  median_line: false
+  conf_band: none
+  x_breaks:
+    - 0
+    - 3
+    - 6
+    - 9
+    - 12
+    - 15
+    - 18
+    - 21
+    - 24
+  x_min: ~
+  x_max: 24
+  y_min: 0
+  y_max: 1
+  y_breaks: ~
+  ref_x: ~
+  ref_y: ~
+  y_percent: false
+  x_label: Time (months)
+  y_label: Probability of progression-free survival
+  axis_title_width: 50.0
+  legend_position: bottom
+  legend_inside: top_right
+  legend_title: ~
+  legend_n: true
+  risktable: true
+  risktable_stats: n.risk
+  risktable_labels:
+    n.risk: Number of Patients at Risk
+  summary_stats:
+    - 'n'
+    - events
+    - median_ci
+    - hr_ci
+    - pvalue
+  ref_group: Placebo
+  compare: ~
+  ties: efron
+  strata: ~
+  formats:
+    median: 1
+    median_ci: 1
+    hr: 2
+    hr_ci: 2
+    pvalue: 4
+  summary_position: below
+  summary_labels:
+    'n': 'N'
+    events: Events
+    median: Median
+    hr: HR
+    pvalue: Log-rank p-value
+content: []
+page:
+  footnotes:
+    '1':
+      left: '+ marks a censored subject. Hazard ratios are against Placebo (unstratified
+        Cox model); p-values are from log-rank tests of each dose against Placebo
+        (unstratified).'
+    '2':
+      left: The number of subjects at risk is shown under the curves.
+

@@ -1,0 +1,64 @@
+spec_version: 3
+id: 16.2.7
+kind: listing
+label: Serious Adverse Events
+template:
+  name: tflspec_v1/l_records
+  population: SAF
+  where: !r AESER == "Y"
+  subject_where: ~
+  from: ADAE
+  subject_from: ADSL
+  subject_vars: []
+  sort:
+    - TRT01A
+    - USUBJID
+    - ASTDT
+  columns:
+    - vars: USUBJID
+      label: Subject ID
+      width: 16.0
+    - vars: TRT01A
+      label: Treatment
+      width: 12.0
+    - vars: AEBODSYS
+      label: System organ class
+      width: 22.0
+    - vars: AEDECOD
+      label: Preferred term
+      width: 20.0
+    - vars: ASTDT
+      label: Start date
+      width: 10.0
+    - vars: AENDT
+      label: End date
+      width: 10.0
+    - vars: AETOXGR
+      label: Grade
+      width: 5.0
+    - vars: AEREL
+      label: Related
+      width: 11.0
+    - vars: AEOUT
+      label: Outcome
+      width: 14.0
+  by: ~
+  empty_text: No observations meet the reporting criteria.
+  max_rows: 36
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+content: []
+page:
+  footnotes:
+    '1':
+      left: A serious adverse event is one the investigator marked serious (AESER
+        = Y).
+
