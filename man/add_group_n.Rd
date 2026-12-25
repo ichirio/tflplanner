@@ -34,8 +34,9 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
-x <- add_group_n(s$planner, "14.1.1", "TRT01A")  # the subjects per group, for (N=n)
-ard_rows(x, "analyses", "14.1.1")$analysis_id
+# (14.3.6.1 has no BIGN; its analyses count by TRT01A, the group)
+x <- add_group_n(s$planner, "14.3.6.1", "TRT01A")  # the subjects per group, for (N=n)
+ard_rows(x, "analyses", "14.3.6.1")$analysis_id
 }
 options(old)
 }
