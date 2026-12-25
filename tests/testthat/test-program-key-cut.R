@@ -109,3 +109,22 @@ test_that("the same study in another folder: the same definition", {
   q$outputs$description[q$outputs$output_id == "T-A"] <- "edited"
   expect_false(identical(def(q), def(p)))
 })
+
+test_that("a record made with the study's folder in the key counts as today's", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(new_planner(), "T-A", type = "table")
+  s <- suppressMessages(save_study(suppressMessages(new_study("KEY8", planner = p))))
+  p <- .spec_ensure(s$planner)
+  .with_study_context(s$path, {
+    f <- file.path(s$path, study_layout()[["programs_tfl"]], report_info(p, "T-A")$program)
+    chk <- .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8"))
+    old <- .program_def_md5_old(p, "T-A")
+    expect_false(identical(old, .program_def_md5(p, "T-A")))
+    .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
+    expect_false(.program_def_current(f, chk, .program_def_md5(p, "T-A")))
+    expect_true(.program_def_current(f, chk, .program_def_md5(p, "T-A"), old))
+    expect_true(.program_banner_current(p, "T-A", s$path))
+    expect_identical(.program_state(p, "T-A", f), "current")
+  })
+})
