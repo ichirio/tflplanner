@@ -331,6 +331,7 @@ test_that("a cold record: the programs' states are worked out in an R process of
   unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
   .use_study(s$path)
   expect_false(.runs_state_warm(s$planner))
+  env <- .code_hash_env()
   px <- .runs_state_bg_start(s)
   skip_if(is.null(px), "no R process could be started")
   expect_true(.runs_state_bg_running(s$path))
@@ -342,7 +343,13 @@ test_that("a cold record: the programs' states are worked out in an R process of
   # ended: taken off, the record read again -- it vouches for the reports
   expect_false(.runs_state_bg_running(s$path))
   .use_study(s$path)
-  expect_true(.runs_state_warm(s$planner))
+  # (not warm: did what the programs are made from change here meanwhile, or
+  # was it another in the process?)
+  expect_true(.runs_state_warm(s$planner), info = paste(utils::capture.output({
+    print(all.equal(env, .code_hash_env()))
+    print(env[c("builds", "r", "locale", "libs")])
+    print(lapply(.code_hash_entries(), names))
+  }), collapse = "\n"))
   # a warm record: none started
   expect_null(.runs_state_bg_start(s))
 })
