@@ -80,7 +80,7 @@ test_that("the list chooses the report; the tables search the same way", {
     # (marked in place, rp-now: the list is not drawn again, #1203)
     expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
     # the folded chooser does nothing while the list is shown
-    session$setInputs(`rp-compact` = "L-16-2-7")
+    session$setInputs(`rp-compact_pick` = list(value = "L-16-2-7", n = 1))
     # the report list's and the runs' searches
     expect_no_error(session$setInputs(outputs_q = "T-14-3 adverse", status_q = "adverse"))
   })
@@ -88,28 +88,56 @@ test_that("the list chooses the report; the tables search the same way", {
   expect_identical(.report_dt_search(""), "")
 })
 
-test_that("the folded chooser takes back the report it set itself (the switch was lost)", {
+test_that("the folded chooser sends a choice of the person only; the server sets it silently (#1469)", {
   rows <- shiny::reactiveVal(data.frame(output_id = c("A", "B"), title = c("a", "b")))
   now <- shiny::reactiveVal("A")
   folded <- shiny::reactiveVal(FALSE)
   picked <- character()
+  sent <- list()
+  host <- function(input, output, session) {
+    report_picker_server("rp", rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
+                         fixed = list(), folded = folded)
+  }
   shiny::testServer(
-    report_picker_server,
-    args = list(rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
-                fixed = list(), folded = folded),
+    host,
     {
-      # the chooser shows the report set for it; its echo arrives while the
-      # list is still shown
+      session$sendCustomMessage <- function(type, message) {
+        if (identical(type, "rp-compact-set")) sent[[length(sent) + 1L]] <<- message
+      }
+      choose <- function(v) { n <<- n + 1L; session$setInputs(`rp-compact_pick` = list(value = v, n = n)) }
+      n <- 0L
       session$flushReact()
-      session$setInputs(compact = "A")
+      # the server's value is shown with no choice sent back (the chooser's own
+      # value, input$compact, is not a choice)
+      session$setInputs(`rp-compact` = "A")
+      expect_identical(picked, character())
+      # shown, not folded: a choice there is not taken
+      choose("B")
       expect_identical(picked, character())
       folded(TRUE)
-      session$setInputs(compact = "B")
+      choose("B")
+      expect_identical(picked, "B")
+      # the app moves to B (set silently), then the person chooses A again: a choice
       now("B")
       session$flushReact()
-      # and back to the first: not swallowed by an old mark
-      session$setInputs(compact = "A")
+      expect_identical(sent[[length(sent)]]$value, "B")
+      choose("A")
       expect_identical(picked, c("B", "A"))
+      # the value shown is the server's, set again and again: nothing is picked
+      now("A"); session$flushReact(); now("B"); session$flushReact(); now("A"); session$flushReact()
+      expect_identical(picked, c("B", "A"))
+      expect_identical(sent[[length(sent)]]$value, "A")
+      # the window made narrow or wide in the middle of the work: the server's value is
+      # shown, nothing sent
+      folded(FALSE); session$flushReact(); folded(TRUE); session$flushReact()
+      expect_identical(picked, c("B", "A"))
+      # the chosen report is gone, and the list has another number of reports
+      rows(data.frame(output_id = c("B", "C"), title = c("b", "c")))
+      now("B")
+      session$flushReact()
+      expect_identical(picked, c("B", "A"))
+      expect_identical(sent[[length(sent)]]$value, "B")
+      expect_true(any(vapply(sent, function(m) !is.null(m$options), NA)))
     })
 })
 
