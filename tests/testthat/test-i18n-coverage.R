@@ -28,6 +28,9 @@ test_that("every tflspec text the app shows has a row with its Japanese", {
   "arg-hint:Columns to analyse within, like by, but only the combinations the data have (e.g. a parameter by visit)." =
     "part of a tflspec text",
   "(none here)" = "part of a tflspec comment",
+  # a sentence tflspec puts together (its inst/ard/needs.csv), a row of the Check
+  "The confidence interval of the risk difference needs the package ratesci: install.packages(\"ratesci\"). The program stops without it." =
+    "a tflspec message with a package's name",
   # words a comment or a longer text of tflplanner / rtfreporter has
   "as generated" = "part of a tflplanner comment",
   "Check the definition" = "part of a tflplanner function's title")

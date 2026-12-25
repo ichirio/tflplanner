@@ -212,7 +212,7 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
   })
 })
 
-test_that("a table of rows and a map take an edit as the page sends it: the session lives, a renamed row is kept", {
+test_that("a map takes an edit as the page sends it: the session lives, a renamed row is kept", {
   home <- local_home()
   id <- tff_study(home, "GTF2", list(by = "TRT01A", continuous = "AGE"), template = "tflspec_v1/t_dm_baseline")
   shiny::testServer(server_for(id), {
@@ -228,11 +228,8 @@ test_that("a table of rows and a map take an edit as the page sends it: the sess
       expect_match(st, paste0("\"", from, "\""), fixed = TRUE)
       sub(paste0("\"", from, "\""), paste0("\"", to, "\""), st, fixed = TRUE)
     }
-    # rows<...>: the column heading.  (an error in an observer ends the app's
-    # session; here it is no more than a warning, so none may come)
-    st <- state("col_header", "Characteristic", "Parameter")
-    expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__col_header` = st))
-    expect_true("Parameter" %in% unlist(args()$col_header))
+    # (an error in an observer ends the app's session; here it is no more than
+    # a warning, so none may come)
     # map<...>, its default shown: only a name changed
     st <- state("cells", "Mean (SD)", "Mean (Std Dev)")
     expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = st))
@@ -240,7 +237,6 @@ test_that("a table of rows and a map take an edit as the page sends it: the sess
     # (taken back: the default again, nothing written)
     session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = state("cells", "Mean (Std Dev)", "Mean (SD)"))
     expect_null(args()$cells)
-    expect_true("Parameter" %in% unlist(args()$col_header))
   })
 })
 

@@ -95,8 +95,9 @@ program written, from the template's content, so its `by`, `by_break` and
   the study's information (company name, analysis type, protocol ID, ...)
   are set once and reused; each report's program carries only its own
   values.
-- **Screens => spec => code.**  The app writes the spec (which can also be
-  edited directly), and the programs are written from the spec; a
+- **Screens => spec => code.**  The app writes the spec (to edit it outside the
+  app, export it, edit the copy and import it; a spec file edited in place is
+  also checked, and the app asks before it takes the change in), and the programs are written from the spec; a
   generated program is not edited inside the tool.
 
 ## Updating
