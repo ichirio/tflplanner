@@ -38,7 +38,7 @@ test_that("copy, rename and remove act on every sheet", {
   q <- copy_output(p, "DM", "DM_ITT")
   expect_equal(vapply(q$sheets, function(d) sum(d$output_id %in% "DM_ITT"),
                       1L), n)
-  expect_error(copy_output(q, "DM", "DM_ITT"), "already exists")
+  expect_error(copy_output(q, "DM", "DM_ITT"), "already on the list")
   # (and the section of the report it is copied from)
   p$outputs$section[p$outputs$output_id == "DM"] <- "14.1 Demographics"
   q <- copy_output(p, "DM", "DM_ITT")

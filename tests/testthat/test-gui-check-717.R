@@ -176,7 +176,7 @@ test_that("#717 item 2: Add then the builder write only what was filled in; the 
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZZ-717", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-717", modal_desc = "", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 1))
     # (its arguments put in the builder after Add, spec 2-4-1)
     tpl_fill(session, output, "T-ZZ-717", list(population = "SAF", by = "TRT01A", continuous = "AGE"))

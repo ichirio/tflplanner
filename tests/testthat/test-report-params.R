@@ -112,7 +112,7 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
   shiny::testServer(server_for("RPAR"), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = rp_tpl,
-                      modal_id = "ZZ-5", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-5", modal_desc = "", modal_section = "")
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }

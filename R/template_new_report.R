@@ -101,7 +101,7 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
   p <- .spec_sync(p, p$spec$meta)
   attr(p, "changed") <- NULL
   id <- output$id
-  if (id %in% p$outputs$output_id) stop("Report '", id, "' is already on the list.", call. = FALSE)
+  .check_id_free(p, id)
   toc <- p$spec$study$toc %||% list()
   lines <- toc$outputs %||% list()
   ids <- vapply(lines, function(e) as.character(e$id %||% ""), "")
