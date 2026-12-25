@@ -320,6 +320,31 @@ test_that("a template row's key written alone, {id, key}; the template's value a
   expect_identical(vapply(got, function(e) e$id, ""), c("adae_sub", "data1"))
 })
 
+test_that("a report's condition and R code are said to be added to the template's (3-6-6-4)", {
+  row <- function(tpl, over) list(id = "adsl_sub", tpl = c(list(id = "adsl_sub"), tpl), over = c(list(id = "adsl_sub"), over))
+  mine <- tflspec::tfl_r("head(10)")
+  theirs <- tflspec::tfl_r('page_subjects("SEX", "Missing")')
+  expect_identical(.dcard_both_say("then", row(list(then = theirs), list(then = mine))),
+                   'The template\'s own R code runs after it: page_subjects("SEX", "Missing")')
+  cond <- tflspec::tfl_r("AGE >= 18")
+  expect_identical(.dcard_both_say("where", row(list(where = cond), list(where = mine))),
+                   "The template's own condition applies too: AGE >= 18")
+  # a "{name}" with nothing given for it runs nothing: no line
+  expect_null(.dcard_both_say("then", row(list(then = "{evt_page_then}"), list(then = mine))))
+  # none of the report's, or the template's taken away; a key written over
+  expect_null(.dcard_both_say("then", row(list(then = theirs), list())))
+  expect_null(.dcard_both_say("then", row(list(then = theirs), list(then = tflspec::tfl_unset()))))
+  expect_null(.dcard_both_say("from", row(list(from = "ADSL"), list(from = "ADAE"))))
+  # on the card: no name of a placeholder under the field
+  tpl <- dc_tpl
+  tpl[[1L]]$then <- "{evt_page_then}"
+  h <- dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl)
+  expect_no_match(h, "evt_page_then", fixed = TRUE)
+  tpl[[1L]]$then <- theirs
+  expect_match(dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl),
+               "The template's own R code runs after it", fixed = TRUE)
+})
+
 test_that("Add gives a new unique id; Remove takes an added row out; a template row has no remove", {
   own <- .dcard_add(NULL, .dcard_rows(dc_tpl, NULL))
   expect_identical(own, list(list(id = "data1")))

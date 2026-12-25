@@ -124,14 +124,14 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
                          session$userData$rv$p)
     expect_identical(tg$go, "ard")
     expect_identical(tg$inputs, list(ard_ol_pick = "SEX"))
-    # a code list value: the analysis data's part 4, the column's grid
+    # a code list value: the card at the top of the data step, the column's grid
     p <- set_analysis_data(session$userData$rv$p, "T1", "adsl_saf", from = "ADSL",
                            population_id = "SAF")
     tg <- .review_target(data.frame(output_id = "T1", sheet = "codelists", row = "SEX / U",
                                     field = "value", area = "codelists", stringsAsFactors = FALSE), p)
     expect_identical(tg$go, "adata")
-    expect_identical(tg$inputs, list(ard_adata_pick = "adsl_saf", adata_cl_pick = "SEX"))
-    expect_identical(tg$grid, "adata_cl_hot")
+    expect_identical(tg$inputs, list(rep_cl_pick = "SEX"))
+    expect_identical(tg$grid, "rep_cl_hot")
     expect_identical(tg$key, "U")
     # a dataset with no file: the Data tab, the catalog's row
     tg <- .review_target(data.frame(output_id = NA_character_, sheet = "datasets", row = "ADSL",

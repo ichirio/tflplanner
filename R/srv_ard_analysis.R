@@ -632,7 +632,7 @@
               sprintf(t("; other reports' analyses: %d"), length(setdiff(u$analyses, here)))),
           if (length(cl_of(id))) shiny::div(
             class = "text-muted",
-            sprintf(t("Code lists: %s (Column definitions \u2463)"), paste(cl_of(id), collapse = ", ")))))
+            sprintf(t("Code lists: %s"), paste(cl_of(id), collapse = ", ")))))
     }
     # the columns of a data with a code list of this report: its dataset's,
     # those it adds and makes

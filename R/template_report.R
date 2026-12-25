@@ -1546,8 +1546,8 @@ body.rp-switching #tpl_head {
   color: #8a8f98; }
 .rp-tpl-arg-from { font-size: .75rem; color: #6b7280; }
 .rp-tpl-badge { font-size: .7rem; font-weight: 500; vertical-align: middle; }
-.rp-tpl-badge-own { background-color: #0d6efd; color: #fff; }
-.rp-tpl-badge-study { background-color: #198754; color: #fff; }
+.rp-tpl-badge-own { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.rp-tpl-badge-study { background-color: #eef6ff; border: 1px solid #cfe2ff; color: #1d4ed8; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
@@ -1822,9 +1822,9 @@ $(document).on('shiny:connected', function() {
 # A template argument's field `w` (tpl_widget(), its label's line made with
 # a span.rp-tpl-arg-marks) with its controls on that line, at its right
 # edge as a card field's (none) and R are: its "(none)" (.tpl_none_wrap()'s
-# row, which is put under the control) and `extra` (its Revert).  Nothing
-# under the label overlaps the control.
-.tpl_arg_marks_line <- function(w, extra = NULL) {
+# row, which is put under the control).  Nothing under the label overlaps
+# the control.
+.tpl_arg_marks_line <- function(w) {
   # (walked by hand: htmltools::tagQuery() took a fifth of the time of
   # drawing a card with many arguments, #1203)
   has <- function(x, cls) {
@@ -1843,7 +1843,7 @@ $(document).on('shiny:connected', function() {
     over(x, take)
   }
   put <- function(x) {
-    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved, extra))
+    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved))
     over(x, put)
   }
   over <- function(x, f) {

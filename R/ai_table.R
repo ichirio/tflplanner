@@ -649,8 +649,8 @@
       add(paste(w, "from"), sprintf("%s is not among the datasets given (%s)", from,
                                     paste(known_ds, collapse = ", ")))
     }
-    new <- .ai_derived_names(a[["derive"]])
-    have <- c(new, unlist(a[["add"]]), if (from %in% toupper(ad_ids)) derived[[tolower(from)]])
+    new <- c(.ai_derived_names(a[["derive"]]), .ai_then_names(a[["then"]]))
+    have <- c(new, unlist(a[["add"]]), .ai_joined_names(a[["join"]]), if (from %in% toupper(ad_ids)) derived[[tolower(from)]])
     # (a data `code` makes: its columns are the code's, not the dataset's --
     # an analysis of it is not checked against the ADaM's variables)
     derived[[tolower(id %||% paste0("data", j))]] <- structure(have, dataset = from_ds,
@@ -860,6 +860,46 @@
   x <- unlist(strsplit(x, "|", fixed = TRUE))
   nm <- sub("^\\s*([A-Za-z.][A-Za-z0-9._]*)\\s*=.*$", "\\1", x)
   trimws(nm[grepl("^\\s*[A-Za-z.][A-Za-z0-9._]*\\s*=[^=]", x)])
+}
+
+# The variables a data row's `join:` brings from another row, by the names they
+# have in it: {data, vars, by} (or several), or the row's text `join(adrs_sub, AVALC)`.
+.ai_joined_names <- function(x) {
+  if (is.null(x)) return(character())
+  if (is.character(x)) {
+    return(unlist(lapply(.tflspec_fn(".join_parts")(x), function(p) names(p$vars))))
+  }
+  if (!is.null(x[["vars"]])) x <- list(x)
+  unlist(lapply(x, function(j) {
+    v <- unlist(j[["vars"]])
+    if (is.null(names(v))) as.character(v) else ifelse(nzchar(names(v)), names(v), as.character(v))
+  }))
+}
+
+# The study helpers a `then:` may call that make variables of their own, and
+# those variables (the other helpers keep the data's).
+.ai_then_makes <- list(lab_grade_shift = c("BTOXGR_GP", "ATOXGR_GP"))
+
+# The names a data row's `then:` makes: the arguments' names of its
+# mutate() / transmute() calls (` |> dplyr::mutate(tfl_status = ...)`), and
+# what a study helper makes (.ai_then_makes).
+.ai_then_names <- function(x) {
+  if (is.null(x)) return(character())
+  code <- paste(as.character(unlist(x)), collapse = "\n")
+  if (grepl("^\\s*(\\|>|%>%)", code)) code <- paste(".d", code)
+  e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
+  out <- character()
+  walk <- function(z) {
+    if (is.call(z)) {
+      f <- z[[1L]]
+      fn <- if (is.name(f)) as.character(f) else if (is.call(f) && length(f) == 3L) as.character(f[[3L]])[1L] else ""
+      if (fn %in% c("mutate", "transmute")) out <<- c(out, setdiff(names(z), ""))
+      out <<- c(out, .ai_then_makes[[fn]])
+      for (k in as.list(z)) if (!missing(k)) walk(k)
+    }
+  }
+  for (z in as.list(e)) walk(z)
+  unique(out)
 }
 
 # The variable-like names of an R condition (functions and constants left
