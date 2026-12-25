@@ -13,7 +13,10 @@ tfl_ai_api_start(
   effort = NULL,
   rest = FALSE,
   answered = FALSE,
-  max_tokens = 16000L
+  max_tokens = 16000L,
+  fix = NULL,
+  instruction = NULL,
+  dry_run = FALSE
 )
 
 tfl_ai_api_jobs(study_dir)
@@ -40,6 +43,19 @@ It is sent from the start.}
 
 \item{max_tokens}{The reply's length limit (the request does not stream:
 a larger limit risks the time-out).}
+
+\item{fix}{One report's id (\code{"14.3.4.2"}): its draft, at ERROR or WARNING in
+the check, is mended (6-6-1-2-2).  Its request is sent with the present
+draft and the text \code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}}'s check gives; the reply may
+write this draft only, the one before is kept in \verb{ai/.backup/<stamp>/},
+and the request's questions and answers stay.}
+
+\item{instruction}{With \code{fix}: your own words to the AI.  When the first
+reply has come they are written into \code{ai/decisions.md} for this report.}
+
+\item{dry_run}{With \code{fix}: \code{TRUE} sends and writes nothing and gives a list:
+\code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated)
+and \code{shared} (of them the shared text's).}
 }
 \value{
 \code{tfl_ai_api_start()}: (invisibly) a list: \code{job} (its id, the log
@@ -54,7 +70,8 @@ it follows: the rest of it, or the requests its answers change),
 stopped because the AWS keys expired; \code{"other"}; else \code{NA}) and \code{reason}
 (the first stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
 while the job waits, 6-6-1-17; else \code{NA}), \code{waiting_since} and \code{resent}
-(rounds sent again after a wait).  \code{tfl_ai_api_stop()}:
+(rounds sent again after a wait), \code{fix} (the report a job was started to
+mend; else \code{NA}).  \code{tfl_ai_api_stop()}:
 (invisibly) \code{TRUE} when a job was stopped.
 }
 \description{
@@ -96,6 +113,7 @@ tfl_ai_api_start("study")
 tfl_ai_api_jobs("study")
 tfl_ai_api_stop("study")
 tfl_ai_api_start("study", rest = TRUE)
+tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "The columns: Low, Normal, High.")
 }
 }
 \seealso{

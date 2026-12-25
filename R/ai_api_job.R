@@ -123,6 +123,16 @@
 #'   It is sent from the start.
 #' @param answered `TRUE`: send again the requests an answer changes, as
 #'   [tfl_ai_api_resend_answered()] does (6-6-6-6), as a new job.
+#' @param fix One report's id (`"14.3.4.2"`): its draft, at ERROR or WARNING in
+#'   the check, is mended (6-6-1-2-2).  Its request is sent with the present
+#'   draft and the text [tfl_ai_collect_answers()]'s check gives; the reply may
+#'   write this draft only, the one before is kept in `ai/.backup/<stamp>/`,
+#'   and the request's questions and answers stay.
+#' @param instruction With `fix`: your own words to the AI.  When the first
+#'   reply has come they are written into `ai/decisions.md` for this report.
+#' @param dry_run With `fix`: `TRUE` sends and writes nothing and gives a list:
+#'   `request`, `text` (what the check found), `tokens` (the input, estimated)
+#'   and `shared` (of them the shared text's).
 #' @return `tfl_ai_api_start()`: (invisibly) a list: `job` (its id, the log
 #'   folder's name), `log_dir`, `requests`, `input_tokens` (the estimate)
 #'   and `process` (the [processx::process]).  `tfl_ai_api_jobs()`: a data
@@ -135,7 +145,8 @@
 #'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
 #'   (the first stopped request's reason), `waiting` (`"network"` or `"keys"`
 #'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
-#'   (rounds sent again after a wait).  `tfl_ai_api_stop()`:
+#'   (rounds sent again after a wait), `fix` (the report a job was started to
+#'   mend; else `NA`).  `tfl_ai_api_stop()`:
 #'   (invisibly) `TRUE` when a job was stopped.
 #' @seealso [tfl_ai_api_run()], [tfl_ai_api_questions()].
 #' @examples
@@ -145,13 +156,20 @@
 #' tfl_ai_api_jobs("study")
 #' tfl_ai_api_stop("study")
 #' tfl_ai_api_start("study", rest = TRUE)
+#' tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "The columns: Low, Normal, High.")
 #' }
 #' @export
 tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effort = NULL, rest = FALSE,
-                             answered = FALSE, max_tokens = 16000L) {
+                             answered = FALSE, max_tokens = 16000L, fix = NULL, instruction = NULL, dry_run = FALSE) {
   study_dir <- normalizePath(study_dir, winslash = "/", mustWork = TRUE)
   id <- .ai_api_study_id(study_dir)
-  live <- .live_run(id, kind = "ai_api")
+  if (is.null(fix) && (!is.null(instruction) || isTRUE(dry_run))) {
+    .ai_api_stop("`instruction` and `dry_run` go with `fix`, the report to mend.")
+  }
+  if (!is.null(fix) && (!is.null(requests) || isTRUE(rest) || isTRUE(answered))) {
+    .ai_api_stop("`fix` sends the request of the report to mend: not with `requests`, `rest` or `answered`.")
+  }
+  live <- if (!isTRUE(dry_run)) .live_run(id, kind = "ai_api")
   if (!is.null(live)) {
     .ai_api_stop("An AI send of ", id, " is going on (started ", live$started,
                  "): wait until it has finished, or stop it (tfl_ai_api_stop()).")
@@ -161,6 +179,14 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     .ai_api_stop("`effort` is one of ", paste0("\"", .ai_api_efforts, "\"", collapse = ", "), ".")
   }
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
+  # 6-6-1-2-2: what would go, nothing sent and nothing written
+  if (isTRUE(dry_run)) {
+    fx <- .ai_api_fix(study_dir, fix, instruction)
+    type <- { r <- tfl_ai_requests(study_dir); r$type[match(fx$request, r$request)] }
+    est <- .ai_api_ask_estimate(conn, .ai_api_first(study_dir, conn, .ai_api_system(study_dir, type), fx$request,
+                                                    effort, as.integer(max_tokens), fx))
+    return(list(request = fx$request, text = fx$text, tokens = est$tokens, shared = est$shared))
+  }
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
   # 6-6-4-3-1: what is sent, said before the send
   message(.ai_sends_api)
@@ -178,6 +204,18 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
       return(invisible(NULL))
     }
   }
+  # 6-6-1-2-2: a draft to mend; the rest of a job that was to mend one is
+  # that mending again, not its whole request
+  if (isTRUE(rest)) {
+    was <- .ai_api_job_read(last$log_dir[1L])$fix
+    fix <- was$id
+    instruction <- was$instruction
+  }
+  fx <- if (!is.null(fix)) .ai_api_fix(study_dir, fix, instruction)
+  if (!is.null(fx)) {
+    requests <- fx$request
+    if (nrow(last)) after <- last$job[1L]
+  }
   if (is.null(requests)) requests <- all_req$request
   bad <- setdiff(requests, all_req$request)
   if (length(bad)) {
@@ -192,17 +230,18 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   docs <- .ai_api_docs(study_dir)
   .ai_api_docs_say(docs)
-  est <- .ai_api_estimate(conn, .ai_api_first_bodies(study_dir, conn, q, effort, as.integer(max_tokens), docs))
+  est <- .ai_api_estimate(conn, .ai_api_first_bodies(study_dir, conn, q, effort, as.integer(max_tokens), docs, fx))
   # 6-6-1-16-4
   message("The send goes on when the app or R is closed; turning the PC off or letting it sleep stops it.")
   log <- .ai_api_log_dir(study_dir)
   saveRDS(list(study_dir = study_dir, requests = requests, connection = conn$name, effort = effort,
-               max_tokens = as.integer(max_tokens), options = .ai_api_spawn_options(), dev = .ai_api_dev_path()),
+               max_tokens = as.integer(max_tokens), fix = fx, options = .ai_api_spawn_options(), dev = .ai_api_dev_path()),
           file.path(log, "job-in.rds"))
   st <- .ai_api_job_fill(list(job = basename(log), study_id = id, state = "running",
                               started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), ended = NA_character_,
                               N = length(requests), requests = requests, after = after,
-                              connection = conn$name, input_tokens = sum(est$tokens)),
+                              connection = conn$name, input_tokens = sum(est$tokens),
+                              fix = fx[c("id", "instruction")]),
                          rep(NA_character_, length(requests)))
   .ai_api_job_write(log, st)
   # (the process writes its pid in job.json: one that never started, or
@@ -272,7 +311,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     st$resent <- as.integer(resent)
     .ai_api_job_write(log, st)
   }
-  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_wait = on_wait, on_request = function(i, out, runs) {
+  old <- options(tflplanner.ai_api_job = list(log_dir = log, fix = inp$fix, on_wait = on_wait, on_request = function(i, out, runs) {
     put(out$status, sum(out$n_questions), runs$total %||% 0,
         if (i <= nrow(out)) out$request[i] else NA_character_, why = .ai_api_job_why(out))
   }))
@@ -331,6 +370,8 @@ tfl_ai_api_jobs <- function(study_dir) {
                waiting = if (wt) one(st$waiting$kind) else NA_character_,
                waiting_since = if (wt) one(st$waiting$since) else NA_character_,
                resent = as.integer(st$resent %||% 0L),
+               # (6-6-1-2-2: the one report a job is to mend)
+               fix = one(st$fix$id),
                stringsAsFactors = FALSE)
   })
   rows <- Filter(Negate(is.null), rows)
@@ -340,7 +381,7 @@ tfl_ai_api_jobs <- function(study_dir) {
                       could_not_fix = integer(), stopped = integer(), questions = integer(),
                       cost_usd = numeric(), after = character(), current = character(),
                       log_dir = character(), why = character(), reason = character(),
-                      waiting = character(), waiting_since = character(), resent = integer(),
+                      waiting = character(), waiting_since = character(), resent = integer(), fix = character(),
                       stringsAsFactors = FALSE))
   }
   out <- do.call(rbind, rows)

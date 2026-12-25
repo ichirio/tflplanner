@@ -922,6 +922,7 @@ tfl_ai_api_stop("study")              # stops the job going on
 tfl_ai_api_start("study", rest = TRUE)       # what the last job did not finish
 tfl_ai_api_questions("study")         # the questions the AI listed (it took its default)
 tfl_ai_api_ask("study", "Q3")          # ask the AI what a question means; tfl_ai_api_asks() lists what was asked
+tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "...")   # one report at ERROR or WARNING mended, with your own words
 tfl_ai_api_start("study", answered = TRUE)   # after tfl_ai_api_answer(): the requests the answers change
 tfl_ai_api_run("study", dry_run = TRUE)      # nothing sent: the bodies and the estimate, in ai/api/logs/
 ```

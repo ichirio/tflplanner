@@ -37,6 +37,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
     # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
     api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
+    # step 3's "Mend it through the AI" (R/ai_fix_ui.R)
+    api_fix <- ai_fix_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
@@ -280,6 +282,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       a <- input$act
       what <- a$what %||% "request"
       if (identical(a$kind, "view")) return(view_modal(what, a$id))
+      if (identical(a$kind, "mend")) return(api_fix$open(a$id))
       txt <- guarded(text_of(what, a$id))
       if (is.null(txt)) return()
       session$sendCustomMessage("ai-copy", list(text = txt, what = what, id = a$id,
@@ -1256,6 +1259,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       adopted <- file.exists(file.path(tflspec::.study_path("outputs", path()), paste0(id, ".yml")))
       .ai_notes_block(asm, cf, id, adopted, ns(""), t)
     }
+    # (a draft written since the check, by a send or by hand: the table is of
+    # before; looked at when a send's row changes, and when the check is read)
+    check_old <- shiny::reactiveVal(FALSE)
+    shiny::observe({
+      api_jobs$jobs()
+      p <- path()
+      check_old(!is.null(collected()) && !is.null(p) && file.exists(.ai_check_keep_file(p)) && is.null(.ai_check_kept(p)))
+    })
     output$result_all <- shiny::renderUI({
       co <- collected()
       if (is.null(co)) {
@@ -1276,22 +1287,31 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # finds worse: .ai_merge_levels()); its fix text, tflspec's
       # (tfl_check_fix_text())
       fixes <- co$checks$fix
+      # (6-6-1-2-2: sent from here through the API; when it cannot be, why)
+      off <- if (any(r$status %in% c("error", "warning"))) api_fix$why() else ""
       level_of <- function(i) .ai_check_level(r$status[i])
       fix_btn <- function(i) {
         id <- r$output_id[i]
         if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
-          return(shiny::HTML(act("fix", id, c(copy = t("Copy the fix text"), view = t("View")))))
+          return(shiny::tagList(shiny::HTML(act("fix", id, c(copy = t("Copy the fix text"), view = t("View")))),
+                                .ai_fix_button(ns, id, nzchar(off), t)))
         }
         if (!r$status[i] %in% c("error", "warning") || is.na(r$repair[i])) return(NULL)
-        shiny::HTML(act("repair", r$request[i], c(copy = t("Copy the fix text"), view = t("View"))))
+        shiny::tagList(
+          shiny::HTML(act("repair", r$request[i], c(copy = t("Copy the fix text"), view = t("View")))),
+          # (not where only another draft of the request has the error)
+          if (!identical(r$first[i], .ai_other_error_text(r$request[i]))) .ai_fix_button(ns, id, nzchar(off), t))
       }
       shiny::tagList(
         if (!is.null(co$time)) shiny::div(class = "small text-muted mt-2",
                                           sprintf(if (isTRUE(co$kept)) {
                                             t("Checked %s (kept from before the app was closed; the drafts have not changed since)")
                                           } else t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
+        if (check_old()) shiny::div(class = "small text-warning-emphasis ai-check-old",
+                                    t("The drafts have changed since this check: check again.")),
         shiny::tags$table(
           class = "table table-sm small mt-2 ai-result-all",
+          if (nzchar(off)) shiny::tags$caption(class = "caption-top small text-muted py-1", off),
           shiny::tags$thead(shiny::tags$tr(lapply(c(t("Report ID (output_id)"), t("Check"), t("To confirm"),
                                                     t("first problem"), ""), shiny::tags$th))),
           shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) {

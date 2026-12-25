@@ -10,6 +10,7 @@ these files at call time.  Edit the wording here; the code fills the
 | `format-yaml.md`, `format-json.md` | the rules of the answer's format (`format-yaml-table.md`: the `table` task's YAML) |
 | `toc.md`, `figure.md`, `table.md` | one task each: the goal and the instructions (`<!-- system -->`), the user's message in chat mode (`<!-- chat -->`, the user attaches the documents) and in API mode (`<!-- api -->`, the documents' text is in the message) |
 | `repair.md` | the turn that sends an answer's problems back |
+| `fix.md` | a report's draft mended on the person's press: the part before the draft, the findings and the instruction |
 
 A change here changes the golden prompts
 (`tests/testthat/_snaps/ai-prompt.md`): review it as a snapshot change.
