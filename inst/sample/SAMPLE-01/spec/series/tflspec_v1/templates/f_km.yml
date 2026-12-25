@@ -464,6 +464,18 @@ derive:
   y_width_small: {if: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25], has: "{axis_title_width}", then: "{axis_title_width}", else: 25}
   y_width_summary: {if: "{use_summary}", then: "{y_width_small}"}
   y_width_below: {if: "{summary_position}", is: below, then: "{y_width_summary}"}
+  # (the summary table below the curves takes the height of the figure's own size: the figure then fills the
+  # page's body, as wide and as high as the page's titles, footnotes, header and footer allow)
+  fit_summary: {if: "{use_summary}", then: fit}
+  fit_below: {if: "{summary_position}", is: below, then: "{fit_summary}"}
+  # (its width a share of the body's: the one number to change, the curves' look; 80 = 80 %)
+  fit_width_pct: {value: 80}
+  fit_width_summary: {if: "{use_summary}", then: "fit {fit_width_pct}%"}
+  fit_width_below: {if: "{summary_position}", is: below, then: "{fit_width_summary}"}
+  # (the air between the legend and the numbers at risk: 7 points with the summary below, else 12)
+  gap_summary: {if: "{use_summary}", then: 7}
+  gap_below: {if: "{summary_position}", is: below, then: "{gap_summary}"}
+  legend_gap: {last: [12, "{gap_below}"]}
   y_width: {last: ["{axis_title_width}", "{y_width_below}"]}
   y_title: {wrap: "{y_title_text}", width: "{y_width}"}
   # the axes: the y axis's breaks (the figure style's step when none are
@@ -661,7 +673,7 @@ content:
   - theme:
       legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
       legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
-      legend.box.margin: !r 'ggplot2::margin(b = 12)'
+      legend.box.margin: !r 'ggplot2::margin(b = {legend_gap})'
     id: legend_key
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
@@ -679,3 +691,7 @@ content:
 page:
   titles: ~
   footnotes: ~
+  # the summary below the curves: the figure 80 % of the page's body wide (fit_width_pct) and as high as its
+  # titles, footnotes, header and footer leave, so that the curves keep their height; a size the report's own
+  # page: or the rtfplot item sets wins.  Inside the panel, or no summary: the figure style's size
+  rtf_figures: {width_twips: "{fit_width_below}", height_twips: "{fit_below}"}

@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9239
     template: f_km
-  at: 2026-12-25 00:56:07
-  md5: 00b47efd2b0c193a7a94db0ac669de8d
+  at: 2026-12-25 12:00:00
+  md5: 0a0ef7ddb7ecdfe2e02c8506818e5bbc
 templates/f_km_fn.yml:
   from:
     source: package
@@ -197,15 +197,15 @@ templates/t_event.yml:
     source: package
     version: 0.0.24.9238
     template: t_event
-  at: 2026-12-24 02:15:51
-  md5: 2e80cfe3ae7bb9c561fd382018b92d39
+  at: 2026-12-25 05:46:01
+  md5: 91090e3c235a82a437806e0b3bb03ec5
 templates/t_hierarchy.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 01:32:21
-  md5: 3d54698cf0555b32da50aed8869275bb
+  at: 2026-12-25 07:06:27
+  md5: a92ee99469912d5e970ac6a9ae7a18ad
 templates/t_lab_shift.yml:
   from:
     source: package
