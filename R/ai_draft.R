@@ -1140,10 +1140,11 @@
   p <- trimws(gsub("\\", "/", as.character(p), fixed = TRUE))
   p <- gsub('^"|"$', "", p)
   p <- p[!is.na(p) & nzchar(p)]
-  d <- sub("/+$", "", normalizePath(dir, "/", mustWork = FALSE))
+  d <- sub("/+$", "", .ai_norm_path(dir))
   vapply(p, function(x) {
     if (!.ai_is_abs(x)) return(x)
-    n <- normalizePath(x, "/", mustWork = FALSE)
+    # (a file not there yet too: named as its folder is)
+    n <- .ai_norm_path(path.expand(x))
     if (startsWith(tolower(n), paste0(tolower(d), "/"))) substring(n, nchar(d) + 2L) else x
   }, "", USE.NAMES = FALSE)
 }

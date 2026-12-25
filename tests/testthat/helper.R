@@ -1,7 +1,16 @@
 withr_tempdir <- function(env = parent.frame()) {
   d <- tempfile("tflplanner-test")
   dir.create(d)
-  withr_defer <- function() unlink(d, recursive = TRUE)
+  withr_defer <- function() {
+    # (a study in it goes with it: no later test's programs are written for
+    # its setup and its series, which are no longer there)
+    root <- .code_context$root
+    if (!is.null(root) && startsWith(.real_path(root), paste0(.real_path(d), "/"))) {
+      .code_context$opts <- NULL
+      .code_context$root <- NULL
+    }
+    unlink(d, recursive = TRUE)
+  }
   do.call(on.exit, list(substitute(withr_defer()), add = TRUE), envir = env)
   d
 }
