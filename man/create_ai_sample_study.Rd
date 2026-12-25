@@ -36,7 +36,7 @@ the same as the app's \emph{New study} dialog with \emph{The sample for the AI t
 spec and a SAP; no answers) into \code{samples/ai-sample} under the home; the
 study \verb{root/<study_id>} is then made over the sample's ADaM
 (\code{\link[=tfl_ai_study_init]{tfl_ai_study_init()}}) with the TOC, the shells and the ADaM
-spec in its \verb{docs/}, the ADaM in \verb{data/adam/} and the SAP in \verb{ai/docs/},
+spec in its \verb{docs/} (the SAP too), the ADaM in \verb{data/adam/},
 with its copy of the template series \code{series} (\code{\link[=create_study]{create_study()}}), and
 registered.  Everything in it is fictional.
 }

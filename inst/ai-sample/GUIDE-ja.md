@@ -26,7 +26,7 @@ tflplanner::add_shortcut()
 1. 「**新規試験**」の画面で、始め方が「**AI 連携用のサンプル**」になっていることを確かめます（もう 1 つの「**既存のサンプル**」は、AI を使わない見本の試験です）。
 2. 試験 ID は `DMY-001` のままにして、「**作成**」を押します。
 
-ここで**試験**（`studies/DMY-001`）ができ、開きます。材料はまずホームの `samples/ai-sample` の下に書かれ、そこから試験の中にコピーされます（TOC・シェル・ADaM の仕様は試験の `docs/`、ADaM は `data/adam/`、SAP は `ai/docs/`）。材料は次のとおりです。
+ここで**試験**（`studies/DMY-001`）ができ、開きます。材料はまずホームの `samples/ai-sample` の下に書かれ、そこから試験の中にコピーされます（TOC・シェル・ADaM の仕様・SAP は試験の `docs/`、ADaM は `data/adam/`）。材料は次のとおりです。
 
 - `adam/`: ADaM 5 つ（adsl・adae・adlb・advs・adtte の `.xpt`。haven が無い時は `.rds`）。advs はどのシェルでも使いません。
 - `inputs/toc.xlsx`: TOC（帳票 8 つ）。`inputs/shells.xlsx`: 注釈付きシェル（6 つ。1 シート＝1 シェル）。
