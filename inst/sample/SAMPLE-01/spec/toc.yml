@@ -81,10 +81,6 @@ outputs:
     kind: table
     label: TEAEs by SOC / PT (a code SPEC)
     population: SAF
-  - id: T-14-3-2
-    kind: table
-    label: Overview of adverse events with the risk difference, Drug X against Control
-    population: SAF
   - id: L-16-2-7
     kind: listing
     label: Listing of severe treatment-emergent adverse events

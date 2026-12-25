@@ -326,3 +326,69 @@ test_that("a figure of a series template, the same as its content card and a tab
   e2e_expect_ok(e2e_results(s, c("F-KM", "C-KM", "C-DM")))
   e2e_expect_no_tflspec(s, c("F-KM", "C-KM", "C-DM"))
 })
+
+# The cells of a table's RTF that hold numbers, in the order they stand (the
+# page's date and program name are no cell of a table)
+e2e_number_cells <- function(f) {
+  x <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  x <- gsub("\\\\u160\\?", " ", x)
+  cells <- strsplit(x, "\\cell", fixed = TRUE)[[1L]]
+  cells <- trimws(gsub("\\s+", " ", gsub("\\\\[a-z]+-?[0-9]* ?|[{}]", "", sub("^.*\\\\ri[0-9]+ ", "", cells))))
+  cells[grepl("^[-0-9. ,()%]+$", cells) & nzchar(cells)]
+}
+
+test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a group: official run, the program's RTF equals the preview's numbers, no expression left as text", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("DIFF-1", c("adsl", "adae"), home)
+  # (three groups: a third of Drug X's subjects are Drug Y's)
+  for (x in c("adsl", "adae")) {
+    a <- st$data[[x]]
+    a$TRT01A <- as.character(a$TRT01A)
+    a$TRT01A[a$USUBJID %in% unique(st$data$adsl$USUBJID[st$data$adsl$TRT01A == "Drug X"])[c(TRUE, FALSE, FALSE)]] <- "Drug Y"
+    saveRDS(a, file.path(st$path, study_layout()[["adam"]], paste0(x, ".rds")))
+  }
+  s <- suppressMessages(open_study("DIFF-1", home = home))
+  p <- s$planner
+  mk <- function(p, id, name, args, kind = "table") {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = id, template = list(name = name, args = args)), "SAF")
+    .spec_add_output(p, o, label = id, population = "SAF")
+  }
+  three <- c("Drug X", "Drug Y")
+  ev <- list(list(id = "ANY", label = "Any adverse event", where = "TRUE", data = "rec_sub"))
+  p <- mk(p, "D-HD", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"),
+            ref_group = "Control", compare = three, min_diff = 5, sort_by = "risk_diff"))
+  p <- mk(p, "D-HP", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"),
+            min_pct = 10, min_pct_in = "Drug X"))
+  p <- mk(p, "D-EV", "tflspec_v1/t_event", list(population = "SAF", by = "TRT01A", from = "ADAE", ref_group = "Control", compare = three,
+            events = ev))
+  p <- mk(p, "D-RP", "tflspec_v1/f_rate_plot", list(population = "SAF", by = "TRT01A", ref_group = "Control", compare = "Drug X",
+            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X", events = ev), kind = "figure")
+  s$planner <- p
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
+  e2e_run(s)
+  ids <- c("D-HD", "D-HP", "D-EV", "D-RP")
+  res <- e2e_results(s, ids)
+  expect_identical(sort(res$output_id), sort(ids))
+  e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, ids)
+  # (no R expression written into a program as text)
+  for (id in ids) for (k in c("ard", "tfl")) {
+    f <- file.path(s$path, "programs", k, paste0(id, ".R"))
+    expect_true(file.exists(f), info = f)
+    x <- readLines(f, warn = FALSE)
+    x <- x[!grepl("^\\s*#", x)]
+    expect_false(any(grepl("\"[^\"]*(local\\(|study\\$|function\\()[^\"]*\"", x)), info = f)
+  }
+  # (the official run's tables, then the preview's: the same numbers)
+  rtf <- function(id) list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
+  official <- lapply(c("D-HD", "D-HP", "D-EV"), function(id) { f <- rtf(id); expect_true(file.exists(f), info = id); e2e_number_cells(f) })
+  for (id in c("D-HD", "D-HP", "D-EV", "D-RP")) expect_true(file.exists(rtf(id)), info = id)
+  for (i in seq_along(official)) expect_true(length(official[[i]]) > 10L, info = i)
+  for (i in seq_along(official)) {
+    id <- c("D-HD", "D-HP", "D-EV")[i]
+    tflspec::tfl_run_output(id, dir = s$path)
+    expect_identical(e2e_number_cells(rtf(id)), official[[i]], info = id)
+  }
+})

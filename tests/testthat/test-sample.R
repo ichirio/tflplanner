@@ -13,7 +13,7 @@ test_that("the sample study is copied, registered and written", {
                   c("T-14-0-1", "T-14-1-1", "T-14-1-1S", "T-14-1-1C", "T-14-1-2", "T-14-1-3",
                     "T-14-1-4", "T-14-1-5", "T-14-1-6", "T-14-2-1",
                     "T-14-2-3", "T-14-2-2",
-                    "T-14-3-1", "T-14-3-1C", "T-14-3-2", "L-16-2-7", "F-14-2-1", "F-14-2-2", "F-14-2-3",
+                    "T-14-3-1", "T-14-3-1C", "L-16-2-7", "F-14-2-1", "F-14-2-2", "F-14-2-3",
                     "F-14-2-4"))
   expect_true(nrow(s$planner$ard$analyses) > 0)
   # the HR is in T-14-2-2's ARD definition, not among its table's variables
@@ -278,35 +278,4 @@ test_that("F-14-2-4, the hazard ratio by subgroup: every subject and each level 
   expect_identical(txt(a$group2_level), names(rows))
   expect_equal(as.numeric(unlist(a$stat)), unname(hr), tolerance = 1e-6)
   expect_gt(hr[["ALL"]], 1)
-})
-
-test_that("T-14-3-2, the overview of adverse events: the risk difference of each row, Drug X against Control, from the data by hand (SR1484)", {
-  skip_on_cran()
-  for (p in c("cards", "ratesci")) skip_if_not_installed(p)
-  home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
-  r <- processx::run(file.path(R.home("bin"), "Rscript"), "programs/ard/T-14-3-2.R", wd = s$path,
-                     env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
-                     error_on_status = FALSE, stderr_to_stdout = TRUE, timeout = 300)
-  expect_identical(r$status, 0L, info = r$stdout)
-  a <- readRDS(file.path(s$path, "output", "ard", "report", "T-14-3-2.rds"))
-  a <- a[grepl("^diff", a$context), ]
-  num <- function(n) vapply(which(a$stat_name == n), function(i) as.numeric(a$stat[[i]]), 0)
-  # (by hand from the data, Newcombe's interval by its formula: Any TEAE, 79 of 80 against 73 of 78)
-  wil <- function(x, n, z = qnorm(0.975)) {
-    p <- x / n; h <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2))
-    c((p + z^2 / (2 * n) - h) / (1 + z^2 / n), (p + z^2 / (2 * n) + h) / (1 + z^2 / n))
-  }
-  adsl <- readRDS(file.path(s$path, "data", "adam", "adsl.rds"))
-  ae <- readRDS(file.path(s$path, "data", "adam", "adae.rds"))
-  saf <- adsl[adsl$SAFFL == "Y", ]
-  ids <- unique(ae$USUBJID[ae$TRTEMFL == "Y"])
-  x1 <- sum(saf$USUBJID[saf$TRT01A == "Drug X"] %in% ids); n1 <- sum(saf$TRT01A == "Drug X")
-  x2 <- sum(saf$USUBJID[saf$TRT01A == "Control"] %in% ids); n2 <- sum(saf$TRT01A == "Control")
-  l1 <- wil(x1, n1); l2 <- wil(x2, n2); p1 <- x1 / n1; p2 <- x2 / n2
-  want <- c(p1 - p2, p1 - p2 - sqrt((p1 - l1[1])^2 + (l2[2] - p2)^2), p1 - p2 + sqrt((l1[2] - p1)^2 + (p2 - l2[1])^2))
-  i <- which(a$stat_name == "estimate" & as.character(a$variable) == "ANY")
-  expect_equal(c(num("estimate")[i], num("conf.low")[i], num("conf.high")[i]), want, tolerance = 1e-8)
-  expect_equal(round(100 * want, 1), c(5.2, -1.4, 13.0))
-  expect_identical(sort(unique(as.character(a$variable))), sort(c("ANY", "REL", "SER", "DIS", "SEV", "DTH")))
 })
