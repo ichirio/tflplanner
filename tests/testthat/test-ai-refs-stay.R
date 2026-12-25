@@ -5,6 +5,7 @@ test_that("6-2-3-4-5: the references stay when the study is read again (a connec
   withr::local_options(tflplanner.ai_drafts = TRUE)
   p <- ai_study()
   sap <- withr::local_tempfile(fileext = ".md", lines = "# SAP")
+  other <- withr::local_tempdir()
   shiny::testServer(server_for("XYZ-1"), {
     rv <- session$userData$rv
     # (step 1 is filled from the study in the first cycle)
@@ -18,7 +19,7 @@ test_that("6-2-3-4-5: the references stay when the study is read again (a connec
     session$flushReact()
     expect_match(output$`ai-ref_list`$html, basename(sap), fixed = TRUE)
     # another folder: not this study's list
-    s$path <- withr::local_tempdir()
+    s$path <- other
     rv$study <- s
     session$flushReact()
     expect_no_match(output$`ai-ref_list`$html, basename(sap), fixed = TRUE)
