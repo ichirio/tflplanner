@@ -364,26 +364,19 @@ test_that("New study > the AI sample: the study made at once, open in the AI tab
 })
 
 test_that("step 0's connection chosen before the requests are written: step 1 keeps its fields", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
-  skip_if_not(.ai_api_takes_connection())
   local_home()
-  ai_study()
+  path <- ai_study()
   tfl_ai_api_connection_save("made-up", "anthropic")
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
-    session$setInputs(ns_from = "ai_sample", ns_id = "aitest-03", ns_root = studies_root(),
-                      ns_series = test_series, ns_ok = 1L)
-    dir <- file.path(studies_root(), "aitest-03")
-    # (the fields as the page sends them back)
-    toc <- sent$toc_path$value
-    expect_true(nzchar(toc))
-    session$setInputs(`ai-toc_path` = toc, `ai-shell_paths` = sent$shell_paths$value,
-                      `ai-adam_spec` = sent$adam_spec$value)
+    session$setInputs(nav = "ai", `ai-toc_path` = file.path(path, "docs", "toc.xlsx"),
+                      `ai-shell_paths` = file.path(path, "docs", "shells.xlsx"),
+                      `ai-adam_spec` = file.path(path, "docs", "adam_spec.xlsx"))
     rm(list = ls(sent), envir = sent)
     session$setInputs(`ai-conn_study` = "made-up")
-    expect_identical(yaml::read_yaml(file.path(dir, "study.yml"))$ai$connection, "made-up")
+    expect_identical(yaml::read_yaml(file.path(path, "study.yml"))$ai$connection, "made-up")
     for (f in c("toc_path", "shell_paths", "adam_spec")) expect_null(sent[[f]], info = f)
   })
 })
