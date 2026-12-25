@@ -1,7 +1,7 @@
 # The sample study
 
 A finished study to look at and to try things on: the fictional study
-DMY-001 of Sample Pharma Ltd. (Placebo, Drug A 10 mg, Drug A 20 mg;
+DMY-001 of Example Pharma (Placebo, Drug A 10 mg, Drug A 20 mg;
 simulated data, no real patients).  `create_sample_study()` makes it, and so
 does the app's *New study* dialog.  Its folder and study ID are
 DMY-001-SAMPLE; the subject IDs carry the protocol number DMY-001, as the

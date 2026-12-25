@@ -35,7 +35,7 @@ The study, invisibly.
 }
 \description{
 Copies tflplanner's sample study into a studies folder and registers it:
-the fictional study DMY-001 of Sample Pharma Ltd. (Placebo, Drug A 10 mg and
+the fictional study DMY-001 of Example Pharma (Placebo, Drug A 10 mg and
 Drug A 20 mg), finished.  It holds the SPEC of about thirty reports --
 tables, figures and listings of the subjects, efficacy and safety, nearly
 every one made with a template of the series, so each shows how its
