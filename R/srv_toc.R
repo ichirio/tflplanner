@@ -195,7 +195,7 @@
         line <- if (d$kind %in% c("other", "none") || (d$kind == "shells" && is.na(d$sheet))) {
           shiny::span(class = "text-warning", if (d$kind == "shells") {
             t("No TOC sheet: shells only. Their links are made from the TOC's file.")
-          } else t("Not a table this app can read by rules: take it in from a TOC workbook, or draft one from this document with an AI chat (Assist)."))
+          } else t("Not a table this app can read by rules: take it in from a TOC workbook."))
         } else {
           shiny::tagList(
             sprintf(t("TOC: %s (header on row %d), %d rows"), dQuote(d$sheet, FALSE),

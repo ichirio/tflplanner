@@ -535,7 +535,7 @@ test_that("the requests to write: one report each; the workbook changed, read ag
     expect_identical(got$size, 1L)
     # another TOC sheet: read again first
     session$setInputs(`ai-toc_sheet` = "Safety")
-    expect_match(output$`ai-prep_status`$html, "press \"Read\" again", fixed = TRUE)
+    expect_match(output$`ai-prep_status`$html, "press \"Read and check\" again", fixed = TRUE)
     got$size <- NULL
     session$setInputs(`ai-write` = 1)
     expect_null(got$size)
