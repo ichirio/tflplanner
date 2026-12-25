@@ -52,6 +52,7 @@
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
+    if (isTRUE(pv$waiting)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }

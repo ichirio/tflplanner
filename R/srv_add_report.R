@@ -664,7 +664,11 @@
     if (.tpl_flag_off_drawn(type, val, shown, input[[paste0(tpl_iid(name, a), "__none")]])) return()
     if (.tpl_table_none_drawn(type, val, shown)) return()
     list_key <- function(z) .tpl_list_text(z, prm) %||% .tpl_yaml_block(z)
-    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (identical(type, "table")) {
+    # (a report's own empty list, `[]`, is drawn as an empty field too)
+    empty <- function(z) is.null(z) || (!length(z) && !.is_unset(z))
+    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (empty(val) && empty(shown)) {
+      TRUE
+    } else if (identical(type, "table")) {
       identical(.tpl_table_key(val, prm), .tpl_table_key(shown, prm))
     } else if (type %in% c("list", "columns")) {
       identical(list_key(val), list_key(shown))
@@ -1378,6 +1382,8 @@
   # what the figure's own ARD of the preview was made from (a table's is kept
   # by its Update preview; ard_preview_state())
   tpl_fig_ard <- shiny::reactiveVal(NULL)
+  # (the ARD the last preview read: read again while it stands, .preview_ard())
+  tpl_fig_made <- shiny::reactiveVal(NULL)
   tpl_fig_draw <- function() {
     id <- current()
     p <- rv$p
@@ -1398,15 +1404,17 @@
       # the helpers (ard_stats ...) when it has `ard`
       src <- .fig_ard_source(p, id)
       if (src$kind %in% c("own", "table")) {
-        shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
-                                                  NROW(ard_rows(p, "analyses", src$id))))
-        a <- run_ard(current_study(), src$id)
+        a <- .preview_ard(current_study(), src$id, tpl_fig_made(), making = function() {
+          shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
+                                                    NROW(ard_rows(p, "analyses", src$id))))
+        })
         if (is.null(a$ard)) stop(paste(t("The preview's ARD could not be made:"), a$error), call. = FALSE)
+        tpl_fig_made(a)
         d$ard <- a$ard
         if (identical(src$kind, "own")) {
           # (the ARD result tab shows it; what it was made from says when it is outdated)
           ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
-          tpl_fig_ard(list(id = id, print = .ard_print(current_study(), id)))
+          tpl_fig_ard(list(id = id, print = a$print))
           rv$ard_ver <- rv$ard_ver + 1L
         }
       }
@@ -1555,7 +1563,6 @@
   # the datasets it makes -- made again after an edit (not during it: 0.8 s
   # after the last), only while the tab is shown, or on Make them again.  A
   # program with no section that makes them: its data part, as written.
-  tpl_data_kept <- new.env(parent = emptyenv())
   tpl_data_code <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
@@ -1563,7 +1570,7 @@
       sp <- .code_spec(rv$p)
       o <- sp$outputs[[id]]
       # (the rows as tflspec resolves them -- the template's and the report's own)
-      ro <- .tpl_resolve_kept(o, sp$study, tpl_data_kept)
+      ro <- .tpl_resolve_kept(o, sp$study)
       rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
       ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
       prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))

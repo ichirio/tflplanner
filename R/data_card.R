@@ -85,10 +85,9 @@
 # "{param}"s filled).  A field the resolution leaves empty, or a row it
 # cannot resolve, keeps the text the template writes (`raw`: its rows as
 # .tpl_data_def_rows() reads them).
-.dcard_resolved_cache <- new.env(parent = emptyenv())
 .dcard_tpl <- function(o, study, raw = NULL) {
   bare <- .dcard_put_rows(o, NULL)
-  res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study, .dcard_resolved_cache)) %||% list())
+  res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study)) %||% list())
   raw <- Filter(.dcard_is_row, raw %||% list())
   # (each row keeps the template's text of it: attribute "raw")
   if (!length(res)) return(lapply(raw, function(r) structure(r, raw = r)))

@@ -82,3 +82,105 @@ test_that("a save with the other steps never opened writes the edit; a discard s
     expect_false(grepl("Not kept", card("content"), fixed = TRUE))
   }))
 })
+
+test_that("a report opened shows its card first: its table is made once that is on the page", {
+  skip_on_cran()
+  home <- local_home()
+  s <- late_study(home)
+  s$planner <- .spec_add_output(s$planner, tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-LATE2", "table", label = "AEs again",
+    template = list(name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A"))), "SAF"),
+    label = "AEs again", population = "SAF")
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  made <- character()
+  # (the table made, whatever comes of it)
+  local_mocked_bindings(.preview_by_content = function(...) TRUE, .table_dataset_lines = function(...) {
+    made <<- c(made, "table")
+    stop("no table")
+  })
+  withr::local_options(tflplanner.steps_late = TRUE)
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    session$setInputs(target = "T-LATE", nav = "make", step = "content", content_nav = "content")
+    # (its own table, made in the flush after)
+    session$flushReact()
+    made <<- character()
+    # (what the page has when the first draw is sent)
+    at <- NULL
+    session$onFlushed(function() at <<- length(made), once = TRUE)
+    session$setInputs(target = "T-LATE2")
+    expect_identical(at, 0L)
+    # (nor is its column header read before its columns are known)
+    hdr <- function() paste(output$tpl_tflspec_v1_t_shift__col_header__hdr$html, collapse = "")
+    expect_match(hdr(), "Loading ...", fixed = TRUE)
+    expect_match(paste(output$tpl_card$html, collapse = ""), "tpl_bound_", fixed = TRUE)
+    session$flushReact()
+    expect_gt(length(made), 0L)
+    session$flushReact()
+    expect_false(grepl("Loading ...", hdr(), fixed = TRUE))
+    # the page step's picture is the table: made with it
+    session$setInputs(step = "page")
+    made <<- character()
+    session$setInputs(target = "T-LATE")
+    expect_gt(length(made), 0L)
+  }))
+})
+
+# What the page says back once it has drawn a card: the value of each of its
+# fields (tpl_*), as the browser sends it
+card_echo <- function(html) {
+  doc <- xml2::read_html(paste0("<div>", html, "</div>"))
+  out <- list()
+  for (n in xml2::xml_find_all(doc, ".//select[starts-with(@id, 'tpl_')]")) {
+    on <- xml2::xml_find_all(n, ".//option[@selected]")
+    many <- !is.na(xml2::xml_attr(n, "multiple"))
+    if (!length(on) && !many) on <- utils::head(xml2::xml_find_all(n, ".//option"), 1L)
+    v <- xml2::xml_attr(on, "value")
+    out[xml2::xml_attr(n, "id")] <- list(if (length(v)) v)
+  }
+  for (n in xml2::xml_find_all(doc, ".//input[starts-with(@id, 'tpl_')]")) {
+    ty <- xml2::xml_attr(n, "type")
+    v <- if (identical(ty, "checkbox")) !is.na(xml2::xml_attr(n, "checked")) else
+      if (ty %in% c("text", "number")) {
+        x <- xml2::xml_attr(n, "value")
+        if (identical(ty, "number")) as.numeric(x) else if (is.na(x)) "" else x
+      } else next
+    out[xml2::xml_attr(n, "id")] <- list(v)
+  }
+  for (n in xml2::xml_find_all(doc, ".//textarea[starts-with(@id, 'tpl_')]")) {
+    out[xml2::xml_attr(n, "id")] <- list(xml2::xml_text(n))
+  }
+  out
+}
+
+test_that("a report only opened is not written: a table, a listing and a figure", {
+  skip_on_cran()
+  skip_if_not_installed("xml2")
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  add <- function(p, id, type, name, args) {
+    .spec_add_output(p, tflspec::tfl_set_report_set(tflspec::tfl_output(
+      id, type, label = id, template = list(name = name, args = args)), "SAF"), label = id, population = "SAF")
+  }
+  # (the listing with an empty list of its own: drawn as an empty field)
+  s$planner <- add(s$planner, "T-OPEN", "table", "tflspec_v1/t_summary",
+                   list(population = "SAF", by = "TRT01A", continuous = list("AGE"), categorical = list("SEX")))
+  s$planner <- add(s$planner, "L-OPEN", "listing", "tflspec_v1/l_records",
+                   list(population = "SAF", from = "ADAE", listing_cols = list("AEDECOD"), subject_vars = list()))
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    for (id in c("T-OPEN", "L-OPEN", "F-14-2-3")) {
+      suppressMessages(suppressWarnings({
+        session$setInputs(target = id, nav = "make", step = "data", content_nav = "content")
+        was <- rv$p
+        html <- tpl_cards_html(output, c("tpl_card", "tpl_card_lf", "tpl_card_fig"))
+        said <- card_echo(html)
+        expect_gt(length(said), 3L)
+        do.call(session$setInputs, said)
+        session$setInputs(step = "content")
+      }))
+      expect_identical(.tpl_of(rv$p, id)$args, .tpl_of(was, id)$args, info = id)
+      expect_identical(rv$p, was, info = id)
+    }
+  })
+})
