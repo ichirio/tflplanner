@@ -198,6 +198,35 @@ test_that("the tab is there unless turned off", {
   expect_false(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
 })
 
+test_that("when a send ends, the page reads the drafts again by itself: the counts above and in the table, nothing typed or unsaved is lost", {
+  local_home()
+  path <- ai_study()
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  log <- file.path(path, "ai", "api", "logs", "20261225-100000")
+  dir.create(log, recursive = TRUE)
+  st <- list(job = basename(log), study_id = "XYZ-1", state = "running", N = 1L, requests = "ae-1", pid = Sys.getpid(),
+             created = format(.proc_created(Sys.getpid()), digits = 15))
+  .ai_api_job_write(log, .ai_api_job_fill(st, NA))
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    session$flushReact()
+    expect_match(output$`ai-status_line`$html, "drafts 0 / 5", fixed = TRUE)
+    rv$meta$title <- "mine"
+    session$setInputs(`ai-api_pick` = c("ae-1", "figure-1"))
+    session$setInputs(`ai-api_pick` = "figure-1")
+    ai_drafts_of(path, "ae-1")
+    st$state <- "done"
+    st$ended <- "2026-12-25 10:05:00"
+    .ai_api_job_write(log, .ai_api_job_fill(st, "ok"))
+    session$elapse(.ai_jobs_poll_ms + 10)
+    expect_match(output$`ai-status_line`$html, "drafts 2 / 5", fixed = TRUE)
+    expect_match(output$`ai-requests`, "2 / 2", fixed = TRUE)
+    expect_identical(rv$meta$title, "mine")
+    expect_true(isTRUE(session$userData$dirty()))
+    expect_identical(input$`ai-api_pick`, "figure-1")
+  })
+})
+
 test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is to confirm, the copy", {
   local_home()
   path <- ai_study()
