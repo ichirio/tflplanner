@@ -67,7 +67,8 @@
   v <- .ai_kit_versions(dir)
   if (is.null(v) || !isTRUE(v$differ)) return(list(remade = FALSE))
   w <- suppressMessages(tfl_ai_refresh_agents(dir))
-  list(remade = TRUE, replaced = as.character(attr(w, "replaced")), backup = attr(w, "backup"))
+  list(remade = TRUE, replaced = as.character(attr(w, "replaced")),
+       edited = as.character(attr(w, "edited")), backup = attr(w, "backup"))
 }
 
 # "running", "done" (ended, its result not collected yet) or NULL (none)
@@ -105,11 +106,15 @@
 }
 
 # The notice of a result (NULL: nothing was made again), in `t`'s language:
-# the same as "Update"'s
+# the same as "Update"'s.  Files edited by hand (.ai_kit_edited()) are named,
+# and where a line of one's own belongs
 .ai_kit_bg_line <- function(res, t = tr) {
   if (!isTRUE(res$remade)) return(NULL)
   rep <- res$replaced
-  if (length(rep)) {
+  if (length(res$edited)) {
+    sprintf(t("The AI instructions were made again. Files you had edited were replaced: %s (yours are in %s). Lines of your own belong in ai/decisions.md: it is never replaced."),
+            paste(res$edited, collapse = ", "), res$backup)
+  } else if (length(rep)) {
     sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
             length(rep), res$backup)
   } else t("The AI instructions were made again: no file changed.")

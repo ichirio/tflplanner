@@ -54,6 +54,18 @@
   st
 }
 
+# Why requests of a job stopped, for the screen (6-6-1-13-1, 6-6-1-18): the
+# first stopped request's reason as the run wrote it (gated and with no
+# key's value, as in the error file), and whether it is the AWS keys'
+# expiry.  NULL when no request stopped with a reason.
+.ai_api_job_why <- function(out) {
+  r <- as.character(out$reason %||% character())
+  r <- r[out$status %in% "stopped" & !is.na(r) & nzchar(r)]
+  if (!length(r)) return(NULL)
+  list(kind = if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
+       text = r[1L])
+}
+
 # The cost so far: run.csv, a row a round (a reply billed is there,
 # whatever happened after)
 .ai_api_job_cost <- function(log, fallback = 0) {
@@ -109,7 +121,9 @@
 #'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
-#'   `current` (the request in hand), `log_dir`.  `tfl_ai_api_stop()`:
+#'   `current` (the request in hand), `log_dir`, `why` (`"expired"`: requests
+#'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
+#'   (the first stopped request's reason).  `tfl_ai_api_stop()`:
 #'   (invisibly) `TRUE` when a job was stopped.
 #' @seealso [tfl_ai_api_run()], [tfl_ai_api_questions()].
 #' @examples
@@ -230,7 +244,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   }
   old <- options(tflplanner.ai_api_job = list(log_dir = log, on_request = function(i, out, runs) {
     put(out$status, sum(out$n_questions), runs$total %||% 0,
-        if (i <= nrow(out)) out$request[i] else NA_character_)
+        if (i <= nrow(out)) out$request[i] else NA_character_, why = .ai_api_job_why(out))
   }))
   on.exit(options(old), add = TRUE)
   res <- tryCatch(tfl_ai_api_run(inp$study_dir, requests = inp$requests, connection = inp$connection,
@@ -247,7 +261,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     put(status, st$questions %||% 0L, .ai_api_job_cost(log, st$cost_usd), state = "stopped", ended = end,
         reason = gate(tflspec::.ai_one_line(conditionMessage(res))))
   } else {
-    put(res$status, sum(res$n_questions), sum(res$cost_usd), state = "done", ended = end)
+    put(res$status, sum(res$n_questions), sum(res$cost_usd), state = "done", ended = end,
+        why = .ai_api_job_why(res))
   }
   invisible(res)
 }
@@ -280,7 +295,8 @@ tfl_ai_api_jobs <- function(study_dir) {
                stopped = ct("stopped"), questions = as.integer(st$questions %||% 0L),
                cost_usd = .ai_api_job_cost(log, st$cost_usd), after = one(st$after),
                current = if (identical(state, "running")) one(st$current) else NA_character_,
-               log_dir = log, stringsAsFactors = FALSE)
+               log_dir = log, why = one(st$why$kind), reason = one(st$why$text %||% st$reason),
+               stringsAsFactors = FALSE)
   })
   rows <- Filter(Negate(is.null), rows)
   if (!length(rows)) {
@@ -288,7 +304,8 @@ tfl_ai_api_jobs <- function(study_dir) {
                       n = integer(), N = integer(), ok = integer(), warning = integer(),
                       could_not_fix = integer(), stopped = integer(), questions = integer(),
                       cost_usd = numeric(), after = character(), current = character(),
-                      log_dir = character(), stringsAsFactors = FALSE))
+                      log_dir = character(), why = character(), reason = character(),
+                      stringsAsFactors = FALSE))
   }
   out <- do.call(rbind, rows)
   rownames(out) <- NULL

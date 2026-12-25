@@ -67,8 +67,13 @@ test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only t
   expect_match(seen$bodies[[4L]]$messages[[1L]]$content[[1L]]$text, answered[2L], fixed = TRUE)
   # (sent again, their questions are written anew)
   expect_identical(tfl_ai_api_questions(d)$request, "demographics-1")
+  # 6-6-6-4-2: the new replies ask nothing: their answers are "given before", still lines of the file
+  before <- sub("(answer,", "(answered before,", answered, fixed = TRUE)
+  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"),
+                   c(head, answered[1L], before[2:3]))
+  expect_identical(.ai_api_answers_before(d)$answer, c("TRTEMFL == \"Y\" & AESER == \"Y\"", "ALT and AST"))
 
   # 6-6-6-3: a reply whose decisions.md is older than the answers keeps them
   suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
-  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, answered))
+  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, before))
 })

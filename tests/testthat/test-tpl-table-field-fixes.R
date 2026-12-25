@@ -333,3 +333,46 @@ test_that("a pick of several shows the values chosen first, in the report's orde
   expect_identical(.chosen_first(c("a", "b"), character()), c("a", "b"))
   expect_identical(options_of(c("a", "b"), c("b", "a")), list(sent = c("b", "a"), all = 2L))
 })
+
+test_that("SR1461 t_hierarchy's sort_by, one word or a map, is as it was after the card is opened and the study saved", {
+  skip_if_not(tff_has_series(), "this tflspec has no series templates")
+  home <- local_home()
+  fid <- "tpl_tflspec_v1_t_hierarchy__sort_by"
+  base <- list(from = "ADAE", population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"))
+  # what is written, and the rows its table shows (nothing written: the default;
+  # one word for every variable: a row with no variable)
+  cases <- list(none = list(NULL, list(c("", "frequency"))),
+                word = list("levels", list(c("", "levels"))),
+                map = list(list(AEDECOD = "levels"), list(c("AEDECOD", "levels"))),
+                all = list(list(AEBODSYS = "frequency", AEDECOD = "levels"),
+                           list(c("AEBODSYS", "frequency"), c("AEDECOD", "levels"))))
+  for (k in names(cases)) {
+    id <- tff_study(home, paste0("GTF-SB-", k), c(base, list(sort_by = cases[[k]][[1L]])[!is.null(cases[[k]][[1L]])]),
+                    template = "tflspec_v1/t_hierarchy")
+    f <- list.files(file.path(studies_root(home), id), "^T-TF-1[.]yml$", recursive = TRUE, full.names = TRUE)
+    expect_length(f, 1L)
+    before <- readLines(f)
+    expect_identical(any(grepl("sort_by:", before, fixed = TRUE)), k != "none", info = k)
+    shiny::testServer(server_for(id), {
+      rv <- session$userData$rv
+      session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
+      html <- tpl_cards_html(output)
+      args <- function() .tpl_of(rv$p, "T-TF-1")$args
+      was <- args()
+      # (the state the page's table holds as drawn, sent as the page sends it)
+      st <- sub(paste0("^.* id=\"", fid, "\"[^>]* data-state=\"([^\"]*)\".*$"), "\\1", gsub("\n", " ", html))
+      st <- gsub("&quot;", "\"", st, fixed = TRUE)
+      expect_identical(lapply(jsonlite::fromJSON(st, simplifyVector = FALSE)$rows, unlist), cases[[k]][[2L]], info = k)
+      do.call(session$setInputs, stats::setNames(list(st), fid))
+      expect_identical(args(), was, info = k)
+      session$setInputs(save = 1)
+      expect_identical(readLines(f), before, info = k)
+      # (another argument edited: the file is written, sort_by in it as it was)
+      session$setInputs(tpl_tflspec_v1_t_hierarchy__any_row_label = "Any event")
+      session$setInputs(save = 2)
+      after <- readLines(f)
+      expect_true(any(grepl("Any event", after, fixed = TRUE)), info = k)
+      expect_identical(after[!grepl("Any event", after, fixed = TRUE)], before, info = k)
+    })
+  }
+})
