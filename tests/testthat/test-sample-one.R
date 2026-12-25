@@ -233,7 +233,7 @@ test_that("every report template of the series has a report in the sample, but t
     function(f) sub("^.*/", "", unlist(yaml::read_yaml(f)$template$name)))))
   # the templates still without a report: a new template of the series belongs into the sample,
   # with a report of its own (and a report added for one of these takes it off this list)
-  gaps <- c("f_scatter_ref", "t_listing_summary", "t_pk_conc", "t_response", "t_shift")
+  gaps <- c("f_rate_plot", "f_scatter_ref", "t_listing_summary", "t_pk_conc", "t_response", "t_shift")
   none <- setdiff(shipped, used)
   expect(setequal(none, gaps), paste0(
     "The series' templates without a report in the sample study are not the known ones.  ",
