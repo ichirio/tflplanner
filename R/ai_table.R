@@ -1017,9 +1017,10 @@
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   new <- tflspec::.ai_asm_write(tmp, rows)
   has <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
-  # (in whatever order and numbered whatever: each request's rows are put last)
+  # (in whatever order and numbered whatever -- `id`, `kind` are the stamp's:
+  # each request's rows are put last)
   key <- function(x) sort(vapply(x, function(e) {
-    e$id <- NULL
+    e[c("id", "kind")] <- NULL
     paste(names(e), unlist(e), sep = "=", collapse = "\r")
   }, ""))
   if (!is.null(has) && identical(key(has), key(tflspec::.yaml_read(new)))) return(f)

@@ -295,13 +295,13 @@ test_that("6-4-1-7: the overall row's over_variables, left out of a draft: the b
   writeLines(c(x[-at], "# my own note"), f)
   before <- tools::md5sum(f)
   req <- tfl_ai_requests(d)
-  r <- suppressMessages(tfl_ai_run(d, requests = req$request[grepl("T-14-3-1", req$outputs)]))$reports
+  r <- suppressWarnings(suppressMessages(tfl_ai_run(d, requests = req$request[grepl("T-14-3-1", req$outputs)])))$reports
   k <- r[r$output_id == "T-14-3-1", ]
   expect_identical(k$built, "built")
   expect_identical(tools::md5sum(f), before)
   # (the overall row is in what was built)
   facts <- readLines(file.path(d, sub("[.]rtf$", "-facts.txt", k$rtf)), encoding = "UTF-8")
-  expect_true(any(grepl("any .*adverse event|any TEAE|overall", facts, ignore.case = TRUE)))
+  expect_true(any(grepl("at least one TEAE", facts, fixed = TRUE)))
   # what the copy will add is said before it (step 4's dialog)
   expect_identical(.ai_adopt_adds(d, "T-14-3-1")$overall, "T-14-3-1")
   suppressMessages(tfl_ai_adopt(d, "T-14-3-1"))
