@@ -1,6 +1,5 @@
 "en","ja"
 "stopped by the user","ユーザーが中止"
-"ERROR remains","ERROR が残っています"
 "ERROR remains: go on in step 3","ERROR が残っています（手順 3 で直します）"
 "Requests done","済んだ依頼"
 "Results by status","結果（状態別）"
@@ -50,3 +49,4 @@
 "not sent yet","まだ送っていません"
 "no answer yet","まだ答えがありません"
 "Every request has its answer. Tick the ones to send once more.","全部に答えがあります。もう一度送る依頼を選んでください。"
+"WARNING (no program yet): go on in step 3","WARNING（まだプログラムを作れません）: 手順 3 で直します"
