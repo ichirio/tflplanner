@@ -104,6 +104,9 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   paste0("%s: the report has no object named `ard`, the one object that joins the study ARD ",
          "(its analyses %s make no ARD). Name its ARD `ard`, or bind several into one: ",
          "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`."),
+  # (tflspec's: a report with no `label:`, the Check's sentence, 5-1-5-1-1)
+  paste0("the report has no `label:`: every report has one (its title, {OUTPUT_TITLE}); ",
+         "write it in `label:` (the report's Description in the app)."),
   # (a study with the bundled series' old template names, 1-1-8-3:
   # .old_names_check())
   paste0("The study has old names of the bundled templates (%s), which this tflspec ",

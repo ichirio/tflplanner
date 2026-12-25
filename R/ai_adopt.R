@@ -56,12 +56,13 @@
 #' is adopted as it is.  Where they cannot be filled, the report is adopted
 #' without, and a message says so.
 #'
-#' A draft with an error -- its YAML cannot be read as a report file, or
-#' the last collection ([tfl_ai_collect_answers()], `ai/manifest.csv`, when
-#' not older than the draft) marked it `error` -- is never copied, and
-#' never written over a study file: it is skipped (`skipped (error)`), the
-#' other drafts are adopted, and one message names each skipped report with
-#' its first error.  Drafts with warnings are adopted.  When every draft
+#' A draft that does not read -- its YAML cannot be read as a report file --
+#' is never copied, and never written over a study file: it is skipped
+#' (`skipped (error)`), the other drafts are adopted, and one message names
+#' each skipped report with its first error.  A draft that reads is copied
+#' whatever the check found in it (an unknown template, analysis set or
+#' variable: step 3 says WARNING, "reads, no program can be made yet"); the
+#' check's record and the files' times do not decide it.  When every draft
 #' asked for has an error, nothing is copied (and it is not an R error).
 #' A report with no draft (a request never answered) is `no draft`, quietly.
 #'
@@ -112,12 +113,13 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   drafts <- list.files(file.path(study_dir, a), "[.]ya?ml$", full.names = TRUE)
   ids <- tools::file_path_sans_ext(basename(drafts))
   want <- outputs %||% ids
-  # (a draft with an error is not adopted: it would make the study unreadable)
-  bad <- .ai_adopt_errors(study_dir, a, drafts[match(want, ids)], want)
-  # (a draft whose R calls a function a draft may not: refused, before
-  # anything reads it further, 6-5-1-2)
-  refused <- .ai_adopt_refused(study_dir, drafts[match(setdiff(want, names(bad)), ids)],
-                               setdiff(want, names(bad)))
+  # (a draft that does not read is not adopted: it would make the study
+  # unreadable; nor one whose R calls a function a draft may not, before
+  # anything reads it further, 6-5-1-2.  One function says it, 6-5-1-8: the
+  # same step 3 and step 4 show)
+  stt <- .ai_draft_state(study_dir, a, want)
+  bad <- stats::setNames(stt$why[stt$kind %in% "unreadable"], stt$output_id[stt$kind %in% "unreadable"])
+  refused <- stats::setNames(stt$why[stt$kind %in% "refused"], stt$output_id[stt$kind %in% "refused"])
   bad <- c(bad, refused)
   want_ok <- setdiff(want, names(bad))
   dest_dir <- file.path(tflspec::.spec_dir(study_dir), "outputs")
@@ -226,21 +228,25 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out
 }
 
+# A report's title in the list of reports (spec/toc.yml): its `label`, NA
+# when the list has none
+.ai_toc_title <- function(study_dir, id) {
+  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
+  e <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list() else list()
+  for (x in e) if (is.list(x) && identical(as.character(x$id %||% NA), id)) {
+    l <- x$label
+    if (is.character(l) && length(l) == 1L && !is.na(l) && nzchar(trimws(l))) return(trimws(l))
+  }
+  NA_character_
+}
+
 # A draft with no `label:`: its report's title in the list of reports
 # (spec/toc.yml), else none.  Named by report id: the title ("" for a draft
 # with a label of its own, or with no title in the list too), attribute
 # `state`: "filled" (the list gave one), "missing" (the list has none either),
 # NA (the draft has its own label: never touched, or it does not read)
 .ai_label_plan <- function(study_dir, src, ids) {
-  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
-  e <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list() else list()
-  list_title <- function(id) {
-    for (x in e) if (is.list(x) && identical(as.character(x$id %||% NA), id)) {
-      l <- x$label
-      if (is.character(l) && length(l) == 1L && !is.na(l) && nzchar(trimws(l))) return(trimws(l))
-    }
-    NA_character_
-  }
+  list_title <- function(id) .ai_toc_title(study_dir, id)
   state <- rep(NA_character_, length(ids))
   title <- rep("", length(ids))
   for (i in seq_along(ids)) {
@@ -315,10 +321,43 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   }, "", USE.NAMES = FALSE)
 }
 
-# The drafts that have an error, named by report id: the first error, one
-# line.  A draft whose YAML cannot be read as a report file; one the last
-# collection's `ai/manifest.csv` (step 3: tfl_ai_collect_answers()) marks
-# `error`, when the manifest is not older than the draft.  `src`: the drafts' files (NA: none), `ids` theirs.
+# A draft's state as step 3 and the copy say it (6-5-1-8): one row a report
+# id, `state` "error" for a draft that does not read as a report file
+# (`kind` "unreadable") or whose R calls a function a draft may not
+# (`kind` "refused"), with `why`; "reads" for the others (a finding of the
+# SPEC check, even an error finding, does not stop the copy: the report then
+# says WARNING); NA for no draft.  The findings' own levels are the check's.
+.ai_draft_state <- function(study_dir, a, ids) {
+  src <- file.path(study_dir, a, paste0(ids, ".yml"))
+  src[!file.exists(src)] <- NA_character_
+  out <- data.frame(output_id = ids, state = ifelse(is.na(src), NA_character_, "reads"),
+                    kind = NA_character_, why = NA_character_, stringsAsFactors = FALSE)
+  bad <- .ai_adopt_errors(study_dir, a, src, ids)
+  out$kind[match(names(bad), ids)] <- "unreadable"
+  out$why[match(names(bad), ids)] <- unname(bad)
+  rest <- setdiff(ids[!is.na(src)], names(bad))
+  ref <- .ai_adopt_refused(study_dir, src[match(rest, ids)], rest)
+  out$kind[match(names(ref), ids)] <- "refused"
+  out$why[match(names(ref), ids)] <- unname(ref)
+  out$state[!is.na(out$kind)] <- "error"
+  out
+}
+
+# A report's level as every screen says it, from the check's finding level
+# (`status`: ok, warning, error, no answer) and the draft's state: an error
+# finding on a draft that reads is a WARNING (it is copied; no program can be
+# made yet), and only a draft that does not read, or is not allowed, an ERROR
+.ai_shown_level <- function(status, state) {
+  status <- as.character(status)
+  down <- status %in% "error" & state %in% "reads"
+  status[down] <- "warning"
+  status
+}
+
+# The drafts that do not read, named by report id: the first error, one
+# line (a draft whose YAML cannot be read as a report file).  The check's
+# record (ai/manifest.csv) and the files' times play no part: .ai_draft_state()
+# says the state.  `src`: the drafts' files (NA: none), `ids` theirs.
 .ai_adopt_errors <- function(study_dir, a, src, ids) {
   out <- character()
   has <- !is.na(src)
@@ -327,22 +366,6 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     if (inherits(r, "error")) {
       out[ids[i]] <- tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:",
                                         conditionMessage(r)))
-    }
-  }
-  mf <- file.path(study_dir, "ai", "manifest.csv")
-  rest <- setdiff(ids[has], names(out))
-  if (length(rest) && file.exists(mf)) {
-    m <- .ai_csv_read(mf)
-    if (!is.null(m) && all(c("output_id", "status") %in% names(m))) {
-      for (id in rest) {
-        j <- which(m$output_id == id & m$status %in% "error")
-        f <- src[match(id, ids)]
-        if (length(j) && file.mtime(f) <= file.mtime(mf)) {
-          why <- if ("reason" %in% names(m) && !is.na(m$reason[j[1L]])) m$reason[j[1L]] else
-            "the last check found an error"
-          out[id] <- tflspec::.ai_one_line(why)
-        }
-      }
     }
   }
   out

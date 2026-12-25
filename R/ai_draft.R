@@ -159,7 +159,51 @@
   # one level a report, for the status line, the table and step 4 alike: the
   # collect's, raised where the check (the build too) finds worse
   x$reports <- .ai_merge_levels(x$reports, x$checks)
+  # the draft's state (6-5-1-8): what the screens say and the copy obeys; the
+  # findings' own level stays in `status`, which the repairs and the builds read
+  x$reports <- .ai_add_state(path, x$reports, x$checks)
   x
+}
+
+# `reports` with `state` (ok, warning, error, no answer): the one function
+# of the copy (.ai_draft_state()) says which drafts do not read or are not
+# allowed (ERROR); the others with a finding are WARNING, the rest as
+# their level.  A report with no title says where its title comes from.
+.ai_add_state <- function(path, reports, checks = NULL) {
+  if (is.null(reports) || !nrow(reports)) return(reports)
+  a <- .ai_area(path) %||% tflspec::.study_path("outputs")
+  st <- .ai_draft_state(path, a, reports$output_id)
+  k <- match(reports$output_id, st$output_id)
+  reports$state <- .ai_shown_level(reports$status, st$state[k])
+  reports$state[st$state[k] %in% "error"] <- "error"
+  # (`noprog`: the finding that makes it WARNING still stops a program -- an
+  # error finding other than the missing title, which no program waits for)
+  reports$noprog <- reports$status %in% "error" & reports$state %in% "warning"
+  pr <- checks$problems
+  if (is.data.frame(pr) && nrow(pr)) {
+    isl <- pr$level %in% "error" & grepl("no `?label:?`?\\b|has no label|no label", pr$message)
+    other <- unique(pr$output_id[pr$level %in% "error" & !isl])
+    # (only the title's finding: a program can be made)
+    reports$noprog <- reports$noprog & !(reports$output_id %in% unique(pr$output_id[isl]) &
+                                           !reports$output_id %in% other)
+    lab <- pr[pr$level %in% "error" & grepl("no `?label:?`?\\b|has no label|no label", pr$message), , drop = FALSE]
+    for (id in unique(lab$output_id)) {
+      i <- match(id, reports$output_id)
+      if (is.na(i) || !reports$state[i] %in% "warning") next
+      t <- .ai_toc_title(path, id)
+      note <- if (is.na(t)) "the list of reports has no title for it either: write the report's Description"
+              else sprintf("the list of reports' title \"%s\" is filled in when it is copied", t)
+      reports$first[i] <- paste0(if (!is.na(reports$first[i])) paste0(reports$first[i], " -- ") else "", note)
+    }
+  }
+  reports
+}
+
+# The level a report is shown at: its state (6-5-1-8) where the check has
+# made one, else its status
+.ai_state_of <- function(reports) {
+  if (is.null(reports)) return(character())
+  as.character(if ("state" %in% names(reports)) reports$state else reports$status)
 }
 
 # ---- the last check kept (#1185) -------------------------------------------
@@ -262,9 +306,12 @@
 .ai_list_levels <- function(d, reports) {
   if (is.null(d) || is.null(reports) || !nrow(reports)) return(d)
   rk <- c(.ai_status_rank, draft = 1L, `not answered` = 3L)
+  shown <- .ai_state_of(reports)
+  if (is.null(d$noprog)) d$noprog <- rep(FALSE, nrow(d))
   for (i in seq_len(nrow(reports))) {
     j <- match(reports$output_id[i], d$output_id)
-    s <- reports$status[i]
+    s <- shown[i]
+    if (!is.na(j)) d$noprog[j] <- isTRUE(reports$noprog[i])
     if (is.na(j) || !s %in% c("warning", "error")) next
     cur <- as.character(d$status[j])
     if (is.na(cur) || !cur %in% names(rk) || rk[[cur]] < rk[[s]]) {
@@ -401,7 +448,7 @@
 .ai_request_status <- function(requests, reports) {
   if (is.null(reports) || !nrow(reports)) return(rep(NA_character_, length(requests)))
   vapply(requests, function(q) {
-    s <- reports$status[reports$request == q]
+    s <- .ai_state_of(reports)[reports$request == q]
     if (!length(s)) NA_character_ else s[which.max(.ai_status_rank[s])]
   }, "", USE.NAMES = FALSE)
 }
@@ -414,14 +461,14 @@
   vapply(seq_along(requests), function(i) {
     if (is.na(st[i])) return(NA_character_)
     if (identical(st[i], "no answer")) return(t(.ai_check_level(st[i])))
-    paste(t(.ai_check_level(st[i])), sum(reports$request == requests[i] & reports$status == st[i]))
+    paste(t(.ai_check_level(st[i])), sum(reports$request == requests[i] & .ai_state_of(reports) == st[i]))
   }, "")
 }
 
 # The status line's counts: requests, answers, reports by status
 .ai_counts <- function(requests, collected = NULL) {
   r <- collected$reports
-  st <- if (is.null(r)) character() else r$status
+  st <- if (is.null(r)) character() else .ai_state_of(r)
   # (each report once, though two requests list it: a conventions request
   # and the report's own -- as step 4's list counts them)
   ids <- function(x) {
