@@ -202,3 +202,25 @@ test_that("6-6-1-17: a request answered or left, then written anew with another 
   Sys.setFileTime(file.path(d, "ai", "requests", "r-2.md"), as.POSIXct("2026-12-25 11:00:00"))
   expect_identical(unname(.ai_api_request_states(d)), c("ok", "new", "ok", "ok", "ok", "ok"))
 })
+
+test_that("6-6-1-16-3: a press while another send has just started opens no dialog, though the card does not show it yet", {
+  local_home()
+  local_api_run_home()
+  d <- rest_study()
+  tfl_ai_api_study_connection_set(d, "claude")
+  rest_job(d, "20261225-100000", paste0("r-", 1:6), "r-1")
+  opened <- 0L
+  local_mocked_bindings(showModal = function(ui, session = NULL) opened <<- opened + 1L, .package = "shiny")
+  shiny::testServer(pick_server(d), {
+    invisible(output$api_jobs)
+    session$setInputs(api_rest = 1L)
+    expect_identical(opened, 1L)
+    # (a job of this R's process: alive)
+    log <- file.path(d, "ai", "api", "logs", "20261225-110000")
+    dir.create(log)
+    .ai_api_job_write(log, .ai_api_job_fill(list(job = basename(log), state = "running", N = 1L, requests = "r-2", pid = Sys.getpid(),
+                                                 created = format(.proc_created(Sys.getpid()), digits = 15)), NA))
+    session$setInputs(api_rest = 2L, api_send = 1L)
+    expect_identical(opened, 1L)
+  })
+})

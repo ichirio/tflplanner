@@ -98,7 +98,7 @@ ai_api_jobs_panel <- function(ns) {
 .ai_jobs_pick_state <- function(state, t) {
   w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("could not be fixed"))
   if (is.null(state) || !state %in% names(w)) return(NULL)
-  shiny::span(class = paste("ms-1", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
+  shiny::span(class = paste("ms-1 text-nowrap", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
 }
 
 # The requests to tick, each with its reports: which go with "Send to the
@@ -433,7 +433,9 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   ask <- function(rest) {
     p <- shiny::isolate(path())
     if (is.null(p)) return()
-    can <- .ai_jobs_can(p, shiny::isolate(jobs()), t, shiny::isolate(off_of(p)))
+    # (the jobs as they stand now: a press while a send was starting comes
+    # here before the card is drawn again)
+    can <- .ai_jobs_can(p, tfl_ai_api_jobs(p), t, shiny::isolate(off_of(p)))
     if (nzchar(can$why) || (rest && !length(can$rest)) || (!rest && !length(can$pick))) return()
     # (what the dialog says is what goes)
     armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick)
