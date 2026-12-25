@@ -112,3 +112,108 @@ test_that("the job's folder opens from its row; a name not in the list opens not
   expect_length(opened, 1L)
   expect_match(opened, "20261218-100000$")
 })
+
+# A job that came to its end with requests stopped: r-1 OK, r-2 and r-3
+# stopped (`reason`), job.json as the job's process writes it
+jobs_stopped_study <- function(status, reason, env = parent.frame()) {
+  d <- jobs_view_study("done", env = env)
+  log <- file.path(d, "ai", "api", "logs", "20261218-100000")
+  st <- .ai_api_job_fill(.ai_api_job_read(log), status, questions = 0L, cost = 0.25)
+  st$why <- .ai_api_job_why(data.frame(status = status, reason = reason))
+  .ai_api_job_write(log, st)
+  d
+}
+
+test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 'done'; the reason stands under its row", {
+  local_home()
+  expired <- paste0("error: The connection \"sso\" stopped at: the AWS keys have expired (HTTP 403). ",
+                    "Take new ones from the AWS access portal and put them in again: the keyring.")
+  d <- jobs_stopped_study(c("ok", "stopped", "stopped"), c("", expired, expired))
+  j <- tfl_ai_api_jobs(d)
+  expect_identical(j$why, "expired")
+  expect_identical(j$reason, expired)
+  ja <- function(x) tr(x, "ja")
+  h <- as.character(.ai_jobs_table(j, d, shiny::NS("ai"), ja))
+  expect_match(h, "一部中断", fixed = TRUE)
+  expect_match(h, "text-bg-warning", fixed = TRUE)
+  expect_no_match(h, "text-bg-success", fixed = TRUE)
+  expect_match(h, "AWS のキーの有効期限が切れています", fixed = TRUE)
+  expect_match(h, "rest = TRUE", fixed = TRUE)
+  expect_no_match(h, "The connection", fixed = TRUE)
+  # nothing got through: "stopped"; another reason: the error file's sentence
+  d2 <- jobs_stopped_study(rep("stopped", 3L), c("error: timed out after 600 s", "", ""))
+  j2 <- tfl_ai_api_jobs(d2)
+  expect_identical(j2$why, "other")
+  h2 <- as.character(.ai_jobs_table(j2, d2, shiny::NS("ai"), identity))
+  expect_match(h2, ">stopped<", fixed = TRUE)
+  expect_no_match(h2, "partly stopped|>done<")
+  expect_match(h2, "error: timed out after 600 s", fixed = TRUE)
+  # a job with nothing stopped: as before, no line under it
+  j3 <- tfl_ai_api_jobs(jobs_view_study("done"))
+  expect_true(is.na(j3$why) && is.na(j3$reason))
+  h3 <- as.character(.ai_jobs_table(j3, d, shiny::NS("ai"), identity))
+  expect_match(h3, ">done<", fixed = TRUE)
+  expect_no_match(h3, "ai-jobs-why-row", fixed = TRUE)
+})
+
+test_that("the reason line stands under the newest job alone; the last of a chain carries its own", {
+  local_home()
+  expired <- "error: The connection \"sso\" stopped at: the AWS keys have expired (HTTP 403)."
+  d <- withr::local_tempdir()
+  writeLines("study_id: DMY-001", file.path(d, "study.yml"))
+  job <- function(name, status, reason = NULL, after = NA_character_, state = "done") {
+    log <- file.path(d, "ai", "api", "logs", name)
+    dir.create(log, recursive = TRUE, showWarnings = FALSE)
+    st <- .ai_api_job_fill(list(job = name, study_id = "DMY-001", state = state, started = "2026-12-24 10:00:00",
+                                ended = "2026-12-24 10:20:00", N = length(status),
+                                requests = paste0("r-", seq_along(status)), after = after), status)
+    if (!is.null(reason)) st$why <- .ai_api_job_why(data.frame(status = status, reason = reason))
+    .ai_api_job_write(log, st)
+  }
+  lines <- function() {
+    j <- tfl_ai_api_jobs(d)
+    h <- as.character(.ai_jobs_table(j, d, shiny::NS("ai"), identity))
+    list(n = lengths(regmatches(h, gregexpr("ai-jobs-why-row", h, fixed = TRUE))), h = h, j = j)
+  }
+  A <- "20261224-100000"; B <- "20261224-110000"; C <- "20261224-120000"
+  job(A, c("ok", "ok", rep("stopped", 4L)), c("", "", rep(expired, 4L)))
+  expect_identical(lines()$n, 1L)
+  # B after A, done: no line at all; A keeps its state and counts
+  job(B, rep("ok", 4L), after = A)
+  x <- lines()
+  expect_identical(x$n, 0L)
+  expect_match(x$h, "partly stopped", fixed = TRUE)
+  expect_match(x$h, "OK 2 \u00b7 stopped 4", fixed = TRUE)
+  # B running (its process is gone here, so it reads stopped; no reason of its own): none under A
+  job(B, c("ok", NA, NA, NA), after = A, state = "running")
+  expect_identical(lines()$n, 0L)
+  # B stopped too: only B's row carries the reason
+  job(B, c("ok", rep("stopped", 3L)), c("", rep(expired, 3L)), after = A)
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  at <- function(p) grep(p, rows, fixed = TRUE)
+  expect_identical(at("ai-jobs-why-row"), at(paste0("data-job=\"", B, "\"")) + 1L)
+  # a chain A, B, C: C done -> none; C stopped -> under C alone
+  job(C, rep("ok", 3L), after = B)
+  expect_identical(lines()$n, 0L)
+  job(C, c("ok", "stopped", "stopped"), c("", "error: timed out", ""), after = B)
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  expect_identical(grep("ai-jobs-why-row", rows, fixed = TRUE), grep(paste0("data-job=\"", C, "\""), rows, fixed = TRUE) + 1L)
+  expect_match(x$h, "error: timed out", fixed = TRUE)
+  # a later send that goes on from none (everything sent again): the line is under it alone,
+  # the older rows keep their state without one
+  D <- "20261224-130000"
+  job(D, c("ok", "stopped"), c("", expired))
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  expect_identical(grep("ai-jobs-why-row", rows, fixed = TRUE), grep(paste0("data-job=\"", D, "\""), rows, fixed = TRUE) + 1L)
+  # the newest with stopped requests and no "why" (written by an older version): no line, no error
+  job("20261224-140000", c("ok", "stopped"))
+  x <- lines()
+  expect_identical(x$n, 0L)
+  expect_true(is.na(x$j$why[x$j$job == "20261224-140000"]))
+})

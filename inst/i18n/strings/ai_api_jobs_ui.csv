@@ -14,3 +14,5 @@
 "The study's sends to the AI's API, the newest first: read here, never sent or stopped. Send and stop from R with the lines below; a send goes on when the app is closed.","この試験の AI の API への送信です（新しい順）。ここでは見るだけで、送信も停止もしません。送信と停止は下の行を R で実行します。送信はアプリを閉じても続きます。"
 "A send whose R process has gone without its end (the PC turned off or asleep) is stopped. The cost is the replies billed so far.","終わりを書かずに R のプロセスがなくなった送信（PC の電源断やスリープ）は「中断」です。費用はここまでに課金された応答の分です。"
 "After %s","%s の続き"
+"partly stopped","一部中断"
+"The AWS keys have expired. Put new keys in at ""0 AI settings"", then send the rest: tfl_ai_api_start(..., rest = TRUE).","AWS のキーの有効期限が切れています。「0 AI の設定」で新しいキーを入れてから、残りを送ってください: tfl_ai_api_start(..., rest = TRUE)。"

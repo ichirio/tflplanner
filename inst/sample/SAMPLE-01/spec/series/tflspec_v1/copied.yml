@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9239
-  at: 2026-12-24 02:05:45
-  md5: bc14bc924f5a8976c7798a2381303686
+  at: 2026-12-24 17:19:20
+  md5: 7d5886aac30e8f1155d6efe1aa1fa733
 setup_code.yml:
   from:
     source: package
@@ -71,7 +71,7 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9239
     template: f_box
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: 42dbb20e15bb1566a18ff5ad2908fb75
 templates/f_forest_hr.yml:
   from:
@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9239
     template: f_km
-  at: 2026-12-25 00:56:07
-  md5: 00b47efd2b0c193a7a94db0ac669de8d
+  at: 2026-12-25 12:00:00
+  md5: 0a0ef7ddb7ecdfe2e02c8506818e5bbc
 templates/f_km_fn.yml:
   from:
     source: package
@@ -94,19 +94,26 @@ templates/f_km_fn.yml:
     template: f_km_fn
   at: 2026-12-23 18:18:21
   md5: a4041bab262f875a5eaf4e687741b0cf
+templates/f_rate_plot.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: f_rate_plot
+  at: 2026-12-25 06:45:26
+  md5: c32540b6a368ce0d90baf3815419d148
 templates/f_scatter_ref.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-24 11:57:41
+  at: 2026-12-24 12:33:42
   md5: 591341a1c85276c08240ca56067fda8a
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_trend
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: b0f6ddeea8fe4c6e10c3adf199722acd
 templates/l_records.yml:
   from:
@@ -155,7 +162,7 @@ templates/sample_km_hybrid.yml:
     source: package
     version: 0.0.24.9239
     template: sample_km_hybrid
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: f1c930f843a0ebb3c57da1b1e1e12d5a
 templates/sample_shift_fn.yml:
   from:
@@ -204,8 +211,8 @@ templates/t_hierarchy.yml:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 01:32:21
-  md5: 3d54698cf0555b32da50aed8869275bb
+  at: 2026-12-25 09:49:36
+  md5: a92ee99469912d5e970ac6a9ae7a18ad
 templates/t_lab_shift.yml:
   from:
     source: package
@@ -253,12 +260,12 @@ templates/t_response.yml:
     source: package
     version: 0.0.24.9239
     template: t_response
-  at: 2026-12-25 03:01:34
-  md5: a5c269f3705df43ebad9f22074fb14d8
+  at: 2026-12-25 07:44:39
+  md5: e2e16619a2bf71dbaca172f73329e185
 templates/t_survival.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: t_survival
-  at: 2026-12-25 03:01:18
-  md5: 59edce6316dfb3cf3fbb21251b169655
+  at: 2026-12-25 09:48:59
+  md5: 5a72090d0b567887cc6aa798508deb94
