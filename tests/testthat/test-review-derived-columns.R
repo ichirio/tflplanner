@@ -2,8 +2,7 @@
 
 rdc_review <- function(then, variable) {
   s <- .rv_study()
-  ad <- s$ard$analysis_data
-  s$ard$analysis_data$then <- if ("then" %in% names(ad)) NA_character_ else NA_character_
+  s$ard$analysis_data$then <- NA_character_
   s$ard$analysis_data$then[s$ard$analysis_data$data_id == "adae_sub"] <- then
   an <- s$ard$analyses
   i <- which(an$data %in% "adae_sub")[1L]
