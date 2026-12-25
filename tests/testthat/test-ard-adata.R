@@ -30,3 +30,16 @@ test_that("the datasets of an analysis data include those its join reads", {
   ad$join[3] <- "join(resp_sub, by = X) | join(ADRS, by = Y)"
   expect_identical(.adata_datasets(ad, "resp_sub"), "ADSL")
 })
+
+test_that("the datasets of an analysis data include those its code or then reads by name", {
+  # a data made by R of its own that reads another data of the report (the screen's `code`)
+  ad <- data.frame(
+    data_id = c("adsl_sub", "adrs_sub", "mine"),
+    from = c("ADSL", "ADRS", "adsl_sub"),
+    population_id = NA_character_, subjects_in = NA_character_,
+    code = c(NA, NA, "adsl_sub |> dplyr::left_join(adrs_sub, by = 'USUBJID')"),
+    then = NA_character_, stringsAsFactors = FALSE)
+  expect_identical(.adata_datasets(ad, "mine"), c("ADSL", "ADRS"))
+  ad$code[3] <- "adsl_sub |> dplyr::filter(" # not R: no data read, no error
+  expect_identical(.adata_datasets(ad, "mine"), "ADSL")
+})

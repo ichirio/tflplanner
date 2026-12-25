@@ -77,25 +77,6 @@ e2e_run <- function(s, ...) {
   invisible(r)
 }
 
-# a study of tflspec's example ADaM, registered in the test's home
-e2e_study <- function(id, datasets, home) {
-  d <- file.path(studies_root(home), id)
-  dir.create(file.path(d, study_layout()[["adam"]]), recursive = TRUE)
-  dat <- list()
-  for (x in datasets) {
-    e <- new.env()
-    utils::data(list = x, package = "tflspec", envir = e)
-    dat[[x]] <- e[[x]]
-    saveRDS(e[[x]], file.path(d, study_layout()[["adam"]], paste0(x, ".rds")))
-  }
-  invisible(tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
-  # (the study's copy of the whole series, as create_study() makes one:
-  # tflspec's kit copies none)
-  invisible(tfl_copy_templates(d, series = test_series))
-  invisible(suppressMessages(register_study(d, home = home)))
-  list(path = d, data = dat)
-}
-
 # each report's status after the run, and the first error its logs say
 e2e_results <- function(s, ids) {
   st <- study_status(s)
@@ -235,59 +216,14 @@ test_that("every template of the study's series makes its report in an official 
   st <- e2e_study("TPL-ALL", c("adsl", "adae", "adlb", "adtte", "adrs", "advs", "adex", "adtr"), home)
   s <- suppressMessages(open_study("TPL-ALL", home = home))
   dat <- st$data
-  first <- function(x) as.character(unique(x[!is.na(x)]))[1L]
-  # what the dialog's required fields would hold, as typed: the series'
-  # arguments (the data a template reads by its kind of report)
-  from_of <- list(l_records = "ADAE", f_trend = "ADVS", f_box = "ADVS", t_by_visit = "ADVS",
-                  t_listing_summary = "ADVS")
-  param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
-                   t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
-                   f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD),
-                   t_lab_shift = first(dat$adlb$PARAMCD), t_lab_shift_grade = first(dat$adlb$PARAMCD),
-                   t_response = "BOR", t_survival = first(dat$adtte$PARAMCD))
-  # (what a template's required fields still lack: f_rate_plot's row, with its id,
-  # f_scatter_ref's one record a subject)
-  extra_of <- list(f_rate_plot = list(events = list(list(id = "ANY", label = "Any adverse event", where = "TRUE",
-                                                              data = "rec_sub"))),
-                   f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'),
-                   t_lab_shift = list(where = 'AVISIT == "WORST POST-BASELINE"'))
-
-  typed <- list(population = "SAF", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
-                columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
-                events = list(list(label = "Any adverse event", where = "TRUE")))
-  # (the samples of the series -- `ai: false`, sample_*: not a report's
-  # template; t_pk_conc reads ADPC, which this study has not)
-  kinds <- report_types()
-  tp <- do.call(rbind, lapply(kinds, function(k) .tpl_list(k, s$path)))
-  tp <- tp[!grepl("/(sample_|t_pk_conc$)", tp$name), , drop = FALSE]
   p <- s$planner
   ids <- character()
-  for (i in seq_len(nrow(tp))) {
-    n <- tp$name[i]
-    short <- sub("^.*/", "", n)
-    prm <- .tpl_params(n)
-    args <- list()
-    for (x in .tpl_shown(prm)) {
-      if (!isTRUE(x$required)) next
-      # (the def's own sample first; the typed values only where it has none)
-      v <- .tpl_dialog_start(x, sample = TRUE) %||%
-        switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
-      if (!is.null(v)) args[[x$name]] <- v
-    }
-    # (an argument with no default starts with the template's sample value,
-    # as a new full report is written: .tpl_dialog_start(sample = TRUE) --
-    # the analysis variables a template has no default for, e.g. t_summary's)
-    for (x in .tpl_shown(prm)) {
-      if (!is.null(args[[x$name]]) || !is.null(.tpl_dialog_start(x))) next
-      v <- .tpl_dialog_start(x, sample = TRUE) %||% typed[[x$name]]
-      if (!is.null(v)) args[[x$name]] <- v
-    }
-    args[names(extra_of[[short]])] <- extra_of[[short]]
-    id <- paste0("X-", gsub("_", "-", short))
-    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, tp$kind[i], label = short,
-                                                         template = list(name = n, args = args)), "SAF")
-    p <- .spec_add_output(p, o, label = short, population = "SAF")
-    ids <- c(ids, id)
+  # (the values of the test: helper-template-values.R, the quick check's too)
+  for (cs in template_value_cases(s$path, dat)) {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(cs$id, cs$kind, label = cs$short,
+                                                         template = list(name = cs$name, args = cs$args)), "SAF")
+    p <- .spec_add_output(p, o, label = cs$short, population = "SAF")
+    ids <- c(ids, cs$id)
   }
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
