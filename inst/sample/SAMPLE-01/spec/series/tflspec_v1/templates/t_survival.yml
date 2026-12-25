@@ -536,9 +536,9 @@ analysis:
     method: km
     data: adtte_sub
     variables: ["{by}"]
-    # the estimate and its limits only: the call's own rows of the confidence level and type (no group) are
-    # the same as KM's, and bind_items() would warn of them
-    statistics: [estimate, conf.low, conf.high]
+    # without the call's own rows of the level and type (no group): they are the same as KM's, and
+    # bind_items() would warn of them; n.risk and std.error of each time point stay
+    statistics: [n.risk, estimate, std.error, conf.low, conf.high]
     args: !r 'y = "survival::Surv({time}, {censor} == 0)", times = c({times_text}), method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
     when: "{use_rate}"
   - id: COX
