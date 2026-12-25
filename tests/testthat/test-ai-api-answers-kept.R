@@ -52,6 +52,25 @@ test_that("6-6-6-4-2: an answer stays with its question when the new reply asks 
   expect_true("mean" %in% tfl_ai_decisions_read(d)$decision)
 })
 
+test_that("6-6-6-4-2: a question answered before and asked again: the newer answer replaces the older", {
+  d <- kept_study()
+  pop <- "Q1 [demographics-1] T-14-1-1: which population?"
+  other <- "Q1 [demographics-1] T-14-1-1: mean or median first?"
+  answer <- function(id, x) suppressMessages(tfl_ai_api_answer(d, stats::setNames(list(x), paste0("demographics-1:", id))))
+  tfl_ai_decisions_write(d, data.frame(scope = "all", topic = "mine", decision = "my own", source = "person"))
+  ask(d, "demographics-1", pop)
+  answer("Q1", "the safety population")
+  # the next reply does not ask it (its answer is given before), the one after does
+  ask(d, "demographics-1", other)
+  answer("Q1", "mean")
+  expect_identical(.ai_api_answers_before(d)$answer, "the safety population")
+  ask(d, "demographics-1", c(other, "Q2 [demographics-1] T-14-1-1: Which population? -- default taken: SAF"))
+  answer("Q2", "the ITT population")
+  expect_identical(tfl_ai_decisions_read(d)$decision, c("my own", "mean", "the ITT population"))
+  expect_identical(nrow(.ai_api_answers_before(d)), 0L)
+  expect_identical(tfl_ai_api_questions(d)$answer, c("mean", "the ITT population"))
+})
+
 test_that("6-6-6-4-2: an answer line of before the question's text was kept is listed with its number and topic", {
   d <- kept_study()
   ask(d, "demographics-1", "Q1 [demographics-1] T-14-1-1: mean or median first?")
@@ -85,6 +104,31 @@ test_that("6-6-6-4-3: an answer goes into its one line and comes back as typed: 
                                                    stringsAsFactors = FALSE)))
   expect_identical(tfl_ai_api_questions(d)$answer, want)
   expect_identical(nrow(tfl_ai_decisions_read(d)), length(ans))
+})
+
+test_that("6-6-6-4-2: in the questions' new form the question alone, with its reports, decides whether it is the same", {
+  form <- function(id, report, question, choices, default) {
+    sprintf("%s [demographics-1] %s: %s\n  where: shell, row 3: x\n  choices: %s\n  -- default taken: %s",
+            id, report, question, choices, default)
+  }
+  a <- form("Q1", "T-14-1-1", "TRT01A or TRT01P?", "(a) TRT01A: as treated; (b) TRT01P: as planned", "TRT01A")
+  b <- form("Q4", "T-14-1-1", "TRT01A or TRT01P?", "(a) TRT01P: the planned arm; (b) TRT01A: the actual arm", "TRT01P")
+  expect_identical(.ai_api_question_key(a), .ai_api_question_key(b))
+  # the same sentence about another report, and another question: not the same
+  expect_false(.ai_api_question_key(a) == .ai_api_question_key(sub("T-14-1-1", "T-14-1-2", a, fixed = TRUE)))
+  expect_false(.ai_api_question_key(a) == .ai_api_question_key(sub("TRT01P?", "ARM?", a, fixed = TRUE)))
+  # the page's row is made anew when the choices are others: its buttons are those of the question
+  q <- data.frame(request = "demographics-1", id = "Q1", text = c(a, sub("as treated", "actual", a, fixed = TRUE)))
+  expect_length(unique(.ai_questions_key(q)), 2L)
+  d <- kept_study()
+  ask(d, "demographics-1", a)
+  suppressMessages(tfl_ai_api_answer(d, list(Q1 = "TRT01P")))
+  ask(d, "demographics-1", b)
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q$id, "Q4")
+  expect_identical(q$answer, "TRT01P")
+  # the default is the answer now: not sent again
+  expect_length(.ai_api_answered(d)$send, 0L)
 })
 
 # A send whose reply asks `reply`; `before_reply(d)` is what the person does
