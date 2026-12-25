@@ -26,6 +26,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")
