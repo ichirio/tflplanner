@@ -94,6 +94,20 @@ test_that("6-6-1-2-7: a change that is kept, or is back however it came, is not 
   expect_error(tfl_ai_api_draft_back(d, "T-14-1-1"), "No send left out")
 })
 
+test_that("6-6-1-2-7: a send that never came to its end (the PC off): the changes are looked for all the same", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- kp_study()
+  kp_label(d, "My own title")
+  kp_mock(kp_good())
+  local_mocked_bindings(.ai_api_drafts_after = function(...) NULL)
+  j <- kp_send(d)
+  expect_identical(tfl_ai_api_rewritten(d)$mine, "My own title")
+  # (not while the send is going on)
+  local_mocked_bindings(tfl_ai_api_jobs = function(...) data.frame(state = "running"))
+  expect_identical(nrow(tfl_ai_api_rewritten(d)), 0L)
+})
+
 test_that("6-6-1-2-5: no copy where the reply gives the draft as it is, and none of what the send wrote itself", {
   skip_on_cran()
   skip_if_not_installed("haven")
