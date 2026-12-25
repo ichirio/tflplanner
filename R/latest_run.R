@@ -190,20 +190,25 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   is.na(ok$path[1L]) || isTRUE(att$finished[1L] > ok$finished[1L])
 }
 
-# When the files a program sources (programs/tfl/fig_setup.R, a setup of
-# the user's) last changed, NA when it sources none.  The program itself is
-# not in it: its md5 says whether it changed.  `but`: files left out.
-.program_sources_time <- function(prog, root, but = character()) {
-  if (!file.exists(prog)) return(as.POSIXct(NA))
+# Is a file the program sources (programs/tfl/fig_setup.R, a setup of the
+# user's) another one than when the run at `run_path` ended: by the md5 of
+# the run's record (a copied study's files have the time of the copy), by its
+# time when the record has it not.  The program itself is not in it: its md5
+# says whether it changed.  `but`: files left out.
+.program_sources_changed <- function(prog, root, run_path, finished, but = character()) {
   txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
   src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
   src <- unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
   path <- function(f) normalizePath(f, "/", mustWork = FALSE)
   src <- src[!path(file.path(root, src)) %in% path(but)]
-  if (!length(src)) return(as.POSIXct(NA))
-  ts <- do.call(c, lapply(file.path(root, src), .mtime))
-  if (all(is.na(ts))) return(as.POSIXct(NA))
-  max(ts, na.rm = TRUE)
+  if (!length(src)) return(FALSE)
+  snap <- if (!is.na(run_path)) .read_run_csv(run_path, "snapshot.csv", c("path", "md5"))
+  was <- if (is.null(snap)) rep(NA_character_, length(src)) else snap$md5[match(src, snap$path)]
+  now <- .md5_kept(file.path(root, src))
+  known <- !is.na(was) & nzchar(was) & !is.na(now)
+  if (any(was[known] != now[known])) return(TRUE)
+  ts <- lapply(file.path(root, src[!known]), .mtime)
+  any(vapply(ts, function(x) isTRUE(x > finished), NA))
 }
 
 # The program is not the one the run ran: its md5 now is not the run's
@@ -212,12 +217,14 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 # setup it used, which is held to by its text (.report_setup_changed()): the
 # setup's time is not looked at -- written again with the same text, it
 # outdates no report
-.program_changed <- function(prog, root, md5, finished, setup = FALSE) {
+.program_changed <- function(prog, root, md5, finished, run_path = NA_character_,
+                             setup = FALSE) {
   if (!file.exists(prog)) return(FALSE)
   if (!is.na(md5) && nzchar(md5)) {
     if (!identical(unname(tools::md5sum(prog)), md5)) return(TRUE)
   } else if (isTRUE(.mtime(prog) > finished)) return(TRUE)
-  isTRUE(.program_sources_time(prog, root, if (setup) .study_setup_present(root) else character()) > finished)
+  .program_sources_changed(prog, root, run_path, finished,
+                           if (setup) .study_setup_present(root) else character())
 }
 
 # The ARD `ard_id`'s definition now is not the one the run at `run_path`
@@ -248,7 +255,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
                                    now = .report_setup_hash(study$path)) {
   root <- study$path
   rec <- .report_setup_recorded(att$path, id)
-  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished, !is.na(rec) && nzchar(rec)))
+  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished, att$path,
+                        !is.na(rec) && nzchar(rec)))
       "program",
     if (.setup_changed_since(root, id, att$path, att$finished, now)) "setup",
     if (!is.na(ard_id) && .ard_changed_since(study, ard_id, att$path))
@@ -313,7 +321,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       info <- report_info(p, ids[k])
       prog <- file.path(root, lay[["programs_tfl"]], info$program)
       rec <- .report_setup_recorded(ok$path[k], ids[k])
-      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], !is.na(rec) && nzchar(rec))) "program",
+      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], ok$path[k],
+                                 !is.na(rec) && nzchar(rec))) "program",
              if (.report_setup_changed(rec, root, now)) "setup",
              if (nzchar(ard_why[[k]])) ard_why[[k]])
       state[k] <- if (length(w)) "outdated" else "ok"

@@ -142,6 +142,7 @@
     ard_preview_out(NULL)
     tpl_fig(NULL)
     tpl_fig_ard(NULL)
+    tpl_fig_made(NULL)
     lf_pv(NULL)
     adata_close()
     batch_list_reset()

@@ -1883,29 +1883,15 @@ $(document).on('shiny:connected', function() {
 }
 
 # A template report as tflspec resolves it (tfl_resolve_output(); NULL when
-# it cannot be).  The last report's kept while it, the study and the
-# study's copies of the templates are the same (a card's fields each ask it
-# as they come back: .tpl_drawn_value()).
-.tpl_resolved_cache <- new.env(parent = emptyenv())
-.tpl_resolved <- function(p, output_id) {
-  .tpl_resolve_kept(p$spec$outputs[[output_id]], p$spec$study, .tpl_resolved_cache)
-}
+# it cannot be).  Kept while it, the study and the study's copies of the
+# templates are the same (a card's fields each ask it as they come back:
+# .tpl_drawn_value()).
+.tpl_resolved <- function(p, output_id) .tpl_resolve_kept(p$spec$outputs[[output_id]], p$spec$study)
 
-# ... of a report `o` in `study`, the last one kept in the environment `k`
-.tpl_resolve_kept <- function(o, study, k) {
+# ... of a report `o` in `study` (kept also with no copy of the series)
+.tpl_resolve_kept <- function(o, study) {
   if (is.null(o)) return(NULL)
-  # (the study's copies of the templates read too: a copy again is a change)
-  dir <- study$dir
-  cp <- if (is.character(dir) && length(dir) == 1L) {
-    list.files(.series_copy_root(dir), recursive = TRUE, full.names = TRUE)
-  }
-  key <- list(o, study, cp, file.mtime(cp))
-  if (isTRUE(k$has) && identical(k$key, key)) return(k$out)
-  out <- tryCatch(tflspec::tfl_resolve_output(o, study), error = function(e) NULL)
-  k$key <- key
-  k$out <- out
-  k$has <- TRUE
-  out
+  tryCatch(.resolved_kept(o, study, .series_copy_state(study$dir)), error = function(e) NULL)
 }
 
 # What tflspec filled in from the study for a template report: the

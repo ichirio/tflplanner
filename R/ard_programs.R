@@ -343,8 +343,11 @@ update_study_ard <- function(study, output_id, timeout = 600) {
     out <- strsplit(study$ard_problem, "\r?\n")[[1L]]
     px <- list(status = 1L)
   } else {
+    # (what it is made from, before it runs: R/ard_fresh.R)
+    print <- tryCatch(.ard_print(study, output_id), error = function(e) NULL)
     px <- .run_rscript(NULL, study$path, timeout, file = prog)
     out <- strsplit(px$stdout, "\r?\n")[[1L]]
+    .keep_work_ard(study, output_id, if (identical(px$status, 0L)) print)
   }
   ok <- identical(px$status, 0L)
   if (!ok) {
