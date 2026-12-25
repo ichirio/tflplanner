@@ -81,7 +81,6 @@ test_that("with its results the reports are made and current, and the study open
   testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
   html <- function(x) paste(as.character(x$html), collapse = "")
   shiny::testServer(server_for(s$meta$study_id), {
-    rv <- session$userData$rv
     type <- stats::setNames(st$type, st$output_id)
     pane <- c(table = "builder_preview", figure = "tpl_fig_out", listing = "lf_preview_out")
     for (k in names(pane)) {
@@ -93,10 +92,8 @@ test_that("with its results the reports are made and current, and the study open
     }
     session$setInputs(target = "14.1.3")
     expect_match(html(output$builder_preview), "This report has been run", fixed = TRUE)
-    p <- rv$p
-    p$spec$outputs[["14.1.3"]]$template$where <- "SEX == \"F\""
-    rv$p <- p
-    session$flushReact()
+    tpl_fill(session, output, "14.1.3", list(population = "FAS"))
+    session$setInputs(step = "content")
     expect_match(html(output$builder_preview), "Nothing yet", fixed = TRUE)
   })
 })
