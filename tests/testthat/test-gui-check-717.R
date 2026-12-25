@@ -138,16 +138,9 @@ gc717_progress <- function(session) {
 
 test_that("#717 item 1: a series template's missing required arguments give one note naming them, and no ARD run", {
   # (the built-in demog's: test-tpl-args-missing-toast.R, #813.  This is the
-  # same rule for the series template the screen check used; it holds once
-  # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
+  # same rule for the series template the screen check used)
   skip_if_quick()
-  home <- local_home()
-  # (the one missing: the variables of the rows, continuous or categorical)
-  id <- gc717_study(home, "G717A", list(population = "SAF", by = "TRT01A"))
-  p <- open_study(id)$planner
-  e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
-  skip_if_not(inherits(e, "tflspec_template_args_missing"),
-              "tflspec_v1/t_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
+  id <- gc717_sample("G717A")
   shown <- gc717_watch()
   ran <- 0L
   local_mocked_bindings(fetch_ard = function(...) {
@@ -155,7 +148,18 @@ test_that("#717 item 1: a series template's missing required arguments give one 
     stop("not to be run")
   })
   shiny::testServer(server_for(id), {
-    session$setInputs(nav = "make", step = "ard", target = "T-717-1", ard_preview = 1)
+    rv <- session$userData$rv
+    # (added as on the screen: a save stops at a report missing its arguments)
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
+                      modal_id = "ZZ-717A", modal_desc = "Summary", modal_section = "")
+    suppressMessages(session$setInputs(add_ok = 1))
+    # (the one missing: the variables of the rows, continuous or categorical)
+    tpl_fill(session, output, "T-ZZ-717A", list(population = "SAF", by = "TRT01A"))
+    e <- tryCatch(tflspec::tfl_resolve_output(rv$p$spec$outputs[["T-ZZ-717A"]], rv$p$spec$study), error = identity)
+    expect_s3_class(e, "tflspec_template_args_missing")
+    expect_identical(as.character(unlist(e$args)), c("continuous", "categorical"))
+    shown$notes <- list()
+    session$setInputs(nav = "make", step = "ard", target = "T-ZZ-717A", ard_preview = 1)
     errs <- Filter(function(n) identical(n$type, "error"), shown$notes)
     expect_length(errs, 1L)
     for (a in e$args) expect_match(errs[[1L]]$text, sprintf("(%s)", a), fixed = TRUE)
