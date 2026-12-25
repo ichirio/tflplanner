@@ -645,9 +645,9 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     type <- if (id %in% names(types)) types[[id]] else
       spec$report$type[match(id, spec$report$output_id)]
     if (is.na(type) || !type %in% report_types()) type <- "table"
-    # (the report's label is the TOC's first title text; none: none, the
-    # Check says so)
-    x <- add_output(x, id, type = type, at = "end", description = .toc_first_title(spec, id))
+    # (its label, the TOC's first title text, is written with the report's
+    # other information below; none: none, the Check says so)
+    x <- add_output(x, id, type = type, at = "end")
     for (sh in .toc_sheets) {
       d <- .toc_lines(spec, sh, id, title_offset)
       if (!is.null(d) && nrow(d)) {
