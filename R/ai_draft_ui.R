@@ -292,7 +292,7 @@ ai_ui <- function(id, lang = "en") {
                              choices = .ai_run_choices(t), selected = .ai_run_default,
                              width = "18rem", selectize = FALSE),
           shiny::uiOutput(ns("run_help"))),
-        # the API sends, read only (R/ai_api_jobs_ui.R)
+        # the API sends (R/ai_api_jobs_ui.R)
         ai_api_jobs_panel(ns),
         shiny::uiOutput(ns("agent_card")),
         DT::DTOutput(ns("requests"))),

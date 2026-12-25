@@ -33,7 +33,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_style_server(input, output, session, notify, guarded, t)
     # step 0: the API connections and the study's (R/ai_settings_ui.R)
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
-    # step 2's API sends, read only (R/ai_api_jobs_ui.R)
+    # step 2's API sends (R/ai_api_jobs_ui.R)
     api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
     # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
     api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
