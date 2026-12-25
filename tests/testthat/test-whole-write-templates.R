@@ -56,8 +56,7 @@ test_that("write_spec() puts back every template report of the study as its file
   # every file is what it was: the template, its arguments, the report's own label
   expect_identical(readLines(file.path(root, "spec", "toc.yml"), encoding = "UTF-8"), toc0)
   expect_identical(names(after), names(before))
-  # (but defaults.yml's study-level lists, which the whole write has no sheet for)
-  expect_identical(setdiff(names(after)[after != before], "spec/defaults.yml"), character())
+  expect_identical(names(after)[after != before], character())
   z <- readLines(file.path(root, "spec", "outputs", "Z-01.yml"), encoding = "UTF-8")
   expect_true(any(grepl(paste0("tflspec_v1/", w$templates[1L]), z, fixed = TRUE)))
   expect_false(any(grepl("changed outside", z, fixed = TRUE)))
@@ -78,7 +77,7 @@ test_that("a template report the view changed is written from the view; the othe
   s$planner$outputs$description[s$planner$outputs$output_id == "Z-02"] <- "Changed in the app"
   s <- suppressMessages(save_study(s, home = w$home, spec = "overwrite"))
   after <- spec_text_md5(root)
-  changed <- setdiff(names(after)[after != before[names(after)]], "spec/defaults.yml")
+  changed <- names(after)[after != before[names(after)]]
   expect_true(any(grepl("Z-02", changed)))
   expect_true(all(grepl("Z-02|toc[.]yml", changed)))
 })
@@ -99,8 +98,8 @@ test_that("an import of definition files leaves every template report as its fil
   out <- suppressMessages(import_spec_files(w$s, copy, home = w$home))
   expect_true(dir.exists(out$backup))
   after <- spec_text_md5(root)
-  expect_identical(setdiff(names(after)[after != before[names(after)]], "spec/defaults.yml"),
-                   c("spec/outputs/T-14-1-1.yml", "spec/toc.yml")[c("spec/outputs/T-14-1-1.yml", "spec/toc.yml") %in% names(after)[after != before[names(after)]]])
+  expect_identical(setdiff(names(after)[after != before[names(after)]], "spec/toc.yml"),
+                   "spec/outputs/T-14-1-1.yml")
 })
 
 test_that("a sheet's column order, or a column another report brings, changes no report", {

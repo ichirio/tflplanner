@@ -245,6 +245,9 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      denominator), not as three questions.
    - Quote each source in one line ("shell: ...", "SAP 9.4: ..."), and say
      which number or row changes with the choice.
+   - Name the place, not only the document (the shell's sheet and row, the
+     SAP's section), and for each choice what it changes in the report, so
+     that the person can answer without opening the files.
    - Give your recommendation with its reason ("SAP 9.4 is newer and
      specific to the parameter"), not only "the specific one wins".
    - A point the documents cannot settle (the precision of a lab value):
@@ -267,8 +270,8 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
    - `id`, `kind`, `label` and `template`, in this order: the template the TOC or the request
      names (a SAS template name: the template of that name, else the nearest
      one; say which under `ai: confirm`); else the series' template that fits
-     the report's purpose; else the series' most basic template (its kind's
-     `<series>/standard_<kind>`, the report written as its own items) or the
+     the report's purpose; else the series' basic templates (`<series>/page_standard` and
+     `<series>/style_table` or `style_figure`, the report written as its own items) or the
      nearest one, the page differences as override cards after the report's
      own items.  Never change the series.  Take a template only from the
      study's series (with the series it extends): there are no others.
@@ -301,7 +304,7 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      `BIGN` analysis (the instructions say how) --
      only for a table whose arm heads one value column and whose header
      has no N yet.  A template whose header already shows the N
-     (`param_change`, `shift`), or arms over several columns (Value and
+     (`t_by_visit`, `t_shift`), or arms over several columns (Value and
      Change from Baseline): no header line -- it would replace the arm's
      name with `(N=NA)`;
    - a **zero count** as the SAP or the standard says (`0`, no percent):
@@ -519,10 +522,9 @@ Review each draft against this list and fix what fails:
   in double quotes -- always one with `: ` or `#` in it;
 - every assumption, confirm item and question is in the chat's language
   (`ai: language`: {{language}}); keys and values stay as they are;
-- a template with its own data (`km`) has
-  `data.steps` of `read` and `param`, and none of the template's own
-  steps (`survfit`, `time_unit`); a figure's analysis set is its
-  data's `population:`, never a `flag` step on the set's flag;
+- a figure on a template (`f_km`) has no `data:` map and no `plot:`, and
+  none of the template's own work (`survfit`, `time_unit`); its analysis
+  set is the `population` argument, never a `flag` step on the set's flag;
 - the forms are the instructions' (*Before you save a draft*).
 
 Then tell the person what the review changed, draft by draft (or that it

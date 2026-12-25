@@ -276,3 +276,32 @@ test_that("one set of labels for the same meaning in the figures: group, referen
   # (the (?) texts say the group, not the treatment arm alone)
   expect_false(any(grepl("投与群", ja("The reference arm; empty for the first in the code list."))))
 })
+
+test_that("a figure of several pages: each page a plot, all of them in the preview, one under the other", {
+  g <- ggplot2::ggplot()
+  expect_length(.fig_page_list(g), 1L)
+  expect_length(.fig_page_list(list(a = g, b = g)), 2L)
+  id <- sample_for_add()
+  watch_add()
+  shiny::testServer(server_for(id), {
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
+                      modal_id = "PG-1", modal_desc = "", modal_section = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    tpl_fill(session, output, "F-PG-1", list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF",
+                                             by = "TRT01A"))
+    session$setInputs(target = "F-PG-1", nav = "make", step = "content", content_nav = "content",
+                      fig_right = "result")
+    imgs <- function() lengths(regmatches(output$tpl_fig_out$html, gregexpr("<img ", output$tpl_fig_out$html)))
+    testthat::with_mocked_bindings(
+      suppressWarnings(session$setInputs(tpl_fig_preview = 1)),
+      tfl_content_run = function(...) list(ggplot2::ggplot(), ggplot2::ggplot()), .package = "tflspec")
+    expect_identical(imgs(), 2L)
+    expect_match(add_text(output$tpl_fig_out$html), "Page 1 of 2.*Page 2 of 2")
+    # (one figure: as before, no page said)
+    testthat::with_mocked_bindings(
+      suppressWarnings(session$setInputs(tpl_fig_preview = 2)),
+      tfl_content_run = function(...) ggplot2::ggplot(), .package = "tflspec")
+    expect_identical(imgs(), 1L)
+    expect_false(grepl("Page 1", output$tpl_fig_out$html, fixed = TRUE))
+  })
+})

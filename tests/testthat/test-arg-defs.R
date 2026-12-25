@@ -544,3 +544,31 @@ test_that("levels() reads a variable's values from the data it names, else from 
   expect_identical(lv("levels(PARAMCD, ADLB)"), c("ALT", "AST"))
   expect_length(lv("levels(PARAMCD, ADSL)"), 0L)
 })
+
+test_that("SR1464 t_hierarchy: ref_group and compare offer the data's groups; compare takes several, in order", {
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"))
+  prm <- .tpl_params("tflspec_v1/t_hierarchy")
+  d <- list(ADAE = data.frame(TRT01A = c("Drug X", "Control", "Drug Y", "Control")))
+  for (k in c("ref_group", "compare")) {
+    expect_identical(.tpl_type(prm[[k]]), "levels", info = k)
+    expect_identical(prm[[k]]$of, "by", info = k)
+    # (the variable is the by argument's value; its values the data's, in the data's order)
+    expect_identical(.tpl_levels(d, .tpl_levels_of(prm[[k]], prm, list(by = "TRT01A"))),
+                     c("Control", "Drug X", "Drug Y"), info = k)
+  }
+  expect_false(prm$ref_group$multiple)
+  # (several, and the order they are picked in matters; today the control group is offered in compare too)
+  expect_true(prm$compare$multiple)
+  expect_true(prm$compare$ordered)
+})
+
+test_that("SR1478 SR1479 SR1481 t_hierarchy: min_pct_in is a pick that may be typed, min_diff a number, sort_by offers risk_diff", {
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"))
+  prm <- .tpl_params("tflspec_v1/t_hierarchy")
+  # (any, all, total in the list; a group's name is typed)
+  expect_identical(.tpl_type(prm$min_pct_in), "choice")
+  expect_true(all(c("any", "all", "total") %in% unlist(prm$min_pct_in$choices)))
+  expect_true(isTRUE(prm$min_pct_in$free))
+  expect_identical(.tpl_type(prm$min_diff), "number")
+  expect_true("risk_diff" %in% unlist(prm$sort_by$choices))
+})

@@ -61,9 +61,9 @@ ai_api_jobs_panel <- function(ns) {
 .ai_jobs_state <- function(state, t, part = "none") {
   if (identical(state, "done") && !identical(part, "none")) state <- if (identical(part, "all")) "stopped" else "partly"
   cls <- c(running = "text-bg-primary", done = "text-bg-success", cancelled = "text-bg-secondary",
-           stopped = "text-bg-warning", partly = "text-bg-warning")
+           stopped = "text-bg-warning", partly = "text-bg-warning", waiting = "text-bg-warning")
   lab <- c(running = t("running"), done = t("done"), cancelled = t("stopped by the user"),
-           stopped = t("stopped"), partly = t("partly stopped"))
+           stopped = t("stopped"), partly = t("partly stopped"), waiting = t("Waiting"))
   shiny::span(class = paste("badge", cls[[state]] %||% "text-bg-light"), lab[[state]] %||% state)
 }
 
@@ -91,7 +91,16 @@ ai_api_jobs_panel <- function(ns) {
       shiny::div(class = "progress flex-grow-1", role = "progressbar", `aria-valuenow` = pct,
                  `aria-valuemin` = 0, `aria-valuemax` = 100,
                  shiny::div(class = "progress-bar", style = sprintf("width: %s%%", pct))))
-    cur <- if (!is.na(d$current[i])) {
+    cur <- if (!is.na(d$waiting[i])) {
+      # (6-6-1-17-2: what it waits for and since when; the date too after midnight)
+      since <- as.POSIXct(d$waiting_since[i], format = "%Y-%m-%d %H:%M:%S")
+      at <- if (is.na(since)) "" else format(since, if (identical(format(since, "%Y%m%d"), format(Sys.time(), "%Y%m%d"))) "%H:%M" else "%m/%d %H:%M")
+      shiny::div(class = "text-warning-emphasis", sprintf(
+        t(if (identical(d$waiting[i], "keys"))
+          "Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself."
+          else "Waiting for the network (since %s)"), at),
+        if (d$resent[i] > 0L) shiny::div(class = "text-muted", sprintf(t("Sent again: %d times (what was sent first may have cost money too)"), d$resent[i])))
+    } else if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
     part <- if (d$stopped[i] <= 0L) "none" else
@@ -101,6 +110,10 @@ ai_api_jobs_panel <- function(ns) {
     why <- if (identical(d$why[i], "expired")) {
       # (no send button on this screen yet: the R line, shown below the table)
       t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    } else if (identical(d$why[i], "waited_network")) {
+      t("The network was not back after 24 hours, so the send was stopped. When it is connected again, send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    } else if (identical(d$why[i], "waited_keys")) {
+      t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
     } else if (!is.na(d$reason[i]) && (d$stopped[i] > 0L || d$state[i] %in% "stopped")) d$reason[i]
     # (only under the newest job: after a later send -- the rest, or
     # everything again -- an older row's line would send the user to what is
@@ -112,7 +125,7 @@ ai_api_jobs_panel <- function(ns) {
       shiny::tags$td(hm(d$started[i]), if (!is.na(d$after[i])) {
         shiny::div(class = "text-muted", sprintf(t("After %s"), d$after[i]))
       }),
-      shiny::tags$td(.ai_jobs_state(d$state[i], t, part)),
+      shiny::tags$td(.ai_jobs_state(if (!is.na(d$waiting[i])) "waiting" else d$state[i], t, part)),
       shiny::tags$td(prog, cur),
       shiny::tags$td(res(i)),
       shiny::tags$td(class = "text-end", d$questions[i]),

@@ -205,6 +205,7 @@ ai_catch_updates <- function(env = parent.frame()) {
     updateTextInput = function(session, inputId, label = NULL, value = NULL, placeholder = NULL) {
       keep(inputId, value = value)
     },
+    updateTextAreaInput = function(session, inputId, label = NULL, value = NULL, ...) keep(inputId, value = value),
     updateSelectInput = function(session, inputId, label = NULL, choices = NULL,
                                  selected = NULL) {
       keep(inputId, choices = choices, selected = selected)
@@ -342,7 +343,6 @@ test_that("Browse... for the references in the app: the dialog is given the TOC'
 })
 
 test_that("New study > the AI sample: the study made at once, open in the AI tab, step 1 filled", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
@@ -359,6 +359,24 @@ test_that("New study > the AI sample: the study made at once, open in the AI tab
     expect_identical(sent$adam_spec$value, file.path(dir, "docs", "adam_spec.xlsx"))
     # (a new study's ID is not set: the study is open)
     expect_null(sent$new_id)
+  })
+})
+
+test_that("step 0's connection chosen before the requests are written: step 1 keeps its fields", {
+  local_home()
+  path <- ai_study()
+  tfl_ai_api_connection_save("made-up", "anthropic")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(nav = "ai", `ai-toc_path` = file.path(path, "docs", "toc.xlsx"),
+                      `ai-shell_paths` = file.path(path, "docs", "shells.xlsx"),
+                      `ai-adam_spec` = file.path(path, "docs", "adam_spec.xlsx"))
+    rm(list = ls(sent), envir = sent)
+    session$setInputs(`ai-conn_study` = "made-up")
+    expect_identical(yaml::read_yaml(file.path(path, "study.yml"))$ai$connection, "made-up")
+    for (f in c("toc_path", "shell_paths", "adam_spec")) expect_null(sent[[f]], info = f)
   })
 })
 

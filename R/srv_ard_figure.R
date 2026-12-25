@@ -536,7 +536,7 @@
           NULL
         }))
       if (is.null(m)) {
-        msg <- conditionMessage(err)
+        msg <- .error_text(err, t)
         ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
         ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
         notify(paste(t("The preview's ARD could not be made:"), msg), "error")

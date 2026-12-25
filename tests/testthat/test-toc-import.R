@@ -24,6 +24,11 @@ toc_study <- function(study_id) {
   invisible(s)
 }
 
+# ... and a planner of no study with such a header
+toc_planner <- function() {
+  set_sheet_rows(new_planner(), "header", NA, data.frame(line = "1", left = "{COMPANY}"))
+}
+
 test_that("a TOC taken in the first time adds its reports, after the study's title lines", {
   x <- new_planner()
   x <- set_sheet_rows(x, "titles", NA, data.frame(line = c("1", "2"),
@@ -48,7 +53,7 @@ test_that("a TOC taken in the first time adds its reports, after the study's tit
 })
 
 test_that("taken in again: the TOC's lines updated, lines edited here asked about, a dropped report marked", {
-  x <- new_planner()
+  x <- toc_planner()
   sp1 <- tflspec::tfl_read_toc(toc_file(c(
     "T-1,Table,Demographics,Safety Population,Note A | Note B",
     "T-2,Table,Disposition,All Subjects,",
@@ -260,7 +265,7 @@ test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; a
 })
 
 test_that("lines added here stay, after the TOC's lines, when the TOC gets more lines (S1's review of #104)", {
-  x <- new_planner()
+  x <- toc_planner()
   sp1 <- tflspec::tfl_read_toc(toc_file(
     "T-1,Table,Demographics,Safety Population,Note A"), map = toc_map)
   ch1 <- toc_changes(x, sp1)

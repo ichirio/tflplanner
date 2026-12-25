@@ -35,6 +35,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
     # step 2's API sends, read only (R/ai_api_jobs_ui.R)
     api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
+    # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
+    api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
@@ -136,10 +138,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
         paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", ")
+      # (6-1-5-1: the questions waiting, when the AI asked any)
+      nq <- api_questions$counts()
       shiny::tagList(
         shiny::tags$b(sid),
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
-                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st),
+                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
+                if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
               collapse = "  |  "))
     })
 
@@ -162,7 +167,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     kit_done <- function(res) {
       if (is.null(res)) return(invisible())
       line <- .ai_kit_bg_line(res, t)
-      if (!is.null(line)) notify(line, "message")
+      # (files edited by hand were replaced: it stays until it is closed)
+      if (!is.null(line)) notify(line, "message", duration = if (length(res$edited)) Inf else 6)
       kit_ver(kit_ver() + 1L)
       if (isTRUE(res$remade)) ver(ver() + 1L)
       invisible()
@@ -177,7 +183,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
     tab <- shiny::reactive(tryCatch(session$rootScope()$input$nav, error = function(e) NULL))
     shiny::observeEvent(tab(), {
-      if (identical(tab(), "ai") && !is.null(.ai_kit_refresh_bg(path()))) kit_bg_ver(kit_bg_ver() + 1L)
+      if (!identical(tab(), "ai")) return()
+      # (one that ended since the last look: its notice first, or the next
+      # start would drop it; one started by set_study(): looked at from here)
+      kit_done(.ai_kit_bg_collect(path()))
+      .ai_kit_refresh_bg(path())
+      kit_bg_ver(kit_bg_ver() + 1L)
     })
     # the operations that use the files wait for it (the ring in the middle
     # shows only then: the click's wait, 8-7-7)
@@ -203,12 +214,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
       kit_ver(kit_ver() + 1L)
       if (is.null(out)) return(invisible())
-      rep <- attr(out, "replaced")
-      notify(if (length(rep)) {
-        sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
-                length(rep), attr(out, "backup"))
-      } else t("The AI instructions were made again: no file changed."), "message")
-      ver(ver() + 1L)
+      kit_done(list(remade = TRUE, replaced = attr(out, "replaced"), edited = attr(out, "edited"),
+                    backup = attr(out, "backup")))
     })
 
     # -- step 2: the requests ------------------------------------------------
@@ -1450,7 +1457,15 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       invisible(TRUE)
     }
-    shiny::observeEvent(path(), restore_step1(path()), ignoreNULL = FALSE)
+    # (the study read again -- a connection chosen, a save -- is the same study:
+    # what is typed in step 1 stays)
+    step1_of <- NULL
+    shiny::observeEvent(path(), {
+      p <- path()
+      if (!is.null(p) && identical(p, step1_of)) return()
+      step1_of <<- p
+      restore_step1(p)
+    }, ignoreNULL = FALSE)
     output$step1_note <- shiny::renderUI({
       from <- step1_from()
       err <- step1_error()
@@ -1476,7 +1491,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
 
     list(requests = requests, collected = collected, prepared = prepared, kit = kit,
-         mode = mode_now, prefill = prefill, api_jobs = api_jobs,
+         mode = mode_now, prefill = prefill, api_jobs = api_jobs, api_questions = api_questions,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
 }

@@ -467,3 +467,52 @@ test_that("a part that stops the table is left out of the preview, whatever its 
   expect_gt(length(pages2), 0L)
   expect_match(attr(pages2, "part_errors")[["demog"]], "no statistics to read")
 })
+
+test_that("a report resolved is kept for every reader, the last few of them; one that stops, stops again", {
+  s <- .part_study()
+  sp <- .code_spec(s$planner)
+  o <- sp$outputs[["T-14-1-2"]]
+  other <- sp$outputs[[setdiff(names(sp$outputs), "T-14-1-2")[1L]]]
+  .resolved_cache$kept <- NULL
+  r <- .resolved_last(o, sp$study)
+  expect_identical(r, tflspec::tfl_resolve_output(o, sp$study))
+  invisible(.resolved_last(other, sp$study))
+  # (this report again: the one kept, no other made)
+  invisible(.tpl_resolve_kept(o, sp$study))
+  expect_length(.resolved_cache$kept, 2L)
+  # an edit is another report
+  o2 <- o
+  o2$template$name <- "no_series/none"
+  expect_null(.tpl_resolve_kept(o2, sp$study))
+  expect_error(.resolved_last(o2, sp$study))
+  expect_length(.resolved_cache$kept, 3L)
+  .resolved_cache$kept <- NULL
+})
+
+test_that("a figure's preview reads an ARD that stands, and makes it only when what it is made from changed", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- "T-14-1-2"
+  n <- 0L
+  local_mocked_bindings(.run_ard = function(...) {
+    n <<- n + 1L
+    list(ard = data.frame(stat = n), seconds = 1)
+  }, .ard_rows_ready = function(...) FALSE)
+  a <- .preview_ard(s, id)
+  expect_identical(a$ard$stat, 1L)
+  expect_identical(.preview_ard(s, id, a), a)
+  expect_identical(n, 1L)
+  # its definition changed, or another report's was kept: made
+  s2 <- s
+  i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
+  s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+  expect_identical(.preview_ard(s2, id, a)$ard$stat, 2L)
+  expect_identical(.preview_ard(s, id, modifyList(a, list(id = "T-14-1-1")))$ard$stat, 3L)
+  # the study's rows, while they are the definition's as it is now
+  unlink(sub("[.]rds$", "_fig.rds", .meta_file(s, id)))
+  local_mocked_bindings(.ard_rows_ready = function(...) TRUE,
+                        study_ard_rows = function(...) data.frame(stat = 0L))
+  expect_identical(.preview_ard(s, id)$ard$stat, 0L)
+  expect_identical(n, 3L)
+})
