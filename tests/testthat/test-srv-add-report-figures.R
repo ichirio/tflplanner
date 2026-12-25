@@ -13,7 +13,7 @@ test_that("a template figure with no group (it has no default, PRINCIPLES 1.14):
     rv <- session$userData$rv
     # (made without one: the builder says it, 2-4-1)
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
-                      modal_id = "NG-1", modal_desc = "", modal_section = "")
+                      modal_id = "NG-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     tpl_fill(session, output, "F-NG-1", list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF"))
     expect_true("by" %in% .tpl_missing_report(rv$p, "F-NG-1"))
@@ -40,7 +40,7 @@ test_that("Create for a figure template with a shown `population`: the set on th
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
-                      modal_id = "FP-1", modal_desc = "", modal_section = "")
+                      modal_id = "FP-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
     tpl_fill(session, output, .id_with_prefix("FP-1", "figure"), list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF", by = "TRT01A"))
@@ -57,7 +57,7 @@ test_that("Create for a figure template with a shown `population`: the set on th
     # (a table's set: its template's argument, never `common:` -- A2-T;
     # the toc line says it)
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                      modal_id = "FP-2", modal_desc = "", modal_section = "")
+                      modal_id = "FP-2", modal_desc = "Own title", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 2))
     # (its arguments then put in the builder, spec 2-4-1)
     tpl_fill(session, output, .id_with_prefix("FP-2", "table"), list(population = "SAF", by = "TRT01A", continuous = "AGE"))
@@ -75,7 +75,7 @@ test_that("a switch from f_km to f_forest_hr: the report's set stays on its data
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
-                      modal_id = "KF-1", modal_desc = "", modal_section = "")
+                      modal_id = "KF-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
     tpl_fill(session, output, .id_with_prefix("KF-1", "figure"), list(param = "TTSKIN", population = "SAF", by = "TRT01A"))
@@ -106,7 +106,7 @@ test_that("a card's `population` argument write of a figure template: the report
     other <- setdiff(as.character(stats::na.omit(rv$p$ard$populations$population_id)), "SAF")[1L]
     skip_if(is.na(other), "the sample study has one population")
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
-                      modal_id = "FW-1", modal_desc = "", modal_section = "")
+                      modal_id = "FW-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
     tpl_fill(session, output, .id_with_prefix("FW-1", "figure"), list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF", by = "TRT01A"))
@@ -171,7 +171,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
     for (i in seq_along(want)) {
       nm <- want[[i]]
       ins <- list(add = i, modal_type = "figure", modal_how = "template", modal_tpl_figure = nm,
-                  modal_id = names(want)[i], modal_desc = "", modal_section = "")
+                  modal_id = names(want)[i], modal_desc = "Own title", modal_section = "")
       do.call(session$setInputs, ins)
       suppressWarnings(suppressMessages(session$setInputs(add_ok = i)))
       rid <- paste0("F-", names(want)[i])
@@ -238,7 +238,7 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
     }
     # the dialog's set control: the set on the report's data, and the argument
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_forest_hr",
-                      modal_id = "H5-1", modal_desc = "", modal_section = "")
+                      modal_id = "H5-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
     tpl_fill(session, output, rid, list(param = "TTSKIN", population = "SAF", by = "TRT01A", ref_group = "Control"))

@@ -112,7 +112,7 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
   shiny::testServer(server_for("RPAR"), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = rp_tpl,
-                      modal_id = "ZZ-5", modal_desc = "", modal_section = "")
+                      modal_id = "ZZ-5", modal_desc = "Own title", modal_section = "")
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }
@@ -217,4 +217,12 @@ test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its templa
     expect_identical(lapply(.tpl_of(back, id)$args$col_header, unlist), lapply(ch, unlist))
     expect_identical(report_population(back, id), "SAF")
   }
+})
+
+test_that("add_output() of a template report without a description makes it and says its title is missing", {
+  p <- rp_sample(id = "RPAR2")$planner
+  tpl <- list(name = rp_tpl, population = "SAF", by = "TRT01A", continuous = "AGE")
+  expect_message(a <- add_output(p, "T-ZZ-3", template = tpl), "Report 'T-ZZ-3' has no title")
+  expect_true("T-ZZ-3" %in% a$outputs$output_id)
+  expect_no_message(add_output(p, "T-ZZ-4", "Demography", template = tpl), message = "has no title")
 })
