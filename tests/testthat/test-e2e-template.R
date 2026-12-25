@@ -99,6 +99,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   Sys.sleep(3)
   wait_for("window.$ && ($('.modal.show').length || $('#study_detail').text().length > 50)", 60)
   Sys.sleep(2)
+  # (the start is over when the veil is off: nothing is pressed before)
+  wait_for("!document.documentElement.classList.contains('rp-starting')", 60)
   # (a dialog at the start -- a draft from before: thrown away)
   js("(() => { const b = $('.modal.show button').filter((i, e) => ['\u6368\u3066\u308b', '\u9589\u3058\u308b', 'Close'].includes($(e).text().trim())); b.first().attr('data-e2e', 'close'); return b.length; })()")
   if (isTRUE(js("$('[data-e2e=close]').length > 0"))) {

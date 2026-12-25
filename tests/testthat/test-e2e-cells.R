@@ -95,6 +95,8 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && window.Shiny && Shiny.setInputValue && $('#target').length && $('#target')[0].selectize", 60)
+  # (the start is over when the veil is off: nothing is pressed before)
+  wait_for("!document.documentElement.classList.contains('rp-starting')", 60)
   Sys.sleep(2)
   js("(() => { $('.modal.show button').last().click(); return true; })()")
   Sys.sleep(1)
