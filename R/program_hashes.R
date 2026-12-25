@@ -93,12 +93,11 @@
   unname(tools::md5sum(f))
 }
 
-# The md5 of lines as writeLines() writes them to a file: UTF-8, each
-# line (a line's own \n too) ended as the platform's text files end it --
-# the same md5 the file gave, so a checksum written before is the same
-.md5_lines <- function(lines) {
+# The md5 of lines: UTF-8, each ended by "\n" on every platform, so that a
+# study made on one is read as it is on another.  `eol`: another line end
+.md5_lines <- function(lines, eol = "\n") {
   txt <- paste0(enc2utf8(as.character(lines)), "\n", collapse = "")
-  if (.Platform$OS.type == "windows") txt <- gsub("\n", "\r\n", txt, fixed = TRUE)
+  if (!identical(eol, "\n")) txt <- gsub("\n", eol, txt, fixed = TRUE)
   .md5_raw(charToRaw(txt))
 }
 
@@ -205,11 +204,11 @@
   invisible()
 }
 
-# The checksum a generated program file says it has, when its body still
-# has it (written by tflplanner, untouched since); else NA
+# The checksum of a generated program file whose body is the one its banner
+# was written for (written by tflplanner, untouched since); else NA
 .program_file_hash <- function(f) {
   if (!file.exists(f)) return(NA_character_)
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
-  if (!length(chk) || !identical(chk[1L], .body_hash(have))) NA_character_ else chk[1L]
+  if (!.body_intact(have, chk)) NA_character_ else .body_hash(have)
 }

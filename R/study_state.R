@@ -11,6 +11,13 @@
 .gen_line <- "^#  (Generated|Checksum)  *:"
 
 .body_hash <- function(lines) .md5_lines(lines[!grepl(.gen_line, lines)])
+# Is `chk`, the checksum a program's banner says, its body's?  (A program
+# written on Windows before has the one of lines that end in "\r\n".)
+.body_intact <- function(lines, chk) {
+  if (!length(chk) || is.na(chk[1L])) return(FALSE)
+  body <- lines[!grepl(.gen_line, lines)]
+  identical(chk[1L], .md5_lines(body)) || identical(chk[1L], .md5_lines(body, "\r\n"))
+}
 
 # A program edited by hand, copied to programs/.edited/ before it is
 # written again: named after its place under programs/ and the time
@@ -362,7 +369,7 @@
 }
 # (the state from the file: edited when its body is not its checksum's)
 .program_state_file <- function(have, chk) {
-  if (!identical(chk, .body_hash(have))) return("edited")
+  if (!.body_intact(have, chk)) return("edited")
   if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) "todo" else "current"
 }
 .state_cache <- new.env()
@@ -382,9 +389,8 @@
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "",
              grep("^#  Checksum   :", have, value = TRUE))
-  h <- .body_hash(have)
-  if (!length(chk) || !identical(chk[1L], h)) return("edited")
-  if (identical(h, last)) {
+  if (!.body_intact(have, chk)) return("edited")
+  if (identical(.body_hash(have), last)) {
     if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) {
       return("todo")
     }

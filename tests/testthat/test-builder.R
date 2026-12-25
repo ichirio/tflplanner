@@ -205,3 +205,15 @@ test_that("the sample's T-14-1-5 nests the Asian sub-categories; T-14-1-6 has tw
   expect_setequal(a5$analysis_id, c("BIGN", "RACE", "ASIANSUB", "CONT", "CAT"))
   expect_true(all(a5$overall[a5$analysis_id != "BIGN"] %in% "TRUE"))
 })
+
+test_that("the preview says each page's heading where the report prints one", {
+  d <- data.frame(PARAM = rep(c("ALT (U/L)", "Hemoglobin (g/L)"), each = 2L), row = c("a", "b"), n = c("1", "2"))
+  pages <- rtfreporter::as_rtftables(d, split = "by_value", group_col = "PARAM")
+  names(pages) <- c("Parameter: ALT (U/L)", "Parameter: Hemoglobin (g/L)...2")
+  # (the page names print nowhere: no heading)
+  expect_no_match(as.character(preview_html(pages)), "rp-pv-heading", fixed = TRUE)
+  for (i in 1:2) attr(pages[[i]], "rtf_heading_at") <- "title"
+  h <- as.character(preview_html(pages))
+  expect_match(h, "<div class=\"rp-pv-heading\">Parameter: ALT (U/L)</div>", fixed = TRUE)
+  expect_match(h, "<div class=\"rp-pv-heading\">Parameter: Hemoglobin (g/L)</div>", fixed = TRUE)
+})
