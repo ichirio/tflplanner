@@ -386,7 +386,10 @@ test_that("3-14-2-1: each value says the file it is written in; 3-13-2-1: the la
   expect_match(.pgs_files(sp, "@tflspec_v1/page_small")$own, "page_small.yml", fixed = TRUE)
   h <- as.character(.page_form_ui(p, "T-14-3-1", identity))
   expect_match(h, sprintf("title=\"Written in %s\"", f[["def:compact"]]), fixed = TRUE)
-  below <- function(h) regmatches(h, gregexpr("<div class=\"pg-below\">.*?</div>", gsub("\n *", "", h), perl = TRUE))[[1L]]
+  below <- function(h) {
+    h <- gsub("\n *", "", h)
+    regmatches(h, gregexpr("<div class=\"pg-below\">.*?</div>", h, perl = TRUE))[[1L]]
+  }
   # an argument: compact's 0.5 stays in sight under the report's 0.7
   n0 <- length(below(h))
   q <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_left_in", 0.7)
