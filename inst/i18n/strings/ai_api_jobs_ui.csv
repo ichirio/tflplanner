@@ -44,3 +44,7 @@
 "A request that was sent before is sent once more. It costs once more.","前に送った依頼は、もう一度送ります。もう一度費用がかかります。"
 "Waiting for the network. The send goes on by itself when it is connected. To stop it, press ""Stop the send"" in step 2.","ネットワークを待っています。つながると自動で再開します。止めるには、手順 2 の「中止」を押してください。"
 "Waiting for new keys. Put them in at ""0 AI settings""; the send goes on by itself. To stop it, press ""Stop the send"" in step 2.","新しいキーを待っています。「0 AI の設定」で入れると、自動で再開します。止めるには、手順 2 の「中止」を押してください。"
+"No answer yet: %s","まだ答えのない依頼: %s"
+"Requests: %d (%s)","依頼の数: %d（%s）"
+"not sent yet","まだ送っていません"
+"no answer yet","まだ答えがありません"

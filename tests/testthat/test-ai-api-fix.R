@@ -122,6 +122,7 @@ test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruct
   expect_identical(readLines(fix_draft(d, "T-14-1-1")), was)
   expect_false(dir.exists(file.path(d, "ai", ".backup")))
   expect_length(.ai_api_rest(j$log_dir), 0L)
+  expect_length(.ai_api_left(d), 0L)
   local_api_mock(list())
   expect_identical(suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", dry_run = TRUE))$instruction, "Low first")
 })
@@ -210,20 +211,24 @@ test_that("step 3's banner in the app: step 4 is the main button only when nothi
   path <- ai_study()
   ai_drafts_of(path, "demographics-1")
   withr::local_options(tflplanner.ai_drafts = TRUE)
-  left <- 0L
-  local_mocked_bindings(.ai_left_words = function(...) if (left) "Left to do first: x." else "")
-  shiny::testServer(server_for("XYZ-1"), {
-    session$setInputs(`ai-status_reread` = 1)
-    h <- output$`ai-taken_note`$html
-    expect_match(h, "btn-sm btn-primary", fixed = TRUE)
-    expect_match(h, "alert-info", fixed = TRUE)
-    left <<- 1L
-    session$setInputs(`ai-status_reread` = 2)
-    h <- output$`ai-taken_note`$html
-    expect_match(h, "Left to do first: x.", fixed = TRUE)
-    expect_match(h, "btn-outline-primary", fixed = TRUE)
-    expect_match(h, "To step 4", fixed = TRUE)
-  })
+  left <- ""
+  local_mocked_bindings(.ai_left_words = function(...) left)
+  banner <- function() {
+    h <- NULL
+    shiny::testServer(server_for("XYZ-1"), {
+      session$setInputs(`ai-status_reread` = 1)
+      h <<- output$`ai-taken_note`$html
+    })
+    h
+  }
+  h <- banner()
+  expect_match(h, "btn-sm btn-primary", fixed = TRUE)
+  expect_match(h, "alert-info", fixed = TRUE)
+  left <- "Left to do first: x."
+  h <- banner()
+  expect_match(h, "Left to do first: x.", fixed = TRUE)
+  expect_match(h, "btn-outline-primary", fixed = TRUE)
+  expect_match(h, "To step 4", fixed = TRUE)
 })
 
 test_that("6-6-1-2-2: the findings may be given: any screen can send one", {
