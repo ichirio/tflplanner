@@ -349,7 +349,11 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     d
   }))
   if (is.null(rows) || !nrow(rows)) return(character())
-  line_of <- function(r) sprintf("- %s [%s] %s: %s", r$id %||% "", r$scope, r$topic %||% "", r$decision)
+  # (a line of the person's own, with no id: as it was written)
+  line_of <- function(r) {
+    if (is.na(r$id)) return(paste("-", r$decision))
+    sprintf("- %s [%s] %s%s", r$id, r$scope, if (is.na(r$topic)) "" else paste0(r$topic, ": "), r$decision)
+  }
   apply_ <- rows[rows$how == "apply", , drop = FALSE]
   ask <- rows[rows$how == "ask", , drop = FALSE]
   apply_ <- apply_[!duplicated(apply_$line), , drop = FALSE]

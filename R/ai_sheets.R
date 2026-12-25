@@ -16,6 +16,32 @@
   "(?i)(^|[^a-z])(toc|contents?|index)([^a-z]|$)|table of contents|^lists?([^a-z]|$)|",
   "\u76ee\u6b21|\u4e00\u89a7\u8868|\u5e33\u7968\u4e00\u89a7|\u5e33\u7968\u30ea\u30b9\u30c8")
 
+# 6-2-3-1-10-1, ai/general_sheets.md: the text of the sheets for every request, once for the
+# study: it is in the part of a send all requests share, which the cache keeps
+.ai_general_file <- "general_sheets.md"
+.ai_general_write <- function(ai, shell, add = FALSE) {
+  f <- file.path(ai, .ai_general_file)
+  old <- if (isTRUE(add) && file.exists(f)) paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  sheets <- shell$args$sheets
+  if (!length(sheets)) {
+    if (is.null(old)) unlink(f)
+    return(if (!is.null(old)) f)
+  }
+  text <- .ai_shell_join(shell$info, list(cells = shell$cells[shell$cells$sheet %in% sheets, , drop = FALSE], outputs = character()))
+  text <- paste(c("# The shells' general sheets", "",
+                  "For every report of the study: follow them where a report's own shell says nothing else.",
+                  "", text), collapse = "\n")
+  if (!is.null(old) && !grepl(text, old, fixed = TRUE)) text <- paste(old, text, sep = "\n\n")
+  tflspec::.ai_write_text(text, f)
+  f
+}
+# (a request's line for it)
+.ai_general_line <- function(sheets) {
+  if (!length(sheets)) return(character())
+  c(sprintf("The shells' general sheets (%s) are in `ai/%s`, once for all requests: read them with the common files and follow them.",
+            paste(sheets, collapse = ", "), .ai_general_file), "")
+}
+
 # Does a report number name this sheet: in its name, or as the start of a
 # cell in its first rows with text?
 .ai_sheet_named <- function(sheet, cells, rows = 5L) {
