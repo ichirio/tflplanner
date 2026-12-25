@@ -51,6 +51,10 @@ the TOC did not change it as when it did.  The lines added here are not
 compared: they stay, after the TOC's lines.  The report's information --
 its label, title and analysis set text (those the study's pages say) and
 its section -- is compared the same way.
+
+What a report prints already is no line of its own: the title and the
+analysis set where the page header prints them, a footnote its template or
+its footer has.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

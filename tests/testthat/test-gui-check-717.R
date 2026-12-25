@@ -22,9 +22,7 @@ gc717_study <- function(home, id, args) {
   s <- suppressMessages(open_study(d, home = home))
   o <- tflspec::tfl_output("T-717-1", "table", template = list(name = "tflspec_v1/t_summary", args = args))
   s$planner <- suppressWarnings(.spec_add_output(s$planner, o))
-  # (a report missing its required arguments: the save writes the spec and
-  # stops at its program, as the screen's save does -- the note there)
-  tryCatch(suppressMessages(save_study(s)), tflspec_template_args_missing = function(e) NULL)
+  suppressMessages(save_study(s))
   id
 }
 
@@ -51,7 +49,7 @@ test_that("a series template's columns are the data row's dataset's, not every d
 
 test_that("a template card's switch with no default is drawn off: its first FALSE is no edit", {
   home <- local_home()
-  id <- gc717_study(home, "G717", list(by = "TRT01A", continuous = "AGE"))
+  id <- gc717_study(home, "G717", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-717-1", nav = "make", step = "content", content_nav = "content")
@@ -141,8 +139,14 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
   skip_if_quick()
   home <- local_home()
-  id <- gc717_study(home, "G717A", list(by = "TRT01A"))
-  p <- open_study(id)$planner
+  # (saved whole, then emptied in the app: a save writes no report whose
+  # program it cannot write)
+  id <- gc717_study(home, "G717A", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
+  emptied <- function(p) {
+    p$spec$outputs[["T-717-1"]]$template$args[c("population", "continuous")] <- NULL
+    p
+  }
+  p <- emptied(open_study(id)$planner)
   e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
   skip_if_not(inherits(e, "tflspec_template_args_missing"),
               "tflspec_v1/t_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
@@ -153,7 +157,10 @@ test_that("#717 item 1: a series template's missing required arguments give one 
     stop("not to be run")
   })
   shiny::testServer(server_for(id), {
-    session$setInputs(nav = "make", step = "ard", target = "T-717-1", ard_preview = 1)
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "ard", target = "T-717-1")
+    rv$p <- emptied(rv$p)
+    session$setInputs(ard_preview = 1)
     errs <- Filter(function(n) identical(n$type, "error"), shown$notes)
     expect_length(errs, 1L)
     for (a in e$args) expect_match(errs[[1L]]$text, sprintf("(%s)", a), fixed = TRUE)

@@ -471,7 +471,7 @@
     r <- NULL
     shiny::withProgress(message = sprintf(t("Preview of %s"), id), {
       r <- tryCatch(list(pages = preview_listing(current_study(), id)),
-                    error = function(e) list(error = conditionMessage(e)))
+                    error = function(e) list(error = .error_text(e, t)))
     })
     r$id <- id
     r$key <- lf_def_key(id)

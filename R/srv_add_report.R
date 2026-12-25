@@ -653,7 +653,7 @@
     # (read as the dialog reads it: an empty field is the default, "(none)" !unset)
     val <- tryCatch(.tpl_field_arg(v, type, prm, shown, echo = FALSE), error = function(e) e)
     if (inherits(val, "error")) {
-      notify(sprintf(t("%s is not valid YAML, so it is not changed: %s"), a, conditionMessage(val)), "error")
+      notify(sprintf(t("%s is not valid YAML, so it is not changed: %s"), a, .error_text(val, t)), "error")
       tpl_ver(tpl_ver() + 1L)
       return()
     }
@@ -1021,12 +1021,14 @@
   tpl_missing_items <- function(id, p = rv$p) {
     tp <- if (!is.null(id)) .tpl_of(p, id)
     if (is.null(tp)) return(list())
-    lapply(unique(.tpl_missing(tp$name, tp$args, p$spec$study)), function(a) {
-      sec <- .tpl_arg_section(tp$name, a)
-      if (!sec %in% names(.step_labels)) sec <- "content"
-      list(arg = a, step = sec, field = tpl_iid(tp$name, a))
-    })
+    tpl_field_items(tp$name, unique(.tpl_missing(tp$name, tp$args, p$spec$study)))
   }
+  # arguments of the template `name`, each with its step and its field's id
+  tpl_field_items <- function(name, args) lapply(args, function(a) {
+    sec <- .tpl_arg_section(name, a)
+    if (!sec %in% names(.step_labels)) sec <- "content"
+    list(arg = a, step = sec, field = tpl_iid(name, a))
+  })
   # what they are, said once the same way in the builder's head and in the
   # result panes: each a link to its step and field
   tpl_missing_alert <- function(items) {
@@ -1035,14 +1037,7 @@
       class = "alert alert-warning py-1 small mb-0 w-100 rp-tpl-missing-say", role = "alert",
       shiny::span(class = "badge text-bg-warning me-1", t("to check")),
       t("Required arguments are empty (the preview waits for them):"), " ",
-      lapply(seq_along(items), function(k) {
-        x <- items[[k]]
-        shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
-          href = "#", class = "alert-link", .noWS = "outside",
-          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', {step: '%s', field: '%s'}, {priority: 'event'}); return false;",
-                            x$step, x$field),
-          sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
-      }))
+      .tpl_field_links(items, t))
   }
   # a preview button that would only fail while they are empty: not offered
   tpl_hold_btn <- function(btn, id) {
@@ -1138,6 +1133,12 @@
     # (the required arguments empty, said in the step they are drawn in)
     miss_all <- miss
     miss <- miss[vapply(miss, function(a) .tpl_arg_section(tp$name, a), "") %in% part]
+    # (what a save refuses by a rule of the template: said here before it,
+    # in the head and at the arguments the rule names)
+    refused <- .tpl_refused(p, id)
+    ref_items <- if (!is.null(refused)) tpl_field_items(tp$name, intersect(refused$args, names(prm)))
+    ref_here <- Filter(function(x) identical(x$step, part), ref_items)
+    ref_first <- if (length(ref_here)) ref_here[[1L]]$arg
     kind <- report_info(p, id)$type
     study <- p$spec$study
     # where a value comes from: this report / the study standard / the
@@ -1237,18 +1238,21 @@
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", from)))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
-      shiny::div(class = paste("rp-tpl-arg-row", if (a %in% miss_all) "rp-tpl-missing"),
+      shiny::div(class = paste("rp-tpl-arg-row", if (a %in% c(miss_all, refused$args)) "rp-tpl-missing"),
                  .tpl_arg_marked(
                    shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
                    list(as.character(from), is.null(nk), is.null(args[[a]]),
-                        .is_unset(args[[a]]))))
+                        .is_unset(args[[a]]), if (identical(a, ref_first)) refused$text)),
+                 if (identical(a, ref_first)) shiny::div(
+                   class = "rp-field-hint rp-tpl-refused", .error_view(refused$text, t)))
     }
     # a section's arguments: those required, given or key, then the others folded
     block <- function(secs, head = NULL, skip = NULL) {
       nm <- setdiff(names(prm)[sec_of %in% secs], skip)
       if (!length(nm)) return(NULL)
-      g <- .tpl_card_groups(prm[nm], args, chg)
+      # (one a rule refuses is on top too: never folded away)
+      g <- .tpl_card_groups(prm[nm], args, c(chg, refused$args))
       up <- g$up
       low <- g$low
       # (a table's and a listing's analyses and content: a frame for each
@@ -1326,7 +1330,8 @@
     # (the head: "to check", the required arguments empty in any step, each a
     # link to its field in its step -- they are put in here, not in the add
     # dialog, 2-4-1)
-    head_missing <- tpl_missing_alert(tpl_missing_items(id, p))
+    head_missing <- if (!is.null(refused)) .tpl_refused_alert(refused, ref_items, t) else
+      tpl_missing_alert(tpl_missing_items(id, p))
     others <- .tpl_list(kind, rv$study$path)$name
     # (a template outside the study's series -- an old study's, which this
     # tflspec still reads -- shown as the one chosen, greyed: not offered)
@@ -1441,7 +1446,7 @@
         f
       }, "")
       list(id = id, png = unname(f))
-    }, error = function(e) list(id = id, error = conditionMessage(e))))
+    }, error = function(e) list(id = id, error = .error_text(e, t))))
     res$key <- tpl_def_key(id)
     tpl_fig(res)
   }
@@ -1549,7 +1554,7 @@
     a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
       ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
-      error = function(e) paste(t("The code cannot be written yet:"), conditionMessage(e)))
+      error = function(e) paste(t("The code cannot be written yet:"), .error_text(e, t)))
     shiny::req(!is.null(code))
     paste(code, collapse = "\n")
   })
@@ -1594,7 +1599,7 @@
       # (the ARD's program, the one with the rows, cannot be written, or has
       # none of them: the report's own data part reads an ARD that may not be
       # there -- `ard`: a failure is said by the check's error, below)
-      why <- if (inherits(ard, "error")) conditionMessage(ard)
+      why <- if (inherits(ard, "error")) .error_text(ard, t)
       if (!is.null(why)) ard <- NULL
       files <- c(report_info(rv$p, id)$program,
                  file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
@@ -1607,7 +1612,7 @@
       dc$file <- files[[dc$program]]
       dc$targets <- .code_targets(dc$lines)
       dc
-    }, error = function(e) list(error = conditionMessage(e)))
+    }, error = function(e) list(error = .error_text(e, t)))
   })
   tpl_data_res <- shiny::reactiveVal(NULL)
   # (the R making them, not waited for: list(want, job); NULL for none)
@@ -1695,7 +1700,7 @@
           # (this report's made before stay while it runs)
           list(objects = if (identical(old$id, w$id)) old$objects, making = TRUE)
         }
-      }, error = function(e) list(objects = list(), error = conditionMessage(e)))
+      }, error = function(e) list(objects = list(), error = .error_text(e, t)))
     tpl_data_res(c(w, r))
   })
   # (looked at until it ends; the screen is free meanwhile, 8-7-7-1)
@@ -1705,7 +1710,7 @@
     if (.rscript_going(j$job$w)) return(shiny::invalidateLater(200))
     tpl_data_job(NULL)
     r <- tryCatch(.report_data_glance_end(j$job),
-                  error = function(e) list(objects = list(), error = conditionMessage(e)))
+                  error = function(e) list(objects = list(), error = .error_text(e, t)))
     tpl_data_res(c(j$want, r))
   })
   # The analysis step's objects (#1290, 4-1-2-5): those the analysis
@@ -1856,7 +1861,7 @@
         r <- tflspec::tfl_resolve_output(b, sp$study)
         paste(tflspec::tfl_content_code(r, pipe = "|>", study = .content_study(r, sp$study)),
               collapse = "\n")
-      }, error = function(e) conditionMessage(e))
+      }, error = function(e) .error_text(e, t))
       shiny::tags$details(
         class = "mt-2",
         shiny::tags$summary(class = "small", t("The content's code expanded")),

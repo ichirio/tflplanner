@@ -577,7 +577,7 @@
     p <- tryCatch(adata_planner(), error = function(e) e)
     output$adata_preview_out <- shiny::renderUI({
       if (inherits(p, "error")) {
-        return(shiny::div(class = "alert alert-warning small py-1 mt-2", conditionMessage(p)))
+        return(shiny::div(class = "alert alert-warning small py-1 mt-2", .error_text(p, t)))
       }
       id <- trimws(input$adata_id)
       d <- .adata_make(p, rv$study$path, ard_target(), id)
@@ -634,7 +634,7 @@
                             text = if (grepl("%s", t(bad), fixed = TRUE)) sprintf(t(bad), id) else t(bad))))
     }
     p <- tryCatch(adata_planner(), error = function(err) err)
-    if (inherits(p, "error")) return(adata_msg(list(level = "warning", text = conditionMessage(p))))
+    if (inherits(p, "error")) return(adata_msg(list(level = "warning", text = .error_text(p, t))))
     kept <- character()
     if (is.null(e$old) && id %in% .adata_subject_level(p, ard_target())) {
       others <- setdiff(.adata_of_report(p, ard_target()), .adata_subject_level(p, ard_target()))
@@ -1264,7 +1264,7 @@
       # (the one kept, as the preview reads it, #1203)
       .ard_spec_last(rv$p$ard)
       NULL
-    }, error = function(e) conditionMessage(e))
+    }, error = function(e) .error_text(e, t))
   })
   output$ard_check <- shiny::renderUI({
     msg <- ard_valid()
@@ -1394,7 +1394,7 @@
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(
         if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
-        t("The code cannot be written yet:"), conditionMessage(e))))
+        t("The code cannot be written yet:"), .error_text(e, t))))
   })
   output$ard_prog_state <- shiny::renderUI({
     shiny::req(has_study())
