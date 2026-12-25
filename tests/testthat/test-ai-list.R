@@ -172,6 +172,35 @@ test_that("step 4: the buttons tick the new, the updated and the changed drafts"
   })
 })
 
+test_that("step 4: a draft unticked stays so when the open study is read again; another study has its own ticks", {
+  .copy_mocks()
+  # (the folder is read, as the real one does: read again with the study)
+  local_mocked_bindings(.ai_list = function(dir) {
+    force(dir)
+    .copy_list()
+  })
+  where <- shiny::reactiveVal("a")
+  again <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, shiny::reactive({ again(); where() }), shiny::reactiveVal(0L),
+                   function(...) TRUE, notify = function(...) NULL, guarded = function(x) x, t = function(x) x)
+  }, {
+    session$flushReact()
+    session$setInputs(list_none = 1)
+    expect_match(output$list_ticked$html, "0 ticked", fixed = TRUE)
+    # (a connection chosen, a check: the same folder)
+    for (i in 1:2) {
+      again(i)
+      session$flushReact()
+      expect_match(output$list_ticked$html, "0 ticked", fixed = TRUE)
+    }
+    where("b")
+    session$flushReact()
+    session$flushReact()
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+  })
+})
+
 test_that("step 4: one confirmation; overwrite copies both, the other button only the new ones", {
   calls <- list()
   shown <- list()

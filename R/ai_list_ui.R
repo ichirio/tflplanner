@@ -227,7 +227,12 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     # when it comes, is ticked)
     seen$ids <- d$output_id[.ai_adoptable(d)]
   }, ignoreNULL = FALSE)
-  shiny::observeEvent(path(), seen$ids <- NULL, ignoreInit = TRUE)
+  # (another study: its own ticks, before its list is read; the same one read
+  # again keeps them)
+  shiny::observeEvent(path(), {
+    if (!is.null(seen$path) && !identical(seen$path, path())) seen$ids <- NULL
+    seen$path <- path()
+  }, priority = 1)
   shiny::observeEvent(input$ck_toggle, {
     id <- input$ck_toggle$id
     ticked(if (isTRUE(input$ck_toggle$on)) union(ticked(), id) else setdiff(ticked(), id))
