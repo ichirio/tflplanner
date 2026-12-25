@@ -59,3 +59,8 @@
 "The copy also adds, to the draft and to the study's report:","コピーの時に、下書きと試験の帳票の両方に、次の物を書き足します。"
 "Column widths (the usual proportions, the draft has none): %s","列幅（既定の比率。下書きに無いため）: %s"
 "over_variables = TRUE for the overall row, which needs it: %s","全体の行に必要な over_variables = TRUE: %s"
+"The other %d rows are the same: %s","ほかの %d 行は同じです: %s"
+"The other row is the same: %s","ほかの 1 行は同じです: %s"
+"The other %d rows are the same","ほかの %d 行は同じです"
+"""%s""","「%s」"
+", "," "
