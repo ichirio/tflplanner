@@ -598,6 +598,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   tryCatch(getNamespaceInfo("tflplanner", "path"), error = function(e) NULL)
 }
 
+# What a check's error begins with when its R process broke off (the
+# screen has words for it: .ai_api_job_why())
+.ai_api_check_broke <- "the check's R process stopped:"
+
 # tfl_ai_run() of one request, in a separate R process with no secret in
 # its environment (a draft's `!r` code runs in the build: it must not see
 # the key).  It reads neither .Rprofile nor .Renviron (a key may be set
@@ -652,7 +656,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   why <- .first_error(run$stdout)
   why <- if (is.na(why)) paste0("exit status ", run$status) else .ai_gate(study_dir)(why)
   list(res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
-                       list(message = paste("the check's R process stopped:", why), call = NULL)),
+                       list(message = paste(.ai_api_check_broke, why), call = NULL)),
        warnings = character())
 }
 

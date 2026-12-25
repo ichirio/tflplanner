@@ -80,6 +80,35 @@ test_that("the reason shown is the one that ended the send, not an earlier reque
   expect_match(why$text, "model not found", fixed = TRUE)
 })
 
+test_that("6-6-1-13: a check whose R process broke off stops its request only, and the screen says so with what to do", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  real <- processx::run
+  local_mocked_bindings(.package = "processx", run = function(command, args, ...) {
+    if (!any(grepl("check.R", args, fixed = TRUE)) || readRDS(args[length(args)])$request != "demographics-1") {
+      return(real(command, args, ...))
+    }
+    list(status = -1073741819L, stdout = "", stderr = "", timeout = FALSE)
+  })
+  seen <- local_api_mock(good_replies())
+  res <- suppressMessages(tfl_ai_api_run(d, requests = two, connection = "claude"))
+  expect_identical(res$status, c("stopped", "ok"))
+  # (the reply is there and paid for: nothing was sent again)
+  expect_length(seen$calls, 2L)
+  expect_gt(res$cost_usd[1L], 0)
+  why <- .ai_api_job_why(res)
+  expect_identical(why$kind, "check")
+  said <- .ai_jobs_why(list(why = why$kind, reason = why$text), function(x) tr(x, "ja"))
+  expect_identical(said, paste0("下書きのチェックが途中で止まりました。",
+                                "「残りを送る」を押すと続けられます。（exit status -1073741819）"))
+  # what ended the whole send is said before it
+  both <- .ai_api_job_why(rbind(res["status"], "stopped") |> cbind(reason = c(
+    res$reason, "API error: The connection \"c\" stopped at: auth refused (HTTP 401).")))
+  expect_identical(both$kind, "auth")
+})
+
 test_that("6-6-2-4-1: an OK status with something else than the service's reply is an error, in the test and in a send", {
   local_api_run_home()
   reply <- NULL
