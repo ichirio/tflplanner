@@ -1,8 +1,9 @@
 # What the bundled templates' own rules (`check:` in tflspec_v1) say when they
 # refuse the arguments: tflspec's sentences word for word, a "{name}" in one
 # as %s, so that .error_view() says each in the app's language.  A rule of a
-# company's own template is shown as it is written there.  A test holds the
-# list against the installed series (test-template-rules.R).
+# company's own template is shown as it is written there.  A test asks
+# for a line here, and its Japanese in inst/i18n/strings/template_rules.csv,
+# for every rule the installed series has (test-template-rules.R).
 .tpl_rule_texts <- c(
   "needs ref_group for hr and hr_ci: give the control group, one of the values of %s.",
   "compare needs ref_group: give the control group, one of the values of %s.",
@@ -24,4 +25,9 @@
   "Give continuous or categorical (or both): the variables of the rows.",
   "needs ref_group for pvalue: give the control group, one of the values of %s.",
   "hr needs ref_group: give the control group, one of the values of %s, or take hr out of stats.",
-  "rate needs times: give the times, such as [6, 12], or take rate out of stats.")
+  "rate needs times: give the times, such as [6, 12], or take rate out of stats.",
+  "diff needs ref_group: give the control group, one of the values of %s.",
+  "min_diff is a risk difference: write ref_group, the control group the difference is taken from.",
+  "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff.",
+  paste0("sort_by risk_diff orders the rows by the risk difference: write ref_group, the control ",
+         "group the difference is taken from."))
