@@ -113,6 +113,11 @@
 .rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
   flex: 0 0 auto; white-space: nowrap; }
 .rp-tpl-arg-marks .none-row { display: inline-flex; margin: 0; min-height: 0; }
+/* in a narrow window: a label that has no room beside its marks keeps its
+   line, and they go to the next one */
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  .rp-tpl-arg-head { flex-wrap: wrap; row-gap: .1rem; }
+}
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
