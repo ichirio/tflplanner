@@ -366,8 +366,17 @@ function aiJobsPick(el, send, none) {
 .ai-jobs-pick label { margin: 0; white-space: nowrap; }
 "
 
+# The jobs of a study (`d`, tfl_ai_api_jobs()) that are over: not running, nor
+# just starting (its process has not written its pid yet)
+.ai_jobs_over <- function(study_dir, d) {
+  if (is.null(d) || !nrow(d)) return(character())
+  starts <- if (anyNA(d$ended)) tryCatch(.live_run(.ai_api_study_id(study_dir), kind = "ai_api")$what, error = function(e) NULL)
+  d$job[!(d$state %in% "running" | (is.na(d$ended) & d$job %in% starts))]
+}
+
 # The server part, in the AI module: `path()` the study's folder, `t` the
-# language's.  Gives the jobs read (a reactive; the tests count its reads).
+# language's.  Gives the jobs read (a reactive; the tests count its reads)
+# and `ended`, a number that goes up when a send of the study open has ended.
 #' @noRd
 ai_api_jobs_server <- function(input, output, session, path, t, guarded = identity) {
   ns <- session$ns
@@ -401,6 +410,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   # holds tells no one: the card is not drawn again)
   jobs <- shiny::reactiveVal(NULL)
   last <- list()
+  ended <- shiny::reactiveVal(0L)
   shiny::observe({
     p <- path()
     study_dir <<- p
@@ -408,6 +418,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     kick()
     now <- stamp_now()
     if (identical(p, last$p) && identical(now, last$stamp)) return()
+    was <- last
     last <<- list(p = p, stamp = now)
     if (is.null(p)) {
       jobs(NULL)
@@ -418,6 +429,9 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     running <<- if (is.null(d)) character() else d$job[d$state == "running"]
     # (what the poll will see now that the running jobs are known)
     last$stamp <<- stamp_now()
+    # (jobs over before the study was opened: read with it)
+    last$over <<- .ai_jobs_over(p, d)
+    if (identical(p, was$p) && !all(last$over %in% was$over)) ended(shiny::isolate(ended()) + 1L)
     jobs(d)
   })
   output$api_jobs <- shiny::renderUI({
@@ -511,5 +525,5 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     shiny::req(!is.null(d), is.character(j), j %in% d$job)
     guarded(.open_folder(d$log_dir[d$job == j]))
   })
-  list(jobs = jobs, reads = function() reads)
+  list(jobs = jobs, ended = ended, reads = function() reads)
 }

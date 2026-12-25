@@ -306,3 +306,36 @@ test_that("the reason line stands under the newest job alone; the last of a chai
   expect_identical(x$n, 0L)
   expect_true(is.na(x$j$why[x$j$job == "20261224-140000"]))
 })
+
+test_that("the end of a send is told once: when a running job is over, not when a study is opened or while one is just starting", {
+  local_home()
+  d <- jobs_view_study("done")
+  log <- file.path(d, "ai", "api", "logs", "20261218-110000")
+  dir.create(log)
+  # (alive: this R's own process)
+  st <- list(job = basename(log), study_id = "DMY-001", state = "running", N = 1L, requests = "r-1", pid = Sys.getpid(),
+             created = format(.proc_created(Sys.getpid()), digits = 15))
+  .ai_api_job_write(log, .ai_api_job_fill(st, NA))
+  shiny::testServer(jobs_view_server(d), {
+    jv <- session$userData$jobs
+    invisible(output$api_jobs)
+    expect_identical(jv$ended(), 0L)
+    st$state <- "done"
+    st$ended <- "2026-12-18 11:05:00"
+    .ai_api_job_write(log, .ai_api_job_fill(st, "ok"))
+    session$elapse(.ai_jobs_poll_ms + 10)
+    expect_identical(jv$ended(), 1L)
+    for (i in 1:3) session$elapse(.ai_jobs_poll_ms + 10)
+    expect_identical(jv$ended(), 1L)
+    # another study with a job that was over before: read when it is opened, no end of a send
+    p(jobs_view_study("done"))
+    session$flushReact()
+    expect_identical(jv$ended(), 1L)
+  })
+  # (its process has not written its pid yet: not over)
+  j <- data.frame(job = c("b", "a"), state = "stopped", ended = c(NA, "2026-12-18 10:20:00"))
+  local_mocked_bindings(.live_run = function(...) list(what = "b"))
+  expect_identical(.ai_jobs_over(d, j), "a")
+  local_mocked_bindings(.live_run = function(...) NULL)
+  expect_identical(.ai_jobs_over(d, j), c("b", "a"))
+})
