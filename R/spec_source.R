@@ -217,7 +217,12 @@
   pa <- .study_parts(a)
   pb <- .study_parts(b)
   k <- union(names(pa), names(pb))
-  k[!vapply(k, function(n) identical(pa[[n]], pb[[n]]), NA)]
+  # (a column of nothing but blanks says what no column says: a template's
+  # condition rows have one, `events_from`, when no row names a dataset)
+  bare <- function(x) {
+    if (is.data.frame(x) && ncol(x)) x[vapply(x, function(v) !all(is.na(v)), NA)] else x
+  }
+  k[!vapply(k, function(n) identical(bare(pa[[n]]), bare(pb[[n]])), NA)]
 }
 
 # The reports a change touches: those whose rows of the changed sheets,
