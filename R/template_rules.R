@@ -30,4 +30,7 @@
   "min_diff is a risk difference: write ref_group, the control group the difference is taken from.",
   "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff.",
   paste0("sort_by risk_diff orders the rows by the risk difference: write ref_group, the control ",
-         "group the difference is taken from."))
+         "group the difference is taken from."),
+  "row_var and events are two sources of the rows; give one of them, not both.",
+  paste0("Give the rows' source: row_var (a variable whose values are the rows) or events ",
+         "(the rows as conditions); one of them."))

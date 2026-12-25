@@ -23,3 +23,5 @@
 "min_diff is a risk difference: write ref_group, the control group the difference is taken from.","残す最小のリスク差（min_diff）を書く時は、対照群（ref_group）も選んでください。"
 "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff.","行の並べ方（sort_by）が levels か risk_diff の時は、件数順に使う列（sort_column）を空にしてください。件数の多い順に並べる時だけ使います。"
 "sort_by risk_diff orders the rows by the risk difference: write ref_group, the control group the difference is taken from.","行の並べ方（sort_by）を risk_diff にする時は、対照群（ref_group）も選んでください。"
+"row_var and events are two sources of the rows; give one of them, not both.","行の変数（row_var）と行にする条件（events）は、どちらか 1 つだけにしてください。"
+"Give the rows' source: row_var (a variable whose values are the rows) or events (the rows as conditions); one of them.","行の作り方を、行の変数（row_var）か行にする条件（events）のどちらか 1 つで指定してください。"
