@@ -418,6 +418,8 @@ tfl_ai_doc_text <- function(path, file = NULL) {
     if (!file.exists(orig) || !file.exists(txt) || !isTRUE(file.mtime(orig) > file.mtime(txt))) next
     if (tolower(tools::file_ext(orig)) %in% .ai_doc_exts()) tfl_ai_doc_text(orig, file = txt) else
       .file_copy_safe(orig, txt)
+    # (said once: the next send finds the text as new as the document)
+    message(sprintf("%s is newer than its text: %s was made again.", from, x$docs[i]))
     done <- c(done, x$docs[i])
   }
   invisible(done)

@@ -360,13 +360,15 @@ test_that("6-2-3-4-4: a new version put over docs/sap.html: its text is made ane
   expect_length(.ai_docs_refresh(d), 0L)
   # (put over: the new file is newer than the text)
   page(orig, "SAP v2")
-  expect_identical(.ai_docs_refresh(d), "ai/docs/sap.md")
+  expect_message(got <- .ai_docs_refresh(d), "docs/sap.html is newer than its text: ai/docs/sap.md was made again.", fixed = TRUE)
+  expect_identical(got, "ai/docs/sap.md")
   expect_match(paste(readLines(txt, encoding = "UTF-8"), collapse = "\n"), "# SAP v2", fixed = TRUE)
   expect_length(.ai_docs_refresh(d), 0L)
   # (the send reads the new text)
   Sys.setFileTime(txt, Sys.time() - 600)
   page(orig, "SAP v3")
-  expect_match(paste(.ai_api_docs(d)$text, collapse = ""), "SAP v3", fixed = TRUE)
+  expect_message(x <- .ai_api_docs(d), "was made again", fixed = TRUE)
+  expect_match(paste(x$text, collapse = ""), "SAP v3", fixed = TRUE)
 })
 
 test_that("6-2-3-4-4: step 1 lists a study's documents of docs/, not its workbooks or define.xml; those of an earlier ai/docs/ too", {
