@@ -93,18 +93,22 @@ test_that("the session's worker gives the review first, then the errors of the c
   on.exit(.review_bg_stop(w), add = TRUE)
   n <- .review_bg_send(w, s, "en", check = list(first = id))
   res <- x <- NULL
+  # (what the worker left and said, where a step of it failed)
+  facts <- function() paste(c(
+    paste("alive:", .review_bg_alive(w), " sent:", w$n, " taken:", w$got), list.files(w$dir),
+    tryCatch(readLines(file.path(w$dir, "stderr.txt")), error = function(e) "no stderr.txt")), collapse = "\n")
   for (i in seq_len(1200L)) {
     if (is.null(res)) res <- .review_bg_take(w)
     y <- .check_bg_take(w)
     if (!is.null(y)) {
       # (never before the review's own rows)
-      expect_true(!is.null(res) || length(list.files(w$dir, "^res-")) > 0L)
+      expect_true(!is.null(res) || length(list.files(w$dir, "^res-")) > 0L, info = facts())
       x <- y
     }
     if (!is.null(x) && x$left == 0L) break
     Sys.sleep(0.1)
   }
-  expect_identical(res$n, n)
+  expect_identical(res$n, n, info = facts())
   expect_identical(x$n, n)
   expect_identical(x$path, s$path)
   expect_true(id %in% x$rows$output_id)
