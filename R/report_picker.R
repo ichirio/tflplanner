@@ -364,11 +364,13 @@ report_picker_compact_ui <- function(id, lang = "en") {
 # `folded` whether the list is folded away (its small chooser shown);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
-# list again
+# list again; `again` a reactive that changes when the chooser is to show
+# `now` again (a choice that was refused)
 report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
                                  folded = shiny::reactive(FALSE),
                                  counts = shiny::reactive(NULL),
-                                 marks = shiny::reactive(NULL)) {
+                                 marks = shiny::reactive(NULL),
+                                 again = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
     # a report's review: its errors, checks and what to set by hand (a
@@ -499,6 +501,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
       set_compact(choices = ch, selected = shiny::isolate(now()))
     })
     shiny::observeEvent(now(), set_compact(selected = now()), ignoreNULL = TRUE)
+    # a choice the server refused (the question about unsaved changes was
+    # answered Cancel): `now()` did not change, the chooser shows the server's
+    # value again when `again()` changes
+    shiny::observeEvent(again(), set_compact(selected = now()), ignoreInit = TRUE, ignoreNULL = TRUE)
     shiny::observeEvent(input$compact_pick, {
       v <- input$compact_pick$value
       # chosen there only while it is shown

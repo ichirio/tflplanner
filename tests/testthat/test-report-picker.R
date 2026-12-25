@@ -92,11 +92,12 @@ test_that("the folded chooser sends a choice of the person only; the server sets
   rows <- shiny::reactiveVal(data.frame(output_id = c("A", "B"), title = c("a", "b")))
   now <- shiny::reactiveVal("A")
   folded <- shiny::reactiveVal(FALSE)
+  again <- shiny::reactiveVal(0L)
   picked <- character()
   sent <- list()
   host <- function(input, output, session) {
     report_picker_server("rp", rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
-                         fixed = list(), folded = folded)
+                         fixed = list(), folded = folded, again = again)
   }
   shiny::testServer(
     host,
@@ -127,15 +128,25 @@ test_that("the folded chooser sends a choice of the person only; the server sets
       now("A"); session$flushReact(); now("B"); session$flushReact(); now("A"); session$flushReact()
       expect_identical(picked, c("B", "A"))
       expect_identical(sent[[length(sent)]]$value, "A")
+      # a choice the server refused (the unsaved-changes question answered
+      # Cancel): now() did not change, the chooser is given it again
+      folded(TRUE)
+      choose("B")
+      session$flushReact()
+      k <- length(sent)
+      again(again() + 1L)
+      session$flushReact()
+      expect_length(sent, k + 1L)
+      expect_identical(sent[[k + 1L]]$value, "A")
       # the window made narrow or wide in the middle of the work: the server's value is
       # shown, nothing sent
       folded(FALSE); session$flushReact(); folded(TRUE); session$flushReact()
-      expect_identical(picked, c("B", "A"))
+      expect_identical(picked, c("B", "A", "B"))
       # the chosen report is gone, and the list has another number of reports
       rows(data.frame(output_id = c("B", "C"), title = c("b", "c")))
       now("B")
       session$flushReact()
-      expect_identical(picked, c("B", "A"))
+      expect_identical(picked, c("B", "A", "B"))
       expect_identical(sent[[length(sent)]]$value, "B")
       expect_true(any(vapply(sent, function(m) !is.null(m$options), NA)))
     })
