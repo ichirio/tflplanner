@@ -1015,8 +1015,14 @@
   tmp <- tempfile("ai-asm-")
   dir.create(dirname(tflspec::.study_path("assumptions", tmp)), recursive = TRUE)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  new <- tflspec::.ai_asm_write(tmp, rows)
   has <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  # (the rows that were there keep their places, a collection puts only new
+  # ones last: the list a person reads does not move under them)
+  if (length(has) && !is.null(rows$id)) {
+    was <- vapply(has, function(e) as.character(e$id %||% NA_character_), "")
+    rows <- rows[order(match(rows$id, was, nomatch = length(was) + 1L)), , drop = FALSE]
+  }
+  new <- tflspec::.ai_asm_write(tmp, rows)
   # (in whatever order and numbered whatever -- `id`, `kind` are the stamp's:
   # each request's rows are put last)
   key <- function(x) sort(vapply(x, function(e) {
