@@ -5,8 +5,8 @@
 # before, and said nothing.
 
 # The programs of a run that are not what the SPEC on file gives: a list of
-# list(file, code, state, def, id: its report's, NULL for a shared one).  Looked at are, of the reports `ids`, the ARD
-# program and, with `tfl`, the report's own; with `batch`, what an official
+# list(file, code, state, def, id: its report's, NULL for a shared one).
+# Looked at are, of the reports `ids`, the ARD program and, with `tfl`, the report's own; with `batch`, what an official
 # run runs them by; the study's setup and helpers.  `study`: as on file.
 # state: "missing", "generated" (made from an earlier definition), or for one
 # edited by hand "kept" (the SPEC has not changed for it since it was
@@ -26,7 +26,8 @@
       id <- ard_of[[basename(f)]]
     }
     if (state == "edited") {
-      state <- .edited_state(f, code, def, if (is.null(def) && !is.null(id)) .ard_hash_accepted(study, id))
+      state <- .edited_state(f, code, def, .program_def_md5_old(p, id),
+                             if (is.null(def) && !is.null(id)) .ard_hash_accepted(study, id))
     }
     behind[[length(behind) + 1L]] <<- list(file = f, code = code, state = state, def = def, id = id)
   }
@@ -55,9 +56,9 @@
 # Its banner still says the checksum it was written with: that of the program
 # the SPEC gives now -- it has not.  A program of another version is told by
 # what it was made from: the definition recorded with that checksum (`def`,
-# a report's), or the fingerprint an ARD program names (`prints`, those of its
+# a report's; `def_old`: .program_def_current()'s), or the fingerprint an ARD program names (`prints`, those of its
 # definition now).  Without these it cannot be told.
-.edited_state <- function(f, code, def = NULL, prints = NULL) {
+.edited_state <- function(f, code, def = NULL, def_old = NULL, prints = NULL) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- .program_checksum(have)
   if (is.na(chk)) return("unknown")
@@ -69,7 +70,7 @@
     return(if (now) "kept" else "changed")
   }
   if (is.null(def)) return("unknown")
-  if (.program_def_current(f, chk, def)) return("kept")
+  if (.program_def_current(f, chk, def, def_old)) return("kept")
   x <- .program_defs(dirname(f))
   if (chk %in% x$checksum[x$program == basename(f)]) "changed" else "unknown"
 }
