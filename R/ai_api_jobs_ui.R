@@ -131,9 +131,9 @@ ai_api_jobs_panel <- function(ns) {
     shiny::div(class = "d-flex gap-3 align-items-baseline",
                shiny::strong(t("Requests to send"), " (requests)"),
                link("api_all_on", t("Tick all")), link("api_all_off", t("Untick all"))),
-    # (shiny's checkbox group, its boxes in a table)
+    # (shiny's checkbox group, its boxes in a table; not its "container", which is 300 px wide)
     shiny::div(
-      id = id, class = "shiny-input-checkboxgroup shiny-input-container ai-jobs-pick-list", role = "group",
+      id = id, class = "shiny-input-checkboxgroup ai-jobs-pick-list", role = "group",
       shiny::tags$table(
         shiny::tags$thead(shiny::tags$tr(shiny::tags$th(), lapply(c(t("request"), t("outputs"), t("State")), shiny::tags$th))),
         shiny::tags$tbody(lapply(seq_len(can$n), function(i) {
