@@ -116,6 +116,8 @@ test_that("6-6-6-8-6: left with a reason, back when the draft changes; an ERROR 
   d <- tk_study()
   err <- tfl_ai_talk_items(d)$item[2L]
   expect_error(tfl_ai_talk_leave(d, err, "fine"), "ERROR cannot be left")
+  # (nor a question a draft waits for: there would be no draft)
+  expect_error(tfl_ai_talk_leave(d, "ae-1:Q2", "fine"), "without its answer the draft is not written")
   # the same report with a WARNING beside the ERROR
   co <- readRDS(.ai_check_keep_file(d))$collected
   co$checks$problems <- rbind(co$checks$problems, data.frame(
@@ -170,9 +172,22 @@ test_that("a new question of the same number has nothing of the one before: no e
   tfl_ai_talk_leave(d, "ae-1:Q2", "As it is.")
   one <- function() { i <- tfl_ai_talk_items(d); i[i$item == "ae-1:Q2", ] }
   expect_identical(one()$how, "left")
+  # step 3 and the line on top count it no longer as not answered
+  counts <- function() shiny::testServer(function(input, output, session) {
+    x <- ai_questions_server(input, output, session, shiny::reactive(d), identity)
+  }, {
+    session$flushReact()
+    got <<- c(x$counts(), list(need = x$need(), words = as.character(output$q_count$html)))
+  })
+  got <- NULL
+  counts()
+  expect_identical(got[c("n", "open", "need")], list(n = 1L, open = 0L, need = 0L))
+  expect_match(got$words, "1 questions, 0 not answered", fixed = TRUE)
   ask("which grade?")
   expect_identical(one()[c("how", "explained", "proposal")], data.frame(how = NA_character_, explained = FALSE, proposal = NA_character_),
                    ignore_attr = TRUE)
+  counts()
+  expect_identical(got$open, 1L)
   expect_false(tfl_ai_talk_adopt(d, "ae-1:Q2")$ok)
   tfl_ai_talk(d, items = "ae-1:Q2", text = "Which?")
   expect_no_match(tk_said(seen, 2L), "The first one.", fixed = TRUE)

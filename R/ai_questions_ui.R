@@ -262,6 +262,9 @@ ai_questions_panel <- function(ns, t) {
   d <- file.path(study_dir, "ai", "api")
   f <- c(list.files(d, "^questions-.*[.]yml$", full.names = TRUE), file.path(d, "answers.yml"),
          file.path(study_dir, "ai", "decisions.md"))
+  # (those left as they are, in the talk: as long as the drafts are the same)
+  tk <- .ai_talk_files(study_dir)$items
+  if (file.exists(tk)) f <- c(f, tk, list.files(file.path(study_dir, "ai", "spec", "outputs"), full.names = TRUE))
   fi <- file.info(f, extra_cols = FALSE)
   list(study_dir, f, fi$mtime, fi$size)
 }
@@ -277,7 +280,7 @@ ai_questions_panel <- function(ns, t) {
   # (late: every answer of the row is sent, the default too)
   late <- if (isTRUE(r$late)) list("aq-late")
   if (dirty) return(list(cls = c(list("aq-dirty"), late), note = t("Not saved yet")))
-  if (!isTRUE(r$answered)) return(list(cls = list(), note = ""))
+  if (!isTRUE(r$answered)) return(list(cls = list(), note = if (isTRUE(r$left)) t("Left as it is") else ""))
   # (whether a request goes again is said at its rows with another answer,
   # and beside the button: a row saved with its default says only that)
   none <- isTRUE(r$blocker) || is.null(r$def) || is.na(r$def) || !nzchar(r$def)
@@ -368,9 +371,11 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     last <<- list(p = p, stamp = now, kick = kick())
     if (is.null(p)) return(read(NULL))
     reads <<- reads + 1L
-    read(tryCatch(list(p = p, q = tfl_ai_api_questions(p), send = .ai_api_answered(p)$send,
-                       before = .ai_api_answers_before(p)),
-                  error = function(e) list(p = p, q = NULL, send = character(), before = NULL)))
+    read(tryCatch({
+      q <- tfl_ai_api_questions(p)
+      # (`left`: left as they are in the talk, not counted as open)
+      list(p = p, q = q, send = .ai_api_answered(p)$send, before = .ai_api_answers_before(p), left = .ai_talk_left_q(p, q))
+    }, error = function(e) list(p = p, q = NULL, send = character(), before = NULL)))
   })
 
   field <- function(n) .ai_questions_fold(input[[paste0("q_a_", n)]])
@@ -416,6 +421,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       q <- if (is.null(q)) NULL else q[!is.na(q$id), , drop = FALSE]
       # (those that need an answer first, then by request; a row there
       # stays where it is)
+      if (!is.null(q)) q$left <- x$left
       if (!is.null(q)) q <- q[order(!(q$blocker & !q$answered), method = "radix"), , drop = FALSE]
       keys <- if (is.null(q)) character() else .ai_questions_key(q)
       for (k in setdiff(names(rows), keys)) {
@@ -437,7 +443,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
           count <<- count + 1L
           rows[[k]] <<- list(n = count, request = q$request[i], id = q$id[i], answered = q$answered[i],
                              saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
-                             late = q$late[i])
+                             late = q$late[i], left = q$left[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
           ask_on(count, x$p, q$request[i], q$id[i])
         } else {
@@ -454,6 +460,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
           r$saved <- saved
           r$answered <- q$answered[i]
           r$late <- q$late[i]
+          r$left <- q$left[i]
           r$gone <- FALSE
           rows[[k]] <<- r
           prev <- r$n
@@ -480,7 +487,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     q <- read()$q
     if (is.null(q) || !nrow(q)) return(shiny::span(class = "small text-muted", t("No question from the AI yet.")))
     shiny::span(class = "small text-muted",
-                sprintf(t("%d questions, %d not answered"), nrow(q), sum(!q$answered)))
+                sprintf(t("%d questions, %d not answered"), nrow(q), sum(!q$answered & !read()$left)))
   })
   output$q_note <- shiny::renderUI({
     q <- read()$q
@@ -577,7 +584,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
 
   list(counts = shiny::reactive({
          q <- read()$q
-         if (is.null(q)) list(n = 0L, open = 0L) else list(n = nrow(q), open = sum(!q$answered))
+         if (is.null(q)) list(n = 0L, open = 0L) else list(n = nrow(q), open = sum(!q$answered & !read()$left))
        }),
        # (those without an answer whose drafts wait for it)
        need = shiny::reactive({

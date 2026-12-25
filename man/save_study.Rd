@@ -56,12 +56,13 @@ written again too, its edited copy first put in \verb{programs/.edited/}
 (named after its place and the time) -- what it changed belongs in the
 definition (the data code, a user-code report, a custom analysis,
 where / derive).
-
+}
+\details{
 While it saves, the folder holds a journal (\code{.tflplanner-saving.rds}:
 the files as they were), removed once the state is saved too.  When R
 ends before that, the next open (or save) of the study on the same
 computer puts the files back as they were, keeps the replaced ones in
-\code{.unfinished-save/} and says that the save's changes are lost.  While
+\verb{.unfinished-save/} and says that the save's changes are lost.  While
 another process is saving the study, opening and saving stop (class
 \code{tflplanner_save_unfinished}).  A journal of another computer stops them
 for an hour, then counts as ended; a save whose

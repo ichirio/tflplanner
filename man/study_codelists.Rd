@@ -58,7 +58,7 @@ A value or a list that a report picks by name
 (\verb{codelists: SEX: \{list: SEX, codes: [F]\}}) cannot be taken away: it
 stops and names the reports.  The data is not read here: a value the
 data has and the list has not stops the program of a report whose code
-list it is (\verb{\{list: SEX\}}), naming the variable and the value.
+list it is (\code{{list: SEX}}), naming the variable and the value.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

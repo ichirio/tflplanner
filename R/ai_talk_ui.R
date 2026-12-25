@@ -434,7 +434,7 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
     if (is.null(d) || is.na(x$item)) return(NULL)
     shiny::tagList(
       if (identical(x$how, "left")) .ai_talk_button(ns, "unleave", t("Back to what is left"), "btn-outline-secondary", what = x$item) else
-        if (!x$done && !identical(x$kind, "error"))
+        if (!x$done && !x$kind %in% c("error", "needed"))
           .ai_talk_button(ns, "leave", t("Leave it as it is (with the reason)"), "btn-outline-secondary", what = x$item, once = FALSE),
       .ai_talk_button(ns, "later", t("Later"), "btn-outline-secondary", once = FALSE))
   })

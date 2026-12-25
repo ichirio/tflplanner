@@ -108,6 +108,18 @@
   if (!is.null(x) && identical(x$drafts, .ai_talk_md5(study_dir, ids)) && identical(x$text, .ai_api_ask_hash(text))) x$reason
 }
 
+# Which of the questions `q` (tfl_ai_api_questions()) are left as they are;
+# never one a draft waits for: without its answer there is no draft
+.ai_talk_left_q <- function(study_dir, q) {
+  if (is.null(q) || !nrow(q) || !file.exists(.ai_talk_files(study_dir)$items)) return(logical(NROW(q)))
+  state <- .ai_talk_state(study_dir)
+  ids <- .ai_api_request_ids(study_dir)
+  vapply(seq_len(nrow(q)), function(i) {
+    !q$answered[i] && !q$blocker[i] && !is.na(q$id[i]) &&
+      !is.null(.ai_talk_left(study_dir, state, paste0(q$request[i], ":", q$id[i]), ids[[q$request[i]]] %||% character(), q$text[i]))
+  }, NA)
+}
+
 #' Talk over what is left of a study's AI drafts
 #'
 #' The AI's questions ([tfl_ai_api_questions()]) and the ERRORs and WARNINGs
@@ -123,7 +135,8 @@
 #' before kept in `ai/.backup/<stamp>/`, and the report checked at once.  A
 #' draft changed since the proposal was made is never replaced.
 #' `tfl_ai_talk_leave()` closes an item as it is, with the reason; it comes
-#' back when the draft or the item's text changes.  An ERROR cannot be left.
+#' back when the draft or the item's text changes.  An ERROR cannot be left, nor
+#' a question a draft waits for: without the answer there is no draft.
 #'
 #' @param study_dir The study folder.
 #' @param items Items as `tfl_ai_talk_items()` names them; `NULL`: all that
@@ -181,11 +194,12 @@ tfl_ai_talk_items <- function(study_dir) {
   q <- tfl_ai_api_questions(study_dir)
   q <- q[!is.na(q$id), , drop = FALSE]
   short <- .ai_talk_questions(study_dir, q)
+  lq <- .ai_talk_left_q(study_dir, q)
   qs <- lapply(seq_len(nrow(q)), function(i) {
     item <- paste0(q$request[i], ":", q$id[i])
     rs <- ids[[q$request[i]]] %||% character()
     row(item, if (q$blocker[i]) "needed" else "question", q$request[i], paste(rs, collapse = ", "),
-        short[[i]], q$text[i], if (q$answered[i]) "answered" else left(item, rs, q$text[i]))
+        short[[i]], q$text[i], if (q$answered[i]) "answered" else if (lq[i]) "left" else NA_character_)
   })
   fd <- .ai_talk_findings(study_dir)
   f <- fd$rows
@@ -628,6 +642,7 @@ tfl_ai_talk_adopt <- function(study_dir, what) {
 tfl_ai_talk_leave <- function(study_dir, item, reason) {
   d <- .ai_talk_pick(study_dir, item)
   if (identical(d$kind, "error")) .ai_api_stop("An ERROR cannot be left as it is: the report cannot be made.")
+  if (identical(d$kind, "needed")) .ai_api_stop("This question cannot be left as it is: without its answer the draft is not written.")
   state <- .ai_talk_state(study_dir)
   x <- state$items[[item]] %||% list()
   if (.ai_talk_is_finding(item)) x[c("level", "output_id", "text")] <- list(d$kind, d$output_id, d$text)

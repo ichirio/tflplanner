@@ -77,7 +77,8 @@ reads the talk.  \code{tfl_ai_talk_adopt()} takes proposals: an answer goes into
 before kept in \verb{ai/.backup/<stamp>/}, and the report checked at once.  A
 draft changed since the proposal was made is never replaced.
 \code{tfl_ai_talk_leave()} closes an item as it is, with the reason; it comes
-back when the draft or the item's text changes.  An ERROR cannot be left.
+back when the draft or the item's text changes.  An ERROR cannot be left, nor
+a question a draft waits for: without the answer there is no draft.
 }
 \examples{
 \dontrun{
