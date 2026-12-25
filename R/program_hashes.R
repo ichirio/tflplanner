@@ -34,6 +34,7 @@
 .onLoad <- function(libname, pkgname) {
   .code_hash_rec$builds <- .code_hash_builds()
   .tflspec_home_options()
+  shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
   invisible()
 }
 
