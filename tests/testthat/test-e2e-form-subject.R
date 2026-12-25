@@ -83,8 +83,10 @@ test_that("the old form changes no report, a text typed just before the choice r
       $('#page_form input, #page_form textarea').map((i, e) => e.value).get()])", item(id)))
   }
   fresh <- list()
+  page_of <- function(id) wait_for(sprintf("$('#page_form input').first().val() === '%s' && !$('#page_form.recalculating').length", id))
   for (id in reports) {
     open(id, "page")
+    expect_true(page_of(id))
     fresh[[id]] <- screen(id)
     expect_identical(js("document.getElementById('description').value"), label(id))
   }
@@ -110,6 +112,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     expect_identical(files(), was)
     expect_identical(n_refused(), n + held)
     # (the screen shows what the files have: they are as they were)
+    expect_true(page_of(r[2L]))
     expect_identical(screen(r[2L]), fresh[[r[2L]]])
   }
   # a press on the old form's card, twice; on its own form the same press works
@@ -266,6 +269,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_true(wait_for("$('.rp-compact .selectize-input').is(':visible')"))
   idle()
   js("$('.rp-compact select')[0].selectize.focus(); true")
+  expect_true(wait_for("$('.rp-compact .selectize-dropdown .active').is(':visible')"))
   for (k in c(ArrowDown = 40, Enter = 13)) {
     for (ty in c("keyDown", "keyUp")) {
       b$Input$dispatchKeyEvent(type = ty, key = if (k == 40) "ArrowDown" else "Enter",
