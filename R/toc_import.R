@@ -38,11 +38,42 @@
 .toc_token_items <- c(OUTPUT_LABEL = "labels", OUTPUT_TITLE = "first_titles",
                       OUTPUT_POPULATION = "populations",
                       OUTPUT_SECTION = "sections")
+# The report's title the TOC gives, its `label:`: the first title TEXT (a
+# cell that is the number alone, "Table 14.1.1", is not one; one that starts
+# with it gives the rest); the analysis set line a TOC adds last is not one.
+# NA for none: no label is made up.
+.toc_first_title <- function(spec, id) {
+  d <- spec$titles
+  txt <- character()
+  if (isTRUE(attr(spec, "titles_in_header"))) {
+    # (the first title line already left the lines: it is the token's)
+    f <- attr(spec, "first_titles")
+    if (!is.null(f) && id %in% names(f)) txt <- unname(f[[id]])
+  } else if (!is.null(d) && nrow(d)) {
+    i <- which(!is.na(d$output_id) & d$output_id == id)
+    i <- i[order(suppressWarnings(as.integer(d$line[i])))]
+    txt <- vapply(i, function(k) {
+      v <- unlist(d[k, intersect(c("center", "left", "right"), names(d))])
+      v <- v[!is.na(v) & nzchar(trimws(v))]
+      if (length(v)) trimws(v[[1L]]) else NA_character_
+    }, "")
+    pop <- attr(spec, "populations")
+    if (length(txt) && !is.null(pop) && id %in% names(pop) && !is.na(pop[[id]]) &&
+        identical(txt[[length(txt)]], pop[[id]])) txt <- txt[-length(txt)]
+  }
+  for (x in txt[!is.na(txt)]) {
+    p <- .toc_parse_label(x)
+    if (length(p)) x <- p$rest
+    if (nzchar(trimws(x))) return(trimws(x))
+  }
+  NA_character_
+}
 .toc_tokens <- function(spec, id) {
   v <- vapply(.toc_token_items, function(a) {
     v <- attr(spec, a)
     if (is.null(v) || !id %in% names(v)) NA_character_ else unname(v[[id]])
   }, "")
+  v[["REPORT_LABEL"]] <- .toc_first_title(spec, id)
   # a list, as the TOC's record keeps it (input/toc/last.json)
   v <- v[!is.na(v)]
   if (length(v)) as.list(v) else list()
@@ -232,6 +263,19 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
              toc = character(), action = character(), stringsAsFactors = FALSE)
 }
 
+# A report's label now (NA: none), and set (the TOC's first title, as the
+# title lines follow the TOC): the report list's description, which the
+# bridge writes as the report's `label:` and its TOC line's
+.report_label_now <- function(x, id) {
+  v <- as.character(x$outputs$description[match(id, x$outputs$output_id)])[1L]
+  if (is.na(v) || !nzchar(trimws(v))) NA_character_ else v
+}
+.set_report_label <- function(x, id, value) {
+  if (.is_blank(value)) value <- NA_character_
+  x$outputs$description[match(id, x$outputs$output_id)] <- value
+  x
+}
+
 # The report's information the TOC gives -- its label, title and analysis
 # set text (those the study's pages say) and its section -- against what
 # the report has (its rows of the tokens sheet; the section, the report
@@ -242,7 +286,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 .toc_info_changes <- function(x, spec, last, id, printed = character()) {
   vals <- .toc_tokens(spec, id)
   items <- setdiff(names(.toc_token_items), "OUTPUT_SECTION")
-  items <- c(items[vapply(items, function(k) .study_says(x, k), NA)], "OUTPUT_SECTION")
+  items <- c(items[vapply(items, function(k) .study_says(x, k), NA)], "OUTPUT_SECTION", "REPORT_LABEL")
   tk <- .normalize_sheet(x$sheets$tokens, "tokens")
   was <- last[[id]]$tokens
   out <- list()
@@ -251,6 +295,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     if (is.null(t_) || .is_blank(t_)) next
     n_ <- if (identical(k, "OUTPUT_SECTION")) {
       if (is.null(x$outputs$section)) NA_character_ else x$outputs$section[match(id, x$outputs$output_id)]
+    } else if (identical(k, "REPORT_LABEL")) {
+      .report_label_now(x, id)
     } else {
       v <- tk$value[!is.na(tk$output_id) & tk$output_id == id & trimws(tk$name) == k]
       if (length(v)) v[1L] else NA_character_
@@ -261,6 +307,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     # (`printed`, what would change; toc_apply() writes it all the same)
     if (is.na(n_) && !identical(k, "OUTPUT_SECTION") &&
         identical(unname(printed[k]), t_)) next
+    # (a TOC taken in before the label was one of its items: a label the
+    # report has stays as it is)
+    if (identical(k, "REPORT_LABEL") && !is.na(n_) && is.null(was[[k]])) next
     w_ <- was[[k]]
     w_ <- if (is.null(w_) || .is_blank(w_)) NA_character_ else as.character(w_)
     a <- if (identical(n_, t_)) NA_character_
@@ -619,6 +668,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     type <- if (id %in% names(types)) types[[id]] else
       spec$report$type[match(id, spec$report$output_id)]
     if (is.na(type) || !type %in% report_types()) type <- "table"
+    # (its label, the TOC's first title text, is written with the report's
+    # other information below; none: none, the Check says so)
     x <- add_output(x, id, type = type, at = "end")
     for (sh in .toc_sheets) {
       d <- .toc_lines(spec, sh, id, title_offset)
@@ -726,7 +777,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       k <- inf$name[j]
       if (inf$action[j] %in% c("add", "update") ||
           paste(id, "info", k, sep = "|") %in% use_toc) {
-        x <- .set_report_info(x, id, k, inf$toc[j])
+        x <- if (identical(k, "REPORT_LABEL")) .set_report_label(x, id, inf$toc[j]) else
+          .set_report_info(x, id, k, inf$toc[j])
       }
     }
   }
