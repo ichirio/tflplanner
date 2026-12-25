@@ -282,12 +282,30 @@ test_that("a session that only shows the reports' state leaves the record: the n
   expect_identical(st2, st1)
 })
 
+test_that("a program made on another platform is not one edited by hand", {
+  code <- c("# ====", "#  Generated  : today", "# ====", "x <- \"caf\u00e9\"", "y <- 1")
+  f <- withr::local_tempfile()
+  # (its checksum: of lines that end in \n, or, one of an earlier version
+  # on Windows, in \r\n; the file as either writes it)
+  for (chk in c("\n", "\r\n")) for (eol in c("\n", "\r\n")) {
+    body <- code[!grepl(.gen_line, code)]
+    lines <- append(code, paste("#  Checksum   :", .md5_lines(body, chk)), 2L)
+    writeBin(charToRaw(paste0(enc2utf8(lines), eol, collapse = "")), f)
+    expect_identical(.program_state_read(f, .body_hash(code)), "current")
+    expect_identical(.program_state_file(readLines(f, encoding = "UTF-8"), .md5_lines(body, chk)), "current")
+    expect_identical(.program_file_hash(f), .body_hash(code))
+    expect_identical(.ard_program_state(code, f), "current")
+    writeBin(charToRaw(paste0(enc2utf8(c(lines, "z <- 2")), eol, collapse = "")), f)
+    expect_identical(.program_state_read(f, .body_hash(code)), "edited")
+    expect_identical(.program_file_hash(f), NA_character_)
+  }
+})
+
 test_that("an md5 worked out in memory is the md5 of the file the bytes or lines were written to", {
-  # (a checksum written in a program before is the same after: the bytes
-  # hashed are the ones the file had, each line ended as this platform's)
+  # (each line ended by \n, whatever the platform)
   lines <- c("# a program", "x <- \"caf\u00e9\"", "", "y <- 1 # two\nlines", "z <- \"\u65e5\u672c\"")
   f <- withr::local_tempfile()
-  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  writeBin(charToRaw(paste0(enc2utf8(lines), "\n", collapse = "")), f)
   expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
   expect_identical(.body_hash(c(lines, "#  Generated  : today")), unname(tools::md5sum(f)))
   b <- serialize(list(a = 1, b = "x"), NULL, xdr = FALSE)
@@ -298,7 +316,7 @@ test_that("an md5 worked out in memory is the md5 of the file the bytes or lines
   on.exit(.code_hash_rec$bytes <- was, add = TRUE)
   .code_hash_rec$bytes <- FALSE
   expect_identical(.md5_raw(b), unname(tools::md5sum(f)))
-  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  writeBin(charToRaw(paste0(enc2utf8(lines), "\n", collapse = "")), f)
   expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
 })
 

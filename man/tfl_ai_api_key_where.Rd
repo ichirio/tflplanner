@@ -21,12 +21,22 @@ A key or token is never written to a file (spec 6-6-3-3) and never
 shown.  \code{tfl_ai_api_key_where()} says only where it is found: the OS
 keyring (the keyring package; service \code{"tflplanner-ai"}, user name the
 connection's name), else the environment variable of the connection's
-kind (see \code{\link[=tfl_ai_api_connection_save]{tfl_ai_api_connection_save()}}).  A connection that signs with
-AWS keys (\code{auth = "sigv4"}) reads them from the environment only.
+kind (see \code{\link[=tfl_ai_api_connection_save]{tfl_ai_api_connection_save()}}).
 }
 \details{
-\code{tfl_ai_api_key_set()} asks for the key in the keyring's own prompt
-(it takes no value: a key typed into code would stay in the history).
+\code{tfl_ai_api_key_set()} asks for the key with hidden input (it takes no
+value: a key typed into code would stay in the history).
+
+A connection that signs with AWS keys (\code{auth = "sigv4"}) has three
+values: the access key ID, the secret access key and, for temporary
+keys (AWS SSO), the session token.  \code{tfl_ai_api_key_set()} asks for the
+three, one after another, and saves them as one set, which replaces an
+older one as a whole; a long session token is kept in several keyring
+entries (Windows Credential Manager takes 2,560 bytes an entry).  They
+are read from one place: the keyring's set, else the environment
+variables \code{AWS_ACCESS_KEY_ID}, \code{AWS_SECRET_ACCESS_KEY} and
+\code{AWS_SESSION_TOKEN} -- never some from each.  Temporary keys expire:
+take new ones from the AWS access portal and save them again.
 }
 \examples{
 old <- options(tflplanner.home = tempfile("tflplanner-home"))

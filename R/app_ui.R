@@ -134,6 +134,7 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv .rp-pv-indent { padding-left: 2.2em; }
 .rp-pv-blank td { height: 1em; }
 .rp-pv-page { font-size: 11px; color: #6b7280; }
+.rp-pv-heading { font-family: Consolas, 'Courier New', monospace; font-size: 12px; text-align: center; }
 .rp-pv-wrap { max-width: 100%; overflow-x: auto; }
 .rp-pv.rp-pv-fixed { table-layout: fixed; }
 .rp-pv.rp-pv-fixed td { white-space: pre-wrap; overflow-wrap: anywhere; }

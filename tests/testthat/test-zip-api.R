@@ -55,3 +55,24 @@ test_that("8-5-5-1: export_study_zip() writes the study folder, its data only wi
   expect_true(any(grepl("adsl.csv$", utils::unzip(g, list = TRUE)$Name)))
   expect_error(export_study_zip(new_planner(), f), "is a study")
 })
+
+test_that("6-6-6-4-1: a write of ai/decisions.md going on is not in the study's ZIP: no lock folder, no file beside it", {
+  skip_on_cran()
+  s <- za_study()
+  ai <- file.path(s$path, "ai")
+  dir.create(file.path(ai, ".decisions.lock"), recursive = TRUE)
+  writeLines("# Decisions", file.path(ai, "decisions.md"))
+  writeLines("half", file.path(ai, ".decisions-1a2b.tmp"))
+  writeLines("half", file.path(ai, ".decisions-now-1a2b"))
+  f <- tempfile(fileext = ".zip")
+  export_study_zip(s, f)
+  nm <- utils::unzip(f, list = TRUE)$Name
+  expect_true(any(grepl("ai/decisions[.]md$", nm)))
+  expect_false(any(grepl("[.]decisions", nm)))
+  # with the data: the same
+  g <- tempfile(fileext = ".zip")
+  export_study_zip(s, g, data = TRUE)
+  nm <- utils::unzip(g, list = TRUE)$Name
+  expect_true(any(grepl("ai/decisions[.]md$", nm)))
+  expect_false(any(grepl("[.]decisions", nm)))
+})

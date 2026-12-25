@@ -121,3 +121,35 @@ sigv4_signature <- function(req, secret) {
   for (p in parts[-1L]) k <- hm(k, p)
   as.vector(unclass(as.character(hm(k, to_sign))))
 }
+
+# ---- a fake OS keyring (no test touches a real one) ---------------------------
+# Entries by user name in `ring$stored`; an entry over `limit` bytes is
+# refused as Windows Credential Manager refuses it (2,560 bytes), with an
+# error whose words hold the value -- what a keyring's own message might do.
+local_fake_ring <- function(limit = 2560L, env = parent.frame()) {
+  ring <- new.env()
+  ring$stored <- list()
+  ring$fail_on <- NULL   # an entry name whose write fails
+  testthat::local_mocked_bindings(
+    .ai_api_keyring_ok = function() TRUE,
+    .ai_api_keyring_get = function(name) ring$stored[[name]],
+    .ai_api_keyring_set = function(name, value = NULL) {
+      if (nchar(value, "bytes") > limit || identical(name, ring$fail_on)) {
+        stop("CredWrite failed for ", value, call. = FALSE)
+      }
+      ring$stored[[name]] <- value
+      invisible()
+    },
+    .ai_api_keyring_delete = function(name) {
+      ring$stored[[name]] <- NULL
+      invisible()
+    },
+    .package = "tflplanner", .env = env)
+  ring
+}
+
+# Made-up AWS keys (no real key has these values); a token of `n` characters
+fake_aws <- function(n = 900L) {
+  list(id = "ASIAFICTIONAL0000TEST", secret = "fictional+Secret/Key0000000000000000TEST",
+       token = paste0("FwoGZXIvYXdzEFICTIONAL", strrep("t0Ken+/", ceiling(n / 7)))[1L] |> substr(1L, n))
+}

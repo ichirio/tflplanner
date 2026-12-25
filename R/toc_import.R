@@ -125,6 +125,10 @@ toc_title_offset <- function(x) {
 #' its label, title and analysis set text (those the study's pages say) and
 #' its section -- is compared the same way.
 #'
+#' What a report prints already is no line of its own: the title and the
+#' analysis set where the page header prints them, a footnote its template or
+#' its footer has.
+#'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
 #' @param last The snapshot of the TOCs taken in before, or `NULL` the first
@@ -165,7 +169,7 @@ toc_title_offset <- function(x) {
 #' options(old)
 #' @export
 toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)) {
-  spec <- .toc_footnote_split(x, spec)
+  spec <- .toc_as_taken(x, spec)
   ids <- unique(stats::na.omit(spec$report$output_id))
   have <- x$outputs$output_id
   guessed <- attr(spec, "guessed") %||% character()
@@ -352,6 +356,22 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   if (length(rows)) do.call(rbind, rows) else none
 }
 
+# The lines of a report's footer (its own and its layers') that hold text, as
+# .toc_fn_norm() gives them; none when the planner has no definition to read
+.toc_footer_norm <- function(x, id) {
+  sp <- if (!is.null(x$spec)) .pgs_spec(x)
+  d <- if (!is.null(sp)) tryCatch(.pgs_lines(sp, id, "footer"), error = function(e) NULL)
+  if (!NROW(d)) return(character())
+  norm <- apply(d[!d$omitted, .toc_cells, drop = FALSE], 1L, .toc_fn_norm)
+  unname(norm[grepl("[^\u001f]", norm)])
+}
+
+# A TOC as the study takes it, the same for the TOC tab and a script: what
+# the report prints already is not a line of its own once more -- the title
+# and the analysis set a header prints (.toc_titles_in_header()), a
+# footnote its template or its footer has (.toc_footnote_split())
+.toc_as_taken <- function(x, spec) .toc_footnote_split(x, .toc_titles_in_header(x, spec))
+
 # How many fixed `first:` footnote lines a report's template and page style
 # have: the sheets number them 1 to n (tflspec's .cfg_numbers()), and a sheet
 # line with one of those numbers changes that fixed line.  The imported
@@ -382,7 +402,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # taken out of the imported footnotes (the line stays, printed once) and
 # the rest numbered after the report's fixed `first:` lines (template and
 # page style); the template's other lines get `!unset`: the
-# data frame in attribute `footnote_unset` (output_id, line, text).  A
+# data frame in attribute `footnote_unset` (output_id, line, text).  An
+# imported footnote equal to a line of the report's footer is taken out too:
+# the footer prints it.  A
 # report the TOC gives no footnote keeps its template's lines.  Done once:
 # a spec that went through it says so (attribute `footnote_split`).
 .toc_footnote_split <- function(x, spec) {
@@ -395,12 +417,13 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
       tpl <- .toc_template_footnotes(x, id)
       tpl <- tpl[!tpl$gone, , drop = FALSE]
       off <- .toc_first_count(x, id)
-      if (!nrow(tpl) && !off) next
+      footer <- .toc_footer_norm(x, id)
+      if (!nrow(tpl) && !off && !length(footer)) next
       i <- which(!is.na(fn$output_id) & fn$output_id == id)
       cells <- fn[i, intersect(.toc_cells, names(fn)), drop = FALSE]
       norm <- vapply(seq_along(i), function(k)
         .toc_fn_norm(vapply(.toc_cells, function(c) if (c %in% names(cells)) cells[[c]][k] else NA_character_, "")), "")
-      same <- norm %in% tpl$norm
+      same <- norm %in% c(tpl$norm, footer)
       left <- tpl[!tpl$norm %in% norm, , drop = FALSE]
       if (nrow(left)) {
         unset <- rbind(unset, data.frame(output_id = id, line = left$line, text = left$text,
@@ -589,7 +612,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
                       last = changes$last,
                       title_offset = changes$title_offset %||% toc_title_offset(x),
                       populations = character(), make_data = FALSE, again = FALSE) {
-  spec <- .toc_footnote_split(x, spec)
+  spec <- .toc_as_taken(x, spec)
   rep <- changes$reports
   # new reports
   for (id in rep$output_id[rep$status == "new"]) {
