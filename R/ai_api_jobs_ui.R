@@ -288,6 +288,10 @@ ai_api_jobs_panel <- function(ns) {
     t("The model was not found. Check the connection's model at \"0 AI settings\", then press \"Send the rest\".")
   } else if (identical(d$why, "not_service")) {
     t("What came back is not the AI service's reply: a company proxy may have answered. Check the endpoint at \"0 AI settings\" and the network, then press \"Send the rest\".")
+  } else if (identical(d$why, "check")) {
+    # (with what R said, e.g. its exit status: for a report of the fault)
+    sprintf(t("The check of the drafts broke off. Press \"Send the rest\" to go on. (%s)"),
+            trimws(sub("^.*process stopped:", "", d$reason)))
   } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) d$reason
 }
 
