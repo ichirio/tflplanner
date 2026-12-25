@@ -752,7 +752,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     args_of <- function(p) {
       all <- if (!is.null(p)) p$adam$datasets$dataset
       ds <- input$datasets
-      list(toc_sheet = nz(input$toc_sheet), sheets = if (length(input$sheets)) input$sheets,
+      list(toc_sheet = nz(input$toc_sheet), sheets = as.character(input$sheets %||% character()),
            size = size_now(), language = nz(input$language),
            datasets = if (!is.null(all) && length(ds) && !setequal(ds, all)) ds,
            max_levels = as.integer(input$max_levels %||% 15L),
@@ -795,6 +795,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       toc_want <- if (toc_now %in% sh[in_toc]) toc_now
                   else if (isTRUE(step1_pending$toc_sheet %in% sh[in_toc])) step1_pending$toc_sheet else ""
       sheets_want <- intersect(c(shiny::isolate(input$sheets), step1_pending$sheets), sh)
+      # 6-2-3-1-10-2: the shells' general sheets are chosen at first, seen in the field and
+      # taken out there; what the person chose, or a study kept, stays
+      gen <- sh[.ai_general_name(sh) & (!in_toc | all(in_toc))]
+      if (!isTRUE(step1_pending$sheets_kept)) sheets_want <- union(sheets_want, setdiff(gen, step1_pending$general))
+      step1_pending$general <- gen
+      step1_pending$sheets_kept <- NULL
       step1_pending$toc_sheet <- NULL
       step1_pending$sheets <- NULL
       shiny::updateSelectInput(session, "toc_sheet",
@@ -1469,6 +1475,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       roles_saved(x$sheet_roles)
       step1_pending$toc_sheet <- NULL
       step1_pending$sheets <- NULL
+      step1_pending$general <- NULL
+      # (6-2-3-1-10-2: kept with the study, chosen or left empty -- the
+      # screen's own file always says it, ai/prepare.yml only what was chosen)
+      step1_pending$sheets_kept <- !is.null(x$sheets) || (!is.null(p) && file.exists(.ai_step1_file(p)))
       step1_from(if (!is.null(x)) from)
       # (no step 1 kept yet: the documents the study already has in ai/docs/ stand in the list
       # at once, so that nobody adds them a second time)

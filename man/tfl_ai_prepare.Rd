@@ -50,8 +50,14 @@ last call's settings, \code{ai/prepare.yml} (see \emph{Repeating a call}).}
 
 \item{study_id, title}{The study's id and title, for a new study folder.}
 
-\item{toc_sheet, sheets}{As \code{\link[=tfl_ai_read_shell]{tfl_ai_read_shell()}}: the TOC sheet when the
-guess is wrong, the sheets to keep.}
+\item{toc_sheet}{As \code{\link[=tfl_ai_read_shell]{tfl_ai_read_shell()}}: the TOC sheet when the guess is
+wrong.}
+
+\item{sheets}{The sheets every request gets, whole: they are written once,
+to \code{ai/general_sheets.md}, which each request names.  \code{NULL}, the
+default: the shells' general sheets -- by their names: conventions,
+instructions, notes, a legend, abbreviations -- that are no shells
+themselves; \code{character()} for none.}
 
 \item{size, language, workbook, max_chars}{As \code{\link[=tfl_ai_write_requests]{tfl_ai_write_requests()}}:
 the reports a request holds (\code{NULL}, the default: 1), the language of

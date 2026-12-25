@@ -92,8 +92,13 @@
 #'   last call's settings, `ai/prepare.yml` (see *Repeating a call*).
 #' @param adam The ADaM folder, from `dir` (relative) or absolute.
 #' @param study_id,title The study's id and title, for a new study folder.
-#' @param toc_sheet,sheets As [tfl_ai_read_shell()]: the TOC sheet when the
-#'   guess is wrong, the sheets to keep.
+#' @param toc_sheet As [tfl_ai_read_shell()]: the TOC sheet when the guess is
+#'   wrong.
+#' @param sheets The sheets every request gets, whole: they are written once,
+#'   to `ai/general_sheets.md`, which each request names.  `NULL`, the
+#'   default: the shells' general sheets -- by their names: conventions,
+#'   instructions, notes, a legend, abbreviations -- that are no shells
+#'   themselves; `character()` for none.
 #' @param size,language,workbook,max_chars As [tfl_ai_write_requests()]:
 #'   the reports a request holds (`NULL`, the default: 1), the language of
 #'   the assumptions -- and of the agent's questions in the chat: it is
@@ -388,8 +393,16 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   }
   step("workbook")
   shell <- do.call(tfl_ai_read_shell, c(list(toc), Filter(Negate(is.null), list(
-    toc_sheet = toc_sheet, sheets = sheets, shells = shells, toc_cols = toc_cols,
+    toc_sheet = toc_sheet, shells = shells, toc_cols = toc_cols,
     sheet_roles = sheet_roles))))
+  # the sheets for every request: the ones given, else the general ones
+  if (is.null(sheets)) {
+    sheets <- .ai_general_sheets(shell$sheets)
+  } else {
+    if (is.numeric(sheets)) sheets <- shell$sheets$sheet[sheets]
+    .ai_shell_keep(shell$cells, shell$info, shell$toc, NULL, NULL, sheets, fn)
+  }
+  shell$args["sheets"] <- list(if (length(sheets)) sheets)
   # the report numbers each shell sheet writes, and which its request makes:
   # the person's over the rule's: the saved in the study, the given over
   # them (NA: back to the rule) -- one mapping for the numbers, the TOC
@@ -474,6 +487,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
       paste0("toc_shell-", tools::file_path_sans_ext(basename(toc)), ".md")
     } else "toc_shell.md"
     tflspec::.ai_write_text(format(shell), file.path(ai, shell_md))
+    # the sheets for every request: once for all, not in each request's text
+    general <- shell$args$sheets
+    files <- c(files, .ai_general_write(ai, shell, add = isTRUE(add)))
+    shell$args["sheets"] <- list(NULL)
     req <- tfl_ai_write_requests(dir, shell, ad, size = size, language = language,
                                  max_chars = max_chars, workbook = workbook,
                                  overwrite = if (isTRUE(add)) overwrite else TRUE, add = add,
@@ -495,7 +512,8 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
         f <- file.path(dir, req$file[i])
         ids <- strsplit(req$outputs[i], ", ", fixed = TRUE)[[1L]]
         dec <- .ai_decisions_block(dir, ids, section = .ai_request_section(shell, req$outputs[i]))
-        txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)), dec,
+        txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)),
+                 .ai_general_line(general), dec,
                  .ai_toc_sets_block(sets, ids),
                  readLines(f, warn = FALSE, encoding = "UTF-8"))
         tflspec::.ai_write_text(txt, f)
