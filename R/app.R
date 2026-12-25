@@ -287,6 +287,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_toc, environment())
   .srv_part(.srv_ard_own, environment())
   .srv_part(.srv_double, environment())
+  .srv_part(.srv_codelists, environment())
   .srv_part(.srv_builder, environment())
   .srv_part(.srv_builder_rows, environment())
   .srv_part(.srv_col_header, environment())
@@ -296,6 +297,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
   .srv_part(.srv_adam_levels, environment())
+  .srv_part(.srv_study_codelists, environment())
 }
 
 # While the app runs, R does not compile what it runs: the package is compiled

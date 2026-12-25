@@ -372,7 +372,7 @@ test_that("a series template's table params (conditions, formats): the table fie
   expect_match(h, "value=\"M\"", fixed = TRUE)
   # (the ALL row read only, before the report's rows; "after": after them)
   expect_match(h, "rp-tbl-fixed[^$]*rp-tbl-body")
-  expect_match(h, "<td class=\"rp-tbl-td rp-mono\">TRUE</td>", fixed = TRUE)
+  expect_match(h, "<td class=\"rp-tbl-td rp-tbl-k-r rp-mono\">TRUE</td>", fixed = TRUE)
   # (a row before, a row after: each where its position says)
   two <- data.frame(subgroup = c("ALL", "OTHER"), subgroup_lvl = c("ALL", "OTHER"),
                     where = c("TRUE", "is.na(SEX)"), stringsAsFactors = FALSE)
@@ -543,4 +543,21 @@ test_that("levels() reads a variable's values from the data it names, else from 
   expect_identical(lv("levels(PARAMCD, tte)"), c("OS", "PFS"))
   expect_identical(lv("levels(PARAMCD, ADLB)"), c("ALT", "AST"))
   expect_length(lv("levels(PARAMCD, ADSL)"), 0L)
+})
+
+test_that("SR1464 t_hierarchy: ref_group and compare offer the data's groups; compare takes several, in order", {
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"))
+  prm <- .tpl_params("tflspec_v1/t_hierarchy")
+  d <- list(ADAE = data.frame(TRT01A = c("Drug X", "Control", "Drug Y", "Control")))
+  for (k in c("ref_group", "compare")) {
+    expect_identical(.tpl_type(prm[[k]]), "levels", info = k)
+    expect_identical(prm[[k]]$of, "by", info = k)
+    # (the variable is the by argument's value; its values the data's, in the data's order)
+    expect_identical(.tpl_levels(d, .tpl_levels_of(prm[[k]], prm, list(by = "TRT01A"))),
+                     c("Control", "Drug X", "Drug Y"), info = k)
+  }
+  expect_false(prm$ref_group$multiple)
+  # (several, and the order they are picked in matters; today the control group is offered in compare too)
+  expect_true(prm$compare$multiple)
+  expect_true(prm$compare$ordered)
 })

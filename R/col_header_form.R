@@ -718,9 +718,23 @@ header_uses_tokens <- function(line) {
 
 # ---- a template report's header argument (R/srv_header_arg.R) -------------------
 
-# An argument that holds a column header: by its type, rows of cells with
-# their line, columns and text
+# Whether a template says what its automatic header is (its `derive:`, its
+# chain's too): the designer starts from that header and is fitted by it.  A
+# template without one -- a company's own, or a study's older copy -- has its
+# header written in the plain table of cells
+.tpl_gives_header <- function(name, dir = NULL) {
+  copied <- !is.null(dir) && file.exists(.tpl_copy_file(dir, name))
+  read <- .pgs_tflspec_fn(".tpl_def")
+  def <- if (is.function(read)) {
+    tryCatch(suppressWarnings(read(name, if (copied) dir)), error = function(e) NULL)
+  }
+  "col_header_auto" %in% names(def$derive)
+}
+
+# An argument that holds a column header with an automatic one behind it: by
+# its type, rows of cells with their line, columns and text
 .tpl_is_header <- function(prm) {
+  if (isTRUE(prm$no_auto)) return(FALSE)
   ty <- if (is.list(prm$def)) .tbl_type(prm$def$type)
   all(c("line", "cols", "text") %in% ty$fields)
 }
@@ -775,7 +789,8 @@ header_guard <- function(old, new, keys) {
 }
 
 # A template report's header as it is now: its cells, the automatic ones, its
-# column variables, whether it was edited
+# column variables, whether it was edited, whether it was taken away (`none`:
+# "(none)", `!unset`)
 .header_arg_read <- function(p, output_id, given) {
   o <- p$spec$outputs[[output_id]]
   auto <- tflspec::tfl_col_header_auto(o, study = p$spec$study)
@@ -786,7 +801,7 @@ header_guard <- function(old, new, keys) {
   edited <- !is.null(given) && !.is_unset(given)
   now <- if (edited) tflspec::tfl_col_header_fit(o, study = p$spec$study)$header else auto
   list(cells = if (edited) .header_df(given) else as.data.frame(auto), auto = read(auto), keys = keys,
-       edited = edited, names = attr(now, "lines"))
+       edited = edited, none = .is_unset(given), names = attr(now, "lines"))
 }
 
 # The cells fitted to the report with these arguments (tfl_col_header_fit()):

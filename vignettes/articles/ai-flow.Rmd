@@ -31,7 +31,7 @@ The Japanese edition is [AI 連携の使い方](ja-ai-flow.html).
 
 ## What you need
 
-- R 4.1 or later.
+- R 4.3 or later.
 - An editor with an AI agent in **agent mode**, one of:
   - VS Code with GitHub Copilot (agent mode in its chat), or
   - Claude Code (the Claude desktop app's Code tab, or its VS Code extension).
