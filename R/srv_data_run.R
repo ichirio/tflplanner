@@ -503,7 +503,7 @@
       # report only; a lookup that fails is that report's reason)
       reads <- tryCatch(.batch_report_reads(rv$p), error = function(e) {
         notify(sprintf(t("The ARD the reports read could not be checked: %s"),
-                       conditionMessage(e)), "error")
+                       .error_text(e, t)), "error")
         NULL
       })
       if (is.null(reads)) return(invisible())
@@ -933,7 +933,7 @@
   output$cmp_summary <- shiny::renderUI({
     r <- cmp_result()
     if (is.null(r)) return(shiny::p(class = "small text-muted", t("Choose two different runs.")))
-    if (inherits(r, "error")) return(shiny::p(class = "small text-danger", conditionMessage(r)))
+    if (inherits(r, "error")) return(shiny::p(class = "small text-danger", .error_text(r, t)))
     ch <- attr(r, "changed")
     nk <- unique(r$kind[r$result == "not kept"])
     kind_lab <- c(data = t("data"), code = t("code"))

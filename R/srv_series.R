@@ -131,7 +131,7 @@
                               redraw = 0L, saved = NULL, draft = NULL,
                               series = NULL, recopy = NULL, problem = NULL)
   fail <- function(e) {
-    notify(conditionMessage(e), "error")
+    notify(.error_text(e, t), "error")
     NULL
   }
 
