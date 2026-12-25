@@ -187,8 +187,10 @@ derive:
     else: {max_rows: "{max_rows}"}
 check:
   - fail: {if: "{by_block}", then: "{by_many}"}
+    marks: [by_break, by]
     message: "by_break: block needs exactly one `by` variable; got {by_text}."
   - fail: {if: "{by_heading}", then: "{by_block}"}
+    marks: [by_heading, by_break]
     message: "by_heading is not used with by_break: block (a block has no page name)."
 data:
   - id: adsl_sub

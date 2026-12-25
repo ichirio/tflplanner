@@ -375,7 +375,7 @@ derive:
   rp_row_labels: {if: "{row_var}", then: "{row_labels}", else: "{event_labels}"}
 check:
   - fail: {value: "{rp_both}"}
-    args: [row_var, events]
+    marks: [row_var, events]
     message: "row_var and events are two sources of the rows; give one of them, not both."
   - fail: {value: "{rp_neither}"}
     args: [row_var, events]
