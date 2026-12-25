@@ -1,0 +1,11 @@
+study_id: DMY-001-SAMPLE
+title: A Phase 2 Study of Drug A in Patients With Solid Tumours (fictional)
+compound: Drug A
+phase: '2'
+spec_version: 3
+settings:
+  output_path: output/tfl
+  program_dir: programs/tfl
+  file: '{output_id}.rtf'
+keys:
+  id: USUBJID

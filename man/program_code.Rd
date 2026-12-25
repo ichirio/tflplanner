@@ -48,7 +48,7 @@ old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 s <- create_sample_study(run = FALSE)
-code <- program_code(s$planner, "T-14-1-1")  # one element a line
+code <- program_code(s$planner, "14.1.1")  # one element a line
 head(code, 6)
 }
 options(old)

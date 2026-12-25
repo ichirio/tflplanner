@@ -657,16 +657,13 @@ test_that("the report list's buttons are above the list, the marks have a legend
   expect_match(html, "The marks", fixed = TRUE)
 })
 
-test_that("a copy of the sample is listed at once; its run goes on in the background", {
+test_that("a copy of the sample is listed at once with its results; no run is started", {
   skip_on_cran()
   local_home()
-  alive <- TRUE
-  px <- list(is_alive = function() alive, get_exit_status = function() 0L,
-             kill = function() invisible(TRUE))
-  started <- NULL
-  local_mocked_bindings(run_batch = function(study, parts, ...) {
-    started <<- list(id = study$meta$study_id, parts = parts)
-    px
+  started <- FALSE
+  local_mocked_bindings(run_batch = function(...) {
+    started <<- TRUE
+    stop("the copy of the sample must not start a run")
   })
   shiny::testServer(function(input, output, session)
     app_server(input, output, session, NULL), {
@@ -674,17 +671,19 @@ test_that("a copy of the sample is listed at once; its run goes on in the backgr
     session$setInputs(try_sample = 1L)
     session$setInputs(ns_from = "sample", ns_id = "TRAIN-01",
                       ns_root = studies_root(), ns_ok = 1L)
-    # copied and listed, its official run started and not waited for
+    # copied and listed, its results already in place: nothing runs
     expect_identical(list_studies()$study_id, "TRAIN-01")
-    expect_identical(started, list(id = "TRAIN-01", parts = c("ard", "tfl")))
-    expect_identical(rv$job_study, "TRAIN-01")
+    expect_false(started)
+    expect_null(rv$job_study)
     ids <- function() .study_list_ids(list_studies(), "TRAIN-01",
                                       if (!is.null(rv$job)) rv$job_study)
+    expect_identical(ids(), "TRAIN-01 \u25cf")
+    expect_setequal(study_status(open_study("TRAIN-01"))$status, "ok")
+    # the list's mark of a run going on (a run started from the Runs tab), and its end
+    rv$job <- structure(list(), class = "process")
+    rv$job_study <- "TRAIN-01"
     expect_identical(ids(), "TRAIN-01 \u25cf (running)")
-    # done: the mark goes
-    alive <<- FALSE
-    session$elapse(1500)
-    expect_null(rv$job)
+    rv$job <- NULL
     expect_identical(ids(), "TRAIN-01 \u25cf")
   })
 })

@@ -19,7 +19,7 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     "R_USER_CACHE_DIR = '%1$s/cache', TFLPLANNER_HOME = '%1$s/home');",
     "options(tflplanner.home = '%1$s/home');",
     "suppressMessages(tflplanner::setup_tflplanner(studies_root = '%1$s/studies', language = 'en'));",
-    "suppressMessages(tflplanner::create_sample_study(run = FALSE));",
+    "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), port)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),

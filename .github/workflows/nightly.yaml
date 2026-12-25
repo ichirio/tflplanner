@@ -258,7 +258,7 @@ jobs:
         shell: Rscript {0}
         run: |
           library(tflplanner)
-          for (f in c("test-sample-run-heavy.R", "test-preview-as-program-heavy.R",
+          for (f in c("test-sample-run-heavy.R", "test-sample-one-heavy.R", "test-preview-as-program-heavy.R",
                       "test-card-table-edit.R")) {
             res <- testthat::test_file(file.path("tests/testthat", f),
                                        package = "tflplanner", load_package = "installed",
