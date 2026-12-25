@@ -85,6 +85,16 @@ test_that("6-6-1-18-3: a job that ends while another screen is open is told, wit
   })
 })
 
+test_that("6-6-1-18-3: the message of a fix names its report", {
+  local_home()
+  notice_study("DMY-001", "done", 3L)
+  d <- .ai_untold_job(.ai_untold()[[1L]])
+  d$fix <- "14.3.4.2"
+  h <- as.character(.ai_job_ended_ui("DMY-001", d, identity))
+  expect_match(h, "14.3.4.2 \u00b7 OK 3", fixed = TRUE)
+  expect_no_match(h, "3 / 3", fixed = TRUE)
+})
+
 test_that("6-6-1-18-4: a job that ended while the app was closed is told at the next start, once", {
   local_home()
   notice_study("DMY-001", "done", 3L)

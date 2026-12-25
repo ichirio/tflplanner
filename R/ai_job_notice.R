@@ -78,7 +78,8 @@
     class = "ai-job-ended", `data-job` = d$job,
     shiny::div(class = "d-flex flex-wrap gap-2 align-items-center",
                shiny::strong(sprintf(t("%s: the AI send has ended"), study_id)), .ai_jobs_badge(d, t)),
-    shiny::div(paste(c(sprintf("%d / %d", d$n, d$N), if (nzchar(res)) res), collapse = " \u00b7 ")),
+    # (a fix is a job for one report: its ID, not "1 / 1")
+    shiny::div(paste(c(if (isTRUE(!is.na(d$fix))) d$fix else sprintf("%d / %d", d$n, d$N), if (nzchar(res)) res), collapse = " \u00b7 ")),
     if (!is.null(why)) shiny::div(class = "small", why),
     if (link) shiny::tags$a(href = "#", class = "ai-job-see", `data-study` = study_id, t("See the result")))
 }
