@@ -167,7 +167,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     kit_done <- function(res) {
       if (is.null(res)) return(invisible())
       line <- .ai_kit_bg_line(res, t)
-      if (!is.null(line)) notify(line, "message")
+      # (files edited by hand were replaced: it stays until it is closed)
+      if (!is.null(line)) notify(line, "message", duration = if (length(res$edited)) Inf else 6)
       kit_ver(kit_ver() + 1L)
       if (isTRUE(res$remade)) ver(ver() + 1L)
       invisible()
@@ -182,7 +183,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
     tab <- shiny::reactive(tryCatch(session$rootScope()$input$nav, error = function(e) NULL))
     shiny::observeEvent(tab(), {
-      if (identical(tab(), "ai") && !is.null(.ai_kit_refresh_bg(path()))) kit_bg_ver(kit_bg_ver() + 1L)
+      if (!identical(tab(), "ai")) return()
+      # (one that ended since the last look: its notice first, or the next
+      # start would drop it; one started by set_study(): looked at from here)
+      kit_done(.ai_kit_bg_collect(path()))
+      .ai_kit_refresh_bg(path())
+      kit_bg_ver(kit_bg_ver() + 1L)
     })
     # the operations that use the files wait for it (the ring in the middle
     # shows only then: the click's wait, 8-7-7)
@@ -208,12 +214,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
       kit_ver(kit_ver() + 1L)
       if (is.null(out)) return(invisible())
-      rep <- attr(out, "replaced")
-      notify(if (length(rep)) {
-        sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
-                length(rep), attr(out, "backup"))
-      } else t("The AI instructions were made again: no file changed."), "message")
-      ver(ver() + 1L)
+      kit_done(list(remade = TRUE, replaced = attr(out, "replaced"), edited = attr(out, "edited"),
+                    backup = attr(out, "backup")))
     })
 
     # -- step 2: the requests ------------------------------------------------

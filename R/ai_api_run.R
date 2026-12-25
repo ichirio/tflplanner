@@ -830,7 +830,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
                sprintf("R: %s", R.version$version.string)), file.path(log, "versions.txt"))
 }
 
-.ai_api_questions_write <- function(study_dir, log, request, questions) {
+# `sent`: the answers the request was sent with (.ai_api_answers_sent())
+.ai_api_questions_write <- function(study_dir, log, request, questions, sent = NULL) {
   x <- list(request = request, questions = questions)
   yaml::write_yaml(x, file.path(log, paste0("questions-", request, ".yml")))
   d <- file.path(study_dir, "ai", "api")
@@ -840,7 +841,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # reply leaves questions and answers as they were)
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
-  .ai_api_answers_rebind(study_dir, request, questions)
+  x$questions <- c(questions, .ai_api_questions_late(study_dir, request, questions, sent))
+  .ai_api_answers_rebind(study_dir, request, x$questions)
   yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
 
@@ -1101,7 +1103,9 @@ print.tfl_ai_api_run <- function(x, ...) {
   ids <- ids[nzchar(ids)]
   cur <- list(rounds = 0L, status = "stopped", reason = NA_character_, n_questions = 0L,
               input_tokens = 0L, output_tokens = 0L, cost_usd = 0)
-  # user 1 now: what the requests before this one wrote is in it
+  # user 1 now: what the requests before this one wrote is in it (the
+  # answers read before it: one saved in between counts as not sent)
+  answers <- .ai_api_answers_sent(study_dir, req)
   messages <- .ai_api_first(study_dir, conn, system, req, effort, max_tokens)$messages
   questions <- list()
   reviewed <- FALSE
@@ -1170,7 +1174,7 @@ print.tfl_ai_api_run <- function(x, ...) {
     if (length(new_q)) {
       questions <- c(questions, lapply(new_q, function(x) c(x, list(round = round))))
     }
-    .ai_api_questions_write(study_dir, log, req, questions)
+    .ai_api_questions_write(study_dir, log, req, questions, answers)
     cur$n_questions <- length(questions)
     runs$current <- cur
     messages <- c(messages, list(.ai_api_assistant(res$content %||% list())))

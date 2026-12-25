@@ -19,11 +19,12 @@
 # group's n (%): the records the row's condition keeps; a row on the
 # subjects has none: its cell stays empty).  Its content, in
 # order: table_plan, plan_levels, plan_labels, plan_cells,
-# (event_count: plan_cells), plan_total, plan_col_header,
+# (event_count: plan_cells), plan_total, plan_col_header, plan_empty,
 # plan_paginate_rows (each after table_plan has an `id:`: order, labels,
-# count_cells, event_cells, total, header, paginate).  Its derive: names (not
+# count_cells, event_cells, total, header, empty, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
-# resolved; plan_total is left out when total is off.
+# resolved; plan_total is left out when total is off, plan_empty when
+# empty_text is empty.
 name: t_event
 label: Subjects by condition
 extends: [page_standard, style_table]
@@ -161,8 +162,8 @@ params:
     step: analysis
     tier: other
     label: {en: "Number of events", ja: "イベントの件数"}
-    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with value_header."
-    help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。`value_header` とは同時に使えない。"}
+    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty."
+    help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。"}
   total:
     type: logical
     input: pick
@@ -198,21 +199,6 @@ params:
     tier: usual
     description: The decimals (or the format) of each statistic.
       A report's names go over the series' formats; `!unset` removes one.
-  heading:
-    type: string
-    input: text
-    default: ~
-    step: content
-    tier: usual
-    description: The heading of the row-label column; empty for none.
-  value_header:
-    type: string
-    input: text
-    default: "{col}\n(N={n})\nn (%)"
-    step: content
-    tier: key
-    description: "The heading over each value column ({col} the column, {n}
-      its N, \\n a line break)."
   count_cell:
     type: string
     input: text
@@ -221,15 +207,54 @@ params:
     tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count).
-  event_count_header:
-    type: string
-    input: text
-    default: Events
+  col_header:
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
     step: content
-    tier: other
-    label: {en: "Heading of the number of events", ja: "件数の列の見出し"}
-    description: "The heading of the column of the number of events (event_count)."
-    help: {ja: "イベントの件数の列（`event_count`）の見出し。"}
+    tier: key
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names with their N over n (%); with event_count a column of events for each group). Given, it replaces that header whole."
   max_rows:
     type: number
     input: text
@@ -237,6 +262,13 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.
 derive:
   # the condition rows: each row's id its analysis_id, its condition and
   # its data (a blank data: the item's, rec_sub; SR0944)
@@ -250,7 +282,7 @@ derive:
   # by stays the groups, its Total column kept per page), a page key of the
   # rows, each page its own N (the study helper bign_values(page = ))
   evt_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
-  evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {group: variable}}
+  evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {row_label: variable}}
   evt_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
   evt_page_label: {label: "{page_by}"}
   evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {{value}}"}
@@ -262,19 +294,16 @@ derive:
   # (event_count: a second column a group, the number of events: the group
   # MEASURE the study helper ard_event_count() adds, a level each)
   event_cols: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
-  event_post: {if: "{event_count}", then: "ard_event_count(data, events_from, \"{event_count_header}\") | ", else: ""}
-  event_value_given: {given: [value_header]}
-  event_count_value_header: {if: "{event_count}", then: "{event_value_given}"}
+  event_post: {if: "{event_count}", then: "ard_event_count(data, events_from, \"Events\") | ", else: ""}
   event_header_one:
     value:
-      - {line: "1", cols: group}
-      - {line: "1", cols: .values, span: each, text: "{value_header}"}
-      - {line: "2", cols: group, text: "{heading}"}
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}\n(N={{n}})\nn (%)"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values}
   # (several by columns: a spanner line a by column, the first with its
   # name and N, each other with its own value, then the heading and n (%);
-  # as t_shift's, SR0918, SR1319.  A value_header the report gives is used
-  # as it is)
+  # as t_shift's, SR0918, SR1319)
   event_by_first: {first: "{by}"}
   event_by_rest: {rest: "{by}"}
   event_by_init: {but_last: "{by}"}
@@ -304,11 +333,11 @@ derive:
   event_last: {last: "{event_lines}"}
   event_head_by:
     value:
-      - {line: "1", cols: group}
+      - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - "{event_inner}"
       - "{event_total_cell}"
-      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: row_label, text: ""}
   event_header_by:
     value:
       - "{event_head_by}"
@@ -321,18 +350,23 @@ derive:
       - {line: "{event_last}", cols: .values, span: each, text: "{{col}}"}
   event_header_events_one:
     value:
-      - {line: "1", cols: group}
+      - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: group, text: "{heading}"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values, span: each, text: "{{col}}"}
-  event_by_many: {if: "{event_value_given}", then: "", else: "{event_by_rest}"}
-  event_header_plain: {if: "{event_by_many}", then: "{event_header_by}", else: "{event_header_one}"}
+  event_header_plain: {if: "{event_by_rest}", then: "{event_header_by}", else: "{event_header_one}"}
   event_header_events: {if: "{event_by_rest}", then: "{event_header_by_events}", else: "{event_header_events_one}"}
-  event_header: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_plain}"}
-check:
-  - fail: {value: "{event_count_value_header}"}
-    args: [event_count, value_header]
-    message: "event_count and value_header cannot be used together: with event_count a group has two columns, headed by the group and the column; give col_header for a header of your own."
+  event_header_auto: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_plain}"}
+  # the header the table's own arguments make (SR1400), the column variables it must name
+  # (SR1402) and the columns not on the page
+  col_header_auto: {value: "{event_header_auto}"}
+  col_header_keys: {value: "{event_cols}"}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no column
+  # header, only when no record is left at all (records meeting no row stay rows of 0)
+  event_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
+  event_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -382,6 +416,8 @@ content:
     when: "{total}"
   - plan_col_header: {header: "{event_header}"}
     id: header
+  - plan_empty: "{event_empty}"
+    id: empty
   - plan_hide: "{evt_hide}"
     id: page_hide
   - plan_paginate_rows: "{evt_paginate}"

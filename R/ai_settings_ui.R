@@ -41,6 +41,19 @@
   t(if (isTRUE(stage %in% names(w))) w[[stage]] else w[["http"]])
 }
 
+# A send that stopped because the connection has no key, on the screen: where
+# to put it in
+.ai_settings_no_key_text <- function(e, t) {
+  sprintf(t("Stopped at: no key (connection %s). Nothing was sent. Put the key in at \"0 AI settings\" with \"Put the key in the keyring\", then press again."),
+          e$connection)
+}
+
+# The kept last test as it may be shown: an OK of a connection that has no
+# key now is not true any more (its key was in a variable that is gone)
+.ai_settings_last_test <- function(lt, where) {
+  if (isTRUE(lt$ok) && identical(where, "none")) NULL else lt
+}
+
 # A variable's name, in code type
 .ai_settings_code <- function(x) lapply(x, function(v) shiny::tags$span(class = "ai-conn-k", v))
 
@@ -269,7 +282,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     body <- lapply(seq_len(nrow(d)), function(i) {
       r <- d[i, ]
       w <- .ai_settings_where(r$where, r$kind, r$auth, t)
-      lt <- raw[[r$name]]$last_test
+      lt <- .ai_settings_last_test(raw[[r$name]]$last_test, r$where)
       shiny::tags$tr(
         class = paste("ai-conn-row", if (identical(cur, r$name)) "ai-conn-sel"),
         onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", ns("conn_pick"), r$name),
@@ -304,7 +317,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     nm <- study_conn()
     d <- rows()
     if (is.na(nm) || !is.data.frame(d) || !nm %in% d$name) return(NULL)
-    lt <- .ai_api_settings_read()[[nm]]$last_test
+    lt <- .ai_settings_last_test(.ai_api_settings_read()[[nm]]$last_test, d$where[d$name == nm])
     if (is.null(lt)) return(NULL)
     conn <- as.list(d[d$name == nm, ])
     shiny::div(class = "small text-muted mb-2",
@@ -598,7 +611,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     nm <- sel()
     d <- rows()
     if (is.null(nm) || !is.data.frame(d) || !nm %in% d$name) return(NULL)
-    lt <- .ai_api_settings_read()[[nm]]$last_test
+    lt <- .ai_settings_last_test(.ai_api_settings_read()[[nm]]$last_test, d$where[d$name == nm])
     if (is.null(lt)) return(NULL)
     conn <- as.list(d[d$name == nm, ])
     shiny::span(.ai_settings_badge(lt$ok), " ", .ai_settings_test_words(lt, conn, conn$where, t, said()[[nm]]))

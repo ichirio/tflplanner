@@ -57,9 +57,16 @@ test_that("a figure prompt carries the templates, the documents and the schema",
 
 test_that("the prompts stay within their size budget", {
   p <- tfl_ai_prompt("figure", ai_figure_context())
-  # (most of a figure's is the series' figure templates, in full: about
-  # 4200 words)
-  expect_lt(ai_words(p$system), 7000)
+  # (most of a figure's is the series' figure templates, each with all its
+  # arguments: the whole grows with every template, so the part around them and
+  # each template have a budget of their own)
+  part <- regmatches(p$system, regexpr("(?s)\\n- `tflspec_v1/f_.*?(?=\\n#+ )", p$system, perl = TRUE))
+  each <- strsplit(sub("^\\n", "", part), "\\n(?=- `)", perl = TRUE)[[1L]]
+  expect_gte(length(each), 4L)
+  expect_true(all(grepl("^- `tflspec_v1/f_[a-z_]+`", each)))
+  words <- vapply(each, ai_words, 1, USE.NAMES = FALSE)
+  expect_lt(max(words), 1600)
+  expect_lt(ai_words(p$system) - sum(words), 2800)
   expect_lt(ai_words(tfl_ai_prompt("toc", ai_toc_context())$system), 1500)
   expect_identical(unname(p$nchar), c(nchar(p$system), nchar(p$user)))
 })
