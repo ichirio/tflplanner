@@ -56,14 +56,17 @@ test_that("6-1-4-1: the card drawn again keeps the ticks; another study starts w
   local_home()
   d <- pick_study()
   all <- tfl_ai_requests(d)$request
-  can <- .ai_jobs_can(d, NULL, identity, off = all[1L])
+  own <- function(r, on) stats::setNames(rep(list(list(on = on, state = "new")), length(r)), r)
+  can <- .ai_jobs_can(d, NULL, identity, own(all[1L], FALSE))
   expect_identical(can$pick, all[-1L])
   h <- as.character(.ai_jobs_pick(can, shiny::NS("ai"), identity))
   expect_identical(lengths(regmatches(h, gregexpr("checked=\"checked\"", h))), length(all) - 1L)
   # none ticked: the button is off, and the line says why
-  can <- .ai_jobs_can(d, NULL, identity, off = all)
-  expect_match(as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity)), "disabled", fixed = TRUE)
-  expect_no_match(as.character(.ai_jobs_pick(can, shiny::NS("ai"), identity)), "hidden", fixed = TRUE)
+  can <- .ai_jobs_can(d, NULL, identity, own(all, FALSE))
+  h <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+  expect_match(h, "disabled", fixed = TRUE)
+  expect_match(h, "No request is ticked.", fixed = TRUE)
+  expect_no_match(h, "hidden", fixed = TRUE)
   # (no request written: nothing to tick)
   expect_null(.ai_jobs_pick(list(n = 0L), shiny::NS("ai"), identity))
 })
@@ -176,12 +179,11 @@ test_that("6-6-1-17: a request answered or left, then written anew with another 
   tfl_ai_api_study_connection_set(d, "claude")
   said <- function() {
     shiny::testServer(pick_server(d), h <<- as.character(output$api_jobs$html))
-    x <- regmatches(h, gregexpr("value=\"r-[0-9]\"[^>]*>.*?</label>", gsub("\n", " ", h), perl = TRUE))[[1L]]
+    x <- regmatches(h, gregexpr("value=\"r-[0-9]\"[^>]*>.*?</tr>", gsub("\n", " ", h), perl = TRUE))[[1L]]
     stats::setNames(trimws(gsub("\\s+", " ", gsub("<[^>]*>", " ", sub("^[^>]*>", "", x)))), substr(x, 8L, 10L))
   }
   h <- NULL
-  # (nothing sent yet: no state)
-  expect_no_match(said()[["r-1"]], "sent", fixed = TRUE)
+  expect_match(said()[["r-1"]], "not sent yet$")
   rest_job(d, "20261225-100000", paste0("r-", 1:6), c("r-1", "r-2"))
   x <- said()
   expect_match(x[["r-1"]], "OK$")
@@ -223,4 +225,84 @@ test_that("6-6-1-16-3: a press while another send has just started opens no dial
     session$setInputs(api_rest = 2L, api_send = 1L)
     expect_identical(opened, 1L)
   })
+})
+
+test_that("6-1-4-1-1: ticked are the requests without an answer; one answered loses its tick, \"could not be fixed\" too", {
+  # (each kind of state; the user's own tick holds while the request stands as it did)
+  state <- c(a = "new", b = "open", c = "ok", d = "warning", e = "could_not_fix")
+  expect_identical(.ai_jobs_ticked(state), c(TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_identical(.ai_jobs_ticked(state, list(a = list(on = FALSE, state = "new"), c = list(on = TRUE, state = "ok"),
+                                               d = list(on = TRUE, state = "new"))),
+                   c(FALSE, TRUE, TRUE, FALSE, FALSE))
+  local_home()
+  local_api_run_home()
+  d <- rest_study()
+  tfl_ai_api_study_connection_set(d, "claude")
+  r <- paste0("r-", 1:6)
+  h <- NULL
+  ticked <- function() {
+    x <- regmatches(h, gregexpr("<input[^>]*checked=\"checked\"[^>]*>", h))[[1L]]
+    sub(".*value=\"([^\"]*)\".*", "\\1", x)
+  }
+  # the card as an app just opened shows it
+  opened <- function() {
+    shiny::testServer(pick_server(d), h <<- as.character(output$api_jobs$html))
+    ticked()
+  }
+  expect_identical(opened(), r)
+  # broken off after two answers, one of them an error the mend did not take away
+  rest_job(d, "20261225-100000", r, r[1:2])
+  log <- file.path(d, "ai", "api", "logs", "20261225-100000")
+  st <- .ai_api_job_read(log)
+  .ai_api_job_write(log, .ai_api_job_fill(st, c("ok", "could_not_fix", rep(NA, 4L))))
+  expect_identical(opened(), r[3:6])
+  # one written anew is ticked again
+  rest_write(d, "r-1", "another text")
+  expect_identical(opened(), r[c(1L, 3:6)])
+  # all answered: none ticked, the button is off and says what to do
+  rest_job(d, "20261225-110000", r[-2L], r[-2L], state = "done")
+  expect_length(opened(), 0L)
+  expect_match(h, "<button(?=[^>]*api_send\")[^>]* disabled", perl = TRUE)
+  expect_match(h, "Every request has its answer. Tick the ones to send once more.", fixed = TRUE)
+  expect_no_match(h, "No request is ticked.", fixed = TRUE)
+})
+
+test_that("6-1-4-1-1: an answered request the user ticks anew goes, and its tick is gone when the next answer is there", {
+  local_home()
+  local_api_run_home()
+  d <- rest_study()
+  tfl_ai_api_study_connection_set(d, "claude")
+  r <- paste0("r-", 1:6)
+  rest_job(d, "20261225-100000", r, r, state = "done")
+  sent <- list()
+  local_mocked_bindings(tfl_ai_api_start = function(study_dir, requests = NULL, rest = FALSE, ...) {
+    sent[[length(sent) + 1L]] <<- requests
+    rest_job(d, sprintf("20261225-11000%d", length(sent)), requests, requests, state = "done")
+  })
+  local_mocked_bindings(showModal = function(ui, session = NULL) NULL, .package = "shiny")
+  shiny::testServer(pick_server(d), {
+    n <- function() lengths(regmatches(output$api_jobs$html, gregexpr("checked=\"checked\"", output$api_jobs$html)))
+    expect_identical(n(), 0L)
+    session$setInputs(api_pick = NULL)
+    session$setInputs(api_send = 1L)
+    session$setInputs(api_send_go = 1L)
+    expect_length(sent, 0L)
+    session$setInputs(api_pick = "r-2")
+    session$setInputs(api_send = 2L)
+    session$setInputs(api_send_go = 2L)
+    expect_identical(sent, list("r-2"))
+    # answered once more: the same state as before, and still no tick left over
+    expect_identical(n(), 0L)
+    session$setInputs(api_send = 3L)
+    session$setInputs(api_send_go = 3L)
+    expect_length(sent, 1L)
+  })
+})
+
+test_that("6-1-4-1: the requests stand one a line, with their reports and their state in columns of their own", {
+  can <- list(n = 2L, pick = "r-1", all = data.frame(request = c("r-1", "r-2"), outputs = c("T-1, T-2", "T-3")),
+              state = c(`r-1` = "new", `r-2` = "could_not_fix"))
+  h <- gsub("\\s+", " ", as.character(.ai_jobs_pick(can, shiny::NS("ai"), identity)))
+  expect_identical(lengths(regmatches(h, gregexpr("<tr>", h, fixed = TRUE))), 3L)
+  expect_match(h, "r-2</label> </td> <td class=\"text-muted\">T-3</td> <td> <span[^>]*>could not be fixed</span>")
 })

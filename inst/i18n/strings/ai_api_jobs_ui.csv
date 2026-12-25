@@ -46,3 +46,4 @@
 "Requests: %d (%s)","依頼の数: %d（%s）"
 "not sent yet","まだ送っていません"
 "no answer yet","まだ答えがありません"
+"Every request has its answer. Tick the ones to send once more.","全部に答えがあります。もう一度送る依頼を選んでください。"

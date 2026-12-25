@@ -5,8 +5,8 @@
 #  status, the questions, the cost so far and its log folder.  Buttons send,
 #  stop and send the rest by the functions a script calls
 #  (tfl_ai_api_start(), tfl_ai_api_stop()); a dialog says before a send how
-#  much goes where.  The user ticks the requests that go, all at the start
-#  (6-1-4-1, 6-1-4-5).  The R lines stay, folded.
+#  much goes where.  The user ticks the requests that go (6-1-4-1, 6-1-4-5);
+#  ticked at the start: .ai_jobs_ticked().  The R lines stay, folded.
 #
 #  The list is read again only when a job's files changed: a poll every 3 s
 #  looks at the logs folder's time, and the times of job.json and run.csv in
@@ -69,10 +69,11 @@ ai_api_jobs_panel <- function(ns) {
 
 # What a send needs, looked up without sending: the number of requests, the
 # study's connection, the requests with no answer yet (.ai_api_left()); `why` the reason the
-# send button is off ("" when it is on).  `off`: the requests not ticked;
-# `pick` those that go with "Send to the AI", `all` every one (request,
-# outputs)
-.ai_jobs_can <- function(study_dir, d, t, off = character()) {
+# send button is off ("" when it is on).  `all` every request (request,
+# outputs), `state` how each stands (.ai_api_request_states()), `pick` those
+# ticked, which go with "Send to the AI" (`own`: the user's own ticks,
+# .ai_jobs_ticked())
+.ai_jobs_can <- function(study_dir, d, t, own = list()) {
   all <- tryCatch(tfl_ai_requests(study_dir)[c("request", "outputs")], error = function(e) NULL)
   n <- if (is.null(all)) 0L else nrow(all)
   conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
@@ -87,10 +88,26 @@ ai_api_jobs_panel <- function(ns) {
     if (runs) t("A send is going on.") else
     if (!n) t("No requests yet: write them first (Write the requests).") else
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
+  state <- if (n) stats::setNames(rep("new", n), all$request) else character()
+  if (n && has) state <- tryCatch(.ai_api_request_states(study_dir, d), error = function(e) state)
   list(n = n, conn = conn, before = has, runs = runs, rest = rest, why = why,
-       all = all, pick = setdiff(all$request, off),
-       # (how each stands; nothing before the first send)
-       state = if (has) tryCatch(.ai_api_request_states(study_dir, d), error = function(e) character()) else character())
+       all = all, state = state, pick = names(state)[.ai_jobs_ticked(state, own)])
+}
+
+# Which requests are ticked (6-1-4-1-1): those with no answer yet -- never
+# sent, written anew since, broken off; so all of them before the first send.
+# One whose answer comes loses its tick, that nobody pays for it again
+# without meaning to.  "Could not be fixed" is an answer too: its way on is
+# the mend or the talk, not the same send again.  A tick the user set or took
+# away (`own`, by request: list(on, state)) holds as long as the request
+# stands as it did then (and until the next send: the server's own_of())
+.ai_jobs_ticked <- function(state, own = list()) {
+  on <- !state %in% .ai_api_done_status
+  for (i in which(names(state) %in% names(own))) {
+    o <- own[[names(state)[i]]]
+    if (identical(o$state, state[[i]])) on[i] <- o$on
+  }
+  on
 }
 
 # How a request stands, beside its tick: an answer's status, or that there is
@@ -98,29 +115,37 @@ ai_api_jobs_panel <- function(ns) {
 .ai_jobs_pick_state <- function(state, t) {
   w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("could not be fixed"))
   if (is.null(state) || !state %in% names(w)) return(NULL)
-  shiny::span(class = paste("ms-1 text-nowrap", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
+  shiny::span(class = paste("text-nowrap", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
 }
 
-# The requests to tick, each with its reports: which go with "Send to the
-# AI".  With none ticked the button is off (in the page at once: the card is
-# not drawn again for a tick)
+# The requests to tick, a line each: its reports and how it stands.  With none
+# ticked the button is off, its reason beside it (in the page at once: the
+# card is not drawn again for a tick)
 .ai_jobs_pick <- function(can, ns, t) {
   if (!can$n) return(NULL)
   link <- function(id, label) shiny::actionLink(ns(id), label, class = "small")
+  id <- ns("api_pick")
   shiny::div(
     class = "ai-jobs-pick small my-2",
     onchange = sprintf("aiJobsPick(this, '%s', '%s')", ns("api_send"), ns("api_none")),
     shiny::div(class = "d-flex gap-3 align-items-baseline",
                shiny::strong(t("Requests to send"), " (requests)"),
-               link("api_all_on", t("Tick all")), link("api_all_off", t("Untick all")),
-               shiny::span(id = ns("api_none"), class = "text-muted", hidden = if (length(can$pick)) NA,
-                           t("No request is ticked."))),
-    shiny::checkboxGroupInput(
-      ns("api_pick"), NULL, selected = can$pick, width = "100%",
-      choiceValues = can$all$request,
-      choiceNames = lapply(seq_len(can$n), function(i) shiny::tagList(
-        can$all$request[i], shiny::span(class = "text-muted", sprintf("(%s)", can$all$outputs[i])),
-        .ai_jobs_pick_state(as.list(can$state)[[can$all$request[i]]], t)))))
+               link("api_all_on", t("Tick all")), link("api_all_off", t("Untick all"))),
+    # (shiny's checkbox group, its boxes in a table)
+    shiny::div(
+      id = id, class = "shiny-input-checkboxgroup shiny-input-container ai-jobs-pick-list", role = "group",
+      shiny::tags$table(
+        shiny::tags$thead(shiny::tags$tr(shiny::tags$th(), lapply(c(t("request"), t("outputs"), t("State")), shiny::tags$th))),
+        shiny::tags$tbody(lapply(seq_len(can$n), function(i) {
+          r <- can$all$request[i]
+          box <- paste0(id, "-", i)
+          shiny::tags$tr(
+            shiny::tags$td(shiny::tags$input(type = "checkbox", class = "form-check-input", id = box, name = id, value = r,
+                                             checked = if (r %in% can$pick) "checked")),
+            shiny::tags$td(shiny::tags$label(`for` = box, r)),
+            shiny::tags$td(class = "text-muted", can$all$outputs[i]),
+            shiny::tags$td(.ai_jobs_pick_state(can$state[[r]], t)))
+        })))))
 }
 
 # The buttons: send, stop (while a job runs), send the rest (when requests
@@ -144,7 +169,12 @@ ai_api_jobs_panel <- function(ns) {
     if (length(can$rest)) {
       shiny::span(class = "small text-muted ai-jobs-left", sprintf(t("No answer yet: %s"), paste(can$rest, collapse = ", ")))
     },
-    if (off) shiny::span(class = "small text-muted ai-jobs-why", can$why))
+    if (off) shiny::span(class = "small text-muted ai-jobs-why", can$why) else if (length(can$state)) {
+      shiny::span(id = ns("api_none"), class = "small text-muted", hidden = if (length(can$pick)) NA,
+                  if (all(can$state %in% .ai_api_done_status)) {
+                    t("Every request has its answer. Tick the ones to send once more.")
+                  } else t("No request is ticked."))
+    })
 }
 
 # The dialog before a send: how many requests, to which connection and
@@ -328,10 +358,12 @@ function aiJobsPick(el, send, none) {
 .ai-jobs-n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ai-jobs-line .progress { height: .45rem; width: 6rem; }
 .ai-jobs-r code { user-select: all; font-size: .74rem; }
-.ai-jobs-pick .shiny-options-group { max-height: 11rem; overflow-y: auto; display: grid; column-gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
-.ai-jobs-pick .checkbox { margin: 0; min-height: 0; }
-.ai-jobs-pick .form-group { margin-bottom: .25rem; }
+.ai-jobs-pick-list { width: fit-content; max-width: 100%; max-height: 17rem; overflow-y: auto; margin: .25rem 0; }
+.ai-jobs-pick th { position: sticky; top: 0; background: var(--bs-body-bg); font-weight: 600; white-space: nowrap;
+  color: var(--bs-secondary-color); }
+.ai-jobs-pick th, .ai-jobs-pick td { padding: .1rem 1.25rem .1rem 0; vertical-align: top; }
+.ai-jobs-pick th:first-child, .ai-jobs-pick td:first-child { padding-right: .5rem; padding-left: .15rem; }
+.ai-jobs-pick label { margin: 0; white-space: nowrap; }
 "
 
 # The server part, in the AI module: `path()` the study's folder, `t` the
@@ -358,10 +390,13 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   ready <- shiny::reactivePoll(.ai_jobs_poll_ms, session, checkFunc = ready_now, valueFunc = ready_now)
   kick <- shiny::reactiveVal(0L)
   reads <- 0L
-  # the requests not ticked, of one study (a request written later is ticked;
-  # the card drawn again keeps them)
-  off <- shiny::reactiveVal(list(p = NULL, off = character()))
-  off_of <- function(p) { x <- off(); if (identical(x$p, p)) x$off else character() }
+  # the user's own ticks of one study since its newest send (`d`, the jobs), by
+  # request (.ai_jobs_ticked()), and `page` the requests ticked in the page:
+  # what differs is the user's doing
+  own <- list()
+  own_key <- function(p, d) list(p, if (NROW(d)) d$job[1L])
+  own_of <- function(p, d) if (identical(own$key, own_key(p, d))) own$ticks else list()
+  page <- character()
   # the list, set only when it was read again (a reactiveVal set to what it
   # holds tells no one: the card is not drawn again)
   jobs <- shiny::reactiveVal(NULL)
@@ -390,7 +425,8 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     if (is.null(p)) return(NULL)
     d <- jobs()
     ready()
-    can <- .ai_jobs_can(p, d, t, shiny::isolate(off_of(p)))
+    can <- .ai_jobs_can(p, d, t, own_of(p, d))
+    page <<- can$pick
     buttons <- shiny::tagList(.ai_jobs_pick(can, ns, t), .ai_jobs_buttons(can, ns, t))
     # (what is sent, before the first send, 6-6-4-3-1)
     said <- shiny::div(class = "small text-muted ai-sends", .ai_api_sends_said(t))
@@ -416,17 +452,26 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   # Send: the dialog first; its button works once (a second click, or one
   # that comes late, sends nothing)
   armed <- NULL
+  tick <- function(p, on, off) {
+    d <- shiny::isolate(jobs())
+    state <- .ai_jobs_can(p, d, t)$state
+    x <- own_of(p, d)
+    for (r in intersect(c(on, off), names(state))) x[[r]] <- list(on = r %in% on, state = state[[r]])
+    own <<- list(key = own_key(p, d), ticks = x)
+  }
   shiny::observeEvent(input$api_pick, {
     p <- path()
-    all <- if (!is.null(p)) tryCatch(tfl_ai_requests(p)$request, error = function(e) character())
-    off(list(p = p, off = setdiff(all, input$api_pick)))
+    now <- as.character(input$api_pick)
+    if (!is.null(p)) tick(p, setdiff(now, page), setdiff(page, now))
+    page <<- now
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
   tick_all <- function(on) {
     p <- path()
     shiny::req(p)
     all <- tfl_ai_requests(p)$request
-    shiny::updateCheckboxGroupInput(session, "api_pick", selected = if (on) all else character())
-    off(list(p = p, off = if (on) character() else all))
+    page <<- if (on) all else character()
+    shiny::updateCheckboxGroupInput(session, "api_pick", selected = page)
+    tick(p, if (on) all, if (!on) all)
   }
   shiny::observeEvent(input$api_all_on, tick_all(TRUE))
   shiny::observeEvent(input$api_all_off, tick_all(FALSE))
@@ -435,7 +480,8 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     if (is.null(p)) return()
     # (the jobs as they stand now: a press while a send was starting comes
     # here before the card is drawn again)
-    can <- .ai_jobs_can(p, tfl_ai_api_jobs(p), t, shiny::isolate(off_of(p)))
+    d <- tfl_ai_api_jobs(p)
+    can <- .ai_jobs_can(p, d, t, own_of(p, d))
     if (nzchar(can$why) || (rest && !length(can$rest)) || (!rest && !length(can$pick))) return()
     # (what the dialog says is what goes)
     armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick)
