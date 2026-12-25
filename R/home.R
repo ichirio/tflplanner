@@ -115,9 +115,9 @@ tflplanner_home <- function() {
 #' @param standards A company standards workbook ([standards_template()])
 #'   to install, `"builtin"` to go back to the built-in draft, or `NULL` to
 #'   keep what is installed.
-#' @param sample `TRUE` adds the sample study (SAMPLE-01) to the studies
-#'   folder and makes its ARD and reports ([create_sample_study()]); a
-#'   sample already there is left as it is.
+#' @param sample `TRUE` adds the sample study (DMY-001-SAMPLE) to the studies
+#'   folder, with the results of its reports in place
+#'   ([create_sample_study()]); a sample already there is left as it is.
 #' @param port The port the app runs on when started from its shortcut or
 #'   [launch_app()] (default 7470); `NULL` keeps the setting.
 #' @param check_updates Whether the app looks for a newer version when it

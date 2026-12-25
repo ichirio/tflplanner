@@ -32,9 +32,9 @@ home holds the study folders or sits beside them, never inside them
 to install, \code{"builtin"} to go back to the built-in draft, or \code{NULL} to
 keep what is installed.}
 
-\item{sample}{\code{TRUE} adds the sample study (SAMPLE-01) to the studies
-folder and makes its ARD and reports (\code{\link[=create_sample_study]{create_sample_study()}}); a
-sample already there is left as it is.}
+\item{sample}{\code{TRUE} adds the sample study (DMY-001-SAMPLE) to the studies
+folder, with the results of its reports in place
+(\code{\link[=create_sample_study]{create_sample_study()}}); a sample already there is left as it is.}
 
 \item{port}{The port the app runs on when started from its shortcut or
 \code{\link[=launch_app]{launch_app()}} (default 7470); \code{NULL} keeps the setting.}

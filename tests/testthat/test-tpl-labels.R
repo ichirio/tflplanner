@@ -66,7 +66,7 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
     if (x$doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[x$doc]] else .tpl_arg_labels[["analysis_ids"]]
   }
   expect_identical(head_of("t_summary"), "Analysis ID of each variable")
-  expect_identical(head_of("t_hierarchy"), "Analysis ID of each depth")
+  expect_identical(head_of("t_hierarchy"), "Analysis ID of each level")
   # (the series card's unsaved mark)
   expect_identical(tr("unsaved", "ja"), "未保存")
 })
