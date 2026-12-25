@@ -1018,9 +1018,11 @@
   has <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
   # (the rows that were there keep their places, a collection puts only new
   # ones last: the list a person reads does not move under them)
-  if (length(has) && !is.null(rows$id)) {
-    was <- vapply(has, function(e) as.character(e$id %||% NA_character_), "")
-    rows <- rows[order(match(rows$id, was, nomatch = length(was) + 1L)), , drop = FALSE]
+  if (length(has)) {
+    col <- function(k) vapply(has, function(e) as.character(e[[k]] %||% NA_character_), "")
+    was <- .ai_asm_keys(data.frame(output_id = col("output_id"), where = col("where"), item = col("item"),
+                                   stringsAsFactors = FALSE))
+    rows <- rows[order(match(.ai_asm_keys(rows), was, nomatch = length(was) + 1L)), , drop = FALSE]
   }
   new <- tflspec::.ai_asm_write(tmp, rows)
   # (in whatever order and numbered whatever -- `id`, `kind` are the stamp's:
