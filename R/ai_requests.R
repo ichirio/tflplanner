@@ -723,11 +723,15 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
            repair = rel(repairs, paste0(nm, ".md")), drafts = drafts_of(ids))
     } else {
       # only the reports this request asked for (another is warned of)
+      # (6-6-1-2-3: while one draft is mended, .ai_api_check(only = ), only it
+      # is written: the others' files stay as they are, to the byte)
+      only <- getOption("tflplanner.ai_only")
+      take <- if (is.null(only)) ids else intersect(ids, only)
       keep <- a
-      keep$outputs <- a$outputs[names(a$outputs) %in% ids]
+      keep$outputs <- a$outputs[names(a$outputs) %in% take]
       if (!is.null(keep$assumption_rows)) {
         r <- keep$assumption_rows
-        keep$assumption_rows <- r[is.na(r$output_id) | r$output_id %in% ids, , drop = FALSE]
+        keep$assumption_rows <- r[(is.null(only) & is.na(r$output_id)) | r$output_id %in% take, , drop = FALSE]
       }
       # (the ADaM's variables: a listing's columns given their widths)
       keep$vars <- ctxs[[nm]]$context$datasets
@@ -743,6 +747,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
             keep$outputs[[ids[1L]]] <- own
           }
         }
+        if (!is.null(only)) keep$outputs <- keep$outputs[names(keep$outputs) %in% only]
       }
       if (is.null(wrote)) {
         wrote <- tryCatch({

@@ -235,9 +235,13 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 
 # The first round's body of a request: its system blocks (made once a run,
 # the same bytes for every request of a kind) and user 1, made now
-.ai_api_first <- function(study_dir, conn, system, request, effort, max_tokens) {
-  .ai_api_body(conn, system, .ai_api_add_user(list(), list(.ai_api_text(.ai_api_user1(study_dir, request)))),
-               effort, max_tokens)
+# (`fix`: a draft to mend, .ai_api_fix() -- its part after the request's;
+# else the drafts it has already, .ai_api_again_text())
+.ai_api_first <- function(study_dir, conn, system, request, effort, max_tokens, fix = NULL) {
+  said <- c(list(.ai_api_text(.ai_api_user1(study_dir, request))),
+            if (!is.null(fix)) list(.ai_api_text(.ai_api_fix_text(study_dir, fix))) else
+              if (!is.null(again <- .ai_api_again_text(study_dir, request))) list(.ai_api_text(again)))
+  .ai_api_body(conn, system, .ai_api_add_user(list(), said), effort, max_tokens)
 }
 
 .ai_api_body <- function(conn, system, messages, effort, max_tokens = .ai_api_max_tokens) {
@@ -555,10 +559,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 
 # The first round's bodies of the requests `q` (rows of tfl_ai_requests()),
 # their system blocks in the attribute "systems"
-.ai_api_first_bodies <- function(study_dir, conn, q, effort, max_tokens, docs = .ai_api_docs(study_dir)) {
+.ai_api_first_bodies <- function(study_dir, conn, q, effort, max_tokens, docs = .ai_api_docs(study_dir), fix = NULL) {
   systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i], docs))
   first <- lapply(seq_len(nrow(q)), function(i) {
-    .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, max_tokens)
+    .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, max_tokens, fix)
   })
   structure(first, systems = systems)
 }
@@ -598,7 +602,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # there).  list(res = tfl_ai_run()'s value or the error, warnings), the
 # same as when it ran here.  Left open: the child can still read and write
 # the user's files and reach the OS keyring.
-.ai_api_check <- function(study_dir, request) {
+# (`only`: the one report to build, a draft being mended)
+.ai_api_check <- function(study_dir, request, only = NULL) {
   tmp <- tempfile("ai-api-check")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -607,6 +612,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # (6-2-7-4: the send made the instruction files before it began; the
   # check's run does not make them again)
   opts$tflplanner.ai_kit_keep <- TRUE
+  opts$tflplanner.ai_only <- only
   inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
@@ -681,14 +687,14 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   paste("the check stopped:", tflspec::.ai_one_line(conditionMessage(chk$res)))
 }
 
-.ai_api_verdict <- function(chk, request, questions, study_dir = NULL, ids = character()) {
+.ai_api_verdict <- function(chk, request, questions, study_dir = NULL, ids = character(), only = NULL) {
   if (inherits(chk$res, "error")) {
     why <- if (!is.null(study_dir)) .ai_api_check_stop(study_dir, ids, chk) else NA_character_
     if (!is.na(why)) return(list(kind = "pc", rows = NULL, why = why))
     return(list(kind = "problem", rows = NULL))
   }
   r <- chk$res$reports
-  rows <- r[r$request == request, , drop = FALSE]
+  rows <- r[r$request == request & (is.null(only) | r$output_id %in% only), , drop = FALSE]
   bq <- vapply(Filter(function(q) isTRUE(q$blocker), questions), function(q) q$text, "")
   blocked <- rows$output_id[rows$status == "no answer" &
                               vapply(rows$output_id, function(id) .ai_api_names_id(id, bq), NA)]
@@ -831,7 +837,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 }
 
 # `sent`: the answers the request was sent with (.ai_api_answers_sent())
-.ai_api_questions_write <- function(study_dir, log, request, questions, sent = NULL) {
+# `add`: the questions there stay, these are added (a draft mended, 6-6-1-2-2)
+.ai_api_questions_write <- function(study_dir, log, request, questions, sent = NULL, add = FALSE) {
   x <- list(request = request, questions = questions)
   yaml::write_yaml(x, file.path(log, paste0("questions-", request, ".yml")))
   d <- file.path(study_dir, "ai", "api")
@@ -841,7 +848,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # reply leaves questions and answers as they were)
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
-  x$questions <- c(questions, .ai_api_questions_late(study_dir, request, questions, sent))
+  x$questions <- if (add) .ai_api_questions_add(study_dir, request, questions) else
+    c(questions, .ai_api_questions_late(study_dir, request, questions, sent))
   .ai_api_answers_rebind(study_dir, request, x$questions)
   yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
@@ -1001,7 +1009,8 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   # the system blocks once (the same bytes for every request: the cache);
   # each request's user 1 again just before it is sent
   docs <- .ai_api_docs(study_dir)
-  first <- .ai_api_first_bodies(study_dir, conn, q, effort, mt, docs)
+  # (a draft to mend, 6-6-1-2-2: only from tfl_ai_api_start(fix = ))
+  first <- .ai_api_first_bodies(study_dir, conn, q, effort, mt, docs, job$fix)
   systems <- attr(first, "systems")
   # 6-6-5: the input before sending, no cost; count_tokens only when asked
   .ai_api_docs_say(docs)
@@ -1033,7 +1042,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
       if (is.function(job$on_request)) job$on_request(i, out, runs)
       # 6-6-1-13: an error of any kind stops this request only
       one <- tryCatch(.ai_api_request(study_dir, conn, q[i, , drop = FALSE], systems[[i]], effort, rounds,
-                                      log, runs, mt),
+                                      log, runs, mt, job$fix),
                       error = function(e) {
                         cur <- runs$current %||% list(rounds = 0L, n_questions = 0L, input_tokens = 0L,
                                                       output_tokens = 0L, cost_usd = 0)
@@ -1097,16 +1106,24 @@ print.tfl_ai_api_run <- function(x, ...) {
 # rows of run.csv, its total, the request in hand (for an interrupt or an
 # error: what it has cost so far).
 .ai_api_request <- function(study_dir, conn, rq, system, effort, max_repairs, log, runs,
-                            max_tokens = .ai_api_max_tokens) {
+                            max_tokens = .ai_api_max_tokens, fix = NULL) {
   req <- rq$request
   ids <- trimws(strsplit(rq$outputs, ",", fixed = TRUE)[[1L]])
   ids <- ids[nzchar(ids)]
+  # (6-6-1-2-2: one draft to mend -- only it is written, checked and reviewed)
+  if (!is.null(fix)) ids <- fix$id
+  # (6-6-1-2-5, 6-6-1-2-7: the drafts replaced, each kept once, and looked at
+  # when the send ends, however it ends)
+  own <- character()
+  kept <- list()
+  written <- character()
+  on.exit(.ai_api_drafts_after(study_dir, written, kept, req, !is.null(fix)), add = TRUE)
   cur <- list(rounds = 0L, status = "stopped", reason = NA_character_, n_questions = 0L,
               input_tokens = 0L, output_tokens = 0L, cost_usd = 0)
   # user 1 now: what the requests before this one wrote is in it (the
   # answers read before it: one saved in between counts as not sent)
   answers <- .ai_api_answers_sent(study_dir, req)
-  messages <- .ai_api_first(study_dir, conn, system, req, effort, max_tokens)$messages
+  messages <- .ai_api_first(study_dir, conn, system, req, effort, max_tokens, fix)$messages
   questions <- list()
   reviewed <- FALSE
   passed <- NULL
@@ -1167,6 +1184,12 @@ print.tfl_ai_api_run <- function(x, ...) {
       break
     }
     files <- .ai_api_files(text)
+    if (!is.null(fix)) {
+      # (a reply has come: the send got through)
+      .ai_api_fix_decide(study_dir, fix)
+    }
+    k <- .ai_api_drafts_keep(study_dir, files, ids, req, own)
+    kept <- c(kept, k[setdiff(names(k), names(kept))])
     wrote <- .ai_api_write_files(study_dir, files, ids)
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
     for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
@@ -1175,13 +1198,15 @@ print.tfl_ai_api_run <- function(x, ...) {
     if (length(new_q)) {
       questions <- c(questions, lapply(new_q, function(x) c(x, list(round = round))))
     }
-    .ai_api_questions_write(study_dir, log, req, questions, answers)
+    .ai_api_questions_write(study_dir, log, req, questions, answers, add = !is.null(fix))
     cur$n_questions <- length(questions)
     runs$current <- cur
     messages <- c(messages, list(.ai_api_assistant(res$content %||% list())))
     # the check, again only when the reply wrote something
-    if (is.null(chk) || any(startsWith(wrote, "WROTE "))) chk <- .ai_api_check(study_dir, req)
-    v <- .ai_api_verdict(chk, req, questions, study_dir, ids)
+    if (is.null(chk) || any(startsWith(wrote, "WROTE "))) chk <- .ai_api_check(study_dir, req, fix$id)
+    v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
+    written <- union(written, ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote])
+    own <- stats::setNames(tools::md5sum(.ai_api_fix_draft(study_dir, ids)), ids)
     nxt <- NULL
     note <- NULL
     if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed <- NULL
@@ -1201,7 +1226,9 @@ print.tfl_ai_api_run <- function(x, ...) {
                # (warnings a repair's reply left as they were, with no draft
                # changed: kept, with its questions -- not sent again, 6-4-3-4)
                !(identical(v$kind, "warning") && repairs > 0L && !any(startsWith(wrote, "WROTE ")))) {
-      nxt <- list(.ai_api_text(.ai_api_repair(study_dir, req, chk, v, round)))
+      nxt <- list(.ai_api_text(paste(c(
+        .ai_api_repair(study_dir, req, chk, v, round),
+        if (!is.null(fix)) sprintf("Only %s is to be mended: leave what is said of other reports.", ids)), collapse = "\n")))
       repairs <- repairs + 1L
     } else if (identical(v$kind, "warning") && !reviewed &&
                !is.null(.ai_api_review(study_dir, req, v$rows))) {
@@ -1219,8 +1246,8 @@ print.tfl_ai_api_run <- function(x, ...) {
     # the review's fixes failed and no round is left: the checked drafts back
     if (!identical(v$kind, "ok") && !is.null(passed)) {
       .ai_api_restore(study_dir, passed)
-      chk <- .ai_api_check(study_dir, req)
-      v <- .ai_api_verdict(chk, req, questions, study_dir, ids)
+      chk <- .ai_api_check(study_dir, req, fix$id)
+      v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
       cur$reason <- "the review's fixes did not pass; the checked drafts kept"
     }
     plural <- function(n) sprintf("%d repair round%s", n, if (n == 1L) "" else "s")

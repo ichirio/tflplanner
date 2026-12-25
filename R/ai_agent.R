@@ -405,6 +405,13 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     for (i in setdiff(todo, which(r$request %in% requests))) keep_as(i)
     todo <- intersect(todo, which(r$request %in% requests))
   }
+  # (6-6-1-2-3: the check of one draft being mended, .ai_api_check(only = ):
+  # the request's others are not built, which would write their widths)
+  only <- getOption("tflplanner.ai_only")
+  if (!is.null(only)) {
+    for (i in todo[!r$output_id[todo] %in% only]) keep_as(i)
+    todo <- todo[r$output_id[todo] %in% only]
+  }
   built_any <- length(todo) > 0L
   withCallingHandlers(if (length(todo)) {
     old <- setwd(study_dir)
