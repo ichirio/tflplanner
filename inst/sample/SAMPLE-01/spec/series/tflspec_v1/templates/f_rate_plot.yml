@@ -154,13 +154,15 @@ params:
     tier: other
     description: Keep only the rows with at least this percentage; 0 keeps every row.
   min_pct_in:
-    type: enum[any|all|total]
+    type: string
+    values: [any, all, total]
     input: pick
-    choices: fixed
+    choices: fixed, levels(from_args(by))
+    free: true
     default: any
     step: analysis
     tier: other
-    description: Where min_pct must be reached; any group, all groups or all the groups together (Total, which the figure does not draw).
+    description: Where min_pct must be reached; any group, all groups, all the groups together (Total, which the figure does not draw), or one group (its name; only that group's percentage counts). A group named any, all or total cannot be chosen.
   formats:
     type: map<string,number|string>
     input: table
