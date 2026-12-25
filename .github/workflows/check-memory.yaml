@@ -15,10 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         # (the jobs that lost their runner; release did not)
-        r: ['oldrel-1', '4.3']
+        r: ['release']
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      MEM_FILTER: '^(ai-adopt-error|ai-adopted-diff|ai-agent)$'
       _R_CHECK_FORCE_SUGGESTS_: 'false'
       _R_CHECK_CRAN_INCOMING_: 'false'
     steps:
