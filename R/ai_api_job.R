@@ -128,7 +128,7 @@
 #' @param fix One report's id (`"14.3.4.2"`): its draft, at ERROR or WARNING in
 #'   the check, is mended (6-6-1-2-2).  Its request is sent with the present
 #'   draft and the text [tfl_ai_collect_answers()]'s check gives; the reply may
-#'   write this draft only, the one before is kept in `ai/.backup/<stamp>/`,
+#'   write this draft only, the one before is kept in `ai/.backup/<stamp>-<request>/`,
 #'   and the request's questions and answers stay.
 #' @param instruction With `fix`: your own words to the AI.  When the first
 #'   reply has come they are written into `ai/decisions.md` for this report.
