@@ -135,8 +135,7 @@ gc717_progress <- function(session) {
 
 test_that("#717 item 1: a series template's missing required arguments give one note naming them, and no ARD run", {
   # (the built-in demog's: test-tpl-args-missing-toast.R, #813.  This is the
-  # same rule for the series template the screen check used; it holds once
-  # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
+  # same rule for the series template the screen check used)
   skip_if_quick()
   home <- local_home()
   # (saved whole, then emptied in the app: a save writes no report whose
@@ -148,8 +147,7 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   }
   p <- emptied(open_study(id)$planner)
   e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
-  skip_if_not(inherits(e, "tflspec_template_args_missing"),
-              "tflspec_v1/t_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
+  expect_s3_class(e, "tflspec_template_args_missing")
   shown <- gc717_watch()
   ran <- 0L
   local_mocked_bindings(fetch_ard = function(...) {
