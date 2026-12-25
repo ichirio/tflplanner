@@ -1386,6 +1386,20 @@
   # until the button is pressed (the plan only reads).  TRUE: the offer is
   # shown; FALSE: nothing to offer (the refusal stands).
   renew_pending <- shiny::reactiveVal(NULL)
+  # the table of old names: the report's file, the line now, the line tflspec says to write, a copy button
+  rename_table <- function(reports) shiny::tags$table(
+    class = "table table-sm small",
+    shiny::tags$thead(shiny::tags$tr(lapply(t(c("Report", "Line now", "Line to write")), shiny::tags$th), shiny::tags$th())),
+    shiny::tags$tbody(lapply(seq_len(nrow(reports)), function(i) {
+      x <- reports[i, ]
+      shiny::tags$tr(
+        shiny::tags$td(shiny::code(x$file)),
+        shiny::tags$td(if (is.na(x$old)) shiny::tags$pre(class = "mb-0 small", style = "white-space: pre-wrap;", x$message) else shiny::tags$pre(class = "mb-0 small", x$old)),
+        shiny::tags$td(if (!is.na(x$new)) shiny::tags$pre(class = "mb-0 small", x$new)),
+        shiny::tags$td(if (!is.na(x$new)) shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-outline-primary", `data-copy` = trimws(x$new),
+          onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines"))))
+    })))
   renew_offer <- function(path, problems, reload = FALSE) {
     pl <- tryCatch(.series_renew_plan(path, problems), error = function(e) NULL)
     if (is.null(pl) || !any(pl$unreadable)) return(FALSE)
@@ -1396,17 +1410,22 @@
     stays <- pl[pl$action %in% c("keep", "both") & !pl$unreadable, , drop = FALSE]
     gone <- pl[pl$action == "gone", , drop = FALSE]
     ask <- unread[unread$action %in% c("keep", "both"), , drop = FALSE]
+    # the reports that will need other names once the copy is renewed (worked out on a copy in a temporary folder)
+    then <- .series_renew_preview(path, problems)
     shiny::showModal(shiny::modalDialog(
       title = t("The copy of the series in this study is of an earlier version"),
       shiny::p(sprintf(t("This version cannot read: %s."), some(basename(unread$rel)))),
       shiny::p(t("Renewing the copy opens the study.")),
       shiny::tags$ul(
-        shiny::tags$li(sprintf(t("Files renewed: %d"), sum(pl$action == "renew"))),
+        shiny::tags$li(sprintf(t("Files renewed: %d"), sum(pl$action == "renew" & pl$unreadable))),
         if (nrow(stays)) shiny::tags$li(sprintf(
           t("Files the study changed, which stay as they are: %d (%s)"), nrow(stays), some(base(stays$id)))),
         if (nrow(gone)) shiny::tags$li(sprintf(
           t("Files this version no longer ships, which stay: %d (%s)"), nrow(gone), some(base(gone$id)))),
         shiny::tags$li(t("The files now in the copy stay in the study folder, in spec/.backup/<date and time>/."))),
+      if (NROW(then)) shiny::tagList(
+        shiny::p(shiny::strong(t("After the renewal these reports need other names (the app does not change them; the lines are shown again after the renewal):"))),
+        rename_table(then)),
       shiny::p(class = "small", t("The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.")),
       if (nrow(ask)) shiny::checkboxGroupInput(
         "renew_aside",
@@ -1414,7 +1433,7 @@
         choices = stats::setNames(ask$id, basename(ask$rel))),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                               .btn("renew_ok", t("Renew the copy and open"), class = "btn-primary")),
-      easyClose = TRUE))
+      size = "l", easyClose = TRUE))
     TRUE
   }
   # Reports that name their figure function the older way, `figure: {name, args}`
@@ -1459,20 +1478,7 @@
     say_reports <- function() if (NROW(r$reports)) shiny::showModal(shiny::modalDialog(
       title = t("Reports that still write something this version no longer reads"),
       shiny::p(t("Change these lines in the report files (spec/outputs/), as this version says; the app changes nothing in them.")),
-      shiny::tags$table(
-        class = "table table-sm small",
-        shiny::tags$thead(shiny::tags$tr(lapply(t(c("Report", "Line now", "Line to write")), shiny::tags$th), shiny::tags$th())),
-        shiny::tags$tbody(lapply(seq_len(nrow(r$reports)), function(i) {
-          x <- r$reports[i, ]
-          shiny::tags$tr(
-            shiny::tags$td(shiny::code(x$file)),
-            shiny::tags$td(if (is.na(x$old)) shiny::tags$pre(class = "mb-0 small", style = "white-space: pre-wrap;", x$message) else shiny::tags$pre(class = "mb-0 small", x$old)),
-            shiny::tags$td(if (!is.na(x$new)) shiny::tags$pre(class = "mb-0 small", x$new)),
-            shiny::tags$td(if (!is.na(x$new)) shiny::tags$button(
-              type = "button", class = "btn btn-sm btn-outline-primary", `data-copy` = trimws(x$new),
-              onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines"))))
-        }))),
-      size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close"))))
+      rename_table(r$reports), size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close"))))
     back <- if (is.null(r$backup)) NULL else sub(paste0("^", o$path, "/?"), "", r$backup)
     if (isTRUE(o$reload)) {
       # (a study already open: its files are read again, as Reload does)

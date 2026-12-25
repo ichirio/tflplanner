@@ -289,3 +289,4 @@
 "Line now","今の行"
 "Line to write","書く行"
 "The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.","あわせて、試験のプログラムを新しい版で書き直します。手で直したプログラムは programs/.edited/ に残ります。"
+"After the renewal these reports need other names (the app does not change them; the lines are shown again after the renewal):","新しくしたあと、次のレポートは書き方を変える必要があります（アプリは書き換えません。新しくしたあとにも、この行をもう一度表示します）："

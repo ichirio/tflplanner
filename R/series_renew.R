@@ -196,3 +196,17 @@
     ""
   }, error = function(e) sub("^[^:]*: ", "", conditionMessage(e)))
 }
+
+# What the renewal would make of the reports, before it is pressed: the study's spec/ and study.yml
+# copied to a temporary folder, renewed there, the reports looked at as .series_renew() does.  Nothing
+# of the study is written.  `aside`: the ticked ids.  NULL when it cannot be worked out.
+.series_renew_preview <- function(study_dir, problems = NULL, aside = character()) {
+  study_dir <- normalizePath(study_dir, "/", mustWork = TRUE)
+  tmp <- tempfile("renew-preview")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  spec <- study_layout()[["spec"]]
+  ok <- file.copy(file.path(study_dir, c("study.yml", spec)), tmp, recursive = TRUE)
+  if (!all(ok)) return(NULL)
+  tryCatch(.series_renew(tmp, aside = aside, problems = problems)$reports, error = function(e) NULL)
+}

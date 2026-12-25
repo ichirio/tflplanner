@@ -139,6 +139,9 @@ test_that("the register dialog offers the renewal, writes nothing until the butt
     expect_match(shown, "Files renewed", fixed = TRUE)
     expect_match(shown, "t_summary", fixed = TRUE)   # the study's own: stays, named
     expect_match(shown, "spec/.backup/", fixed = TRUE)
+    # before the press: the reports that then need other names, with the line to write
+    expect_match(shown, "F-14-2-4.yml", fixed = TRUE)
+    expect_match(shown, "ref_group:", fixed = TRUE)
     expect_identical(tree_md5(x$path), before)       # nothing written yet
     session$setInputs(renew_ok = 1L)
     expect_identical(session$userData$rv$study$meta$study_id, "OLD-001")
