@@ -210,6 +210,86 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out <- character()
   has <- which(!is.na(src))
   if (!length(has)) return(out)
+  # (a draft checked already, unchanged, with everything the check reads
+  # the same: its result again, not a second check; a changed draft, study
+  # file or allow-list is checked again)
+  sig <- .ai_study_sig(study_dir)
+  keys <- vapply(has, function(i) .ai_check_key("refused", sig, src[i], ids[i]), "")
+  hit <- !is.na(keys) & vapply(keys, exists, NA, envir = .ai_check_cache, inherits = FALSE)
+  for (j in which(hit)) {
+    m <- get(keys[j], envir = .ai_check_cache, inherits = FALSE)
+    if (nzchar(m)) out[ids[has[j]]] <- m
+  }
+  miss <- has[!hit]
+  if (length(miss)) {
+    r <- .ai_adopt_refused_run(study_dir, src[miss], ids[miss])
+    for (j in which(!hit)) {
+      m <- unname(r[ids[has[j]]])
+      if (is.na(m)) m <- ""
+      if (!is.na(keys[j])) assign(keys[j], m, envir = .ai_check_cache)
+      if (nzchar(m)) out[ids[has[j]]] <- m
+    }
+  }
+  out
+}
+
+# What the check reads besides a draft, as one text: the study's definition
+# files outside spec/outputs (its copy of the series and of the standards,
+# the functions they register), the study's own functions, the allow-list,
+# the options tflspec reads, the series' search folders and the packages
+# series name, and the versions of R, tflspec and tflplanner.  NA when it
+# cannot be worked out: then nothing is kept.
+.ai_study_sig <- function(study_dir) {
+  tryCatch({
+    under <- function(d) if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE) else character()
+    sp <- under(file.path(study_dir, "spec"))
+    sp <- sp[!grepl("/spec/(outputs|[.]rejected|[.]backup)/", sp)]
+    fn <- under(file.path(study_dir, "programs", "ard", "functions"))
+    files <- base::sort(c(sp, fn))
+    sf <- c(system.file("ai", "r_allowlist.csv", package = "tflplanner"))
+    dirs <- unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
+    dirs <- dirs[nzchar(dirs) & dir.exists(dirs)]
+    sd <- unlist(lapply(dirs, function(d) {
+      f <- list.files(d, recursive = TRUE, full.names = TRUE)
+      i <- file.info(f)
+      paste(f, i$size, as.numeric(i$mtime))
+    }))
+    pk <- unique(unlist(lapply(files[grepl("series[.]yml$", files)], function(f) {
+      x <- readLines(f, warn = FALSE)
+      trimws(sub("^package:[ \t]*", "", grep("^package:", x, value = TRUE)))
+    })))
+    pk <- pk[nzchar(pk)]
+    pv <- vapply(base::sort(pk), function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "none"), "")
+    op <- options()
+    op <- op[order(names(op))]
+    op <- op[grepl("^(tflspec|tflplanner)[.]", names(op))]
+    txt <- paste(c(unname(tools::md5sum(c(files, sf))), sub(study_dir, "", files, fixed = TRUE), sd,
+                   paste(names(pv), pv), paste(deparse(op), collapse = ""), as.character(getRversion()),
+                   as.character(utils::packageVersion("tflspec")),
+                   as.character(utils::packageVersion("tflplanner"))), collapse = "|")
+    f <- tempfile("sig")
+    on.exit(unlink(f), add = TRUE)
+    writeLines(txt, f)
+    unname(tools::md5sum(f))
+  }, error = function(e) NA_character_)
+}
+
+# The key of one draft's check: its kind, the draft's md5, its id and the
+# study's signature; NA when the draft or the signature cannot be read
+.ai_check_key <- function(kind, sig, file, id) {
+  if (is.na(sig)) return(NA_character_)
+  md5 <- unname(tools::md5sum(file))
+  if (is.na(md5)) return(NA_character_)
+  paste(kind, md5, id, sig, sep = "|")
+}
+
+# Check results kept in this R session only (never on disk)
+.ai_check_cache <- new.env(parent = emptyenv())
+
+.ai_adopt_refused_run <- function(study_dir, src, ids) {
+  out <- character()
+  has <- which(!is.na(src))
+  if (!length(has)) return(out)
   # (one check of every draft: the study's functions and methods read once.
   # A check's rows name the report by the id its file writes, so they are
   # the draft's when each file's id is its name; else each file on its own)
@@ -250,12 +330,22 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 .ai_adopt_errors <- function(study_dir, a, src, ids) {
   out <- character()
   has <- !is.na(src)
+  # (an unchanged draft read already, the study's files the same: its
+  # result again, as the check of its R)
+  sig <- .ai_study_sig(study_dir)
   for (i in which(has)) {
-    r <- tryCatch(tflspec::tfl_read_output(src[i]), error = function(e) e)
-    if (inherits(r, "error")) {
-      out[ids[i]] <- tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:",
-                                        conditionMessage(r)))
+    key <- .ai_check_key("read", sig, src[i], ids[i])
+    if (!is.na(key) && exists(key, envir = .ai_check_cache, inherits = FALSE)) {
+      m <- get(key, envir = .ai_check_cache, inherits = FALSE)
+      if (nzchar(m)) out[ids[i]] <- m
+      next
     }
+    r <- tryCatch(tflspec::tfl_read_output(src[i]), error = function(e) e)
+    m <- if (inherits(r, "error")) {
+      tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:", conditionMessage(r)))
+    } else ""
+    if (!is.na(key)) assign(key, m, envir = .ai_check_cache)
+    if (nzchar(m)) out[ids[i]] <- m
   }
   mf <- file.path(study_dir, "ai", "manifest.csv")
   rest <- setdiff(ids[has], names(out))
