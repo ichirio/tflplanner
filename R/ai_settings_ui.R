@@ -171,7 +171,7 @@ ai_settings_panel <- function(ns, t) {
         shiny::selectInput(ns("conn_study"), NULL, choices = c(" " = ""), width = "13rem",
                            selectize = FALSE),
         shiny::span(class = "small text-muted",
-                    t("The API sends for \"2 The agent writes the SPEC\" use this connection. For now they are sent from R: tfl_ai_api_start(), the jobs tfl_ai_api_jobs()."))),
+                    t("The API sends for \"2 The agent writes the SPEC\" use this connection. They are sent there, with \"Send to the AI (tfl_ai_api_start)\"."))),
       shiny::uiOutput(ns("conn_study_note")),
       shiny::h6(class = "mt-3 mb-1", paste0(t("Connections"), " (tfl_ai_api_connections)")),
       shiny::uiOutput(ns("conn_list")),

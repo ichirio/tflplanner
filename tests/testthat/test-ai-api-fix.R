@@ -39,6 +39,8 @@ test_that("6-6-1-2-2: the dry run gives the fix text and the tokens, sends nothi
   x <- suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", instruction = "Low, Normal, High", dry_run = TRUE))
   expect_identical(x$request, "demographics-1")
   expect_match(x$text, "nonsense_method", fixed = TRUE)
+  # (the line for an agent's chat is not in it)
+  expect_no_match(x$text, "say so here", fixed = TRUE)
   expect_gt(x$tokens, x$shared)
   expect_identical(seen$calls, character())
   expect_identical(tools::md5sum(list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE)), before)
@@ -107,7 +109,7 @@ test_that("6-6-1-2-2: the request's questions and answers stay, a new one gets a
   expect_false(any(tfl_ai_decisions_read(d)$topic %in% "instruction"))
 })
 
-test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruction and no change; the rest is the mending again", {
+test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruction and no change; it is no rest, and its instruction stands in the dialog again", {
   skip_on_cran()
   skip_if_not_installed("haven")
   d <- fix_study()
@@ -119,11 +121,10 @@ test_that("6-6-1-2-4, 6-6-1-17: a send that never got through leaves no instruct
   expect_false(any(tfl_ai_decisions_read(d)$topic %in% "instruction"))
   expect_identical(readLines(fix_draft(d, "T-14-1-1")), was)
   expect_false(dir.exists(file.path(d, "ai", ".backup")))
-  seen <- local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  Sys.sleep(1.1)
-  fix_send(d, rest = TRUE)
-  expect_match(seen$bodies[[1L]]$messages[[1L]]$content[[2L]]$text, "Low first", fixed = TRUE)
-  expect_identical(sum(tfl_ai_decisions_read(d)$topic %in% "instruction"), 1L)
+  expect_length(.ai_api_rest(j$log_dir), 0L)
+  expect_length(.ai_api_left(d), 0L)
+  local_api_mock(list())
+  expect_identical(suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", dry_run = TRUE))$instruction, "Low first")
 })
 
 test_that("6-6-1-2-2: the button is off without a connection and says why; the dialog shows the dry run, its 'Send' calls the function once", {
@@ -131,7 +132,7 @@ test_that("6-6-1-2-2: the button is off without a connection and says why; the d
   conn <- NULL
   calls <- list()
   local_mocked_bindings(
-    tfl_ai_requests = function(...) data.frame(request = "r-1"),
+    tfl_ai_requests = function(...) data.frame(request = "r-1", outputs = "T-1"),
     tfl_ai_api_study_connection = function(...) conn,
     tfl_ai_api_start = function(study_dir, ...) {
       calls[[length(calls) + 1L]] <<- list(...)
@@ -152,7 +153,7 @@ test_that("6-6-1-2-2: the button is off without a connection and says why; the d
     expect_length(calls, 2L)
   })
   h <- as.character(.ai_fix_modal("T-1", list(request = "r-1", text = "FOUND", tokens = 81234), conn, TRUE, identity, identity))
-  for (x in c("FOUND", "ai/.backup/", "copy it again in step 4", "81,000 tokens", "ai/decisions.md")) expect_match(h, x, fixed = TRUE)
+  for (x in c("FOUND", "ai/.backup/", "copy it again in step 4", "81,000 tokens", "costs once more", "ai/decisions.md")) expect_match(h, x, fixed = TRUE)
 })
 
 test_that("6-6-1-2-2: step 3's row has the button beside the copy button, off with why; its press opens the dialog of that report", {
@@ -185,4 +186,57 @@ test_that("6-6-1-2-2: step 3's row has the button beside the copy button, off wi
     session$setInputs(`ai-act` = list(kind = "mend", what = "fix", id = "T-14-3-1", n = 1))
     expect_identical(asked, list(list(fix = "T-14-3-1", dry_run = TRUE)))
   })
+})
+
+test_that("the amounts have one form; the reason beside another card names the stop button's step", {
+  expect_identical(vapply(c(0.2, 0, 0.0042, 12.345), .ai_cost_text, ""), c("USD 0.20", "USD 0.00", "USD 0.0042", "USD 12.35"))
+  j <- data.frame(state = "running", waiting = "network", log_dir = "x")
+  why <- function(step2) tr(.ai_jobs_can(tempdir(), j, identity, step2 = step2)$why, "ja")
+  expect_match(why(TRUE), "止めるには「中止」を", fixed = TRUE)
+  expect_match(why(FALSE), "止めるには、手順 2 の「中止」を", fixed = TRUE)
+})
+
+test_that("step 3's banner: what is left first (questions, ERROR, WARNING), no number of an old check, nothing when nothing is left", {
+  ja <- function(x) tr(x, "ja")
+  st <- function(e = 0L, w = 0L) c(ok = 6L, warning = w, error = e, `no answer` = 0L)
+  expect_identical(.ai_left_words(1L, st(w = 2L), FALSE, ja, "、"), "答えが要る質問が 1 件、WARNING が 2 件あります。")
+  expect_identical(.ai_left_words(0L, st(e = 1L), FALSE, ja, "、"), "ERROR が 1 件あります。")
+  expect_identical(.ai_left_words(0L, st(e = 1L, w = 2L), TRUE, ja, "、"),
+                   "このチェックの後に下書きが変わりました。もう一度チェックしてください。")
+  expect_identical(.ai_left_words(0L, st(), FALSE, ja), "")
+})
+
+test_that("step 3's banner in the app: step 4 is the main button only when nothing is left", {
+  local_home()
+  path <- ai_study()
+  ai_drafts_of(path, "demographics-1")
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  left <- ""
+  local_mocked_bindings(.ai_left_words = function(...) left)
+  banner <- function() {
+    h <- NULL
+    shiny::testServer(server_for("XYZ-1"), {
+      session$setInputs(`ai-status_reread` = 1)
+      h <<- output$`ai-taken_note`$html
+    })
+    h
+  }
+  h <- banner()
+  expect_match(h, "btn-sm btn-primary", fixed = TRUE)
+  expect_match(h, "alert-info", fixed = TRUE)
+  left <- "Left to do first: x."
+  h <- banner()
+  expect_match(h, "Left to do first: x.", fixed = TRUE)
+  expect_match(h, "btn-outline-primary", fixed = TRUE)
+  expect_match(h, "To step 4", fixed = TRUE)
+})
+
+test_that("6-6-1-2-2: the findings may be given: any screen can send one", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- fix_study()
+  writeLines(api_study_cache$good[["T-14-1-1"]], fix_draft(d, "T-14-1-1"))
+  local_api_mock(list())
+  x <- suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", findings = "The footnote is missing.", dry_run = TRUE))
+  expect_identical(x$text, "The footnote is missing.")
 })

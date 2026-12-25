@@ -211,8 +211,6 @@ ai_ui <- function(id, lang = "en") {
                          t("0 check only, 1 + the program, 2 + the facts, 3 + the output; None: you run run.R."))),
             shiny::checkboxInput(ns("add"), paste0(t("Add to the earlier requests"), " (add)"),
                                  value = FALSE),
-            shiny::checkboxInput(ns("templates"), paste0(t("Use the templates"), " (templates)"),
-                                 value = TRUE),
             # what the agent may open besides its requests (tflspec's
             # agent_reads, docs, agent_max_reads): none unless chosen here
             shiny::div(
@@ -227,11 +225,10 @@ ai_ui <- function(id, lang = "en") {
                 with_tip(paste0(t("Other files or commands a request may use, at most"), " (agent_max_reads)"),
                          t("Besides the request and the files it names. At the limit the agent writes what it does not know as assumptions and questions, and goes on.")),
                 value = 3L, min = 0L, step = 1L, width = "14rem"),
-              .ai_path_input(ns("ref_path"),
-                             with_tip(paste0(t("Add a reference"), " (docs)"),
-                                      .ai_docs_help(t)),
-                             "C:/.../SAP.pdf", ns("ref_browse"), t("Browse..."), commit_id = ns("ref_commit")),
-              shiny::uiOutput(ns("ref_list"))),
+              .ai_refs_input(ns, t),
+              shiny::uiOutput(ns("ref_list")),
+              # (6-2-3-4-3: what is read, where a file chosen goes, and when)
+              shiny::div(class = "small text-muted mb-2", .ai_refs_note(t))),
             shiny::div(
               class = "d-flex flex-wrap gap-2 align-items-center",
               .btn(ns("read"), paste0(t("Read and check"), " (dry_run)"), class = "btn-sm btn-outline-primary"),
@@ -292,7 +289,7 @@ ai_ui <- function(id, lang = "en") {
                              choices = .ai_run_choices(t), selected = .ai_run_default,
                              width = "18rem", selectize = FALSE),
           shiny::uiOutput(ns("run_help"))),
-        # the API sends, read only (R/ai_api_jobs_ui.R)
+        # the API sends (R/ai_api_jobs_ui.R)
         ai_api_jobs_panel(ns),
         shiny::uiOutput(ns("agent_card")),
         DT::DTOutput(ns("requests"))),
@@ -312,6 +309,8 @@ ai_ui <- function(id, lang = "en") {
                  class = "btn-sm btn-primary"),
             shiny::uiOutput(ns("check_note_agent"), inline = TRUE)),
           shiny::uiOutput(ns("result_all")))),
+      # what is left, talked over one by one (R/ai_talk_ui.R; API route only)
+      ai_talk_panel(ns, t),
       # step 4: the reports, adopted into the study (R/ai_list_ui.R)
       ai_list_panel(ns, t),
       # the look of past reports, for every study (R/ai_style_ui.R)
@@ -416,9 +415,38 @@ ai_ui <- function(id, lang = "en") {
 })();
 "
 
+# The references' input (6-2-3-4-3): where the computer's dialog opens, only
+# its button (the list of the files chosen is below it; a path box would
+# show a placeholder as if one format were meant); with no dialog (a
+# server), the box, its placeholder naming no single format.
+.ai_refs_input <- function(ns, t) {
+  label <- with_tip(paste0(t("Add a reference"), " (docs)"), .ai_docs_help(t))
+  if (.ai_dialog_ok()) {
+    return(shiny::div(
+      class = "form-group shiny-input-container",
+      shiny::tags$label(class = "control-label", id = ns("ref_path-label"), label),
+      shiny::div(shiny::actionButton(ns("ref_browse"), t("Browse..."),
+                                     class = "btn-outline-secondary ai-browse"))))
+  }
+  .ai_path_input(ns("ref_path"), label, "C:/.../document", ns("ref_browse"), t("Browse..."),
+                 commit_id = ns("ref_commit"))
+}
+
+# The line under the references' list: what can be read, where a file goes,
+# and when (the button by its own name); what stops it when a package is missing
+.ai_refs_note <- function(t) {
+  shiny::tagList(
+    shiny::div(sprintf(t("Copied into ai/docs/ when you press \"%s\"."), t("Write the requests"))),
+    shiny::div(t("Can be read: Word, PowerPoint, PDF, Excel, RTF, HTML, text (.txt, .md, .csv, .xml and so on)")))
+}
+
 # The docs field's help: the formats from .ai_doc_formats(), so the list
 # follows what tfl_ai_doc_text() reads
 .ai_docs_help <- function(t) {
-  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none."),
+  if (.ai_dialog_ok()) {
+    return(sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose files with Browse...: they are added to the list below at once, and the \u00d7 beside one takes it off the list (the file itself is not deleted). Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
+                   .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE)))
+  }
+  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
           .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE))
 }

@@ -62,7 +62,7 @@
     }
     f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
     hda_was$id <- h$id
-    hda_was$error <- if (inherits(f, "error")) conditionMessage(f)
+    hda_was$error <- if (inherits(f, "error")) .error_text(f, t)
     hda_was$keys <- f$keys
     hda_was$auto <- f$auto
     hda_was$names <- f$names
@@ -165,7 +165,7 @@
     if (!identical(cells, hda_was$cells)) {
       fit <- tryCatch(.header_arg_fit(rv$p, h$id, h$args, h$a, cells), error = function(e) e)
       if (inherits(fit, "error") || length(fit$added)) {
-        notify(if (inherits(fit, "error")) conditionMessage(fit) else
+        notify(if (inherits(fit, "error")) .error_text(fit, t) else
           sprintf(t("%s needs a line of its own in the header: not changed."), paste(fit$added, collapse = ", ")),
           "warning")
         # (its fields say it until they are drawn again: refused once)

@@ -149,6 +149,17 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   expect_identical(unname(n$status), c(as.integer(s1 == "ok"), as.integer(s1 == "warning"), 2L, 2L))
 })
 
+test_that("the status line counts each report once: a conventions request lists reports of other requests (#1203 G14)", {
+  r <- data.frame(request = c("General-conventions", "T-DM", "F-KM"),
+                  outputs = c("14.1.1, 14.1.2, 14.2.1", "14.1.1, 14.1.2", "14.2.1"),
+                  n = c(3L, 2L, 1L), drafts = c(2L, 2L, 0L),
+                  drafted = c("14.1.1, 14.1.2", "14.1.1, 14.1.2", ""), stringsAsFactors = FALSE)
+  n <- .ai_counts(r)
+  expect_identical(n$requests, 3L)
+  expect_identical(n$reports, 3L)
+  expect_identical(n$drafts, 2L)
+})
+
 test_that("what a draft leaves to confirm: listed by .ai_confirm(), the drafts' and the study's", {
   local_home()
   path <- ai_study(register = FALSE)
@@ -185,6 +196,35 @@ test_that("the tab is there unless turned off", {
   expect_true(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
   options(tflplanner.ai_drafts = FALSE)
   expect_false(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
+})
+
+test_that("when a send ends, the page reads the drafts again by itself: the counts above and in the table, nothing typed or unsaved is lost", {
+  local_home()
+  path <- ai_study()
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  log <- file.path(path, "ai", "api", "logs", "20261225-100000")
+  dir.create(log, recursive = TRUE)
+  st <- list(job = basename(log), study_id = "XYZ-1", state = "running", N = 1L, requests = "ae-1", pid = Sys.getpid(),
+             created = format(.proc_created(Sys.getpid()), digits = 15))
+  .ai_api_job_write(log, .ai_api_job_fill(st, NA))
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    session$flushReact()
+    expect_match(output$`ai-status_line`$html, "drafts 0 / 5", fixed = TRUE)
+    rv$meta$title <- "mine"
+    session$setInputs(`ai-api_pick` = c("ae-1", "figure-1"))
+    session$setInputs(`ai-api_pick` = "figure-1")
+    ai_drafts_of(path, "ae-1")
+    st$state <- "done"
+    st$ended <- "2026-12-25 10:05:00"
+    .ai_api_job_write(log, .ai_api_job_fill(st, "ok"))
+    session$elapse(.ai_jobs_poll_ms + 10)
+    expect_match(output$`ai-status_line`$html, "drafts 2 / 5", fixed = TRUE)
+    expect_match(output$`ai-requests`, "2 / 2", fixed = TRUE)
+    expect_identical(rv$meta$title, "mine")
+    expect_true(isTRUE(session$userData$dirty()))
+    expect_identical(input$`ai-api_pick`, "figure-1")
+  })
 })
 
 test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is to confirm, the copy", {

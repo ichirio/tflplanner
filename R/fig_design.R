@@ -147,8 +147,8 @@
 #' \donttest{
 #' # (about 10 seconds: it makes the sample study, its ARD and the figure)
 #' s <- save_study(create_sample_study(run = FALSE))
-#' update_study_ard(s, "T-14-2-2")  # the ARD the figure reads
-#' p <- preview_figure(s, "F-14-2-3")
+#' update_study_ard(s, "14.1.1")  # the ARD the figure reads
+#' p <- preview_figure(s, "14.2.1")
 #' p$png      # the picture, in a temporary folder
 #' p$size     # its size on the page
 #' }

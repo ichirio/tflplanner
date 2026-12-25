@@ -1,0 +1,59 @@
+spec_version: 3
+id: 14.3.1.1
+kind: table
+label: Overview of Treatment-Emergent Adverse Events
+template:
+  name: tflspec_v1/t_event
+  population: SAF
+  subject_where: ~
+  from: ADAE
+  subject_from: ADSL
+  where: !r TRTEMFL == "Y"
+  by: TRT01A
+  page_by: ~
+  page_heading: ~
+  missing_label: Missing
+  events:
+    - id: ANY
+      label: Any TEAE
+    - id: REL
+      label: Any TEAE related to study drug
+      where: !r AEREL == "RELATED"
+    - id: G3
+      label: Any TEAE of grade 3 or higher
+      where: !r as.numeric(AETOXGR) >= 3
+    - id: SER
+      label: Any serious TEAE
+      where: !r AESER == "Y"
+    - id: WDR
+      label: Any TEAE leading to study drug withdrawal
+      where: !r AEACN == "DRUG WITHDRAWN"
+    - id: FAT
+      label: Any TEAE with a fatal outcome
+      where: !r AEOUT == "FATAL"
+  event_count: false
+  total: true
+  total_label: Total
+  col_header_n_data: adsl_sub
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  count_cell: ~
+  col_header: ~
+  max_rows: 24
+content: []
+page:
+  footnotes:
+    '1':
+      left: TEAE = treatment-emergent adverse event.
+    '2':
+      left: Percentages are of the subjects of each treatment group; a subject is
+        counted once per row.
+

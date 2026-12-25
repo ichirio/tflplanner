@@ -7,41 +7,58 @@
 #  tfl_ai_api_start(fix = ) sends it as a job like any other (one way of
 #  sending).  Its first message is the request's, as ever, and after it the
 #  part made here.  The reply may write this one draft only (.ai_api_path()),
-#  the draft before is kept in ai/.backup/<stamp>/, the request's questions
+#  the draft before is kept (R/ai_api_keep.R), the request's questions
 #  and answers stay.  The instruction goes into ai/decisions.md when the
 #  first reply has come: a send that never got through leaves none there.
 
 # What is to be mended: `fix` a report's id.  list(id, request, text -- what
 # the copy button gives --, instruction)
-.ai_api_fix <- function(study_dir, fix, instruction = NULL) {
+.ai_api_fix <- function(study_dir, fix, instruction = NULL, findings = NULL) {
   if (!is.character(fix) || length(fix) != 1L || is.na(fix) || !nzchar(fix)) {
     .ai_api_stop("`fix` is one report's id (\"14.3.4.2\").")
   }
-  if (!is.null(instruction) && (!is.character(instruction) || length(instruction) != 1L || is.na(instruction))) {
-    .ai_api_stop("`instruction` is one text, or NULL.")
-  }
+  one <- function(x) is.null(x) || (is.character(x) && length(x) == 1L && !is.na(x))
+  if (!one(instruction) || !one(findings)) .ai_api_stop("`instruction` and `findings` are one text each, or NULL.")
   ids <- .ai_api_request_ids(study_dir)
   req <- names(ids)[vapply(ids, function(x) fix %in% x, NA)]
   if (!length(req)) .ai_api_stop("No AI request has the report ", fix, ".")
   if (!file.exists(.ai_api_fix_draft(study_dir, fix))) .ai_api_stop("The report ", fix, " has no draft to mend.")
+  if (is.null(findings)) findings <- .ai_api_fix_findings(study_dir, fix, req[1L])
+  say <- trimws(instruction %||% "")
+  gate <- .ai_gate(study_dir)
+  list(id = fix, request = req[1L], text = gate(findings, quoted = FALSE),
+       instruction = if (nzchar(say)) gate(gsub("\\s*[\r\n]+\\s*", " / ", say), quoted = FALSE))
+}
+
+# What the check says of the report, as the copy button gives it
+.ai_api_fix_findings <- function(study_dir, fix, request) {
   # (the last check, while the drafts are the same; else this one checked now)
   chk <- .ai_check_kept(study_dir)$checks %||% .ai_check_drafts(study_dir, build = TRUE, output_id = fix)
-  text <- chk$fix[fix]
+  # (without its last paragraph: "say so here when it is saved" is for an
+  # agent's chat, which copies the text whole)
+  text <- sub("\n\n[^\n]*$", "", chk$fix[fix])
   # (a draft that does not read as one: the request's repair, as the last
   # check wrote it and the copy button gives it)
   if (!length(text) || is.na(text)) {
-    f <- file.path(study_dir, .ai_repairs_dir, paste0(req[1L], ".md"))
+    f <- file.path(study_dir, .ai_repairs_dir, paste0(request, ".md"))
     text <- if (file.exists(f)) .aitab_read_text(f) else ""
   }
   if (!nzchar(text)) {
     .ai_api_stop("The check finds nothing in the draft of ", fix, " that the AI could mend.")
   }
-  say <- trimws(instruction %||% "")
-  list(id = fix, request = req[1L], text = unname(text),
-       instruction = if (nzchar(say)) .ai_gate(study_dir)(gsub("\\s*[\r\n]+\\s*", " / ", say), quoted = FALSE))
+  unname(text)
 }
 
 .ai_api_fix_draft <- function(study_dir, id) file.path(study_dir, "ai", "spec", "outputs", paste0(id, ".yml"))
+
+# The instruction of the report's last mending when that was stopped (its
+# words are in no decision then): for the dialog's field, not to be typed again
+.ai_api_fix_said <- function(study_dir, id) {
+  j <- tfl_ai_api_jobs(study_dir)
+  j <- j[j$fix %in% id, , drop = FALSE]
+  if (!nrow(j) || (identical(j$state[1L], "done") && j$stopped[1L] == 0L)) return(NULL)
+  .ai_api_job_read(j$log_dir[1L])$fix$instruction
+}
 
 # The part of the first message for the mending
 .ai_api_fix_text <- function(study_dir, fix) {
@@ -77,23 +94,6 @@
   tfl_ai_decisions_write(study_dir, data.frame(scope = fix$id, topic = "instruction", decision = fix$instruction,
                                                source = "person", stringsAsFactors = FALSE))
   invisible(TRUE)
-}
-
-# The draft kept before a reply replaces it, in ai/.backup/<stamp>/ as the
-# instruction files are, unless it is what this send left there (`left`, its
-# md5): a person's change is never lost.  The folder from the study's, or NULL
-.ai_api_fix_keep <- function(study_dir, id, left = NULL) {
-  f <- .ai_api_fix_draft(study_dir, id)
-  if (!file.exists(f) || identical(unname(tools::md5sum(f)), left)) return(NULL)
-  base <- file.path("ai", ".backup", format(Sys.time(), "%Y%m%d-%H%M%S"))
-  to <- base
-  i <- 1L
-  while (dir.exists(file.path(study_dir, to))) to <- paste0(base, "-", i <- i + 1L)
-  at <- file.path(study_dir, to, "ai", "spec", "outputs")
-  dir.create(at, recursive = TRUE)
-  if (!file.copy(f, at, copy.date = TRUE)) stop("Could not keep the draft of ", id, " in ", to, ".", call. = FALSE)
-  message("  The draft before is kept in ", to, "/.")
-  to
 }
 
 # The request's questions with the new ones of a mending added: those there

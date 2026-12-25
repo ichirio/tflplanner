@@ -432,6 +432,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
 #' # a function in the company standards, and a copy of it in the study
 #' s <- new_ard_function(s, "ard_my_mean", where = "company", test = FALSE)
 #' own <- own_ard_functions(s)
+#' dir.create(file.path(s$path, "programs/ard/functions"), showWarnings = FALSE)
 #' file.copy(own$company_file, file.path(s$path, "programs/ard/functions"))
 #' own_ard_functions(s)[, c("name", "where")]
 #' # the study's copy is overwritten with the company's

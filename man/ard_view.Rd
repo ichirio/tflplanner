@@ -24,7 +24,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)
-r <- run_ard(s, "T-14-1-2")
+r <- run_ard(s, "14.1.2")
 head(ard_view(r$ard), 3)  # the ARD as a plain table of text
 }
 options(old)

@@ -1215,7 +1215,7 @@
   miss <- .tpl_missing(tp$name, tp$args, p$spec$study)
   if (!length(miss)) {
     rule <- .tpl_rule_missing(p, output_id)
-    if (!is.null(rule)) miss <- structure(rule$args, rule = rule)
+    if (!is.null(rule) && is.null(rule$text)) miss <- structure(rule$args, rule = rule)
   }
   miss
 }
@@ -1238,7 +1238,8 @@
   value <- tryCatch({
     suppressWarnings(suppressMessages(tflspec::tfl_resolve_output(o, p$spec$study)))
     NULL
-  }, tflspec_template_args_missing = .tpl_args_missing_of, error = function(e) NULL)
+  }, tflspec_template_args_missing = .tpl_args_missing_of,
+  tflspec_template_refused = .tpl_refused_of, error = function(e) NULL)
   assign(output_id, list(key = key, value = value), envir = .tpl_rule_cache)
   value
 }
@@ -1247,6 +1248,44 @@
 .tpl_args_missing_of <- function(e) {
   list(template = as.character(e$template)[1L], args = as.character(e$args),
        any = isTRUE(e$any))
+}
+
+# ... and its error of a template's own rule that refuses what the arguments
+# say (tflspec_template_refused): the arguments the rule names, and its words
+.tpl_refused_of <- function(e) {
+  list(template = as.character(e$template)[1L], args = as.character(e$args), text = as.character(e$text)[1L])
+}
+
+# What a save would refuse a template report for (a rule of its template, not
+# an empty argument): .tpl_refused_of()'s, NULL for none
+.tpl_refused <- function(p, output_id) {
+  tp <- .tpl_of(p, output_id)
+  if (is.null(tp) || length(.tpl_missing(tp$name, tp$args, p$spec$study))) return(NULL)
+  rule <- .tpl_rule_missing(p, output_id)
+  if (!is.null(rule$text)) rule
+}
+
+# ... said on the card: the rule's words, then the arguments it names, each a
+# link to its field.  `items`: list(arg, step, field) each, as the empty
+# required arguments' are
+.tpl_refused_alert <- function(rule, items, t = identity) {
+  shiny::div(
+    class = "alert alert-warning py-1 small mb-0 w-100 rp-tpl-refused-say", role = "alert",
+    shiny::span(class = "badge text-bg-warning me-1", t("to check")),
+    .error_view(rule$text, t),
+    if (length(items)) shiny::span(class = "ms-1", "(", .noWS = "inside", .tpl_field_links(items, t), ")"))
+}
+
+# Arguments as links to their fields: `items` list(arg, step, field) each
+.tpl_field_links <- function(items, t = identity) {
+  lapply(seq_along(items), function(k) {
+    x <- items[[k]]
+    shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
+      href = "#", class = "alert-link", .noWS = "outside",
+      onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', {step: '%s', field: '%s'}, {priority: 'event'}); return false;",
+                        x$step, x$field),
+      sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
+  })
 }
 
 # The language of a translator `t` (the app's, or identity): its ja text of
@@ -1315,8 +1354,9 @@
   if (inherits(e, "tflspec_template_args_missing")) .tpl_args_note
 }
 
-# An error's text on screen: tflspec's required-argument error as
-# .tpl_args_missing_text() says it, any other as .error_view() does
+# An error's text on screen, the one way every place says it: tflspec's
+# required-argument error as .tpl_args_missing_text() says it, a template's
+# rule in the rule's own words, any other as .error_view() does
 .error_text <- function(e, t = identity) {
   if (inherits(e, "tflspec_template_args_missing")) {
     r <- .tpl_args_missing_of(e)
@@ -1324,6 +1364,7 @@
   }
   # (a send with no key, 6-6-3-3: the button to press, not R's names)
   if (inherits(e, "tflplanner_ai_api_error") && identical(e$stage, "no_key")) return(.ai_settings_no_key_text(e, t))
+  if (inherits(e, "tflspec_template_refused")) return(.error_view(.tpl_refused_of(e)$text, t))
   .error_view(conditionMessage(e), t)
 }
 
