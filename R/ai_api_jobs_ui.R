@@ -273,7 +273,7 @@ ai_api_jobs_panel <- function(ns) {
   .ai_jobs_state(if (!is.na(d$waiting)) "waiting" else d$state, t, part)
 }
 
-# Why it stopped: expired AWS keys with what to do, in the app's language;
+# Why it stopped, with what to do, in the app's language;
 # any other reason as the error file has it (NULL: it did not stop)
 .ai_jobs_why <- function(d, t) {
   if (identical(d$why, "expired")) {
@@ -282,6 +282,12 @@ ai_api_jobs_panel <- function(ns) {
     t("The network was not back after 24 hours, so the send was stopped. When it is connected again, press \"Send the rest\".")
   } else if (identical(d$why, "waited_keys")) {
     t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "auth")) {
+    t("The service refused the key (HTTP 401 or 403). Check the key and what it may use at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "model")) {
+    t("The model was not found. Check the connection's model at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "not_service")) {
+    t("What came back is not the AI service's reply: a company proxy may have answered. Check the endpoint at \"0 AI settings\" and the network, then press \"Send the rest\".")
   } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) d$reason
 }
 

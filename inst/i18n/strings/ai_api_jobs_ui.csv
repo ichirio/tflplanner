@@ -50,3 +50,6 @@
 "not sent yet","まだ送っていません"
 "no answer yet","まだ答えがありません"
 "Every request has its answer. Tick the ones to send once more.","全部に答えがあります。もう一度送る依頼を選んでください。"
+"The service refused the key (HTTP 401 or 403). Check the key and what it may use at ""0 AI settings"", then press ""Send the rest"".","キーが認証で断られました（HTTP 401 か 403）。「0 AI の設定」でキーと、そのキーで使える範囲を確かめてから「残りを送る」を押してください。"
+"The model was not found. Check the connection's model at ""0 AI settings"", then press ""Send the rest"".","モデルが見つかりません。「0 AI の設定」でつなぎ先のモデルを確かめてから「残りを送る」を押してください。"
+"What came back is not the AI service's reply: a company proxy may have answered. Check the endpoint at ""0 AI settings"" and the network, then press ""Send the rest"".","AI のサービスの返事ではないものが返りました。会社のプロキシが返した可能性があります。「0 AI の設定」のエンドポイントとネットワークを確かめてから「残りを送る」を押してください。"

@@ -56,17 +56,33 @@
 
 # Why requests of a job stopped, for the screen (6-6-1-13-1, 6-6-1-18): the
 # first stopped request's reason as the run wrote it (gated and with no
-# key's value, as in the error file), and whether it is the AWS keys'
-# expiry.  NULL when no request stopped with a reason.
+# key's value, as in the error file), and its kind (6-6-1-13-1: the AWS
+# keys' expiry; a key refused, a model not found, a proxy's page).  NULL when no request stopped with a reason.
 .ai_api_job_why <- function(out) {
   r <- as.character(out$reason %||% character())
   r <- r[out$status %in% "stopped" & !is.na(r) & nzchar(r)]
   if (!length(r)) return(NULL)
   # (6-6-1-17-5: stopped after 24 hours of waiting, for the network or for keys)
-  list(kind = if (grepl("after 24 hours of waiting", r[1L], fixed = TRUE)) {
-         if (grepl("new AWS keys", r[1L], fixed = TRUE)) "waited_keys" else "waited_network"
-       } else if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
-       text = r[1L])
+  kind <- function(x) {
+    has <- function(s) grepl(s, x, fixed = TRUE)
+    if (has("after 24 hours of waiting")) {
+      if (has("new AWS keys")) "waited_keys" else "waited_network"
+    } else if (has("the AWS keys have expired")) {
+      "expired"
+    } else if (has("; the reply is a web page") || has("stopped at: a reply that is not the service's")) {
+      "not_service"
+    } else if (has("stopped at: auth refused")) {
+      "auth"
+    } else if (has("stopped at: model not found")) {
+      "model"
+    } else {
+      "other"
+    }
+  }
+  # (the first the screen has words for, else the first)
+  k <- vapply(r, kind, "", USE.NAMES = FALSE)
+  i <- c(which(k != "other"), 1L)[1L]
+  list(kind = k[i], text = r[i])
 }
 
 # The cost so far: run.csv, a row a round (a reply billed is there,
@@ -147,8 +163,9 @@
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
 #'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests
-#'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
-#'   (the first stopped request's reason), `waiting` (`"network"` or `"keys"`
+#'   stopped because the AWS keys expired; `"auth"`: the key refused; `"model"`: no such model; `"not_service"`: the
+#'   reply was not the service's, such as a proxy's page; `"other"`; else `NA`) and `reason`
+#'   (that stopped request's reason), `waiting` (`"network"` or `"keys"`
 #'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
 #'   (rounds sent again after a wait), `fix` (the report a job was started to
 #'   mend; else `NA`).  `tfl_ai_api_stop()`:
