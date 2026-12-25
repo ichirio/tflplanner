@@ -15,6 +15,7 @@
 #    .ai_kit_remake()         made again before a run or a send, one line
 #    .ai_kit_snapshot()       the package-made files as they are now
 #    .ai_kit_backup()         the changed ones' old text to ai/.backup/<stamp>/
+#    .ai_kit_edited()         of the files as they were, those edited by hand
 #    .ai_instructions_remake() ai/instructions-*.md from the study's settings
 # ============================================================================
 
@@ -114,8 +115,36 @@
   invisible(bk %||% "")
 }
 
-# The installed versions written to ai/agent_inputs.yml (the other keys kept)
-# and to prepare.yml's head when there is one
+# A kit file's checksum, of its text: line ends and blank lines at the end
+# aside (an editor on Windows writes other ones).  `bytes`: the file's
+.ai_kit_md5 <- function(bytes) {
+  f <- tempfile("kit")
+  on.exit(unlink(f), add = TRUE)
+  text <- gsub("\r\n?", "\n", rawToChar(bytes[bytes != as.raw(0L)]), useBytes = TRUE)
+  writeBin(charToRaw(sub("\n+$", "", text, useBytes = TRUE)), f)
+  unname(tools::md5sum(f))
+}
+
+# Of the files of `snap` (.ai_kit_snapshot(), before they are made again)
+# those a person edited: their checksum is not the one recorded when the
+# package wrote them.  One with no record (a study prepared before it was
+# kept) is not known, so not named; nor is any when the checksums are not of
+# the versions that wrote the files last (`made_by`): an older tflplanner
+# writes the files and its versions, and leaves the checksums as they were.
+.ai_kit_edited <- function(dir, snap) {
+  f <- file.path(dir, "ai", "agent_inputs.yml")
+  x <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  if (!identical(as.character(x$kit_md5$made_by), .ai_kit_made_by(x))) return(character())
+  was <- x$kit_md5
+  Filter(function(r) length(was[[r]]) == 1L && !identical(as.character(was[[r]]), .ai_kit_md5(snap[[r]])), names(snap))
+}
+
+# The versions of ai/agent_inputs.yml (`x`) as one text
+.ai_kit_made_by <- function(x) paste("tflplanner", x$tflplanner, "tflspec", x$tflspec)
+
+# The installed versions, and the checksums of the files they made, written to
+# ai/agent_inputs.yml (the other keys kept); the versions to prepare.yml's head
+# when there is one
 .ai_kit_record <- function(dir) {
   now <- .ai_kit_installed()
   f <- file.path(dir, "ai", "agent_inputs.yml")
@@ -123,6 +152,9 @@
   if (!is.list(x)) x <- list()
   x$tflplanner <- now[["tflplanner"]]
   x$tflspec <- now[["tflspec"]]
+  # (among the checksums, not a key of its own: an older version reads the
+  # file's keys, .ai_agent_inputs_read())
+  x$kit_md5 <- c(lapply(.ai_kit_snapshot(dir), .ai_kit_md5), list(made_by = .ai_kit_made_by(x)))
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tryCatch(tflspec::.yaml_write(x, f), error = function(e) NULL)
   p <- .ai_prepare_file(dir)

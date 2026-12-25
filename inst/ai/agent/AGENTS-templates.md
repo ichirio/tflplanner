@@ -23,8 +23,8 @@ template does not do. When the TOC or the request names a template, use it
 (a SAS template name: the template of that name, else the nearest, said under
 `ai: confirm`); else the series' template that fits the report's purpose; when
 none fits, write the report as a report SPEC, as the schema says
-(`ai/instructions-table.md`), on the series' most basic template
-(`<series>/standard_<kind>`, the report's own items) or the nearest one, the
+(`ai/instructions-table.md`), on the series' basic templates
+(`<series>/page_standard`, `<series>/style_table` or `style_figure`; the report's own items) or the nearest one, the
 page differences as override cards after the report's own items. Take a template only from the study's series
 (with the series it extends): there are no others. When none fits, write the report as its own items, as above, or
 ask. A default that differs from the shell is no reason that a template does not fit: write the argument. Write

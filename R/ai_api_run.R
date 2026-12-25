@@ -830,11 +830,19 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
                sprintf("R: %s", R.version$version.string)), file.path(log, "versions.txt"))
 }
 
-.ai_api_questions_write <- function(study_dir, log, request, questions) {
+# `sent`: the answers the request was sent with (.ai_api_answers_sent())
+.ai_api_questions_write <- function(study_dir, log, request, questions, sent = NULL) {
   x <- list(request = request, questions = questions)
   yaml::write_yaml(x, file.path(log, paste0("questions-", request, ".yml")))
   d <- file.path(study_dir, "ai", "api")
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  # (6-6-6-4-2: the answers given to this request follow their questions,
+  # at the moment the new ones are written -- a send that stops before a
+  # reply leaves questions and answers as they were)
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
+  x$questions <- c(questions, .ai_api_questions_late(study_dir, request, questions, sent))
+  .ai_api_answers_rebind(study_dir, request, x$questions)
   yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
 
@@ -1038,6 +1046,15 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                       })
       out[i, names(one)] <- one
       if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
+      # 6-6-1-13-1: the AWS keys expired: the rest is not tried, one failure after
+      # another -- it is sent again ("send the rest") once new keys are in
+      if (!is.null(runs$expired)) {
+        left <- seq_len(nrow(q)) > i
+        out$status[left] <- "stopped"
+        out$reason[left] <- runs$expired
+        if (any(left)) message("Stopped: the AWS keys have expired; ", sum(left), " request(s) not sent.")
+        break
+      }
     }
     TRUE
   }, interrupt = function(e) {
@@ -1086,7 +1103,9 @@ print.tfl_ai_api_run <- function(x, ...) {
   ids <- ids[nzchar(ids)]
   cur <- list(rounds = 0L, status = "stopped", reason = NA_character_, n_questions = 0L,
               input_tokens = 0L, output_tokens = 0L, cost_usd = 0)
-  # user 1 now: what the requests before this one wrote is in it
+  # user 1 now: what the requests before this one wrote is in it (the
+  # answers read before it: one saved in between counts as not sent)
+  answers <- .ai_api_answers_sent(study_dir, req)
   messages <- .ai_api_first(study_dir, conn, system, req, effort, max_tokens)$messages
   questions <- list()
   reviewed <- FALSE
@@ -1103,12 +1122,15 @@ print.tfl_ai_api_run <- function(x, ...) {
     .ai_api_json_write(body, paste0(stem, "-request.json"))
     cur$rounds <- round
     runs$current <- cur
-    sent <- tryCatch(.ai_api_send(conn, body), tflplanner_ai_api_error = function(e) e)
+    # (a job waits for the network or new keys: ai_api_wait.R)
+    sent <- .ai_api_send_waiting(conn, body, runs, getOption("tflplanner.ai_api_job"), round)
     if (inherits(sent, "error")) {
       writeLines(enc2utf8(conditionMessage(sent)), paste0(stem, "-error.txt"), useBytes = TRUE)
       cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
                           conditionMessage(sent))
       message("  ", cur$reason)
+      # (expired AWS keys: every request after this one would fail the same way)
+      if (identical(sent$stage, "expired")) runs$expired <- cur$reason
       .ai_api_run_row(log, runs, req, round, if (identical(sent$stage, "timeout")) "timeout" else "error",
                       conn$model, c(input = 0L, output = 0L, cache_write = 0L, cache_read = 0L), 0,
                       NA_character_, cur$reason)
@@ -1153,7 +1175,7 @@ print.tfl_ai_api_run <- function(x, ...) {
     if (length(new_q)) {
       questions <- c(questions, lapply(new_q, function(x) c(x, list(round = round))))
     }
-    .ai_api_questions_write(study_dir, log, req, questions)
+    .ai_api_questions_write(study_dir, log, req, questions, answers)
     cur$n_questions <- length(questions)
     runs$current <- cur
     messages <- c(messages, list(.ai_api_assistant(res$content %||% list())))

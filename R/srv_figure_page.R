@@ -52,6 +52,7 @@
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
+    if (isTRUE(pv$waiting)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
@@ -96,10 +97,10 @@
     rv$ver
     rv$status_ver
     p <- shiny::isolate(rv$p)
-    empty <- data.frame(output_id = character(), section = character(),
+    empty <- data.frame(output_id = character(), title = character(), section = character(),
                         batches = character(), type = character(), how = character(),
                         program = character(), rtf = character(),
-                        data = character(), title = character())
+                        data = character())
     if (is.null(p) || !nrow(p$outputs)) return(empty)
     o <- p$outputs
     info <- lapply(o$output_id, function(id) report_info(p, id))
@@ -140,6 +141,8 @@
                      o$description)
     data.frame(
       output_id = o$output_id,
+      # (next to the ID: seen at any width, the files' columns after it)
+      title = .cell_tip(.ellipsis(titles, 70L), titles),
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
@@ -151,7 +154,6 @@
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
       data = .cell_tip(data, data_tip),
-      title = .cell_tip(.ellipsis(titles, 70L), titles),
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
@@ -168,14 +170,15 @@
     # (a report adopted from the AI's draft: marked; its draft newer, said)
     ai <- .ai_adopted_marks(if (has_study()) shiny::isolate(rv$study$path), v$output_id)
     v$output_id <- paste0(htmltools::htmlEscape(v$output_id), .ai_mark_html(ai, t))
-    v$section <- htmltools::htmlEscape(v$section)
+    # (one line a row: a long section cut short, whole on hover)
+    v$section <- .cell_tip(.ellipsis(v$section, 24L), v$section)
     v$batches <- htmltools::htmlEscape(v$batches)
     v$program <- htmltools::htmlEscape(v$program)
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
     v$how <- htmltools::htmlEscape(v$how)
-    names(v) <- c(t(c("Report ID (output_id)", "Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")),
-                  if (identical(lang, "en")) "Title" else t("Report title"))
+    names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
+                  t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
                   # a double click opens the report, as in the study list
@@ -188,7 +191,9 @@
                                    selected = if (!is.na(sel)) sel),
                   options = list(dom = "t", paging = FALSE,
                                  ordering = FALSE, scrollX = TRUE,
-                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
+                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L),
+                                                   list(className = "rp-list-title", targets = 1L),
+                                                   list(className = "text-nowrap", targets = 2L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
   shiny::observeEvent(list(input$target, on_list()), {
@@ -506,11 +511,41 @@
       pat_now(paste0(sub("/.*$", "", now), "/", input$pat_pick))
     }
   }, ignoreInit = TRUE)
+  # the texts typed in a page field and not written (a size that is no
+  # number): kept in the field, marked, and said by the preview.  Gone with
+  # the study, or its changes discarded
+  pg_typed <- shiny::reactiveVal(list())
+  shiny::observeEvent(list(study_open(), rv$discard_ver), pg_typed(list()))
+  pg_typed_of <- function(id) {
+    x <- pg_typed()[[.pg_target(id)]]
+    if (is.null(x)) list() else x
+  }
+  # a field's value kept as typed (`value`), or no more (NULL)
+  pg_typed_set <- function(id, key, value = NULL) {
+    all <- pg_typed()
+    x <- pg_typed_of(id)
+    x[[key]] <- value
+    all[[.pg_target(id)]] <- if (length(x)) x
+    pg_typed(all)
+  }
+  pg_say <- function(id, fn, arg, msg, value = NULL) {
+    session$sendCustomMessage("rp-field-problem", list(
+      id = .pg_field_id(id, fn, arg), msg = msg, value = value))
+  }
+  # a form just drawn: its fields whose value is not accepted marked
+  pg_marks <- function(id) {
+    session$onFlushed(function() shiny::isolate({
+      for (x in .pgs_problems(.pgs_spec(rv$p), id, typed = pg_typed_of(id))) {
+        pg_say(id, x$fn, x$field$arg, .pgs_problem_text(x$field, t), x$value)
+      }
+    }), once = TRUE)
+  }
   output$pat_form <- shiny::renderUI({
     page_sheets()
     copy_ver()
     now <- pat_now()
     shiny::req(!is.na(now))
+    pg_marks(paste0("@", now))
     .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
   })
   # only the user's change, of the report it was drawn for (#418): a code
@@ -530,6 +565,7 @@
     copy_ver()
     id <- page_report()
     if (is.null(id)) return(NULL)
+    pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t)
   })
   page_write <- function(p2) {
@@ -551,8 +587,16 @@
     shiny::req(!is.null(id))
     p <- rv$p
     if (identical(e$kind, "arg")) {
-      shiny::req(!is.null(.pgs_field(e$fn, e$arg)))
-      page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
+      f <- .pgs_field(e$fn, e$arg)
+      shiny::req(!is.null(f))
+      key <- paste(e$fn, e$arg, sep = ":")
+      bad <- .pgs_bad_text(f, e$value)
+      # (a size that cannot be written stays typed, marked; a number is
+      # written as typed, the form drawn from it marks it)
+      held <- bad && f$kind %in% c("pt", "inches")
+      pg_typed_set(id, key, if (held) e$value)
+      pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t))
+      if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -587,6 +631,7 @@
         .pg_token_taken(toupper(trimws(a$name %||% "")))) {
       return(notify(.pg_token_taken_msg(toupper(trimws(a$name)), t), "warning"))
     }
+    if (a$act %in% c("reset", "none")) pg_typed_set(id, paste(a$fn, a$arg, sep = ":"))
     page_write(guarded(switch(a$act,
       reset = .pgs_set_arg(p, id, a$fn, a$arg, NULL),
       none = .pgs_set_arg(p, id, a$fn, a$arg, tflspec::tfl_unset()),

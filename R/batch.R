@@ -395,7 +395,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
   if (!length(chk)) return(NULL)
-  if (!identical(chk[1L], .body_hash(have))) .back_up_edited(f, root)
+  if (!.body_intact(have, chk)) .back_up_edited(f, root)
   file.remove(f)
   list(f, "removed")
 }
@@ -865,20 +865,34 @@ compare_batches <- function(study, batch, against = NULL) {
 }
 
 # A batch folder's state, short, for the runs table: running (and for how
-# long), done (when; how many without error), failed (how many errors),
-# not finished.  `now`: the time it is (a running one's time taken).
+# long, and how many of its programs are done, when its folder says so),
+# done (when; how many without error), failed (how many errors), not
+# finished.  `now`: the time it is (a running one's time taken).
 .batch_state_text <- function(d, now = Sys.time(), t = identity) {
   started <- as.POSIXct(d$started, format = "%Y-%m-%d %H:%M:%S")
   fin <- as.POSIXct(d$finished, format = "%Y-%m-%d %H:%M:%S")
   vapply(seq_len(nrow(d)), function(i) switch(
     d$state[i],
-    running = sprintf(t("Running %s"),
-                      .elapsed_text(difftime(now, started[i], units = "secs"))),
+    running = {
+      took <- .elapsed_text(difftime(now, started[i], units = "secs"))
+      n <- .run_progress(d$path[i])
+      if (is.null(n)) sprintf(t("Running %s"), took) else
+        sprintf(t("Running %s: %d of %d"), took, n[1L], n[2L])
+    },
     done = sprintf(t("Done %s: %d of %d without error"), format(fin[i], "%H:%M"),
                    d$programs[i], d$programs[i]),
     failed = sprintf(t("%d errors (of %d), %s"), d$errors[i], d$programs[i],
                      format(fin[i], "%H:%M")),
     t("Not finished (stopped)")), "")
+}
+
+# How many of a running run's programs are done, and of how many (the
+# runner's logs/.progress); NULL: not said (an earlier runner, or it ended)
+.run_progress <- function(path) {
+  f <- file.path(path, "logs", ".progress")
+  if (!length(f) || !file.exists(f)) return(NULL)
+  n <- tryCatch(scan(f, integer(), quiet = TRUE), error = function(e) NULL, warning = function(w) NULL)
+  if (length(n) == 2L && !anyNA(n)) n
 }
 
 # a size in MB as people read it: 41 KB, 1.4 MB, 12 MB, 1.3 GB

@@ -160,11 +160,19 @@
     dc <- if (is.list(def$columns)) def$columns else list()
     if (is.null(dc$key) && is.null(dc$value) && length(dc) == 2L) dc <- stats::setNames(dc, c("key", "value"))
     heads <- c(.tbl_col_label(dc$key, lang) %||% heads[[1L]], .tbl_col_label(dc$value, lang) %||% heads[[2L]])
+    # (a value of fixed words, map<column,enum[a|b]>: picked from them)
+    words <- .type_enum(tt$value)
+    if (length(words)) vk <- "pick"
     kinds <- c(kk, vk)
+    # (the type takes one plain value too, "enum[a|b]|map<column,enum[a|b]>":
+    # it is the row with no key, which then says that it is for all)
+    one <- length(words) && any(vapply(.type_split(trimws(type), "|"), identical, NA, tt$value))
     return(list(shape = "map", cols = c("key", "value"), heads = heads,
-                kinds = kinds,
+                kinds = kinds, blank = if (one) c(tr("(all)", lang), "") else c("", ""),
+                # (... the keys it is for: .tbl_read())
+                rest = if (one) as.character(unlist(choices)),
                 choices = list(if (!val_ch) choices else character(),
-                               if (val_ch) choices else character()),
+                               if (length(words)) words else if (val_ch) choices else character()),
                 ordered = isTRUE(def$ordered),
                 # (a new row's values: the def's `new_row`, else blank)
                 new = .tbl_new_row(def$new_row, c("key", "value"), kinds)))
@@ -388,7 +396,8 @@
 # The state the field holds, as its input sends it: the shape, the
 # columns, their kinds and the rows' cell texts
 .tbl_state <- function(spec, value) {
-  list(shape = spec$shape, cols = spec$cols, kinds = spec$kinds, rows = .tbl_rows(spec, value))
+  c(list(shape = spec$shape, cols = spec$cols, kinds = spec$kinds, rows = .tbl_rows(spec, value)),
+    if (length(spec$rest)) list(rest = as.list(spec$rest)))
 }
 
 # a cell's text as its value: NULL when blank
@@ -467,7 +476,16 @@
     # their order -- a vector where each is one plain value)
     if (!length(out) && length(blank)) {
       one <- vapply(blank, function(x) is.atomic(x) && length(x) == 1L, NA)
+      # (one plain value for all: the last such row's)
+      if (length(st$rest)) return(blank[[length(blank)]])
       return(if (all(one)) unlist(blank) else blank)
+    }
+    # (a row for all beside rows of their own: it is every other key's, each
+    # written with its name, in the keys' order)
+    if (length(st$rest) && length(blank)) {
+      keys <- as.character(unlist(st$rest))
+      out[setdiff(keys, names(out))] <- blank[length(blank)]
+      out <- out[c(intersect(keys, names(out)), setdiff(names(out), keys))]
     }
     return(if (length(out)) out)
   }
@@ -564,13 +582,17 @@
 # candidate shown while it is blank (a series value, .field_table()).  A text
 # of several lines (a heading "{col}\n(N={n})") is in a box that keeps its line
 # breaks, as a template's text field is: a one-line field drops them, and the
-# table read back would differ from the template's though nobody edited it
-.tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL) {
+# table read back would differ from the template's though nobody edited it.
+# A long R text (a condition) is in the same box, which grows with it: seen
+# whole, not cut at the field's edge
+# `blank`: what a select says while nothing is picked
+.tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL, blank = "") {
   base <- "form-control form-control-sm rp-tbl-cell"
   if (!is.null(ph) && (is.na(ph) || !nzchar(ph))) ph <- NULL
-  if (!kind %in% c("pick", "list", "number_text") && grepl("\n", text, fixed = TRUE)) {
+  if (!kind %in% c("pick", "list", "number_text") &&
+      (grepl("\n", text, fixed = TRUE) || (identical(kind, "r") && nchar(text) > 24L))) {
     return(shiny::tags$textarea(
-      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(gregexpr("\n", text, fixed = TRUE)) + 1L,
+      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(regmatches(text, gregexpr("\n", text, fixed = TRUE))) + 1L,
       placeholder = ph, spellcheck = if (identical(kind, "r")) "false",
       # (HTML drops a line break that comes first)
       paste0(if (startsWith(text, "\n")) "\n", text)))
@@ -578,7 +600,7 @@
   switch(
     kind,
     pick = shiny::tags$select(class = "form-select form-select-sm rp-tbl-cell",
-                              .tbl_options(choices, text)),
+                              .tbl_options(choices, text, blank)),
     r = shiny::tags$input(type = "text", class = paste(base, "rp-mono rp-tbl-r"), value = text,
                           placeholder = ph %||% "R", spellcheck = "false", list = dl),
     list = shiny::tags$select(class = "form-select form-select-sm rp-tbl-cell rp-tbl-multi", multiple = NA,
@@ -589,6 +611,13 @@
     shiny::tags$input(type = "text", class = base, value = text, list = dl, placeholder = ph))
 }
 
+# the classes of a column's cells, its heading's too: its kind, and an id or a
+# label (their widths, and what stands on a line of its own: the style)
+.tbl_col_class <- function(spec, j) {
+  paste0("rp-tbl-k-", spec$kinds[[j]],
+         if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]]))
+}
+
 # one row: its cells and its buttons (up, down when the rows move; remove).
 # `ph`: each cell's light candidate (NULL: none); `cand`: a row that is a
 # candidate only (a series value the report does not give: its key light too)
@@ -597,10 +626,10 @@
   shiny::tags$tr(
     class = paste("rp-tbl-row", if (isTRUE(cand)) "rp-tbl-cand"),
     lapply(seq_along(spec$cols), function(j) {
-      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]],
-                                    if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]])),
+      shiny::tags$td(class = paste("rp-tbl-td", .tbl_col_class(spec, j)),
                      .tbl_cell(spec$kinds[[j]], cells[[j]] %||% "", dls[[j]], spec$choices[[j]], lang,
-                               ph = if (length(ph) >= j) ph[[j]]))
+                               ph = if (length(ph) >= j) ph[[j]],
+                               blank = if (length(spec$blank) >= j) spec$blank[[j]] else ""))
     }),
     shiny::tags$td(
       class = "rp-tbl-tools",
@@ -670,13 +699,16 @@
     lapply(fixed[which], function(cells) {
       shiny::tags$tr(class = "rp-tbl-ro", title = t("From the template"),
                      lapply(seq_len(n), function(j) {
-                       shiny::tags$td(class = paste("rp-tbl-td", if (spec$kinds[[j]] == "r") "rp-mono"),
+                       shiny::tags$td(class = paste("rp-tbl-td", .tbl_col_class(spec, j),
+                                                    if (spec$kinds[[j]] == "r") "rp-mono"),
                                       cells[[j]])
                      }),
                      shiny::tags$td(class = "rp-tbl-tools",
                                     shiny::tags$span(class = "rp-badge rp-badge-template",
                                                      t("From the template"))))
     }))
+  # (a label and an R cell: the R on a line of its own, the style)
+  lined <- "label" %in% spec$cols && "r" %in% spec$kinds
   st <- .tbl_state(spec, value)
   # (a list cell is a selectize the page's script makes: its script and style)
   deps <- if ("list" %in% c(spec$kinds, vapply(spec$extra, function(x) x$kind, ""))) .tbl_selectize_deps()
@@ -685,15 +717,17 @@
     `data-shape` = spec$shape,
     `data-cols` = as.character(jsonlite::toJSON(spec$cols)),
     `data-kinds` = as.character(jsonlite::toJSON(spec$kinds)),
+    `data-rest` = if (length(spec$rest)) as.character(jsonlite::toJSON(spec$rest)),
     `data-state` = as.character(jsonlite::toJSON(st)),
     `data-none` = t("(none)"),
     shiny::tags$table(
-      class = "table table-sm rp-tbl-table",
+      class = paste0("table table-sm rp-tbl-table", if (lined) " rp-tbl-lined"),
       shiny::tags$thead(shiny::tags$tr(
         lapply(seq_len(n), function(j) {
-          shiny::tags$th(class = if ((identical(spec$shape, "rows") && identical(spec$heads[[j]], spec$cols[[j]])) ||
-                                       identical(spec$kinds[[j]], "r")) "rp-mono",
-                         spec$heads[[j]])
+          mono <- (identical(spec$shape, "rows") && identical(spec$heads[[j]], spec$cols[[j]])) ||
+            identical(spec$kinds[[j]], "r")
+          cls <- c(if (lined) .tbl_col_class(spec, j), if (mono) "rp-mono")
+          shiny::tags$th(class = if (length(cls)) paste(cls, collapse = " "), spec$heads[[j]])
         }),
         shiny::tags$th(class = "rp-tbl-tools"))),
       fixed_body(!after),

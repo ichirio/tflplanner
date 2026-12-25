@@ -14,16 +14,18 @@
 # Fixed by its purpose: subjects counted (the ARD method `subjects`), one
 # row a condition in the order written, each row's analysis_id its id
 # (BIGN for the header's N), the rows flat, a row kept with 0.  Not in
-# this version (canon 11-18 E4): the worst severity, risk differences.
+# this version (canon 11-18 E4): the worst severity.  A risk difference column
+# per group compared with the control group (ref_group; SR1484).
 # The number of events is the argument event_count (a column beside each
 # group's n (%): the records the row's condition keeps; a row on the
 # subjects has none: its cell stays empty).  Its content, in
 # order: table_plan, plan_levels, plan_labels, plan_cells,
-# (event_count: plan_cells), plan_total, plan_col_header,
+# (event_count: plan_cells), plan_total, plan_col_header, plan_empty,
 # plan_paginate_rows (each after table_plan has an `id:`: order, labels,
-# count_cells, event_cells, total, header, paginate).  Its derive: names (not
+# count_cells, event_cells, total, header, empty, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
-# resolved; plan_total is left out when total is off.
+# resolved; plan_total is left out when total is off, plan_empty when
+# empty_text is empty.
 name: t_event
 label: Subjects by condition
 extends: [page_standard, style_table]
@@ -161,8 +163,43 @@ params:
     step: analysis
     tier: other
     label: {en: "Number of events", ja: "イベントの件数"}
-    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with value_header."
+    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with ref_group."
     help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。"}
+  ref_group:
+    label: {en: "Control group", ja: "対照群"}
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    default: ~
+    step: analysis
+    tier: other
+    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with event_count. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not.
+  compare:
+    label: {en: "Groups compared", ja: "比べる群"}
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: with two groups, the other one; with more, the groups of the report's own code list of the by variable, in its order; with no such list the program stops and names the groups to write here. Five or more groups do not fit one line each: compare fewer, or give your own widths in a `plan_columns:` line under `content:` (every difference column named). Needs ref_group."
+  risk_diff_method:
+    type: enum[newcombe]
+    input: pick
+    choices: fixed
+    default: newcombe
+    step: analysis
+    tier: other
+    description: The method of the risk difference's interval; newcombe,
+      Newcombe's hybrid score interval (MOVER-Wilson).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the risk difference's confidence interval (0.95 is 95%).
   total:
     type: logical
     input: pick
@@ -198,6 +235,14 @@ params:
     tier: usual
     description: The decimals (or the format) of each statistic.
       A report's names go over the series' formats; `!unset` removes one.
+  risk_diff_cell:
+    type: string
+    input: text
+    default: "{estimate:.1f%} ({conf.low:.1f%}, {conf.high:.1f%})"
+    step: content
+    tier: other
+    description: "The cell template of the risk difference ({estimate},
+      {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
   count_cell:
     type: string
     input: text
@@ -261,6 +306,13 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.
 derive:
   # the condition rows: each row's id its analysis_id, its condition and
   # its data (a blank data: the item's, rec_sub; SR0944)
@@ -287,12 +339,61 @@ derive:
   # MEASURE the study helper ard_event_count() adds, a level each)
   event_cols: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
   event_post: {if: "{event_count}", then: "ard_event_count(data, events_from, \"Events\") | ", else: ""}
+  # the risk difference (ref_group, SR1484): the RD analysis's rows,
+  # the counts' rows of the subjects (the same form as t_hierarchy's), a comparison column after
+  # the groups' (plan_compare(), its name risk_diff) and its heading.
+  # Nothing when ref_group is not written: the table as without it.
+  event_rd_on: {if: "{ref_group}", then: true}
+  # the groups compared: compare, else (not written) the report's code list of
+  # the by variable without the control group; no code list: none (the
+  # program's helper takes the other group of two, or stops naming the groups)
+  # (the heading says the level of the limits: conf_level as a percent)
+  event_rd_pct: {percent: "{conf_level}"}
+  event_rd_by1: {first: "{by}"}
+  event_rd_others: {codelist: "{event_rd_by1}", without: "{ref_group}"}
+  event_rd_groups: {if: "{compare}", then: "{compare}", else: "{event_rd_others}"}
+  event_rd_compare: {join: "{event_rd_groups}", sep: "\", \""}
+  event_rd_butlast: {but_last: "{event_rd_groups}"}
+  event_rd_butlast_on: {if: "{event_rd_on}", then: "{event_rd_butlast}"}
+  event_rd_compare_one: {if: "{compare}", then: ", compare = \"{event_rd_compare}\"", else: ""}
+  event_rd_compare_many: {value: ", compare = c(\"{event_rd_compare}\")"}
+  # (compare not written and not several groups from the code list: the helper
+  # takes the other group of two and stops naming the groups when there are more)
+  event_rd_one_other_arg: {if: "{compare}", then: "", else: ", one_other = TRUE"}
+  event_rd_one_other: {if: "{event_rd_butlast_on}", then: "", else: "{event_rd_one_other_arg}"}
+  event_rd_compare_arg: {if: "{event_rd_butlast_on}", then: "{event_rd_compare_many}", else: "{event_rd_compare_one}"}
+  # several groups compared (compare of two or more): a column each, named by
+  # its pair ("Drug A vs Placebo", the ARD's COMPARISON), its heading the
+  # pair's names over the same two lines, its width 24.  One comparison (or
+  # compare not written): the one column risk_diff, as ever.
+  event_rd_multi: {if: "{event_rd_butlast_on}", then: true}
+  event_rd_single: {if: "{event_rd_multi}", then: false, else: "{event_rd_on}"}
+  # the heading's first line names the pair, "Drug X vs Placebo" (a code list's labels), also with one comparison
+  event_rd_group_rows: {codelabel: "{event_rd_groups}", of: "{event_rd_by1}", rows: true}
+  event_rd_ref_label: {codelabel: "{ref_group}", of: "{event_rd_by1}"}
+  event_rd_pair_head: {each: "{event_rd_group_rows}", to: {line: "1", cols: "{item} vs {ref_group}", text: "{item_label} vs {event_rd_ref_label}\nRisk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one_pair: {each: "{event_rd_group_rows}", to: {line: "1", cols: risk_diff, text: "{item_label} vs {event_rd_ref_label}\nRisk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one_plain: {value: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one: {if: "{event_rd_groups}", then: "{event_rd_head_one_pair}", else: "{event_rd_head_one_plain}"}
+  event_rd_head_pairs: {if: "{event_rd_multi}", then: "{event_rd_pair_head}"}
+  event_rd_head: {if: "{event_rd_single}", then: "{event_rd_head_one}"}
+  # (three differences or more: narrower row-title and group columns, so that "17.4 (-10.8, 21.1)" stays on one line)
+  event_rd_g2: {rest: "{event_rd_groups}"}
+  event_rd_g3: {rest: "{event_rd_g2}"}
+  event_rd_w_label: {if: "{event_rd_g3}", then: 26, else: 40}
+  event_rd_w_values: {if: "{event_rd_g3}", then: 16, else: 18}
+  event_rd_w_pair: {if: "{event_rd_g3}", then: 28, else: 24}
+  event_rd_pair_rows: {each: "{event_rd_groups}", to: {name: "{item} vs {ref_group}", width: "{event_rd_w_pair}"}}
+  event_rd_rows: {value: [{name: row_label, width: "{event_rd_w_label}"}, {name: .values, width: "{event_rd_w_values}"}, "{event_rd_pair_rows}"]}
+  event_rd_widths_many: {pairs: "{event_rd_rows}", key: name, value: width}
   event_header_one:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: each, text: "{{col}}\n(N={{n}})\nn (%)"}
       - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values}
+      - "{event_rd_head}"
+      - "{event_rd_head_pairs}"
   # (several by columns: a spanner line a by column, the first with its
   # name and N, each other with its own value, then the heading and n (%);
   # as t_shift's, SR0918, SR1319)
@@ -353,9 +454,31 @@ derive:
   # (SR1402) and the columns not on the page
   col_header_auto: {value: "{event_header_auto}"}
   col_header_keys: {value: "{event_cols}"}
-  col_header_must: {value: ""}
-  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  event_rd_pair_names: {each: "{event_rd_groups}", to: "{item} vs {ref_group}"}
+  event_rd_must_one: {if: "{event_rd_single}", then: risk_diff}
+  col_header_must: {if: "{event_rd_multi}", then: "{event_rd_pair_names}", else: "{event_rd_must_one}"}
+  event_off_total: {if: "{total}", then: "", else: "{total_label}"}
+  event_off_rd: {if: "{event_rd_on}", then: "", else: risk_diff}
+  col_header_off: {value: ["{event_off_total}", "{event_off_rd}"]}
+  event_args_page: {if: "{page_by}", then: ", page = \"{page_by}\"", else: ""}
+  event_rd_conditions: {each: "{events}", to: {analysis_id: "RD_{id}", where: "{where}", data: "{data}", events_from: "{data}"}}
+  event_rd_by_many: {if: "{event_rd_on}", then: "{event_by_rest}"}
+  event_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  event_events_rd: {if: "{event_count}", then: "{event_rd_on}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no column
+  # header, only when no record is left at all (records meeting no row stay rows of 0)
+  event_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
   event_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
+check:
+  - fail: {value: "{event_rd_by_many}"}
+    args: [ref_group, by]
+    message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
+  - fail: {value: "{event_rd_no_ref}"}
+    args: [compare]
+    message: "compare needs ref_group, the control group the difference is taken from."
+  - fail: {value: "{event_events_rd}"}
+    args: [event_count, ref_group]
+    message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -389,6 +512,20 @@ analysis:
     # (the row's id as the ARD's variable: one row of the table a condition)
     post: !r "{event_post}dplyr::mutate(variable = .env$analysis_id)"
     formats: "{formats}"
+  # the risk difference of each row (ref_group): the same subjects counted, the
+  # rows' ids RD_<id>, then the difference's (study helper ard_risk_diff(),
+  # ratesci); the variable is the row's id, as the counts' rows have it
+  - id: RD
+    when: "{event_rd_on}"
+    label: Risk difference between two groups
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    denominator: "{col_header_n_data}"
+    params: [where, events_from]
+    conditions: "{event_rd_conditions}"
+    ards: "{evt_ards}"
+    post: !r 'dplyr::mutate(variable = sub("^RD_", "", .env$analysis_id)) | ard_risk_diff(ref_group = "{ref_group}"{event_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{event_args_page}{event_rd_one_other})'
 content:
   - table_plan: {cols: "{event_cols}", rows: "{evt_rows}", label: !r NA}
   - plan_levels: {variable: "{event_ids}"}
@@ -403,8 +540,24 @@ content:
   - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"]}
+    id: risk_diff
+    when: "{event_rd_single}"
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"], by: COMPARISON}
+    id: risk_diff_pairs
+    when: "{event_rd_multi}"
+  # (the widths with the difference's column; a later plan_columns() replaces
+  # the widths whole)
+  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}, cell_format: !r rtfreporter::fmt_value_paren}
+    id: risk_diff_columns
+    when: "{event_rd_single}"
+  - plan_columns: {widths: "{event_rd_widths_many}", cell_format: !r rtfreporter::fmt_value_paren}
+    id: risk_diff_pairs_columns
+    when: "{event_rd_multi}"
   - plan_col_header: {header: "{event_header}"}
     id: header
+  - plan_empty: "{event_empty}"
+    id: empty
   - plan_hide: "{evt_hide}"
     id: page_hide
   - plan_paginate_rows: "{evt_paginate}"

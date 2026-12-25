@@ -54,11 +54,13 @@ series_study <- function(home, id, t) {
 # The input a def's card gets (.tpl_type()), from the def alone (the
 # analysis set, the argument of role population, a pick as any other --
 # canon 12-21)
-series_card_type <- function(name, input, type, choices = NULL) {
+series_card_type <- function(name, input, type, choices = NULL, values = NULL) {
   if (identical(input, "table")) return("table")
   # a condition, or any R: the R field
   if (identical(input, "condition") || identical(type, "r")) return("r")
   # a pick of source words (objects(data), study_data, ...): a choice
+  # (a pick with its own `values`, one of them typed or chosen: a choice, .tpl_param_type())
+  if (identical(input, "pick") && length(unlist(values)) && !grepl("^list<", type)) return("choice")
   if (identical(input, "pick") && length(unlist(choices)) && grepl("^(list<)?string>?$", type))
     return(if (startsWith(type, "list<")) "picks" else "pick")
   if (startsWith(type, "enum[")) return("choice")
@@ -123,7 +125,7 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   } else {
     expect_identical(names(prm), defs$name)
     got <- vapply(prm, function(x) .tpl_type(x), "")
-    want <- stats::setNames(mapply(series_card_type, defs$name, defs$input, defs$type, defs$choices),
+    want <- stats::setNames(mapply(series_card_type, defs$name, defs$input, defs$type, defs$choices, defs$values),
                             defs$name)
     expect_identical(got, want)
     expect_true(all(got[defs$input == "table"] == "table"))
@@ -273,11 +275,13 @@ test_that("f_km: with its required arguments only, its programs are written and 
 # (A template with a required argument of another name fails the test below
 # until it is given one here.)
 series_least <- list(
-  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT",
+  population = "SAF", from = "ADLB", param = "ALT", direction = "high", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT",
+  x = "BASE", y = "AVAL",
   columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(
   t_event = list(from = "ADAE", population = "SAF"),
+  f_rate_plot = list(from = "ADAE"),
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
   f_km = list(param = "OS"), f_km_fn = list(param = "OS"),

@@ -3,7 +3,6 @@
 "Required arguments","必須の引数"
 "Choose a template","テンプレートを選んでください"
 "A template report needs the study's YAML spec (save the study first).","テンプレートの帳票には試験の YAML の SPEC が要ります（先に試験を保存してください）。"
-"Back to the default (the line is taken out of args)","デフォルト値に戻す（args からこの行を消します）"
 "Required arguments are empty: %s. The preview waits for them.","必須の引数が空です: %s。入れるまでプレビューは作りません。"
 "Saved in spec/outputs/%s.yml as template: name and its args only.","spec/outputs/%s.yml には template: の名前と引数だけを書きます。"
 "Update preview draws the figure.","「プレビューを更新」で Figure を描きます。"
@@ -57,3 +56,5 @@
 "SPEC of %s (read only)","%s の SPEC（読むだけ）"
 "Its ARD is the study's (an official run's): the analysis program did not run here, so only the ARD is listed.","ARD は試験のもの（正式実行のもの）です。ここでは解析のプログラムを実行していないため、ARD だけを表示します。"
 "Required arguments are empty (the preview waits for them):","必須の引数が空です（入れるまでプレビューは作りません）:"
+"Report template: %s (layout: %s)","帳票テンプレート: %s（レイアウト: %s）"
+"Page %d of %d","ページ %d / %d"

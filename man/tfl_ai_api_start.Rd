@@ -50,7 +50,11 @@ frame, a row a job: \code{job}, \code{state} (\code{"running"}, \code{"done"},
 \code{ended}, \code{n} (requests finished or stopped), \code{N}, \code{ok}, \code{warning},
 \code{could_not_fix}, \code{stopped}, \code{questions}, \code{cost_usd}, \code{after} (the job
 it follows: the rest of it, or the requests its answers change),
-\code{current} (the request in hand), \code{log_dir}.  \code{tfl_ai_api_stop()}:
+\code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"expired"}: requests
+stopped because the AWS keys expired; \code{"other"}; else \code{NA}) and \code{reason}
+(the first stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
+while the job waits, 6-6-1-17; else \code{NA}), \code{waiting_since} and \code{resent}
+(rounds sent again after a wait).  \code{tfl_ai_api_stop()}:
 (invisibly) \code{TRUE} when a job was stopped.
 }
 \description{
@@ -70,6 +74,13 @@ a script that reads R's output through a pipe (\verb{Rscript ... | ...})
 waits for the whole send; write that output to a file instead.
 }
 \details{
+A job that has had a reply and then finds no network, or its AWS keys
+expired, waits and looks again about every minute, and sends the round
+again by itself, up to 24 hours (a round sent again may be billed twice, and
+is counted; the same request timing out twice in a row stops the send); its
+row says what it waits for and since when (6-6-1-17).  A job that has had
+no reply yet fails at once.
+
 \code{tfl_ai_api_jobs()} lists the study's jobs, the newest first (6-6-1-18).
 A job whose process has gone without its end written (the PC turned off,
 the process killed) is \code{"stopped"}, never \code{"running"}.

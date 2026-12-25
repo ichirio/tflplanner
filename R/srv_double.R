@@ -355,8 +355,6 @@
                              selected = lf_env$last$type, width = "200px"),
           shiny::numericInput(lf_id("max_rows"), t("Rows per page"),
                               value = if (is.na(mr)) NULL else mr, min = 1, width = "140px")),
-        # as its program has them: the code lists, the order
-        shiny::div(class = "mb-2", shiny::uiOutput("lf_cl"), shiny::uiOutput("lf_cl_detail")),
         shiny::textInput(lf_id("sort"), with_tip(t("Order"), t("| between variables, - for descending; a column with a code list sorts in the list's order")),
                          value = lv("sort"), width = "100%",
                          placeholder = paste(t("e.g."), "TRTA | USUBJID | ASTDT"))))
@@ -366,33 +364,6 @@
   # (both are drawn while the other step is shown: the form is read whole)
   shiny::outputOptions(output, "lf_form", suspendWhenHidden = FALSE)
   shiny::outputOptions(output, "lf_data_form", suspendWhenHidden = FALSE)
-  # a listing's code lists: those of its dataset's columns (its program puts
-  # them on the data after the condition, before the order)
-  lf_cl_ids <- .codelist_part_ids("lf_cl", "cllf")
-  lf_cl_ds <- function() {
-    l <- lf_rows(rv$p, "listings", current() %||% "")
-    if (!nrow(l) || .is_blank(l$dataset[1L])) return(NULL)
-    .rows_where(an_data(l$dataset[1L]), l$where[1L])
-  }
-  lf_cl_vars <- function() {
-    cols <- unlist(lapply(lf_rows(rv$p, "listing_cols", current() %||% "")$vars,
-                          .split_bar))
-    unique(c(names(lf_cl_ds()), cols))
-  }
-  lf_cl_part <- .codelist_part_server(
-    input, output, rv, current, lf_cl_ids, vars = lf_cl_vars, data = lf_cl_ds,
-    title = function() sprintf(t("Code lists: the columns of %s's data"), current()),
-    dialog = cl_lf, t = t, notify = notify, guarded = guarded, bump = bump,
-    has_study = has_study, read_grid = read_grid, grids_drawn = grids_drawn)
-  output$lf_cl <- shiny::renderUI({
-    shiny::req(has_study(), current(), identical(lf_type(), "listing"))
-    cl <- sheet_rows(rv$p, "codelists", current())
-    .codelist_part_ui(
-      .codelist_lines(cl, lf_cl_vars()),
-      lf_cl_part$missing(), t, lf_cl_ids,
-      t("This report's code lists of the listing's columns: its program puts them on the data after the condition (set_levels()), each column a factor in the list's order, its values the labels, and the rows sort in that order. A value a list does not have stops the program."),
-      open = lf_cl_part$open(), others = .codelist_others(cl, lf_cl_vars()))
-  })
   # the form's values back to the listing's row
   lf_values <- shiny::reactive({
     lf_drawn()
@@ -500,7 +471,7 @@
     r <- NULL
     shiny::withProgress(message = sprintf(t("Preview of %s"), id), {
       r <- tryCatch(list(pages = preview_listing(current_study(), id)),
-                    error = function(e) list(error = conditionMessage(e)))
+                    error = function(e) list(error = .error_text(e, t)))
     })
     r$id <- id
     r$key <- lf_def_key(id)

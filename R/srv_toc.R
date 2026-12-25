@@ -182,7 +182,7 @@
     fd <- toc_found()
     if (inherits(fd, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The file cannot be read: %s"), conditionMessage(fd))))
+                        sprintf(t("The file cannot be read: %s"), .error_text(fd, t))))
     }
     det <- fd$detection
     shiny::tagList(
@@ -390,11 +390,10 @@
     }
     tryCatch(toc_import_spec(res), error = function(e) e)
   })
-  # the TOC as the study takes it: a header that says {OUTPUT_TITLE} has
-  # the title and analysis set, not the title lines
+  # the TOC as the study takes it: without what its reports print already
   toc_spec <- shiny::reactive({
     sp <- toc_read()
-    if (inherits(sp, "error")) sp else .toc_titles_in_header(rv$p, sp)
+    if (inherits(sp, "error")) sp else .toc_as_taken(rv$p, sp)
   })
   toc_offset <- shiny::reactive(toc_title_offset(rv$p))
   # the TOC's analysis sets: each text it uses, the study's set it is
@@ -484,7 +483,7 @@
     ch <- toc_ch()
     if (inherits(ch, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The TOC cannot be read: %s"), conditionMessage(ch))))
+                        sprintf(t("The TOC cannot be read: %s"), .error_text(ch, t))))
     }
     sp <- toc_spec()
     r <- ch$reports
@@ -639,7 +638,7 @@
     if (!dlg_require(stats::setNames(t("TOC file"), toc_id("file")))) return(refuse(NULL))
     sp <- toc_spec()
     ch <- toc_ch()
-    if (inherits(ch, "error")) return(refuse(conditionMessage(ch), "error"))
+    if (inherits(ch, "error")) return(refuse(.error_text(ch, t), "error"))
     r <- ch$reports
     l <- ch$lines
     types <- vapply(which(r$status == "new"), function(i)
@@ -661,8 +660,6 @@
                  paste(inf$output_id[iuse], "info", inf$name[iuse], sep = "|"))
     off <- toc_offset()
     last <- toc_last_now()
-    # (the footnotes as the preview had them: against the report's template)
-    sp <- .toc_footnote_split(rv$p, sp)
     p <- guarded(toc_apply(rv$p, sp, ch, use_toc = use_toc,
                            types = types[!is.na(types)],
                            populations = toc_pop_chosen(),

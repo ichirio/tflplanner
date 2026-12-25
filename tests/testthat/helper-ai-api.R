@@ -121,3 +121,65 @@ sigv4_signature <- function(req, secret) {
   for (p in parts[-1L]) k <- hm(k, p)
   as.vector(unclass(as.character(hm(k, to_sign))))
 }
+
+# ---- a fake OS keyring (no test touches a real one) ---------------------------
+# Entries by user name in `ring$stored`; an entry over `limit` bytes is
+# refused as Windows Credential Manager refuses it (2,560 bytes), with an
+# error whose words hold the value -- what a keyring's own message might do.
+local_fake_ring <- function(limit = 2560L, env = parent.frame()) {
+  ring <- new.env()
+  ring$stored <- list()
+  ring$fail_on <- NULL   # an entry name whose write fails
+  testthat::local_mocked_bindings(
+    .ai_api_keyring_ok = function() TRUE,
+    .ai_api_keyring_get = function(name) ring$stored[[name]],
+    .ai_api_keyring_set = function(name, value = NULL) {
+      if (nchar(value, "bytes") > limit || identical(name, ring$fail_on)) {
+        stop("CredWrite failed for ", value, call. = FALSE)
+      }
+      ring$stored[[name]] <- value
+      invisible()
+    },
+    .ai_api_keyring_delete = function(name) {
+      ring$stored[[name]] <- NULL
+      invisible()
+    },
+    .package = "tflplanner", .env = env)
+  ring
+}
+
+# Made-up AWS keys (no real key has these values); a token of `n` characters
+fake_aws <- function(n = 900L) {
+  list(id = "ASIAFICTIONAL0000TEST", secret = "fictional+Secret/Key0000000000000000TEST",
+       token = paste0("FwoGZXIvYXdzEFICTIONAL", strrep("t0Ken+/", ceiling(n / 7)))[1L] |> substr(1L, n))
+}
+
+# ---- a question of the AI asked about (test-ai-api-ask.R, test-ai-ask-ui.R) ----
+
+ask_question <- paste0(
+  "Q1 [demographics-1] T-14-1-1: 投与群はどちらの変数で分けますか。\n",
+  "  where: シェル T-DM の 3 行目: 「by treatment」\n    SAP 5.5: \"as treated\"\n",
+  "  choices: (a) TRT01A: 列の (N) が実投与の人数になる; (b) TRT01P: 列の (N) が割付の人数になる\n",
+  "  -- default taken: TRT01A")
+
+ask_study <- function(question = ask_question, env = parent.frame()) {
+  d <- api_study(env)
+  dir.create(file.path(d, "ai", "api"), showWarnings = FALSE)
+  put_question(d, question)
+  d
+}
+put_question <- function(d, question) {
+  yaml::write_yaml(list(request = "demographics-1", questions = list(
+    list(id = "Q1", text = question, blocker = grepl("BLOCKER", question)))),
+    file.path(d, "ai", "api", "questions-demographics-1.yml"))
+}
+ask_mock <- function(replies, env = parent.frame()) {
+  seen <- new.env()
+  seen$bodies <- list()
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    seen$bodies[[length(seen$bodies) + 1L]] <- body
+    replies[[min(length(seen$bodies), length(replies))]]
+  }, .local_envir = env)
+  seen
+}
+said <- function(m) paste(vapply(m$content, function(b) b$text, ""), collapse = "\n")

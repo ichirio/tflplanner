@@ -555,3 +555,51 @@ test_that("a list<map<string,string>> (t_summary's col_header): its maps in orde
   expect_identical(round_trip("list<map<string,string>>", d, v, ctx = ctx),
                    list(list(.values = "{col}"), list(.values = "(N={n})")))
 })
+
+test_that("a table with a label and an R cell has the R on a line of its own", {
+  spec <- function(type, value) html(arg_field("c", "x", type, def = list(input = "table"), ctx = ctx, value = value))
+  h <- spec("rows<id,label,where>", list(list(id = "SER", label = "Any serious TEAE", where = tflspec::tfl_r("AESER == \"Y\""))))
+  expect_match(h, "rp-tbl-lined", fixed = TRUE)
+  expect_match(h, "<th class=\"rp-tbl-k-[a-z_]+ rp-tbl-c-label")
+  expect_match(h, "<input type=\"text\"[^>]*rp-tbl-r\"")
+  # (a long condition: a box that grows, one line high to start with)
+  long <- "TRTEMFL == \"Y\" & AESER == \"Y\""
+  h2 <- as.character(.tbl_cell("r", long))
+  expect_match(h2, "<textarea [^>]*rp-tbl-r\" rows=\"1\"")
+  expect_match(h2, "TRTEMFL == ", fixed = TRUE)
+  expect_match(as.character(.tbl_cell("r", "a\nb")), "rows=\"2\"", fixed = TRUE)
+  # (a map's R: one line a row, as it was)
+  expect_false(grepl("rp-tbl-lined", spec("map<column,r>", list(A = tflspec::tfl_r("1"))), fixed = TRUE))
+})
+
+test_that("a map of fixed words is picked from them; one plain value is the row for all (tflspec 3-10-28-1)", {
+  ty <- "enum[frequency|levels]|map<column,enum[frequency|levels]>"
+  d <- list(input = "table", type = ty, choices = "from_args(hierarchy)")
+  cx <- list(args = list(hierarchy = c("AEBODSYS", "AEDECOD")))
+  sp <- .tbl_spec(ty, d, ctx = cx)
+  expect_identical(sp$kinds, c("pick", "pick"))
+  expect_identical(sp$choices[[2L]], c("frequency", "levels"))
+  back <- function(v) .tbl_read(as.character(jsonlite::toJSON(.tbl_state(sp, v))))
+  expect_identical(back("levels"), "levels")
+  expect_identical(back(list(AEBODSYS = "frequency", AEDECOD = "levels")),
+                   list(AEBODSYS = "frequency", AEDECOD = "levels"))
+  expect_null(back(NULL))
+  h <- as.character(.field_table("x", sp, "levels"))
+  expect_match(h, "<option value=\"\">(all)</option>", fixed = TRUE)
+  expect_match(h, "<option value=\"levels\" selected>levels</option>", fixed = TRUE)
+  # the row for all beside a row of its own: the other keys', by name
+  st <- .tbl_state(sp, NULL)
+  st$rows <- list(c("", "levels"), c("AEDECOD", "frequency"))
+  expect_identical(.tbl_read(st), list(AEBODSYS = "levels", AEDECOD = "frequency"))
+  # (a row whose value is not picked yet changes nothing)
+  st$rows <- list(c("", "levels"), c("AEDECOD", ""))
+  expect_identical(.tbl_read(st), "levels")
+  # (the argument its keys come from not written: its default's)
+  dft <- .tbl_spec(ty, d, ctx = list(args = list(), defaults = list(hierarchy = c("AEBODSYS", "AEDECOD"))))
+  expect_identical(unname(dft$choices[[1L]]), c("AEBODSYS", "AEDECOD"))
+  expect_identical(dft$rest, c("AEBODSYS", "AEDECOD"))
+  # a map with no plain value beside it: no such row
+  m <- .tbl_spec("map<column,enum[a|b]>", list(input = "table", choices = "from_args(hierarchy)"), ctx = cx)
+  expect_identical(m$blank, c("", ""))
+  expect_null(m$rest)
+})
