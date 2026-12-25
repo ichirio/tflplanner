@@ -280,14 +280,18 @@
     # (its step may still be to be drawn: looked for until it is there)
     session$sendCustomMessage("rp-into-view", to$field)
   })
-  # the report head's mark of the template: "Template: tflspec_v1/f_km"
+  # the report head's mark of the template: "Template: tflspec_v1/f_km", or
+  # "Report template: <name> (layout: <name>)"
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
+    # (one made on a layout names it, 2-4-5)
+    layout <- .tpl_layout_of(tp$name, .tpl_tree_rows(rv$study$path, of = tp$name))
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
-      paste0(t("Template"), ": ", tp$name))
+      if (is.null(layout)) paste0(t("Template"), ": ", tp$name) else
+        sprintf(t("Report template: %s (layout: %s)"), tp$name, layout))
   }
   # a template report made a code one: the template's items, with the
   # study's defaults and the report's own over them, written into the
@@ -1411,10 +1415,14 @@
       # for stops with its message, said below as any error of the preview)
       .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
-      f <- tempfile("tplfig", fileext = ".png")
       save <- getExportedValue("ggplot2", "ggsave")
-      save(f, g, width = 7.3, height = 4.2, dpi = 110)
-      list(id = id, png = f)
+      # (a figure of several pages: a list of plots, each its own page)
+      f <- vapply(.fig_page_list(g), function(x) {
+        f <- tempfile("tplfig", fileext = ".png")
+        save(f, x, width = 7.3, height = 4.2, dpi = 110)
+        f
+      }, "")
+      list(id = id, png = unname(f))
     }, error = function(e) list(id = id, error = conditionMessage(e))))
     res$key <- tpl_def_key(id)
     tpl_fig(res)
@@ -1457,11 +1465,16 @@
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
     } else {
-      bytes <- readBin(r$png, "raw", file.size(r$png))
+      n <- length(r$png)
       shiny::tagList(
         if (old) shiny::p(class = "small text-warning mb-1", t("Changed: preview again")),
-        shiny::tags$img(src = paste0("data:image/png;base64,", jsonlite::base64_enc(bytes)),
-                        style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))
+        lapply(seq_len(n), function(i) shiny::tagList(
+          if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
+          shiny::tags$img(
+            src = paste0("data:image/png;base64,",
+                         jsonlite::base64_enc(readBin(r$png[[i]], "raw", file.size(r$png[[i]])))),
+            class = "d-block mb-2",
+            style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))))
     }
     # (not a card: it sits in the Result tab; the expanded code is in
     # R code)

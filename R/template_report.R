@@ -1322,6 +1322,8 @@
     r <- .tpl_args_missing_of(e)
     return(.tpl_args_missing_text(r$template, r$args, r$any, t))
   }
+  # (a send with no key, 6-6-3-3: the button to press, not R's names)
+  if (inherits(e, "tflplanner_ai_api_error") && identical(e$stage, "no_key")) return(.ai_settings_no_key_text(e, t))
   .error_view(conditionMessage(e), t)
 }
 
@@ -2217,7 +2219,9 @@ $(document).on('shiny:connected', function() {
 # The code of a report's data rows in its programs: of `programs` (each its
 # lines, in order: the report's, its ARD's), the first one with sections --
 # its `# ---- ` headings -- that assign one of the rows' `ids`; the sections
-# from the first to the last that do.  `lines`: those sections; `run`: the
+# from the first to the last that do, up to where the report's ARD is read
+# (a figure's section goes on with it and the drawing: the next steps', and
+# an ARD not made again yet stops them).  `lines`: those; `run`: the
 # program up to their end (what they need runs before them); `start`: the
 # line of `run` they start at; `program`: its index.  NULL when none
 # assigns one.
@@ -2234,11 +2238,26 @@ $(document).on('shiny:connected', function() {
     hit <- which(vapply(seq_along(h), function(i) any(grepl(pat, l[h[i]:ends[i]], perl = TRUE)), NA))
     if (!length(hit)) next
     a <- h[hit[1L]]
-    b <- ends[max(hit)]
+    b <- .data_part_end(l, h[max(hit)], ends[max(hit)], ids)
     while (b > a && !nzchar(trimws(l[b]))) b <- b - 1L
     return(list(lines = l[a:b], run = l[seq_len(b)], start = a, program = k))
   }
   NULL
+}
+
+# The last line of the data part in lines `from` to `to` of `l`: the end of
+# the statement before the first that reads an ARD (read_ard()) after the
+# last that assigns one of `ids`; `to` when none does or they cannot be parsed
+.data_part_end <- function(l, from, to, ids) {
+  e <- tryCatch(parse(text = l[from:to], keep.source = TRUE), error = function(e) NULL)
+  is_row <- vapply(as.list(e), function(x) {
+    is.call(x) && as.character(x[[1L]])[1L] %in% c("<-", "=") && is.name(x[[2L]]) && as.character(x[[2L]]) %in% ids
+  }, NA)
+  if (!any(is_row)) return(to)
+  ard <- vapply(as.list(e), function(x) "read_ard" %in% all.names(x), NA)
+  cut <- which(ard & seq_along(ard) > max(which(is_row)))
+  if (!length(cut)) return(to)
+  from - 1L + as.integer(attr(e, "srcref")[[cut[[1L]] - 1L]])[3L]
 }
 
 # Whether code `lines` name object `name` (as a whole word, not in a comment)
@@ -2346,6 +2365,13 @@ $(document).on('shiny:connected', function() {
     return(list(objects = list(), error = if (is.na(why)) tr("The data part did not run.") else why))
   }
   readRDS(job$out)
+}
+
+# A figure's pages: the plots of a list of them (one a page, as its program
+# writes them), else the one figure as it is (a patchwork is a list too, and
+# one figure)
+.fig_page_list <- function(g) {
+  if (is.list(g) && !is.object(g) && length(g)) unname(g) else list(g)
 }
 
 # The datasets of .report_data_glance() as the data step's result shows
