@@ -93,7 +93,8 @@ $(function() {
   function put(el, m, pre) {
     $(el).children('.ai-job-mark').remove();
     if (!m) return;
-    $('<span class=\"ai-job-mark badge ms-1\"></span>')
+    // (a white edge: seen on the row chosen, which is blue too)
+    $('<span class=\"ai-job-mark badge border border-white ms-1\"></span>')
       .addClass(m.waits ? 'text-bg-warning' : 'text-bg-primary')
       .attr('title', m.title).text(pre + m.text).appendTo(el);
   }
