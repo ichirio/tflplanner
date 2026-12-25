@@ -125,6 +125,13 @@
   out
 }
 
+# What the copy will add to the drafts, as the lines under step 4's
+# differences (.ai_adopt_adds()); `t` the screen's translation
+.ai_adds_lines <- function(adds, t = tr) {
+  c(if (length(adds$widths)) sprintf(t("Column widths (the usual proportions, the draft has none): %s"), paste(adds$widths, collapse = ", ")),
+    if (length(adds$overall)) sprintf(t("over_variables = TRUE for the overall row, which needs it: %s"), paste(adds$overall, collapse = ", ")))
+}
+
 # The line under the differences for one map: The other 3 rows are the same:
 # "n", "Median", "Min, Max" (the names when they are up to five, else the
 # count; one row, the singular); `t` the screen's translation.  The names are
@@ -425,8 +432,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (!is.null(diff)) diff$change <- vapply(diff$change, t, "", USE.NAMES = FALSE)
     # (6-4-1-7: the check writes nothing into a draft, the copy does: said here)
     adds <- .ai_adopt_adds(path(), c(s$fresh, s$over))
-    adds <- c(if (length(adds$widths)) sprintf(t("Column widths (the usual proportions, the draft has none): %s"), paste(adds$widths, collapse = ", ")),
-              if (length(adds$overall)) sprintf(t("over_variables = TRUE for the overall row, which needs it: %s"), paste(adds$overall, collapse = ", ")))
+    adds <- .ai_adds_lines(adds, t)
     shiny::showModal(shiny::modalDialog(
       title = t("Adopt (copy) into the study"),
       if (length(s$fresh)) shiny::p(sprintf(t("Not in the study yet, copied to its Report list (%d): %s"),

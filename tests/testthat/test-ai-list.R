@@ -316,3 +316,13 @@ test_that("step 4's differences: under a map with some entries changed, the othe
   file.copy(file.path(d, "spec", "outputs", "T-X-1.yml"), file.path(d, "ai", "spec", "outputs", "T-X-1.yml"), overwrite = TRUE)
   expect_null(.ai_adopt_diff(d, "T-X-1"))
 })
+
+test_that("6-4-1-7 with the map's equal entries: step 4's dialog says what the copy adds and what stays the same, each in its own line", {
+  # (what the copy will write into a draft: its widths, the overall row's over_variables)
+  expect_identical(.ai_adds_lines(list(overall = character(), widths = character()), tr), NULL)
+  l <- .ai_adds_lines(list(overall = "T-14-3-1", widths = c("T-1", "T-2")), tr)
+  expect_identical(l, c("Column widths (the usual proportions, the draft has none): T-1, T-2",
+                        "over_variables = TRUE for the overall row, which needs it: T-14-3-1"))
+  expect_identical(.ai_adds_lines(list(overall = "T-9", widths = character()), tr),
+                   "over_variables = TRUE for the overall row, which needs it: T-9")
+})
