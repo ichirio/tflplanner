@@ -37,6 +37,7 @@ right_args <- list(
   t_shift = list(population = "SAF", by = "TRT01A"),
   t_lab_shift_grade = list(population = "SAF", by = "TRT01A", param = "ALT", direction = "high"),
   t_lab_shift = list(population = "SAF", by = "TRT01A", param = "ALT"),
+  t_disposition = list(population = "SAF", by = "TRT01P"),
   t_listing_summary = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "PARAMCD"),
   t_pk_conc = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "AVISIT"),
   t_response = list(population = "ITT", by = "TRT01P", param = "BOR"),

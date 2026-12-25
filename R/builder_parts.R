@@ -311,6 +311,7 @@
   why <- unname(attr(pages, "part_errors")[nm])
   # (the error names the part already: "plan_append("name"): ...")
   why <- sub("^plan_append\\(\"[^\"]*\"\\): ", "", why)
+  why <- vapply(why, .error_view, "", t = tr, USE.NAMES = FALSE)
   paste(c(sprintf(tr("The part %s stopped: %s"), ifelse(nzchar(nm) & !is.na(nm), nm, "(no name)"), why),
           tr("The table is shown without it.")), collapse = " ")
 }
