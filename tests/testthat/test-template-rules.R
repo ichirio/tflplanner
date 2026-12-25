@@ -28,7 +28,8 @@ test_that("every rule of the bundled templates has its Japanese, naming the fiel
     if (startsWith(names(msg)[i], "sample_")) named <- intersect(named, names(prm))
     for (a in named) {
       expect_true(a %in% names(prm), info = paste(names(msg)[i], a))
-      lab <- .tpl_arg_short(prm[[a]], function(x) tr(x, "ja"))
+      # (without the heading's own aside in brackets at its end)
+      lab <- sub("\uff08[^\uff08\uff09]*\uff09$", "", .tpl_arg_short(prm[[a]], function(x) tr(x, "ja")))
       expect_true(grepl(paste0(lab, "\uff08", a), ja, fixed = TRUE), info = paste(names(msg)[i], a, lab))
     }
   }
