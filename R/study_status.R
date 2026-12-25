@@ -40,7 +40,8 @@
 #' `ard:<id>` (the ARD of `<id>` changed, or is to be made again).
 #'
 #' @param study An `rtfstudy`.
-#' @return A data frame.  `preview_error` is `TRUE` for a report whose last
+#' @return A data frame.  `error` is what the failed run of a report with
+#'   the status `error` said first.  `preview_error` is `TRUE` for a report whose last
 #'   preview failed (the log in `logs/preview/` is newer than the working RTF):
 #'   a design aid's fact, apart from `status`.
 #' @examples
@@ -79,6 +80,11 @@ study_status <- function(study) {
   # (its ARD's run failed: that run's log, not the report's own good one)
   k <- run$state %in% "error" & k
   if (any(k)) run$log[k] <- .latest_attempt(study, ids[k], "ard")$log
+  # (what a failed run said first, as its run.csv has it)
+  said <- rep(NA_character_, length(ids))
+  bad <- run$state %in% "error"
+  if (any(bad)) said[bad] <- .latest_attempt(study, ids[bad])$note
+  if (any(k)) said[k] <- .latest_attempt(study, ids[k], "ard")$note
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]
@@ -101,7 +107,7 @@ study_status <- function(study) {
     data.frame(output_id = id, type = info$type, program = info$program,
                program_state = pstate,
                rtf = fmt(t_run), status = status,
-               why = why,
+               why = why, error = if (status == "error" && nzchar(said[k] %||% "")) said[k] else NA_character_,
                log = if (identical(run$state[k], "error")) run$log[k] else
                  .latest_log(plog, run$log[k]),
                rtf_path = if (is.na(run$run_path[k])) NA_character_ else
@@ -114,7 +120,7 @@ study_status <- function(study) {
   out <- do.call(rbind, c(list(data.frame(
     output_id = character(), type = character(), program = character(),
     program_state = character(), rtf = character(),
-    status = character(), why = character(), log = character(),
+    status = character(), why = character(), error = character(), log = character(),
     rtf_path = character(), preview_error = logical())),
     rows))
   rownames(out) <- NULL
@@ -159,13 +165,10 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
   # study ARD as it is (#428), so a table run reads its rows made here
-  # (the figure's: what the official run reads, run_batch()'s one decision --
+  # (the figure's: what the official run reads, run_batch()'s one decision,
   # a figure whose analyses come from its template too, #1368)
-  need <- unique(stats::na.omit(unlist(lapply(ids, function(id) {
-    if (!identical(report_info(p, id)$type, "figure")) return(NA_character_)
-    r <- tryCatch(.batch_reads_one(p, id), error = function(e) NULL)
-    r$reads[!is.na(r$reads)]
-  }))))
+  need <- unique(unlist(lapply(ids, function(id)
+    tryCatch(.fig_ard_reads(p, id), error = function(e) character()))))
   need <- unique(c(need, ids[vapply(ids, function(id)
     identical(report_info(p, id)$type, "table") && .ard_from_definition(p, id), NA)]))
   if (length(need)) {

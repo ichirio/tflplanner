@@ -49,7 +49,8 @@
       shiny::showNotification(.error_note_ui(msg, t), type = type, id = note_id,
                               duration = duration, closeButton = TRUE)
     } else {
-      shiny::showNotification(msg, type = type, duration = 6)
+      # (`duration = Inf`: until it is closed)
+      shiny::showNotification(msg, type = type, duration = if (identical(duration, Inf)) NULL else 6)
     }
   }
   # A dialog's deciding button stays pressable: with a required field empty
@@ -806,7 +807,7 @@
     if (!is.null(s$ard_no_ard)) notify(paste(vapply(strsplit(s$ard_no_ard, "\n", fixed = TRUE)[[1L]],
                                                     .error_view, "", t), collapse = "\n"), "error")
     if (!is.null(s$ard_problem)) notify(paste(
-      t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Review tab."),
+      t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Check tab."),
       s$ard_problem), "error")
     # a program edited by hand: written again from the definition (a
     # program is never edited -- the definition is), the edited one kept
@@ -1032,7 +1033,7 @@
         .btn("register2", t("Register a study folder"),
              class = "btn btn-outline-secondary")),
       shiny::p(class = "small text-muted mb-0",
-               t("The sample uses tflspec's oncology sample data (simulated): it makes its ARD, 5 tables, a listing and 2 figures, to look at and change.")))
+               t("The sample uses tflspec's oncology sample data (simulated): it makes its ARD and the sample study's tables, listings and figures, to look at and change.")))
   })
   # both open the New study dialog: the sample chosen, or nothing chosen
   # yet; the study's ID is given there
@@ -1193,7 +1194,7 @@
       shiny::div(
         class = "mb-2",
         .btn("add_sample", t("Add the sample study"), class = "btn-sm btn-outline-primary"),
-        help_tip(t("The sample study: tflspec's oncology sample data (simulated), its ARD, 5 tables, a listing and 2 figures.")),
+        help_tip(t("The sample study: tflspec's oncology sample data (simulated), its ARD and the sample study's tables, listings and figures.")),
         if (.ai_sample_ok()) .btn("add_ai_sample", t("The sample for the AI tab..."),
                                   class = "btn-sm btn-outline-primary")),
       shiny::hr(),

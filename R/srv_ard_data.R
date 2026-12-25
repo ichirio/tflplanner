@@ -207,7 +207,6 @@
                                                    r$from)), from_ch)
     }
     more <- !.is_blank(r$add) || !.is_blank(r$derive) || !.is_blank(r$keep) || !.is_blank(r$distinct)
-    has_cl <- nrow(sheet_rows(p, "codelists", ard_target() %||% "") %||% data.frame()) > 0L
     adata_drv$load(r$derive)
     # add: columns of the subjects' data joined in -- not offered while it is
     # made from the analysis set's own data (it has them all), unless the
@@ -277,12 +276,12 @@
       shiny::tags$label(class = "form-label", with_tip(argl("Filter (a condition)", "where"), t("The condition the data's rows are filtered by (filter()), beyond the Population's (its condition is not repeated here). The rows are AND (\"+ and\"); \"+ or (another group)\" is OR. A flag: \"= Y\". What the rows cannot say: \"Write the condition as R\"."))),
       condition_builder_ui("adata_cond", lang),
       # its columns, in the order the program makes them: added, made or
-      # changed, kept, and the code lists put on them
+      # changed, kept
       shiny::tags$details(
-        class = "mb-2", open = if (more || has_cl) NA,
+        class = "mb-2", open = if (more) NA,
         shiny::tags$summary(class = "small", with_tip(
           t("Column definitions"),
-          t("The columns of this analysis data, in the order its program makes them: \u2460 added from the subjects' data, \u2461 made or changed, \u2462 kept, \u2463 the code lists put on them."))),
+          t("The columns of this analysis data, in the order its program makes them: \u2460 added from the subjects' data, \u2461 made or changed, \u2462 kept."))),
         shiny::div(class = "rp-num-part", shiny::span(class = "rp-num", "\u2460"), shiny::div(add_ui)),
         shiny::div(class = "rp-num-part", shiny::span(class = "rp-num", "\u2461"),
           .derive_editor_ui(t, with_tip(argl("Columns made or changed", "derive"),
@@ -295,15 +294,12 @@
                                 choices = unique(c(bar(r$keep), adata_cols(adata_root(r$from)))),
                                 selected = bar(r$keep), multiple = TRUE, width = "100%",
                                 options = list(create = TRUE, plugins = list("remove_button")))),
-        # (one row per ...: after the columns kept, before the code lists,
-        # as the program has it)
+        # (one row per ...: after the columns kept, as the program has it)
         shiny::div(class = "rp-num-part", shiny::span(class = "rp-num", ""),
           shiny::selectizeInput("adata_distinct", argl("One row per (e.g. subject; subject \u00d7 phase)", "distinct"),
                                 choices = unique(c(bar(r$distinct), adata_cols(adata_root(r$from)))),
                                 selected = bar(r$distinct), multiple = TRUE, width = "100%",
-                                options = list(create = TRUE, plugins = list("remove_button")))),
-        shiny::div(class = "rp-num-part", shiny::span(class = "rp-num", "\u2463"),
-          shiny::div(shiny::uiOutput("adata_cl"), shiny::uiOutput("adata_cl_detail"))))),
+                                options = list(create = TRUE, plugins = list("remove_button")))))),
       # the way out: R that makes the data itself (the definition keeps it)
       shiny::tags$details(
         class = "mb-2", open = if (!.is_blank(r$code)) NA,
@@ -1497,6 +1493,17 @@
   output$step_mark_content <- shiny::renderUI(NULL)
   output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
+  # the official runs' ARD state of the report chosen: read again for
+  # another report, another ARD definition or an ended run, not for an
+  # edit elsewhere
+  step_run_ard <- shiny::reactive({
+    id <- current()
+    p_ard()
+    rv$status_ver
+    rv$ard_ver
+    tryCatch(.ard_status(shiny::isolate(current_study()), "run", only = id)$state,
+             error = function(e) character())
+  })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)
@@ -1510,7 +1517,12 @@
       return(if (is.null(.tpl_of(rv$p, id))) step_mark("\u2013", t("Not used"), "text-muted"))
     }
     st <- tryCatch(ard_state(), error = function(e) NULL)
-    s0 <- if (!is.null(st)) st$state[match(id, st$output_id)] else NA
+    # (a preview and an official run make the report's ARD too: asked for
+    # this report only, and only when the working one is not current)
+    s0 <- .step_ard_state(
+      if (!is.null(st)) st$state[match(id, st$output_id)] else NA_character_,
+      preview = preview_state(id),
+      run = step_run_ard())
     switch(if (is.na(s0)) "none" else s0,
       built = step_mark("\u25cf", t("ARD: made"), "text-success"),
       outdated = step_mark("\u27f3", t("ARD: outdated (make it again)"), "text-warning"),

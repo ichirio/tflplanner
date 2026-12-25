@@ -45,3 +45,4 @@
 "Values to insert","差し込む値"
 "The code writes half points: %s = pt x 2 (9 pt is 18).","コードには半ポイントで書かれます: %s = pt x 2（9 pt なら 18）。"
 "The code writes twips: %s = in x 1440 (1 in is 1440).","コードには twip で書かれます: %s = in x 1440（1 in なら 1440）。"
+"A title row of its own, whole: where the page's heading goes (the rest of the title block is as written)","それだけで 1 行のタイトルにすると、ページの見出しが入る位置になります（ほかのタイトルの行は書いたとおり）"
