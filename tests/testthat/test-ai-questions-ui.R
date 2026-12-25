@@ -188,3 +188,10 @@ test_that("6-6-6-4-2: the answers whose question is no longer asked are listed, 
     expect_match(h, "AESTDTC &gt;= TRTSDT", fixed = TRUE)
   })
 })
+
+test_that("6-6-6-3: a saved answer's note says why its request can be sent again", {
+  note <- function(...) .ai_questions_state(list(answered = TRUE, request = "ae-1", saved = "a", ...), FALSE, "ae-1", identity)$note
+  expect_match(note(def = "b"), "It differs from the default", fixed = TRUE)
+  expect_identical(note(def = NA_character_, blocker = TRUE), "Saved. ae-1 can be sent again.")
+  expect_match(note(def = "a", late = TRUE), "The draft was written before this answer", fixed = TRUE)
+})

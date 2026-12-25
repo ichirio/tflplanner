@@ -45,7 +45,7 @@
 .aq-row.aq-gone { background: #fff8e6; }
 .aq-row.aq-gone .aq-note { color: #b45309; }
 .aq-row.aq-gone .aq-drop { display: inline-block; }
-.aq-row.aq-gone .aq-same, .aq-row.aq-gone .aq-choices { display: none; }
+.aq-row.aq-gone .aq-same, .aq-row.aq-late .aq-same, .aq-row.aq-gone .aq-choices { display: none; }
 .aq-card.aq-empty .aq-head, .aq-card.aq-empty .aq-filter { display: none; }
 .aq-card.aq-only-open .aq-row.aq-hide { display: none; }
 .aq-rows { max-height: max(18rem, calc(100vh - 17rem)); overflow-y: auto; scrollbar-gutter: stable; }
@@ -132,7 +132,7 @@
       (x.rows || []).forEach(function(r) {
         var row = document.getElementById(r.row);
         if (!row) return;
-        ['aq-answered', 'aq-dirty', 'aq-gone'].forEach(function(k) { row.classList.toggle(k, (r.cls || []).indexOf(k) >= 0); });
+        ['aq-answered', 'aq-dirty', 'aq-gone', 'aq-late'].forEach(function(k) { row.classList.toggle(k, (r.cls || []).indexOf(k) >= 0); });
         var n = row.querySelector('.aq-note');
         if (n) n.textContent = r.note || '';
         mark(row);
@@ -261,14 +261,18 @@ ai_questions_panel <- function(ns, t) {
     return(list(cls = list("aq-gone"),
                 note = t("This question is no longer asked (its request was sent again). The text here is not saved: copy what you need, then throw it away.")))
   }
-  if (dirty) return(list(cls = list("aq-dirty"), note = t("Not saved yet")))
+  # (late: every answer of the row is sent, the default too)
+  late <- if (isTRUE(r$late)) list("aq-late")
+  if (dirty) return(list(cls = c(list("aq-dirty"), late), note = t("Not saved yet")))
   if (!isTRUE(r$answered)) return(list(cls = list(), note = ""))
   # (whether a request goes again is said at its rows with another answer,
   # and beside the button: a row saved with its default says only that)
-  differs <- isTRUE(r$blocker) || !isTRUE(.ai_api_same(r$saved, r$def))
-  list(cls = list("aq-answered"),
+  none <- isTRUE(r$blocker) || is.null(r$def) || is.na(r$def) || !nzchar(r$def)
+  differs <- isTRUE(r$late) || none || !isTRUE(.ai_api_same(r$saved, r$def))
+  list(cls = c(list("aq-answered"), late),
        note = if (differs && r$request %in% send) {
-         sprintf(t("Saved. It differs from the default: %s can be sent again."), r$request)
+         sprintf(if (isTRUE(r$late)) t("Saved. The draft was written before this answer: %s can be sent again.") else
+           if (none) t("Saved. %s can be sent again.") else t("Saved. It differs from the default: %s can be sent again."), r$request)
        } else if (differs) t("Saved.") else t("Saved. The default as it is."))
 }
 
@@ -424,7 +428,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
         if (is.null(rows[[k]])) {
           count <<- count + 1L
           rows[[k]] <<- list(n = count, request = q$request[i], id = q$id[i], answered = q$answered[i],
-                             saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i])
+                             saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
+                             late = q$late[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
         } else {
           flush()
@@ -439,6 +444,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
           }
           r$saved <- saved
           r$answered <- q$answered[i]
+          r$late <- q$late[i]
           r$gone <- FALSE
           rows[[k]] <<- r
           prev <- r$n
