@@ -30,7 +30,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: the sample study and its data)
 s <- create_sample_study(run = FALSE)
-p <- set_report_params(s$planner, "T-14-1-2", "full")
+p <- set_report_params(s$planner, "14.1.2", "full")
 }
 options(old)
 }

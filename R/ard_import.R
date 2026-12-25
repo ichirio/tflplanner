@@ -237,13 +237,13 @@ import_ard <- function(study, path, output_id = NULL, source = NA_character_,
 #' # (a few seconds: it writes and runs the ARD program)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)  # the report's ARD program is written
-#' r <- run_ard(s, "T-14-1-2")  # the report's ARD, made in its own R process
+#' r <- run_ard(s, "14.1.2")  # the report's ARD, made in its own R process
 #' f <- tempfile(fileext = ".rds")
 #' saveRDS(r$ard, f)  # (here the same ARD stands for one made elsewhere)
-#' imp <- import_ard(s, f, output_id = "T-14-1-2", source = "CRO")
-#' s$planner <- use_imported_ard(s$planner, "T-14-1-2", imp$file)
-#' s$planner$sheets$report$ard_source[s$planner$sheets$report$output_id == "T-14-1-2"]
-#' s$planner <- use_imported_ard(s$planner, "T-14-1-2")  # back to its own ARD
+#' imp <- import_ard(s, f, output_id = "14.1.2", source = "CRO")
+#' s$planner <- use_imported_ard(s$planner, "14.1.2", imp$file)
+#' s$planner$sheets$report$ard_source[s$planner$sheets$report$output_id == "14.1.2"]
+#' s$planner <- use_imported_ard(s$planner, "14.1.2")  # back to its own ARD
 #' }
 #' options(old)
 #' @export
@@ -280,10 +280,10 @@ use_imported_ard <- function(x, output_id, file = NULL) {
 #' # (a few seconds: it writes and runs the ARD program)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)  # the report's ARD program is written
-#' r <- run_ard(s, "T-14-1-2")  # the report's ARD, made in its own R process
+#' r <- run_ard(s, "14.1.2")  # the report's ARD, made in its own R process
 #' f <- tempfile(fileext = ".rds")
 #' saveRDS(r$ard, f)  # (here the same ARD stands for one made elsewhere)
-#' imp <- import_ard(s, f, output_id = "T-14-1-2", source = "CRO")
+#' imp <- import_ard(s, f, output_id = "14.1.2", source = "CRO")
 #' remove_imported_ard(s, imp$import_id)  # the file stays; the record says so
 #' ard_imports(s)[, c("import_id", "state")]
 #' }
@@ -326,8 +326,8 @@ remove_imported_ard <- function(study, import_id) {
 #' # (a few seconds: it writes and runs the ARD program)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)
-#' update_study_ard(s, "T-14-1-2")$ok  # makes the report's rows of the study ARD
-#' head(study_ard(s, "T-14-1-2"), 3)
+#' update_study_ard(s, "14.1.2")$ok  # makes the report's rows of the study ARD
+#' head(study_ard(s, "14.1.2"), 3)
 #' }
 #' options(old)
 #' @export
@@ -366,14 +366,14 @@ study_ard <- function(study, output_id) {
 #' # (a few seconds: it writes and runs the ARD program)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)  # the report's ARD program is written
-#' r <- run_ard(s, "T-14-1-2")  # the report's ARD, made in its own R process
+#' r <- run_ard(s, "14.1.2")  # the report's ARD, made in its own R process
 #' f <- tempfile(fileext = ".rds")
 #' saveRDS(r$ard, f)  # (here the same ARD stands for one made elsewhere)
-#' imp <- import_ard(s, f, output_id = "T-14-1-2", source = "CRO")
-#' update_study_ard(s, "T-14-1-2")  # the report's own ARD
-#' s$planner <- use_imported_ard(s$planner, "T-14-1-2", imp$file)
+#' imp <- import_ard(s, f, output_id = "14.1.2", source = "CRO")
+#' update_study_ard(s, "14.1.2")  # the report's own ARD
+#' s$planner <- use_imported_ard(s$planner, "14.1.2", imp$file)
 #' if (requireNamespace("cards", quietly = TRUE)) {
-#'   cards::is_ard_equal(compare_imported_ard(s, "T-14-1-2"))  # double programming
+#'   cards::is_ard_equal(compare_imported_ard(s, "14.1.2"))  # double programming
 #' }
 #' }
 #' options(old)

@@ -34,7 +34,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it runs in its own R process)
 s <- create_sample_study(run = FALSE)
-r <- run_ard(s, "T-14-1-2")
+r <- run_ard(s, "14.1.2")
 r$seconds
 head(ard_view(r$ard), 3)
 }

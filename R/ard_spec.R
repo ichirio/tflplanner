@@ -410,7 +410,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' \donttest{
 #' # (a few seconds: it runs in its own R process)
 #' s <- create_sample_study(run = FALSE)
-#' r <- run_ard(s, "T-14-1-2")
+#' r <- run_ard(s, "14.1.2")
 #' r$seconds
 #' head(ard_view(r$ard), 3)
 #' }
@@ -485,7 +485,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
 #' \donttest{
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)
-#' r <- run_ard(s, "T-14-1-2")
+#' r <- run_ard(s, "14.1.2")
 #' head(ard_view(r$ard), 3)  # the ARD as a plain table of text
 #' }
 #' options(old)
