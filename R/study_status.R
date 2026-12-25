@@ -137,6 +137,15 @@ study_status <- function(study) {
 #' are made first when they are not made from the definition as it is now
 #' ([update_study_ard()]).  The official run is [run_batch()].
 #'
+#' A program that is not made from the SPEC as it is on file (a definition
+#' file changed outside tflplanner and taken in by [open_study()], say) is
+#' written again first, and named in a message; no other file of the study is
+#' changed, and when it cannot be written nothing is run.  A program edited by
+#' hand runs as it is while the SPEC has not changed for it, and the message
+#' says so; else it is written again too, the edited one kept in
+#' `programs/.edited/`.  When it cannot be told whether the SPEC changed, that
+#' report is not run, and the message says so.
+#'
 #' @param study An `rtfstudy` (saved: the programs run from disk).
 #' @param output_id Reports to run; `NULL` runs all.
 #' @param wait `FALSE` returns the running [processx::process] at once.
@@ -171,13 +180,20 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     tryCatch(.fig_ard_reads(p, id), error = function(e) character()))))
   need <- unique(c(need, ids[vapply(ids, function(id)
     identical(report_info(p, id)$type, "table") && .ard_from_definition(p, id), NA)]))
+  # the programs made from the SPEC as it is on file, never from the one before
+  if (is.null(study$ard_problem)) {
+    step <- .programs_in_step(study, unique(c(ids, need)))
+    study$ard_problem <- step$problem
+    ids <- setdiff(ids, step$stopped)
+    need <- setdiff(need, step$stopped)
+  }
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
     for (tb in need) {
       # (or from data or packages that are others now: R/ard_fresh.R)
       ok <- identical(st$state[match(tb, st$output_id)], "built") &&
         isTRUE(tryCatch(.work_ard_same(study, tb), error = function(e) FALSE))
-      if (!ok) update_study_ard(study, tb)
+      if (!ok) .update_study_ard(study, tb)
     }
   }
   progs <- vapply(ids, function(id) report_info(p, id)$program, "")

@@ -349,7 +349,8 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 # spec files).
 .ard_json <- "ard_definition.json"
 
-.save_ard <- function(p, root) {
+# (`ids`: these reports' programs only; `look`: .save_ard_programs()'s)
+.save_ard <- function(p, root, ids = .ard_report_ids(p), look = NULL) {
   a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
@@ -363,7 +364,8 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     NULL
   })
   if (!is.null(spec) && nrow(a$analyses)) {
-    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p), ids = .ard_report_ids(p))
+    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p),
+                                ids = intersect(.ard_report_ids(p), ids), look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
