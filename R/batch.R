@@ -395,7 +395,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
   if (!length(chk)) return(NULL)
-  if (!identical(chk[1L], .body_hash(have))) .back_up_edited(f, root)
+  if (!.body_intact(have, chk)) .back_up_edited(f, root)
   file.remove(f)
   list(f, "removed")
 }
