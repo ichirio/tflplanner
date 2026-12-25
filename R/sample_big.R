@@ -32,7 +32,7 @@
 #' @noRd
 .make_big_study <- function(n = 200L, root, home = tflplanner_home(),
                             study_id = "BIG-200") {
-  s <- suppressMessages(create_sample_study(
+  s <- suppressMessages(.create_sample01(
     root = root, run = FALSE, study_id = study_id, home = home,
     title = sprintf("%d reports (for testing the report list)", n)))
   p <- s$planner

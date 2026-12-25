@@ -325,7 +325,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 #' \donttest{
 #' # (about 10 seconds: it saves the sample study and runs one ARD program)
 #' s <- save_study(create_sample_study(run = FALSE))
-#' r <- update_study_ard(s, "T-14-1-1")
+#' r <- update_study_ard(s, "14.1.1")
 #' r$ok
 #' r$rows  # its rows in the study's working ARD
 #' }

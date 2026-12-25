@@ -153,7 +153,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
 .error_view <- function(msg, t = identity) {
   bare <- sub("^(([A-Za-z][A-Za-z0-9.]*:::?)?[A-Za-z.][A-Za-z0-9._]*[(][)]: )+", "", msg)
   for (m in unique(c(msg, bare))) {
-    out <- .error_by_template(m, .error_templates, t)
+    out <- .error_by_template(m, c(.error_templates, .tpl_rule_texts), t)
     if (!is.null(out)) return(out)
   }
   for (p in .error_leads) {

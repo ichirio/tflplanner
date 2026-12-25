@@ -534,7 +534,7 @@ test_that("the ticks: a report new to the list is ticked, those unticked stay ou
   })
 })
 
-test_that("a run going on is its own study's: the sample's is running; another open study shows and says nothing of its own", {
+test_that("a run going on is its own study's: the official run started in the Runs tab is running; another open study shows and says nothing of its own", {
   skip_on_cran()
   dr_home()
   s <- dr_study("DR")
@@ -543,7 +543,6 @@ test_that("a run going on is its own study's: the sample's is running; another o
   dir.create(file.path(other$path, "runs", "20250101_100000_all"), recursive = TRUE)
   px <- dr_proc()
   testthat::local_mocked_bindings(
-    .sample_missing = function() character(),
     run_batch = function(...) {
       dr_batch(s, "20260102_100000_report")
       px
@@ -553,7 +552,9 @@ test_that("a run going on is its own study's: the sample's is running; another o
   shiny::testServer(server_for("DR"), {
     rv <- session$userData$rv
     session$setInputs(nav = "runs")
-    session$userData$run_end$start_sample_run(s)
+    # the official run, started the way the Runs tab starts it
+    session$setInputs(batch_parts = "all", batch_code = FALSE, batch_data = FALSE, batch_run = 1)
+    expect_identical(rv$job_study, "DR")
     expect_identical(rv$job_batches_before, character())
     s2 <- open_study("DR2")
     rv$p <- rv$saved <- s2$planner
