@@ -40,7 +40,7 @@
 
 # The shared files of ai/ in system 1 (paths from ai/), the company's
 # reference when the study has it
-.ai_api_common_files <- c("AGENTS.md", "study_facts.md", "adam_summary.md", "templates.md",
+.ai_api_common_files <- c("AGENTS.md", "study_facts.md", "adam_summary.md", "general_sheets.md", "templates.md",
                           "reference/conventions.md", "reference/company_hints.yml")
 
 # The study's documents are large from this many estimated tokens (6-6-1-15-1)
@@ -883,7 +883,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'
 #' Each request is one conversation.  Its first message holds the API notes
 #' (the package's `ai/prompts/api-preamble.md`) and the shared files of
-#' `ai/` (`AGENTS.md`, `study_facts.md`, `adam_summary.md`, `templates.md`)
+#' `ai/` (`AGENTS.md`, `study_facts.md`, `adam_summary.md`, `general_sheets.md`, `templates.md`)
 #' with the documents [tfl_ai_prepare()] was given (`docs`: the SAP, as
 #' text) -- cached --, the instructions of its kind -- cached --, then
 #' `agent_prompt.md`, `decisions.md`, `questions-end.md`, `defaults.md`,

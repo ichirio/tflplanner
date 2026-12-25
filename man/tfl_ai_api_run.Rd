@@ -56,7 +56,7 @@ but to answer the questions and adopt the drafts.
 \details{
 Each request is one conversation.  Its first message holds the API notes
 (the package's \code{ai/prompts/api-preamble.md}) and the shared files of
-\verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{templates.md})
+\verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{general_sheets.md}, \code{templates.md})
 with the documents \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} was given (\code{docs}: the SAP, as
 text) -- cached --, the instructions of its kind -- cached --, then
 \code{agent_prompt.md}, \code{decisions.md}, \code{questions-end.md}, \code{defaults.md},
