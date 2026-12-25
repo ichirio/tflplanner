@@ -69,6 +69,13 @@ test_that("an official run writes the old programs first, and its batch.txt says
   expect_match(b$value$output, "Written again from the SPEC", all = FALSE)
   expect_match(readLines(file.path(b$value$batch, "batch.txt")),
                "^Programs : Written again from the SPEC before the run: .*T-14-1-1[.]R", all = FALSE)
+  # the run's own files only, after an update of tflplanner: no word of old
+  # programs
+  f <- file.path(s$path, "programs", .batch_file)
+  y <- c(readLines(f), "# as an earlier version wrote it")
+  writeLines(sub("^(#  Checksum   : ).*", paste0("\\1", .body_hash(y)), y), f)
+  own <- rp_said(run_batch(s, only = rp_id))$said
+  expect_identical(own, "The run's own files were written anew by this version of tflplanner.\n")
   # changed again after it was opened: no run
   rp_women(s)
   f <- file.path(s$path, "spec/outputs", paste0(rp_id, ".yml"))

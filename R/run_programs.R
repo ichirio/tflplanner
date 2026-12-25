@@ -131,8 +131,14 @@
           call = NULL, files = files[write], why = conditionMessage(e))))
       })
     }
+    written <- files[write & state != "changed"]
+    # (what a run runs the programs by, no report's program: an update of
+    # tflplanner writes these anew)
+    own <- basename(written) %in% c(.batch_file, .autoexec_all_file, .ard_autoexec_file,
+                                    .autoexec_report_file, basename(.study_helpers_path()))
+    own <- if (length(own) && all(own)) written
     list(said = .say_programs(list(
-      written = files[write & state != "changed"], changed = files[write & state == "changed"],
+      own = own, written = if (is.null(own)) written, changed = files[write & state == "changed"],
       kept = files[state == "kept"], unknown = files[unknown],
       stopped = setdiff(intersect(ids, stopped), unlist(of[unknown])))),
       stopped = intersect(ids, stopped), problem = NULL)
@@ -142,6 +148,7 @@
 # What a run did with the programs not as the SPEC gives them (the English is
 # the key of inst/i18n/strings/data_run.csv)
 .run_programs_msg <- c(
+  own = "The run's own files were written anew by this version of tflplanner.",
   written = "Written again from the SPEC before the run: %s.",
   changed = "Edited by hand, and the SPEC changed since: written again from the SPEC, the edited one kept in programs/.edited/: %s.",
   kept = "Edited by hand, run as it is: %s.",
@@ -156,8 +163,9 @@
   msg <- .run_programs_msg
   if (ui) msg[["unknown"]] <- .run_programs_unknown_ui
   k <- names(msg)[lengths(files[names(msg)]) > 0L]
-  vapply(k, function(i) sprintf(t(msg[[i]]), paste(files[[i]], collapse = ", ")), "",
-         USE.NAMES = FALSE)
+  vapply(k, function(i) {
+    if (i == "own") t(msg[[i]]) else sprintf(t(msg[[i]]), paste(files[[i]], collapse = ", "))
+  }, "", USE.NAMES = FALSE)
 }
 
 # (one message, of class tflplanner_programs with the files: the app says it
