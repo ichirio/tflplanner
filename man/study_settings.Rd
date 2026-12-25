@@ -32,10 +32,10 @@ copy_company_cells(x, keys = NULL)
 
 \item{font}{The font family (\code{"Courier New"}).}
 
-\item{font_lang}{The font's language per script
+\item{font_lang}{The font by script
 (\code{"latin = Courier New | east_asian = MS Mincho"}).}
 
-\item{font_size}{The size in points (\code{9}).}
+\item{font_size}{The font size in points (\code{9}).}
 
 \item{keys}{For \code{copy_company_cells()}: the items to copy, as
 the tab's list names them (\code{"default"}, \code{"categorical"},

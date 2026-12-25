@@ -22,9 +22,9 @@
 #' @param treatment The treatment variable's name (`"TRT01P"`).
 #' @param company,analysis_type The words for `{COMPANY}` and `{ANALYSIS_TYPE}`.
 #' @param font The font family (`"Courier New"`).
-#' @param font_lang The font's language per script
+#' @param font_lang The font by script
 #'   (`"latin = Courier New | east_asian = MS Mincho"`).
-#' @param font_size The size in points (`9`).
+#' @param font_size The font size in points (`9`).
 #' @param keys For `copy_company_cells()`: the items to copy, as
 #'   the tab's list names them (`"default"`, `"categorical"`,
 #'   `"continuous:<row>"`); `NULL` (the default): every item that differs.
