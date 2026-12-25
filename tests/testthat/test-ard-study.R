@@ -367,8 +367,9 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   s3 <- new_study("A3", planner = ard_planner())
   expect_null(suppressMessages(save_study(s3))$ard_problem)
   # the runner: a program it is to run that is not there is said as such,
-  # not failed on a log never written
+  # not failed on a log never written (tflplanner's own run writes it again)
   unlink(file.path(s3$path, "programs", "ard", "DM.R"))
+  local_mocked_bindings(.programs_in_step = function(...) list(said = character()))
   b <- run_batch(open_study("A3"), "ard", code = FALSE)
   expect_false(b$ok)
   r <- b$result[b$result$program == "programs/ard/DM.R", ]

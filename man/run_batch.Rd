@@ -76,7 +76,9 @@ in the study folder (\code{data/data/adam/adsl.rds}; a file outside it under
 and time.  With the code and the logs, that is everything the run read:
 a run that can be made again.
 
-The programs are the saved ones: save the study first.
+The programs are the saved ones: save the study first.  A program that is
+not made from the SPEC as it is on file is written again before the run, as
+\code{\link[=run_study]{run_study()}} says.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
