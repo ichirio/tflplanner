@@ -340,6 +340,7 @@ tfl_ai_api_connection_delete <- function(name) {
 # set while the parts change), the parts, what an older, longer token left
 # beyond them, and the head last.
 .ai_api_aws_set <- function(name, id, secret, token = NULL) {
+  if (.ai_api_keyring_read_only()) .ai_api_keyring_read_only_stop()
   old <- .ai_api_aws_head(name)$parts %||% 0L
   tok <- if (length(token) == 1L && !is.na(token) && nzchar(token)) token else ""
   n <- ceiling(nchar(tok) / .ai_api_aws_part)
@@ -481,6 +482,8 @@ tfl_ai_api_key_set <- function(name) {
 # have none).  The value is never kept, shown, logged or put in a message.
 # A key saved starts the connection's last test afresh (it was the old key's).
 .ai_api_key_store <- function(name, value = NULL) {
+  # (before anything is looked at: a bearer key and AWS keys say the same, and no part is touched)
+  if (.ai_api_keyring_read_only()) .ai_api_keyring_read_only_stop()
   conn <- .ai_api_connection_get(name)
   aws <- identical(conn$auth, "sigv4")
   one <- function(v) is.character(v) && length(v) == 1L && !is.na(v) && nzchar(v)
@@ -560,10 +563,13 @@ tfl_ai_api_key_set <- function(name) {
   identical(getOption("tflplanner.keyring", Sys.getenv("TFLPLANNER_KEYRING")), "read")
 }
 
+# (the one sentence, for every kind of key and every way in: set, store, AWS parts)
+.ai_api_keyring_read_only_stop <- function() {
+  .ai_api_stop("This install reads the keys of the other version and does not write them; to change a key, use the other version.")
+}
+
 .ai_api_keyring_set <- function(name, value = NULL) {
-  if (.ai_api_keyring_read_only()) {
-    .ai_api_stop("This install reads the keys of the other version and does not write them; to change a key, use the other version.")
-  }
+  if (.ai_api_keyring_read_only()) .ai_api_keyring_read_only_stop()
   if (is.null(value)) {
     keyring::key_set(service = .ai_api_keyring_service, username = name,
                      prompt = sprintf("Key or token for the connection %s: ", name))

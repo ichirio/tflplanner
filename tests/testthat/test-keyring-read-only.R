@@ -85,3 +85,19 @@ test_that("the option does the same as the variable, and what a sending process 
   expect_identical(p$stdout, "read")
   expect_match(.error_view("This install reads the keys of the other version and does not write them; to change a key, use the other version.", function(x) paste0("JA:", x)), "^JA:")
 })
+
+test_that("read only: AWS keys say the same sentence as a bearer key, and no entry is touched", {
+  home <- local_home()
+  ring <- local_made_up_ring()
+  ring$e[["aws:zz-aws"]] <- "1\nAKIAMADEUP0000\nmade-up-secret\n0"
+  withr::local_envvar(TFLPLANNER_KEYRING = "read")
+  tfl_ai_api_connection_save("zz-aws", "bedrock", model = "made-up-model", region = "us-east-1", auth = "sigv4")
+  expect_identical(.ai_api_connection_get("zz-aws")$auth, "sigv4")
+  before <- ring$e
+  e <- expect_error(.ai_api_key_store("zz-aws", list(id = "AKIAMADEUP0001", secret = "made-up-secret-2")),
+                    "reads the keys of the other version")
+  expect_false(grepl("were not saved|gone too", conditionMessage(e)))
+  expect_error(.ai_api_aws_set("zz-aws", "AKIAMADEUP0001", "made-up-secret-2"), "reads the keys of the other version")
+  expect_identical(ring$e, before)
+  expect_false(any(grepl("^(set|delete) ", ring$calls)))
+})
