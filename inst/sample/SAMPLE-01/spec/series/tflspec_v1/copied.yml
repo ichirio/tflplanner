@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9239
-  at: 2026-12-24 02:05:45
-  md5: bc14bc924f5a8976c7798a2381303686
+  at: 2026-12-24 17:19:20
+  md5: 7d5886aac30e8f1155d6efe1aa1fa733
 setup_code.yml:
   from:
     source: package
@@ -71,7 +71,7 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9239
     template: f_box
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: 42dbb20e15bb1566a18ff5ad2908fb75
 templates/f_forest_hr.yml:
   from:
@@ -94,19 +94,26 @@ templates/f_km_fn.yml:
     template: f_km_fn
   at: 2026-12-23 18:18:21
   md5: a4041bab262f875a5eaf4e687741b0cf
+templates/f_rate_plot.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: f_rate_plot
+  at: 2026-12-25 06:45:26
+  md5: c32540b6a368ce0d90baf3815419d148
 templates/f_scatter_ref.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-24 11:57:41
+  at: 2026-12-24 12:33:42
   md5: 591341a1c85276c08240ca56067fda8a
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_trend
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: b0f6ddeea8fe4c6e10c3adf199722acd
 templates/l_records.yml:
   from:
@@ -155,7 +162,7 @@ templates/sample_km_hybrid.yml:
     source: package
     version: 0.0.24.9239
     template: sample_km_hybrid
-  at: 2026-12-24 09:42:03
+  at: 2026-12-24 17:19:20
   md5: f1c930f843a0ebb3c57da1b1e1e12d5a
 templates/sample_shift_fn.yml:
   from:
@@ -197,14 +204,14 @@ templates/t_event.yml:
     source: package
     version: 0.0.24.9238
     template: t_event
-  at: 2026-12-25 11:58:11
+  at: 2026-12-25 12:05:58
   md5: 7d335808a945173b1ddf7de407814660
 templates/t_hierarchy.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 11:58:11
+  at: 2026-12-25 12:05:58
   md5: 27d4bade6c181da9e8240337453c1f64
 templates/t_lab_shift.yml:
   from:

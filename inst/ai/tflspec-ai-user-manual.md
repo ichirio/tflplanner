@@ -1144,7 +1144,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 
 **Figures:** `tfl_fig_page_size` `tfl_r`
 
-**Figure content functions (a content card):** `km_curves` `forest_hr`
+**Figure content functions (a content card):** `km_curves` `forest_hr` `rate_plot`
 
 **Figure style:** `tfl_fig_style` `tfl_fig_style_template`
 `tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels` `tfl_group_keys`
