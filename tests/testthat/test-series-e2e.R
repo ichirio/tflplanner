@@ -42,7 +42,7 @@ series_skip <- function() {
 series_study <- function(home, id, t) {
   d <- file.path(studies_root(home), id)
   dir.create(file.path(d, "adam"), recursive = TRUE)
-  for (x in c("adsl", "adae", "adtte", "adlb", "adrs")) {
+  for (x in c("adsl", "adae", "adtte", "adlb", "advs", "adrs")) {
     saveRDS(getExportedValue("tflspec", x), file.path(d, "adam", paste0(x, ".rds")))
   }
   invisible(tfl_ai_study_init(d, adam = "adam", study_id = id))
@@ -281,6 +281,8 @@ series_least <- list(
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(
   t_event = list(from = "ADAE", population = "SAF"),
+  # (its default is ADVS: a parameter of that data)
+  t_vs_by_visit = list(param = "DIABP"),
   f_rate_plot = list(from = "ADAE"),
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
