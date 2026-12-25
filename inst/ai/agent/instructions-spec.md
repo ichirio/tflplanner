@@ -59,8 +59,13 @@ report's skeleton and nothing of its look:
   define's value level) are the study's: the variable-level digits are
   not known to be the collected precision of each parameter.  So when
   the shell shows no digits, ask one question that lists the parameters
-  without digits of their own, the variable-level digits (if any) as the
-  default offered; do not apply one rule to all.  Write the answers and
+  without digits of their own, the estimated digits (else the
+  variable-level digits, if any) as the default offered; do not apply one
+  rule to all.  The summary's "Digits by
+  parameter" section gives each parameter's digits and their source
+  (`define.xml` is the study's, `collected` is as written, `estimated` is
+  a guess to offer for the person to confirm, `not settled` has no
+  number: ask).  Write the answers and
   the define's digits by parameter (*Digits that differ by parameter*,
   below);
 - the titles: {{titles_rule}}  (A TOC row for one shell that covers
