@@ -332,6 +332,10 @@ needs that variable in `by`.
   value gives digits only to a cell written without them (`{mean}
   ({sd})`), as `t_by_visit`'s are; a cell with its own (`{mean:.1f}`)
   keeps them.
+  A template's `cells:` argument (a map, label to cell template) replaces
+  the template's whole map: write every row the table shows, in order
+  (`n`, `Mean (SD)`, `Median`, `Min, Max`), the guarded one as a list
+  under its own label; a row left out is not printed.
 - **Every row the shell shows** (Race's Multiple, ECOG 0 to 3): each
   value in `codelists` (value and label, in the shell's order) -- a value
   the data does not have too: it prints as a 0 row.  A value left out of
