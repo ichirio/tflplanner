@@ -39,9 +39,22 @@ After the files, list the questions of this reply, one entry each, each
 entry starting with its number (an entry may run over more lines):
 
 <questions>
-Q<n> [<request>] <report ids>: <the question and its choices> -- default taken: <your choice>
-Q<n> BLOCKER [<request>] <report id>: <the question and its choices>
+Q<n> [<request>] <report ids>: <the question, one sentence>
+  where: <a source, its place and what it says>
+  choices: (a) <choice>: <what it changes in the report>; (b) <choice>: <...>
+  -- default taken: <your choice, worded as in the choices>
+Q<n> BLOCKER [<request>] <report id>: <the question, one sentence>
+  where: <a source, its place and what it says>
+  choices: (a) <choice>: <what it changes in the report>; (b) <choice>: <...>
+  no default: <why none can be taken>
 </questions>
+
+The question, the choices and what they change are in the language
+AGENTS.md names for your questions; `where:`, `choices:`, `default taken:`
+and `no default:` stay as they are. `where:` names at most two sources, each
+in one line: the shell's sheet and row, the SAP's section. At most four
+choices, your default the first; a choice is short, worded as the decision
+would be recorded: the person picks one.
 
 Write `<questions></questions>` when there are none.
 

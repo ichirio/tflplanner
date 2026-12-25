@@ -43,9 +43,11 @@ test_that("6-2-7-3: a file edited by hand is told from one the package's new ver
   suppressMessages(tfl_ai_refresh_agents(d))
   ai <- file.path(d, "ai")
   inp <- file.path(ai, "agent_inputs.yml")
-  older <- function() {
+  older <- function(keeps = TRUE) {
     x <- yaml::read_yaml(inp)
     x$tflplanner <- "0.0.1"
+    # (an older version that keeps the checksums; `keeps = FALSE`: one from before them)
+    if (keeps) x$kit_md5$made_by <- .ai_kit_made_by(x)
     yaml::write_yaml(x, inp)
   }
   expect_true(all(c("ai/AGENTS.md", "ai/agent_prompt.md") %in% names(yaml::read_yaml(inp)$kit_md5)))
@@ -73,4 +75,10 @@ test_that("6-2-7-3: a file edited by hand is told from one the package's new ver
   # the next version: it is not said again
   older()
   expect_length(.ai_kit_bg_main(d)$edited, 0L)
+  # the study opened with an older version in between, which wrote the file: no person's edit
+  writeLines("the older version's text", file.path(ai, "AGENTS.md"))
+  older(keeps = FALSE)
+  res <- .ai_kit_bg_main(d)
+  expect_true("ai/AGENTS.md" %in% res$replaced)
+  expect_length(res$edited, 0L)
 })
