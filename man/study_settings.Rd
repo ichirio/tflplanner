@@ -30,9 +30,12 @@ copy_company_cells(x, keys = NULL)
 
 \item{company, analysis_type}{The words for \code{{COMPANY}} and \code{{ANALYSIS_TYPE}}.}
 
-\item{font}{The font family (\code{"Courier New"}); \code{font_lang}, its language
-per script (\code{"latin = Courier New | east_asian = MS Mincho"});
-\code{font_size}, the size in points (\code{9}).}
+\item{font}{The font family (\code{"Courier New"}).}
+
+\item{font_lang}{The font's language per script
+(\code{"latin = Courier New | east_asian = MS Mincho"}).}
+
+\item{font_size}{The size in points (\code{9}).}
 
 \item{keys}{For \code{copy_company_cells()}: the items to copy, as
 the tab's list names them (\code{"default"}, \code{"categorical"},
