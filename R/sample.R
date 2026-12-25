@@ -389,10 +389,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   built <- built[match(ids, built$output_id), , drop = FALSE]
   built$output_id <- ids
   built$setup <- now
-  built$ard <- vapply(ids, function(id) {
-    need <- tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_)
-    if (is.na(need)) "" else .ard_hash_now(study, need)
-  }, "")
+  built$ard <- ""  # (none of the reports reads another report's ARD)
   # (a report's file as the study names it: relative to a run's folder; its
   # footer names the run's copy of its program, which is put there as a run does)
   dir.create(file.path(d, lay[["programs_tfl"]]), recursive = TRUE, showWarnings = FALSE)
