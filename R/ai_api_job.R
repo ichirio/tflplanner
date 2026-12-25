@@ -117,9 +117,11 @@
 #' reply already billed stays in its log.
 #'
 #' @inheritParams tfl_ai_api_run
-#' @param rest `TRUE`: send what the last job did not finish -- the requests
+#' @param rest `TRUE`: send what the study's sends have left -- the requests
 #'   not sent, stopped, or ended by an error or a time-out; a request that
 #'   "could not be fixed" is finished (send it with `requests =`) (6-6-1-17).
+#'   One left stays left until a later send finishes it, also when others are
+#'   sent on their own in between; one that was written anew since is not left.
 #'   It is sent from the start.
 #' @param answered `TRUE`: send again the requests an answer changes, as
 #'   [tfl_ai_api_resend_answered()] does (6-6-6-6), as a new job.
@@ -171,9 +173,9 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   if (isTRUE(rest) || isTRUE(answered)) {
     if (!nrow(last)) .ai_api_stop("The study has no AI send before this one.")
     after <- last$job[1L]
-    requests <- if (isTRUE(rest)) .ai_api_rest(last$log_dir[1L]) else .ai_api_answered(study_dir)$send
+    requests <- if (isTRUE(rest)) .ai_api_left(study_dir, last) else .ai_api_answered(study_dir)$send
     if (!length(requests)) {
-      message(if (isTRUE(rest)) "Nothing left to send: every request of the last send finished." else
+      message(if (isTRUE(rest)) "Nothing left to send: every request sent has its answer." else
         "No request to send again.")
       return(invisible(NULL))
     }
@@ -202,7 +204,9 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   st <- .ai_api_job_fill(list(job = basename(log), study_id = id, state = "running",
                               started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), ended = NA_character_,
                               N = length(requests), requests = requests, after = after,
-                              connection = conn$name, input_tokens = sum(est$tokens)),
+                              connection = conn$name, input_tokens = sum(est$tokens),
+                              # (a request written anew since is no rest of this job)
+                              request_md5 = as.list(.ai_api_request_md5(study_dir, q))),
                          rep(NA_character_, length(requests)))
   .ai_api_job_write(log, st)
   # (the process writes its pid in job.json: one that never started, or
@@ -305,6 +309,35 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   if (is.null(st)) return(character())
   status <- vapply(st$requests, function(r) as.character(st$status[[r]] %||% NA_character_), "")
   st$requests[!status %in% .ai_api_done_status]
+}
+
+# The study's rest (6-6-1-17): the requests with no answer yet, over all its
+# jobs, the oldest first -- those a job did not finish are left until a later
+# job finishes them, whatever else it sent; a request a job finished drops
+# out.  So a send of every request starts afresh.  One that step 1 has written
+# anew since (another text) or taken away is no rest: it was never sent.  A
+# job that kept no checksum of the texts (an older version's) cannot say so:
+# it counts only while it is the last one, by the names.
+# `jobs`: tfl_ai_api_jobs(); in the requests' order
+.ai_api_left <- function(study_dir, jobs = tfl_ai_api_jobs(study_dir)) {
+  all <- tfl_ai_requests(study_dir)
+  now <- .ai_api_request_md5(study_dir, all)
+  left <- character()
+  for (log in rev(jobs$log_dir)) {
+    st <- .ai_api_job_read(log)
+    if (is.null(st)) next
+    undone <- .ai_api_rest(log)
+    was <- vapply(undone, function(r) as.character(st$request_md5[[r]] %||% NA_character_), "")
+    same <- if (is.null(st$request_md5)) identical(log, jobs$log_dir[1L]) else (was == now[undone]) %in% TRUE
+    left <- union(setdiff(left, unlist(st$requests)), undone[same])
+  }
+  # (no requests written now: the send is off, and says so)
+  if (!nrow(all)) left else all$request[all$request %in% left]
+}
+
+# The text of each request (`req`, tfl_ai_requests()) as a checksum, by its name
+.ai_api_request_md5 <- function(study_dir, req) {
+  stats::setNames(unname(tools::md5sum(file.path(study_dir, req$file))), req$request)
 }
 
 #' @rdname tfl_ai_api_start

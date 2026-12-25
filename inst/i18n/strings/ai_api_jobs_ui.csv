@@ -42,3 +42,5 @@
 "No request is ticked.","依頼が選ばれていません。"
 "Requests: %d of %d (%s)","依頼の数: %2$d のうち %1$d（%3$s）"
 "A request that was sent before is sent once more. It costs once more.","前に送った依頼は、もう一度送ります。もう一度費用がかかります。"
+"No answer yet: %s","まだ答えのない依頼: %s"
+"Requests: %d (%s)","依頼の数: %d（%s）"

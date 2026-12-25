@@ -68,7 +68,7 @@ ai_api_jobs_panel <- function(ns) {
 }
 
 # What a send needs, looked up without sending: the number of requests, the
-# study's connection, the requests the last job left; `why` the reason the
+# study's connection, the requests with no answer yet (.ai_api_left()); `why` the reason the
 # send button is off ("" when it is on).  `off`: the requests not ticked;
 # `pick` those that go with "Send to the AI", `all` every one (request,
 # outputs)
@@ -78,7 +78,7 @@ ai_api_jobs_panel <- function(ns) {
   conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
   has <- !is.null(d) && nrow(d) > 0L
   runs <- has && any(d$state == "running")
-  rest <- if (has && !runs) tryCatch(.ai_api_rest(d$log_dir[1L]), error = function(e) character()) else character()
+  rest <- if (has && !runs) tryCatch(.ai_api_left(study_dir, d), error = function(e) character()) else character()
   waits <- has && any(d$state == "running" & !is.na(d$waiting))
   wk <- if (waits) d$waiting[d$state == "running" & !is.na(d$waiting)][1L]
   why <- if (waits) t(if (identical(wk, "keys"))
@@ -112,8 +112,8 @@ ai_api_jobs_panel <- function(ns) {
         can$all$request[i], shiny::span(class = "text-muted", sprintf("(%s)", can$all$outputs[i]))))))
 }
 
-# The buttons: send, stop (while a job runs), send the rest (when the last
-# job left something), and why the send is off
+# The buttons: send, stop (while a job runs), send the rest (when requests
+# have no answer yet: which, beside it), and why the send is off
 .ai_jobs_buttons <- function(can, ns, t) {
   btn <- function(id, label, class, off = FALSE) {
     b <- shiny::actionButton(ns(id), label, class = paste("btn-sm", class))
@@ -130,6 +130,9 @@ ai_api_jobs_panel <- function(ns) {
       `data-can` = if (off) "0" else "1"),
     if (can$runs) btn("api_stop", paste0(t("Stop the send"), " (tfl_ai_api_stop)"), "btn-outline-danger"),
     if (length(can$rest)) btn("api_rest", paste0(t("Send the rest"), " (rest = TRUE)"), "btn-primary", off),
+    if (length(can$rest)) {
+      shiny::span(class = "small text-muted ai-jobs-left", sprintf(t("No answer yet: %s"), paste(can$rest, collapse = ", ")))
+    },
     if (off) shiny::span(class = "small text-muted ai-jobs-why", can$why))
 }
 
@@ -142,7 +145,8 @@ ai_api_jobs_panel <- function(ns) {
     title = t(if (rest) "Send the rest to the AI" else "Send the requests to the AI"),
     shiny::tags$ul(
       shiny::tags$li(if (part) sprintf(t("Requests: %d of %d (%s)"), length(can$pick), can$n, paste(can$pick, collapse = ", ")) else
-        sprintf(t("Requests: %d"), if (rest) length(can$rest) else can$n)),
+        if (rest) sprintf(t("Requests: %d (%s)"), length(can$rest), paste(can$rest, collapse = ", ")) else
+          sprintf(t("Requests: %d"), can$n)),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-"))),
     shiny::p(.ai_api_sends_said(t)),
     shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
