@@ -108,6 +108,25 @@ test_that("a TOC gives a report its own tokens, not the title lines the header h
   expect_identical(d$value[d$name == "OUTPUT_TITLE"], "Vital signs by visit")
 })
 
+test_that("2-1-1: a script's TOC import gives a report nothing its header or footer prints already, as the tab", {
+  skip_on_cran()
+  home <- local_home()
+  x <- suppressMessages(sample_study_copy(home))$planner
+  # (the sample's T-14-1-1: its title in the header, "SD = Standard Deviation." in its footer)
+  f <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("No.,Kind,Title,Population,Footnotes",
+               "T-14-1-1,Table,Demographic Characteristics,Safety Analysis Set,SD = Standard Deviation. | Source: ADSL"), f)
+  sp <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title",
+                                         population = "Population", footnote = "Footnotes"))
+  ch <- toc_changes(x, sp)
+  expect_identical(ch$lines[c("sheet", "toc")], data.frame(sheet = "footnotes", toc = "Source: ADSL"))
+  y <- toc_apply(x, sp, ch)
+  expect_identical(nrow(sheet_rows(y, "titles", "T-14-1-1")), 0L)
+  expect_identical(sheet_rows(y, "footnotes", "T-14-1-1")$left, "Source: ADSL")
+  # the same TOC again: no change
+  expect_identical(toc_changes(y, sp)$reports$status, "same")
+})
+
 test_that("a study whose header says no report tokens gets none from a TOC", {
   # (a study's header is its copy of its series' standard page, tflspec#1078
   # -- the test series' says {OUTPUT_TITLE} --, or the study's rows of a
