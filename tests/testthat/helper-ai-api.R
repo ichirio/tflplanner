@@ -103,6 +103,8 @@ signed_request <- function(req) httr2:::auth_sign(httr2:::req_prepare(req))
 # what AWS asks of every service but S3.  Returns the signature to compare
 # with the request's Authorization header.
 sigv4_signature <- function(req, secret) {
+  testthat::skip_if_not_installed("curl", "6.0.0")
+  testthat::skip_if_not_installed("openssl", "2.0.0")
   h <- httr2::req_get_headers(req, redacted = "reveal")
   auth <- h$Authorization
   scope <- sub("^.*Credential=[^/]+/([^,]+),.*$", "\\1", auth)

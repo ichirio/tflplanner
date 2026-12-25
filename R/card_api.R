@@ -57,8 +57,8 @@
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' s <- create_sample_study(run = FALSE)
-#' p <- add_card(s$planner, "T-14-1-1", "plan_paginate_rows", list(max_rows = 40L))
-#' p <- set_card_arg(p, "T-14-1-1", "plan_paginate_rows", "max_rows", 30)
+#' p <- add_card(s$planner, "14.1.2", "plan_paginate_rows", list(max_rows = 40L))
+#' p <- set_card_arg(p, "14.1.2", "plan_paginate_rows", "max_rows", 30)
 #' }
 #' options(old)
 #' @export

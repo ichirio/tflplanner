@@ -78,7 +78,7 @@
 #' d <- file.path(tempdir(), "req-study")
 #' dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
 #' if (requireNamespace("haven", quietly = TRUE)) {
-#'   haven::write_xpt(as.data.frame(lapply(adsl, function(x)
+#'   haven::write_xpt(as.data.frame(lapply(tflspec::adsl, function(x)
 #'     if (is.factor(x)) as.character(x) else x)), file.path(d, "adam", "adsl.xpt"))
 #'   tfl_ai_study_init(d, overwrite = TRUE)
 #'   r <- tfl_ai_write_requests(d, tfl_ai_read_shell(f),
