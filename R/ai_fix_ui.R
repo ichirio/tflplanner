@@ -62,7 +62,9 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
     if (is.null(x)) return(invisible())
     armed <<- list(p = p, id = id)
     adopted <- file.exists(file.path(tflspec::.study_path("outputs", p), paste0(id, ".yml")))
-    shiny::showModal(.ai_fix_modal(id, x, tfl_ai_api_study_connection(p), adopted, session$ns, t))
+    # (long findings: the body scrolls, the buttons stay in sight)
+    m <- .ai_fix_modal(id, x, tfl_ai_api_study_connection(p), adopted, session$ns, t)
+    shiny::showModal(htmltools::tagQuery(m)$find(".modal-dialog")$addClass("modal-dialog-scrollable")$allTags())
   }
   shiny::observeEvent(input$mend_go, {
     a <- armed
