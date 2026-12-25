@@ -71,7 +71,8 @@ test_that("the shipped results are what the SPEC and the templates make now", {
   plain <- function(f) {
     x <- paste(readLines(f, warn = FALSE, encoding = "latin1"), collapse = "\n")
     x <- gsub("[0-9]{2}[A-Z][a-z]{2}[0-9]{4} +[0-9]{2}:[0-9]{2}", "<time>", x)
-    gsub("[0-9a-f]{200,}", "<picture>", x)
+    # (the RTF breaks the picture into lines of 126 digits; its bytes differ with the fonts of the PC)
+    gsub("([0-9A-Fa-f]{20,}\n)+", "<picture>\n", x)
   }
   shipped <- tempfile("shipped")
   utils::unzip(system.file("sample", "DMY-001-SAMPLE", "results.zip", package = "tflplanner"), exdir = shipped)
