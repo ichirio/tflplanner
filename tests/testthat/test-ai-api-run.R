@@ -271,7 +271,7 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
   d <- api_study()
   local_api_run_home()
   withr::local_envvar(c(MY_SERVICE_TOKEN = "tok-fictional", ANTHROPIC_AUTH_TOKEN = "tok-fictional-2"))
-  marker <- file.path(withr::local_tempdir(), "seen.txt")
+  marker <- file.path(normalizePath(withr::local_tempdir(), "/"), "seen.txt")
   expr <- sprintf(paste0("!r \"is.null(writeLines(as.character(c(nzchar(Sys.getenv('ANTHROPIC_API_KEY')), ",
                          "nzchar(Sys.getenv('MY_SERVICE_TOKEN')))), '%s')) & SAFFL == 'Y'\""), marker)
   yml <- sub("  - id: AGE\n    method: continuous\n",
