@@ -340,6 +340,12 @@ test_that("a report's condition and R code are said to be added to the template'
   tpl[[1L]]$then <- "{evt_page_then}"
   h <- dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl)
   expect_no_match(h, "evt_page_then", fixed = TRUE)
+  # (nor in a field the report leaves blank: a name inside the definition is
+  # no value of the row, an argument's name is)
+  expect_true(.dcard_inner("{evt_page_then}", c("where", "by")))
+  expect_false(.dcard_inner("{where}", c("where", "by")))
+  expect_false(.dcard_inner("{evt_page_then}", NULL))
+  expect_false(.dcard_inner(theirs, "where"))
   tpl[[1L]]$then <- theirs
   expect_match(dc_html(list(list(id = "adsl_sub", then = mine)), tpl = tpl),
                "The template's own R code runs after it", fixed = TRUE)

@@ -9,6 +9,8 @@
 #   (tfl_schema(); the builder's and the spec card's (i), .arg_help());
 # - "defs": an argument's description in tfl_arg_defs() (the spec card's
 #   help when the schema has none, a series template's argument);
+# - "analysis": the label of an analysis of a table's or a listing's template
+#   (the heading of its arguments, .tpl_group_list());
 # - "series": a series value's description (series.yml's descriptions:,
 #   tfl_series_read(); the start screen's series table, .series_values_ui()).
 # A text tflspec gives in Japanese itself (`help: {en, ja}`, a def's
@@ -53,11 +55,23 @@
     }
   }
   for (sr in tflspec::tfl_series_list()$name) {
+    for (tn in .i18n_table_templates(sr)) {
+      ob <- .tpl_objects(.tflspec_fn(".tpl_def")(tn, NULL))
+      for (i in which(ob$step == "analysis")) add(ob$label[i], paste(tn, ob$id[i]), "analysis")
+    }
+  }
+  for (sr in tflspec::tfl_series_list()$name) {
     docs <- tryCatch(tflspec::tfl_series_read(sr)$descriptions, error = function(e) NULL)
     for (k in names(docs)) add(as.character(docs[[k]])[1L], paste(sr, k), "series")
   }
   out <- do.call(rbind, rows)
   out[!duplicated(out$text), , drop = FALSE]
+}
+
+# The templates of a series that make a table or a listing (its samples too)
+.i18n_table_templates <- function(sr) {
+  f <- list.files(file.path(tflspec::tfl_series_dir(sr), "templates"), "^(sample|t|l)_.*[.]ya?ml$")
+  paste0(sr, "/", sub("[.]ya?ml$", "", f))
 }
 
 # Every string constant a package holds: its functions' bodies and

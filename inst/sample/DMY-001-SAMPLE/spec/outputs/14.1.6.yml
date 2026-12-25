@@ -1,0 +1,70 @@
+spec_version: 3
+id: 14.1.6
+kind: table
+label: Demographic Characteristics
+template:
+  name: tflspec_v1/t_summary
+  from: ADSL
+  population: FAS
+  where: ~
+  by: TRT01P
+  page_by: ~
+  page_heading: ~
+  continuous: AGE
+  categorical:
+    - SEX
+    - AGEGR1
+    - RACE
+    - ETHNIC
+  total: true
+  total_label: Total
+  missing_row: true
+  missing_label: Missing
+  col_header_n_data: adsl_sub
+  denominator: ~
+  analysis_ids: ~
+  statistics: ~
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  labels:
+    AGE: Age (years)
+    SEX: Sex, n (%)
+    AGEGR1: Age group, n (%)
+    RACE: Race, n (%)
+    ETHNIC: Ethnicity, n (%)
+  value_labels:
+    SEX: !r study$codelists$SEX
+    AGEGR1: !r study$codelists$AGEGR1
+    RACE: !r study$codelists$RACE
+    ETHNIC: !r study$codelists$ETHNIC
+  nest: ~
+  cells:
+    'n': '{N}'
+    Mean (SD): '{mean} ({sd})'
+    Median: '{median}'
+    Min, Max: '{min}, {max}'
+  count_cell: ~
+  col_header: ~
+  col_header_values: ~
+  max_rows: 26
+  empty_text: No observations meet the reporting criteria.
+codelists:
+  RACE:
+    - value: WHITE
+    - value: BLACK OR AFRICAN AMERICAN
+    - value: ASIAN
+    - value: OTHER
+content: []
+page:
+  footnotes:
+    '1':
+      left: Percentages are of the subjects of each treatment group.
+

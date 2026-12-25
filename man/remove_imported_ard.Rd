@@ -29,10 +29,10 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (a few seconds: it writes and runs the ARD program)
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)  # the report's ARD program is written
-r <- run_ard(s, "T-14-1-2")  # the report's ARD, made in its own R process
+r <- run_ard(s, "14.1.2")  # the report's ARD, made in its own R process
 f <- tempfile(fileext = ".rds")
 saveRDS(r$ard, f)  # (here the same ARD stands for one made elsewhere)
-imp <- import_ard(s, f, output_id = "T-14-1-2", source = "CRO")
+imp <- import_ard(s, f, output_id = "14.1.2", source = "CRO")
 remove_imported_ard(s, imp$import_id)  # the file stays; the record says so
 ard_imports(s)[, c("import_id", "state")]
 }
