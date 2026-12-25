@@ -358,30 +358,67 @@ tfl_ai_doc_text <- function(path, file = NULL) {
   invisible(ok)
 }
 
-# The documents the person gave, each copied into ai/docs/ -- one in the
-# study's own docs/ too: the agent opens ai/ alone (#528) -- and for a
-# .docx / .pdf / workbook the text written beside it, ai/docs/<name>.md.  The paths the agent reads
-# (from the study folder): the text files, the documents themselves for the
-# rest; `from`: the document a text file stands for.
+# The documents the person gave (6-2-3-4-4).  Every one stands in the study's
+# docs/: one inside the study stays where it is, one from outside is copied
+# there (another file of that name in docs/ stops, .ai_book_into_docs()).
+# ai/docs/ holds only what the agent and the send read: the text made of a
+# .docx / .pdf / workbook ... (ai/docs/<name>.md), the copy of a .md / .txt
+# or other text file.  A document an earlier version put into ai/docs/ and
+# named from there stays there, nothing moved, its text beside it as before.
+# The paths the agent reads (from the study folder) are those texts; `from`:
+# the document in docs/ a text stands for (study-relative; NA for an earlier
+# study's text file).
 .ai_docs_place <- function(dir, docs) {
   if (!length(docs)) return(list(refs = character(), files = character(), from = character()))
   rd_ <- file.path(dir, "ai", "docs")
+  norm <- function(p) normalizePath(p, winslash = "/", mustWork = FALSE)
+  under <- function(p, d) startsWith(tolower(norm(p)), tolower(paste0(norm(d), "/")))
+  earlier <- vapply(docs, under, NA, d = rd_, USE.NAMES = FALSE)
+  text_kind <- tolower(tools::file_ext(docs)) %in% .ai_doc_exts()
+  # (the text file each one gives in ai/docs/: two of one name would write over each other)
+  name <- ifelse(text_kind, paste0(tools::file_path_sans_ext(basename(docs)), ".md"), basename(docs))
+  if (anyDuplicated(tolower(name))) {
+    stop(sprintf("Two documents give the same file %s in ai/docs/: rename one.",
+                 name[duplicated(tolower(name))][1L]), call. = FALSE)
+  }
   dir.create(rd_, recursive = TRUE, showWarnings = FALSE)
   refs <- character(length(docs))
   from <- rep(NA_character_, length(docs))
   files <- character()
   for (i in seq_along(docs)) {
-    text_kind <- tolower(tools::file_ext(docs[i])) %in% .ai_doc_exts()
-    to <- file.path(rd_, basename(docs[i]))
-    .file_copy_safe(docs[i], to)
-    refs[i] <- file.path("ai", "docs", basename(docs[i]))
+    orig <- if (earlier[i]) norm(docs[i]) else .ai_book_into_docs(docs[i], dir)
+    to <- file.path(rd_, name[i])
+    if (text_kind[i]) {
+      tfl_ai_doc_text(orig, file = to)
+    } else if (!earlier[i]) {
+      .file_copy_safe(orig, to)
+    }
+    refs[i] <- file.path("ai", "docs", name[i])
     files <- c(files, to)
-    if (!text_kind) next
-    md <- file.path(rd_, paste0(tools::file_path_sans_ext(basename(docs[i])), ".md"))
-    tfl_ai_doc_text(docs[i], file = md)
-    from[i] <- refs[i]
-    refs[i] <- file.path("ai", "docs", basename(md))
-    files <- c(files, md)
+    from[i] <- if (earlier[i]) {
+      if (text_kind[i]) file.path("ai", "docs", basename(docs[i])) else NA_character_
+    } else substring(norm(orig), nchar(norm(dir)) + 2L)
   }
   list(refs = gsub("\\\\", "/", refs), files = files, from = gsub("\\\\", "/", from))
+}
+
+# The text of a document made anew when the document is newer (a new version
+# of the SAP put over docs/sap.docx): each kept doc whose original in docs/
+# is newer than its text in ai/docs/.  Gives the texts rewritten.  An earlier
+# study's text file (no original named) and a document gone are left alone.
+.ai_docs_refresh <- function(dir) {
+  x <- .ai_agent_inputs_read(dir)
+  if (is.null(x) || !length(x$docs)) return(invisible(character()))
+  done <- character()
+  for (i in seq_along(x$docs)) {
+    from <- x$docs_from[i]
+    if (is.na(from) || !nzchar(from) || startsWith(from, "ai/")) next
+    orig <- file.path(dir, from)
+    txt <- file.path(dir, x$docs[i])
+    if (!file.exists(orig) || !file.exists(txt) || !isTRUE(file.mtime(orig) > file.mtime(txt))) next
+    if (tolower(tools::file_ext(orig)) %in% .ai_doc_exts()) tfl_ai_doc_text(orig, file = txt) else
+      .file_copy_safe(orig, txt)
+    done <- c(done, x$docs[i])
+  }
+  invisible(done)
 }

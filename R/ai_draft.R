@@ -645,8 +645,9 @@
   if (file.exists(to)) {
     same <- identical(unname(tools::md5sum(f)), unname(tools::md5sum(to)))
     if (same) return(normalizePath(to, "/"))
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(f)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(f), basename(f)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(file.copy(f, to))) {
@@ -670,8 +671,9 @@
                 normalizePath(to, "/", mustWork = FALSE))) return(to)
   if (file.exists(to)) {
     if (identical(unname(tools::md5sum(toc)), unname(tools::md5sum(to)))) return(to)
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(name)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(name), basename(name)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(suppressWarnings(file.copy(toc, to)))) {

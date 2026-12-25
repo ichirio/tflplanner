@@ -160,6 +160,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # `text` the block each is sent as, NA for one that cannot be sent (not
 # there, or no text format), `tokens` its estimate
 .ai_api_docs <- function(study_dir) {
+  # (a document put over by a newer version: its text made anew)
+  .ai_docs_refresh(study_dir)
   file <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(study_dir)$docs)))
   text <- vapply(file, function(f) {
     if (!tolower(tools::file_ext(f)) %in% names(.ai_doc_formats())) return(NA_character_)
