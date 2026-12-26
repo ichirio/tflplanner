@@ -46,6 +46,7 @@ test_that("a study without the setting shows the default; opening and saving som
 })
 
 test_that("the rounding list has sas and r only", {
+  skip_if_not(file.exists(test_path("..", "..", "R", "srv_study.R")), "source not available (installed package)")
   src <- paste(readLines(test_path("..", "..", "R", "srv_study.R"), encoding = "UTF-8"), collapse = "\n")
   expect_false(grepl("None forced", src, fixed = TRUE))
   expect_match(src, "setNames\\(c\\(\"r\", \"sas\"\\)", perl = TRUE)

@@ -106,10 +106,8 @@
   f <- file.path(dir, "check.rds")
   tmp <- file.path(dir, "check.tmp")
   saveRDS(x, tmp, compress = FALSE)
-  if (!isTRUE(suppressWarnings(file.rename(tmp, f)))) {
-    unlink(f)
-    file.rename(tmp, f)
-  }
+  # (one that cannot be put there is left out: the next has its rows too)
+  tryCatch(.rename_retry(tmp, f), error = function(e) message(conditionMessage(e)))
   invisible(f)
 }
 
@@ -122,7 +120,7 @@
   mine <- file.path(w$dir, "check-taken.rds")
   if (!isTRUE(suppressWarnings(file.rename(f, mine)))) return(NULL)
   on.exit(unlink(mine))
-  tryCatch(readRDS(mine), error = function(e) NULL)
+  .read_rds_retry(mine)
 }
 
 # Where a row is: the report, the sheet, its row and field, as one text
