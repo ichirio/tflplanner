@@ -687,7 +687,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   # (a column no row has anything in -- no report with a problem, no RTF
   # yet -- is not shown, its room the title's; a heading not broken inside
   # a word; the tick's column as narrow as its heading, #1203 G17)
-  w <- c(5, 10, 19, 11, 7, 12, 11, 5, 20)
+  w <- c(5, 10, 14, 11, 7, 17, 11, 5, 20)
   hide <- c(rep(FALSE, 7L), !rtf, !problems)
   w[3L] <- w[3L] + sum(w[hide])
   w[hide] <- 0
@@ -707,12 +707,23 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   out
 }
 
+# "WARNING (no program yet)" as a cell: WARNING on its first line, the bracket
+# on its own line, whole (the first problem's text gives way)
+.ai_noprog_cell <- function(x) {
+  m <- regmatches(x, regexec("^(WARNING)\\s*(.*)$", x))[[1L]]
+  if (length(m) != 3L) return(x)
+  list(m[[2L]], shiny::tags$br(), shiny::span(class = "text-nowrap", m[[3L]]))
+}
+
 # The Check cell of step 4's list: the status, and under it the reason of a
 # warning or an error (HTML; the texts escaped).  `status`: the cell's words,
 # `raw`: the report's status (ok / warning / error ...), `reason`: the
 # reasons, as .ai_manifest_reasons() gives them, or NULL.
 .ai_status_cells <- function(status, raw, ids, reason, t = identity) {
   out <- htmltools::htmlEscape(status)
+  # (a warning whose program cannot be made yet: the bracket on its own line, whole)
+  np <- grepl("^WARNING\\s*\\S", status)
+  out[np] <- sub("^(WARNING)\\s*(.*)$", "\\1<br><span class=\"text-nowrap\">\\2</span>", out[np])
   if (is.null(reason)) return(out)
   why <- .ai_reason_words(unname(reason[match(ids, names(reason))]), t)
   show <- as.character(raw) %in% c("warning", "error") & !is.na(why)

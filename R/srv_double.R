@@ -256,7 +256,7 @@
     if (!NROW(r)) return(NULL)
     r <- .review_language(r, lang)
     shiny::tagList(lapply(seq_len(nrow(r)), function(i) shiny::div(
-      class = paste("small", if (identical(r$level[i], "error")) "text-danger" else "text-warning"),
+      class = paste("small", if (identical(r$level[i], "error")) "text-danger" else "text-warning-emphasis"),
       r$message[i])))
   }
   output$dc_check <- shiny::renderUI(code_check_ui("data"))
