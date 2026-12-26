@@ -104,6 +104,14 @@ methods:
     kind: none
     note: differences in LS means between arms, with CI and p-value (args as for lsmeans);
       by and variables blank
+  - method: adjusted_means
+    label: Adjusted means and their differences from a control group
+    call: ard_adjusted_means
+    kind: none
+    note: 'adjusted means of an ANCOVA or an MMRM by arm, and the difference of each arm
+      from a control group, with CI and p-value (args: formula = CHG ~ TRT01P + BASE,
+      ref_group = "Placebo"; an MMRM by visit: formula = CHG ~ TRT01P * AVISIT + BASE *
+      AVISIT, model = "mmrm", visit = "AVISIT"); by and variables blank'
   - method: km
     label: Kaplan-Meier estimates
     call: cardx::ard_survival_survfit
