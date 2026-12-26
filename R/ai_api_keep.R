@@ -247,7 +247,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
   if (file.exists(w)) .ai_copy_to(w, .ai_api_written_file(study_dir, output_id)) else
     unlink(.ai_api_written_file(study_dir, output_id))
   unlink(f)
-  invisible(.ai_check_level(.ai_check_again(study_dir, output_id)$status))
+  invisible(.ai_check_level(.ai_state_of(.ai_check_again(study_dir, output_id))))
 }
 
 # One report checked and built again, and the kept check brought up to it
@@ -271,7 +271,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
   co$time <- Sys.time()
   co$confirm <- .ai_confirm(study_dir)
   co$checks <- ck
-  co$reports <- .ai_merge_levels(fresh$reports, ck)
+  co$reports <- .ai_add_state(study_dir, .ai_merge_levels(fresh$reports, ck), ck)
   .ai_check_keep(study_dir, co)
   co$reports[match(id, co$reports$output_id), ]
 }

@@ -36,7 +36,7 @@ toast_ids <- function(seen) vapply(seen$notes, function(n) n$id, "")
 # its content step
 add_demog_no_vars <- function(session, output) {
   session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                    modal_id = "99-1", modal_desc = "Demography", modal_section = "Sec A")
+                    modal_id = "T-99-1", modal_desc = "Demography", modal_section = "Sec A")
   session$setInputs(add_ok = 1)
   # (its arguments put in the builder after Add, spec 2-4-1)
   tpl_fill(session, output, "T-99-1", list(population = "SAF", by = "TRT01A"))
