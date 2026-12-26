@@ -42,3 +42,31 @@ test_that("a rule's refusal is on the card as soon as it holds, and goes with it
     expect_length(.tpl_missing_report(rv$p, "T-REF"), 0L)
   }))
 })
+
+test_that("Update preview says the rule and runs nothing that could only fail", {
+  skip_on_cran()
+  home <- local_home()
+  s <- refused_study(home)
+  s$planner$spec$outputs[["T-REF"]]$template$args$compare <- "Drug A"
+  skip_if(is.null(.tpl_refused(s$planner, "T-REF")), "a tflspec whose rules do not say so")
+  said <- character()
+  runs <- 0L
+  note <- .error_note_ui
+  testthat::local_mocked_bindings(
+    .error_note_ui = function(msg, ...) {
+      said <<- c(said, paste(as.character(msg), collapse = " "))
+      note(msg, ...)
+    },
+    fetch_ard = function(...) {
+      runs <<- runs + 1L
+      stop("not to be run")
+    })
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-REF", nav = "make", step = "content", content_nav = "content")
+    said <<- character()
+    session$setInputs(b_preview = 1L)
+    expect_identical(runs, 0L)
+    expect_identical(said, .tpl_refused(rv$p, "T-REF")$text)
+  }))
+})

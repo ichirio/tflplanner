@@ -103,7 +103,7 @@ Opus または Fable を選べるプランを選んでください。
 | `docs/shells.xlsx` | 注釈付きシェル（6 シート。1 シート＝1 シェル） |
 | `docs/adam_spec.xlsx` | ADaM の仕様（Pinnacle 21 の形） |
 | `data/adam/` | ADaM 5 つ（adsl・adae・adlb・advs・adtte） |
-| `ai/docs/sap.docx` | SAP（エージェントの参考資料） |
+| `docs/sap.docx` | SAP（エージェントの参考資料。読むのはそのテキスト `ai/docs/sap.md`） |
 
 材料には、わざと決められない所を残しています。エージェントが黙って決めずに聞いてくるかを見てください。
 

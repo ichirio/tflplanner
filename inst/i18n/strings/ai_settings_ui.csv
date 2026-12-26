@@ -13,7 +13,7 @@
 "Stopped at: %s%s.","止まった所: %s%s。"
 "AI settings","AI の設定"
 "This study's connection (study.yml's ai: connection)","この試験のつなぎ先 (study.yml の ai: connection)"
-"The API sends for ""2 The agent writes the SPEC"" use this connection. For now they are sent from R: tfl_ai_api_start(), the jobs tfl_ai_api_jobs().","「2 エージェントで SPEC を作成」を API で送るときは、このつなぎ先を使います。送信は今は R から行います: tfl_ai_api_start()、ジョブは tfl_ai_api_jobs()。"
+"The API sends for ""2 The agent writes the SPEC"" use this connection. They are sent there, with ""Send to the AI (tfl_ai_api_start)"".","「2 エージェントで SPEC を作成」を API で送るときは、このつなぎ先を使います。送信は「2 エージェントで SPEC を作成」の「AI に送る (tfl_ai_api_start)」で行います。"
 "Connections","つなぎ先"
 "Add a connection","つなぎ先を加える"
 "The study's connection written into study.yml (ai: connection): %s","試験のつなぎ先を study.yml に書き込みました (ai: connection): %s"

@@ -172,6 +172,80 @@ test_that("step 4: the buttons tick the new, the updated and the changed drafts"
   })
 })
 
+test_that("6-5-1-9: a draft unticked stays so when the open study is read again; another study has its own ticks", {
+  .copy_mocks()
+  # (the folder is read, as the real one does: read again with the study)
+  local_mocked_bindings(.ai_list = function(dir) {
+    force(dir)
+    .copy_list()
+  })
+  where <- shiny::reactiveVal("a")
+  again <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, shiny::reactive({ again(); where() }), shiny::reactiveVal(0L),
+                   function(...) TRUE, notify = function(...) NULL, guarded = function(x) x, t = function(x) x)
+  }, {
+    session$flushReact()
+    session$setInputs(list_none = 1)
+    expect_match(output$list_ticked$html, "0 ticked", fixed = TRUE)
+    # (a connection chosen, a check: the same folder)
+    for (i in 1:2) {
+      again(i)
+      session$flushReact()
+      expect_match(output$list_ticked$html, "0 ticked", fixed = TRUE)
+    }
+    where("b")
+    session$flushReact()
+    session$flushReact()
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+  })
+})
+
+test_that("6-5-1-9: what the person unticked only the person ticks again, also after an ERROR in between; a draft never seen is ticked", {
+  st <- c(A = "ok", B = "ok", C = "no answer")
+  local_mocked_bindings(
+    .ai_list = function(dir) {
+      force(dir)
+      d <- .copy_list()[1:3, ]
+      d$status <- unname(st)
+      d$file <- "ai/spec/outputs/x.yml"
+      d
+    },
+    .ai_adopt_plan = function(dir, ids) data.frame(output_id = ids, status = "new"))
+  ver <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, function() tempdir(), ver, function(...) TRUE, notify = function(...) NULL,
+                   guarded = function(x) x, t = function(x) x)
+  }, {
+    said <- function(...) {
+      now <- c(...)
+      st[names(now)] <<- now
+      ver(shiny::isolate(ver()) + 1L)
+      session$flushReact()
+      session$flushReact()
+      output$list_ticked$html
+    }
+    session$flushReact()
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+    # by its box: A away, at ERROR, mended
+    session$setInputs(ck_toggle = list(id = "A", on = FALSE))
+    expect_match(said(A = "error"), "1 ticked", fixed = TRUE)
+    expect_match(said(A = "ok"), "1 ticked", fixed = TRUE)
+    # B, still ticked, comes back ticked; C, answered for the first time, is ticked
+    said(B = "error")
+    expect_match(said(B = "ok"), "1 ticked", fixed = TRUE)
+    expect_match(said(C = "ok"), "2 ticked", fixed = TRUE)
+    # ticked again by the person: it counts as any other
+    session$setInputs(ck_toggle = list(id = "A", on = TRUE))
+    said(A = "error")
+    expect_match(said(A = "ok"), "3 ticked", fixed = TRUE)
+    # by a button: none, then one mended
+    session$setInputs(list_none = 1)
+    said(A = "error")
+    expect_match(said(A = "ok"), "0 ticked", fixed = TRUE)
+  })
+})
+
 test_that("step 4: one confirmation; overwrite copies both, the other button only the new ones", {
   calls <- list()
   shown <- list()
@@ -282,4 +356,47 @@ test_that("#1185: step 4's RTF is the latest official run's, else the build's, e
   # an opener that fails: why, for the notice
   expect_match(.ai_open_file("x.rtf", function(f) stop("no viewer")), "no viewer")
   expect_null(.ai_open_file("x.rtf", function(f) invisible(f)))
+})
+
+test_that("step 4's differences: under a map with some entries changed, the others are said to be the same", {
+  skip_if_not("tfl_arg_defs" %in% getNamespaceExports("tflspec"))
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "adam"))
+  saveRDS(getExportedValue("tflspec", "adsl"), file.path(d, "adam", "adsl.rds"))
+  invisible(suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "GCX")))
+  dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE)
+  dir.create(file.path(d, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  head <- "spec_version: 3\nid: T-X-1\nkind: table\ntemplate:\n  name: tflspec_v1/t_by_visit\n  by: TRT01A\n  cells:\n"
+  rows <- "    n: '{N}'\n    Mean (SD): '%s'\n    Median: '{median}'\n    Min, Max: '{min}, {max}'\n"
+  writeLines(paste0(head, sprintf(rows, "{mean} ({sd})"), "content: []\n"), file.path(d, "spec", "outputs", "T-X-1.yml"))
+  writeLines(paste0(head, sprintf(rows, "{mean}"), "content: []\n"), file.path(d, "ai", "spec", "outputs", "T-X-1.yml"))
+  x <- .ai_adopt_diff(d, "T-X-1")
+  # (one difference: the same-line is not one of the table's rows)
+  expect_identical(x$where, "template.cells.Mean (SD)")
+  same <- attr(x, "same")
+  expect_identical(same$where, "template.cells")
+  # (the names are the map's: "Min, Max" is one row, its comma is its own)
+  expect_identical(strsplit(same$names, "\n", fixed = TRUE)[[1L]], c("n", "Median", "Min, Max"))
+  expect_identical(.ai_same_line(same$where, same$names, tr),
+                   "template.cells: The other 3 rows are the same: \"n\", \"Median\", \"Min, Max\"")
+  expect_identical(.ai_same_line("w", "n", tr), "w: The other row is the same: \"n\"")
+  expect_identical(.ai_same_line("w", paste(letters[1:6], collapse = "\n"), tr), "w: The other 6 rows are the same")
+  # (rows taken away only: the others are still said)
+  writeLines(paste0(head, "    n: '{N}'\n    Median: '{median}'\n", "content: []\n"), file.path(d, "ai", "spec", "outputs", "T-X-1.yml"))
+  y <- .ai_adopt_diff(d, "T-X-1")
+  expect_true(all(y$change == "removed"))
+  expect_identical(strsplit(attr(y, "same")$names, "\n", fixed = TRUE)[[1L]], c("n", "Median"))
+  # (nothing differs: no table, no line)
+  file.copy(file.path(d, "spec", "outputs", "T-X-1.yml"), file.path(d, "ai", "spec", "outputs", "T-X-1.yml"), overwrite = TRUE)
+  expect_null(.ai_adopt_diff(d, "T-X-1"))
+})
+
+test_that("6-4-1-7 with the map's equal entries: step 4's dialog says what the copy adds and what stays the same, each in its own line", {
+  # (what the copy will write into a draft: its widths, the overall row's over_variables)
+  expect_identical(.ai_adds_lines(list(overall = character(), widths = character()), tr), NULL)
+  l <- .ai_adds_lines(list(overall = "T-14-3-1", widths = c("T-1", "T-2")), tr)
+  expect_identical(l, c("Column widths (the usual proportions, the draft has none): T-1, T-2",
+                        "over_variables = TRUE for the overall row, which needs it: T-14-3-1"))
+  expect_identical(.ai_adds_lines(list(overall = "T-9", widths = character()), tr),
+                   "over_variables = TRUE for the overall row, which needs it: T-9")
 })

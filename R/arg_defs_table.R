@@ -293,6 +293,22 @@
   paste(v, collapse = ", ")
 }
 
+# A map read back from its field, with the entries the field only echoed kept
+# as they were: a text cell shows a value of several parts (a guard and its
+# fallback, `!r` among them) as one text, so an entry whose text is the shown
+# one's text is the shown one itself, not that text -- only an entry typed
+# over is the report's new value
+.tbl_keep_entries <- function(v, shown) {
+  if (!is.list(v) || is.object(v) || is.null(names(v)) || !is.list(shown) || is.object(shown) ||
+      is.null(names(shown))) return(v)
+  for (k in intersect(names(v), names(shown))) {
+    s <- shown[[k]]
+    if (is.character(v[[k]]) && length(v[[k]]) == 1L && !identical(s, v[[k]]) &&
+        identical(.tbl_cell_text(s, "text"), v[[k]])) v[[k]] <- s
+  }
+  v
+}
+
 # A map typed in an R cell -- {F: Woman, M: Man}, the form the SPEC writes --
 # as its map, each entry a text (N, Y and 1 stay as typed); NULL for any other
 # text, which is R (a block of R is no such map)
@@ -586,8 +602,14 @@
 # A long R text (a condition) is in the same box, which grows with it: seen
 # whole, not cut at the field's edge
 # `blank`: what a select says while nothing is picked
-.tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL, blank = "") {
+.tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL, blank = "", locked = FALSE) {
   base <- "form-control form-control-sm rp-tbl-cell"
+  # (a value of several cases: shown as its text, read only -- the SPEC
+  # holds it, an edit here would write the cases as one plain text)
+  if (isTRUE(locked)) {
+    return(shiny::tags$input(type = "text", class = paste(base, "rp-tbl-locked"), value = text, readonly = NA,
+                             title = tr("A value of several cases: edit it in the SPEC", lang)))
+  }
   if (!is.null(ph) && (is.na(ph) || !nzchar(ph))) ph <- NULL
   if (!kind %in% c("pick", "list", "number_text") &&
       (grepl("\n", text, fixed = TRUE) || (identical(kind, "r") && nchar(text) > 24L))) {
@@ -618,10 +640,20 @@
          if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]]))
 }
 
+# whether a map's row holds a value of several cases (a guard and its
+# fallback: `!r` among them), which a text cell cannot say back -- its row's
+# value cell is then read only
+.tbl_row_locked <- function(spec, value, cells) {
+  if (!identical(spec$shape, "map") || !is.list(value) || is.object(value) || is.null(names(value)) ||
+      !identical(spec$kinds[[2L]], "text")) return(FALSE)
+  k <- match(cells[[1L]], names(value))
+  !is.na(k) && !.tbl_cell_holds(value[[k]], "text")
+}
+
 # one row: its cells and its buttons (up, down when the rows move; remove).
 # `ph`: each cell's light candidate (NULL: none); `cand`: a row that is a
 # candidate only (a series value the report does not give: its key light too)
-.tbl_row <- function(spec, cells, dls, lang = "en", ph = NULL, cand = FALSE) {
+.tbl_row <- function(spec, cells, dls, lang = "en", ph = NULL, cand = FALSE, locked = FALSE) {
   t <- function(x) tr(x, lang)
   shiny::tags$tr(
     class = paste("rp-tbl-row", if (isTRUE(cand)) "rp-tbl-cand"),
@@ -629,7 +661,8 @@
       shiny::tags$td(class = paste("rp-tbl-td", .tbl_col_class(spec, j)),
                      .tbl_cell(spec$kinds[[j]], cells[[j]] %||% "", dls[[j]], spec$choices[[j]], lang,
                                ph = if (length(ph) >= j) ph[[j]],
-                               blank = if (length(spec$blank) >= j) spec$blank[[j]] else ""))
+                               blank = if (length(spec$blank) >= j) spec$blank[[j]] else "",
+                               locked = j == 2L && isTRUE(locked)))
     }),
     shiny::tags$td(
       class = "rp-tbl-tools",
@@ -733,7 +766,8 @@
       fixed_body(!after),
       shiny::tags$tbody(class = "rp-tbl-body",
                         if (!length(body)) .tbl_empty_row(n, lang),
-                        lapply(body, function(r) .tbl_row(spec, r$cells, dls, lang, ph = r$ph, cand = r$cand))),
+                        lapply(body, function(r) .tbl_row(spec, r$cells, dls, lang, ph = r$ph, cand = r$cand,
+                                                           locked = .tbl_row_locked(spec, value, r$cells)))),
       fixed_body(after)),
     shiny::tags$template(class = "rp-tbl-tpl", .tbl_row(spec, spec$new %||% rep("", n), dls, lang)),
     lists,
