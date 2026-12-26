@@ -185,6 +185,13 @@ templates/style_table.yml:
     template: style_table
   at: 2026-12-17 21:01:46
   md5: 3b906b22ee3ea41bef912193a34fa46b
+templates/t_ae_sev_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_sev_soc_pt
+  at: 2026-12-26 13:41:20
+  md5: 51d972646f98a65cc9d6a10d67f3c5d6
 templates/t_by_visit.yml:
   from:
     source: package
