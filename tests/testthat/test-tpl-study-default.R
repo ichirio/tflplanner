@@ -24,7 +24,7 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
   shiny::testServer(server_for("TSTD"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
                       modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SD-1"
@@ -65,7 +65,7 @@ test_that("a number field shows the value that applies, the series' too, and sho
   shiny::testServer(server_for("TNUM"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
                       modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SD-1"
@@ -158,7 +158,7 @@ test_that("a series default is shown as the field's value, and no edit writes it
   shiny::testServer(server_for("TSER"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_event"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SE-1",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SE-1",
                       modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SE-1"

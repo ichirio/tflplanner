@@ -371,3 +371,35 @@ test_that("rtfreporter's values to insert are said in Japanese", {
   s <- .strings()
   expect_identical(setdiff(d$description, s$en[nzchar(s$ja)]), character())
 })
+
+test_that("3-14-2-1: each value says the file it is written in; 3-13-2-1: the layer below a report's own value is read under it", {
+  skip_on_cran()
+  p <- page_sample()
+  sp <- .pgs_spec(p)
+  f <- .pgs_files(sp, "T-14-3-1")
+  dir <- sp$study$dir
+  expect_identical(names(f), c("own", "def:compact", "def:page_standard", "study"))
+  expect_true(all(file.exists(file.path(dir, unlist(f)))))
+  expect_match(f$own, "outputs/T-14-3-1.yml", fixed = TRUE)
+  expect_match(f[["def:page_standard"]], "page_standard.yml", fixed = TRUE)
+  # a definition's own form: its own file
+  expect_match(.pgs_files(sp, "@tflspec_v1/page_small")$own, "page_small.yml", fixed = TRUE)
+  h <- as.character(.page_form_ui(p, "T-14-3-1", identity))
+  expect_match(h, sprintf("title=\"Written in %s\"", f[["def:compact"]]), fixed = TRUE)
+  below <- function(h) {
+    h <- gsub("\n *", "", h)
+    regmatches(h, gregexpr("<div class=\"pg-below\">.*?</div>", h, perl = TRUE))[[1L]]
+  }
+  # an argument: compact's 0.5 stays in sight under the report's 0.7
+  n0 <- length(below(h))
+  q <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_left_in", 0.7)
+  b <- below(as.character(.page_form_ui(q, "T-14-3-1", identity)))
+  expect_length(b, n0 + 1L)
+  expect_true(any(grepl("compact", b, fixed = TRUE) & grepl(">0.5</span>", b, fixed = TRUE)))
+  # a line of the header, and one left out
+  q <- .pgs_set_line(p, "T-14-1-1", "header", "first:1", left = "Another company")
+  b <- below(as.character(.page_form_ui(q, "T-14-1-1", identity)))
+  expect_true(any(grepl("page_standard", b, fixed = TRUE) & grepl("{COMPANY}", b, fixed = TRUE)))
+  # nothing below a value only the report has
+  expect_null(.pg_below(NA_character_, "x", NA, identity))
+})

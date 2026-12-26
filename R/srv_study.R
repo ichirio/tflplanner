@@ -880,8 +880,9 @@
     open_id <- shiny::isolate(if (has_study()) rv$study$meta$study_id)
     # a study whose run is going on (an official run in the background;
     # an official run started before this app, which goes on by itself)
-    running <- unique(c(if (!is.null(rv$job)) rv$job_study,
-                        tryCatch(.live_runs()$study_id, error = function(e) NULL)))
+    # (an AI send: its own mark, n of N, put on by the page -- ai_job_notice.R)
+    live <- tryCatch(.live_runs(), error = function(e) NULL)
+    running <- unique(c(if (!is.null(rv$job)) rv$job_study, live$study_id[!live$kind %in% "ai_api"]))
     v <- data.frame(
       a = .study_list_ids(d, open_id, running, t),
       b = d$title, e = substr(d$saved, 1L, 16L),
@@ -1425,8 +1426,27 @@
       note <- .old_codelists_note(s$path)
       if (!is.null(note)) notify(t(note), "warning")
       rv$studies_ver <- rv$studies_ver + 1L
-      bslib::nav_select("nav", "outputs")
+      # (`then`: from the message of an AI send that ended, its result)
+      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else bslib::nav_select("nav", "outputs")
     }
+  }
+  see_ai_job <- function() {
+    go("ai")
+    bslib::nav_select("ai-step", "requests")
+  }
+  # an AI send seen from the whole app (6-6-1-18-1 to -4, ai_job_notice.R)
+  if (.ai_drafts_on()) {
+    open_study_now <- shiny::reactive(if (has_study()) rv$study$meta$study_id)
+    ai_job_notice_server(
+      input, session, t, open_id = open_study_now, jobs = session$userData$ai$api_jobs$jobs,
+      known = function(id) id %in% c(open_study_now(), studies()$study_id),
+      see = function(id) {
+        if (identical(id, open_study_now())) return(see_ai_job())
+        d <- studies()
+        d <- d[d$study_id %in% id, , drop = FALSE][1L, ]
+        attr(d, "then") <- "ai_job"
+        open_row(d)
+      })
   }
   shiny::observeEvent(input$open_study, open_row(selected_study()))
   shiny::observeEvent(input$open_study2, open_row(shown_study()))
@@ -2117,11 +2137,22 @@
     }
     v
   }
+  # The list is drawn again at every change of the study (rv$ver).  It says
+  # which report is chosen only when the server chooses one itself -- the
+  # first fill (the start report), a report added or copied (rv$want, the
+  # page's news tgt_pick()), or when the page's choice is no longer in the
+  # list; otherwise the page keeps its own choice: what the server read of it
+  # (input$target) can be behind a pick still on its way, and sent back it
+  # replaced the pick (#1064, #1469).  A list that reads as the last one sent
+  # is not sent; another one goes without a choice, and the page sets it
+  # keeping its own (.target_choices_js).
+  tgt_last <- new.env()
   shiny::observe({
     rv$ver
     p <- shiny::isolate(rv$p)
     ids <- if (is.null(p)) character() else output_ids(p)
-    cur <- tgt_pick() %||% shiny::isolate(input$target)
+    pick <- tgt_pick()
+    cur <- pick %||% shiny::isolate(input$target)
     ch <- if (is.null(p)) c("-" = .all_rows) else
       stats::setNames(list(
         stats::setNames(ids, ids),
@@ -2131,9 +2162,16 @@
     vals <- c(ids, .default_rows, .all_rows)
     want <- shiny::isolate(rv$want)
     rv$want <- NULL
+    server_chose <- (length(want) && !is.na(want) && want %in% vals) || !is.null(pick)
+    if (!server_chose && !is.null(tgt_last$ch) && !is.null(cur) && cur %in% vals) {
+      if (!identical(ch, tgt_last$ch)) session$sendCustomMessage("rp-target-choices", .target_choices_msg(ch))
+      tgt_last$ch <- ch
+      return()
+    }
     sel <- if (length(want) && !is.na(want) && want %in% vals) want else
       if (!is.null(cur) && cur %in% vals) cur else
         if (length(ids)) ids[1L] else .default_rows
+    tgt_last$ch <- ch
     shiny::updateSelectInput(session, "target", choices = ch, selected = sel)
   })
   # the Template series card (R/srv_series.R)
@@ -2184,3 +2222,34 @@ $(document).on('click', '.tp-copy-error', function() {
   }
 });
 "
+
+# The report list as the page sets it (.target_choices_js): the groups
+# (label, values and their labels), from the choices of updateSelectInput()
+# -- a plain vector (no study: one row) is one group of no label
+.target_choices_msg <- function(ch) {
+  grp <- function(label, v) list(label = label, values = I(unname(as.character(v))),
+                                 labels = I(names(v) %||% unname(as.character(v))))
+  if (is.list(ch)) {
+    unname(Map(grp, names(ch), ch))
+  } else {
+    list(grp(NA_character_, ch))
+  }
+}
+
+# The page's half: new options for the report select, its own choice kept and
+# nothing sent to the server (silent: no change event, so no "nothing
+# chosen" in between)
+.target_choices_js <- paste(
+  "Shiny.addCustomMessageHandler('rp-target-choices', function(groups) {",
+  "  var el = document.getElementById('target'), s = el && el.selectize;",
+  "  if (!s) return;",
+  "  var cur = s.getValue();",
+  "  s.clear(true); s.clearOptions(true); s.clearOptionGroups();",
+  "  groups.forEach(function(g) {",
+  "    var gid = g.label === null ? null : String(g.label);",
+  "    if (gid !== null) s.addOptionGroup(gid, {label: gid, value: gid});",
+  "    g.values.forEach(function(v, i) {",
+  "      var o = {value: v, label: g.labels[i]}; if (gid !== null) o.optgroup = gid; s.addOption(o); }); });",
+  "  s.refreshOptions(false);",
+  "  if (cur && s.options[cur]) s.setValue(cur, true);",
+  "});", sep = "\n")

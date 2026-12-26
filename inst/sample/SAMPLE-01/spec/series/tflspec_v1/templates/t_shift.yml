@@ -186,7 +186,10 @@ params:
     description: "The data row the percentages divide by; empty for
       col_header_n_data's row.  For the subjects tested, a row of one record
       a subject and parameter (from the records row, distinct: [USUBJID,
-      PARAMCD]): each parameter's count comes from the analysis's by."
+      PARAMCD]): each parameter's count comes from the analysis's by.  For a
+      laboratory shift use t_lab_shift or t_lab_shift_grade, which do it
+      themselves."
+    help: {ja: "パーセントの分母とするデータ行。指定しない時は col_header_n_data の行。検査した被験者を分母にするには、記録の行から 1 被験者・1 パラメータにしたデータ行（distinct: [USUBJID, PARAMCD]）を指定します。臨床検査のシフトには、これを自分で行う t_lab_shift か t_lab_shift_grade を使います。"}
   analysis_ids:
     type: map<string,string>
     input: table

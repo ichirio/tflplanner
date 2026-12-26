@@ -576,7 +576,7 @@
 }
 
 # Said when what the read was for has changed (the workbooks, their sheets)
-.ai_stale_msg <- "The workbook or its sheets changed: press \"Read\" again to count the requests."
+.ai_stale_msg <- "The workbook or its sheets changed: press \"Read and check\" again to count the requests."
 
 # The reports a request holds by default: one for a coding agent (it
 # answers, checks and fixes each report in turn), tflspec's 3 for a chat
@@ -1231,10 +1231,11 @@
   p <- trimws(gsub("\\", "/", as.character(p), fixed = TRUE))
   p <- gsub('^"|"$', "", p)
   p <- p[!is.na(p) & nzchar(p)]
-  d <- sub("/+$", "", normalizePath(dir, "/", mustWork = FALSE))
+  d <- sub("/+$", "", .ai_norm_path(dir))
   vapply(p, function(x) {
     if (!.ai_is_abs(x)) return(x)
-    n <- normalizePath(x, "/", mustWork = FALSE)
+    # (a file not there yet too: named as its folder is)
+    n <- .ai_norm_path(path.expand(x))
     if (startsWith(tolower(n), paste0(tolower(d), "/"))) substring(n, nchar(d) + 2L) else x
   }, "", USE.NAMES = FALSE)
 }

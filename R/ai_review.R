@@ -242,7 +242,7 @@
 # workbook's report sheet says are; `cells`: the study's cells
 # (.review_no_false_rows(); a workbook alone knows no study)
 .ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list(),
-                            figures = character(), cells = list()) {
+                            figures = character(), cells = list(), templates = NULL) {
   sheets <- .ai_read_sheets(path)
   known <- .ai_sheet_columns()
   rows <- list()
@@ -311,6 +311,9 @@
   got <- stats::setNames(lapply(kinds, read), kinds)
   ard <- got$ard %||% others$ard
   spec <- got$table %||% others$table
+  # (the template each report was expanded from: tflspec's table rules say
+  # nothing of the rows a template writes itself, SR1510)
+  if (!is.null(spec) && is.data.frame(templates)) attr(spec, "templates") <- templates
   # (the table rules ask the report sheet whether a report's content is its
   # own code: no column key and no cells are missed then)
   if (!is.null(got$table) && !is.null(got$report)) spec$report <- got$report$report
@@ -580,7 +583,8 @@
     if (ok) {
       br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
                             printed = .ai_printed_titles(dir),
-                            figures = .ai_folder_figures(dir), cells = .ai_folder_cells(dir))$rows
+                            figures = .ai_folder_figures(dir), cells = .ai_folder_cells(dir),
+                            templates = b$table[["_templates"]])$rows
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]

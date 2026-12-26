@@ -28,7 +28,7 @@ test_that("the list's table: drawn with a new, a renamed and a removed report wh
     expect_gt(n, 0L)
     expect_true("T-14-1-1" %in% drawn[[n]])
     # added by the dialog: the builder opens, the table left as it is
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "NEW-1",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-NEW-1",
                       modal_desc = "Own title", modal_tpl_table = "tflspec_v1/t_summary")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     show()

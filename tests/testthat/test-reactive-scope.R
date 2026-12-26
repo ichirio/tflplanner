@@ -127,6 +127,7 @@ test_that("a program's checksum is the same however often it is worked out", {
   expect_identical(.body_hash(c(code, "z <- 3")) == h, FALSE)
   # the same as md5sum() of the body written to a file of its own
   f <- tempfile()
-  writeLines(enc2utf8(code[-2]), f, useBytes = TRUE)
+  # (each line ended by \n, on Windows too)
+  writeBin(charToRaw(paste0(enc2utf8(code[-2]), "\n", collapse = "")), f)
   expect_identical(h, unname(tools::md5sum(f)))
 })

@@ -163,7 +163,7 @@ test_that("6-6-1-8, 6-6-3-3: the logs: run.csv a row a round, the folder's files
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
   log <- attr(res, "log_dir")
   expect_match(basename(log), "^[0-9]{8}-[0-9]{6}$")
-  expect_identical(dirname(log), file.path(d, "ai", "api", "logs"))
+  expect_identical(normalizePath(dirname(log), "/"), normalizePath(file.path(d, "ai", "api", "logs"), "/"))
   rc <- utils::read.csv(file.path(log, "run.csv"), stringsAsFactors = FALSE)
   expect_identical(rc$round, 1:2)
   expect_true(all(c("input_tokens", "cache_write_tokens", "cache_read_tokens", "output_tokens",
@@ -271,7 +271,7 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
   d <- api_study()
   local_api_run_home()
   withr::local_envvar(c(MY_SERVICE_TOKEN = "tok-fictional", ANTHROPIC_AUTH_TOKEN = "tok-fictional-2"))
-  marker <- file.path(withr::local_tempdir(), "seen.txt")
+  marker <- file.path(normalizePath(withr::local_tempdir(), "/"), "seen.txt")
   expr <- sprintf(paste0("!r \"is.null(writeLines(as.character(c(nzchar(Sys.getenv('ANTHROPIC_API_KEY')), ",
                          "nzchar(Sys.getenv('MY_SERVICE_TOKEN')))), '%s')) & SAFFL == 'Y'\""), marker)
   yml <- sub("  - id: AGE\n    method: continuous\n",

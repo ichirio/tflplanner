@@ -39,9 +39,16 @@
     # (the description is the report's title, `label:`: every report has one)
     if (!dlg_require(c(modal_id = t("Report ID (output_id)"), modal_desc = t("Description")),
                      extra = tpl_missing_ids())) return(refused())
-    id <- .id_with_prefix(input$modal_id, input$modal_type)
+    # (the ID as typed, the spaces around cut)
+    id <- trimws(input$modal_id)
     # (pressed twice: only the "Loading ..." the second click put up to go)
     if (identical(dlg_made$id, id)) return(session$sendCustomMessage("rp-report-ready", TRUE))
+    # (an ID the list has: refused here, naming it, 2-3-1)
+    taken <- tryCatch(.check_id_free(rv$p, id), error = function(e) e)
+    if (inherits(taken, "error")) {
+      refused()
+      return(notify(.error_text(taken, t), "error"))
+    }
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
@@ -708,11 +715,14 @@
     }
     # (the columns field shows its edit already, and a redraw takes the focus
     # from its table: the card is drawn again only when what it shows around
-    # the field changes -- the field given or not, the required ones missing.
+    # the field changes -- the field given or not, its value the template's
+    # or the report's own (its badge), the required ones missing.
     # A table field's is put off until the focus leaves the table
     # (tpl_tbl_left): the first value typed into it is never cut off)
     around <- is.null(tp$args[[a]]) != is.null(args[[a]]) ||
-      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study))
+      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study)) ||
+      (type %in% c("columns", "table") &&
+         (a %in% tpl_changed(tp)) != (a %in% tpl_changed(list(name = name, args = args))))
     redraw <- !type %in% c("columns", "table") || (around && !identical(type, "table"))
     # (the "(none)" button is outside the table: drawn again at once)
     if (identical(type, "table") && .is_unset(val)) redraw <- TRUE
@@ -1485,7 +1495,7 @@
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
     body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
-      shiny::p(class = "small text-muted", t("Update preview draws the figure."))
+      run_made_note(id) %||% shiny::p(class = "small text-muted", t("Update preview draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)

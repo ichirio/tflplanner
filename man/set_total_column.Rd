@@ -37,9 +37,9 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
-x <- set_total_column(s$planner, "14.1.1", "All subjects")  # switch it on
-x$sheets$tables[x$sheets$tables$output_id == "14.1.1", c("output_id", "total", "total_position")]
-x <- set_total_column(x, "14.1.1", NULL)  # and off again
+x <- set_total_column(s$planner, "14.1.2", "All subjects")  # switch it on
+x$sheets$tables[x$sheets$tables$output_id == "14.1.2", c("output_id", "total", "total_position")]
+x <- set_total_column(x, "14.1.2", NULL)  # and off again
 }
 options(old)
 }

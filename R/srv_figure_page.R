@@ -48,7 +48,7 @@
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
-      return(shiny::div(class = "small text-muted",
+      return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
@@ -244,7 +244,11 @@
   filled <- new.env()
   fill <- function(input_id, value, owner, update) {
     f <- filled[[input_id]] %||% list(pending = list())
-    shown <- shiny::isolate(input[[input_id]])
+    # (what the editor shows before this fill: the last one still on its way,
+    # else what the page said -- A, B, A, C chosen quickly: A's second echo is
+    # one, no edit of C)
+    n <- length(f$pending)
+    shown <- if (n) f$pending[[n]] else shiny::isolate(input[[input_id]])
     if (!identical(shown, value)) f$pending <- c(f$pending, list(value))
     f$owner <- owner
     filled[[input_id]] <- f
@@ -546,7 +550,7 @@
     now <- pat_now()
     shiny::req(!is.na(now))
     pg_marks(paste0("@", now))
-    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
+    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t, lang)
   })
   # only the user's change, of the report it was drawn for (#418): a code
   # report's style (its template)
@@ -566,7 +570,7 @@
     id <- page_report()
     if (is.null(id)) return(NULL)
     pg_marks(id)
-    .page_form_ui(shiny::isolate(rv$p), id, t)
+    .page_form_ui(shiny::isolate(rv$p), id, t, lang)
   })
   page_write <- function(p2) {
     if (is.null(p2)) return()
@@ -688,18 +692,16 @@
   dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
     dlg_made$id <- NULL
-    # (a new report: its type first, then its ID after the type's prefix,
-    # T- / F- / L-: .id_prefix)
-    id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
-      class = "form-group shiny-input-container",
-      shiny::tags$label(class = "control-label", `for` = "modal_id", t("Report ID (output_id)")),
-      shiny::div(class = "input-group",
-                 shiny::span(class = "input-group-text", id = "modal_id_prefix", .id_prefix[["table"]]),
-                 shiny::tags$input(id = "modal_id", type = "text", class = "shiny-input-text form-control", value = value)),
-      shiny::tags$script(shiny::HTML(sprintf(
-        "$(document).on('change', 'input[name=modal_type]', function() {
-           var p = %s; $('#modal_id_prefix').text(p[this.value] || ''); });",
-        jsonlite::toJSON(as.list(.id_prefix), auto_unbox = TRUE)))))
+    # (a new report: its type first, then its ID as typed; the field shows an
+    # example of the type chosen, 2-3-1-4)
+    ex <- .id_examples(rv$p)
+    id_ui <- shiny::tagList(
+      shiny::textInput("modal_id", t("Report ID (output_id)"), value = value,
+                       placeholder = if (type) ex[["table"]] else NULL),
+      if (type) shiny::tags$script(shiny::HTML(sprintf(
+        "$(document).off('change.rpid').on('change.rpid', 'input[name=modal_type]', function() {
+           var p = %s; $('#modal_id').attr('placeholder', p[this.value] || ''); });",
+        jsonlite::toJSON(ex, auto_unbox = TRUE)))))
     shiny::showModal(shiny::modalDialog(
       title = title,
       if (type) shiny::radioButtons(

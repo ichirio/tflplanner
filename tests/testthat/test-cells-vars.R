@@ -211,3 +211,86 @@ test_that("the company standard is copied into the study's, the chosen items onl
   expect_type(cc$continuous, "list")
   expect_true(length(cc$continuous) > 0L)
 })
+
+test_that("copying a company item writes the plan_cells card only: the rest of the style file is as it was", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  old <- .study_table_style(p)$text
+  # (the sample's series copy has the count's cell as `!series count_cell`, in flow style)
+  expect_true(any(grepl("!series count_cell", old, fixed = TRUE)))
+  co <- list(default = "{n:.0f} ({p:.1f%})")
+  q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "default", co))
+  new <- .study_table_style(q)$text
+  expect_identical(.cells_study(q)$default, co$default)
+  # every line outside the card is the same, byte for byte
+  out <- function(x) { cd <- .cells_card_lines(x); x[-(cd$from:cd$to)] }
+  expect_identical(out(new), out(old))
+  # the item the copy did not touch keeps its `!series`
+  expect_true(any(grepl("!series count_cell", new, fixed = TRUE)))
+  expect_identical(.cells_study(q)$categorical, .cells_study(p)$categorical)
+  expect_false(identical(new, old))
+  # the copy undone: the old file
+  r <- .spec_set_study_cells(q, .cells_study(p))
+  expect_identical(.study_table_style(r)$text, old)
+  # a second item after the first, then both undone
+  q2 <- .spec_set_study_cells(q, utils::modifyList(.cells_study(q), list(na = "n/a")))
+  expect_identical(out(.study_table_style(q2)$text), out(old))
+  expect_identical(.cells_study(q2)$na, "n/a")
+  expect_identical(.cells_study(q2)$default, co$default)
+  expect_identical(.study_table_style(.spec_set_study_cells(q2, .cells_study(p)))$text, old)
+})
+
+test_that("a style file with CRLF keeps it when the spec is written", {
+  root <- withr_tempdir(environment())
+  rel <- "spec/series/tflspec_v1/templates/style_table.yml"
+  other <- "spec/outputs/T-1.yml"
+  dir.create(file.path(root, dirname(rel)), recursive = TRUE)
+  dir.create(file.path(root, dirname(other)), recursive = TRUE)
+  writeBin(charToRaw("name: style_table\r\ncontent: []\r\n"), file.path(root, rel))
+  writeBin(charToRaw("id: T-1\r\n"), file.path(root, other))
+  p <- list(spec = list(text = stats::setNames(list(c("name: style_table", "content: [a]"), c("id: T-2")), c(rel, other))))
+  .spec_write(p, root)
+  expect_identical(readBin(file.path(root, rel), "raw", 100L), charToRaw("name: style_table\r\ncontent: [a]\r\n"))
+  # (a report's file as before: LF)
+  expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\n"))
+})
+
+test_that("the plan_cells card of a style file: no arguments, a flow content, the file's own indent, a comment", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  with_text <- function(lines) {
+    p <- .spec_ensure(p0)
+    p$spec$text[[.study_table_style(p)$rel]] <- lines
+    p
+  }
+  text_of <- function(p) .study_table_style(p)$text
+  old <- text_of(p0)
+  # no arguments: the card is out of the file (as before), the rest as it was,
+  # and the arguments back give the old lines
+  q <- .spec_set_study_cells(p0, list())
+  expect_false(any(grepl("plan_cells", text_of(q), fixed = TRUE)))
+  expect_length(.cells_study(q), 0L)
+  cd <- .cells_card_lines(old)
+  expect_identical(text_of(q), old[-(cd$from:cd$to)])
+  expect_identical(text_of(.spec_set_study_cells(q, .cells_study(p0))), old)
+  # content: in flow form (no line of a card): written as before, the other card kept
+  flow <- c("name: style_table", "label: Standard table look",
+            "content: [{id: cells, plan_cells: {categorical: ['{n} ({p:.1f%})'], na: '-'}}, {id: stub, plan_stub: {name: row_label, heading: '', before: true}}]")
+  pf <- with_text(flow)
+  expect_identical(.cells_study(pf)$na, "-")
+  qf <- .spec_set_study_cells(pf, utils::modifyList(.cells_study(pf), list(na = "n/a")))
+  expect_identical(.cells_study(qf)$na, "n/a")
+  expect_true(any(grepl("plan_stub", text_of(qf), fixed = TRUE)))
+  # the cards at the file's own indent, a new card beside them
+  four <- c("name: style_table", "label: Standard table look", "content:",
+            "    - id: stub", "      plan_stub: {name: row_label, heading: '', before: true}",
+            "    # plan_cells: only a comment")
+  p4 <- with_text(four)
+  expect_length(.cells_study(p4), 0L)
+  q4 <- .spec_set_study_cells(p4, list(na = "-"))
+  expect_identical(.cells_study(q4)$na, "-")
+  expect_identical(text_of(q4)[1:5], four[1:5])
+  expect_true(any(grepl("^    - id: cells$", text_of(q4))))
+  # (the comment is not the card)
+  expect_null(.cells_card_lines(four))
+})

@@ -492,7 +492,7 @@
     if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
     if (is.null(r)) {
-      return(shiny::p(class = "small text-muted",
+      return(run_made_note(id) %||% shiny::p(class = "small text-muted",
                       t("Preview the listing to see its first pages with the data.")))
     }
     if (!is.null(r$error)) {

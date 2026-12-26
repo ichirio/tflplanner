@@ -120,6 +120,74 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   haven::write_xpt(x, file.path(dir, "adrs.xpt"), version = 5, name = "ADRS", label = attr(x, "label"))
 }
 
+# The finished sample study's ADPC: plasma concentrations of Drug A on day 1
+# of cycle 1, invented.  The safety set's subjects who took Drug A (10 mg or
+# 20 mg; a placebo subject has no record), seven nominal times each: before
+# the dose and 0.5, 1, 2, 4, 8 and 24 hours after it.  The values come from
+# a one-compartment model with first-order absorption, C(t) = F D ka / (V
+# (ka - ke)) (exp(-ke t) - exp(-ka t)): each subject's clearance, volume and
+# absorption rate vary log-normally around one typical value (about 30% CV),
+# a sample's residual error is about 15%, so 20 mg gives twice 10 mg on
+# average.  A value under the lower limit of quantification (1 ng/mL), the
+# one before the dose among them, has no AVAL: AVALC "BLQ", BLQFL "Y".  A
+# generator of its own with a fixed seed; the caller's random numbers are
+# left as they were.  Only the finished study has it, as ADRS.
+# `adsl`: the study's ADSL as .ai_sample_adam() gives it.
+.sample_adpc_times <- c(0, 0.5, 1, 2, 4, 8, 24)
+.sample_adpc_lloq <- 1
+.sample_adpc <- function(adsl) {
+  ge <- globalenv()
+  nm <- ".Random.seed"
+  old <- if (exists(nm, envir = ge)) get(nm, envir = ge)
+  kinds <- RNGkind()
+  on.exit({
+    RNGkind(kinds[1L], kinds[2L], kinds[3L])
+    if (is.null(old)) rm(list = nm, envir = ge) else assign(nm, old, envir = ge)
+  })
+  # (the generators named: the same values whatever the session's are)
+  set.seed(20261225L, kind = "Mersenne-Twister", normal.kind = "Inversion")
+  arm <- as.character(adsl$TRT01A)
+  who <- which(as.character(adsl$SAFFL) %in% "Y" & arm %in% .ai_sample_arms[2:3])
+  who <- who[order(as.character(adsl$USUBJID[who]))]
+  n <- length(who)
+  dose <- c(10, 20)[match(arm[who], .ai_sample_arms[2:3])]  # mg
+  cl <- 5 * exp(stats::rnorm(n, 0, 0.3))    # L/h
+  v <- 50 * exp(stats::rnorm(n, 0, 0.25))   # L
+  ka <- 1.2 * exp(stats::rnorm(n, 0, 0.3))  # 1/h
+  tm <- .sample_adpc_times
+  i <- rep(seq_len(n), each = length(tm))
+  t <- rep(tm, n)
+  ke <- cl[i] / v[i]
+  conc <- 1000 * dose[i] * ka[i] / (v[i] * (ka[i] - ke)) * (exp(-ke * t) - exp(-ka[i] * t))  # ng/mL
+  conc <- signif(conc * exp(stats::rnorm(length(conc), 0, 0.15)), 3)
+  blq <- t == 0 | conc < .sample_adpc_lloq
+  tpt <- ifelse(t == 0, "Pre-dose", paste0(format(t, drop0trailing = TRUE, trim = TRUE), " h"))
+  lab <- function(x, label) structure(x, label = label)
+  x <- data.frame(
+    STUDYID = lab(rep("DMY-001", length(i)), "Study Identifier"),
+    USUBJID = lab(as.character(adsl$USUBJID[who])[i], "Unique Subject Identifier"),
+    TRT01A = lab(arm[who][i], "Actual Treatment for Period 01"),
+    TRT01AN = lab(as.numeric(adsl$TRT01AN[who])[i], "Actual Treatment for Period 01 (N)"),
+    PARAMCD = lab(rep("DRUGA", length(i)), "Parameter Code"),
+    PARAM = lab(rep("Drug A (ng/mL)", length(i)), "Parameter"),
+    AVISIT = lab(rep("CYCLE 1 DAY 1", length(i)), "Analysis Visit"),
+    ATPT = lab(tpt, "Analysis Timepoint"),
+    ATPTN = lab(t, "Analysis Timepoint (N)"),
+    AVAL = lab(ifelse(blq, NA_real_, conc), "Analysis Value"),
+    AVALC = lab(ifelse(blq, "BLQ", format(conc, trim = TRUE)), "Analysis Value (C)"),
+    BLQFL = lab(ifelse(blq, "Y", ""), "Below Limit of Quantification Flag"),
+    ANL01FL = lab(rep("Y", length(i)), "Analysis Flag 01"),
+    stringsAsFactors = FALSE)
+  attr(x, "label") <- "PK Concentrations Analysis Dataset"
+  x
+}
+
+# ADPC written beside the study's other data, in the same form
+.sample_write_adpc <- function(dir) {
+  x <- .sample_adpc(.ai_sample_adam()$adsl)
+  haven::write_xpt(x, file.path(dir, "adpc.xpt"), version = 5, name = "ADPC", label = attr(x, "label"))
+}
+
 # One sample study (`kind`: its folder in inst/sample) made in a studies
 # folder
 .sample_make <- function(kind, root, run, study_id, title, compound, phase,
@@ -166,6 +234,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     adam <- file.path(path, study_layout()[["adam"]])
     .ai_sample_write_adam(adam)
     .sample_write_adrs(adam)
+    .sample_write_adpc(adam)
   }
   # the study's own ID and fields
   meta <- .read_meta(path)
@@ -245,7 +314,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 .sample_pkgs <- c("cards", "cardx", "broom", "broom.helpers", "purrr")
 # the versions cardx's models need (an older broom from a system's package
 # manager stops the sample's ARD programs with no other message)
-.sample_min <- c(broom = "1.0.8", broom.helpers = "1.17.0", purrr = "1.0.0")
+.sample_min <- c(broom = "1.0.8", broom.helpers = "1.17.0", purrr = "1.0.1")
 .sample_missing <- function() {
   ok <- vapply(.sample_pkgs, function(p) {
     if (!requireNamespace(p, quietly = TRUE)) return(FALSE)

@@ -62,6 +62,7 @@ nav.navbar .navbar-nav { column-gap: .25rem; }
 .control-label, .form-label, .form-check-label, .shiny-notification { word-break: auto-phrase; }
 /* ... and no line of a notice ends with one or two characters of its own */
 .shiny-notification { text-wrap: pretty; }
+#shiny-notification-panel .shiny-notification { opacity: 1; }
 /* a step's mark worked out again (a run in the background): not faded */
 [id^='step_mark_'].recalculating { opacity: 1 !important; }
 /* While the server works on what the user did (opening a study, switching
@@ -453,7 +454,8 @@ app_ui <- function(lang = "en") {
     report_picker_ui("rp", lang),
     shiny::div(style = "display: none",
                shiny::selectInput("target", t("Report (output_id)"),
-                                  choices = c("-" = .all_rows), width = "100%")),
+                                  choices = c("-" = .all_rows), width = "100%"),
+               shiny::tags$script(shiny::HTML(.target_choices_js))),
     shiny::tags$details(
       class = "small text-muted",
       shiny::tags$summary(t("What do these mean?")),
@@ -863,6 +865,7 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.fit_js)),
                             shiny::tags$script(shiny::HTML(.keep_typing_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
+                            shiny::tags$script(shiny::HTML(.ai_job_notice_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
                             shiny::tags$script(shiny::HTML(.dlg_mark_js)),
