@@ -168,6 +168,44 @@ test_that("plan_filter()'s condition: an edit made just before a save, Close or 
   })
 })
 
+test_that("plan_filter()'s condition typed while its form is drawn again is in a save pressed at once; a revert's first values are not", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  s$planner <- .builder_item_write(s$planner, "T-AD", "plan_filter", list(where = tflspec::tfl_r("n > 1")))
+  save_study(s)
+  where <- function(p) .filter_where_text(.builder_args(builder_items(p, "T-AD"), "plan_filter")$where)
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    session$setInputs(`b_filter_cond-to_raw` = 1)
+    session$setInputs(`b_filter_cond-raw` = "n > 22")
+    session$elapse(1000)
+    expect_identical(where(rv$p), "n > 22")
+    # the same report's form drawn again, the text typed on, saved at once
+    n <- session$userData$bform$n
+    rv$bver <- rv$bver + 1L
+    session$flushReact()
+    expect_gt(session$userData$bform$n, n)
+    session$setInputs(`b_filter_cond-raw` = "n > 22 & n < 90")
+    session$setInputs(save = 2)
+    expect_identical(where(open_study("BS")$planner), "n > 22 & n < 90")
+    session$elapse(1000)
+    expect_false(session$userData$dirty())
+    # another condition read into the form (the changes discarded, a revert):
+    # saved at once, it is the one read, not the one typed before
+    rv$p <- .builder_item_write(rv$p, "T-AD", "plan_filter", list(where = tflspec::tfl_r("n > 5")))
+    rv$bver <- rv$bver + 1L
+    session$flushReact()
+    session$setInputs(save = 3)
+    expect_identical(where(open_study("BS")$planner), "n > 5")
+    session$elapse(1000)
+    expect_identical(where(rv$p), "n > 5")
+  })
+})
+
 test_that("an edit made just before a card is added, reverted or removed is not lost, and brings no removed card back", {
   skip_on_cran()
   local_home()

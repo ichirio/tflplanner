@@ -269,9 +269,12 @@ test_that("the form drawn again after its own change keeps its rows; another rep
     session$setInputs(var_1 = "AGE")
     session$setInputs(op_1 = ">=", val_1 = "65")
     # written, and the card drawn anew: the same row, its value the one typed
+    loads <- attr(session$returned, "loads")
+    n <- loads()
     val("AGE >= 65")
     key(1L)
     session$flushReact()
+    expect_identical(loads(), n)
     expect_identical(st$rows$id, 1L)
     expect_match(output$body$html, 'id="proxy1-val_1" type="text"[^>]* value="65"')
     # a row not finished is not another report's: read anew
@@ -283,6 +286,7 @@ test_that("the form drawn again after its own change keeps its rows; another rep
     key(3L)
     session$flushReact()
     expect_identical(st$rows$var, "SEX")
+    expect_gt(loads(), n)
     expect_identical(session$returned()$expr, 'SEX == "F"')
   })
 })

@@ -406,16 +406,27 @@ condition_builder_server <- function(id, data, value, lang = "en",
     # (the form drawn again after its own change was written: the rows are
     # those on the screen, their fields with the same ids, so what is typed
     # in one meanwhile stays.  Opened: fields of new ids, always)
+    # (the first time: the form as value() above has read it, and keep() told of it)
     if (!is.null(key)) shiny::observeEvent(key(), {
+      if (is.null(seen$key)) {
+        seen$key <- TRUE
+        keep()
+        return()
+      }
       v <- value()
       if (!keep()) return(load(v))
+      # (written as R: the text as it is on the page)
+      if (!is.null(st$raw) && !is.null(input$raw) && same(v, seen$v) && same(trimws(input$raw), v)) {
+        st$raw <- input$raw
+        return(redraw())
+      }
       r <- if (is.null(st$raw)) rows_now()
       own <- !is.null(r) && nrow(r) > 0L && same(v, seen$v) && all(vapply(seq_len(nrow(r)), function(i)
         !is.na(.cond_write(r[i, , drop = FALSE])), NA)) && same(.cond_write(r), v)
       if (!own) return(load(v))
       st$rows <- r
       redraw()
-    }, ignoreInit = TRUE)
+    })
 
     # The fields taken off the page (the form closed, another way to make the
     # column): the next drawing has fields of new ids, with the rows as they

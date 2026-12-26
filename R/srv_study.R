@@ -370,7 +370,7 @@
     heads <- c("File", "Key", "Problem")
     shiny::tags$table(
       class = "table table-sm small",
-      shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th, class = "text-nowrap"))),
       shiny::tags$tbody(lapply(seq_len(nrow(pr)), function(i) shiny::tags$tr(
         class = if (identical(pr$severity[i], "warning")) "table-warning",
         shiny::tags$td(shiny::code(pr$file[i])),
@@ -768,8 +768,11 @@
     s$meta[.study_fields()] <- rv$meta
     s
   }
-  # (`stops`: "save" once the user has said to save programs that stop)
+  # (`stops`: "save" once the user has said to save programs that stop;
+  # closing$on: that answer was asked of "Save and close")
+  closing <- new.env(parent = emptyenv())
   do_save <- function(stops = "ask") {
+    if (identical(stops, "ask")) closing$on <- FALSE
     .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
@@ -887,6 +890,9 @@
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     shiny::removeModal()
     if (has_study()) do_save(stops = "save")
+    # (asked by "Save and close": saved, so closed)
+    if (isTRUE(closing$on) && !isTRUE(shiny::isolate(dirty()))) close_now()
+    closing$on <- FALSE
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver
@@ -1075,8 +1081,12 @@
   }
   shiny::observeEvent(input$close_save, {
     do_save()
-    # the save did not go through (it said why): stay open
-    if (isTRUE(shiny::isolate(dirty()))) return()
+    # the save did not go through (it said why): stay open; asked about the
+    # programs that stop, it closes once that is answered with a save
+    if (isTRUE(shiny::isolate(dirty()))) {
+      closing$on <- TRUE
+      return()
+    }
     close_now()
   })
   shiny::observeEvent(input$close_nosave, close_now())
