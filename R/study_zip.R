@@ -75,7 +75,9 @@
 
 # The study folder `path` as the ZIP `file`; `data`: with its data
 .study_zip <- function(path, file, data = FALSE) {
+  # (trial/ -- the trial runs' working files -- is no part of the study)
   top <- list.files(path, all.files = FALSE)
+  top <- top[tolower(top) != "trial"]
   if (!isTRUE(data)) {
     dirs <- top[dir.exists(file.path(path, top)) & tolower(top) != "data"]
     files <- c(top[!dir.exists(file.path(path, top))],

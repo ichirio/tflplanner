@@ -1,0 +1,601 @@
+# The trial run (仮実行): what is behind the screen's button.
+#
+# The report builder's one button makes the preview, then runs the report's
+# own program in the background, on the study as it is on the screen
+# (unsaved changes included), so that the RTF, the R program, the ARD and the
+# log are there some seconds later.  The screen knows four functions only:
+#
+#   .trial_start(study, id, ard)     start (ends this session's older run)
+#   .trial_state(study, id)          what there is: state, made, started ...
+#   .trial_changed(study, id)        is the RTF out of date for the screen
+#   .trial_files(study, id, what, run)  the files for a download
+#
+# What is behind them is a small copy of the study, made the way an official
+# run's batch folder is (inst/batch/runner.R): the study folder's
+# `trial/[<user>/]<id>/<n>/` holds the program texts made from the screen's
+# planner, the study's own code as on file, and a run_paths.R that points the
+# study's setup at the study's data (read in place, never written).  The
+# study's setup and layout are the study's own: the program runs with that
+# folder as its working directory, so its relative `output/` and `logs/` are
+# there.  Nothing outside trial/ is written.
+#
+# A start works in a new folder beside the last one (`<n>`); `latest` says
+# which finished folder is the latest.  A report's older folders are taken
+# away when that is possible (an RTF open in Word cannot be deleted; it goes
+# at the next start or when the study is opened).  A failed or killed run
+# leaves the last good RTF as it is, with the error beside it.
+#
+# Not here: the ARD's record, taking output/ away, the screen.
+
+# ---- names and folders ------------------------------------------------------
+
+# the registry of this R process: session key -> the run it has going
+.trial_reg <- new.env()
+# an error before a run started, per report (memory only): what the screen asks
+.trial_failed <- new.env()
+# the study's files as looked at: path -> their print
+.trial_seen <- new.env()
+
+.trial_safe <- function(x) gsub("[^A-Za-z0-9._-]", "_", x)
+
+# the user of a server (a name for a folder, short: Windows paths are), or NULL
+.trial_user <- function() {
+  u <- getOption("tflplanner.trial_user")
+  if (is.null(u)) {
+    s <- shiny::getDefaultReactiveDomain()
+    u <- if (!is.null(s)) s$user
+  }
+  if (is.null(u) || !nzchar(u)) return(NULL)
+  substr(.trial_safe(u), 1L, 20L)
+}
+
+# this session's key: the shiny session's, else one for this R
+.trial_key <- function() {
+  s <- shiny::getDefaultReactiveDomain()
+  if (is.null(s)) "local" else s$token %||% "local"
+}
+
+.trial_base <- function(study) {
+  do.call(file.path, as.list(c(study$path, "trial", .trial_user())))
+}
+.trial_rd <- function(study, id) file.path(.trial_base(study), .trial_safe(id))
+.trial_tag <- function(study, id) paste(normalizePath(.trial_rd(study, id), "/", mustWork = FALSE))
+
+.trial_numbers <- function(rd) {
+  d <- list.files(rd, "^[0-9]+$")
+  d <- d[dir.exists(file.path(rd, d))]
+  sort(as.integer(d))
+}
+
+.trial_latest <- function(rd) {
+  f <- file.path(rd, "latest")
+  if (!file.exists(f)) return(NA_integer_)
+  n <- suppressWarnings(as.integer(readLines(f, n = 1L, warn = FALSE)))
+  if (length(n) != 1L || is.na(n) || !dir.exists(file.path(rd, n))) NA_integer_ else n
+}
+
+.trial_dcf <- function(f) {
+  if (!file.exists(f)) return(NULL)
+  tryCatch(as.list(read.dcf(f)[1L, ]), error = function(e) NULL)
+}
+
+.trial_put_dcf <- function(x, f) {
+  x <- lapply(x, function(v) gsub("[\r\n]+", " ", as.character(v)[1L]))
+  tmp <- paste0(f, ".tmp")
+  write.dcf(as.data.frame(x, stringsAsFactors = FALSE, check.names = FALSE), tmp, useBytes = TRUE)
+  file.rename(tmp, f)
+}
+
+.trial_time <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+
+# Take away the report's folders that are not `keep`, when that can be done
+# (one held open, an RTF in Word, stays)
+.trial_tidy <- function(rd, keep = integer()) {
+  for (n in setdiff(.trial_numbers(rd), keep)) {
+    suppressWarnings(unlink(file.path(rd, n), recursive = TRUE, force = TRUE))
+  }
+  invisible()
+}
+
+# ---- what a run was made from -----------------------------------------------
+
+.trial_obj_md5 <- function(x) .md5_raw(serialize(x, NULL, xdr = FALSE, version = 3)[-seq_len(.ser_head())])
+
+# The definition's print: answered from the screen's planner alone (the
+# page included), so an edit is answered at once
+.trial_print <- function(study, id) {
+  p <- study$planner
+  list(def = .with_study_context(study$path, .program_def_md5(p, id)),
+       setup = .trial_obj_md5(list(p$setup, study$meta)),
+       series = .trial_obj_md5(p$series_edits),
+       pkgs = paste(vapply(c("tflspec", "tflplanner", "rtfreporter"), function(k) {
+         if (requireNamespace(k, quietly = TRUE)) as.character(utils::packageVersion(k)) else "-"
+       }, ""), collapse = " "))
+}
+
+# The print of the files a run reads from the study (its data, its own code):
+# looked at when a run ends and when the study is opened
+.trial_files_print <- function(study) {
+  root <- study$path
+  fs <- unlist(lapply(c("data", file.path("programs", "ard", "functions")), function(d) {
+    if (dir.exists(file.path(root, d))) file.path(d, list.files(file.path(root, d), recursive = TRUE))
+  }), use.names = FALSE)
+  fs <- c(fs, file.path("programs", c("company_setup.R", "study_user.R"))[
+    file.exists(file.path(root, "programs", c("company_setup.R", "study_user.R")))])
+  fs <- sort(fs)
+  info <- file.info(file.path(root, fs))
+  .trial_obj_md5(paste(fs, info$size, format(info$mtime, "%Y%m%d%H%M%OS3")))
+}
+
+.trial_look <- function(study) {
+  x <- .trial_files_print(study)
+  assign(normalizePath(study$path, "/", mustWork = FALSE), x, envir = .trial_seen)
+  x
+}
+
+# ---- the limit on R processes, for all ---------------------------------------
+
+.trial_max <- function() as.integer(getOption("tflplanner.trial_max", 2L))
+.trial_slot_dir <- function(home = tflplanner_home()) file.path(home, "trial_slots")
+
+# a process of ours that is still going: its pid, and the same process (the
+# create time); a zombie (ended, not yet collected) is gone
+.trial_alive <- function(pid, created) {
+  if (is.na(suppressWarnings(as.integer(pid))) || is.na(suppressWarnings(as.numeric(created)))) return(FALSE)
+  if (!.run_alive(list(pid = pid, created = created))) return(FALSE)
+  st <- tryCatch(ps::ps_status(ps::ps_handle(as.integer(pid))), error = function(e) NA_character_)
+  !isTRUE(st %in% c("zombie", "dead"))
+}
+
+# the places taken: a record per running process; one whose process ended
+# without a word is taken away here, and holds no place
+.trial_slots <- function(home = tflplanner_home()) {
+  fs <- list.files(.trial_slot_dir(home), "[.]dcf$", full.names = TRUE)
+  n <- 0L
+  for (f in fs) {
+    r <- .trial_dcf(f)
+    if (!is.null(r) && .trial_alive(r$pid, r$created)) n <- n + 1L else unlink(f)
+  }
+  n
+}
+
+.trial_slot_put <- function(pid, created, home = tflplanner_home()) {
+  dir.create(.trial_slot_dir(home), recursive = TRUE, showWarnings = FALSE)
+  .trial_put_dcf(list(pid = pid, created = format(created, digits = 15)),
+                 file.path(.trial_slot_dir(home), paste0(pid, ".dcf")))
+}
+
+.trial_slot_drop <- function(pid, home = tflplanner_home()) {
+  unlink(file.path(.trial_slot_dir(home), paste0(pid, ".dcf")))
+}
+
+# ---- the program texts and the folder ----------------------------------------
+
+# The files of the study's programs/ a trial copies as they are on file: not
+# the generated programs (those a trial needs are made from the screen's
+# planner), no dot names, no editor files
+.trial_programs_walk <- function(root) {
+  d <- file.path(root, "programs")
+  if (!dir.exists(d)) return(character())
+  f <- file.path("programs", list.files(d, recursive = TRUE, all.files = TRUE))
+  f <- f[!grepl("(^|/)[.]", f) & !grepl("(~|[.]tmp)$", f) & !grepl("(^|/)~[$]", f)]
+  top <- grepl("^programs/[^/]+$", f)
+  f[!(grepl("^programs/(tfl|ard)/[^/]+[.][Rr]$", f) & !grepl("/fig_setup[.]R$", f)) &
+      !(top & grepl("(^|/)(batch|autoexec_[a-z]+|study_setup|study_helpers)[.]R$", f))]
+}
+
+.trial_series_walk <- function(root) {
+  d <- file.path(root, "spec", "series")
+  if (!dir.exists(d)) return(character())
+  f <- file.path("spec", "series", list.files(d, recursive = TRUE, all.files = TRUE))
+  f[!grepl("(^|/)[.]", f) & !grepl("(~|[.]tmp)$", f)]
+}
+
+# The study's own text of the report's ARD source -- the reports whose ARD
+# program the run makes
+.trial_reads <- function(p, id) {
+  r <- tryCatch(.batch_reads_one(p, id)$reads, error = function(e) character())
+  unique(r[!is.na(r)])
+}
+
+# The ARD given by the preview as the run's own file has it: output_id first
+# and population_id after analysis_id (the preview's has neither; the report
+# program drops both)
+.trial_ard_file <- function(ard, id) {
+  ard$output_id <- NULL
+  ard$population_id <- NULL
+  ard <- dplyr::mutate(ard, output_id = id, population_id = NA_character_, .before = 1L)
+  if ("analysis_id" %in% names(ard)) ard <- dplyr::relocate(ard, "population_id", .after = "analysis_id")
+  ard
+}
+
+# The path to refuse: Windows' 260 characters, said before R fails in the middle
+.trial_path_check <- function(run, rel) {
+  lim <- getOption("tflplanner.trial_path_max", if (.Platform$OS.type == "windows") 250L else Inf)
+  if (!is.finite(lim) || !length(rel)) return(invisible())
+  longest <- max(nchar(file.path(run, rel)))
+  if (longest > lim) {
+    stop("The trial run is not started: its folder's path would be ", longest,
+         " characters long (Windows allows about 260). Move the study to a ",
+         "folder with a shorter path.", call. = FALSE)
+  }
+  invisible()
+}
+
+# The program that runs the programs of a trial, one in its own R as an
+# official run does (inst/batch/runner.R, .batch_run()), and writes end.dcf
+.trial_driver <- function(progs, rtf) {
+  c("# the trial run's runner: each program in its own R, as an official run does",
+    sprintf("progs <- c(%s)", paste(encodeString(progs, quote = "\""), collapse = ", ")),
+    sprintf("rtf <- %s", encodeString(rtf, quote = "\"")),
+    "flags <- c(\"--no-init-file\", \"--no-environ\")",
+    "rscript <- file.path(R.home(\"bin\"), \"Rscript\")",
+    "first_error <- function(log, err) {",
+    "  lines <- if (file.exists(log)) readLines(log, warn = FALSE) else character()",
+    "  i <- match(\"Errors:\", lines)",
+    "  if (!is.na(i)) {",
+    "    e <- trimws(lines[-seq_len(i)][startsWith(lines[-seq_len(i)], \"\\t\")])",
+    "    e <- e[nzchar(e)]",
+    "    if (length(e)) return(e[1L])",
+    "  }",
+    "  e <- c(lines, if (file.exists(err)) readLines(err, warn = FALSE))",
+    "  e <- grep(\"^(Error|\\u30a8\\u30e9\\u30fc)\", e, value = TRUE)",
+    "  if (length(e)) e[length(e)] else \"\"",
+    "}",
+    "res <- c(state = \"done\", message = \"\", log = \"\")",
+    "for (prog in progs) {",
+    "  part <- if (grepl(\"^programs/ard/\", prog)) \"ard\" else \"tfl\"",
+    "  log_dir <- file.path(\"logs\", part)",
+    "  dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)",
+    "  log <- file.path(log_dir, sub(\"[.][Rr]$\", \".log\", basename(prog)))",
+    "  err <- sub(\"[.]log$\", \".err\", log)",
+    "  rc <- if (!file.exists(prog)) {",
+    "    cat(\"no program\", prog, \"\\n\", file = err)",
+    "    1L",
+    "  } else if (requireNamespace(\"logrx\", quietly = TRUE)) {",
+    "    expr <- sprintf(\"logrx::axecute('%s', log_name = '%s', log_path = '%s')\", prog, basename(log), log_dir)",
+    "    system2(rscript, c(flags, \"-e\", shQuote(expr)), stdout = FALSE, stderr = err)",
+    "  } else {",
+    "    system2(file.path(R.home(\"bin\"), \"R\"), c(\"CMD\", \"BATCH\", \"--no-save\", \"--no-restore\", flags, \"--quiet\", shQuote(prog), shQuote(log)))",
+    "  }",
+    "  if (!identical(rc, 0L)) {",
+    "    m <- first_error(log, err)",
+    "    if (!nzchar(m)) m <- if (!file.exists(prog)) paste(\"No program\", prog) else paste(\"The program\", basename(prog), \"stopped (status\", rc, \")\")",
+    "    res <- c(state = \"error\", message = m, log = log)",
+    "    break",
+    "  }",
+    "  if (file.exists(err) && !file.size(err)) unlink(err)",
+    "  res[\"log\"] <- log",
+    "}",
+    "if (res[[\"state\"]] == \"done\" && !file.exists(rtf)) {",
+    "  res[c(\"state\", \"message\")] <- c(\"error\", paste(\"The program made no RTF:\", rtf))",
+    "}",
+    "x <- data.frame(state = res[[\"state\"]], message = gsub(\"[\\r\\n]+\", \" \", res[[\"message\"]]),",
+    "                made = format(Sys.time(), \"%Y-%m-%d %H:%M:%S\"), log = res[[\"log\"]])",
+    "write.dcf(x, \"end.dcf.tmp\", useBytes = TRUE)",
+    "file.rename(\"end.dcf.tmp\", \"end.dcf\")")
+}
+
+# ---- start ---------------------------------------------------------------------
+
+.trial_start <- function(study, id, ard = NULL) {
+  key <- .trial_key()
+  tag <- .trial_tag(study, id)
+  rm(list = intersect(tag, ls(.trial_failed, all.names = TRUE)), envir = .trial_failed)
+  tryCatch(.trial_begin(study, id, ard, key), error = function(e) {
+    msg <- trimws(strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1L]][1L])
+    assign(tag, list(message = msg, since = .trial_time()), envir = .trial_failed)
+  })
+  invisible(.trial_state(study, id))
+}
+
+.trial_begin <- function(study, id, ard, key) {
+  p <- study$planner
+  if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
+  # an older run of this session ends (its folder goes when it can)
+  .trial_end(key)
+  root <- study$path
+  rd <- .trial_rd(study, id)
+  dir.create(rd, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(rd)) stop("The folder ", rd, " cannot be made.", call. = FALSE)
+  # (git, if the study is in it, leaves the trial's files alone: a file of
+  # trial/ itself, the study's own .gitignore is not touched)
+  if (!file.exists(file.path(root, "trial", ".gitignore"))) {
+    writeLines("*", file.path(root, "trial", ".gitignore"))
+  }
+  # (a run that has just finished is the latest before the older ones go)
+  .trial_settle(rd, key)
+  .trial_tidy(rd, keep = .trial_latest(rd))
+  n <- max(c(.trial_numbers(rd), .trial_latest(rd), 0L), na.rm = TRUE) + 1L
+  run <- file.path(rd, n)
+  info <- report_info(p, id)
+  # the texts, made from the screen's planner in the study's code context
+  made <- .with_study_context(root, {
+    reads <- .trial_reads(p, id)
+    need <- if (is.null(ard)) reads else setdiff(reads, id)
+    ards <- list()
+    a <- .save_ard(p, root, ids = need, look = function(code, f) {
+      ards[[basename(f)]] <<- code
+      invisible()
+    })
+    if (length(need) && !is.null(attr(a, "problem")) && is.null(attr(a, "spec"))) {
+      stop("The ARD definition does not hold: ", attr(a, "problem"), call. = FALSE)
+    }
+    si <- .study_setup_inputs(p, spec = attr(a, "spec"))
+    list(report = program_code(p, id),
+         ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
+         setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
+         helpers = study_helpers_code())
+  })
+  prog <- file.path("programs", "tfl", info$program)
+  texts <- c(stats::setNames(list(made$report), prog),
+             stats::setNames(made$ards, file.path("programs", "ard", names(made$ards))),
+             list("programs/study_setup.R" = made$setup,
+                  "programs/study_helpers.R" = made$helpers))
+  copy <- c(.trial_programs_walk(root), .trial_series_walk(root),
+            if (file.exists(file.path(root, "study.yml"))) "study.yml")
+  # input/: only what the programs read (an imported ARD)
+  inp <- if (dir.exists(file.path(root, "input"))) file.path("input", list.files(file.path(root, "input"), recursive = TRUE)) else character()
+  if (length(inp)) {
+    all_text <- paste(unlist(texts), collapse = "\n")
+    inp <- inp[vapply(inp, function(f) grepl(basename(f), all_text, fixed = TRUE), NA)]
+  }
+  copy <- unique(c(copy, inp))
+  rtf <- info$file
+  ard_rds <- file.path(.trial_layout("ard"), "report", paste0(id, ".rds"))
+  prog_ards <- file.path("programs", "ard", names(made$ards))
+  logs <- file.path("logs", c("tfl", rep("ard", length(prog_ards))),
+                    c(sub("[.][Rr]$", ".log", basename(prog)), sub("[.][Rr]$", ".log", names(made$ards))))
+  .trial_path_check(run, c(names(texts), copy, rtf, ard_rds, logs, "end.dcf.tmp"))
+  # (the study as on file is never written: everything below is in `run`)
+  if (!dir.create(run, showWarnings = FALSE)) stop("The folder ", run, " cannot be made.", call. = FALSE)
+  ok <- FALSE
+  on.exit(if (!ok) suppressWarnings(unlink(run, recursive = TRUE, force = TRUE)), add = TRUE)
+  for (f in copy) {
+    dir.create(file.path(run, dirname(f)), recursive = TRUE, showWarnings = FALSE)
+    if (!file.copy(file.path(root, f), file.path(run, f), copy.date = TRUE)) {
+      stop("The file ", f, " could not be copied into the trial's folder.", call. = FALSE)
+    }
+  }
+  for (f in names(texts)) {
+    dir.create(file.path(run, dirname(f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(texts[[f]], file.path(run, f), useBytes = FALSE)
+  }
+  # the series card's unsaved values go into the trial's own copy of the series
+  if (length(p$series_edits)) .series_save_edits(run, p$series_edits)
+  # the data are read where they are (run_paths.R, as an official run's)
+  rootn <- normalizePath(root, "/", mustWork = FALSE)
+  writeLines(c(sprintf(".tfl_data_root <- %s", encodeString(rootn, quote = "\"")),
+               sprintf(".tfl_study_root <- %s", encodeString(rootn, quote = "\""))),
+             file.path(run, "run_paths.R"))
+  if (!is.null(ard)) {
+    dir.create(file.path(run, dirname(ard_rds)), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(.trial_ard_file(ard, id), file.path(run, ard_rds))
+  }
+  writeLines(.trial_driver(c(prog_ards, prog), rtf), file.path(run, "go.R"))
+  pr <- .trial_print(study, id)
+  .trial_put_dcf(c(list(state = "waiting", started = .trial_time(), id = id, prog = prog,
+                        rtf = rtf, pid = "", created = "", files = .trial_look(study)), pr),
+                 file.path(run, "start.dcf"))
+  ok <- TRUE
+  assign(key, list(dir = run, rd = rd, study = root, id = id, px = NULL, waiting = TRUE),
+         envir = .trial_reg)
+  s <- shiny::getDefaultReactiveDomain()
+  if (!is.null(s) && !isTRUE(.trial_reg[[paste0(key, ".hooked")]])) {
+    assign(paste0(key, ".hooked"), TRUE, envir = .trial_reg)
+    s$onSessionEnded(function() .trial_end(key))
+  }
+  .trial_pump(key)
+  invisible(run)
+}
+
+.trial_layout <- function(k) study_layout()[[k]]
+
+# Start a waiting run of the session when a place is free
+.trial_pump <- function(key = .trial_key()) {
+  e <- .trial_reg[[key]]
+  if (is.null(e)) return(invisible())
+  if (!is.null(e$px)) {
+    # (a run that ended: its place is free)
+    if (!e$px$is_alive()) {
+      .trial_slot_drop(e$px$get_pid())
+      e$px <- NULL
+      assign(key, e, envir = .trial_reg)
+    }
+    return(invisible())
+  }
+  if (!isTRUE(e$waiting)) return(invisible())
+  if (.trial_slots() >= .trial_max()) return(invisible())
+  px <- processx::process$new(
+    file.path(R.home("bin"), "Rscript"),
+    # the same R as an official run's (run_batch()): neither .Rprofile nor
+    # .Renviron, the library paths this R's
+    c("--no-init-file", "--no-environ", "go.R"),
+    wd = e$dir, stdout = file.path(e$dir, "run.out"), stderr = file.path(e$dir, "run.err"),
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    cleanup = TRUE, cleanup_tree = TRUE)
+  pid <- px$get_pid()
+  created <- .proc_created(pid)
+  .trial_slot_put(pid, created)
+  f <- file.path(e$dir, "start.dcf")
+  st <- .trial_dcf(f)
+  st$state <- "running"
+  st$pid <- pid
+  st$created <- format(created, digits = 15)
+  st$since <- .trial_time()
+  .trial_put_dcf(st, f)
+  e$px <- px
+  e$waiting <- FALSE
+  assign(key, e, envir = .trial_reg)
+  invisible()
+}
+
+# End this session's run: its process, its place, its folder when it can go
+.trial_end <- function(key = .trial_key()) {
+  e <- .trial_reg[[key]]
+  if (is.null(e)) return(invisible())
+  if (!is.null(e$px)) {
+    pid <- e$px$get_pid()
+    try(e$px$kill_tree(), silent = TRUE)
+    .trial_slot_drop(pid)
+  }
+  # (a finished folder stays: it may be the latest RTF)
+  if (!file.exists(file.path(e$dir, "end.dcf"))) {
+    suppressWarnings(unlink(e$dir, recursive = TRUE, force = TRUE))
+  }
+  rm(list = key, envir = .trial_reg)
+  invisible()
+}
+
+# ---- state ----------------------------------------------------------------------
+
+# One folder of a report as it is: state "waiting", "running", "done" or "error"
+.trial_info <- function(rd, n, live) {
+  dir <- file.path(rd, n)
+  st <- .trial_dcf(file.path(dir, "start.dcf"))
+  if (is.null(st)) return(NULL)
+  end <- .trial_dcf(file.path(dir, "end.dcf"))
+  out <- list(n = n, dir = dir, started = st$started, since = st$since %||% NA_character_,
+              made = NA_character_, message = "", rtf = NA_character_, log = NA_character_,
+              state = st$state, st = st)
+  if (!is.null(end)) {
+    out$state <- end$state
+    out$message <- end$message %||% ""
+    out$made <- end$made
+    out$log <- if (nzchar(end$log %||% "")) file.path(dir, end$log) else NA_character_
+    r <- file.path(dir, st$rtf)
+    out$rtf <- if (identical(end$state, "done") && file.exists(r)) r else NA_character_
+  } else if (identical(st$state, "waiting")) {
+    if (!isTRUE(live)) {
+      out$state <- "error"
+      out$message <- "The run was not started."
+    }
+  } else if (!.trial_alive(st$pid, st$created)) {
+    out$state <- "error"
+    out$message <- "The run was stopped before it finished."
+  }
+  out
+}
+
+.trial_state_none <- function() {
+  list(state = "none", made = NA_character_, started = NA_character_, rtf = NA_character_,
+       log = NA_character_, message = "", since = NA_character_)
+}
+
+# The report's folders settled: the newest finished one is the latest, the
+# ones before it go when they can
+.trial_settle <- function(rd, key) {
+  nums <- .trial_numbers(rd)
+  if (!length(nums)) return(invisible(FALSE))
+  lat <- .trial_latest(rd)
+  moved <- FALSE
+  for (n in rev(nums)) {
+    if (!is.na(lat) && n <= lat) break
+    i <- .trial_info(rd, n, .trial_is_live(key, rd, n))
+    if (!is.null(i) && identical(i$state, "done")) {
+      writeLines(as.character(n), file.path(rd, "latest"))
+      lat <- n
+      moved <- TRUE
+      break
+    }
+  }
+  keep <- c(lat, max(nums))
+  .trial_tidy(rd, keep = keep[!is.na(keep)])
+  invisible(moved)
+}
+
+# whether this session has the folder `n` of the report folder `rd` going
+.trial_is_live <- function(key, rd, n) {
+  e <- .trial_reg[[key]]
+  !is.null(e) && identical(basename(e$dir), as.character(n)) &&
+    identical(normalizePath(e$rd, "/", mustWork = FALSE), normalizePath(rd, "/", mustWork = FALSE))
+}
+
+.trial_state <- function(study, id) {
+  key <- .trial_key()
+  rd <- .trial_rd(study, id)
+  if (!is.null(.trial_reg[[key]])) .trial_pump(key)
+  none <- .trial_state_none()
+  failed <- .trial_failed[[.trial_tag(study, id)]]
+  if (!dir.exists(rd)) {
+    return(if (is.null(failed)) none else
+      utils::modifyList(none, list(state = "error", message = failed$message, since = failed$since)))
+  }
+  if (.trial_settle(rd, key)) .trial_look(study)
+  nums <- .trial_numbers(rd)
+  lat <- .trial_latest(rd)
+  good <- if (!is.na(lat)) .trial_info(rd, lat, FALSE)
+  newest <- if (length(nums)) max(nums)
+  cur <- if (!is.null(newest) && (is.na(lat) || newest > lat))
+    .trial_info(rd, newest, .trial_is_live(key, rd, newest))
+  out <- if (!is.null(good) && identical(good$state, "done")) {
+    list(state = "done", made = good$made, started = good$started, rtf = good$rtf,
+         log = good$log, message = "", since = NA_character_)
+  } else none
+  if (!is.null(cur) && cur$state %in% c("waiting", "running")) {
+    out$state <- cur$state
+    out$since <- cur$since
+    if (is.na(out$since)) out$since <- cur$started
+  } else if (!is.null(cur) && identical(cur$state, "error")) {
+    out$state <- "error"
+    out$message <- cur$message
+    out$since <- cur$started
+    if (!is.na(cur$log)) out$log <- cur$log
+  } else if (is.null(cur) && !is.null(failed)) {
+    out$state <- "error"
+    out$message <- failed$message
+    out$since <- failed$since
+  }
+  out
+}
+
+# ---- changed ----------------------------------------------------------------------
+
+.trial_changed <- function(study, id) {
+  tryCatch({
+    rd <- .trial_rd(study, id)
+    lat <- .trial_latest(rd)
+    if (is.na(lat)) return(NA)
+    st <- .trial_dcf(file.path(rd, lat, "start.dcf"))
+    if (is.null(st)) return(NA)
+    now <- .trial_print(study, id)
+    for (k in names(now)) {
+      if (!identical(as.character(st[[k]]), as.character(now[[k]]))) return(TRUE)
+    }
+    seen <- .trial_seen[[normalizePath(study$path, "/", mustWork = FALSE)]]
+    if (is.null(seen)) seen <- .trial_look(study)
+    if (is.null(st$files)) return(NA)
+    !identical(st$files, seen)
+  }, error = function(e) NA)
+}
+
+# ---- files ----------------------------------------------------------------------------
+
+.trial_files <- function(study, id, what = c("rtf", "all"), run = NULL) {
+  what <- match.arg(what)
+  p <- study$planner
+  info <- report_info(p, id)
+  if (is.null(run)) {
+    rd <- .trial_rd(study, id)
+    lat <- .trial_latest(rd)
+    if (is.na(lat)) return(character())
+    root <- file.path(rd, lat)
+    st <- .trial_dcf(file.path(root, "start.dcf"))
+    prog <- st$prog %||% file.path("programs", "tfl", info$program)
+    rtf <- st$rtf %||% info$file
+  } else {
+    root <- if (dir.exists(run)) run else file.path(study$path, study_layout()[["runs"]], run)
+    prog <- file.path("programs", "tfl", info$program)
+    rtf <- info$file
+  }
+  if (!dir.exists(root)) return(character())
+  fs <- file.path(root, rtf)
+  if (identical(what, "all")) {
+    ardp <- file.path("programs", "ard", .ard_prog_name(id))
+    fs <- c(fs, file.path(root, prog), file.path(root, ardp),
+            file.path(root, .trial_layout("ard"), "report", paste0(id, c(".rds", ".csv"))),
+            file.path(root, "logs", "tfl", sub("[.][Rr]$", ".log", basename(prog))),
+            file.path(root, "logs", "ard", sub("[.][Rr]$", ".log", basename(ardp))))
+  }
+  fs[file.exists(fs)]
+}
