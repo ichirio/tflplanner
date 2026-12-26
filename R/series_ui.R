@@ -43,6 +43,13 @@
   invisible()
 }
 
+# A study reads its own copy of a series only (tflplanner 1-2-10): the home's
+# series, and any other of tflspec.series_dir, is what a copy is made from,
+# so that a later change of the company's standard changes no study.  tflspec
+# alone may read a study's series from there.  Set when tflplanner is loaded,
+# so in every R process that uses it.
+.study_copies_only <- function() options(tflspec.series_copy_only = TRUE)
+
 # A value as YAML on one line ({a: 1, b: x}, [1, 2], 'a, b'), its tags as
 # written (tflspec reads them as markers: !series K, !study K,
 # !study {key: K, fallback: V}, !fixed v, !unset)
