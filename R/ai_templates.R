@@ -575,7 +575,7 @@
             "incidence rates?" = "eair", "(objective )?response( rate)?" = "orr",
             "\u5668\u5b98\u5225\u5927\u5206\u985e" = "soc", "\u57fa\u672c\u8a9e" = "pt", "\u6709\u5bb3\u4e8b\u8c61" = "ae", "\u91cd\u7be4" = "serious", "\u95a2\u9023" = "related", "\u4e2d\u6b62" = "discontinuation", "\u6982\u8981" = "overview", "\u6765\u9662" = "visit", "\u30d0\u30a4\u30bf\u30eb" = "vs", "\u691c\u67fb\u5024" = "lab", "\u6700\u5927\u91cd\u75c7\u5ea6" = "maximum", "\u91cd\u75c7\u5ea6" = "severity",
             "serious|\\bsaes?\\b" = "serious", "related" = "related", "discontinu[a-z]*|withdr[a-z]*" = "discontinuation",
-            "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
+            "severity|intensity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
             "number at risk" = "risk", "confidence interval|\\bci\\b" = "ci",
             "standard error|\\bse\\b" = "se", "change from baseline|changes?" = "change",
             "abnormal[a-z]*" = "abnormal", "shifts?" = "shift", "overview|summary of +ae" = "overview")

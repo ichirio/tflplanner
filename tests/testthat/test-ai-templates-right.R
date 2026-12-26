@@ -40,7 +40,8 @@ right_args <- list(
   t_ae_related_soc_pt = list(population = "SAF"),
   t_ae_disc_soc_pt = list(population = "SAF"),
   t_lab_by_visit = list(population = "SAF", param = "ALT"),
-  t_vs_by_visit = list(population = "SAF", param = "DIABP"),
+  # (this study has no ADVS: its lab data stand in)
+  t_vs_by_visit = list(population = "SAF", from = "ADLB", param = "ALT"),
   t_by_visit = list(population = "SAF", by = "TRT01A", from = "ADLB", param = "ALT"),
   t_shift = list(population = "SAF", by = "TRT01A"),
   t_lab_shift_grade = list(population = "SAF", by = "TRT01A", param = "ALT", direction = "high"),
