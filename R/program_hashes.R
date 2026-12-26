@@ -30,9 +30,19 @@
     if (length(b) != 1L || is.na(b)) "" else as.character(b)
   }, "")
 }
+# The same packages as a study's kept state names them (R/home.R,
+# .state_of()): version and build time, as this session loaded them.  The
+# version alone may be the same for two builds; one without a build time
+# (load_all()) is its version.
+.made_by <- function() {
+  b <- .code_hash_rec$builds
+  as.list(stats::setNames(trimws(paste(.code_hash_rec$versions[names(b)], b)), names(b)))
+}
 # (tflspec's options for tflplanner's home: .tflspec_home_options())
 .onLoad <- function(libname, pkgname) {
   .code_hash_rec$builds <- .code_hash_builds()
+  .code_hash_rec$versions <- vapply(names(.code_hash_rec$builds), function(p)
+    tryCatch(as.character(utils::packageVersion(p)), error = function(e) ""), "")
   .tflspec_home_options()
   shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
   invisible()
