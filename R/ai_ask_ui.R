@@ -46,7 +46,7 @@ ai_ask_ui <- function(id, t = identity) {
 # What a turn took, under its reply
 .ai_ask_cost_words <- function(x, t) {
   if (is.null(x$cost_usd)) return(t("Cost: unknown (no price for the model)"))
-  sprintf(t("Cost: %s USD"), formatC(x$cost_usd, format = "f", digits = if (x$cost_usd < 0.01) 4L else 2L))
+  sprintf(t("Cost: %s"), .ai_cost_text(x$cost_usd))
 }
 
 ai_ask_server <- function(id, path, request, question, on_answer, on_change = function() NULL, t = identity,

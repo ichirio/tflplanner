@@ -187,6 +187,16 @@ test_that("6-6-6-4-2: the answers whose question is no longer asked are listed, 
     expect_match(h, "which events are treatment-emergent?", fixed = TRUE)
     expect_match(h, "AESTDTC &gt;= TRTSDT", fixed = TRUE)
   })
+  # no question left, one answered before: "not yet" would be wrong; none ever: not yet
+  qc_ask(d, "ae-1", character())
+  shiny::testServer(qc_server(d), {
+    session$flushReact()
+    expect_match(as.character(output$q_count$html), "No question without an answer.", fixed = TRUE)
+  })
+  shiny::testServer(qc_server(qc_study()), {
+    session$flushReact()
+    expect_match(as.character(output$q_count$html), "No question from the AI yet.", fixed = TRUE)
+  })
 })
 
 test_that("6-6-6-3: a saved answer's note says why its request can be sent again", {
