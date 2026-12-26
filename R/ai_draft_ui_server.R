@@ -1293,7 +1293,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
           class = "small text-muted mt-2", t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4."))))
       }
       r <- co$reports
-      cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",
+      cls <- c(ok = "text-success", warning = "text-warning-emphasis", error = "text-danger",
                `no answer` = "text-muted")
       cf <- co$confirm
       n_cf <- function(id) if (is.null(cf)) 0L else sum(cf$output_id == id)

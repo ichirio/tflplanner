@@ -234,7 +234,7 @@
       else if (!is.null(p) && nrow(p)) shiny::tags$table(
         class = "table table-sm small",
         shiny::tags$tbody(lapply(seq_len(nrow(p)), function(i) shiny::tags$tr(
-          shiny::tags$td(class = switch(p$level[i], error = "text-danger", warning = "text-warning", ""),
+          shiny::tags$td(class = switch(p$level[i], error = "text-danger", warning = "text-warning-emphasis", ""),
                          t(p$level[i])),
           shiny::tags$td(p$message[i])))))
       else shiny::div(class = "alert alert-success py-1 small",

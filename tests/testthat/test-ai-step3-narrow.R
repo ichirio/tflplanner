@@ -31,3 +31,12 @@ test_that("step 3's table has its buttons in one column that does not break and 
   expect_gte(w[[6L]], 17)
   expect_lte(sum(w), 100)
 })
+
+test_that("the word WARNING as text has one colour: text-warning-emphasis (dots keep the plain class)", {
+  src <- function(f) paste(readLines(testthat::test_path("..", "..", "R", f), warn = FALSE), collapse = "\n")
+  expect_match(src("srv_ard_own.R"), 'warning = "text-warning-emphasis"', fixed = TRUE)
+  expect_match(src("srv_double.R"), '"text-danger" else "text-warning-emphasis"', fixed = TRUE)
+  expect_match(src("srv_ard_data.R"), '"text-danger" else "text-warning-emphasis"', fixed = TRUE)
+  expect_identical(unname(.review_level_text_class[["check"]]), "text-warning-emphasis")
+  expect_identical(unname(.review_level_class[["check"]]), "text-warning")
+})
