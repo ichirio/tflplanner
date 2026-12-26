@@ -715,11 +715,14 @@
     }
     # (the columns field shows its edit already, and a redraw takes the focus
     # from its table: the card is drawn again only when what it shows around
-    # the field changes -- the field given or not, the required ones missing.
+    # the field changes -- the field given or not, its value the template's
+    # or the report's own (its badge), the required ones missing.
     # A table field's is put off until the focus leaves the table
     # (tpl_tbl_left): the first value typed into it is never cut off)
     around <- is.null(tp$args[[a]]) != is.null(args[[a]]) ||
-      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study))
+      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study)) ||
+      (type %in% c("columns", "table") &&
+         (a %in% tpl_changed(tp)) != (a %in% tpl_changed(list(name = name, args = args))))
     redraw <- !type %in% c("columns", "table") || (around && !identical(type, "table"))
     # (the "(none)" button is outside the table: drawn again at once)
     if (identical(type, "table") && .is_unset(val)) redraw <- TRUE

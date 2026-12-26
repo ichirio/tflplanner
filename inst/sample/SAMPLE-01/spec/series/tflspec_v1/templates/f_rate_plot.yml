@@ -79,8 +79,8 @@ params:
     step: analysis
     tier: required
     missing: "give the control group, one of the values of {by}."
-    description: The control group of the risk differences, whatever the code list's order. No default - give it (Placebo ...); a group no subject has stops the report, naming the groups the data have.
-    help: {ja: "リスク差の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Placebo など）。データにない群を指定すると、データにある群を示して止まる。"}
+    description: The control group of the risk differences, whatever the code list's order. No default - give it (Placebo ...); a group no subject has stops the report, naming the groups the data have. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not.
+    help: {ja: "リスク差の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Placebo など）。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。1 人の被験者が複数の群に入るクロスオーバー試験では、独立ではない。"}
   compare:
     label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
@@ -174,7 +174,7 @@ params:
     tier: other
     description: The decimals (or the format) of each statistic of the ARD.
       A report's names go over the series' formats; `!unset` removes one.
-  sort:
+  sort_by:
     type: enum[risk_diff|none]
     input: pick
     choices: fixed
@@ -369,13 +369,13 @@ derive:
   rp_compare_checks: {each: "{compare}", to: ' |> tfl_check_ref("{by}", "{item}", arg = "compare", what = "comparison group")'}
   rp_compare_checks_joined: {join: "{rp_compare_checks}", sep: ""}
   rp_compare_checks_text: {if: "{compare}", then: "{rp_compare_checks_joined}", else: ""}
-  rp_sort_default: {if: "{row_var}", then: risk_diff, else: none}
-  rp_sort: {if: "{sort}", then: "{sort}", else: "{rp_sort_default}"}
+  rp_sort_by_default: {if: "{row_var}", then: risk_diff, else: none}
+  rp_sort_by: {if: "{sort_by}", then: "{sort_by}", else: "{rp_sort_by_default}"}
   rp_row_ids: {if: "{row_var}", then: RATE, else: "{event_ids}"}
   rp_row_labels: {if: "{row_var}", then: "{row_labels}", else: "{event_labels}"}
 check:
   - fail: {value: "{rp_both}"}
-    args: [row_var, events]
+    marks: [row_var, events]
     message: "row_var and events are two sources of the rows; give one of them, not both."
   - fail: {value: "{rp_neither}"}
     args: [row_var, events]
@@ -455,7 +455,7 @@ content:
       row_labels: "{rp_row_labels}"
       ref_group: "{ref_group}"
       compare: "{compare}"
-      sort: "{rp_sort}"
+      sort_by: "{rp_sort_by}"
       max_rows: "{max_rows}"
       heading: "{heading}"
       n_by_arm: "{n_by_arm}"
