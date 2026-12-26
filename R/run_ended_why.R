@@ -57,7 +57,7 @@
     return(out("nothing", t("The run was not started: no report is selected."),
                t("Select at least one report, then start again.")))
   }
-  e <- grep("^(Error|.* でエラー|エラー)", lines)[1L]
+  e <- grep("^(Error|.* \u3067\u30a8\u30e9\u30fc|\u30a8\u30e9\u30fc)", lines)[1L]
   if (!is.na(e)) {
     msg <- lines[e]
     # (a call that is too long puts the message on the next line)

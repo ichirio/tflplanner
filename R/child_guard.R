@@ -74,7 +74,7 @@
       lines <- strsplit(s, "\n", fixed = TRUE)[[1L]]
       shiny::showNotification(
         shiny::tagList(lapply(lines, function(l) shiny::tags$div(class = "mb-1", l))),
-        type = "warning", duration = NULL, id = "tflplanner-child-guard")
+        type = "warning", duration = 30, id = "tflplanner-child-guard")
     } else message(s)
   }
   invisible(x)
