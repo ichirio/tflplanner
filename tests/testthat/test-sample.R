@@ -37,7 +37,7 @@ test_that("the sample's T-14-1-1S is T-14-1-1's ARD as one ard_stack", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   a <- ard_rows(s$planner, "analyses", "T-14-1-1S")
   # the stack and the analyses inside it, read as the ARD tab reads them
   # (BIGN outside the stack, as T-14-1-1's: the column headers' N, tflspec#969)
@@ -128,7 +128,7 @@ test_that("the sample study copies under another ID, its definition the YAML spe
 test_that("the sample's Study tab has keys and a setup code of its own", {
   skip_on_cran()
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   st <- s$planner$ard$study
   expect_identical(st$value[st$key == "id"], "USUBJID")
   # (no `output` key: the ARD's place is fixed, tflspec#1027)
@@ -152,7 +152,7 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
 test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs", {
   skip_on_cran()
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   p <- s$planner
   has <- function(code, x) any(grepl(x, code, fixed = TRUE))
   ard_prog <- function(id) readLines(file.path(s$path, "programs", "ard", paste0(id, ".R")),
@@ -244,7 +244,7 @@ test_that("the sample study's SPEC gives no error or warning row from tfl_check_
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   p <- suppressMessages(tflspec::tfl_check_spec(s$path))
   err <- p[p$level %in% c("error", "warning"), , drop = FALSE]
   expect_identical(nrow(err), 0L,
@@ -255,7 +255,7 @@ test_that("F-14-2-4, the hazard ratio by subgroup: every subject and each level 
   skip_on_cran()
   for (p in c("cards", "cardx", "survival", "broom.helpers")) skip_if_not_installed(p)
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  s <- suppressMessages(sample_study_copy())
   r <- processx::run(file.path(R.home("bin"), "Rscript"), "programs/ard/F-14-2-4.R", wd = s$path,
                      env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                      error_on_status = FALSE, stderr_to_stdout = TRUE, timeout = 300)

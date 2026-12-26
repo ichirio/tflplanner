@@ -20,8 +20,8 @@ test_that(".tpl_drawn_value(): the report's value, else the study's as tflspec f
 test_that("a new t_summary report: a study standard's value the card drew comes back, and is not written into args", {
   skip_if_quick()
   home <- local_home()
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TSTD"))
-  shiny::testServer(server_for("TSTD"), {
+  suppressMessages(sample_study_copy())
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
@@ -61,8 +61,8 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
 test_that("a number field shows the value that applies, the series' too, and showing it writes nothing (3-4-2-2)", {
   skip_if_quick()
   home <- local_home()
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TNUM"))
-  shiny::testServer(server_for("TNUM"), {
+  suppressMessages(sample_study_copy())
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
@@ -108,13 +108,13 @@ test_that("a number with no default says (default), grey", {
 test_that("a report opened and looked at, no field touched, is as it was: its SPEC, the saved state, no finding", {
   skip_if_quick()
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TOPEN"))
+  s <- suppressMessages(sample_study_copy())
   id <- Filter(function(i) !is.null(.tpl_of(s$planner, i)), s$planner$outputs$output_id)[1L]
   f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
   was <- readLines(f)
   hand <- function(x) sum(x$output_id %in% id & x$level %in% c("error", "hand"))
   expect_identical(hand(study_review(s)), 0L)
-  shiny::testServer(server_for("TOPEN"), {
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     o <- rv$p$spec$outputs[[id]]
     session$setInputs(nav = "make", target = id)
@@ -137,7 +137,7 @@ test_that("a report opened and looked at, no field touched, is as it was: its SP
 
 test_that("a new report in full writes every value that applies, and marks those as the default's", {
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TFULL"))
+  s <- suppressMessages(sample_study_copy())
   nm <- "tflspec_v1/t_summary"
   p <- add_output(s$planner, "T-FULL", "In full", template = list(name = nm, by = "TRT01A", continuous = "AGE"),
                   params = "full")
@@ -154,8 +154,8 @@ test_that("a new report in full writes every value that applies, and marks those
 test_that("a series default is shown as the field's value, and no edit writes it into the report", {
   skip_if_quick()
   home <- local_home()
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TSER"))
-  shiny::testServer(server_for("TSER"), {
+  suppressMessages(sample_study_copy())
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_event"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SE-1",

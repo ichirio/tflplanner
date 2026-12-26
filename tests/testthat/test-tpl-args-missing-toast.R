@@ -46,8 +46,7 @@ add_demog_no_vars <- function(session, output) {
 toast_study <- function(lang, env = parent.frame()) {
   home <- local_home(env)
   .set_config("language", lang)
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TOAST"))
-  "TOAST"
+  suppressMessages(sample_study_copy())$meta$study_id
 }
 
 

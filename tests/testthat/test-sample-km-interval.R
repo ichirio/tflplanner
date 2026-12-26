@@ -11,7 +11,7 @@ test_that("the KM table prints the median's log-log interval, and NE with its lo
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   b <- suppressMessages(run_batch(s, c("ard", "tfl"), only = "T-14-2-2"))
   expect_true(b$ok)
   rtf <- list.files(s$path, "T-14-2-2[.]rtf$", recursive = TRUE, full.names = TRUE)

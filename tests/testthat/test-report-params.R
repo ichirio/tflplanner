@@ -3,9 +3,9 @@
 # dialog, the badge of a default written out, and the conversion of a report
 # (canon 2026-12-17; tflplanner#1131).
 
-rp_sample <- function(env = parent.frame(), id = "RPAR") {
+rp_sample <- function(env = parent.frame()) {
   home <- local_home(env)
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  s <- suppressMessages(sample_study_copy())
   invisible(tfl_copy_templates(s$path, series = test_series))
   s
 }
@@ -109,7 +109,7 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
   skip_if_quick()
   rp_sample()
   suppressMessages(setup_tflplanner(report_params = "full"))
-  shiny::testServer(server_for("RPAR"), {
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = rp_tpl,
                       modal_id = "T-ZZ-5", modal_desc = "Own title", modal_section = "")
@@ -220,7 +220,7 @@ test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its templa
 })
 
 test_that("add_output() of a template report without a description makes it and says its title is missing", {
-  p <- rp_sample(id = "RPAR2")$planner
+  p <- rp_sample()$planner
   tpl <- list(name = rp_tpl, population = "SAF", by = "TRT01A", continuous = "AGE")
   expect_message(a <- add_output(p, "T-ZZ-3", template = tpl), "Report 'T-ZZ-3' has no title")
   expect_true("T-ZZ-3" %in% a$outputs$output_id)

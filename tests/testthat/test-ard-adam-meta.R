@@ -7,7 +7,7 @@ test_that("SR1389: the definition the ARD programs are written from has the stud
   home <- withr::local_tempdir()
   withr::local_options(tflplanner.home = home)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   p <- s$planner
   spec <- .with_figures(.ard_spec(p$ard), p)
   expect_true("RACE" %in% spec$adam_meta$variables$variable)

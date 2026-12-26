@@ -173,7 +173,7 @@ test_that("a personal .Rprofile that sets libraries does not part a preview from
 test_that("an official run where the site sets its own libraries: its ARDs are read, not made again", {
   local_home()
   site_profile()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   r <- suppressMessages(run_batch(s, "ard", only = "T-14-1-2"))
   expect_true(r$ok, info = paste(r$output, collapse = "\n"))
   s <- open_study(s$meta$study_id)

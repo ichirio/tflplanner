@@ -39,6 +39,7 @@ item_fns <- function(p, id) vapply(builder_items(p, id), function(it) it$fn, "")
 
 test_that("adding a card with no argument is an unsaved change; Discard takes it back (#827)", {
   skip_on_cran()
+  skip_if_quick()  # slow: a server, every card added and taken back
   local_home()
   add_dirty_study("T-AD")
   shiny::testServer(server_for("BS"), {
@@ -73,6 +74,7 @@ test_that("adding a card with no argument is an unsaved change; Discard takes it
 
 test_that("an added empty card: Remove then Undo; Save writes it, there when opened again (#827)", {
   skip_on_cran()
+  skip_if_quick()  # slow: two servers
   local_home()
   add_dirty_study("T-AD")
   shiny::testServer(server_for("BS"), {

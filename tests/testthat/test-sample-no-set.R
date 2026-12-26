@@ -8,7 +8,7 @@ test_that("a report with no analysis set, and one with a set by a condition, dra
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   p <- s$planner
   expect_true(is.na(report_population(p, "T-14-0-1")))
   expect_identical(report_population(p, "T-14-1-4"), "SCRF")
@@ -48,7 +48,7 @@ test_that("the study information prints its five values, not a dash (T-14-0-1)",
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   # (its rows have a level, so they are cells of the categorical kind: the card is
   # written by the context, `study_info:`, which comes before `default:`)
   b <- suppressMessages(run_batch(s, c("ard", "tfl"), only = "T-14-0-1"))

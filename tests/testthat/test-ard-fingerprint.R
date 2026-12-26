@@ -55,7 +55,7 @@ fp_set_rounding <- function(s, value) {
 
 test_that("a study with a define.xml and a rounding: the console's ARD is built; an old fingerprint is built too; a new rounding marks only the new", {
   fp_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   id <- "T-14-1-1"
   expect_equal(tflspec::tfl_study_rounding(s$planner$spec$study), "sas")
   expect_false(is.null(tflspec::.adam_meta_used(s$planner$spec$study)))
@@ -84,7 +84,7 @@ test_that("a study with a define.xml and a rounding: the console's ARD is built;
 
 test_that("an ARD of an official run is read as built under the same fingerprints", {
   fp_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   id <- "T-14-1-1"
   fp_console_build(s, id)
   now <- .ard_hash_accepted(s, id)

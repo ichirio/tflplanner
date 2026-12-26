@@ -109,14 +109,14 @@ gc717_watch <- function(env = parent.frame()) {
   shown
 }
 gc717_text <- function(x) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", paste(as.character(x), collapse = "")))
-gc717_sample <- function(id = "G717S", env = parent.frame()) {
+gc717_sample <- function(env = parent.frame()) {
   skip_if_quick()  # slow: the sample study and a server each
   home <- local_home(env)
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  s <- suppressMessages(sample_study_copy())
   # (the study's copy of the whole series, as create_study() makes one: the
   # add dialog lists the study's copies only)
   invisible(tfl_copy_templates(s$path, series = test_series))
-  id
+  s$meta$study_id
 }
 # the progress notices a session opens and closes (withProgress(): its
 # "...making its ARD" detail), recorded on the session itself
@@ -168,7 +168,7 @@ test_that("#717 item 1: a series template's missing required arguments give one 
 })
 
 test_that("#717 item 2: Add then the builder write only what was filled in; the untouched switch is no edit", {
-  id <- gc717_sample("G717B")
+  id <- gc717_sample()
   shown <- gc717_watch()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
@@ -195,7 +195,7 @@ test_that("#717 item 2: Add then the builder write only what was filled in; the 
 })
 
 test_that("#717 items 3 and 4: the right pane and the analysis-data form follow the report open (sample study)", {
-  id <- gc717_sample("G717C")
+  id <- gc717_sample()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     # (the screen check's two reports: both read adsl_saf)
@@ -229,7 +229,7 @@ test_that("#717 items 3 and 4: the right pane and the analysis-data form follow 
 })
 
 test_that("#717 item 5: after the ARD is made, the content step reads it (no 'no ARD yet')", {
-  id <- gc717_sample("G717D")
+  id <- gc717_sample()
   shiny::testServer(server_for(id), {
     tb <- "T-14-1-1C"
     session$setInputs(nav = "make", target = tb, step = "content", content_nav = "content")
@@ -263,7 +263,7 @@ test_that("#717 item 6: no English from the series templates in the Japanese UI 
 })
 
 test_that("#717 item 6: the Add dialog in Japanese shows no series template's English title", {
-  id <- gc717_sample("G717E")
+  id <- gc717_sample()
   shown <- gc717_watch()
   local_mocked_bindings(tflplanner_language = function() "ja")
   ser <- .tpl_series_templates()
@@ -275,7 +275,7 @@ test_that("#717 item 6: the Add dialog in Japanese shows no series template's En
 })
 
 test_that("#717 item 7: a series template's column field lists its data's columns only (t_summary: ADSL)", {
-  id <- gc717_sample("G717F")
+  id <- gc717_sample()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     data <- .tpl_data_cols(rv$study$path, rv$p)
@@ -293,7 +293,7 @@ test_that("#717 item 7: a series template's column field lists its data's column
 })
 
 test_that("#717 item 8: the notice of making the ARD is closed when the work ends, also on an error", {
-  id <- gc717_sample("G717G")
+  id <- gc717_sample()
   test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv

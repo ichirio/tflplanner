@@ -52,7 +52,7 @@ test_that("SAMPLE-01's template and code twins make the same ARD (DM, AE)", {
                  error = function(e) FALSE)
   skip_if(!isTRUE(ok), "this tflspec has no series templates (tflspec#824)")
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  s <- suppressMessages(sample_study_copy())
   s <- twin_add_templates(s, home)
   p <- s$planner
   pairs <- list(DM = c("T-14-1-1T", "T-14-1-1C"), AE = c("T-14-3-1T", "T-14-3-1C"))

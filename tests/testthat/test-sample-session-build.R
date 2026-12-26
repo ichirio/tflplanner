@@ -14,7 +14,7 @@ test_that("every table and listing of the sample study builds with tfl_run_outpu
   home <- withr::local_tempdir()
   withr::local_options(tflplanner.home = home)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   # (the tables and the listing: a figure of the sample's own code reads
   # objects its program's data steps make, which tfl_run_output() does not
   # make -- a question of its own, not this check's)

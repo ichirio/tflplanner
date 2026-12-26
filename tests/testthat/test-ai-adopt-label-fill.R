@@ -45,7 +45,7 @@ test_that("6-5-1-7-1 no title in the list either: copied without, and the result
 
 test_that("5-2-12 the sample's reports have titles: no program has the untitled line", {
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(s, home = home))
   f <- list.files(file.path(s$path, "programs", "tfl"), pattern = "[.]R$", full.names = TRUE)
   expect_gt(length(f), 5L)

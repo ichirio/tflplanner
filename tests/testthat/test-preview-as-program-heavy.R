@@ -43,7 +43,7 @@ pp_compare <- function(adam_levels = NULL, only = NULL) {
   home <- withr::local_tempdir(.local_envir = parent.frame())
   withr::local_options(tflplanner.home = home, .local_envir = parent.frame())
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   if (!is.null(adam_levels)) {
     y <- yaml::read_yaml(file.path(s$path, "study.yml"))
     y$settings$adam_levels <- adam_levels

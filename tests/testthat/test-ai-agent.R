@@ -1,16 +1,6 @@
 # tfl_ai_prepare(unit = "toc", size = 3L) and tfl_ai_run(): the study folder as a
 # coding agent's work: the drafts checked and built, the status written
 
-agent_study <- function(root, adam_inside = FALSE) {
-  ad <- if (adam_inside) file.path(root, "study", "adam") else file.path(root, "adam")
-  dir.create(ad, recursive = TRUE, showWarnings = FALSE)
-  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
-    df <- getExportedValue("tflspec", x)
-    for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
-    haven::write_xpt(df, file.path(ad, paste0(x, ".xpt")))
-  }
-  normalizePath(ad, winslash = "/")
-}
 ex_book <- function() system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
 
 test_that("the agent's files: AGENTS.md, run.R, decisions; toc.yml; the paths; the first message", {
@@ -190,10 +180,8 @@ test_that("tfl_ai_run(): the RTFs, ai/status.md; a second prepare keeps the deci
   skip_if_not_installed("haven")
   skip_if_not_installed("rtfreporter")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root)
+  ad <- normalizePath(file.path(root, "adam"), winslash = "/")
   ai_drafts_from_fixtures(d)
   res <- suppressMessages(tfl_ai_run(d))
   rp <- res$reports
@@ -215,10 +203,8 @@ test_that("tfl_ai_run() keeps ai/progress.md: built, failed; a checked row stays
   skip_on_cran()
   skip_if_not_installed("haven")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root)
+  ad <- normalizePath(file.path(root, "adam"), winslash = "/")
   ai_drafts_from_fixtures(d)
   pf <- file.path(d, "ai", "progress.md")
   pg0 <- readLines(pf, encoding = "UTF-8")
@@ -252,10 +238,7 @@ test_that("tfl_ai_run(): a report built again only when it changed; one request'
   skip_if_not_installed("rtfreporter")
   skip_if_not_installed("ggsurvfit")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root, adam_inside = TRUE)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = "adam", quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root, adam_inside = TRUE)
   ai_drafts_from_fixtures(d)
   built <- function(res) stats::setNames(res$reports$built, res$reports$output_id)
   r1 <- suppressMessages(tfl_ai_run(d))
@@ -326,10 +309,7 @@ test_that("a study copied elsewhere: its answers checked and built against its o
   skip_if_not_installed("rtfreporter")
   skip_if_not_installed("ggsurvfit")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  agent_study(root, adam_inside = TRUE)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = "adam", quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root, adam_inside = TRUE)
   # the requests keep no path of this PC
   ctx <- readRDS(file.path(d, "ai", "requests", "_contexts.rds"))
   sd <- unlist(lapply(ctx, function(x) x$context$study_dir))
@@ -392,10 +372,7 @@ test_that("tfl_ai_run(): a request not built yet says so, after a run of another
   skip_if_not_installed("haven")
   skip_if_not_installed("rtfreporter")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  agent_study(root, adam_inside = TRUE)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = "adam", quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root, adam_inside = TRUE)
   ai_drafts_from_fixtures(d, only = c("demographics-1", "ae-1"))
   r <- suppressMessages(tfl_ai_run(d, requests = "demographics-1"))
   ae <- r$reports$request == "ae-1"
@@ -433,10 +410,7 @@ test_that("the AI's drafts apart: run.R builds them into ai/output; tfl_ai_adopt
   skip_if_not_installed("haven")
   skip_if_not_installed("rtfreporter")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root)
   expect_identical(tfl_ai_migrate(d), character())
   expect_true(dir.exists(file.path(d, "ai", "spec", "outputs")))
   ai_drafts_from_fixtures(d)
@@ -701,10 +675,8 @@ test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a war
   skip_on_cran()
   skip_if_not_installed("haven")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root)
+  ad <- normalizePath(file.path(root, "adam"), winslash = "/")
   ai_drafts_from_fixtures(d, only = "demographics-1")
   f <- file.path(d, "ai", "repairs", "demographics-1-check.md")
   # the stored draft's SPEC warnings (the TOC's set, a header N): said, no repair
@@ -748,10 +720,7 @@ test_that("tfl_ai_run() reads the study's reports once for its checks and builds
   skip_if(is.null(get0(".outputs_once_open", envir = asNamespace("tflspec"), inherits = FALSE)),
           "this tflspec has no keep of the reports")
   root <- withr::local_tempdir()
-  d <- file.path(root, "study")
-  ad <- agent_study(root)
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  d <- ai_toc_study(root)
   ai_drafts_from_fixtures(d)
   # (the first run writes the tables' widths into their files)
   suppressMessages(tfl_ai_run(d, rtf = FALSE))

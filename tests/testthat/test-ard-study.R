@@ -285,7 +285,7 @@ test_that("a report's code lists reach its ARD program", {
 test_that("one report's ARD state is its row of every report's", {
   skip_on_cran()
   local_home2()
-  s <- create_sample_study(run = FALSE)
+  s <- sample_study_copy()
   all_w <- ard_status(s)
   all_r <- ard_status(s, from = "run")
   ids <- all_w$output_id[c(1L, 2L, nrow(all_w))]

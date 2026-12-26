@@ -5,18 +5,19 @@
 # the build, the draft's own file kept.
 
 dc_study <- function(root) {
-  d <- file.path(root, "study")
-  dir.create(file.path(d, "adam"), recursive = TRUE)
-  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
-    haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)),
-                     file.path(d, "adam", paste0(x, ".xpt")))
-  }
-  copy_series_templates(d, series = "tflspec_v1")
-  tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
-                 adam = "adam", quiet = TRUE, size = 3L)
-  file.copy(list.files(system.file("ai", "example", "drafts", package = "tflplanner"), full.names = TRUE),
-            file.path(d, "ai", "spec", "outputs"), overwrite = TRUE)
-  d
+  .toc_copy("checked", root, function(from) {
+    d <- file.path(from, "study")
+    dir.create(file.path(d, "adam"), recursive = TRUE)
+    for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
+      haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)),
+                       file.path(d, "adam", paste0(x, ".xpt")))
+    }
+    copy_series_templates(d, series = "tflspec_v1")
+    tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
+                   adam = "adam", quiet = TRUE, size = 3L)
+    file.copy(list.files(system.file("ai", "example", "drafts", package = "tflplanner"), full.names = TRUE),
+              file.path(d, "ai", "spec", "outputs"), overwrite = TRUE)
+  })
 }
 dc_draft <- function(d, id) file.path(d, "ai", "spec", "outputs", paste0(id, ".yml"))
 

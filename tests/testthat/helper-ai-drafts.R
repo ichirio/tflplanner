@@ -53,22 +53,68 @@ ai_drafts_from_fixtures <- function(study_dir, dir = test_path("fixtures", "answ
   invisible(ids)
 }
 
-# The example oncology study (onco_toc_shell.xlsx, the package's ADaM) with the
-# stored answers as its drafts
-outs_study <- function(root) {
-  ad <- file.path(root, "adam")
+# tflspec's own example data as the transport files of a study: `root`/adam, or
+# inside the study's folder (`root`/study/adam).  Returns that folder.
+agent_study <- function(root, adam_inside = FALSE) {
+  ad <- if (adam_inside) file.path(root, "study", "adam") else file.path(root, "adam")
   dir.create(ad, recursive = TRUE, showWarnings = FALSE)
   for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
     df <- getExportedValue("tflspec", x)
     for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
     haven::write_xpt(df, file.path(ad, paste0(x, ".xpt")))
   }
-  d <- file.path(root, "study")
-  book <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, book, adam = normalizePath(ad, winslash = "/"),
-                 quiet = TRUE, size = 3L)
-  invisible(tfl_ai_migrate(d))
-  ai_drafts_from_fixtures(d)
-  d
+  normalizePath(ad, winslash = "/")
+}
+
+# The studies the tests of the AI's run start from, each made once an R session
+# when it is first asked for, in a home of its own; a test gets a copy
+.toc_made <- new.env()
+
+# `make(root)` makes a study in an empty folder; copied to `root`.  The files
+# that name the folder it was made in (the ADaM's place, when it is outside the
+# study) name the copy's: a copy that still names the first one is an error.
+.toc_copy <- function(kind, root, make) {
+  if (is.null(.toc_made[[kind]]) || !dir.exists(.toc_made[[kind]])) {
+    from <- tempfile("toc-made-")
+    dir.create(from)
+    old <- options(tflplanner.home = tempfile("toc-home-"))
+    on.exit(options(old), add = TRUE)
+    make(from)
+    .toc_made[[kind]] <- normalizePath(from, winslash = "/")
+  }
+  from <- .toc_made[[kind]]
+  dir.create(root, recursive = TRUE, showWarnings = FALSE)
+  to <- normalizePath(root, winslash = "/")
+  stopifnot(all(file.copy(list.files(from, full.names = TRUE), to, recursive = TRUE, copy.date = TRUE)))
+  for (f in list.files(file.path(to, "study"), "[.](yml|md|R|txt|json)$", recursive = TRUE,
+                       full.names = TRUE, all.files = TRUE)) {
+    x <- readBin(f, "raw", file.size(f))
+    if (!length(grepRaw(basename(from), x, fixed = TRUE))) next
+    y <- gsub(from, to, enc2utf8(readChar(f, length(x), useBytes = TRUE)), fixed = TRUE, useBytes = TRUE)
+    stopifnot(!grepl(basename(from), y, fixed = TRUE, useBytes = TRUE))
+    writeBin(charToRaw(y), f)
+  }
+  file.path(root, "study")
+}
+
+# The example oncology study (onco_toc_shell.xlsx, the package's ADaM) as
+# tfl_ai_prepare() leaves it with a request a shell sheet; its ADaM beside it
+# (`root`/adam) or inside.  Returns the study's folder.
+ai_toc_study <- function(root, adam_inside = FALSE) {
+  .toc_copy(if (adam_inside) "inside" else "beside", root, function(from) {
+    d <- file.path(from, "study")
+    ad <- agent_study(from, adam_inside = adam_inside)
+    copy_init_series(d)
+    tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
+                   adam = if (adam_inside) "adam" else ad, quiet = TRUE, size = 3L)
+  })
+}
+
+# The same with the stored answers as its drafts
+outs_study <- function(root) {
+  .toc_copy("drafts", root, function(from) {
+    d <- ai_toc_study(from)
+    invisible(tfl_ai_migrate(d))
+    ai_drafts_from_fixtures(d)
+  })
 }

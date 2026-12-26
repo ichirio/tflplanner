@@ -12,9 +12,9 @@ rr_report <- function(id, template_lines) {
     "template:", template_lines)
 }
 
-rr_study <- function(id = "REFREQ") {
+rr_study <- function() {
   home <- local_home(parent.frame())
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  s <- suppressMessages(sample_study_copy())
   invisible(tfl_copy_templates(s$path, series = test_series))
   out <- file.path(s$path, "spec", "outputs")
   writeLines(rr_report("F-98-1", c("  name: tflspec_v1/f_forest_hr", "  param: TTSKIN", "  population: SAF",
@@ -23,7 +23,7 @@ rr_study <- function(id = "REFREQ") {
   writeLines(rr_report("F-98-2", c("  name: tflspec_v1/f_km", "  param: TTSKIN", "  population: SAF",
                                    "  by: TRT01A", "  summary_stats: [n, hr_ci]")),
              file.path(out, "F-98-2.yml"))
-  structure(id, path = s$path)
+  structure(s$meta$study_id, path = s$path)
 }
 
 test_that("SR0833 SR1390 a forest report written without ref_group opens: the field empty, marked, the groups to choose from; picking one makes it run", {
@@ -59,7 +59,7 @@ test_that("SR0833 SR1390 a forest report written without ref_group opens: the fi
 })
 
 test_that("SR1220 SR1391 a KM report with hr written without ref_group opens: the card says to fill it in, the other reports run", {
-  id <- rr_study("REFREQ2")
+  id <- rr_study()
   shiny::testServer(server_for(as.character(id)), {
     rv <- session$userData$rv
     session$setInputs(target = "F-98-2", nav = "make", step = "analysis", content_nav = "content")
@@ -76,7 +76,7 @@ test_that("SR1220 SR1391 a KM report with hr written without ref_group opens: th
 })
 
 test_that("SR0939 f_km's compare offers the groups of the data, as ref_group does; one picked is the report's", {
-  id <- rr_study("REFREQ4")
+  id <- rr_study()
   shiny::testServer(server_for(as.character(id)), {
     rv <- session$userData$rv
     session$setInputs(target = "F-98-2", nav = "make", step = "analysis", content_nav = "content")
@@ -94,7 +94,7 @@ test_that("SR0939 f_km's compare offers the groups of the data, as ref_group doe
 })
 
 test_that("SR1220 a KM report without hr or hr_ci needs no ref_group", {
-  id <- rr_study("REFREQ3")
+  id <- rr_study()
   shiny::testServer(server_for(as.character(id)), {
     rv <- session$userData$rv
     expect_false("ref_group" %in% .tpl_missing_report(rv$p, "F-14-2-3"))

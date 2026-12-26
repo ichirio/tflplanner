@@ -58,7 +58,8 @@ speed_md5 <- function(root) {
   md5[order(names(md5))]
 }
 
-test_that("a settings change and its save bridge no report and count the same for any number of reports", {
+# (one test: the sample's run that is counted is the one whose files are compared)
+test_that("a settings change and its save bridge no report, count the same for any number of reports, and write the files the whole bridge writes", {
   skip_on_cran()
   skip_if_quick()
   skip_if_no_define_levels()
@@ -105,28 +106,21 @@ test_that("a settings change and its save bridge no report and count the same fo
   # the title is not in any report's program: none written again
   expect_identical(res$big$title[["prog"]], 0L)
   expect_identical(res$big$title_save[["prog"]], 0L)
-})
 
-test_that("the files a save writes are the same with the study-only bridge as with the whole one", {
-  skip_on_cran()
-  skip_if_quick()
-  skip_if_no_define_levels()
-  local_home()
-  s1 <- suppressMessages(sample_study_copy())
-  speed_define(s1)
-  speed_fresh_caches()
-  speed_actions(s1$meta$study_id, function() NULL, function() NULL)
-  fast <- speed_md5(s1$path)
   # the same actions on another copy, as before #738: each view bridged whole
   # (the core of a view is the view itself), no base derived, the ARD
-  # definition read each time
-  unregister_study(s1$meta$study_id)
-  unlink(s1$path, recursive = TRUE)
+  # definition read each time -- the save writes the same files
+  fast <- speed_md5(big$path)
+  unregister_study(big$meta$study_id)
+  unlink(big$path, recursive = TRUE)
   s2 <- suppressMessages(sample_study_copy())
   speed_define(s2)
   speed_fresh_caches()
   local_mocked_bindings(.planner_core = function(body) body,
                         .spec_bridge_base_near = function(key) NULL,
+                        .spec_bridge = bridge,
+                        .ard_spec = ard,
+                        program_code = prog,
                         .ard_spec_last = function(ard) .ard_spec(ard),
                         .env = environment())
   speed_actions(s2$meta$study_id, function() NULL, function() NULL)

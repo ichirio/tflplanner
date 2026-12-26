@@ -378,12 +378,12 @@ test_that("the keys other fields read are the ones whose edit draws the cards ag
   expect_false("where" %in% .dcard_drives(dc_defs()))
 })
 
-# a new t_summary report in a fresh sample study, on its data step
-dc_server_report <- function(study_id, env = parent.frame()) {
+# a new t_summary report in a copy of the sample study, on its data step
+dc_server_report <- function(env = parent.frame()) {
   skip_if_quick()
   dc_defs()
   home <- local_home(env)
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = study_id))
+  suppressMessages(sample_study_copy())
   home
 }
 dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
@@ -419,8 +419,8 @@ dc_draw <- function(session, output) {
 }
 
 test_that("in the app: a key typed on a template row writes {id, key}; cleared, the override goes; add and remove", {
-  dc_server_report("TDC1")
-  shiny::testServer(server_for("TDC1"), {
+  dc_server_report()
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     dc_open(session, output)
     id <- "T-DC-1"
@@ -449,8 +449,8 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
 })
 
 test_that("in the app: a template row given another id: written as new_id, the row resolved under it; a name taken or no name refused (3-6-6-2)", {
-  dc_server_report("TDC7")
-  shiny::testServer(server_for("TDC7"), {
+  dc_server_report()
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     dc_open(session, output)
     own <- function() .dcard_own(rv$p$spec$outputs[["T-DC-1"]])
@@ -471,14 +471,14 @@ test_that("in the app: a template row given another id: written as new_id, the r
     expect_no_match(said, "The data rows could not be made here", fixed = TRUE)
     session$setInputs(save = 1L)
   })
-  s <- open_study("TDC7")
+  s <- open_study("SAMPLE-01")
   o <- s$planner$spec$outputs[["T-DC-1"]]
   r <- .dcard_own(tflspec::tfl_resolve_output(o, s$planner$spec$study))
   expect_identical(vapply(r, .dcard_id, ""), c("subj", "data1"))
 })
 
 test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
-  dc_server_report("TDC5")
+  dc_server_report()
   made <- 0L
   fig_setup <- .fig_setup_code
   local_mocked_bindings(.fig_setup_code = function(...) {
@@ -489,7 +489,7 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
   hold <- TRUE
   going <- .rscript_going
   local_mocked_bindings(.rscript_going = function(w) hold || going(w))
-  shiny::testServer(server_for("TDC5"), {
+  shiny::testServer(server_for("SAMPLE-01"), {
     dc_open(session, output)
     pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
     session$setInputs(table_right = "result")
@@ -516,8 +516,8 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
 
 test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
   withr::local_options(tflplanner.steps_late = TRUE)
-  dc_server_report("TDC6")
-  shiny::testServer(server_for("TDC6"), {
+  dc_server_report()
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     dc_open(session, output)
     # (opened again, from another report, on the data step)
@@ -554,8 +554,8 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
   raw <- .tpl_data_def_rows("tflspec_v1/t_dm_baseline")
   expect_identical(vapply(raw, .dcard_id, ""), "adsl_sub")
   expect_identical(raw[[1L]]$from, "{from}")
-  dc_server_report("TDC3")
-  shiny::testServer(server_for("TDC3"), {
+  dc_server_report()
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     dc_open(session, output, "tflspec_v1/t_dm_baseline")
     h <- dc_draw(session, output)
@@ -582,8 +582,8 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
 })
 
 test_that("a figure template's rows (f_km) as resolved for a report: each once", {
-  home <- dc_server_report("TDC4")
-  s <- open_study("TDC4")
+  home <- dc_server_report()
+  s <- open_study("SAMPLE-01")
   o <- list(id = "F-DC-1", kind = "figure",
             template = list(name = "tflspec_v1/f_km", args = list(by = "TRT01A", population = "SAF")))
   tpl <- .dcard_tpl(o, s$planner$spec$study, .tpl_data_def_rows("tflspec_v1/f_km"))
@@ -597,8 +597,8 @@ test_that("a figure template's rows (f_km) as resolved for a report: each once",
 # Needs tflspec#1400 (#1379 part 1): a template report's own data: rows
 # through the sheets (save_study() and the reading back).
 test_that("round trip: an added row, a key over the template's and a key unset are saved and resolved", {
-  dc_server_report("TDC2")
-  shiny::testServer(server_for("TDC2"), {
+  dc_server_report()
+  shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
     dc_open(session, output)
     dc_draw(session, output)
@@ -609,7 +609,7 @@ test_that("round trip: an added row, a key over the template's and a key unset a
     session$setInputs(tpl_dc1__where__none = TRUE)
     session$setInputs(save = 1L)
   })
-  s <- open_study("TDC2")
+  s <- open_study("SAMPLE-01")
   o <- s$planner$spec$outputs[["T-DC-1"]]
   ids <- vapply(.dcard_own(o), function(e) as.character(unlist(e$id))[1L], "")
   expect_identical(ids, c("adsl_sub", "data1"))
@@ -668,8 +668,8 @@ test_that("an analysis that stops the ARD's program: the data step's result says
 })
 
 test_that("a badge says the file the value is written in, by tflspec's record; never an absolute path", {
-  dc_server_report("TDC11")
-  s <- open_study("TDC11")
+  dc_server_report()
+  s <- open_study("SAMPLE-01")
   study <- s$planner$spec$study
   w <- .written_in(study, "tflspec_v1/sample_dm_rows")
   testthat::skip_if(is.null(w$row("data", "adsl_sub")), "this tflspec keeps no record of a definition's files")
