@@ -642,7 +642,11 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       find: function(scope) { var els = $(scope).find('.rp-tbl'); tblMulti(els); return els; },
       getValue: function(el) { return tblValue(el); },
       subscribe: function(el, cb) {
-        $(el).on('input.rpTbl change.rpTbl rp-tbl-change.rpTbl', function() { cb(true); });
+        // (while typing, a moment after the last key; a cell left, a row
+        // added, moved or deleted: at once, as Shiny's own text fields do,
+        // so that a report chosen right after does not overtake it)
+        $(el).on('input.rpTbl', function() { cb(true); });
+        $(el).on('change.rpTbl rp-tbl-change.rpTbl', function() { cb(false); });
       },
       unsubscribe: function(el) { $(el).off('.rpTbl'); },
       getRatePolicy: function() { return {policy: 'debounce', delay: 300}; }

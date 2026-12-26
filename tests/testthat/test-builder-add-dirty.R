@@ -121,6 +121,53 @@ test_that("an added empty card: Remove then Undo; Save writes it, there when ope
   })
 })
 
+test_that("plan_filter()'s condition: an edit made just before a save, Close or another report is not lost", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  # (a second report, and the first one's card, saved)
+  p <- add_output(s$planner, "L1", type = "listing")
+  p <- .builder_item_write(p, "T-AD", "plan_filter", list(where = tflspec::tfl_r("n > 1")))
+  s$planner <- p
+  save_study(s)
+  where <- function(p) {
+    .filter_where_text(.builder_args(builder_items(p, "T-AD"), "plan_filter")$where)
+  }
+  frame <- environment()
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    # (the form's first edits written: saved as it is now)
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    expect_false(session$userData$dirty())
+    expect_identical(where(rv$p), "n > 1")
+    expect_true(length(session$userData$bform$filter_where) == 1L)
+    session$setInputs(`b_filter_cond-to_raw` = 1)
+    session$elapse(1000)
+    # saved within the pause: in the save
+    session$setInputs(`b_filter_cond-raw` = "n > 22")
+    session$setInputs(save = 2)
+    expect_identical(where(rv$p), "n > 22")
+    expect_identical(where(open_study("BS")$planner), "n > 22")
+    session$elapse(1000)
+    expect_false(session$userData$dirty())
+    # Close within the pause: asked about
+    seen <- NULL
+    local_mocked_bindings(showModal = function(ui, ...) seen <<- as.character(ui), .package = "shiny", .env = frame)
+    session$setInputs(`b_filter_cond-raw` = "n > 33")
+    session$setInputs(close_app = 1)
+    expect_match(seen, "close_save", fixed = TRUE)
+    session$setInputs(save = 3)
+    # another report within the pause: asked about, this report's own
+    session$setInputs(`b_filter_cond-raw` = "n > 44")
+    session$setInputs(target = "L1")
+    expect_match(seen, "switch_save", fixed = TRUE)
+    expect_identical(session$userData$current(), "T-AD")
+    expect_identical(where(rv$p), "n > 44")
+  })
+})
+
 test_that("a report's content merged item by item: a card only the SPEC has is kept (#827)", {
   it <- function(fn, ...) tflspec::tfl_item(fn, list(...))
   was <- list(it("table_plan", cols = "TRT01A"), it("plan_cells"))

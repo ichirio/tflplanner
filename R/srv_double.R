@@ -73,10 +73,13 @@
   lf_env$n <- 0L
   lf_drawn <- shiny::reactiveVal(0L)
   lf_id <- function(x) paste0("lf", lf_env$n, "_", x)
-  lf_type <- shiny::reactive({
+  # (said again only when it is another: the form hangs on it, and drawn anew
+  # at any change of the study it lost an edit that waited to be written)
+  lf_type <- shiny::reactiveVal("none")
+  shiny::observe({
     id <- current()
-    if (is.null(id)) "none" else report_info(rv$p, id)$type
-  })
+    lf_type(if (is.null(id)) "none" else report_info(rv$p, id)$type)
+  }, priority = 10000)
   catalog <- shiny::reactive({
     d <- rv$p$ard$datasets
     d[!is.na(d$dataset), , drop = FALSE]
@@ -256,7 +259,7 @@
     if (!NROW(r)) return(NULL)
     r <- .review_language(r, lang)
     shiny::tagList(lapply(seq_len(nrow(r)), function(i) shiny::div(
-      class = paste("small", if (identical(r$level[i], "error")) "text-danger" else "text-warning"),
+      class = paste("small", if (identical(r$level[i], "error")) "text-danger" else "text-warning-emphasis"),
       r$message[i])))
   }
   output$dc_check <- shiny::renderUI(code_check_ui("data"))
@@ -309,8 +312,10 @@
   # the condition) in the data step, the rest (type, rows per page,
   # code lists, order) in Content.  One reactive makes both, so the inputs
   # are drawn together (their ids share the counter) and read together.
+  lf_datasets <- p_part(function(p) p$ard$datasets$dataset)
   lf_form_parts <- shiny::reactive({
     rv$ver
+    lf_datasets()
     type <- lf_type()
     shiny::req(identical(type, "listing"))
     id <- current()
@@ -456,6 +461,8 @@
     if (!identical(lf_pv()$id, current())) lf_pv(NULL)
   })
   shiny::observeEvent(input$lf_preview, {
+    # (an edit made just before the press is in the preview too)
+    .waiting_take(session)
     id <- current()
     if (!identical(lf_type(), "listing")) {
       return(notify(t("Choose a Listing report"), "warning"))

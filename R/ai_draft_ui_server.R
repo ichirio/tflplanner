@@ -1293,11 +1293,11 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
           class = "small text-muted mt-2", t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4."))))
       }
       r <- co$reports
-      cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",
+      cls <- c(ok = "text-success", warning = "text-warning-emphasis", error = "text-danger",
                `no answer` = "text-muted")
       cf <- co$confirm
       n_cf <- function(id) if (is.null(cf)) 0L else sum(cf$output_id == id)
-      lv_cls <- c(OK = "text-success", WARNING = "text-warning", ERROR = "text-danger",
+      lv_cls <- c(OK = "text-success", WARNING = "text-warning-emphasis", ERROR = "text-danger",
                   `no draft` = "text-muted")
       # an ERROR or WARNING row's fix text, for the agent's chat (its
       # request's: one report a request)
@@ -1311,9 +1311,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       level_of <- function(i) .ai_check_level(.ai_state_of(r)[i])
       # (WARNING whose finding still stops a program says so, 6-5-1-8)
       cell_of <- function(i) {
-        if (isTRUE(r$noprog[i])) {
-          t("WARNING (no program yet)")
-        } else t(level_of(i))
+        if (isTRUE(r$noprog[i])) .ai_noprog_cell(t("WARNING (no program yet)")) else t(level_of(i))
       }
       fix_btn <- function(i) {
         id <- r$output_id[i]
@@ -1349,8 +1347,11 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                cell_of(i)),
                 shiny::tags$td(class = "text-nowrap",
                                if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
-                shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
-                shiny::tags$td(fix_btn(i))),
+                # (gives way: a long path in it breaks anywhere, the buttons keep their column)
+                shiny::tags$td(style = "overflow-wrap: anywhere; min-width: 8rem;",
+                               if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
+                # (the buttons one below the other, none broken inside: the column is as wide as they need)
+                shiny::tags$td(class = "text-nowrap", shiny::div(class = "d-flex flex-column align-items-start gap-1", fix_btn(i)))),
               if (r$output_id[i] %in% gone$output_id) shiny::tags$tr(shiny::tags$td(
                 colspan = 5, class = "border-0 pt-0", gone_at(r$output_id[i]))),
               # (opened: what the draft's ai: block says)

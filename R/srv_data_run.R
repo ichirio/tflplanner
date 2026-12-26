@@ -228,6 +228,8 @@
     rv$job_batches_before <- before
     rv$job_path <- rv$study$path
     rv$job <- px
+    rv$run_why <- NULL
+    rv$job_out <- .run_out_file(rv$study$meta$study_id)
     rv$job_kind <- "official"
     rv$job_study <- rv$study$meta$study_id
     # (the parts that are there only: no blank where none is)
@@ -1054,13 +1056,24 @@
                  "warning")
         }
       } else {
-        notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
-                         t("Finished with errors: %s"), rv$job_what),
-               if (identical(rc, 0L)) "message" else "warning")
+        # (an official run that ended before its run folder: its output says why, in a box
+        # on this page until closed or the next run starts; the guard's sentence is in it)
+        out <- rv$job_out
+        lines <- if (!is.null(out) && file.exists(out)) tryCatch(readLines(out, warn = FALSE, encoding = "UTF-8"),
+                                                                error = function(e) character())
+        if (!identical(rc, 0L) && length(lines) && identical(rv$job_kind, "official")) {
+          rv$run_why <- list(why = .run_ended_why(lines, t), study = rv$job_study)
+          shiny::removeNotification("tflplanner-child-guard")
+        } else {
+          notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
+                           t("Finished with errors: %s"), rv$job_what),
+                 if (identical(rc, 0L)) "message" else "warning")
+        }
       }
       if (length(rv$job_programs)) notify(said(paste(rv$job_programs, collapse = " ")), "warning")
       rv$job_programs <- NULL
       rv$job_batches_before <- NULL
+      rv$job_out <- NULL
       rv$job <- NULL
       rv$job_kind <- NULL
       rv$job_study <- NULL
@@ -1069,8 +1082,9 @@
       rv$ard_ver <- rv$ard_ver + 1L
     })
   })
+  shiny::observeEvent(input$run_why_close, rv$run_why <- NULL)
   output$job <- shiny::renderUI({
-    if (is.null(rv$job)) return(NULL)
+    if (is.null(rv$job)) return(if (!is.null(rv$run_why) && identical(rv$run_why$study, rv$study$meta$study_id)) .run_ended_why_ui(rv$run_why$why, "run_why_close"))
     shiny::div(class = "alert alert-info py-2 small my-2",
                shiny::span(class = "spinner-border spinner-border-sm me-2"),
                sprintf(t("Running %s ..."), rv$job_what),
@@ -1086,6 +1100,7 @@
     if (is.null(rec)) return()
     rv$job_batches_before <- strsplit(rec$before %||% "", "|", fixed = TRUE)[[1L]]
     rv$job <- .attach_run(rec)
+    rv$job_out <- if (!is.null(rec$out) && !is.na(rec$out) && nzchar(rec$out)) rec$out
     rv$job_kind <- "official"
     rv$job_study <- rec$study_id
     rv$job_path <- rec$path

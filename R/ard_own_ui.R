@@ -296,6 +296,7 @@ try_ard_function <- function(study, name, dataset = NA_character_,
     list(problems = NULL, ard = NULL,
          error = if (isTRUE(px$timeout)) sprintf("It did not finish in %d seconds.", timeout)
                  else .first_error(px$stdout, none = "It could not be tried."))
+  res$error <- .with_profile_note(res$error, study$path)
   res$seconds <- round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
   file_now <- if (!is.na(own$study_file[k])) file.path(study$path, own$study_file[k]) else own$company_file[k]
   p <- res$problems

@@ -26,7 +26,7 @@
 
 # Record a run that started: `px` a processx process
 .record_run <- function(px, study, what, before = character(),
-                        home = tflplanner_home(), kind = "run") {
+                        home = tflplanner_home(), kind = "run", out = NA_character_) {
   f <- .live_file(study$meta$study_id, home, kind)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   pid <- px$get_pid()
@@ -36,6 +36,8 @@
     started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), what = what,
     before = paste(before, collapse = "|"), kind = kind,
     tflplanner = as.character(utils::packageVersion("tflplanner")),
+    # (where the run's output is: an app opened later says why a run ended before its folder)
+    out = as.character(out),
     stringsAsFactors = FALSE), f)
   invisible(f)
 }

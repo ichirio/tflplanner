@@ -13,29 +13,28 @@
 # the others the process has by itself after them (an official run, a
 # preview: a package only the site's library has is still found).  A process
 # that one starts (a run's programs) inherits both.
-# `wd`: for a process that reads the user's .Rprofile too (a preview's), the
-# folder it is started in; the libraries are then set after that one as well.
-.child_r_env <- function(libs = .libPaths(), site_libs = FALSE, wd = NULL) {
+# No process reads the user's .Rprofile (--no-init-file, as an official run): a
+# preview shows what the run prints.
+# The guard (R/child_guard.R) goes with it: the session's packages
+# (TFLPLANNER_SESSION_PKGS), `guard` "say" or "stop" (an official run ends,
+# before it writes anything), and the file the child writes the sentence in
+# (the session's own, or `guard_file`).  Nothing in them can hold a key.
+.child_r_env <- function(libs = .libPaths(), site_libs = FALSE, guard = "say",
+                         guard_file = .guard_file(), notify = TRUE) {
   ours <- system.file("child_r", "Rprofile.R", package = "tflplanner")
-  # the profile R would read there: `var` names it, else the first of `files`
-  # that exists.  (This session was started that way itself: the one it was told)
-  own <- function(var, told, files) {
-    f <- Sys.getenv(var, NA_character_)
-    if (!is.na(f) && identical(normalizePath(f, "/", FALSE), normalizePath(ours, "/", FALSE))) {
-      f <- Sys.getenv(told, NA_character_)
-    }
-    if (is.na(f)) f <- c(files[file.exists(files)], "")[[1L]]
-    f
-  }
   libs <- paste(libs, collapse = .Platform$path.sep)
   env <- c("current", R_LIBS = libs)
   if (!nzchar(ours)) return(env)
-  env <- c(env, R_PROFILE = ours, TFLPLANNER_LIBS = libs,
-           TFLPLANNER_SITE_LIBS = if (site_libs) "true" else "false",
-           TFLPLANNER_SITE_PROFILE = own("R_PROFILE", "TFLPLANNER_SITE_PROFILE",
-                                         file.path(R.home("etc"), "Rprofile.site")))
-  if (is.null(wd)) return(env)
-  c(env, R_PROFILE_USER = ours,
-    TFLPLANNER_USER_PROFILE = own("R_PROFILE_USER", "TFLPLANNER_USER_PROFILE",
-                                  path.expand(c(file.path(wd, ".Rprofile"), "~/.Rprofile"))))
+  c(env, TFLPLANNER_SESSION_PKGS = .session_pkgs(), TFLPLANNER_GUARD = guard,
+    TFLPLANNER_GUARD_FILE = .guard_register(guard_file, notify), TFLPLANNER_GUARD_LANG = tflplanner_language(),
+    R_PROFILE = ours, TFLPLANNER_LIBS = libs,
+    TFLPLANNER_SITE_LIBS = if (site_libs) "true" else "false",
+    TFLPLANNER_SITE_PROFILE = {
+      # (this session was started that way itself: the one it was told)
+      f <- Sys.getenv("R_PROFILE", NA_character_)
+      if (!is.na(f) && identical(normalizePath(f, "/", FALSE), normalizePath(ours, "/", FALSE))) {
+        f <- Sys.getenv("TFLPLANNER_SITE_PROFILE", NA_character_)
+      }
+      if (is.na(f)) file.path(R.home("etc"), "Rprofile.site") else f
+    })
 }

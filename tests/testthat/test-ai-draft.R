@@ -400,7 +400,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
       # the table: each row's level
       html <- output$`ai-result_all`$html
       for (i in seq_len(nrow(r))) {
-        expect_match(html, sprintf("<td>%s</td>\\s*<td class=\"[a-z-]*\">%s( \\(no program yet\\))?</td>", r$output_id[i], lv[[i]]),
+        expect_match(html, sprintf("<td>%s</td>\\s*<td class=\"[a-z-]*\">\\s*%s(\\s*<br/?>\\s*<span class=\"text-nowrap\">\\(no program yet\\)</span>)?\\s*</td>", r$output_id[i], lv[[i]]),
                      perl = TRUE)
       }
       # every ERROR / WARNING row says its first problem, in the table too
@@ -431,7 +431,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
     expect_identical(lv[["T-14-3-1"]], "WARNING")
     # (and a WARNING whose finding still stops a program says so, in the table
     # and in step 4's column)
-    expect_match(output$`ai-result_all`$html, "<td>T-14-1-1</td>\\s*<td class=\"[a-z-]*\">WARNING \\(no program yet\\)</td>", perl = TRUE)
+    expect_match(output$`ai-result_all`$html, "<td>T-14-1-1</td>\\s*<td class=\"[a-z-]*\">\\s*WARNING\\s*<br/?>\\s*<span class=\"text-nowrap\">\\(no program yet\\)</span>\\s*</td>", perl = TRUE)
     expect_identical(lv[["T-14-3-5"]], "ERROR")
     expect_identical(lv[["T-14-2-1"]], "no draft")
     r <- ai$collected()$reports
