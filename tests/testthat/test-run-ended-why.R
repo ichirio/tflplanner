@@ -107,3 +107,15 @@ test_that("study_user.R with an absolute path: the real run is refused, no run f
     expect_match(w$detail[[1L]], "is an absolute path", fixed = TRUE)
   }
 })
+
+test_that("the reason's box stands in the Runs page's card of the official run, under the start button, and scrolls into view", {
+  ui <- as.character(app_ui())
+  i_btn <- regexpr('id="batch_run"', ui, fixed = TRUE)[[1L]]
+  i_job <- regexpr('id="job"', ui, fixed = TRUE)[[1L]]
+  i_size <- regexpr('id="batch_data_size"', ui, fixed = TRUE)[[1L]]
+  i_rep <- regexpr('id="status_q', ui, fixed = TRUE)[[1L]]
+  expect_true(i_btn > 0 && i_job > i_btn && i_job < i_size)
+  expect_true(i_job > i_rep)   # (not in the Reports card above, out of the user's sight)
+  html <- as.character(.run_ended_why_ui(.run_ended_why("Nothing to run."), "x_close"))
+  expect_match(html, "scrollIntoView", fixed = TRUE)
+})

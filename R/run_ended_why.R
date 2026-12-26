@@ -81,5 +81,8 @@
                        onclick = sprintf("Shiny.setInputValue('%s', Date.now(), {priority: 'event'})", close_id)),
     shiny::div(class = "fw-bold", why$title),
     if (length(why$detail)) shiny::tags$ul(class = "mb-1", lapply(why$detail, shiny::tags$li)),
-    if (nzchar(why$hint %||% "")) shiny::div(why$hint))
+    if (nzchar(why$hint %||% "")) shiny::div(why$hint),
+    # (under the start button; scrolled into view when the person is elsewhere on the page)
+    shiny::tags$script(shiny::HTML(
+      "(function() { var e = document.querySelector('.run-why'); if (e) e.scrollIntoView({block: 'nearest', behavior: 'smooth'}); })();")))
 }
