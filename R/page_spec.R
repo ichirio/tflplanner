@@ -465,6 +465,26 @@
   now
 }
 
+# The file each layer of a target's page is written in (3-14-2-1), by the
+# layers' names (.pgs_layers()): a report's own file, each definition's of
+# its template's chain as tflspec folds them, study.yml for the tokens; under
+# the study's folder by its path there, an installed series' definition by
+# its series and name.  A layer with no file yet: not in it.
+.pgs_files <- function(sp, target) {
+  st <- sp$study
+  ch <- .pgs_chain(st, .pgs_def_id(sp, target))
+  defs <- if (!is.null(ch)) {
+    stats::setNames(lapply(seq_along(ch$chain), function(i) {
+      .written_under(st, ch$files[[i]]) %||% paste0(ch$series, "/", ch$chain[[i]])
+    }), paste0("def:", ch$chain))
+  }
+  own <- if (is.na(target) || .is_pattern_id(target)) {
+    if (length(defs)) defs[[1L]]
+  } else .written_in(st, sp$outputs[[target]]$template$name %||% "")$report(target)
+  study <- if (length(st$dir) && file.exists(file.path(st$dir, "study.yml"))) "study.yml"
+  Filter(length, c(list(own = own), defs, list(study = study)))
+}
+
 # "latin = X | east_asian = Y" (the sheets' way to say a value per script slot)
 # as a named list (YAML's map); a text without "=" is as it is
 .slots_parse <- function(v) {
@@ -560,8 +580,10 @@
 # A band's lines (header, footer, titles, footnotes) as a target's page
 # prints them: line, left, center, right, from (the nearest layer with the
 # line), omitted (a line left out: !unset), in the lines' order
-.pgs_lines <- function(sp, target, band) {
+.pgs_lines <- function(sp, target, band, below = FALSE) {
   layers <- .pgs_layers(sp, target)
+  # (`below`: without the target's own)
+  if (below) layers <- layers[-1L]
   keys <- unique(unlist(lapply(layers, function(l) {
     m <- l[[band]]
     if (is.list(m) && !.pgs_unset(m)) names(m)

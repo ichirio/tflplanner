@@ -46,8 +46,15 @@
 .pg_badge <- function(from, id, t, kind = NULL) {
   if (is.null(from) || is.na(from) || !nzchar(from)) return(NULL)
   own <- identical(from, "own")
-  shiny::span(class = paste("pg-badge", if (own) "pg-badge-own"),
+  shiny::span(class = paste("pg-badge", if (own) "pg-badge-own"), title = .badge_file(from),
               if (own) .pg_own_word(id, t, kind) else .page_from_label(from, id, t))
+}
+
+# What the layers below say, read only, under a value of the target's own
+# (3-13-2-1): the layer's badge and its value (NULL: none below)
+.pg_below <- function(from, value, id, t) {
+  if (is.null(from) || is.na(from)) return(NULL)
+  shiny::div(class = "pg-below", .pg_badge(from, id, t), " ", shiny::span(class = "pg-below-v", value))
 }
 
 .pg_btn <- function(act, label, title = NULL, ...) {
@@ -148,6 +155,8 @@ $(document).on('shiny:value', function(e) {
 .pg-band tr.pg-line > td { border-bottom-width: 0; }
 .pg-band tr.pg-line-src > td { padding-top: 0; font-size: .7rem; }
 .pg-band td.pg-num { color: var(--bs-secondary-color, #6b7280); }
+.pg-below { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); margin-top: .15rem; }
+.pg-below-v { overflow-wrap: anywhere; }
 .pg-badge-none { background: none; border-style: dashed; color: #6b7280; }
 .pg-lines .pg-inh { color: var(--bs-secondary-color, #6b7280); }
 .pg-lines .pg-omit { color: var(--bs-secondary-color, #6b7280); font-style: italic; }
@@ -231,7 +240,8 @@ $(document).on('shiny:value', function(e) {
       if (is.na(a$from)) shiny::span(class = "pg-badge pg-badge-none", t("rtfreporter's default")),
       # (a value the layers below say: none here)
       if (!is.null(below$value) && !(own && a$unset))
-        .pg_btn("none", t(.none_word), t("None here (!unset)"), `data-fn` = fn, `data-arg` = f$arg)))
+        .pg_btn("none", t(.none_word), t("None here (!unset)"), `data-fn` = fn, `data-arg` = f$arg)),
+    if (own) .pg_below(below$from, if (isTRUE(below$unset)) t(.none_word) else inh, id, t))
 }
 
 # A function's card: the arguments with a value (written in its call)
@@ -322,6 +332,16 @@ $(document).on('shiny:value', function(e) {
   }
   btn <- function(act, line, label, title = NULL) .pg_btn(act, label, title, `data-band` = band,
                                                           `data-line` = line)
+  # (what the line is without this target's own)
+  d0 <- if (any(d$from %in% "own")) .pgs_lines(sp, id, band, below = TRUE)
+  below_ui <- function(line) {
+    b <- d0[d0$line %in% line, , drop = FALSE]
+    if (is.null(b) || !nrow(b)) return(NULL)
+    v <- unlist(b[1L, c("left", "center", "right")])
+    v <- v[!is.na(v) & nzchar(trimws(v))]
+    .pg_below(b$from, if (b$omitted) t(.none_word) else if (length(v)) paste(v, collapse = " | ") else
+      t("(blank line)"), id, t)
+  }
   # each line: its cells (left : center : right = 2 : 1 : 1), then a small
   # row of where it comes from and what can be done; numbered in order (the
   # key, its place among the layers' lines, in the tooltip)
@@ -343,7 +363,7 @@ $(document).on('shiny:value', function(e) {
       shiny::tags$td(cell(r, "right", own)))
     shiny::tagList(main, shiny::tags$tr(
       class = "pg-line-src", shiny::tags$td(),
-      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts)))
+      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts, if (own) below_ui(r$line))))
   })
   shiny::tagList(
     if (nrow(d)) shiny::tags$table(
@@ -410,7 +430,8 @@ $(document).on('shiny:value', function(e) {
       shiny::tags$td(class = "pg-val", if (own && !r$omitted) shiny::tags$input(
         type = "text", class = "pg-in form-control form-control-sm", value = v,
         `data-kind` = "token", `data-name` = r$name, `data-key` = paste("token", r$name, sep = ":"))
-        else shiny::span(class = if (r$omitted) "pg-omit", v)),
+        else shiny::span(class = if (r$omitted) "pg-omit", v),
+        if (own) .pg_below(below$from, if (isTRUE(below$unset)) t(.none_word) else .pgs_text(below$value), id, t)),
       shiny::tags$td(class = "text-nowrap", .pg_badge(r$from, id, t, kind)),
       shiny::tags$td(class = "text-nowrap",
         if (own) btn("token_reset", r$name,
@@ -596,12 +617,17 @@ $(document).on('shiny:value', function(e) {
 }
 
 # the whole form of a target's page (a report, @<series>/<name>, NA: standard)
-.page_form_ui <- function(x, id, t) .pgs_keep_layers(.page_form_make(x, id, t))
-.page_form_make <- function(x, id, t) {
+.page_form_ui <- function(x, id, t, lang = "en") .pgs_keep_layers(.page_form_make(x, id, t, lang))
+.page_form_make <- function(x, id, t, lang) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(shiny::p(class = "small text-muted", t("(no YAML spec)")))
   report <- !is.na(id) && !.is_pattern_id(id)
   if (report && is.null(sp$outputs[[id]])) return(NULL)
+  # (each badge says the file its value is written in, 3-14-2-1)
+  .with_badge_files(lapply(.pgs_files(sp, id), .written_say, lang = lang),
+                    .page_form_cards(x, sp, id, report, t))
+}
+.page_form_cards <- function(x, sp, id, report, t) {
   kind <- if (report) sp$outputs[[id]]$kind %||% "table"
   card <- function(title, call = NULL, ...) shiny::div(
     class = "pg-card",

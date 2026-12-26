@@ -36,10 +36,19 @@
     # the dialog left open -- it stood behind the dialog, #1203 G8)
     refused <- add_refused
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
-    if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return(refused())
-    id <- .id_with_prefix(input$modal_id, input$modal_type)
+    # (the description is the report's title, `label:`: every report has one)
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)"), modal_desc = t("Description")),
+                     extra = tpl_missing_ids())) return(refused())
+    # (the ID as typed, the spaces around cut)
+    id <- trimws(input$modal_id)
     # (pressed twice: only the "Loading ..." the second click put up to go)
     if (identical(dlg_made$id, id)) return(session$sendCustomMessage("rp-report-ready", TRUE))
+    # (an ID the list has: refused here, naming it, 2-3-1)
+    taken <- tryCatch(.check_id_free(rv$p, id), error = function(e) e)
+    if (inherits(taken, "error")) {
+      refused()
+      return(notify(.error_text(taken, t), "error"))
+    }
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
@@ -1486,7 +1495,7 @@
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
     body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
-      shiny::p(class = "small text-muted", t("Update preview draws the figure."))
+      run_made_note(id) %||% shiny::p(class = "small text-muted", t("Update preview draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
