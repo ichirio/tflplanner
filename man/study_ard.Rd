@@ -16,8 +16,9 @@ The ARD, or \code{NULL} when there is none yet.
 }
 \description{
 The rows a report's table reads: from the ARD taken in when the report
-row says \verb{ard_source = import:<file>}, else from the study ARD the ARD
-definition makes (\code{output/ard/ard.rds}).  The id columns are dropped,
+row says \verb{ard_source = import:<file>}, else from the report's ARD its
+ARD definition makes (its own file, \verb{output/ard/report/<id>.rds}).  The
+id columns are dropped,
 as \code{\link[tflspec:tfl_ard_for]{tflspec::tfl_ard_for()}} does.
 }
 \examples{
@@ -29,8 +30,8 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (a few seconds: it writes and runs the ARD program)
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)
-update_study_ard(s, "T-14-1-2")$ok  # makes the report's rows of the study ARD
-head(study_ard(s, "T-14-1-2"), 3)
+update_study_ard(s, "14.1.2")$ok  # makes the report's rows of the study ARD
+head(study_ard(s, "14.1.2"), 3)
 }
 options(old)
 }

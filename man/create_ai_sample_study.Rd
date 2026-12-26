@@ -5,6 +5,7 @@
 \title{Add the AI sample study}
 \usage{
 create_ai_sample_study(
+  series,
   root = studies_root(home),
   study_id = "DMY-001",
   title = "Example Pharma DMY-001 (fictional)",
@@ -12,6 +13,9 @@ create_ai_sample_study(
 )
 }
 \arguments{
+\item{series}{The template series the study starts from, as in
+\code{\link[=create_study]{create_study()}}: no default.}
+
 \item{root}{The studies folder (default: where new studies go, see
 \code{\link[=setup_tflplanner]{setup_tflplanner()}}).}
 
@@ -28,17 +32,18 @@ described above.
 \description{
 Makes the sample for the AI tab as a study of its own, without the app:
 the same as the app's \emph{New study} dialog with \emph{The sample for the AI tab}.
-'tflspec' writes the sample's materials (a TOC, shells, ADaM data, an ADaM
+\code{\link[=tfl_ai_sample_study]{tfl_ai_sample_study()}} writes the sample's materials (a TOC, shells, ADaM data, an ADaM
 spec and a SAP; no answers) into \code{samples/ai-sample} under the home; the
 study \verb{root/<study_id>} is then made over the sample's ADaM
-(\code{\link[tflspec:tfl_ai_study_init]{tflspec::tfl_ai_study_init()}}) with the TOC, the shells and the ADaM
+(\code{\link[=tfl_ai_study_init]{tfl_ai_study_init()}}) with the TOC, the shells and the ADaM
 spec in its \verb{docs/}, the ADaM in \verb{data/adam/} and the SAP in \verb{ai/docs/},
-and registered.  Everything in it is fictional.
+with its copy of the template series \code{series} (\code{\link[=create_study]{create_study()}}), and
+registered.  Everything in it is fictional.
 }
 \details{
 The returned \code{kit} holds the paths of the materials inside the study:
 \code{toc}, \code{shells}, \code{adam}, \code{adam_spec} and \code{docs}.  These are what
-\code{\link[tflspec:tfl_ai_prepare]{tflspec::tfl_ai_prepare()}} takes (\code{toc}, \code{shells}, \code{adam}, \code{adam_spec}
+\code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} takes (\code{toc}, \code{shells}, \code{adam}, \code{adam_spec}
 and \code{docs}), the same fields the AI tab's step 1 is filled with.
 }
 \examples{
@@ -48,10 +53,10 @@ old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it writes the sample's materials and the study)
-made <- create_ai_sample_study()
+made <- create_ai_sample_study(series = "tflspec_v1")
 kit <- made$kit
 # then, as the AI tab's step 1 does:
-p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
+p <- tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
                              shells = kit$shells, adam_spec = kit$adam_spec,
                              docs = kit$docs, dry_run = TRUE)
 }

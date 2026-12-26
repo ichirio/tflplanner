@@ -6,7 +6,7 @@ cells_sample <- function(env = parent.frame()) {
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  suppressMessages(create_sample_study(run = FALSE, home = home))
+  suppressMessages(sample_study_copy(home))
 }
 
 files_changed <- function(a, b) {
@@ -45,7 +45,7 @@ test_that("a variable's entry reads and builds back unchanged (T-14-2-2's prob, 
   pc <- .builder_args(builder_items(s$planner, "T-14-2-2"), "plan_cells")
   e <- .cells_entry_parse(pc$prob)
   expect_identical(e$type, "single")
-  expect_length(e$conds, 2L)
+  expect_length(e$conds, 3L)
   expect_false(e$conds[[1L]]$ok)
   expect_identical(e$fallback, "{estimate:.0f} ({conf.low:.0f}, {conf.high:.0f})")
   expect_identical(.cells_entry_build(e), pc$prob)
@@ -75,7 +75,7 @@ test_that("a variable's entry reads and builds back unchanged (T-14-2-2's prob, 
   expect_identical(.cells_entry_build(r2), b)
   expect_identical(r2$rows[["Mean (SD)"]]$conds[[1L]]$value, "3")
   expect_identical(.cells_var_names(pc), c("prob", "time"))
-  expect_identical(.cells_vars_summary(pc), "Per variable: prob (3), time")
+  expect_identical(.cells_vars_summary(pc), "Per variable: prob (4), time")
   expect_identical(.cells_vars_summary(list(default = "{n}")), "Per variable: none")
   # the table's rows: the ARD's variables, then those only the plan names
   meta <- list(variables = data.frame(variable = c("prob", "AVAL"),
@@ -104,11 +104,11 @@ test_that("a variable's own entry is written into plan_cells() only; the same wr
   q <- .cells_var_put(p, id, "prob", .cells_entry_build(e))
   expect_identical(files_changed(p$spec$text, q$spec$text), "spec/outputs/T-14-2-2.yml")
   got <- .builder_args(builder_items(q, id), "plan_cells")$prob
-  expect_length(got, 4L)
-  expect_identical(as.character(unclass(got[[3L]])), "estimate < 1 ~ \"<1\"")
+  expect_length(got, 5L)
+  expect_identical(as.character(unclass(got[[4L]])), "estimate < 1 ~ \"<1\"")
   # read back: the new condition in its fields
   e2 <- .cells_entry_parse(got)
-  expect_true(e2$conds[[3L]]$ok)
+  expect_true(e2$conds[[4L]]$ok)
   # taken away: the common template again
   q2 <- .cells_var_put(q, id, "time", NULL)
   expect_null(.builder_args(builder_items(q2, id), "plan_cells")$time)
@@ -169,16 +169,22 @@ test_that("the company standard is copied into the study's, the chosen items onl
   skip_on_cran()
   s <- cells_sample()
   p <- s$planner
-  co <- list(default = "{n:.0f} ({p:.1f%})",
+  # (the sample standard's categorical count: the zero guard, then the template)
+  zero_default <- list(tflspec::tfl_r("n == 0 ~ '0'"), "{n} ({p:.1f%})")
+  # (the company standard's cells are text: the entry as .cells_entry_text() shows it)
+  co <- list(categorical = "n == 0 ~ '0'; {n} ({p:.1f%})",
              continuous = list(n = "{N:.0f}", `Mean (SD)` = "{mean:.1f} ({sd:.2f})"))
   d <- .cells_company_diff(p, co)
-  # the sample's study standard has the same default, no continuous rows:
+  # the sample's study standard (its copy of the series' style_table.yml)
+  # has the same categorical count, no continuous rows:
   # the company's rows are one item
   expect_identical(d$key, "continuous")
   expect_true(is.na(d$study))
   expect_false(d$differs)
   q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "continuous", co))
-  expect_identical(files_changed(p$spec$text, q$spec$text), "spec/defaults.yml")
+  # (the study standard is its copy of the series' style_table.yml)
+  expect_identical(files_changed(p$spec$text, q$spec$text),
+                   "spec/series/tflspec_v1/templates/style_table.yml")
   expect_identical(.cells_study(q)$continuous, co$continuous)
   expect_identical(nrow(.cells_company_diff(q, co)), 0L)
   # rows of its own: a row an item, the ticked one only copied
@@ -190,16 +196,16 @@ test_that("the company standard is copied into the study's, the chosen items onl
   expect_identical(d$differs, c(TRUE, FALSE))
   q <- .spec_set_study_cells(p1, .cells_company_apply(.cells_study(p1), "continuous:Mean (SD)", co))
   got <- .cells_study(q)
-  expect_identical(got$default, "{n:.0f} ({p:.1f%})")
+  expect_identical(got$categorical, zero_default)
   expect_identical(got$continuous, list(n = "{N}", `Mean (SD)` = "{mean:.1f} ({sd:.2f})"))
   expect_identical(.cells_company_diff(q, co)$key, "continuous:n")
   # a value of its own: differs
   sc2 <- .cells_study(q)
-  sc2$default <- "{n}"
+  sc2$categorical <- "{n}"
   q2 <- .spec_set_study_cells(q, sc2)
   d2 <- .cells_company_diff(q2, co)
-  expect_true(d2$differs[d2$key == "default"])
-  expect_identical(.cells_company_apply(.cells_study(q2), "default", co)$default, co$default)
+  expect_true(d2$differs[d2$key == "categorical"])
+  expect_identical(.cells_company_apply(.cells_study(q2), "categorical", co)$categorical, co$categorical)
   # the company standards' own
   cc <- .cells_company()
   expect_type(cc$continuous, "list")

@@ -16,8 +16,19 @@
 args_to_r <- function(fn, args) {
   args <- args[!vapply(args, inherits, NA, "tfl_unset")]
   if (!length(args)) return("")
-  if (.args_known(fn)) return(tflspec::tfl_args_to_r(fn, .args_only_r_text(fn, args)))
+  # (in the open report's scope, as .args_known() reads the schema)
+  if (.args_known(fn)) return(.in_cards_scope(tflspec::tfl_args_to_r(fn, .args_only_r_text(fn, args))))
   .args_to_r_own(fn, args)
+}
+
+# Two sets of an item's arguments as the same call: the same R text, and the
+# same arguments set to "(none)" (a tfl_unset() is no argument in the R text,
+# so the text alone does not tell `show_keys: !unset` from nothing)
+.args_same_r <- function(fn, a, b) {
+  unset_names <- function(args) {
+    sort(as.character(names(args)[vapply(args, inherits, NA, "tfl_unset")]))
+  }
+  identical(args_to_r(fn, a), args_to_r(fn, b)) && identical(unset_names(a), unset_names(b))
 }
 
 # A string in an argument that takes only R (plan_filter's where) is that R's
@@ -102,7 +113,7 @@ args_from_r <- function(fn, text) {
     stop(sprintf("The arguments cannot be read as R: %s", text), call. = FALSE)
   }
   if (.args_known(fn)) {
-    return(tryCatch(tflspec::tfl_args_from_r(fn, text), error = function(e) {
+    return(tryCatch(.in_cards_scope(tflspec::tfl_args_from_r(fn, text)), error = function(e) {
       stop(sub("^tfl_args_from_r[(][)]: ", "", conditionMessage(e)), call. = FALSE)
     }))
   }
@@ -155,7 +166,7 @@ args_from_r <- function(fn, text) {
 # schema; NULL when it has none
 .args_positional_key <- function(fn) {
   if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  ent <- tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  ent <- tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
   d <- ent$dots
   if (!is.null(d) && identical(d$style, "positional")) d$key else NULL
 }
@@ -201,7 +212,8 @@ args_from_r <- function(fn, text) {
 # several arguments with no name: one vector when they are all scalars of
 # a kind, else a list
 .args_simplify <- function(pos) {
-  if (all(vapply(pos, function(p) is.atomic(p) && length(p) == 1L && !is.object(p), NA))) {
+  if (all(vapply(pos, function(p) is.atomic(p) && length(p) == 1L && !is.object(p), NA)) &&
+      length(unique(vapply(pos, typeof, ""))) == 1L) {
     return(unlist(pos, use.names = FALSE))
   }
   pos

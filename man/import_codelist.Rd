@@ -23,7 +23,8 @@ A code list is a report's: every row of the \code{codelists} sheet names its
 report.  \code{import_codelist()} copies another report's code lists into
 one (all, or those of some variables); \code{standard_codelists()} gives the
 company standards' (their \code{codelists} sheet: one row a value, \code{set}
-naming each list), for \code{\link[=set_codelist]{set_codelist()}}.  The rows copied are the
+naming each list), for \code{\link[=set_codelist]{set_codelist()}}; given a \code{study}, the lists of
+its copies of the series first, then the workbook's of other names.  The rows copied are the
 report's own: nothing ties them to where they came from.
 }
 \examples{
@@ -34,9 +35,9 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: the sample study and its data)
 s <- create_sample_study(run = FALSE)
-# the code list of SEX in one report is copied into another
-p <- import_codelist(s$planner, "T-14-1-1", "T-14-1-3", variables = "SEX")
-sum(p$sheets$codelists$output_id \%in\% "T-14-1-3")
+# the code list of RACE in one report is copied into another
+p <- import_codelist(s$planner, "14.1.3", "14.1.2", variables = "RACE")
+sum(p$sheets$codelists$output_id \%in\% "14.1.2")
 }
 options(old)
 }

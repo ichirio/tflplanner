@@ -17,6 +17,14 @@
 # the tab is shown (options(tflplanner.ai_drafts = FALSE) hides it)
 .ai_drafts_on <- function() !isFALSE(getOption("tflplanner.ai_drafts", TRUE))
 
+# A step's name in the step bar: its number and meaning, with the function
+# (or folder) it runs as the name's tooltip -- the six steps on one line in
+# a window 1100 px wide, in either language
+#' @noRd
+.ai_step_title <- function(n, label, fn) {
+  shiny::span(title = fn, paste0(n, " ", label))
+}
+
 # A path typed, with Browse... (the computer's dialog) beside it when one
 # can be opened: an input group, as tall as shiny's upload field.
 # `commit_id`: the input the page sets (priority "event") with the path
@@ -67,14 +75,18 @@ ai_ui <- function(id, lang = "en") {
       "$(document).off('click.aibrowse').on('click.aibrowse', '.ai-browse', function() { $('#%s').show(); });
        Shiny.addCustomMessageHandler('ai-browse-done', function(x) { $('#%s').hide(); });",
       ns("browse_wait"), ns("browse_wait")))),
+    # (6-2-7-3: the instruction files made by another version, with "Update")
+    shiny::uiOutput(ns("kit_notice")),
     shiny::div(class = "small mb-2 ai-status", shiny::uiOutput(ns("status_line"))),
     bslib::navset_card_underline(
       id = ns("step"), selected = "prepare",
+      # step 0: the API connections and the study's (R/ai_settings_ui.R)
+      ai_settings_panel(ns, t),
       # (the agent writes the SPEC drafts itself, asking in its chat:
       # tfl_ai_prepare(mode = "agent", route = "spec") -- the four steps:
       # the prompt, the agent's SPEC, its check, the copy into the study)
       bslib::nav_panel(
-        paste0("1 ", t("Write the prompt"), " (tfl_ai_prepare)"), value = "prepare",
+        .ai_step_title("1", t("Write the prompt"), "tfl_ai_prepare"), value = "prepare",
         bslib::layout_columns(
           col_widths = bslib::breakpoints(sm = 12, lg = c(5, 7)),
           shiny::div(
@@ -90,10 +102,11 @@ ai_ui <- function(id, lang = "en") {
               "input.study_mode == 'new'", ns = ns,
               shiny::div(
                 class = "d-flex flex-wrap gap-2",
-                shiny::textInput(ns("new_id"), "ID (study_id)", width = "12rem",
+                shiny::textInput(ns("new_id"), t("ID (study_id)"), width = "12rem",
                                  placeholder = "ABC-123"),
                 shiny::textInput(ns("new_title"), paste0(t("Title"), " (title)"),
-                                 width = "20rem")),
+                                 width = "20rem"),
+                .series_select_input(ns("new_series"), t, width = "14rem")),
               shiny::uiOutput(ns("new_where"))),
             # the workbook: its path -- Browse... copies one from outside the
             # study into its docs/ -- or, with no dialog (a server), uploaded
@@ -216,7 +229,7 @@ ai_ui <- function(id, lang = "en") {
                 value = 3L, min = 0L, step = 1L, width = "14rem"),
               .ai_path_input(ns("ref_path"),
                              with_tip(paste0(t("Add a reference"), " (docs)"),
-                                      t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. One in the study folder is read where it is (a .docx / .pdf / .xlsx gets a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none.")),
+                                      .ai_docs_help(t)),
                              "C:/.../SAP.pdf", ns("ref_browse"), t("Browse..."), commit_id = ns("ref_commit")),
               shiny::uiOutput(ns("ref_list"))),
             shiny::div(
@@ -257,7 +270,7 @@ ai_ui <- function(id, lang = "en") {
                                shiny::uiOutput(ns("roles_ui")),
                                DT::DTOutput(ns("sheets_table"))))))),
       bslib::nav_panel(
-        paste0("2 ", t("The agent writes the SPEC"), " (ai/requests)"), value = "requests",
+        .ai_step_title("2", t("The agent writes the SPEC"), "ai/requests"), value = "requests",
         shiny::div(
           class = "d-flex flex-wrap gap-2 align-items-center mb-2",
           shiny::h6(class = "mb-0 me-auto", with_tip(
@@ -279,12 +292,16 @@ ai_ui <- function(id, lang = "en") {
                              choices = .ai_run_choices(t), selected = .ai_run_default,
                              width = "18rem", selectize = FALSE),
           shiny::uiOutput(ns("run_help"))),
+        # the API sends, read only (R/ai_api_jobs_ui.R)
+        ai_api_jobs_panel(ns),
         shiny::uiOutput(ns("agent_card")),
         DT::DTOutput(ns("requests"))),
       bslib::nav_panel(
-        paste0("3 ", t("Check the SPEC"), " (tfl_check_spec)"), value = "answers",
+        .ai_step_title("3", t("Check the SPEC"), "tfl_check_spec"), value = "answers",
         # (the last check: what was taken in, and step 4 to copy it)
         shiny::uiOutput(ns("taken_note")),
+        # the AI's questions and their answers (R/ai_questions_ui.R)
+        ai_questions_panel(ns, t),
         bslib::card(
           bslib::card_header(
             class = "d-flex flex-wrap gap-2 align-items-center",
@@ -381,6 +398,16 @@ ai_ui <- function(id, lang = "en") {
       if (!navigator.clipboard || !window.isSecureContext) return fail();
       navigator.clipboard.writeText(x.text).then(function() { mark(b); }, fail);
     });
+    Shiny.addCustomMessageHandler('ai-clear-uploads', function(x) {
+      (x.ids || []).forEach(function(id) {
+        var f = document.getElementById(id);
+        if (!f) return;
+        f.value = '';
+        var t = $(f).closest('.input-group').find('input[type=text]');
+        t.val('');
+        $(f).closest('.shiny-input-container').find('.progress').css('visibility', 'hidden');
+      });
+    });
     Shiny.addCustomMessageHandler('ai-disable', function(x) {
       var b = document.getElementById(x.id);
       if (b) b.disabled = !!x.on;
@@ -388,3 +415,10 @@ ai_ui <- function(id, lang = "en") {
   });
 })();
 "
+
+# The docs field's help: the formats from .ai_doc_formats(), so the list
+# follows what tfl_ai_doc_text() reads
+.ai_docs_help <- function(t) {
+  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none."),
+          .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE))
+}

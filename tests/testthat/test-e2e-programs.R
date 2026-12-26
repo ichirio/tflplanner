@@ -5,16 +5,15 @@
 # sample's tables, figures and listing; tables from templates converted to
 # code and a listing started from the data; one report set's run; a report
 # adopted from the AI's draft;
-# every template of tflspec.  A report that fails for a known reason of
+# every template of the series.  A report that fails for a known reason of
 # tflspec's (its message below) is skipped, so the test runs it again once
 # tflspec is fixed; any other failure fails.
 #
 # Slow (several minutes): not on CRAN, not on CI.
 
 # tflspec's known failures, by their message (none now: the four found on
-# 10/29 -- tfl_tpl() without tflspec::, PARAMN, ancova's endsWith(), a
-# record-level grade taken from ADSL -- were fixed in tflspec 45b466be and
-# eb4d6e05; a new one goes here while tflspec fixes it)
+# 10/29 were fixed in tflspec 45b466be and eb4d6e05; a new one goes here
+# while tflspec fixes it)
 e2e_known <- character()
 
 e2e_skip <- function() {
@@ -29,20 +28,53 @@ e2e_libs <- function(env = parent.frame()) {
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), .local_envir = env)
 }
 
-# a study of tflspec's example ADaM, registered in the test's home
-e2e_study <- function(id, datasets, home) {
-  d <- file.path(studies_root(home), id)
-  dir.create(file.path(d, "adam"), recursive = TRUE)
-  dat <- list()
-  for (x in datasets) {
-    e <- new.env()
-    utils::data(list = x, package = "tflspec", envir = e)
-    dat[[x]] <- e[[x]]
-    saveRDS(e[[x]], file.path(d, "adam", paste0(x, ".rds")))
+# The reports' programs (programs/ard/<id>.R, then programs/tfl/<id>.R) run
+# again after the official run, each by a child R whose library has this
+# session's packages but not tflspec nor tflplanner (an official run gives
+# its children this R's library): a generated program runs without them
+# (tflspec 6-2-7).  Fails for each program that stops, with its output's end.
+e2e_expect_no_tflspec <- function(s, ids) {
+  lib <- withr::local_tempdir()
+  link <- if (.Platform$OS.type == "windows") Sys.junction else file.symlink
+  for (l in setdiff(normalizePath(.libPaths()), normalizePath(.Library))) {
+    for (p in setdiff(list.files(l), c("tflspec", "tflplanner"))) {
+      if (!file.exists(file.path(lib, p))) link(file.path(l, p), file.path(lib, p))
+    }
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id, overwrite = TRUE))
-  invisible(suppressMessages(register_study(d, home = home)))
-  list(path = d, data = dat)
+  # (no user's .Renviron either: its R_LIBS_USER would come back)
+  renv <- file.path(lib, ".Renviron")
+  file.create(renv)
+  env <- c("current", R_LIBS = lib, R_LIBS_USER = lib, R_LIBS_SITE = lib, R_ENVIRON_USER = renv)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  run <- function(args) processx::run(rscript, args, wd = s$path, env = env, error_on_status = FALSE,
+                                      stderr_to_stdout = TRUE, timeout = 300)
+  expect_identical(run(c("-e", "cat(requireNamespace('tflspec', quietly = TRUE))"))$stdout, "FALSE")
+  # (every ARD first: a figure may read another report's)
+  for (f in c(file.path("programs", "ard", paste0(ids, ".R")), file.path("programs", "tfl", paste0(ids, ".R")))) {
+    if (!file.exists(file.path(s$path, f))) next
+    r <- run(f)
+    if (r$status != 0L) {
+      code <- readLines(file.path(s$path, f), warn = FALSE)
+      fail(sprintf("%s without tflspec: exit status %s; its output ends:\n%s\n(its lines naming tflspec: %s)",
+                   f, r$status, paste(utils::tail(strsplit(r$stdout, "\n")[[1L]], 6L), collapse = "\n"),
+                   paste(trimws(grep("tflspec::", code, value = TRUE, fixed = TRUE)), collapse = " | ")))
+    }
+  }
+  invisible(TRUE)
+}
+
+# An official run, waited for.  A run that makes no batch folder stopped
+# before any program ran (its runner, programs/batch.R, in the child R):
+# every report is "not run" and no report's log says why -- the child's
+# exit status and the end of its output are the failure
+e2e_run <- function(s, ...) {
+  r <- run_batch(s, c("ard", "tfl"), ..., wait = TRUE)
+  if (is.null(r$batch)) {
+    fail(sprintf("the official run made no batch folder (exit status %s); its output ends:\n%s",
+                 if (isTRUE(r$ok)) "0" else "not 0",
+                 paste(utils::tail(r$output, 30L), collapse = "\n")))
+  }
+  invisible(r)
 }
 
 # each report's status after the run, and the first error its logs say
@@ -98,20 +130,24 @@ test_that("the sample study's official run makes every report", {
   e2e_libs()
   s <- suppressMessages(create_sample_study(run = FALSE, home = home))
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  invisible(run_batch(s, c("ard", "tfl"), wait = TRUE))
+  e2e_run(s)
   res <- e2e_results(s, s$planner$outputs$output_id)
   expect_identical(nrow(res), nrow(s$planner$outputs))
   e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, s$planner$outputs$output_id)
 })
 
 # a report from a template, converted to code as the template card's
-# button does it (tflspec::tfl_template_to_spec())
-e2e_tpl_code <- function(p, id, name, args, kind = "table") {
-  o <- tflspec::tfl_output(id, kind, label = name, population = args$population %||% NA_character_,
-                           template = list(name = name, args = args))
-  b <- tflspec::tfl_template_to_spec(o, .code_spec(p)$study)
-  expect_null(b$template)
-  .spec_add_output(p, b, label = name, population = args$population %||% NA_character_)
+# button does it (tflspec::tfl_template_to_spec()); `population` the
+# report's (the argument's, for a template that still takes it)
+e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
+  sp <- .code_spec(p)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
+                           template = list(name = name, args = args)), population, sp$study)
+  b <- tflspec::tfl_template_to_spec(o, sp$study)
+  # (a code report names its kind's style, PR-3b: no template report)
+  expect_false(.names_template(b, sp$study$dir))
+  .spec_add_output(p, b, label = name, population = population)
 }
 
 test_that("tables from templates converted to code and a listing started from the data run; a report set's run makes its own", {
@@ -121,28 +157,33 @@ test_that("tables from templates converted to code and a listing started from th
   st <- e2e_study("CODE-1", c("adsl", "adae"), home)
   s <- suppressMessages(open_study("CODE-1", home = home))
   p <- s$planner
-  p <- e2e_tpl_code(p, "C-DM", "demog", list(population = "SAF"))
-  p <- e2e_tpl_code(p, "C-AE", "hierarchical", list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD")))
-  p <- e2e_tpl_code(p, "C-AEGR", "ae_max_grade", list(population = "SAF"))
-  p <- first_listing(p, "F-LAE", "adam/adae.rds", st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
+  p <- e2e_tpl_code(p, "C-DM", "tflspec_v1/t_summary", list(population = "SAF", by = "TRT01A",
+                                                             continuous = "AGE", categorical = "SEX"))
+  p <- e2e_tpl_code(p, "C-AE", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
+                                                               hierarchy = c("AEBODSYS", "AEDECOD")))
+  p <- e2e_tpl_code(p, "C-AEGR", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
+                                                                 worst_var = "AESEV",
+                                                                 worst_levels = c("MILD", "MODERATE", "SEVERE")))
+  p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
                      group = "TRT01A")
   p <- .set_report_batches(p, "C-DM", "Topline")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  # (code reports: no template left in their files)
+  # (code reports: no template left in their files, only their style)
   for (id in c("C-DM", "C-AE", "C-AEGR")) {
-    expect_null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))$template)
+    o <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
+    expect_false(.names_template(o, s$path), info = id)
   }
   # the report set alone: its programs only
   before <- list_batches(s)$batch
-  invisible(run_batch(s, c("ard", "tfl"), batch = "Topline", wait = TRUE))
+  e2e_run(s, batch = "Topline")
   b <- setdiff(list_batches(s)$batch, before)
   expect_length(b, 1L)
   r <- utils::read.csv(file.path(s$path, "runs", b, "run.csv"), stringsAsFactors = FALSE)
   expect_setequal(r$program, c("programs/ard/C-DM.R", "programs/tfl/C-DM.R"))
   expect_true(all(r$status == "OK"))
   # every report
-  invisible(run_batch(s, c("ard", "tfl"), wait = TRUE))
+  e2e_run(s)
   e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR", "F-LAE")))
 })
 
@@ -152,7 +193,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_libs()
   st <- e2e_study("AI-2", c("adsl"), home)
   s <- suppressMessages(open_study("AI-2", home = home))
-  s$planner <- first_table(s$planner, "F-DM", "adam/adsl.rds", st$data$adsl, population = "SAFFL",
+  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
                            group = "TRT01A", variables = c("AGE", "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # the AI's draft of another report: that report's file under a new id
@@ -160,75 +201,133 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   o$id <- "A-DM"
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", "A-DM.yml"))
-  invisible(suppressMessages(tflspec::tfl_ai_adopt(st$path, "A-DM")))
+  invisible(suppressMessages(tfl_ai_adopt(st$path, "A-DM")))
   s <- suppressMessages(reload_from_spec("AI-2", home = home))
   expect_true("A-DM" %in% s$planner$outputs$output_id)
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  invisible(run_batch(s, c("ard", "tfl"), wait = TRUE))
+  e2e_run(s)
   e2e_expect_ok(e2e_results(s, c("F-DM", "A-DM")))
 })
 
-test_that("every template of tflspec makes its report in an official run", {
+test_that("every template of the study's series makes its report in an official run", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
   st <- e2e_study("TPL-ALL", c("adsl", "adae", "adlb", "adtte", "adrs", "advs", "adex", "adtr"), home)
   s <- suppressMessages(open_study("TPL-ALL", home = home))
   dat <- st$data
-  first <- function(x) as.character(unique(x[!is.na(x)]))[1L]
-  # (a visit with the most changes from baseline of the parameter: an
-  # ANCOVA needs subjects in each arm)
-  lb <- dat$adlb[dat$adlb$PARAMCD %in% first(dat$adlb$PARAMCD) & !is.na(dat$adlb$CHG) &
-                   !is.na(dat$adlb$AVISIT) & dat$adlb$AVISIT != "BASELINE", ]
-  visit <- names(sort(table(as.character(lb$AVISIT)), decreasing = TRUE))[1L]
-  # what the dialog's fields would hold, as typed
-  typed <- list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD"), by = "TRT01A", visit = visit,
-                params = as.character(unique(dat$adlb$PARAMCD))[1:2], variable = "AGE",
-                columns = "USUBJID\nAEDECOD\nAESEV")
-  param_of <- list(ancova = first(dat$adlb$PARAMCD), mean_ci = first(dat$adlb$PARAMCD),
-                   mean_se = first(dat$adlb$PARAMCD), forest_hr = first(dat$adtte$PARAMCD),
-                   waterfall = first(dat$adtr$PARAMCD))
-  data_of <- list(ancova = "ADLB", listing = "ADAE", param_change = "ADLB")
-  # (km_table and stat_block read an ARD defined in the ARD step: not from
-  # the template alone; pk_conc reads ADPC, which this study has not: its ARD
-  # definition would not hold, and no report would have an ARD)
-  tp <- tflspec::tfl_templates()
-  tp <- tp[!tp$name %in% c("km_table", "stat_block", "pk_conc"), , drop = FALSE]
-  pops <- s$planner$ard$populations
-  saf <- as.list(pops[match("SAF", pops$population_id), intersect(c("population_id", "dataset", "where"),
-                                                                    names(pops)), drop = FALSE])
   p <- s$planner
   ids <- character()
-  for (i in seq_len(nrow(tp))) {
-    n <- tp$name[i]
-    prm <- tflspec::tfl_template_params(n)
-    args <- list()
-    for (x in .tpl_shown(prm)) {
-      if (!isTRUE(x$required)) next
-      v <- switch(x$name, param = param_of[[n]], data = data_of[[n]], typed[[x$name]])
-      args[[x$name]] <- .tpl_value(v, .tpl_type(x), x)
-    }
-    if (identical(n, "summary")) args <- c(args, list(continuous = "AGE", categorical = "SEX"))
-    # (km's param is not required, but ADTTE has several: tflspec#727 stops then)
-    if (identical(n, "km")) args$param <- first(dat$adtte$PARAMCD)
-    pop <- if (!is.null(args$population)) "SAF" else NA_character_
-    steps <- NULL
-    if (.tpl_own_data(prm)) {
-      steps <- .tpl_steps_from("ADTTE", saf, first(dat$adtte$PARAMCD))
-      pop <- "SAF"
-    }
-    id <- paste0("X-", gsub("_", "-", n))
-    o <- tflspec::tfl_output(id, tp$kind[i], label = n, population = pop,
-                             template = list(name = n, args = args),
-                             data = if (length(steps)) list(steps = steps))
-    p <- .spec_add_output(p, o, label = n, population = pop)
-    ids <- c(ids, id)
+  # (the values of the test: helper-template-values.R, the quick check's too)
+  for (cs in template_value_cases(s$path, dat)) {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(cs$id, cs$kind, label = cs$short,
+                                                         template = list(name = cs$name, args = cs$args)), "SAF")
+    p <- .spec_add_output(p, o, label = cs$short, population = "SAF")
+    ids <- c(ids, cs$id)
   }
-  if ("X-forest-hr" %in% ids) p <- set_fig_ard_source(p, "X-forest-hr", "own")
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
-  invisible(run_batch(s, c("ard", "tfl"), wait = TRUE))
+  e2e_run(s)
   res <- e2e_results(s, ids)
   expect_identical(sort(res$output_id), sort(ids))
   e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, ids)
+})
+
+test_that("a figure of a series template, the same as its content card and a table's ARD taken in run (tflspec 6-2-7)", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("NOTFL-1", c("adsl", "adtte"), home)
+  s <- suppressMessages(open_study("NOTFL-1", home = home))
+  args <- list(by = "TRT01A", population = "SAF", param = "PFS")
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("F-KM", "figure", label = "KM",
+                           template = list(name = "tflspec_v1/f_km_fn", args = args)), "SAF")
+  p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
+  p <- e2e_tpl_code(p, "C-KM", "tflspec_v1/f_km_fn", args, kind = "figure", population = "SAF")
+  p <- e2e_tpl_code(p, "C-DM", "tflspec_v1/t_dm_baseline", list(population = "SAF", by = "TRT01A",
+                                                                 continuous = "AGE", categorical = "SEX"))
+  s$planner <- p
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))
+  expect_null(km$figure)
+  expect_identical(km$content[[1L]]$fn, "km_curves")
+  e2e_run(s)
+  # C-DM's ARD, handed over as another program's, then used by C-DM
+  f <- file.path(withr_tempdir(), "c_dm_cro.rds")
+  saveRDS(study_ard_rows(s, "C-DM"), f)
+  import_ard(s, f, output_id = "C-DM")
+  s$planner <- use_imported_ard(s$planner, "C-DM", "c_dm_cro.rds")
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  expect_true(any(grepl("c_dm_cro.rds", readLines(file.path(s$path, "programs", "tfl", "C-DM.R")),
+                        fixed = TRUE)))
+  e2e_run(s)
+  e2e_expect_ok(e2e_results(s, c("F-KM", "C-KM", "C-DM")))
+  e2e_expect_no_tflspec(s, c("F-KM", "C-KM", "C-DM"))
+})
+
+# The cells of a table's RTF that hold numbers, in the order they stand (the
+# page's date and program name are no cell of a table)
+e2e_number_cells <- function(f) {
+  x <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  x <- gsub("\\\\u160\\?", " ", x)
+  cells <- strsplit(x, "\\cell", fixed = TRUE)[[1L]]
+  cells <- trimws(gsub("\\s+", " ", gsub("\\\\[a-z]+-?[0-9]* ?|[{}]", "", sub("^.*\\\\ri[0-9]+ ", "", cells))))
+  cells[grepl("^[-0-9. ,()%]+$", cells) & nzchar(cells)]
+}
+
+test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a group: official run, the program's RTF equals the preview's numbers, no expression left as text", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("DIFF-1", c("adsl", "adae"), home)
+  # (three groups: a third of Drug X's subjects are Drug Y's)
+  for (x in c("adsl", "adae")) {
+    a <- st$data[[x]]
+    a$TRT01A <- as.character(a$TRT01A)
+    a$TRT01A[a$USUBJID %in% unique(st$data$adsl$USUBJID[st$data$adsl$TRT01A == "Drug X"])[c(TRUE, FALSE, FALSE)]] <- "Drug Y"
+    saveRDS(a, file.path(st$path, study_layout()[["adam"]], paste0(x, ".rds")))
+  }
+  s <- suppressMessages(open_study("DIFF-1", home = home))
+  p <- s$planner
+  mk <- function(p, id, name, args, kind = "table") {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = id, template = list(name = name, args = args)), "SAF")
+    .spec_add_output(p, o, label = id, population = "SAF")
+  }
+  three <- c("Drug X", "Drug Y")
+  ev <- list(list(id = "ANY", label = "Any adverse event", where = "TRUE", data = "rec_sub"))
+  p <- mk(p, "D-HD", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"),
+            ref_group = "Control", compare = three, min_diff = 5, sort_by = "risk_diff"))
+  p <- mk(p, "D-HP", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"),
+            min_pct = 10, min_pct_in = "Drug X"))
+  p <- mk(p, "D-EV", "tflspec_v1/t_event", list(population = "SAF", by = "TRT01A", from = "ADAE", ref_group = "Control", compare = three,
+            events = ev))
+  p <- mk(p, "D-RP", "tflspec_v1/f_rate_plot", list(population = "SAF", by = "TRT01A", ref_group = "Control", compare = "Drug X",
+            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X"), kind = "figure")
+  s$planner <- p
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
+  e2e_run(s)
+  ids <- c("D-HD", "D-HP", "D-EV", "D-RP")
+  res <- e2e_results(s, ids)
+  expect_identical(sort(res$output_id), sort(ids))
+  e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, ids)
+  # (no R expression written into a program as text)
+  for (id in ids) for (k in c("ard", "tfl")) {
+    f <- file.path(s$path, "programs", k, paste0(id, ".R"))
+    expect_true(file.exists(f), info = f)
+    x <- readLines(f, warn = FALSE)
+    x <- x[!grepl("^\\s*#", x)]
+    expect_false(any(grepl("\"[^\"]*(local\\(|study\\$|function\\()[^\"]*\"", x)), info = f)
+  }
+  # (the official run's tables, then the preview's: the same numbers)
+  rtf <- function(id) list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
+  official <- lapply(c("D-HD", "D-HP", "D-EV"), function(id) { f <- rtf(id); expect_true(file.exists(f), info = id); e2e_number_cells(f) })
+  for (id in c("D-HD", "D-HP", "D-EV", "D-RP")) expect_true(file.exists(rtf(id)), info = id)
+  for (i in seq_along(official)) expect_true(length(official[[i]]) > 3L, info = as.character(i))
+  for (i in seq_along(official)) {
+    id <- c("D-HD", "D-HP", "D-EV")[i]
+    tflspec::tfl_run_output(id, dir = s$path)
+    expect_identical(e2e_number_cells(rtf(id)), official[[i]], info = id)
+  }
 })

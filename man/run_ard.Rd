@@ -9,17 +9,22 @@ run_ard(study, output_id = NULL, timeout = 600)
 \arguments{
 \item{study}{An \code{rtfstudy}.}
 
-\item{output_id}{A report, or \code{NULL} for the study (saved where the
-definition's \code{output} says).}
+\item{output_id}{A report, or \code{NULL} for the study (each report's ARD
+saved to its own file, \verb{output/ard/report/<id>.rds}, with its record
+\verb{<id>.csv}; the study's working folder has no collected study ARD).}
 
 \item{timeout}{Seconds to allow.}
 }
 \value{
-A list: \code{ard} (or \code{NULL}), \code{error}, \code{log}, \code{seconds}, \code{code}.
+A list: \code{ard} (or \code{NULL}), \code{objects} (the other objects the code
+makes, glanced at: a data frame's first rows, anything else as it
+prints), \code{error}, \code{log}, \code{seconds}, \code{code}.
 }
 \description{
-Runs \code{\link[tflspec:tfl_ard_code]{tflspec::tfl_ard_code()}} in its own R process from the study folder and
-reads back the ARD it makes.
+Runs \code{\link[tflspec:tfl_ard_code]{tflspec::tfl_ard_code()}} in its own R process from the study folder,
+after the study's setup (\code{programs/study_setup.R}, as the ARD programs run
+it: the series' functions a template calls are loaded), and reads back the
+ARD it makes.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -29,7 +34,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it runs in its own R process)
 s <- create_sample_study(run = FALSE)
-r <- run_ard(s, "T-14-1-2")
+r <- run_ard(s, "14.1.2")
 r$seconds
 head(ard_view(r$ard), 3)
 }

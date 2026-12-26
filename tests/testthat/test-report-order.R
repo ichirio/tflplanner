@@ -71,7 +71,7 @@ test_that("the report list's Sort by ID: asked first, then sorted", {
   p <- add_output(new_planner(), "T-10", at = "end")
   p <- add_output(p, "T-2", at = "end")
   p <- add_output(p, "T-1", at = "end")
-  create_study("ORD", planner = p)
+  new_study("ORD", planner = p)
   shiny::testServer(server_for("ORD"), {
     rv <- session$userData$rv
     session$setInputs(nav = "outputs", sort_ids = 1)

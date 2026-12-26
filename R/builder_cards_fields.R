@@ -1,6 +1,7 @@
 # The type notation and the field of one argument: arg_field() and the
-# .field_* helpers.
-# Split from R/builder_cards.R by section; no code changed.
+# .field_* helpers.  arg_field() is a thin wrapper of field_ui()
+# (R/field_ui.R: the one field dispatcher), which draws with the helpers
+# here.
 
 # ---- the type notation -> the kind of field ------------------------------------
 
@@ -26,6 +27,34 @@
     return(first)
   }
   "r"
+}
+
+# Does a type take an R expression as its value?  One of its alternatives
+# is `r`, `formula`, `guard`, a list of R or a call (`call<rtf_border>`: a
+# call is written as R); no type known: R is all it can be.
+.type_takes_r <- function(type) {
+  if (is.null(type) || !length(type) || is.na(type) || !nzchar(type)) return(TRUE)
+  alts <- .type_split(trimws(type), "|")
+  any(alts %in% c("r", "formula", "guard", "list<r>")) || any(grepl("^call(<|$)", alts))
+}
+
+# A logical among other types drawn as a pick (input: pick; plan_listing's
+# wrap `logical|string`, rtf_border()'s sides `logical|enum[..]|call<..>`):
+# a pick of the definition's values -- TRUE and FALSE among them -- not a
+# check, which could say only TRUE or FALSE
+.logical_pick <- function(def, type = def$type) {
+  if (!identical(.def_input(def), "pick") || !identical(.arg_kind(type), "logical")) return(FALSE)
+  alts <- setdiff(.type_split(trimws(type), "|"), "r")
+  length(alts) > 1L
+}
+
+# a pick's value read back as its type says: TRUE / FALSE a logical where
+# the type has one, else the value as the type's other alternatives say
+.logical_pick_value <- function(v, type) {
+  v <- as.character(v)
+  if (v %in% c("TRUE", "FALSE")) return(as.logical(v))
+  alts <- setdiff(.type_split(trimws(type), "|"), c("logical", "r"))
+  .coerce_value(v, paste(alts, collapse = "|"))
 }
 
 # the entries of an enum[a|b]
@@ -72,65 +101,90 @@
 # with the data's suggestions, a colour a select with swatches, a shape a
 # select with the shapes, a call<fn> a small form of that function's
 # visible arguments (or R), r a monospace field, map<aes, ...> a row of
-# aes fields each with a column / value switch.  Beside every field: the
-# `R` switch (the value as R) and the (i) of its help (what the argument
-# means).
+# aes fields each with a column / value switch.  Beside a field: the (i)
+# of its help (what the argument means) and, only where the definition's
+# type takes an R expression (.type_takes_r(); `r_ok` says otherwise), the
+# `R` switch (the value as R) -- a value that is R already (`!r` written
+# in the YAML by hand) keeps its switch, so it is shown and not lost.  A def (tfl_arg_defs()'s row) and `ctx` (what the card knows,
+# .choice_values()) choose the field by its input form; `fixed_rows`: a
+# table's rows shown read only on top (the template's ALL row), not read
+# back.  The card surface of field_ui() (R/field_ui.R): its arguments
+# are field_ctx("card", ...)'s (`ctx` its `sources`; `fn` unused).
 #' @noRd
 arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default = NULL,
                       choices = NULL, from = "own", help = NULL, required = FALSE,
                       lang = "en", fn = NULL, aes = NULL, nav = NULL, help_link = NULL,
-                      own = NULL) {
-  t <- function(x) tr(x, lang)
-  kind <- .arg_kind(type)
-  fid <- paste0(id, "__", arg)
-  # (an argument that is R only -- no other form -- shows its R in its own
-  # field, as the others' R: no switch to press, its R mark fixed)
-  r_only <- identical(kind, "r")
-  is_r <- inherits(value, "tfl_r") && !r_only
-  r_text <- if (is_r) as.character(unclass(value)) else ""
-  if (is_r) value <- NULL
-  if (inherits(value, "tfl_unset")) value <- NULL
-  # (a string in an argument that takes only R is that R's text)
-  if (.type_only_r(type) && !is.null(value)) value <- .only_r_value(value)
-  control <- switch(
-    kind,
-    column = .field_select(fid, choices, value, multiple = FALSE, lang = lang, placeholder = default),
-    list = .field_select(fid, choices, value, multiple = TRUE, lang = lang, placeholder = default),
-    enum = .field_enum(fid, .type_enum(type), value, default, lang, labels = .enum_labels[[arg]]),
-    number = .field_number(fid, value, default, step = "any"),
-    integer = .field_number(fid, value, default, step = "1", min = "0"),
-    logical = .field_check(fid, value, default),
-    string = .field_text(fid, value, default, choices),
-    template = .field_text(fid, value, default, choices, mono = TRUE),
-    stat = .field_select(fid, choices, value, multiple = FALSE, lang = lang, placeholder = default),
-    object = .field_select(fid, choices, value, multiple = FALSE, lang = lang, placeholder = default),
-    plot = .field_select(fid, choices, value, multiple = TRUE, lang = lang, placeholder = default),
-    colour = .field_colour(fid, choices, value, default, lang),
-    shape = .field_shape(fid, choices, value, default, lang),
-    call = .field_call(fid, .type_call_fn(type), value, default, lang),
-    map = .field_map(fid, aes %||% .aes_default, value, choices, lang),
-    .field_r(fid, value, default))
-  r_input <- shiny::tags$input(type = "text", id = paste0(fid, "__r"), class = "form-control form-control-sm rp-mono rp-r-input",
-                               value = r_text, placeholder = "R", spellcheck = "false")
-  r_switch <- if (r_only) shiny::tags$span(class = "rp-r-toggle rp-r-fixed", title = t("As R"), "R") else
-    shiny::tags$label(
-    class = "rp-r-toggle", title = t("As R"),
-    shiny::tags$input(type = "checkbox", id = paste0(fid, "__isr"), class = "rp-isr",
-                      checked = if (is_r) NA else NULL),
-    shiny::tags$span("R"))
-  cls <- c("rp-field", paste0("rp-field-", kind), if (required) "rp-field-required",
-           if (is_r) "rp-field-r", if (nzchar(r_text) || .has_value(value)) "rp-has-value")
-  shiny::div(
-    class = paste(cls, collapse = " "), `data-arg` = arg, `data-field` = fid,
-    shiny::tags$label(class = "rp-field-label", `for` = fid,
-                      builder_label(label, arg, "arg", lang),
-                      if (required) shiny::tags$span(class = "rp-req", title = t("Required"), "*"),
-                      from_badge(from, lang, own = own),
-                      help_tip(help), help_link),
-    shiny::div(class = "rp-field-row",
-               shiny::div(class = "rp-form-input", control),
-               if (!r_only) r_input, r_switch),
-    if (!is.null(nav)) nav_hint(nav, "field", lang))
+                      own = NULL, def = NULL, ctx = NULL, fixed_rows = NULL, nested = FALSE,
+                      r_ok = NULL) {
+  fc <- field_ctx("card", lang = lang, type = type, label = label, help = help,
+                  help_link = help_link, nav = nav, default = default, required = required,
+                  nested = nested, r_ok = r_ok, choices = choices, sources = ctx, from = from,
+                  own = own, fixed_rows = fixed_rows, aes = aes)
+  field_ui(id, arg, def, value, fc)
+}
+
+# ---- a def's input form -> the field ----------------------------------------------
+
+# A def's input form (tfl_arg_defs()'s `input`), NULL for none
+.def_input <- function(def) {
+  f <- def$input
+  if (is.null(f) || length(f) != 1L || is.na(f) || !nzchar(f)) NULL else as.character(f)
+}
+
+# What "(none)" does for a def (tfl_arg_defs()'s `unset`: "omit",
+# "step_off" or "stop"), NULL for none said
+.def_unset <- function(def) {
+  u <- def[["unset"]]
+  if (is.null(u) || length(u) != 1L || is.na(u) || !nzchar(u)) NULL else as.character(u)
+}
+
+# The kind of field a def's form draws, from the type's `kind`: a pick of an
+# enum or of fixed values a select of them ("pick_enum"; one that takes a
+# typed value, or whose values are only some of its choices, a selectize
+# "pick_one"), a pick of a list<...> a select of several ("pick_many"), a
+# pick of one a select ("pick_one"); a switch, a number field, a colour,
+# a shape, a call, a map, R: as the type says (the type decides).  A
+# condition of type r its R field with the columns as candidates.  A table:
+# the field its type has here; arg_field() draws the table field
+# (R/arg_defs_table.R) where the type is a map<K,V> or a rows<map<..>>.  A
+# text: as the type says.  An r (an R expression, canon 17dfbb8): the R
+# field.  The kind stays one that
+# builder_card_read() reads back as the type says.
+.def_kind <- function(form, kind, type, def) {
+  switch(
+    form,
+    pick = {
+      if (identical(kind, "list")) return("pick_many")
+      if (.logical_pick(def, type)) kind <- "enum"
+      if (!kind %in% c("string", "column", "stat", "object", "enum")) return(kind)
+      words <- vapply(.choice_words(def$choices), function(w) .choice_word_parse(w)$name, "")
+      only_fixed <- !length(words) || all(words == "fixed")
+      if (length(.def_entries(def, type)) && only_fixed && !isTRUE(def$free)) return("pick_enum")
+      "pick_one"
+    },
+    condition = if (identical(kind, "r")) "condition" else kind,
+    # (an R expression: its R field, whatever the type)
+    r = "r",
+    kind)
+}
+
+# the entries of a def's pick: its values, else its type's enum
+.def_entries <- function(def, type) {
+  v <- as.character(unlist(def$values))
+  if (length(v)) v else .type_enum(type)
+}
+
+# A condition: its R in a monospace field, the columns (`choices`) offered
+# as it is typed
+.field_condition <- function(fid, value, default, choices = NULL) {
+  dl <- if (length(choices)) paste0(fid, "__dl")
+  v <- if (inherits(value, "tfl_r")) as.character(unclass(value)) else if (!is.null(value)) .arg_to_r(value)
+  shiny::tagList(
+    shiny::tags$input(type = "text", id = fid, class = "form-control form-control-sm rp-mono rp-condition",
+                      value = v, placeholder = if (!is.null(default)) .arg_to_r(default) else NULL,
+                      spellcheck = "false", list = dl),
+    if (!is.null(dl)) shiny::tags$datalist(id = dl, lapply(unique(as.character(unlist(choices))),
+                                                         function(x) shiny::tags$option(value = x))))
 }
 
 .has_value <- function(v) {
@@ -140,10 +194,20 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
 }
 
 # a select of the data's columns (or any choices), one or several
-.field_select <- function(fid, choices, value, multiple = FALSE, lang = "en", placeholder = NULL) {
+# (`create`: a value not among the choices may be typed)
+.field_select <- function(fid, choices, value, multiple = FALSE, lang = "en", placeholder = NULL,
+                          create = FALSE) {
   choices <- .choices_with(choices, value)
+  # (a select of several shows its items in its options' order: the values
+  # first, in their own order -- a hierarchy's levels, the keys of a page)
+  if (multiple && is.atomic(choices) && is.atomic(value) && length(value)) {
+    at <- match(as.character(value), as.character(choices), nomatch = 0L)
+    at <- unique(at[at > 0L])
+    if (length(at)) choices <- c(choices[at], choices[-at])
+  }
   ph <- if (!is.null(placeholder)) as.character(placeholder)[[1L]] else tr("Choose", lang)
   opts <- list(placeholder = ph)
+  if (create) opts$create <- TRUE
   # (several: in order, dragged to reorder -- a hierarchy's levels, the
   # columns of a stub, the keys of an order)
   if (multiple) opts$plugins <- list("remove_button", "drag_drop")
@@ -156,7 +220,7 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
   if (is.null(choices)) choices <- character()
   if (!is.null(value) && is.atomic(value)) {
     v <- as.character(value)
-    v <- v[nzchar(v) & !v %in% choices]
+    v <- v[nzchar(v) & !v %in% unlist(choices)]
     if (length(v)) choices <- c(choices, stats::setNames(v, v))
   }
   choices
@@ -215,11 +279,11 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
     if (!is.null(dl)) shiny::tags$datalist(id = dl, lapply(unname(choices), function(x) shiny::tags$option(value = x))))
 }
 
-.field_r <- function(fid, value, default) {
+.field_r <- function(fid, value, default, placeholder = NULL) {
   v <- if (inherits(value, "tfl_r")) as.character(unclass(value)) else if (!is.null(value)) .arg_to_r(value)
+  if (is.null(placeholder) && !is.null(default)) placeholder <- .arg_to_r(default)
   shiny::tags$input(type = "text", id = fid, class = "form-control form-control-sm rp-mono",
-                    value = v, placeholder = if (!is.null(default)) .arg_to_r(default) else NULL,
-                    spellcheck = "false")
+                    value = v, placeholder = placeholder, spellcheck = "false")
 }
 
 # the usual named colours when none are given (a company palette comes as `choices`)
@@ -256,20 +320,30 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
                      width = "100%", selectize = FALSE)
 }
 
+# does a call<fn>'s field have a small form (its function's visible
+# arguments, the schema's)?  Without one the call is typed as its R text
+.call_has_form <- function(fns) {
+  fn <- if (length(fns)) fns[[1L]]
+  !is.null(fn) && length(.schema_of(fn)$visible) > 0L
+}
+
 # a call<fn>: the function's visible arguments as a small form (the schema
-# knows them), else R
+# knows them), else its R text -- the call's own shape as the placeholder,
+# rtf_border(...), where there is no default
 .field_call <- function(fid, fns, value, default, lang = "en") {
   fn <- if (length(fns)) fns[[1L]]
-  ent <- if (!is.null(fn)) .schema_of(fn)
+  if (!.call_has_form(fns)) {
+    return(.field_r(fid, value, default, placeholder = if (is.null(default) && !is.null(fn)) paste0(fn, "(...)")))
+  }
+  ent <- .schema_of(fn)
   vis <- ent$visible
-  if (is.null(fn) || !length(vis)) return(.field_r(fid, value, default))
   args <- if (inherits(value, "tfl_call")) value$args else list()
   shiny::div(class = "rp-call", `data-fn` = fn,
              shiny::tags$code(class = "rp-name", paste0(fn, "(")),
              lapply(vis, function(a) {
                arg_field(fid, a, ent$args[[a]]$type, label = ent$args[[a]]$label,
                          value = args[[a]], default = ent$args[[a]]$default,
-                         help = .schema_help(fn, a), lang = lang)
+                         help = .schema_help(fn, a), lang = lang, nested = TRUE, def = ent$args[[a]])
              }),
              shiny::tags$code(class = "rp-name", ")"))
 }

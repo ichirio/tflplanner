@@ -33,22 +33,28 @@ results data (ARD) and reports, writes their R programs and runs them.
 
 ## Installation
 
-Once, at the R console (rtfreporter and tflspec come with it):
+Once, at the R console -- the three together, so that none is kept at an
+older commit of the same version number:
 
 ```r
 install.packages("remotes")
-remotes::install_github("ichirio/tflplanner")
+remotes::install_github("ichirio/rtfreporter", upgrade = "never")
+remotes::install_github("ichirio/tflspec", upgrade = "never")
+remotes::install_github("ichirio/tflplanner", dependencies = TRUE, upgrade = "never")
+# the three versions and refs: all three have the one ref you installed (none says "next")
+sapply(c("rtfreporter", "tflspec", "tflplanner"), function(p) with(packageDescription(p), paste(Version, RemoteRef, substr(RemoteSha, 1, 8))))
 ```
 
 Without access to GitHub, install the three package files you were given,
-in this order:
+in this order. Use the versions that `DESCRIPTION` requires (the file names
+below are placeholders for the files you received):
 
 ```r
-install.packages(c("rtfreporter_0.8.2.tar.gz", "tflspec_0.0.24.tar.gz",
-                   "tflplanner_0.0.2.tar.gz"), repos = NULL, type = "source")
+install.packages(c("rtfreporter_<version>.tar.gz", "tflspec_<version>.tar.gz",
+                   "tflplanner_<version>.tar.gz"), repos = NULL, type = "source")
 ```
 
-R 4.1 or later; analyses that use cardx (e.g. t-tests, confidence intervals) need R 4.2 or later.
+R 4.3 or later.
 
 ## Getting started
 

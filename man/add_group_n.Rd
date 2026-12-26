@@ -18,9 +18,13 @@ The \code{tflplanner}.
 }
 \description{
 Adds to the report's ARD analyses the subjects per group, which clinical
-reporting calls big N (\code{GROUPN}: the group counted, by nothing) -- what
-the column headers' \code{(N={n})} read --
-with the data and analysis set of its first analysis.
+reporting calls big N (\code{BIGN}: the group counted, by nothing) -- what
+the column headers' \code{(N={n})} read, and the only analysis they read it
+from -- with the data and analysis set of its first analysis (its
+denominator, when it has one).  A stack by the group then does not count
+them again (\code{.by_stats = FALSE}).  A report whose \code{BIGN} counts the
+group already is left as it is; one whose \code{BIGN} counts something else
+is an error.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -28,10 +32,11 @@ with the data and analysis set of its first analysis.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
-x <- add_group_n(s$planner, "T-14-1-1", "TRT01A")  # the subjects per group, for (N=n)
-ard_rows(x, "analyses", "T-14-1-1")$analysis_id
+# (14.3.6.1 has no BIGN; its analyses count by TRT01A, the group)
+x <- add_group_n(s$planner, "14.3.6.1", "TRT01A")  # the subjects per group, for (N=n)
+ard_rows(x, "analyses", "14.3.6.1")$analysis_id
 }
 options(old)
 }

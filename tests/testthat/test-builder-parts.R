@@ -56,7 +56,6 @@ test_that("a part's builder id names its report and its part", {
   content <- list(tflspec::tfl_item("table_plan", list(cols = "ATPT")),
                   tflspec::tfl_item("plan_append", list(name = "summary", content = .part_quickstart())),
                   tflspec::tfl_item("plan_append", list(content = .part_quickstart())))
-  expect_identical(.part_names(content), c("summary", "part3"))
   expect_identical(.part_at(content, "part3"), 3L)
   expect_true(is.na(.part_at(content, "none")))
 })
@@ -73,7 +72,7 @@ parts_fixture <- local({
       old <- options(tflplanner.home = home)
       on.exit(options(old), add = TRUE)
       suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-      suppressMessages(create_sample_study(run = FALSE, home = home))
+      suppressMessages(sample_study_copy(home))
       s <- suppressMessages(open_study("SAMPLE-01", home = home))
       p <- .builder_item_write(s$planner, "T-14-1-1", "plan_append",
                                .plan_starter_args("plan_append", list(key = "ARM")), 1L)
@@ -94,7 +93,6 @@ test_that("a part's cards read the part's own items, not the table's sheets", {
   skip_on_cran()
   f <- parts_fixture()
   p <- f$p
-  expect_identical(.part_names(.spec_items(p, f$id)$own), "summary")
   it <- builder_items(p, f$pid)
   expect_identical(vapply(it, function(i) i$fn, ""), c("normalize_ard", "table_plan", "plan_cells"))
   # the rows and the cells are the part's: ARM, not the table's TRT01A
@@ -215,7 +213,7 @@ test_that("only a part of the report's own, from its ARD, gets the cards", {
   expect_match(body(list(name = "summary", mode = "cards")), "data-rp-scope-jump", fixed = TRUE)
   df <- body(list(name = "summary", mode = "defaults"))
   expect_no_match(df, "Open in cards", fixed = TRUE)
-  expect_match(df, "From the study defaults: no cards.", fixed = TRUE)
+  expect_match(df, "From the study standard: no cards.", fixed = TRUE)
   expect_match(df, "spec/defaults.yml", fixed = TRUE)
   expect_no_match(body(NULL), "Open in cards", fixed = TRUE)
   # all these words are in Japanese too
@@ -330,11 +328,18 @@ test_that("a dataset part and a study-defaults part are not written by the cards
   skip_on_cran()
   f <- parts_fixture()
   p <- f$p
-  # a part of the study's defaults: not the report's own, so none to write
+  # a part of the study's defaults: not the report's own, so none to write.
+  # (The study's default cards are its copy of the series' style_table,
+  # PR-3b: the part goes there, in a copy of the study's spec.)
   q <- p
-  std <- tflspec::tfl_item("plan_append", list(name = "std", content = .part_quickstart()))
-  std$from <- "defaults"
-  q$spec$study$defaults$content <- c(q$spec$study$defaults$content %||% list(), list(std))
+  d <- tempfile("parts-defaults")
+  dir.create(d)
+  file.copy(file.path(p$spec$study$dir, c("study.yml", "spec")), d, recursive = TRUE)
+  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "style_table.yml")
+  std <- strsplit(.part_items_yaml(.part_quickstart()), "\n", fixed = TRUE)[[1L]]
+  writeLines(c(readLines(tf, warn = FALSE), "  - plan_append:", "      name: std", "      content:",
+               paste0("        ", std)), tf)
+  q$spec$study$dir <- normalizePath(d, "/")
   other <- "T-14-1-2"
   items <- .spec_items(q, other)$items
   expect_identical(vapply(.part_modes(items), `[[`, "", "mode"), "defaults")
@@ -369,17 +374,16 @@ test_that("a part's id never reaches a program, a file or the table's sheets", {
 # calls order_levels(), which programs/study_helpers.R defines)
 .part_study <- function(env = parent.frame(), cols = "SEX") {
   home <- local_home(env)
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   args <- list(name = "demog", absent = "skip",
                data = list(source = "dataset", dataset = "ADSL"),
-               content = .part_items_parse(paste0("- fn: table_plan\n  args:\n    cols: ", cols, "\n")))
+               content = .part_items_parse(paste0("- table_plan:\n    cols: ", cols, "\n")))
   s$planner <- .builder_item_write(s$planner, "T-14-1-2", "plan_append", args, 1L)
   s
 }
 
 test_that("the preview of a part from a dataset runs the data code with the study's helpers", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   s <- .part_study()
   expect_true(any(grepl("order_levels(", .table_dataset_lines(s$planner, "T-14-1-2"), fixed = TRUE)))
   wd <- getwd()
@@ -395,7 +399,6 @@ test_that("the preview of a part from a dataset runs the data code with the stud
 
 test_that("the preview reads the study's own study_helpers.R, and says when it stops", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   s <- .part_study()
   f <- file.path(s$path, "programs", "study_helpers.R")
   writeLines("order_levels <- function(data, ...) { data$MARKED <- 1L; data }", f)
@@ -411,7 +414,6 @@ test_that("the preview reads the study's own study_helpers.R, and says when it s
 
 test_that("a part that stops the table is left out of the preview, whatever its error, and said", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   s <- .part_study()
   suppressMessages(fetch_ard(s, "T-14-1-2"))
   # the part reads a dataset with its own column key: it stops the table, and not
@@ -440,7 +442,6 @@ test_that("a part that stops the table is left out of the preview, whatever its 
 
 test_that("a part that stops the table is left out of the preview, whatever its error, and said", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   s <- .part_study()
   suppressMessages(fetch_ard(s, "T-14-1-2"))
   # the part reads a dataset with its own column key: it stops the table, and not
@@ -465,4 +466,53 @@ test_that("a part that stops the table is left out of the preview, whatever its 
   pages2 <- .preview_content_pages(s2$planner, "T-14-1-2", objs2)
   expect_gt(length(pages2), 0L)
   expect_match(attr(pages2, "part_errors")[["demog"]], "no statistics to read")
+})
+
+test_that("a report resolved is kept for every reader, the last few of them; one that stops, stops again", {
+  s <- .part_study()
+  sp <- .code_spec(s$planner)
+  o <- sp$outputs[["T-14-1-2"]]
+  other <- sp$outputs[[setdiff(names(sp$outputs), "T-14-1-2")[1L]]]
+  .resolved_cache$kept <- NULL
+  r <- .resolved_last(o, sp$study)
+  expect_identical(r, tflspec::tfl_resolve_output(o, sp$study))
+  invisible(.resolved_last(other, sp$study))
+  # (this report again: the one kept, no other made)
+  invisible(.tpl_resolve_kept(o, sp$study))
+  expect_length(.resolved_cache$kept, 2L)
+  # an edit is another report
+  o2 <- o
+  o2$template$name <- "no_series/none"
+  expect_null(.tpl_resolve_kept(o2, sp$study))
+  expect_error(.resolved_last(o2, sp$study))
+  expect_length(.resolved_cache$kept, 3L)
+  .resolved_cache$kept <- NULL
+})
+
+test_that("a figure's preview reads an ARD that stands, and makes it only when what it is made from changed", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- "T-14-1-2"
+  n <- 0L
+  local_mocked_bindings(.run_ard = function(...) {
+    n <<- n + 1L
+    list(ard = data.frame(stat = n), seconds = 1)
+  }, .ard_rows_ready = function(...) FALSE)
+  a <- .preview_ard(s, id)
+  expect_identical(a$ard$stat, 1L)
+  expect_identical(.preview_ard(s, id, a), a)
+  expect_identical(n, 1L)
+  # its definition changed, or another report's was kept: made
+  s2 <- s
+  i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
+  s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+  expect_identical(.preview_ard(s2, id, a)$ard$stat, 2L)
+  expect_identical(.preview_ard(s, id, modifyList(a, list(id = "T-14-1-1")))$ard$stat, 3L)
+  # the study's rows, while they are the definition's as it is now
+  unlink(sub("[.]rds$", "_fig.rds", .meta_file(s, id)))
+  local_mocked_bindings(.ard_rows_ready = function(...) TRUE,
+                        study_ard_rows = function(...) data.frame(stat = 0L))
+  expect_identical(.preview_ard(s, id)$ard$stat, 0L)
+  expect_identical(n, 3L)
 })

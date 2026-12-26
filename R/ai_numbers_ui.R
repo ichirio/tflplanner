@@ -1,5 +1,5 @@
 # The AI drafts tab's step 1: the numbers in the shell sheets
-# (tflspec::tfl_ai_prepare()$numbers, tflspec #497) as boxes -- ticked, a
+# (tflplanner::tfl_ai_prepare()$numbers, tflspec #497) as boxes -- ticked, a
 # report the sheet's request makes; unticked, one it only refers to --
 # changed here and read again (tfl_ai_prepare(numbers = )), as the
 # sheets' roles are.  A TOC item with no shell can be put in a sheet's

@@ -26,8 +26,8 @@ study-wide rows.}
 \item{ard}{\code{TRUE} also checks each report's table against what the
 study ARD holds, and lists what went wrong while it was made.}
 
-\item{deep}{\code{TRUE} also reads the definition back as the report programs
-will (\code{\link[=check_planner]{check_planner()}}): slow, one read a report.}
+\item{deep}{\code{TRUE} also reads each saved report back as the report
+programs will (tflspec's readers): slow, one read a report.}
 
 \item{home}{The tflplanner home.}
 
@@ -47,8 +47,8 @@ whose rows are not there.
 \code{study_review()} lists, for the whole study or some reports, what is
 wrong with the definition (\code{error}), what is valid but probably wrong
 (\code{check}) and what is missing and has to be set by hand (\code{hand}): the
-rules of \code{\link[tflspec:tfl_review_rules]{tflspec::tfl_review_rules()}}, those of the report list and the
-study folder among them.  \code{data = "cached"} checks against the facts of
+rules of \code{\link[tflspec:tfl_review_rules]{tflspec::tfl_review_rules()}} and this package's own (the report
+list, the study folder, the data and the ARD run).  \code{data = "cached"} checks against the facts of
 the data kept from the last read and reads no file; \code{"read"} reads the
 datasets whose file or definition changed since; \code{"none"} reviews the
 definition alone.  \code{review_problems()} reviews a definition with no study
@@ -61,7 +61,7 @@ definition alone.  \code{review_problems()} reviews a definition with no study
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # the definition alone, no data read
 study_review(s, data = "none")

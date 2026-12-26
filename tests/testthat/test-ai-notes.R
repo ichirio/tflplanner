@@ -41,7 +41,8 @@ test_that("a warning or an error shows its reason under the status; an old manif
   cells <- .ai_status_cells(c("OK", "WARNING", "ERROR"), c("ok", "warning", "error"),
                             c("a", "b", "c"), why)
   expect_equal(cells[1], "OK")
-  expect_match(cells[2], "WARNING<div class=\"small text-muted ai-reason\">no population &lt;x&gt; / no title</div>",
+  expect_match(cells[2], paste0("WARNING<div class=\"small text-muted ai-reason ai-clamp2\" ",
+                                "title=\"no population &lt;x&gt; / no title\">no population &lt;x&gt; / no title</div>"),
                fixed = TRUE)
   expect_match(cells[3], "SPEC does not read", fixed = TRUE)
   # an old manifest: no `reason` column

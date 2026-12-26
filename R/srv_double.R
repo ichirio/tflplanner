@@ -37,7 +37,6 @@
     shiny::updateSelectInput(session, "target", selected = id)
     bslib::nav_select("ard_sheet", "analyses")
   })
-  output$ard_state_data <- DT::renderDT(ard_state_view())
   # below the table: what the last preview printed, or -- a row chosen --
   # that output's log in the latest official run of the ARD
   output$ard_log <- shiny::renderText({
@@ -56,7 +55,7 @@
     b <- list_batches(current_study())
     b <- b[b$what %in% c("ard", "all"), , drop = FALSE]
     log <- if (nrow(b)) file.path(b$path, "logs", "ard",
-                                  sub("[.][Rr]$", ".log", .ard_prog_name(id)))
+                                  sub("[.][Rr]$", ".log", .ard_prog_name(id))) else character()
     log <- log[file.exists(log)]
     if (!length(log)) {
       return(sprintf(t("%s has no official run yet."), id))
@@ -65,17 +64,6 @@
             readLines(log[1L], warn = FALSE, encoding = "UTF-8")),
           collapse = "\n")
   })
-  # the catalog's datasets whose file is not there (the grid is the catalog)
-  output$catalog_missing <- shiny::renderUI({
-    shiny::req(has_study())
-    d <- rv$p$ard$datasets
-    gone <- d$dataset[!is.na(d$path) & nzchar(d$path) &
-                        !file.exists(.data_file(rv$study$path, d$path))]
-    if (!length(gone)) return(NULL)
-    shiny::div(class = "alert alert-warning py-1 small",
-               sprintf(t("No file for: %s"), paste(gone, collapse = ", ")))
-  })
-
 
   # -- listings and figures ------------------------------------------------
   # The form is drawn per report with fresh input ids (as the builder's),
@@ -106,11 +94,6 @@
     }
     ard_cols[[k]]
   }
-  .designer_server(input, output, session, rv, current, t, notify, guarded,
-                   catalog,
-                   page = function() page(), codelists_dialog = cl_fig,
-                   bump = bump, has_study = has_study, read_grid = read_grid,
-                   grids_drawn = grids_drawn)
   output$lf_note <- shiny::renderUI({
     msg <- switch(lf_type(),
       none = t("Choose a Listing report on the left."),
@@ -136,12 +119,11 @@
   output$data_is_code <- shiny::renderText(yes(step_is_code("data")))
   output$content_is_code <- shiny::renderText(yes(step_is_code("content")))
   # what a step of its own code reads (its datasets, its ARD): above the
-  # data step's code; a figure with no design reads them for its content
+  # data step's code; a figure of its own code reads them for its content
   output$data_inputs <- shiny::renderText({
     id <- current()
     yes(step_is_code("data") ||
-          (identical(report_kind(), "figure") && !is.null(id) &&
-             is.null(fig_design(rv$p, id)) && step_is_code("content")))
+          (identical(report_kind(), "figure") && !is.null(id) && step_is_code("content")))
   })
   for (o in c("data_is_code", "content_is_code", "data_inputs")) {
     shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
@@ -247,7 +229,7 @@
                          sprintf(t("It reads %s's ARD."), st$id)),
       own = shiny::div(class = if (st$built) "small text-success" else "small text-warning",
                        if (st$built) sprintf(t("Its ARD definition has %d analyses (built)."), st$n) else
-                         sprintf(t("Its ARD definition has %d analyses, not built yet: build them in step %s (ARD)."), st$n, .step_no("ard"))),
+                         sprintf(t("Its ARD definition has %d analyses, not built yet: build them in step %s (analysis)."), st$n, .step_no("ard"))),
       none = shiny::div(class = "small text-muted",
                         t("No ARD: `ard` is not in reach (add analyses, or take an ARD in, to have it).")))
     shiny::tagList(line, if (!identical(st$kind, "none")) shiny::div(
@@ -324,7 +306,7 @@
   output$dc_result <- shiny::renderUI(uc_result())
   output$cc_result <- shiny::renderUI(uc_result())
   # The listing's form, drawn once in two places: its data (the dataset and
-  # the condition) in the Analysis data step, the rest (type, rows per page,
+  # the condition) in the data step, the rest (type, rows per page,
   # code lists, order) in Content.  One reactive makes both, so the inputs
   # are drawn together (their ids share the counter) and read together.
   lf_form_parts <- shiny::reactive({
@@ -348,7 +330,7 @@
     ds_choices <- .ds_choices(shiny::isolate(catalog()), lv("dataset"))
     mr <- suppressWarnings(as.numeric(lv("max_rows", NA)))
     # the fields as drawn: an edit writes only the fields that differ
-    lf_env$last <- list(type = lv("type", .std_setting("listing_type", "multiline")),
+    lf_env$last <- list(type = lv("type", .copy_setting("listing_type", "multiline")),
                         dataset = lv("dataset"), where = lv("where"),
                         sort = lv("sort"),
                         max_rows = if (is.na(mr)) "" else as.character(mr))
@@ -373,8 +355,6 @@
                              selected = lf_env$last$type, width = "200px"),
           shiny::numericInput(lf_id("max_rows"), t("Rows per page"),
                               value = if (is.na(mr)) NULL else mr, min = 1, width = "140px")),
-        # as its program has them: the code lists, the order
-        shiny::div(class = "mb-2", shiny::uiOutput("lf_cl"), shiny::uiOutput("lf_cl_detail")),
         shiny::textInput(lf_id("sort"), with_tip(t("Order"), t("| between variables, - for descending; a column with a code list sorts in the list's order")),
                          value = lv("sort"), width = "100%",
                          placeholder = paste(t("e.g."), "TRTA | USUBJID | ASTDT"))))
@@ -384,33 +364,6 @@
   # (both are drawn while the other step is shown: the form is read whole)
   shiny::outputOptions(output, "lf_form", suspendWhenHidden = FALSE)
   shiny::outputOptions(output, "lf_data_form", suspendWhenHidden = FALSE)
-  # a listing's code lists: those of its dataset's columns (its program puts
-  # them on the data after the condition, before the order)
-  lf_cl_ids <- .codelist_part_ids("lf_cl", "cllf")
-  lf_cl_ds <- function() {
-    l <- lf_rows(rv$p, "listings", current() %||% "")
-    if (!nrow(l) || .is_blank(l$dataset[1L])) return(NULL)
-    .rows_where(an_data(l$dataset[1L]), l$where[1L])
-  }
-  lf_cl_vars <- function() {
-    cols <- unlist(lapply(lf_rows(rv$p, "listing_cols", current() %||% "")$vars,
-                          .split_bar))
-    unique(c(names(lf_cl_ds()), cols))
-  }
-  lf_cl_part <- .codelist_part_server(
-    input, output, rv, current, lf_cl_ids, vars = lf_cl_vars, data = lf_cl_ds,
-    title = function() sprintf(t("Code lists: the columns of %s's data"), current()),
-    dialog = cl_lf, t = t, notify = notify, guarded = guarded, bump = bump,
-    has_study = has_study, read_grid = read_grid, grids_drawn = grids_drawn)
-  output$lf_cl <- shiny::renderUI({
-    shiny::req(has_study(), current(), identical(lf_type(), "listing"))
-    cl <- sheet_rows(rv$p, "codelists", current())
-    .codelist_part_ui(
-      .codelist_lines(cl, lf_cl_vars()),
-      lf_cl_part$missing(), t, lf_cl_ids,
-      t("This report's code lists of the listing's columns: its program puts them on the data after the condition (set_levels()), each column a factor in the list's order, its values the labels, and the rows sort in that order. A value a list does not have stops the program."),
-      open = lf_cl_part$open(), others = .codelist_others(cl, lf_cl_vars()))
-  })
   # the form's values back to the listing's row
   lf_values <- shiny::reactive({
     lf_drawn()
@@ -424,12 +377,10 @@
       where = get("where") %||% "", sort = get("sort") %||% "",
       max_rows = if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
-  lf_values_d <- shiny::debounce(lf_values, 400)
   # the form's fields into the report's row: only those changed since drawn
   # (or last written); the row's other columns (blank_row, wrap, the
   # figure's ard ...) as they are
-  shiny::observeEvent(lf_values_d(), {
-    v <- lf_values_d()
+  .waiting(session, lf_values, ms = 400, drawn = lf_drawn, apply = function(v) {
     id <- lf_env$id
     row <- lf_rows(rv$p, v$sheet, id)
     row$output_id <- NULL
@@ -520,7 +471,7 @@
     r <- NULL
     shiny::withProgress(message = sprintf(t("Preview of %s"), id), {
       r <- tryCatch(list(pages = preview_listing(current_study(), id)),
-                    error = function(e) list(error = conditionMessage(e)))
+                    error = function(e) list(error = .error_text(e, t)))
     })
     r$id <- id
     r$key <- lf_def_key(id)
@@ -538,11 +489,7 @@
     id <- current()
     tp <- if (!is.null(id)) .tpl_of(rv$p, id)
     miss <- if (!is.null(tp) && .is_template_listing(rv$p, id)) .tpl_missing(tp$name, tp$args, rv$p$spec$study)
-    if (length(miss)) {
-      return(shiny::p(class = "small text-warning",
-                      sprintf(t("Required arguments are empty: %s. The preview waits for them."),
-                              paste(miss, collapse = ", "))))
-    }
+    if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
     if (is.null(r)) {
       return(shiny::p(class = "small text-muted",

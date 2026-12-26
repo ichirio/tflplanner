@@ -226,14 +226,14 @@ ard_meta <- function(ard = NULL, data = NULL) {
 
 #' Run a report's data part and keep what its ARD holds
 #'
-#' Runs the study's setup code, the report's ARD code and its
+#' Runs the study's setup (`programs/study_setup.R`), the report's ARD code and its
 #' normalization and rework (`data_lines()`) in a fresh R process, from the
 #' study folder, and reads [ard_meta()] from the result: the normalized
 #' `data` when the rework ran, the raw `ard` otherwise.  A report whose ARD
 #' its ARD definition makes reads its rows of the study ARD when they are
 #' made from the definition as it is now ([ard_status()]: built); else its
-#' ARD is made here, in a folder of its own, and the study ARD
-#' (`output/ard/ard.rds`) is not written -- making the study ARD is
+#' ARD is made here, in a folder of its own, and the report's ARD file
+#' (`output/ard/report/<id>.rds`) is not written -- making it is
 #' [update_study_ard()]'s, and the official run's.  The data frames the
 #' code loaded (`adsl`, ...) add what the ARD lacks: each variable's label,
 #' and the order of its values (a factor's levels, or the order of a
@@ -265,7 +265,7 @@ ard_meta <- function(ard = NULL, data = NULL) {
 #' \donttest{
 #' # (about 15 seconds: it runs the report's ARD code in another R process)
 #' s <- create_sample_study(run = FALSE)
-#' m <- fetch_ard(s, "T-14-1-1")
+#' m <- fetch_ard(s, "14.1.1")
 #' m$by          # the column variables of its ARD
 #' m$variables[c("variable", "kind", "n_levels")]
 #' }
@@ -283,6 +283,9 @@ fetch_ard <- function(study, output_id, timeout = 300,
   if (!nrow(o) || is.na(ard_code)) {
     stop("Report '", output_id, "' has no ARD code yet.", call. = FALSE)
   }
+  # (what it is made from, before it is made: a file replaced meanwhile
+  # leaves it outdated)
+  print <- .ard_print(study, output_id)
   tmp <- tempfile("fetch")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -297,27 +300,36 @@ fetch_ard <- function(study, output_id, timeout = 300,
   rows <- NULL
   f_make <- NULL
   if (.ard_from_definition(p, output_id)) {
-    st <- tryCatch(ard_status(study), error = function(e) NULL)
-    if (identical(st$state[match(output_id, st$output_id)], "built")) {
+    st <- tryCatch(.ard_status(study, only = output_id), error = function(e) NULL)
+    where <- .ard_rows_where(study, output_id, st)
+    if (!is.na(where)) {
       rows <- tryCatch(study_ard_rows(study, output_id), error = function(e) NULL)
     }
     if (!is.null(rows) && nrow(rows)) {
       made <- "study"
+      # (the code reads these rows from a file of its own in place of the
+      # study ARD's: they may be the latest official run's, and the working
+      # file may be written again meanwhile)
+      f_rows <- file.path(tmp, "study_ard.rds")
+      saveRDS(rows, f_rows)
+      ard_code <- gsub(.path_lit(.report_ard_rel(output_id)),
+                       encodeString(normalizePath(f_rows, "/", FALSE), quote = "\""),
+                       ard_code, fixed = TRUE)
     } else {
       rows <- NULL
       f_make <- file.path(tmp, "make_ard.R")
       f_made <- file.path(tmp, "ard_made.rds")
-      code <- .ard_spec_code(.ard_spec(p$ard), output_id = output_id, save = FALSE,
+      f_objs <- file.path(tmp, "objects.rds")
+      code <- .ard_spec_code(.with_figures(.ard_spec_last(p$ard), p), output_id = output_id, save = FALSE,
                              dir = study$path, codelists = .study_codelists(p))
       writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", q(f_made)))), f_make,
                  useBytes = TRUE)
-      ard_code <- .fill_template("table_data", .with_ard_output(p, normalizePath(f_made, "/", FALSE)),
-                                 output_id)
+      ard_code <- .fill_template("table_data", p, output_id,
+                                 ard = normalizePath(f_made, "/", FALSE))
     }
   }
   # the report's id first, as its program has it (a template reads it)
   writeLines(enc2utf8(c(.report_id_line(output_id),
-                        if (!is.na(p$setup)) .code_block(p$setup),
                         .code_block(ard_code))), f_ard, useBytes = TRUE)
   # (the normalization its program has: a hierarchical analysis's terms
   # and the any-event row, so the builder sees the hierarchy)
@@ -335,12 +347,20 @@ fetch_ard <- function(study, output_id, timeout = 300,
   f_helpers <- file.path(tmp, "study_helpers.R")
   writeLines(tflspec::tfl_helpers_code(), f_helpers)
   script <- c(
-    # (the report's ARD made first, in an environment of its own)
-    if (!is.null(f_make)) paste0("local(eval(parse(", q(f_make),
-                                 ", encoding = \"UTF-8\"), envir = new.env(parent = globalenv())))"),
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
+    # the study's setup first, as the program runs it (tflspec#1038)
+    .source_study_setup_line(".e"),
+    # (the report's ARD made next, in an environment of its own under the
+    # setup's, as its ARD program runs after the setup: the series'
+    # functions are there, #1297)
+    # (its other objects glanced at there: the analysis step's list, #1290)
+    if (!is.null(f_make)) c(
+      ".mk <- new.env(parent = .e)",
+      paste0("eval(parse(", q(f_make), ", encoding = \"UTF-8\"), envir = .mk)"),
+      .glance_lines(".mk", .analysis_object_names(code), f_objs),
+      "rm(.mk)"),
     paste0("eval(parse(", q(f_ard), ", encoding = \"UTF-8\"), envir = .e)"),
     ".res <- list(ard = get0(\"ard\", .e, inherits = FALSE), data = NULL,",
     "             error = NULL)",
@@ -372,10 +392,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     ".res$labels <- unlist(.lab); .res$orders <- .ord",
     paste0("saveRDS(.res, ", q(f_out), ")"))
   f_script <- file.path(tmp, "fetch.R")
-  writeLines(script, f_script)
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f_script,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(script, study$path, timeout, file = f_script, warm = TRUE)
   log <- px$stdout
   if (!file.exists(f_out)) {
     why <- .first_error(log)
@@ -384,7 +401,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     stop(.problem(
       paste0("The ARD code of '", output_id, "' did not run",
              if (!is.na(why_shown)) paste0(": ", sub("\\.+$", "", why_shown)) else "", ".",
-             .problem_hint(why)),
+             .problem_hint(why, log)),
       detail = log))
   }
   res <- readRDS(f_out)
@@ -395,7 +412,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   m$source <- if (!is.null(data)) "data" else "ard"
   m$error <- res$error
   m$made <- made
-  m$print <- .ard_print(study, output_id)
+  m$print <- print
   m$log <- log
   f <- .meta_file(study, output_id, home)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
@@ -409,6 +426,10 @@ fetch_ard <- function(study, output_id, timeout = 300,
   put("_data.rds", data)
   put("_ard.rds", res$ard)
   put("_rows.rds", rows)
+  # the analysis program's objects (made here only: the study's rows taken
+  # run no program)
+  fo <- sub("[.]rds$", "_objects.rds", f)
+  if (!is.null(f_make) && file.exists(f_objs)) file.copy(f_objs, fo, overwrite = TRUE) else unlink(fo)
   invisible(m)
 }
 
@@ -418,22 +439,6 @@ fetch_ard <- function(study, output_id, timeout = 300,
 .ard_from_definition <- function(x, output_id) {
   !.is_code_step(x, output_id, "data") && is.null(.ard_import_of(x, output_id)) &&
     any(x$ard$analyses$output_id %in% output_id)
-}
-
-# the planner with its study ARD at `path` (the ARD definition's output):
-# the report's data code (code_templates: table_data) then reads that file
-.with_ard_output <- function(x, path) {
-  st <- x$ard$study
-  if (is.null(st) || !is.data.frame(st)) st <- data.frame(key = character(), value = character())
-  k <- match("output", st$key)
-  if (is.na(k)) {
-    st[nrow(st) + 1L, ] <- NA
-    k <- nrow(st)
-    st$key[k] <- "output"
-  }
-  st$value[k] <- path
-  x$ard$study <- st
-  x
 }
 
 # What a report's ARD is made from, as one fingerprint: its ARD
@@ -448,10 +453,10 @@ fetch_ard <- function(study, output_id, timeout = 300,
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
     paste(c(.code_inputs(p, output_id), step_code(p, output_id, "data")), collapse = "\n")
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
+  # (with the study's rounding and its adam_meta, .ard_fp_spec())
   defn <- if (.ard_from_definition(p, output_id)) {
-    tryCatch(tflspec::tfl_ard_spec_hash(structure(p$ard, class = "tfl_ard_spec"), output_id,
-                                        dir = study$path, codelists = .study_codelists(p)),
-             error = function(e) NA_character_)
+    # (one that cannot be worked out is not the same as any)
+    tryCatch(.ard_hash_now(study, output_id), error = function(e) basename(tempfile("untold")))
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]
@@ -460,13 +465,12 @@ fetch_ard <- function(study, output_id, timeout = 300,
   files <- c(character(), if (length(ds)) .data_file(study$path, ds[!is.na(ds) & nzchar(ds)]),
              if (!is.null(imp)) file.path(.import_dir(study), imp))
   info <- file.info(files)
-  data <- paste(basename(files), info$size, as.numeric(info$mtime), collapse = ";")
-  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .study_setup_hash(study$path),
-           data)
-  f <- tempfile("print")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(enc2utf8(as.character(txt)), f, useBytes = TRUE)
-  unname(tools::md5sum(f))
+  data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
+  # (the setup files and the R files of the series they source; the packages)
+  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .report_setup_hash(study$path),
+           .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
+           data, .ard_packages_print(study, c(code, proc %||% "")))
+  .md5_lines(txt)
 }
 
 # What the source data know and the ARD does not: a variable's label, and
@@ -740,8 +744,21 @@ header_presets <- function() {
 # (meta$labels, .with_source()), else its name.
 .key_label <- function(m, key) {
   if (length(key) != 1L || is.na(key)) return(NULL)
-  l <- m$labels[[key]]
+  # (labels a named character vector: a key it has no label for is the key)
+  l <- if (key %in% names(m$labels)) m$labels[[key]]
   if (length(l) == 1L && !is.na(l) && nzchar(l)) l else key
+}
+
+# the cells' templates a table prints by its variables' kinds: a continuous
+# one's rows, a categorical one's -- each only when it has a variable of that
+# kind without cells of its own (`own`: those that have, plan_cells(OS_HR = )).
+# (cards' own variables -- "..ard_survival_survfit..": a model's facts -- are
+# no rows of a kind)
+.kind_templates <- function(st, own = character()) {
+  v <- st$variables$variable
+  kinds <- st$variables$kind[!v %in% own & !grepl("[.]{2}ard_[a-z_]+[.]{2}$", v)]
+  c(if (any(kinds %in% "continuous")) unlist(st$templates),
+    if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
 }
 
 # tokens a template names that the ARD lacks
@@ -848,26 +865,13 @@ inherited_rows <- function(x, sheet, output_id) {
   # (a builder part has no layers under it: none of the defaults' rows)
   if (!is.null(.part_of(output_id))) return(d[0L, , drop = FALSE])
   def <- d[is.na(d$output_id), , drop = FALSE]
-  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
-  # a report's page pattern: its rows over Standard's are what it inherits
-  pat <- if (sheet %in% .pattern_sheets) report_pattern(x, output_id) else NA
-  if (!is.na(pat)) {
-    prow <- d[d$output_id %in% paste0("@", pat), , drop = FALSE]
-    k0 <- .default_keys[[sheet]]
-    if (nrow(prow)) {
-      if (is.null(k0)) {
-        row <- if (nrow(def)) def[1L, , drop = FALSE] else prow[1L, , drop = FALSE]
-        for (cn in setdiff(names(prow), "output_id")) {
-          if (!is.na(prow[[cn]][1L])) row[[cn]] <- prow[[cn]][1L]
-        }
-        row$output_id <- NA_character_
-        def <- row
-      } else {
-        kk <- function(z) do.call(paste, c(lapply(k0, function(c) z[[c]]), sep = "\r"))
-        def <- rbind(prow, def[!kk(def) %in% kk(prow), , drop = FALSE])
-      }
-    }
+  # (a band's study lines: its copy of its series' standard page -- the
+  # sheets hold reports only, tflspec#1078; .study_band_rows())
+  if (!nrow(def) && sheet %in% .study_bands) {
+    s <- .study_band_rows(x, sheet)
+    if (nrow(s) && all(names(d) %in% names(s))) def <- s[names(d)]
   }
+  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
   k <- .default_keys[[sheet]]
   if (is.null(k) || !nrow(own)) return(def)
   if (identical(k, NA)) return(def[0, , drop = FALSE])

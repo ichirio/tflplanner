@@ -21,3 +21,4 @@
 "The ARD definition has no such dataset","ARD の定義にそのデータセットはありません"
 "The report has no code yet","帳票のコードがまだありません"
 "The home cannot be inside the study folders","ホームは試験フォルダの置き場所の中に置けません"
+"%s: the report has no object named `ard`, the one object that joins the study ARD (its analyses %s make no ARD). Name its ARD `ard`, or bind several into one: `ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`.","%s: 帳票に `ard` という名前のオブジェクトがありません。試験の ARD に入るのは `ard` という名前のオブジェクトだけです（解析 %s は ARD を作りません）。ARD に `ard` という名前を付けるか、いくつかの ARD を 1 つに結合してください: `ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`。"

@@ -14,9 +14,9 @@ test_that("the docs field has no Add button; the field commits on Enter and on l
 
 test_that("a path committed is added once to the list, quotes taken off; a missing file said", {
   local_home()
-  create_study("REF-1")
+  new_study("REF-1")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   d <- withr_tempdir()
   f <- file.path(d, "SAP.pdf")
   writeLines("x", f)

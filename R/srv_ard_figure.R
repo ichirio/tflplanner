@@ -36,15 +36,12 @@
         sprintf(t("%s is not a table of the study (deleted, or renamed by hand): choose another, or the figure's program stops."), src$id))
       else if (src$kind == "table") fig_ard_table_view(id, src$id))
   }
-  # a table's ARD as the figure reads it: its analyses, the statistics its
-  # ARD has (made), and which the figure's design uses
+  # a table's ARD as the figure reads it: its analyses and the statistics
+  # its ARD has (made)
   fig_ard_table_view <- function(id, tb) {
     rv$ard_ver
     an <- ard_rows(rv$p, "analyses", tb)
     rows <- tryCatch(study_ard_rows(rv$study, tb), error = function(e) NULL)
-    d <- fig_design(rv$p, id)
-    used <- unique(c(unlist(lapply(d$data, function(s) if (identical(s$step, "ard_stats")) .ard_ids(s$analysis_id))),
-                     unlist(lapply(d$layers, function(l) if (identical(l$layer, "ard_number")) l$analysis_id))))
     tbl <- if (nrow(an)) data.frame(
       analysis = an$analysis_id,
       label = ifelse(is.na(an$label), "", an$label),
@@ -57,19 +54,17 @@
                                                             collapse = ", ")), ""),
               collapse = "; ")
       }, ""),
-      used = ifelse(an$analysis_id %in% used, t("used by this figure"), ""),
       stringsAsFactors = FALSE) else NULL
     shiny::div(
       class = "small mt-1",
       if (is.null(tbl)) shiny::p(class = "text-muted mb-1", sprintf(t("%s has no analyses yet."), tb))
       else shiny::tags$table(
         class = "table table-sm mb-1",
-        shiny::tags$thead(shiny::tags$tr(lapply(c(t("Analysis"), t("Label"), t("In its ARD (variable: statistic)"), ""),
+        shiny::tags$thead(shiny::tags$tr(lapply(c(t("Analysis"), t("Label"), t("In its ARD (variable: statistic)")),
                                                shiny::tags$th))),
         shiny::tags$tbody(lapply(seq_len(nrow(tbl)), function(i) shiny::tags$tr(
           shiny::tags$td(tbl$analysis[i]), shiny::tags$td(tbl$label[i]),
-          shiny::tags$td(class = "text-break", tbl$statistics[i]),
-          shiny::tags$td(class = "text-success text-nowrap", tbl$used[i]))))),
+          shiny::tags$td(class = "text-break", tbl$statistics[i]))))),
       shiny::div(class = "d-flex gap-2 align-items-center",
         shiny::span(class = "text-muted", sprintf(t("The statistics are %s's: add one to its analysis (its step %s) to print it here."), tb, .step_no("ard"))),
         .btn("fig_ard_open", sprintf(t("Open %s"), tb), class = "btn-sm btn-outline-secondary py-0")))
@@ -114,7 +109,7 @@
     if (is.null(id)) return(NULL)
     o <- rv$p$outputs
     d <- o$description[match(id, o$output_id)]
-    # its review's counts, each a way to the Review tab (that report, that
+    # its review's counts, each a way to the Check tab (that report, that
     # level)
     cn <- review_counts()
     k <- if (!is.null(cn)) match(id, cn$output_id) else NA
@@ -126,11 +121,11 @@
           href = "#", class = paste("small", .review_level_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
-          sprintf("%d %s", n, t(.review_level_words[[l]])))
+          .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
-        class = "ms-2", title = t("The review of this report: a click shows its items"),
+        class = "ms-2", title = t("What was found in this report: a click shows its items"),
         lapply(seq_along(parts), function(i)
           if (i > 1L) shiny::tagList(shiny::span(class = "text-muted small", " \u00b7 "),
                                      parts[[i]]) else parts[[i]]))
@@ -177,6 +172,9 @@
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
+      # (the page's sheets: drawn while their box is open, as the rows are
+      # then; closed, the grid is taken away and no old one is left)
+      if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
@@ -184,7 +182,9 @@
       gc <- grid_choices(sh, meta_now())
       for (cn in names(gc)) ch[[cn]] <- unique(c(gc[[cn]], ch[[cn]]))
       grids_drawn()
-      .grid(d, sh, key(), ch)
+      # (Study defaults: the sheets hold reports only, tflspec#1078 -- a look
+      # sheet is shown, not typed into; of the report sheet, its settings)
+      .grid(d, sh, key(), ch, read_only = .study_rows_read_only(sh, names(d), tg))
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]
@@ -193,7 +193,13 @@
       if (!identical(h$params$planner_key, key())) return()
       d <- read_grid(h)
       if (is.null(d)) return()
-      guarded(rv$p <- set_sheet_rows(rv$p, sh, target(), d))
+      # (a look sheet takes no study row: the study's look is its copy of its
+      # series, the Page tab)
+      ro <- .study_rows_read_only(sh, names(d), target())
+      if (length(ro) && all(names(d) %in% ro)) return()
+      cand <- guarded(set_sheet_rows(rv$p, sh, target(), d))
+      # (a grid drawn again sends its rows back with no edit: no write then)
+      if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand
       # the table's builder shows the sheets: drawn again from them
       if (sh %in% table_sheets() && identical(active_page(), "builder")) {
         rv$bver <- rv$bver + 1L
@@ -221,7 +227,7 @@
             .btn(paste0("band_study_", sh), t("Back to the study's"),
                  class = "btn-sm btn-outline-secondary py-0"))
           else shiny::tagList(
-            shiny::span(with_tip(t("The study's (its values: this report's tokens)"),
+            shiny::span(with_tip(t("The study's (its values: this report's values to insert)"),
                                  t("Every report has the study's header; what changes from report to report ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}) is in the tokens tab."))),
             if (!is.null(d)) .btn(paste0("band_own_", sh), t("A header of this report's own"),
                                   class = "btn-sm btn-outline-secondary py-0")))
@@ -232,7 +238,7 @@
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(
-            t("Inherited from the study defaults (%d rows; edit them under Study defaults)"),
+            t("Inherited from the study standard (%d rows; edit them under Study standard)"),
             nrow(d))),
           shiny::div(class = "rp-inherited",
                      shiny::tableOutput(paste0("inh_tbl_", sh)))))
@@ -264,52 +270,7 @@
       .help_table(sheet), rownames = FALSE,
       options = list(dom = "t", paging = FALSE, ordering = FALSE))
   })
-  # a report's code lists, in a dialog, where its data is made (1-1's
-  # column definitions, a listing's data, a figure's data): the variables
-  # it is about (R/codelists.R)
-  cl_dialog <- function(prefix, done = function() NULL) {
-    .codelist_dialog_server(input, output, session, prefix, rv, report = current,
-                            t = t, notify = notify, guarded = guarded, bump = bump,
-                            read_grid = read_grid, grids_drawn = grids_drawn,
-                            has_study = has_study, done = done)
-  }
-  cl_21 <- cl_dialog("cl21")
-  cl_lf <- cl_dialog("cllf")
-  cl_fig <- cl_dialog("clfig")
-  # 1-1's column definitions, part 4: the code lists of the analysis data's
-  # columns -- what its program makes of their values -- the values its
-  # data has that a list does not (the program would stop on them), and
-  # the dialogs (R/codelists.R)
-  adata_cl_vars <- function() {
-    made <- vapply(.drv_read_all(adata_derive_now()), function(x) x$name, "")
-    unique(c(adata_cols(adata_root(input$adata_from %||% "")), made,
-             input$adata_add, input$adata_keep))
-  }
-  adata_cl_ids <- .codelist_part_ids("adata_cl", "cl21")
-  adata_cl_part <- .codelist_part_server(
-    input, output, rv, current, adata_cl_ids, vars = adata_cl_vars,
-    # the rows its condition keeps (the analysis set's too)
-    data = function() {
-      ds <- adata_root(input$adata_from %||% "")
-      if (!.is_blank(ds)) .rows_where(an_data(ds), adata_where_now())
-    },
-    title = function() {
-      nm <- trimws(input$adata_id %||% "")
-      if (nzchar(nm)) sprintf(t("Code lists: the columns of %s"), nm) else
-        t("Code lists: the columns of this analysis data")
-    },
-    dialog = cl_21, t = t, notify = notify, guarded = guarded, bump = bump,
-    has_study = has_study, read_grid = read_grid, grids_drawn = grids_drawn)
-  output$adata_cl <- shiny::renderUI({
-    shiny::req(has_study(), current(), !is.null(adata_edit()))
-    cl <- sheet_rows(rv$p, "codelists", current())
-    .codelist_part_ui(
-      .codelist_lines(cl, adata_cl_vars()),
-      adata_cl_part$missing(), t, adata_cl_ids,
-      t("This report's code lists of these columns: the program puts them on the data (set_levels()), each column a factor in the list's order, its values the labels -- so the ARD holds what the table prints. A value a list does not have stops the program."),
-      open = adata_cl_part$open(), others = .codelist_others(cl, adata_cl_vars()))
-  })
-  # step 2's table: its code lists are where its data is made (1-1)
+  # step 2's table: its code lists are at the top of its data step
   shiny::observeEvent(input$cl3_open, go("adata"))
   output$type_note <- shiny::renderUI({
     id <- current()
@@ -349,6 +310,11 @@
   # Update preview, and when it would make the ARD, why: none yet, or
   # outdated (its mark beside it); current: the button only redraws
   preview_button <- function(input_id, id, class = "btn-sm btn-primary") {
+    # (a template report with a required value empty: no ARD to make yet --
+    # the button held, no mark; the panes say what is empty, 2-4-1)
+    if (length(tpl_missing_items(id))) {
+      return(htmltools::tagAppendAttributes(.btn(input_id, t("Update preview"), class = class), disabled = NA))
+    }
     st <- preview_state(id)
     mark <- switch(st %||% "",
       missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark", t("No ARD yet")),
@@ -500,11 +466,11 @@
   # preview, the same from the ARD, Tables and Reports tabs -- only when it
   # is needed: none kept yet, or what it is made from has changed since
   # (ard_preview_state()).  It is made in an R of its own, in a folder of
-  # its own (fetch_ard()): the study ARD (output/ard/ard.rds) is not
+  # its own (fetch_ard()): the report's ARD file (output/ard/report/) is not
   # written, and the study is not saved for it.  Then the builder's choices
   # and the preview are read again, and the report's ARD is shown on the
-  # ARD tab.  Making the study ARD is do_study_ard() (step 1's Make the
-  # ARD) and the official run.
+  # ARD tab.  The study ARD is made by the official run (and a hand run of
+  # a program), not from here.
   do_preview <- function(id = current(), force = FALSE) {
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     has_an <- any(rv$p$ard$analyses$output_id %in% id)
@@ -512,6 +478,19 @@
     if (!has_an && !is_report) {
       return(notify(sprintf(t("%s has no analyses in the ARD definition."), id),
                     "warning"))
+    }
+    # (a template report with a required value empty -- demog with no
+    # population: its card's alert says it; no ARD run that can only fail
+    # with an error note that stays.  One tflspec finds empty -- demog's
+    # variables -- said in the note a save's error of it is in: one note)
+    miss <- if (is_report) .tpl_missing_report(rv$p, id) else character()
+    if (length(miss)) {
+      if (!is.null(attr(miss, "rule"))) {
+        notify(.tpl_missing_say(miss, t), "error", .tpl_args_note)
+      } else {
+        notify(.tpl_missing_say(miss, t), "warning")
+      }
+      return(invisible(FALSE))
     }
     if (has_an && !is.null(ard_valid())) {
       notify(t("Correct the ARD definition first."), "warning")
@@ -557,7 +536,7 @@
           NULL
         }))
       if (is.null(m)) {
-        msg <- conditionMessage(err)
+        msg <- .error_text(err, t)
         ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
         ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
         notify(paste(t("The preview's ARD could not be made:"), msg), "error")
@@ -578,8 +557,10 @@
     } else if (identical(state, "current") && !isTRUE(force)) {
       notify(sprintf(t("Preview of %s: its ARD is up to date (not made again)."), id))
     } else {
-      notify(sprintf(t("Preview of %s: %d keys, %d variables"), id,
-                     length(m$keys), nrow(m$variables)))
+      # (what was made, in the person's terms: its rows and the time; the
+      # ARD's key and variable counts said little, #1186)
+      notify(sprintf(t("Preview of %s: its ARD is made (%d rows, %.1f s)."), id,
+                     NROW(a), as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
     invisible(TRUE)
   }

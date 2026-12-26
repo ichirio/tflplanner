@@ -27,7 +27,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (a few seconds: it runs the listing's data part)
 s <- create_sample_study(run = FALSE)
 # runs the listing's data part in a fresh R process
-pages <- preview_listing(s, "L-16-2-7")
+pages <- preview_listing(s, "16.2.7")
 length(pages)
 }
 options(old)

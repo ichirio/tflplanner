@@ -21,14 +21,18 @@ own_levels <- function(p, id, args = list(SEX = c("Male", "Female"))) {
 test_that("the cards are the plan's items, in its order", {
   skip_on_cran()
   p <- sample_planner()
-  sp <- .spec_object_last(p, table_sheets(), .study_keys$table)
+  # (the plan: the report's file over its template's chain -- the study's
+  # copy of its series, style_table's cards -- as tflspec reads it from
+  # the sample's files; the sheets hold the reports' rows only, no study
+  # cards, tflspec#1078, so their bridge says only a report's own)
+  dir <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  study <- tflspec::tfl_read_study_spec(dir)
   for (id in c("T-14-1-1", "T-14-3-1")) {
     items <- builder_items(p, id)
-    # (the bridge given the ARD's definition, as the builder gives it: no
-    # plan_levels() the ARD already says, #358)
-    plan <- .tflspec_fn(".plan_content_from_sheets")(sp, id, ard_spec = .ard_spec(p$ard))
+    o <- tflspec::tfl_read_output(file.path(dir, "spec", "outputs", paste0(id, ".yml")))
+    plan <- fns_of(tflspec::tfl_resolve_output(o, study)$content)
     # (the ARD's normalization first, then the plan's)
-    expect_identical(fns_of(items)[-1L], fns_of(plan), info = id)
+    expect_identical(fns_of(items), c("normalize_ard", plan[plan != "normalize_ard"]), info = id)
     expect_identical(fns_of(items)[1:2], c("normalize_ard", "table_plan"))
     h <- html(.table_cards(items))
     shown <- sub('data-fn="([^"]+)"', "\\1", regmatches(h, gregexpr('data-fn="[^"]+"', h))[[1L]])
@@ -114,23 +118,24 @@ test_that("a card's label is the meaning and the verb; an argument's the meaning
   expect_match(h, "rp-meaning\">Statistics in the cells<", fixed = TRUE)
   expect_match(h, "(plan_cells())", fixed = TRUE)
   # every verb shown has its meaning
-  expect_true(all(fns_of(items) %in% names(.plan_meaning)))
+  expect_true(all(fns_of(items) %in% .plan_verbs))
   # an argument: "Columns (cols)"
   a <- html(.item_args_view(items[[2L]]))
   expect_match(a, "rp-meaning\">Columns<", fixed = TRUE)
   expect_match(a, "(cols)", fixed = TRUE)
-  # in Japanese, every meaning translated
-  labs <- unlist(lapply(names(.plan_meaning), function(fn)
-    lapply(.schema_of(fn)$args, `[[`, "label")), use.names = FALSE)
-  m <- unique(c(unname(.plan_meaning), labs))
-  ja <- vapply(m, tr, "", lang = "ja")
-  expect_true(all(ja != m), info = paste(m[ja == m], collapse = ", "))
+  # in Japanese, every meaning translated (tflspec's ja, else the app's texts)
+  labs <- unlist(lapply(.plan_verbs, function(fn) {
+    c(list(.verb_meaning(fn)), lapply(.schema_of(fn)$args, `[[`, "label"))
+  }), recursive = FALSE, use.names = FALSE)
+  labs <- Filter(Negate(is.null), labs)
+  en <- vapply(labs, .label_text, "", lang = "en")
+  ja <- vapply(labs, .label_text, "", lang = "ja")
+  expect_true(all(ja != en), info = paste(en[ja == en], collapse = ", "))
   expect_match(html(.table_cards(items[2L], lang = "ja")), tr("Table structure", "ja"), fixed = TRUE)
 })
 
 test_that("read and written back unchanged, the sheets stay as they are", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   p <- add_output(new_planner(), "DM")
   p$sheets$tables <- .normalize_sheet(data.frame(
     output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
@@ -284,7 +289,8 @@ test_that("a required card says Required; the arrow is the open state's; the sel
 
 test_that("the decimals' card: its heading, where they go, and plan_cells' lines lit with it", {
   skip_on_cran()
-  p <- sample_planner()
+  # (the report's own card: the sample's study standard has no plan_digits())
+  p <- .builder_item_write(sample_planner(), "T-14-1-1", "plan_digits", list(continuous = list(mean = 1L)))
   items <- builder_items(p, "T-14-1-1")
   h <- html(.table_cards(items[match("plan_digits", fns_of(items))]))
   expect_match(h, "rp-meaning\">Decimals and rounding<", fixed = TRUE)
@@ -309,20 +315,6 @@ test_that("the order of the values says where it is edited; the row order explai
   expect_match(h, "rp-tip", fixed = TRUE)
 })
 
-test_that("the cards' menu lists the cards in their order and brings one into view", {
-  skip_on_cran()
-  p <- sample_planner()
-  items <- builder_items(p, "T-14-1-1")
-  h <- html(.table_cards_bar(items, id = function(x) paste0("c_", x)))
-  expect_match(h, ">Cards (plan)<", fixed = TRUE)
-  tg <- sub('data-target="c_([^"]+)"', "\\1", regmatches(h, gregexpr('data-target="c_[^"]+"', h))[[1L]])
-  expect_identical(tg, vapply(items, function(it) it$path, ""))
-  expect_match(h, "dropdown-header", fixed = TRUE)
-  expect_match(h, "rp-layer-go rp-layer-rare", fixed = TRUE)
-  expect_match(.builder_cards_js, "rp-layer-go", fixed = TRUE)
-  expect_identical(tr("Cards (plan)", "ja"), "\u30ab\u30fc\u30c9\u4e00\u89a7 (plan)")
-})
-
 test_that("the chips of an order wrap when narrow, never cut", {
   expect_match(.builder_content_css, "horizontal .rank-list { flex-wrap: wrap;", fixed = TRUE)
   expect_match(.builder_content_css, "overflow: visible; white-space: nowrap;", fixed = TRUE)
@@ -345,14 +337,18 @@ test_that("the screen review's fixes: per-variable templates said, every argumen
   it <- list(fn = "plan_sort", args = list(keys = c(".overall", "label")), path = "plan_sort",
              present = TRUE, from = "own")
   h <- html(.special_more("c", "plan_sort", it))
-  expect_match(h, "Arguments not in the code", fixed = TRUE)
+  expect_match(h, "More settings", fixed = TRUE)
   expect_match(h, 'data-arg="keep"', fixed = TRUE)
   # ... read back onto the item's arguments as they are now
-  # (keep's default TRUE: unticked is written, ticked again is none)
+  # (keep's default TRUE: unticked is written, ticked again is written as
+  # the generated cards write it, spec_card_args(): #818)
   r <- .special_read(list(c__keep = FALSE), "c", "plan_sort")
   expect_identical(.special_args_put(it$args, r)$keep, FALSE)
   expect_identical(.special_args_put(c(it$args, list(keep = FALSE)),
                                      .special_read(list(c__keep = TRUE), "c", "plan_sort")),
+                   c(it$args, list(keep = TRUE)))
+  # (ticked at the default over an item that says none: no change)
+  expect_identical(.special_args_put(it$args, .special_read(list(c__keep = TRUE), "c", "plan_sort")),
                    it$args)
   expect_null(.special_read(list(), "c", "plan_sort"))
   # an off card: no body, the summary says what turning it on does
@@ -363,11 +359,33 @@ test_that("the screen review's fixes: per-variable templates said, every argumen
   expect_match(h, "On: its usual values are written.", fixed = TRUE)
 })
 
-test_that("the rounding's choices say SAS, R, IEC 60559; the YAML keeps sas, r, iec60559 (#417)", {
-  h <- html(.rounding_field("n", "sas"))
-  expect_match(h, '<option value="sas" selected>SAS</option>', fixed = TRUE)
-  expect_match(h, '<option value="r">R</option>', fixed = TRUE)
-  expect_match(h, '<option value="iec60559">IEC 60559</option>', fixed = TRUE)
+test_that("a form of its own reads a check against the item's own value, as the generated cards (#818)", {
+  skip_on_cran()
+  fn <- "plan_cells"
+  expect_true("notes" %in% .special_args(fn))
+  expect_identical(.arg_kind(spec_card_defs(fn)$args$notes$type), "logical")
+  base <- list(default = "{n}")
+  put <- function(args, ticked) .special_args_put(args, .special_read(list(c__notes = ticked), "c", fn))
+  # notes = FALSE written: left unticked, it stays FALSE
+  got <- put(c(base, list(notes = FALSE)), FALSE)
+  expect_identical(got$notes, FALSE)
+  expect_identical(got, c(base, list(notes = FALSE)))
+  # no notes: left unticked, still none
+  got <- put(base, FALSE)
+  expect_false("notes" %in% names(got))
+  expect_identical(got, base)
+  # ticked: TRUE
+  expect_identical(put(base, TRUE)$notes, TRUE)
+  expect_identical(put(c(base, list(notes = FALSE)), TRUE)$notes, TRUE)
+  # TRUE unticked: as spec_card_args() has it
+  had <- c(base, list(notes = TRUE))
+  want <- spec_card_args(list(notes = FALSE), list(args = had), fn)
+  expect_identical(put(had, FALSE)$notes, want$notes)
+  expect_identical(put(had, FALSE), c(base, list(notes = want$notes)))
+  # (the form's other fields as before: a value put in, no check)
+  r <- .special_read(list(c__show_keys = "AGE"), "c", "table_plan")
+  expect_identical(r$set$show_keys, "AGE")
+  expect_length(r$check, 0L)
 })
 
 test_that("an ordered field of several values is dragged to reorder (#417)", {

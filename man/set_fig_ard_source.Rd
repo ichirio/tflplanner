@@ -21,8 +21,7 @@ set_fig_ard_source(x, output_id, source = NULL)
 Sets the figure's report row \code{ard_source}: its own analyses (\code{"own"}), a
 table's ARD (\code{"table:<output_id>"}), or none (\code{NULL}).  An ARD taken in
 is \code{\link[=use_imported_ard]{use_imported_ard()}}.  The figure's program then reads that ARD as
-\code{ard}, for its design's \code{ard_stats} steps and \code{ard_number} layers (see
-\code{\link[tflspec:tfl_fig_parts]{tflspec::tfl_fig_parts()}}).
+\code{ard}, for the items of the report that print its numbers.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -33,8 +32,8 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (a few seconds: the sample study and its data)
 s <- create_sample_study(run = FALSE)
 # the figure reads the ARD of a table of the study
-p <- set_fig_ard_source(s$planner, "F-14-2-1", "table:T-14-2-1")
-p$sheets$report[which(p$sheets$report$output_id == "F-14-2-1"),
+p <- set_fig_ard_source(s$planner, "14.2.1", "table:14.1.1")
+p$sheets$report[which(p$sheets$report$output_id == "14.2.1"),
                 c("output_id", "ard_source")]
 }
 options(old)

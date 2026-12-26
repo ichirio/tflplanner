@@ -37,35 +37,21 @@
   if (length(lines)) lines[[1L]] else if (!is.na(d)) d else ""
 }
 
-# Each report's run, from its files only (the list's mark, for 200 reports
-# at a glance): "error" (its last preview's log failed after its RTF), "not
-# run" (no RTF), "outdated" (its program, or a file it sources, changed
-# after the RTF, or it was made with another study setup), "ok".
-# study_status() says more (a program edited by hand, a definition not
-# saved yet) by writing every program again, which takes a while for a big
-# study.
+# Each report's state from the latest official run, from its files only
+# (the list's mark, for 200 reports at a glance): "error" (the latest run of
+# it failed, later than its last good run), "not run" (no run made it),
+# "outdated" (its program, or a file it sources, is not the run's, or it was
+# made with another study setup, or the ARD it prints changed), "ok".  The
+# same reader as study_status() (.report_run_state()); the ARD's own state is
+# the list's to add (.report_state()), study_status() has it in; it says
+# more (a program edited by hand, a definition not saved yet) by writing
+# every program again, which takes a while for a big study.  `preview_error`:
+# the last preview failed (a design aid's fact, shown in the tooltip only).
 .report_run_light <- function(study) {
-  p <- study$planner
-  lay <- study_layout()
-  ids <- p$outputs$output_id
-  setup <- .report_setup_recorded(study$path, ids)
-  now <- .report_setup_hash(study$path)
-  # (as study_status(): a figure printing an ARD's numbers turns with it)
-  ard_why <- .fig_ard_why(study, ids)
-  st <- vapply(ids, function(id) {
-    info <- report_info(p, id)
-    prog <- file.path(study$path, lay[["programs_tfl"]], info$program)
-    t_rtf <- .mtime(file.path(study$path, info$file))
-    log <- file.path(study$path, lay[["logs_preview"]],
-                     sub("\\.[Rr]$", ".log", info$program))
-    t_log <- .mtime(log)
-    failed <- !is.na(t_log) && (is.na(t_rtf) || t_log > t_rtf) && .log_failed(log)
-    if (failed) "error" else if (is.na(t_rtf)) "not run" else
-      if (isTRUE(.program_time(prog, study$path) > t_rtf) ||
-          .report_setup_changed(setup[match(id, ids)], study$path, now) ||
-          nzchar(ard_why[[id]])) "outdated" else "ok"
-  }, "")
-  data.frame(output_id = ids, status = unname(st), stringsAsFactors = FALSE)
+  ids <- study$planner$outputs$output_id
+  d <- .report_run_state(study, ids)
+  data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
+             stringsAsFactors = FALSE)
 }
 
 # sections in the TOC's order: by their numbers (14.2 before 14.10; a
@@ -93,22 +79,36 @@
                        "not built", "ok")))
 }
 
+# Whether a report is a template report whose template has no argument of
+# role population (.tpl_role_arg()): no analysis set.  FALSE for any other
+# report, and for a template not found
+.report_tpl_no_set <- function(x, output_id) {
+  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  if (is.null(tp)) return(FALSE)
+  prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
+  length(prm) > 0L && is.null(.tpl_role_arg(prm))
+}
+
 # The rows of the list: `output_id`, `title`, `type`, `section`,
-# `population`, `datasets`, `state`; `ard` ard_status(), `run`
-# study_status() (either may be NULL)
+# `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
+# study_status() or .report_run_light() (either may be NULL).  The screens
+# pass the ARD of the latest official run (`ard_status(from = "run")`).
 .report_rows <- function(x, ard = NULL, run = NULL) {
   ids <- x$outputs$output_id
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),
                       section = character(), population = character(),
                       datasets = character(), state = character(),
-                      stringsAsFactors = FALSE))
+                      preview_error = logical(), stringsAsFactors = FALSE))
   }
   type <- vapply(ids, function(id) report_info(x, id)$type, "")
   # the report's analysis set (the report list's, the TOC's); else those
-  # its analyses have (their own, or their analysis data's)
+  # its analyses have (their own, or their analysis data's).  A template
+  # report whose template has no argument of role population has no set:
+  # a dash, the same in every language
   a <- x$ard$analyses
   pop <- vapply(ids, function(id) {
+    if (.report_tpl_no_set(x, id)) return("\u2014")
     ad <- .adata_rows(x, id)
     own <- report_population(x, id)
     if (!is.na(own)) return(own)
@@ -133,6 +133,9 @@
              type = unname(type),
              section = .report_section(ids, unname(type), x$outputs$section),
              population = pop, datasets = ds, state = st,
+             preview_error = if (!is.null(run) && "preview_error" %in% names(run))
+               run$preview_error[match(ids, run$output_id)] %in% TRUE else
+                 rep(FALSE, length(ids)),
              stringsAsFactors = FALSE, row.names = NULL)
 }
 
@@ -190,6 +193,9 @@
                          `not built` = "text-muted", error = "text-danger")
 .report_state_words <- c(ok = "Made", outdated = "To make again",
                          `not built` = "Not made yet", error = "Error")
+# (added to a report's tooltip: a preview is a design aid, apart from the
+# state, which is the latest official run's)
+.preview_error_words <- "The last preview failed (see Preview)."
 
 # a search box for a table of reports (the report list, the runs)
 report_search_ui <- function(id, lang = "en") {
@@ -250,6 +256,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     if (!el.length) el = $('<span></span>').appendTo(this);
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
+});
+// the report chosen: marked in place, kept in sight in the list's own scroll
+Shiny.addCustomMessageHandler('rp-now', function(m) {
+  var box = $(document.getElementById(m.box));
+  box.find('.rp-item').each(function() {
+    $(this).toggleClass('rp-now', $(this).attr('data-id') === m.id);
+  });
+  var n = box.find('.rp-now')[0];
+  if (n) rpInBox(n);
 });
 // a table's search (the report list, the runs), set without a search box
 Shiny.addCustomMessageHandler('rp-dt-search', function(m) {
@@ -338,6 +353,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     # a report's review: its errors, checks and what to set by hand (a
     # dash for none), apart from the run's mark
     review_n <- function(value, cn) {
+      if (isTRUE(attr(cn, "waiting"))) {
+        return(shiny::span(class = "rp-review-n small text-muted",
+                           title = t("The reports are being checked"), "\u2026"))
+      }
       if (is.null(cn) || !nrow(cn)) return(NULL)
       k <- match(value, cn$output_id)
       if (is.na(k)) return(NULL)
@@ -351,26 +370,58 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         shiny::span(class = if (n[2L]) "text-warning" else "text-muted", txt[2L]), "/",
         shiny::span(class = "text-muted", txt[3L]))
     }
-    item <- function(value, label, title = "", state = NA, now_v = "", cn = NULL) {
+    item <- function(value, label, title = "", state = NA, now_v = "", cn = NULL,
+                     preview_error = FALSE) {
       mark <- if (!is.na(state)) shiny::span(
         class = paste("rp-mark", .report_state_class[[state]]),
-        title = t(.report_state_words[[state]]), .report_state_marks[[state]])
+        title = paste(c(t(.report_state_words[[state]]),
+                        if (isTRUE(preview_error)) t(.preview_error_words)),
+                      collapse = "\n"),
+        .report_state_marks[[state]])
       shiny::tags$button(
         type = "button", class = paste("rp-item", if (identical(value, now_v)) "rp-now"),
         `data-id` = value, title = if (nzchar(title)) paste(label, title) else label,
         shiny::span(class = "rp-id", label),
         shiny::span(class = "rp-title", title), review_n(value, cn), mark)
     }
-    output$list <- shiny::renderUI({
+    # The list is drawn again only when what it shows besides the reports'
+    # marks changes; a report whose mark changed (its ARD made, a preview
+    # failed) has its mark put in place (#1203: the whole list was drawn
+    # again after each preview).  While the list is filtered by its marks,
+    # it is drawn again.
+    last <- new.env(parent = emptyenv())
+    redraw <- shiny::reactiveVal(0L)
+    shiny::observe({
       d <- rows()
+      old <- last$d
+      last$d <- d
+      ch <- .report_marks_only(old, d)
+      if (is.null(ch) || !identical(shiny::isolate(input$state) %||% "all", "all")) {
+        redraw(shiny::isolate(redraw()) + 1L)
+      } else if (length(ch)) {
+        session$sendCustomMessage("rp-marks", .report_mark_msg(
+          stats::setNames(d$state, d$output_id)[ch], t,
+          errors = d$output_id[d$output_id %in% ch & d$preview_error %in% TRUE]))
+      }
+    })
+    # (the review's counts, passed on only when they change: a reactiveVal
+    # keeps an identical value without invalidating -- the review is read
+    # again at each report opened, #1203)
+    counts_now <- shiny::reactiveVal(NULL)
+    shiny::observe(counts_now(counts()), priority = 100)
+    output$list <- shiny::renderUI({
+      redraw()
+      d <- shiny::isolate(last$d) %||% rows()
       # a run's marks newer than the rows: theirs
       mk <- shiny::isolate(marks())
       if (!is.null(mk) && mk$seq > (attr(d, "seq") %||% 0)) {
         k <- match(names(mk$marks), d$output_id)
         d$state[k[!is.na(k)]] <- unname(mk$marks[!is.na(k)])
       }
-      cn <- counts()
-      now_v <- now() %||% ""
+      cn <- counts_now()
+      # (the report chosen: marked in place when it changes, rp-now -- the
+      # whole list was drawn again at each report opened, #1203)
+      now_v <- shiny::isolate(now()) %||% ""
       f <- .report_filter(d, input$q, input$state %||% "all")
       fixed_rows <- shiny::div(
         class = "rp-fixed",
@@ -391,11 +442,15 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
               open = NA,
               shiny::tags$summary(sprintf("%s (%d)", t(s), nrow(g))),
               lapply(seq_len(nrow(g)), function(i)
-                item(g$output_id[i], g$output_id[i], g$title[i], g$state[i], now_v, cn)))
+                item(g$output_id[i], g$output_id[i], g$title[i], g$state[i], now_v, cn,
+                     g$preview_error[i])))
           })),
         if (searching) shiny::p(class = "small text-muted mt-1",
                                 sprintf(t("%d of %d reports"), nrow(f), nrow(d))))
     })
+    shiny::observeEvent(now(), {
+      session$sendCustomMessage("rp-now", list(box = session$ns("list"), id = now() %||% ""))
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     shiny::observeEvent(input$pick, pick(input$pick))
     shiny::observeEvent(marks(), {
       session$sendCustomMessage("rp-marks", .report_mark_msg(marks()$marks, t))
@@ -416,6 +471,8 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
       lab <- ifelse(nzchar(d$title), paste(d$output_id, d$title), d$output_id)
       ch <- c(stats::setNames(names(fixed), unname(unlist(fixed))),
               stats::setNames(d$output_id, lab))
+      if (identical(ch, last$ch)) return()
+      last$ch <- ch
       set_compact(choices = ch, selected = shiny::isolate(now()), server = FALSE)
     })
     shiny::observeEvent(now(), {
@@ -434,38 +491,58 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
   })
 }
 
-# What a run leaves in a study folder, by modification time, in three
-# parts: `ard`, the study ARD's status (each ARD program writes it); `out`,
-# the reports' files (each report program writes its own, once); `runs`, the
-# batches' run.csv (written once, when a batch ends).  Not the logs: they
-# change all through a run, and a change of them says nothing new.
+# What a finished run leaves in a study folder, by modification time, in two
+# parts: `runs`, the batches' run.csv, and `done`, their batch.txt (written
+# last, once, when a batch ends: the runs the screens read count from it).
+# Not the working output/ (previews and hand runs: the screens read the
+# runs), not the logs (they change all through a run, and a change of them
+# says nothing new).
 .run_files_stamp <- function(path) {
-  lay <- study_layout()
   one <- function(f) {
     f <- f[file.exists(f)]
     if (!length(f)) return("")
     paste(length(f), format(max(file.mtime(f)), "%Y%m%d%H%M%OS3"))
   }
-  c(ard = one(file.path(path, lay[["ard"]], "ard_status.csv")),
-    out = one(list.files(file.path(path, lay[["tfl"]]), full.names = TRUE)),
-    runs = one(Sys.glob(file.path(path, "runs", "*", "run.csv"))))
+  c(runs = one(Sys.glob(file.path(path, "runs", "*", "run.csv"))),
+    done = one(Sys.glob(file.path(path, "runs", "*", "batch.txt"))))
 }
 
 # The marks of the report list as `.report_rows()` makes them, by output id
-# (a run's result read without a reactive: the poll's)
+# (a run's result read without a reactive: the poll's), from the latest
+# official runs
 .report_marks <- function(p, study) {
-  d <- .report_rows(p, tryCatch(ard_status(study), error = function(e) NULL),
+  d <- .report_rows(p, tryCatch(ard_status(study, from = "run"), error = function(e) NULL),
                     tryCatch(.report_run_light(study), error = function(e) NULL))
   stats::setNames(d$state, d$output_id)
 }
 
+# The reports whose mark alone changed from the rows `old` to `new`
+# (.report_rows()): character(0) when nothing did; NULL when the list must
+# be drawn again -- the first rows, another report or order, any other
+# column, or a mark taken away (none to put in its place)
+.report_marks_only <- function(old, new) {
+  if (is.null(old) || is.null(new) || !identical(names(old), names(new)) ||
+      !identical(old$output_id, new$output_id)) return(NULL)
+  marks <- c("state", "preview_error")
+  rest <- setdiff(names(new), marks)
+  plain <- function(d) { d <- as.list(d[rest]); attributes(d) <- list(names = rest); d }
+  if (!identical(plain(old), plain(new))) return(NULL)
+  ch <- !mapply(identical, as.character(old$state), as.character(new$state)) |
+    (old$preview_error %in% TRUE) != (new$preview_error %in% TRUE)
+  if (any(ch & (is.na(new$state) | !new$state %in% names(.report_state_marks)))) return(NULL)
+  new$output_id[ch]
+}
+
 # what the browser puts in a report's place in the list, for each mark
-.report_mark_msg <- function(marks, t = identity) {
+# (`errors`: the reports whose last preview failed, said in the title)
+.report_mark_msg <- function(marks, t = identity, errors = character()) {
   marks <- marks[!is.na(marks) & marks %in% names(.report_state_marks)]
   lapply(stats::setNames(nm = names(marks)), function(id) {
     k <- marks[[id]]
     list(cls = paste("rp-mark", .report_state_class[[k]]),
-         title = t(.report_state_words[[k]]), mark = .report_state_marks[[k]])
+         title = paste(c(t(.report_state_words[[k]]),
+                         if (id %in% errors) t(.preview_error_words)), collapse = "\n"),
+         mark = .report_state_marks[[k]])
   })
 }
 

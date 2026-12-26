@@ -33,7 +33,7 @@ d <- file.path(tflplanner_home(), "standards", "ard_functions")
 dir.create(d, recursive = TRUE)
 tflspec::tfl_ard_function_template("ard_cv_geomean", type = "summary",
                                    file = file.path(d, "ard_cv_geomean.R"))
-s <- use_company_ard_function(create_study("DEMO-01"), "ard_cv_geomean")
+s <- use_company_ard_function(create_study("DEMO-01", series = "tflspec_v1"), "ard_cv_geomean")
 s$planner$ard$study  # its key `source` names the copy in the study
 }
 options(old)

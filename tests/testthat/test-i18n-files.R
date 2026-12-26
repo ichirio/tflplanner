@@ -15,7 +15,7 @@ test_that("the translation files hold each text once", {
 
 test_that("only the words that stay English have no Japanese, and no row is a fragment", {
   s <- .strings()
-  stay <- c("output_id", "KB", "TODO", "ARD", "error", "todo", "outdated", "unsaved",
+  stay <- c("output_id", "KB", "TODO", "ARD", "error", "todo", "outdated",
             "ok", "OK", "RTF")
   expect_identical(setdiff(s$en[!nzchar(s$ja)], stay), character())
   # the long rows that were cut at a comma (their tail was a row of its own) hold their end
@@ -32,4 +32,16 @@ test_that("the file inputs and the grid grip speak the app's language", {
   expect_false(grepl("No file selected", html, fixed = TRUE))
   expect_false(grepl("drag to resize", html, fixed = TRUE))
   expect_match(as.character(app_ui("en")), "drag to resize", fixed = TRUE)
+})
+
+test_that("the Japanese names a translated button by its Japanese label (#871)", {
+  s <- .strings()
+  btn <- c("Preview", "Redraw", "Save", "Apply", "Copy", "Remove", "Add",
+           "Cancel", "Close", "Run", "Discard", "Replace")
+  btn <- btn[vapply(btn, function(w) !identical(tr(w, "ja"), w), logical(1))]
+  expect_true("Preview" %in% btn)
+  for (w in btn) {
+    hit <- s$ja[grepl(paste0("\\b", w, "\\b"), s$ja, perl = TRUE)]
+    expect_identical(hit, character(), info = w)
+  }
 })

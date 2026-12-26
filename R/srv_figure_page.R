@@ -1,11 +1,18 @@
 # app_server(): figure page -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+
+# What an outdated ARD's table is shown as, in every place that shows the
+# last one (step 3's preview, step 4's page sample, its page count): one
+# line saying so, and the last one dimmed
+.stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
+.stale_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
 .srv_figure_page <- function() {
-  # a figure on its page: drawn at its size (a design's, drawn once for a
-  # design and size; one of its own code's, its last run in step 2), as
-  # wide on the sample as on the page
-  page_fig_memo <- new.env(parent = emptyenv())
+  # a figure on its page: drawn at its size (one of its own code's, its
+  # last run in step 2), as wide on the sample as on the page
   page_sample_figure <- function(p, id) {
     sz <- .fig_size_of(p, id)
     body_w <- .fig_size_of(set_page_cell(p, "report", "figure_width_in", id, "fit"), id)$width_in
@@ -18,43 +25,43 @@
       res <- uc_res()
       figs <- if (!is.null(res) && is.null(res$error)) .code_preview_parts(res$content)$figures
       if (length(figs)) figs[[1L]]
-    } else {
-      design <- fig_design(p, id)
-      if (!is.null(design)) {
-        key <- list(design, sz, id)
-        if (!identical(page_fig_memo$key, key)) {
-          s <- rv$study
-          s$planner <- p
-          r <- tryCatch(preview_figure(s, id, design, max_px = 1000), error = function(e) NULL)
-          page_fig_memo$key <- key
-          page_fig_memo$png <- if (!is.null(r$png) && file.exists(r$png))
-            readBin(r$png, "raw", file.size(r$png))
-        }
-        page_fig_memo$png
-      }
     }
     if (is.null(png)) {
       return(shiny::div(class = "text-muted small text-center py-4",
                         if (.is_code_step(p, id, "content")) sprintf(t("(the figure: [Run the code] in step %s draws it here)"), .step_no("content"))
-                        else sprintf(t("(the figure: its design in step %s draws it here)"), .step_no("content"))))
+                        else sprintf(t("(the figure: its preview is in step %s)"), .step_no("content"))))
     }
     shiny::tagList(img(png), caption)
   }
-  output$builder_preview <- shiny::renderUI({
+  # the preview at its full size, in a dialog (as the page step's first
+  # page, page_full; .fit_js leaves a dialog's unfitted)
+  shiny::observeEvent(input$pv_full, {
+    shiny::showModal(shiny::modalDialog(
+      title = t("The table as it will print"), size = "xl", easyClose = TRUE,
+      shiny::div(class = "rp-full", shiny::uiOutput("builder_preview_full")),
+      footer = shiny::modalButton(t("Close"))))
+  })
+  output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
+  output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
+    miss <- tpl_missing_items(current())
+    if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
+    if (isTRUE(pv$waiting)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
+    # (the page's body width: the table as wide as it prints; read, not
+    # depended on -- the preview is drawn again when it is made again)
+    body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
-      line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
-      return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages))))
+      return(.stale_ui(if (!is.null(pv$pages)) preview_html(pv$pages, body_in = body_in), t))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -65,10 +72,10 @@
         !pn %in% attr(pv$pages, "dropped_parts")) {
       at <- .part_start_page(pv$pages, pn)
       return(shiny::tagList(note, .part_page_note(pv$pages, pn, lang),
-                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE))))
+                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE), body_in = body_in)))
     }
-    shiny::tagList(note, preview_html(pv$pages))
-  })
+    shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
+  }
   output$part_spec_note <- shiny::renderUI({
     pn <- bpart_name()
     if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)
@@ -78,8 +85,9 @@
   output$builder_pages <- shiny::renderUI({
     pv <- preview_now()
     if (is.null(pv$pages)) return(NULL)
-    shiny::span(class = "small text-muted",
-                sprintf(t("%d pages"), length(pv$pages)))
+    n <- shiny::span(class = "small text-muted",
+                     sprintf(t("%d pages"), length(pv$pages)))
+    if (isTRUE(pv$stale)) .stale_dim(n, shiny::span) else n
   })
 
   # -- report list -------------------------------------------------------
@@ -89,10 +97,10 @@
     rv$ver
     rv$status_ver
     p <- shiny::isolate(rv$p)
-    empty <- data.frame(output_id = character(), section = character(),
+    empty <- data.frame(output_id = character(), title = character(), section = character(),
                         batches = character(), type = character(), how = character(),
                         program = character(), rtf = character(),
-                        data = character(), title = character())
+                        data = character())
     if (is.null(p) || !nrow(p$outputs)) return(empty)
     o <- p$outputs
     info <- lapply(o$output_id, function(id) report_info(p, id))
@@ -133,6 +141,8 @@
                      o$description)
     data.frame(
       output_id = o$output_id,
+      # (next to the ID: seen at any width, the files' columns after it)
+      title = .cell_tip(.ellipsis(titles, 70L), titles),
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
@@ -144,24 +154,31 @@
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
       data = .cell_tip(data, data_tip),
-      title = .cell_tip(.ellipsis(titles, 70L), titles),
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
+    # (drawn for its own page only: a report added there opens the builder,
+    # and the table is drawn when the list is opened next; the page left with
+    # nothing changed draws nothing)
+    if (!shiny::isolate(on_list())) {
+      on_list()
+      shiny::req(FALSE, cancelOutput = TRUE)
+    }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
     sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
     # (a report adopted from the AI's draft: marked; its draft newer, said)
     ai <- .ai_adopted_marks(if (has_study()) shiny::isolate(rv$study$path), v$output_id)
     v$output_id <- paste0(htmltools::htmlEscape(v$output_id), .ai_mark_html(ai, t))
-    v$section <- htmltools::htmlEscape(v$section)
+    # (one line a row: a long section cut short, whole on hover)
+    v$section <- .cell_tip(.ellipsis(v$section, 24L), v$section)
     v$batches <- htmltools::htmlEscape(v$batches)
     v$program <- htmltools::htmlEscape(v$program)
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
     v$how <- htmltools::htmlEscape(v$how)
-    names(v) <- c(t(c("output_id", "Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")),
-                  if (identical(lang, "en")) "Title" else t("Report title"))
+    names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
+                  t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
                   # a double click opens the report, as in the study list
@@ -174,15 +191,19 @@
                                    selected = if (!is.na(sel)) sel),
                   options = list(dom = "t", paging = FALSE,
                                  ordering = FALSE, scrollX = TRUE,
-                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
+                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L),
+                                                   list(className = "rp-list-title", targets = 1L),
+                                                   list(className = "text-nowrap", targets = 2L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
-  shiny::observeEvent(input$target, {
-    v <- outputs_view()
-    sel <- match(input$target, v$output_id)
+  shiny::observeEvent(list(input$target, on_list()), {
+    # (told when its page is opened: until then its rows are not read)
+    if (!on_list()) return()
     # (the table not drawn yet, its tab not opened: it is drawn with the
     # report selected, so nothing to tell it -- #445)
     if (is.null(input$outputs_rows_all)) return()
+    v <- outputs_view()
+    sel <- match(input$target, v$output_id)
     if (!identical(input$outputs_rows_selected, if (!is.na(sel)) sel)) {
       DT::selectRows(DT::dataTableProxy("outputs"), if (!is.na(sel)) sel)
     }
@@ -198,7 +219,7 @@
     id <- v$output_id[.dt_row_shown(input$outputs_dbl, input$outputs_rows_current)]
     if (!length(id) || is.na(id)) return()
     shiny::updateSelectInput(session, "target", selected = id)
-    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "designer",
+    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "content",
               "tables"))
   })
   shiny::observeEvent(input$outputs_rows_selected, {
@@ -294,16 +315,6 @@
              shiny::updateTextAreaInput)
     }
   })
-  output$current_label <- shiny::renderUI({
-    id <- current()
-    if (is.null(id)) {
-      shiny::p(class = "text-muted",
-               t("Choose a report above, or in the list on the left (> opens it)."))
-    } else {
-      shiny::h5(id, shiny::span(class = "badge bg-secondary ms-1",
-                                .type_labels[[report_info(rv$p, id)$type]]))
-    }
-  })
   set_field <- function(input_id, value) {
     owner <- edit_of(input_id, value)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
@@ -342,8 +353,9 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    v <- if (nzchar(trimws(input$setup))) input$setup else NA_character_
-    if (!identical(rv$p$setup, v)) rv$p$setup <- v
+    if (!identical(rv$p$setup, set_study_setup_text(rv$p, input$setup)$setup)) {
+      rv$p <- set_study_setup_text(rv$p, input$setup)
+    }
   }, ignoreInit = TRUE)
 
   program_text <- shiny::reactive({
@@ -357,31 +369,45 @@
   output$program_fig <- shiny::renderText(program_text())
   output$program_dc <- shiny::renderText(program_text())
   output$program_cc <- shiny::renderText(program_text())
-  # Step 3: this report's font and size.  Blank: every report's (the study
-  # tab, the page sheet's study row), shown greyed; a value is the report's
-  # own row.  Only a field changed from what was drawn is written.
-  rf_drawn <- new.env()
-  # -- step 3: the page pattern and the form (R/page_patterns.R, R/page_form.R)
+  # -- step 3: the page configuration and the form (R/page_sheets.R, R/page_form.R)
   # the report half's sheets, a value that changes only when they do (an
   # edit of a table's cell does not draw the form again)
   page_sheets <- shiny::reactiveVal(NULL)
   shiny::observe({
     # (and the spec's pages: an argument no sheet has a column for, #438)
-    s <- if (!is.null(rv$p)) list(rv$p$sheets[.pattern_sheets], .pgs_pages(rv$p$spec))
+    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
     if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
   })
   page_report <- shiny::reactive({
     id <- target()
     if (is.null(rv$p) || is.na(id) || !id %in% rv$p$outputs$output_id) NULL else id
   })
-  # the patterns' names: the bar is drawn again only when they change (or
+  # the study's style definitions (its copy of the series, else the installed
+  # one's): the bar and the dialog are drawn again only when they change (or
   # the report does) -- a select drawn again while one edits would send its
-  # first choice and change the report's pattern
-  pat_names <- shiny::reactiveVal(character())
+  # first choice and change the report's style
+  def_names <- shiny::reactiveVal(character())
+  # (a copy of the series made here: the page is read from it now)
+  copy_ver <- shiny::reactiveVal(0L)
+  # (read again only when the study's copy of its series changes: every
+  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  names_key <- NULL
   shiny::observe({
     page_sheets()
-    v <- if (!is.null(rv$p)) .pgs_patterns(.pgs_spec(shiny::isolate(rv$p))) else character()
-    if (!identical(v, shiny::isolate(pat_names()))) pat_names(v)
+    cv <- copy_ver()
+    has_p <- !is.null(rv$p)
+    dir <- shiny::isolate(rv$study$path)
+    root <- if (is.character(dir) && length(dir) == 1L) .series_copy_root(dir)
+    fs <- if (!is.null(root) && dir.exists(root)) list.files(root, recursive = TRUE, full.names = TRUE) else character()
+    key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
+                as.numeric(file.mtime(fs)))
+    if (identical(key, names_key)) return()
+    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
+    # (no spec this time, a view that cannot be bridged: asked again at the
+    # next edit, the key not kept)
+    if (!is.null(sp)) names_key <<- key
+    v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
+    if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out
   # again on every edit of the planner)
@@ -390,121 +416,156 @@
     id <- page_report()
     if (!identical(id, shiny::isolate(page_report_now()))) page_report_now(id)
   })
+  # (no copy of the series: its page is the installed series', read only,
+  # and a button copies it -- never without a click, decision 12-03)
+  copy_note <- function(sp, ch) {
+    if (is.null(ch) || isTRUE(ch$copied)) return(NULL)
+    shiny::div(
+      class = "small text-muted w-100",
+      sprintf(t("The study has no copy of the series %s: its page is the installed series' (read only)."), ch$series), " ",
+      .btn("pg_copy_series", t("Copy the series into the study"), class = "btn-sm btn-outline-secondary"))
+  }
   output$page_pattern_bar <- shiny::renderUI({
-    pat_names()
+    def_names()
+    copy_ver()
     id <- page_report_now()
-    if (is.null(id)) {
-      return(shiny::p(class = "small text-muted",
-                      t("Standard (every report's page) and the page patterns are the sheets' blank and @<name> rows: Details, below.")))
-    }
     sp <- .pgs_spec(shiny::isolate(rv$p))
-    pats <- .pgs_patterns(sp)
-    now <- .pgs_pattern_of(sp, id)
+    if (is.null(sp)) return(NULL)
+    if (is.null(id)) {
+      ch <- .pgs_chain(sp$study, .pgs_def_id(sp, NA_character_))
+      return(shiny::div(
+        class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
+        .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
+        copy_note(sp, ch)))
+    }
+    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, id))
+    code <- !is.null(ch) && identical(ch$chain[[1L]], ch$style)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
       shiny::tags$label(`for` = "page_pattern", class = "small mb-0",
-                        with_tip(t("Page pattern"), t("The set of page defaults this report starts from: Standard (every report's) or a pattern of the study (Compact for the PK tables ...), which changes only what differs from Standard. What this report changes goes over it."))),
-      shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
-        "page_pattern", NULL, width = "100%", selectize = FALSE,
-        choices = c(stats::setNames("Standard", t("Standard (study default)")), stats::setNames(pats, pats)),
-        selected = if (is.na(now)) "Standard" else now), id)),
-      shiny::span(class = "small text-muted", "extends: ",
-                  shiny::code(paste(sp$outputs[[id]]$extends %||% "-", collapse = ", "))),
-      .btn("pat_edit", t("Edit the patterns..."), class = "btn-sm btn-outline-secondary"),
-      if (!length(pats)) shiny::span(class = "small text-muted",
-        t("(no other pattern yet: Edit the patterns... makes one)")))
+                        with_tip(t("Page from"), t("The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's."))),
+      if (code) {
+        shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
+          "page_pattern", NULL, width = "100%", selectize = FALSE,
+          choices = stats::setNames(def_names(), def_names()), selected = ch$chain[[1L]]), id))
+      },
+      if (!is.null(ch)) shiny::span(class = "small text-muted", shiny::code(paste(ch$chain, collapse = " > "))),
+      .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
+      copy_note(sp, ch))
   })
-  # -- the pattern dialog: Standard and each pattern, on the same form
-  pat_now <- shiny::reactiveVal("Standard")
+  shiny::observeEvent(input$pg_copy_series, {
+    sp <- .pgs_spec(rv$p)
+    if (is.null(sp)) return()
+    r <- guarded(.pgs_copy_series(sp))
+    if (is.null(r)) return()
+    notify(t("The series is copied into the study."), "message")
+    copy_ver(copy_ver() + 1L)
+  })
+  # -- the dialog: a style definition of the study's copy, on the same form
+  pat_now <- shiny::reactiveVal(NA_character_)
   shiny::observeEvent(input$pat_edit, {
+    sp <- .pgs_spec(rv$p)
+    shiny::req(!is.null(sp))
     id <- page_report()
-    cur <- if (!is.null(id)) .pgs_pattern_of(.pgs_spec(rv$p), id) else NA
-    pat_now(if (is.na(cur)) "Standard" else cur)
+    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
+    pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch))
+            else NA_character_)
     shiny::showModal(shiny::modalDialog(
-      title = t("Page patterns"), size = "xl", easyClose = TRUE,
+      title = paste(t("Editing the study's series"), if (!is.null(ch)) ch$series),
+      size = "xl", easyClose = TRUE,
       shiny::uiOutput("pat_head"),
       shiny::uiOutput("pat_form"),
       footer = shiny::modalButton(t("Close"))))
   })
-  # (drawn again when the patterns or the one shown change, not on an edit:
-  # its select would send its first choice)
+  # (drawn again when the definitions or the one shown change, not on an
+  # edit: its select would send its first choice)
   output$pat_head <- shiny::renderUI({
-    pats <- pat_names()
+    nms <- def_names()
+    copy_ver()
     now <- pat_now()
+    shiny::req(!is.na(now))
+    s <- sub("/.*$", "", now)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-end mb-2",
       shiny::div(style = "width: 14rem", shiny::selectInput(
-        "pat_pick", t("Pattern"), width = "100%", selected = now, selectize = FALSE,
-        choices = c(stats::setNames("Standard", t("Standard")), stats::setNames(pats, pats)))),
-      shiny::textInput("pat_name", t("Name"), placeholder = "Compact", width = "12rem"),
-      .btn("pat_new", t("New pattern"), class = "btn-sm btn-outline-primary mb-3"),
-      if (!identical(now, "Standard")) shiny::tagList(
-        .btn("pat_rename", t("Rename"), class = "btn-sm btn-outline-secondary mb-3"),
-        .btn("pat_remove", t("Remove"), class = "btn-sm btn-outline-danger mb-3")),
+        "pat_pick", t("Style"), width = "100%", selected = sub("^[^/]*/", "", now), selectize = FALSE,
+        choices = stats::setNames(nms, nms))),
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
-               if (identical(now, "Standard")) t("Standard: every report's page, unless its pattern or the report changes it.")
-               else sprintf(t("%s: only what differs from Standard; each value says where it comes from."), now),
-               " ", t("The paper is the page's first property: a pattern that changes it says so in its name (A4_Compact).")))
+               help_tip(c(t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
+                          t("The paper is the page's first property: a report on A4 sets it (paper_size) in its own page.")))),
+      copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({
     page_sheets()
-    sp <- .pgs_spec(shiny::isolate(rv$p))
     now <- pat_now()
-    n <- if (identical(now, "Standard")) {
-      length(setdiff(names(sp$outputs), unlist(lapply(.pgs_patterns(sp), .pgs_pattern_reports, sp = sp))))
-    } else length(.pgs_pattern_reports(sp, now))
-    shiny::span(class = "small text-muted mb-3", sprintf(t("Reports using it: %d"), n))
+    shiny::req(!is.na(now))
+    sp <- .pgs_spec(shiny::isolate(rv$p))
+    shiny::span(class = "small text-muted mb-3",
+                sprintf(t("%s: reports whose page it reaches: %d"), .pgs_def_file(sp, now),
+                        length(.pgs_def_reports(sp, now))))
   })
   shiny::observeEvent(input$pat_pick, {
-    if (input$pat_pick %in% c("Standard", pat_names())) pat_now(input$pat_pick)
+    now <- pat_now()
+    if (!is.na(now) && input$pat_pick %in% def_names()) {
+      pat_now(paste0(sub("/.*$", "", now), "/", input$pat_pick))
+    }
   }, ignoreInit = TRUE)
+  # the texts typed in a page field and not written (a size that is no
+  # number): kept in the field, marked, and said by the preview.  Gone with
+  # the study, or its changes discarded
+  pg_typed <- shiny::reactiveVal(list())
+  shiny::observeEvent(list(study_open(), rv$discard_ver), pg_typed(list()))
+  pg_typed_of <- function(id) {
+    x <- pg_typed()[[.pg_target(id)]]
+    if (is.null(x)) list() else x
+  }
+  # a field's value kept as typed (`value`), or no more (NULL)
+  pg_typed_set <- function(id, key, value = NULL) {
+    all <- pg_typed()
+    x <- pg_typed_of(id)
+    x[[key]] <- value
+    all[[.pg_target(id)]] <- if (length(x)) x
+    pg_typed(all)
+  }
+  pg_say <- function(id, fn, arg, msg, value = NULL) {
+    session$sendCustomMessage("rp-field-problem", list(
+      id = .pg_field_id(id, fn, arg), msg = msg, value = value))
+  }
+  # a form just drawn: its fields whose value is not accepted marked
+  pg_marks <- function(id) {
+    session$onFlushed(function() shiny::isolate({
+      for (x in .pgs_problems(.pgs_spec(rv$p), id, typed = pg_typed_of(id))) {
+        pg_say(id, x$fn, x$field$arg, .pgs_problem_text(x$field, t), x$value)
+      }
+    }), once = TRUE)
+  }
   output$pat_form <- shiny::renderUI({
     page_sheets()
+    copy_ver()
     now <- pat_now()
-    id <- if (identical(now, "Standard")) NA_character_ else paste0("@", now)
-    .page_form_ui(shiny::isolate(rv$p), id, t)
+    shiny::req(!is.na(now))
+    pg_marks(paste0("@", now))
+    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
   })
-  shiny::observeEvent(input$pat_new, {
-    p2 <- guarded(.pgs_add_pattern(rv$p, input$pat_name))
-    if (is.null(p2)) return()
-    nm <- trimws(sub("^@", "", input$pat_name))
-    page_write(p2)
-    pat_now(nm)
-    shiny::updateTextInput(session, "pat_name", value = "")
-  })
-  shiny::observeEvent(input$pat_rename, {
-    now <- pat_now()
-    p2 <- guarded(.pgs_rename_pattern(rv$p, now, input$pat_name))
-    if (is.null(p2)) return()
-    page_write(p2)
-    pat_now(trimws(sub("^@", "", input$pat_name)))
-    shiny::updateTextInput(session, "pat_name", value = "")
-  })
-  shiny::observeEvent(input$pat_remove, {
-    p2 <- guarded(.pgs_remove_pattern(rv$p, pat_now()))
-    if (is.null(p2)) return()
-    page_write(p2)
-    pat_now("Standard")
-  })
-  # only the user's change, of the report it was drawn for (#418)
+  # only the user's change, of the report it was drawn for (#418): a code
+  # report's style (its template)
   shiny::observeEvent(input$page_pattern_by, {
     id <- page_report()
     shiny::req(id)
     v <- .report_pick(input$page_pattern_by, id)
     if (!length(v)) return()
-    v <- v[1L]
-    now <- .pgs_pattern_of(.pgs_spec(rv$p), id)
-    if (identical(v, if (is.na(now)) "Standard" else now)) return()
-    p2 <- guarded(.pgs_set_pattern(rv$p, id, v))
-    if (is.null(p2)) return()
+    p2 <- guarded(.pgs_set_style(rv$p, id, v[1L]))
+    if (is.null(p2) || identical(p2, rv$p)) return()
     rv$p <- p2
     page_ver(page_ver() + 1L)
   }, ignoreInit = TRUE)
   output$page_form <- shiny::renderUI({
     page_sheets()
+    copy_ver()
     id <- page_report()
     if (is.null(id)) return(NULL)
+    pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t)
   })
   page_write <- function(p2) {
@@ -528,9 +589,14 @@
     if (identical(e$kind, "arg")) {
       f <- .pgs_field(e$fn, e$arg)
       shiny::req(!is.null(f))
-      v <- guarded(list(.pgs_value(e$value, f$kind)))
-      if (is.null(v)) return()
-      page_write(guarded(.pgs_set_arg(p, id, e$fn, e$arg, v[[1L]])))
+      key <- paste(e$fn, e$arg, sep = ":")
+      bad <- .pgs_bad_text(f, e$value)
+      # (a size that cannot be written stays typed, marked; a number is
+      # written as typed, the form drawn from it marks it)
+      held <- bad && f$kind %in% c("pt", "inches")
+      pg_typed_set(id, key, if (held) e$value)
+      pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t))
+      if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -538,13 +604,13 @@
       if (nrow(r)) for (k in names(parts)) parts[[k]] <- r[[k]][1L]
       v <- e$value %||% ""
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
-      page_write(guarded(.pgs_set_line(p, id, e$band, e$line, parts$left, parts$center,
+      page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
       }
-      page_write(guarded(.pgs_set_token(p, id, e$name, trimws(e$value %||% ""))))
+      page_write(guarded(.pgs_set_token(p, id, e$name, .pgs_token_value(e$value))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info_spec(p, id, e$name, if (nzchar(v)) v else NA_character_)))
@@ -565,6 +631,7 @@
         .pg_token_taken(toupper(trimws(a$name %||% "")))) {
       return(notify(.pg_token_taken_msg(toupper(trimws(a$name)), t), "warning"))
     }
+    if (a$act %in% c("reset", "none")) pg_typed_set(id, paste(a$fn, a$arg, sep = ":"))
     page_write(guarded(switch(a$act,
       reset = .pgs_set_arg(p, id, a$fn, a$arg, NULL),
       none = .pgs_set_arg(p, id, a$fn, a$arg, tflspec::tfl_unset()),
@@ -579,9 +646,9 @@
         r <- r[r$line %in% a$line, , drop = FALSE]
         .pgs_set_line(p, id, a$band, a$line, r$left, r$center, r$right)
       },
-      omit = .pgs_set_line(p, id, a$band, a$line, omit = TRUE),
-      drop = .pgs_set_line(p, id, a$band, a$line, drop = TRUE),
-      addline = .pgs_set_line(p, id, a$band, .page_new_line(p, a$band, id, sp = .pgs_spec(p))),
+      omit = set_page_line(p, id, a$band, a$line, how = "omit"),
+      drop = set_page_line(p, id, a$band, a$line, how = "drop"),
+      addline = set_page_line(p, id, a$band, how = "add"),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
@@ -599,48 +666,6 @@
       NULL)))
   })
 
-  output$report_font <- shiny::renderUI({
-    rv$ver
-    id <- target()
-    shiny::req(has_study(), length(id) == 1L, !is.na(id), nzchar(id))
-    p <- shiny::isolate(rv$p)
-    own_font <- page_value(p, "font", id)
-    own_size <- .points(page_value(p, "font_size_half_points", id))
-    all_font <- study_page_value(p, "font")
-    all_size <- .points(study_page_value(p, "font_size_half_points"))
-    if (is.na(all_font)) all_font <- "Courier New"
-    if (!nzchar(all_size)) all_size <- "9"
-    rf_drawn$id <- id
-    rf_drawn$font <- if (is.na(own_font)) "" else own_font
-    rf_drawn$size <- own_size
-    shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-end mb-2",
-      shiny::textInput(updateOn = "blur", "rp_font", with_tip(t("This report's font"),
-        t("Blank: every report's font and size (the study tab). A value here is this report's own (its row of the page sheet).")),
-        rf_drawn$font, placeholder = all_font),
-      shiny::textInput(updateOn = "blur", "rp_font_size", t("Size (pt)"), own_size,
-                       placeholder = all_size, width = "8em"),
-      shiny::span(class = "small text-muted mb-3",
-                  sprintf(t("Every report's: %s, %s pt"), all_font, all_size)))
-  })
-  shiny::observeEvent(input$rp_font, {
-    id <- target()
-    v <- trimws(input$rp_font)
-    if (!identical(rf_drawn$id, id) || identical(v, rf_drawn$font)) return()
-    rf_drawn$font <- v
-    rv$p <- set_page_value(rv$p, "font", v, id)
-  })
-  shiny::observeEvent(input$rp_font_size, {
-    id <- target()
-    v <- trimws(input$rp_font_size)
-    if (!identical(rf_drawn$id, id) || identical(v, rf_drawn$size)) return()
-    hp <- if (nzchar(v)) .half_points(v) else NA_character_
-    if (nzchar(v) && is.na(hp)) {
-      return(notify(t("The size is a number of points (9, 10 ...)."), "warning"))
-    }
-    rf_drawn$size <- v
-    rv$p <- set_page_value(rv$p, "font_size_half_points", hp, id)
-  })
   output$program_state <- shiny::renderUI({
     id <- current()
     if (is.null(id)) return(NULL)
@@ -658,12 +683,16 @@
                shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
   })
 
+  # the ID the dialog up now has made its report of: OK pressed twice (the
+  # second press sent before the dialog was gone) does nothing the second time
+  dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
+    dlg_made$id <- NULL
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
-    id_ui <- if (!type) shiny::textInput("modal_id", "output_id", value = value) else shiny::div(
+    id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
       class = "form-group shiny-input-container",
-      shiny::tags$label(class = "control-label", `for` = "modal_id", "output_id"),
+      shiny::tags$label(class = "control-label", `for` = "modal_id", t("Report ID (output_id)")),
       shiny::div(class = "input-group",
                  shiny::span(class = "input-group-text", id = "modal_id_prefix", .id_prefix[["table"]]),
                  shiny::tags$input(id = "modal_id", type = "text", class = "shiny-input-text form-control", value = value)),
@@ -681,15 +710,10 @@
         sprintf("input.modal_type == '%s'", k),
         shiny::p(class = "small text-muted mt-n2", t(.type_notes[[k]])))),
       id_ui,
-      # how it is made: from one of tflspec's templates (its arguments
-      # only), or the code SPEC as before (R/template_report.R)
-      if (type) shiny::radioButtons(
-        "modal_how", t("How to make it"),
-        stats::setNames(c("template", "code"),
-                        c(t("Template (converted to code when needed)"), t("Code (from empty)"))),
-        selected = "template", inline = TRUE),
-      if (type) shiny::conditionalPanel("input.modal_how == 'template'", tpl_modal_ui()),
-      if (type) shiny::uiOutput("modal_ok_js"),
+      # what it is made from: a template (its arguments only), or a page
+      # style and a look style, the report's own cards over them (2-4-7,
+      # 2-4-7-3: no choice of how, R/template_report.R)
+      if (type) tpl_modal_ui(),
       if (type) shiny::textInput("modal_desc", t("Description"),
                                  width = "100%"),
       # the section: the chosen report's, as a new one usually goes beside it
@@ -701,8 +725,11 @@
         },
         placeholder = t("blank: from the ID")),
       if (type && nrow(rv$p$ard$populations)) shiny::conditionalPanel(
-        "input.modal_how != 'template'", shiny::selectInput(
-        "modal_pop", t("This report's population"), pop_choices(), width = "100%",
+        "output.modal_style_only", shiny::selectInput(
+        "modal_pop", shiny::span(
+          t("This report's population"),
+          help_tip(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."))),
+        pop_choices(), width = "100%",
         selected = {
           v <- report_population(rv$p, current() %||% "")
           if (is.na(v)) "" else v
@@ -713,6 +740,7 @@
   }
   after_id_change <- function(p, id) {
     if (is.null(p)) return()
+    dlg_made$id <- id
     rv$p <- p
     rv$want <- id
     tgt_sent$v <- id

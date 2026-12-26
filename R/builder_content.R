@@ -10,40 +10,17 @@
 
 # ---- meanings ---------------------------------------------------------------
 
-# What each verb is for, the card's label beside its name, until the
-# schema says (`label`); in English, translated by tr()
-.plan_meaning <- c(
-  normalize_ard = "Normalize the ARD",
-  table_plan = "Table structure",
-  plan_cells = "Statistics in the cells",
-  plan_digits = "Decimals and rounding",
-  plan_levels = "Level order",
-  plan_labels = "Display names",
-  plan_nest = "Rows under another value",
-  plan_total = "Total column",
-  plan_compare = "Comparison columns",
-  plan_stat_groups = "Groups of statistics",
-  plan_sort = "Row order",
-  plan_filter = "Row filter",
-  plan_hide = "Hidden columns",
-  plan_col_header = "Column header",
-  plan_stub = "Row label column",
-  plan_blanks = "Blank rows",
-  plan_paginate_rows = "Page breaks by rows",
-  plan_paginate_group = "A page per group",
-  plan_paginate_cols = "Column pages",
-  plan_row_group = "Row groups",
-  plan_columns = "Column widths and alignment",
-  plan_style = "Table style",
-  plan_cell_style = "Cell styles",
-  plan_append = "A part under the table")
+# The table's plan verbs, the cards a table's content has
+.plan_verbs <- c("normalize_ard", "table_plan", "plan_cells", "plan_digits", "plan_levels",
+                 "plan_labels", "plan_nest", "plan_total", "plan_compare", "plan_stat_groups",
+                 "plan_sort", "plan_filter", "plan_hide", "plan_col_header", "plan_stub",
+                 "plan_blanks", "plan_paginate_rows", "plan_paginate_group", "plan_paginate_cols",
+                 "plan_row_group", "plan_columns", "plan_style", "plan_cell_style", "plan_append")
 
-# a verb's meaning: the schema's label, else the table above; NULL for none
-.verb_meaning <- function(fn) {
-  lab <- .schema_of(fn)$label
-  if (!is.null(lab)) return(lab)
-  if (fn %in% names(.plan_meaning)) .plan_meaning[[fn]] else NULL
-}
+# a verb's meaning: the schema's label (`label: {en, ja}`); NULL for none
+# (the schema's own entry: the argument defs say nothing of the function's
+# label, and merging them in for each label made a study's open slow)
+.verb_meaning <- function(fn) .schema_entry_of(fn)$label
 
 # an argument's meaning: the schema's label (tflspec::tfl_schema()); NULL
 # for none
@@ -74,6 +51,8 @@ builder_items <- function(x, output_id, meta = NULL) {
   items <- if (is.null(sp) && !is.null(.part_of(output_id))) list() else
     if (is.null(sp)) .builder_items_sheets(x, output_id, meta) else {
     own_fn <- vapply(sp$own, function(it) it$fn, "")
+    # (the report's template: a card's when: names its params by heading)
+    tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
     seen <- character()
     lapply(sp$items, function(it) {
       fn <- it$fn
@@ -81,8 +60,11 @@ builder_items <- function(x, output_id, meta = NULL) {
       k <- sum(seen == fn)
       at <- which(own_fn == fn)
       from <- if (identical(fn, "table_plan")) "own" else it$from %||% "own"
-      list(fn = fn, args = it$args %||% list(),
-           own_args = if (length(at) >= k) sp$own[[at[k]]]$args %||% list(),
+      own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
+      list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
+           own_args = own_args,
+           # (the report's own card's `when:`, plan 18.2)
+           when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
            from = from, arg_from = it$arg_from, below = it$below,
            path = if (k > 1L) paste0(fn, "#", k) else fn,
            revert = identical(from, "own") && !is.null(it$below),
@@ -90,6 +72,14 @@ builder_items <- function(x, output_id, meta = NULL) {
     })
   }
   .builder_items_ard_first(items)
+}
+
+# The plan's arguments with the report's own `!unset` ones among them: the
+# plan leaves such an argument out (the call has none), the card shows it as
+# "(none)" and keeps it when it is written again
+.args_with_unset <- function(args, own) {
+  for (k in names(own)[vapply(own, .is_unset, NA)]) args[k] <- list(own[[k]])
+  args
 }
 
 # ... from the sheets (the bridge): the report's and the defaults' items,

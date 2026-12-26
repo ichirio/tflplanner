@@ -193,7 +193,7 @@ toc_map_for <- function(headers, std = company_standards()$toc_map, rule_set = N
   hn <- .toc_norm(headers)
   out <- list()
   missing <- character()
-  for (it in c(.toc_items, .toc_extra_items)) {
+  for (it in c(tflspec::.toc_fields, .toc_extra_items)) {
     cand <- tm$columns[match(it, tm$item)]
     if (is.na(cand)) next
     names_ <- .toc_norm(.toc_cands(cand))

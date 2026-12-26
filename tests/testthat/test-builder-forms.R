@@ -134,29 +134,32 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   skip_on_cran()
   sch <- .plan_form_schema("plan_columns")
   expect_identical(sch$visible, c("widths", "decimal", "row_title", "auto_width"))
-  # (given as R: under Other arguments)
+  # (cell_format given as R, column_widths_twips a list typed: under More settings)
   expect_identical(sch$args$cell_format$type, "r")
-  expect_identical(sch$args$column_widths_twips$type, "r")
+  expect_identical(sch$args$column_widths_twips$type, "list<integer>")
   p <- sample_planner()
   it <- item(builder_items(p, "T-14-1-1"), "plan_columns")
-  cols <- .widths_cols(it$args$widths, c("row_label", ".values", "Placebo"))
-  expect_identical(cols, c("row_label", ".values", "Placebo"))
-  h <- html(.plan_form_body("c", "plan_columns", it, choices = cols, cols = cols))
-  expect_match(h, 'id="c__widths__1"', fixed = TRUE)
-  expect_match(h, 'value="40"', fixed = TRUE)
-  expect_match(h, 'id="c__widths__3"', fixed = TRUE)
-  expect_match(h, "rp-widths", fixed = TRUE)
+  # widths: the definition's table, a column and its width a row
+  h <- html(.plan_form_body("c", "plan_columns", it, choices = c("row_label", ".values", "Placebo")))
+  expect_match(h, 'class="rp-tbl rp-tbl-map" id="c__widths"', fixed = TRUE)
+  m <- regmatches(h, regexpr('(?s)<div class="rp-tbl rp-tbl-map" id="c__widths".*?data-state="[^"]*"', h,
+                             perl = TRUE))
+  st <- gsub("&quot;", "\"", sub('^.*data-state="([^"]*)"$', "\\1", m), fixed = TRUE)
+  expect_match(st, '["row_label","40"]', fixed = TRUE)
   # read back as the sheets give them: unchanged, no own arguments
-  inp <- list(c__widths__1 = "40", c__widths__2 = "18", c__widths__3 = "", c__auto_width = FALSE)
-  r <- .plan_form_read(inp, "c", "plan_columns", cols = cols)
-  expect_identical(r$widths, list(row_label = 40, .values = 18))
+  inp <- list(c__widths = st, c__auto_width = FALSE)
+  r <- .plan_form_read(inp, "c", "plan_columns")
+  # (the same numbers: the form reads them as doubles, the YAML gives integers)
+  expect_equal(r$widths, it$args$widths)
   own <- .plan_form_args(r, it, "plan_columns")
   expect_identical(args_to_r("plan_columns", own), args_to_r("plan_columns", it$args %||% list()))
   # a width, the alignment and the automatic width of the table's own
-  inp$c__widths__3 <- "25"
+  s <- jsonlite::fromJSON(st, simplifyVector = FALSE)
+  s$rows <- c(s$rows, list(list("Placebo", "25")))
+  inp$c__widths <- as.character(jsonlite::toJSON(s, auto_unbox = TRUE))
   inp$c__decimal <- ".values"
   inp$c__auto_width <- TRUE
-  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_columns", cols = cols), it, "plan_columns")
+  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_columns"), it, "plan_columns")
   q <- .builder_item_write(p, "T-14-1-1", "plan_columns", own)
   co <- sheet_rows(q, "columns", "T-14-1-1")
   expect_setequal(co$column, c("row_label", ".values", "Placebo"))
@@ -171,27 +174,33 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   expect_identical(nrow(sheet_rows(r0, "columns", "T-14-1-1")), 0L)
 })
 
-test_that("plan_digits()' rounding: a choice, the study's (written there)", {
+test_that("plan_digits()' rounding: not on the card (tfl_arg_defs() does not offer it); the card writes no rounding (SR0359)", {
   skip_on_cran()
-  h <- html(.rounding_field("d", "sas"))
-  expect_match(h, 'id="d__rounding"', fixed = TRUE)
-  for (v in c("sas", "r", "iec60559")) expect_match(h, sprintf('value="%s"', v), fixed = TRUE)
-  expect_match(h, "Study standard", fixed = TRUE)
+  expect_false("rounding" %in% tflspec::tfl_arg_defs(fn = "plan_digits")$name)
+  expect_false(exists(".rounding_field", mode = "function"))
+  # the sample forces sas
   p <- sample_planner()
+  expect_identical(.forced_rounding(p), "sas")
+  # a rounding the card's arguments carry is not written: not the
+  # report's, not the study's
   it <- item(builder_items(p, "T-14-1-1"), "plan_digits")
   args <- it$own_args %||% it$args
   args$rounding <- "r"
   q <- .builder_item_write(p, "T-14-1-1", "plan_digits", args)
-  expect_identical(unname(q$study[["rounding"]]), "r")
-  expect_identical(item(builder_items(q, "T-14-1-1"), "plan_digits")$args$rounding, "r")
-  expect_identical(tr("Rounding", "ja"), "丸め方 (rounding)")
+  expect_identical(.forced_rounding(q), "sas")
+  expect_identical(unname(q$study[["rounding"]]), "sas")
+  expect_null(item(builder_items(q, "T-14-1-1"), "plan_digits")$args$rounding)
+  expect_identical(q$spec$text[["spec/defaults.yml"]], p$spec$text[["spec/defaults.yml"]])
+  expect_identical(q$spec$text[["spec/options.yml"]], p$spec$text[["spec/options.yml"]])
+  expect_identical(tr("Rounding (rounding)", "ja"), "丸め方 (rounding)")
 })
 
 test_that("plan_filter(): its condition for the condition builder, any and parents as fields", {
   skip_on_cran()
   expect_identical(.plan_form_main("plan_filter"), c("any", "parents"))
   sch <- .plan_form_schema("plan_filter")
-  expect_identical(sch$args$by$type, "r")
+  # (by: a select of the table's columns, tflspec's column pick)
+  expect_identical(sch$args$by$type, "column")
   expect_null(.filter_where_text(NULL))
   expect_identical(.filter_where_text(tflspec::tfl_r("p >= 0.05")), "p >= 0.05")
   expect_identical(.filter_where_text(list(tflspec::tfl_r("p >= 0.05"), tflspec::tfl_r("n > 2"))),
@@ -250,7 +259,6 @@ test_that("plan_levels(): each variable's values dragged, its empty values hidde
 test_that("the new words have their Japanese", {
   w <- c("Analysis variables (variable) are no rows (a table of one variable: ORR ...).",
          "None (NA)", "The ARD's row text (.label)", "(the last level)",
-         "Blank: rtfreporter's width. .values: every value column.",
          "No categorical variable to order.")
   ja <- vapply(w, tr, "", lang = "ja")
   expect_true(all(ja != w), info = paste(w[ja == w], collapse = " / "))
@@ -267,7 +275,8 @@ test_that("plan_labels(): the labels of the columns the plan makes are the item'
   q <- .builder_item_write(p, id, "plan_labels",
                            c(it$args, list(subgroup = c(ALL = "All Subjects", SEX = "Sex"))))
   got <- item(builder_items(q, id), "plan_labels")$args$subgroup
-  expect_identical(got, c(ALL = "All Subjects", SEX = "Sex"))
+  # (the fold reads a map as its file says it, a named list: PR-3b)
+  expect_identical(unlist(got), c(ALL = "All Subjects", SEX = "Sex"))
   # (the report's YAML says it; the data's code lists as they were)
   o <- .spec_output(q, id)
   pl <- Filter(function(x) identical(x$fn, "plan_labels"), o$content)[[1L]]
@@ -303,7 +312,7 @@ test_that("plan_compare(): its columns chosen, each its template, written with i
   q <- .builder_item_write(p, id, "plan_compare", list(p = "{p.value:.3f}", by = "TRT01A"))
   expect_identical(own_tables(q, id)$compare, "p")
   cl <- sheet_rows(q, "cells", id)
-  expect_identical(cl$template[cl$variable == "p"], "{p.value:.3f}")
+  expect_identical(cl$template[cl$variable %in% "p"], "{p.value:.3f}")
   it <- item(builder_items(q, id), "plan_compare")
   expect_identical(it$args$p, "{p.value:.3f}")
   h <- html(.compare_body("c", it, list(stats_t_test = c("p.value", "estimate")), by_choices = "TRT01A"))
@@ -447,8 +456,9 @@ test_that("plan_paginate_group(), plan_paginate_cols(), plan_row_group(): a form
   expect_setequal(.plan_form_main("plan_paginate_cols"),
                    c("every", "fit", "at", "keep", "cut_by", "order", "allow_span_break"))
   expect_identical(.plan_form_main("plan_row_group"), c("mode", "collapse"))
-  # given as R: under Other arguments, saved
-  expect_identical(.plan_form_schema("plan_row_group")$args$group_col$type, "r")
+  # group_col a select of the table's columns (tflspec's column pick);
+  # col_header given as R: under More settings, saved
+  expect_identical(.plan_form_schema("plan_row_group")$args$group_col$type, "column")
   expect_identical(.plan_form_schema("plan_paginate_cols")$args$col_header$type, "r")
   # the fields in the function's order (its formals)
   expect_identical(.plan_form_schema("plan_paginate_cols")$visible,
@@ -560,18 +570,19 @@ test_that("plan_cell_style(): cols, where, the looks as fields, each call its ow
   expect_identical(.plan_form_main("plan_cell_style"),
                    c("cols", "header", "where", "bold", "italic", "align", "color", "background"))
   sch <- .plan_form_schema("plan_cell_style")
-  # a look left blank is not written (not FALSE); border: under Other arguments, as R
+  # a look left blank is not written (not FALSE); border: under More settings,
+  # rtf_border()'s fields (a group: tflspec's definition has no `input: r`, G10)
   expect_identical(.arg_kind(sch$args$bold$type), "enum")
   expect_identical(.arg_kind(sch$args$color$type), "colour")
-  expect_identical(sch$args$border$type, "r")
-  expect_identical(sch$args$border$type, "r")
+  expect_identical(sch$args$border$type, "call<rtf_border>")
+  expect_identical(as.character(field_type(sch$args$border)), "group")
   expect_true(isFALSE(sch$args$header$default))
   it0 <- list(fn = "plan_cell_style", args = list(), own_args = list())
   h <- html(.plan_form_body("c", "plan_cell_style", it0, choices = c("row_label", "Placebo")))
   for (a in c("cols", "header", "where", "bold", "italic", "align", "color", "background")) {
     expect_match(h, sprintf('id="c__%s"', a), fixed = TRUE)
   }
-  expect_match(h, "Arguments not in the code", fixed = TRUE)
+  expect_match(h, "More settings", fixed = TRUE)
   # blank fields: nothing (the header's check unticked is its default)
   inp <- list(c__cols = NULL, c__header = FALSE, c__where = "", c__bold = "", c__italic = "",
               c__align = "", c__color = "", c__background = "")
@@ -615,19 +626,19 @@ test_that("plan_cell_style(): cols, where, the looks as fields, each call its ow
   expect_match(html(.field_colour("x", NULL, "#CC0000", NULL)), '"create":true', fixed = TRUE)
 })
 
-test_that("plan_col_header(values = ): what {n} counts, header_n kept when it is none of the choices", {
+test_that("plan_col_header(values = ): what {n} counts, col_header_values kept when it is none of the choices", {
   skip_on_cran()
-  ch <- header_n_choices(NULL, "TRT01A", "n = table")
+  ch <- col_header_values_choices(NULL, "TRT01A", "n = table")
   expect_true("n = table" %in% ch$choices)
   expect_identical(ch$selected, "n = table")
   expect_match(names(ch$choices)[ch$choices == "n = table"], "As the sheets say", fixed = TRUE)
   # one of the choices: not twice
-  expect_identical(sum(header_n_choices(NULL, "TRT01A", "table")$choices == "table"), 1L)
+  expect_identical(sum(col_header_values_choices(NULL, "TRT01A", "table")$choices == "table"), 1L)
   pg <- data.frame(scope = c("page", "page", "table", "table"), page = c("ALT", "ALT", NA, NA),
                    column = c("A", "B", "A", "B"), value = c(10, 12, 50, 52),
                    stringsAsFactors = FALSE)
   attr(pg, "differ") <- TRUE
-  ch2 <- header_n_choices(pg, "TRT01A", "N = table")
+  ch2 <- col_header_values_choices(pg, "TRT01A", "N = table")
   expect_identical(ch2$selected, "N = table")
   expect_null(ch2$warn)
   # its alignment (Edit as R) kept: the style sheet's col_header_align
@@ -661,7 +672,7 @@ test_that("every form card shows all its function's arguments: those written abo
     for (fn in .plan_form_fns) {
       it <- Filter(function(x) identical(x$fn, fn), items)
       it <- if (length(it)) it[[1L]] else list(fn = fn, args = list())
-      h <- html(.plan_form_body("c", fn, it, cols = c("row_label", ".values")))
+      h <- html(.plan_form_body("c", fn, it, choices = c("row_label", ".values")))
       up <- args_of(h, '(?s)rp-args-up.*?(?=rp-more|$)')
       low <- args_of(h, '(?s)rp-more-body.*$')
       fo <- setdiff(.plan_form_schema(fn)$formals, .data_args)
@@ -677,6 +688,6 @@ test_that("every form card shows all its function's arguments: those written abo
   }
   # the same fields whatever the table's kind
   expect_identical(seen[["T-14-1-1"]], seen[["T-14-3-1"]])
-  expect_identical(tr("Not in the code", "ja"), "コードに書かれない引数")
-  expect_identical(tr("Arguments not in the code", "ja"), tr("Not in the code", "ja"))
+  # the fold's word, the same in every stage's cards: "More settings" (ja 詳細設定)
+  expect_identical(tr(.spec_more_label, "ja"), "\u8a73\u7d30\u8a2d\u5b9a")
 })

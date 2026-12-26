@@ -1,12 +1,16 @@
+spec_version: 3
 id: F-14-2-1
 kind: figure
 label: Mean change from baseline in systolic blood pressure
-extends:
-  - defaults
+template:
+  name: [tflspec_v1/page_standard, tflspec_v1/style_figure]
 data:
-  source: code
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
 content: !r |-
-  saf <- adsl$USUBJID[adsl$SAFFL == "Y"]
+  # adsl_sub: the subjects of the report's analysis set, made before this code
+  saf <- adsl_sub$USUBJID
   d <- advs[advs$PARAMCD == "SYSBP" & advs$USUBJID %in% saf &
               advs$AVISITN > 0 & advs$AVISITN <= 8 & !is.na(advs$CHG), ]
   m <- aggregate(CHG ~ TRTA + AVISITN, data = d, FUN = function(x)
@@ -29,14 +33,14 @@ content: !r |-
     theme_tfl() + theme(legend.position = "bottom")
   tfl_check(plot)
   content <- plot
+tokens:
+  OUTPUT_TITLE: Mean (SE) Change from Baseline in Systolic Blood Pressure over Time
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: 'Vertical bars: mean +/- SE.  Systolic blood pressure on day 1 of each
         21-day cycle.'
-  tokens:
-    OUTPUT_TITLE: Mean (SE) Change from Baseline in Systolic Blood Pressure over Time
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
 

@@ -11,7 +11,8 @@ setup_tflplanner(
   standards = NULL,
   sample = FALSE,
   port = NULL,
-  check_updates = NULL
+  check_updates = NULL,
+  report_params = NULL
 )
 }
 \arguments{
@@ -31,9 +32,9 @@ home holds the study folders or sits beside them, never inside them
 to install, \code{"builtin"} to go back to the built-in draft, or \code{NULL} to
 keep what is installed.}
 
-\item{sample}{\code{TRUE} adds the sample study (SAMPLE-01) to the studies
-folder and makes its ARD and reports (\code{\link[=create_sample_study]{create_sample_study()}}); a
-sample already there is left as it is.}
+\item{sample}{\code{TRUE} adds the sample study (DMY-001-SAMPLE) to the studies
+folder, with the results of its reports in place
+(\code{\link[=create_sample_study]{create_sample_study()}}); a sample already there is left as it is.}
 
 \item{port}{The port the app runs on when started from its shortcut or
 \code{\link[=launch_app]{launch_app()}} (default 7470); \code{NULL} keeps the setting.}
@@ -43,6 +44,13 @@ starts (default \code{FALSE}; it only says so, it installs nothing); \code{NULL}
 keeps the setting.  tflplanner is updated only when you ask:
 \code{\link[=update_tflplanner]{update_tflplanner()}}, or the "update and launch" shortcut
 (\code{add_shortcut(update = TRUE)}).}
+
+\item{report_params}{The template arguments written in a new report SPEC:
+\code{"full"} (the default), every argument with its value, or \code{"minimal"},
+the required ones and those that differ from the template's defaults
+(\code{\link[tflspec:tfl_report_params]{tflspec::tfl_report_params()}}); \code{NULL} keeps the setting.  Reports that
+exist are not changed (\code{\link[=set_report_params]{set_report_params()}} converts one), and the AI's
+are always minimal.}
 }
 \value{
 The settings, invisibly.

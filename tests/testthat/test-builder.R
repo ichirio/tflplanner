@@ -1,10 +1,13 @@
+# (the categorical template the report's own: the sheets hold reports only,
+# no study row -- the study's cells are its copy of its series,
+# tflspec#1078)
 dm_study_planner <- function() {
   p <- add_output(new_planner(), "DM")
   p$sheets$tables <- .normalize_sheet(data.frame(
     output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
   p$sheets$cells <- .normalize_sheet(data.frame(
-    output_id = c(NA, "DM", "DM", "DM", "DM"),
-    variable = c(NA, rep("continuous", 4)),
+    output_id = c("DM", "DM", "DM", "DM", "DM"),
+    variable = c("categorical", rep("continuous", 4)),
     row = c(NA, "n", "Mean (SD)", "Median", "Min, Max"),
     template = c("{n:.0f} ({p:.1f%})", "{N}", "{mean} ({sd})", "{median}",
                  "{min}, {max}"),
@@ -21,7 +24,6 @@ dm_ard <- function() {
 }
 
 test_that("reading and writing back unchanged changes nothing", {
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   m <- ard_meta(dm_ard())
   st <- builder_read(p, "DM", m)
@@ -37,16 +39,17 @@ test_that("reading and writing back unchanged changes nothing", {
   expect_equal(sheet_rows(q, "variables", "DM")$order, c("1", "2", "3"))
   expect_true(all(is.na(sheet_rows(q, "variables", "DM")$levels)))
   # (written into the report's YAML, #417: its cells the same plan_cells(),
-  # the rows' digits in their templates as the spec writes them)
+  # the rows' digits in their templates as the spec writes them -- the
+  # spec's, over the study's copy of its series, against the same planner's
+  # spec before the write)
   cells_of <- function(x) .builder_args(builder_items(x, "DM"), "plan_cells")
-  expect_identical(cells_of(q), cells_of(p))
+  expect_identical(cells_of(.spec_ensure(q)), cells_of(.spec_ensure(p)))
   expect_identical(nrow(sheet_rows(q, "digits", "DM")), 0L)
   expect_identical(builder_write(q, "DM", builder_read(q, "DM", m))$sheets,
                    q$sheets)
 })
 
 test_that("the builder's choices land in the sheets", {
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   m <- ard_meta(dm_ard())
   st <- builder_read(p, "DM", m)
@@ -81,7 +84,10 @@ test_that("the builder's choices land in the sheets", {
   expect_equal(c$template[c$variable %in% "AGE" & c$row %in% "Mean (SD)"], "{mean:.3f} ({sd:.3f})")
   expect_equal(c$template[c$variable %in% "categorical"],
                "{n:.0f}/{N:.0f} ({p:.0f%})")
-  expect_equal(nrow(sheet_rows(q, "col_header", "DM")), 4)
+  # (the "Arm / (N=n)" lines are the report's own header already --
+  # style_table's "Characteristic / (N={n})" since tflspec#1117: no
+  # rows of its own, as test-col-header-form)
+  expect_equal(nrow(sheet_rows(q, "col_header", "DM")), 0)
   # and reads back as written
   back <- builder_read(q, "DM", m)
   expect_equal(back$rows, st$rows)
@@ -92,7 +98,6 @@ test_that("the builder's choices land in the sheets", {
 })
 
 test_that("the preview is the table rtfreporter lays out", {
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   d <- rtfreporter::normalize_ard(dm_ard())
   pages <- preview_pages(p, "DM", d)
@@ -105,7 +110,6 @@ test_that("the preview is the table rtfreporter lays out", {
 })
 
 test_that("several column variables: written as tables$cols A | B, read back in order", {
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   m <- ard_meta(dm_ard())
   st <- builder_read(p, "DM", m)
@@ -136,7 +140,6 @@ test_that("a categorical format the standards do not have is the table's own", {
 
 test_that("one's own categorical format is written; left blank, nothing is", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   m <- ard_meta(dm_ard())
   st <- builder_read(p, "DM", m)
@@ -154,7 +157,6 @@ test_that("one's own categorical format is written; left blank, nothing is", {
 })
 
 test_that("a variable's rows under a level of another: read, written, unchanged when untouched", {
-  skip_if_not_installed("cards")
   p <- dm_study_planner()
   m <- ard_meta(dm_ard())
   st <- builder_read(p, "DM", m)
@@ -179,7 +181,7 @@ test_that("the sample's T-14-1-5 nests the Asian sub-categories; T-14-1-6 has tw
   home <- withr_tempdir()
   withr::local_options(tflplanner.home = home)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   v5 <- sheet_rows(s$planner, "variables", "T-14-1-5")
   expect_identical(v5$under[v5$variable == "ASIANSUB"], "RACE: Asian")
   expect_true(any(grepl("plan_nest(ASIANSUB = c(RACE = \"Asian\"))",
@@ -200,6 +202,18 @@ test_that("the sample's T-14-1-5 nests the Asian sub-categories; T-14-1-6 has tw
                      c("AGE", "AGEGR1", "SEX", "RACE", "ASIANSUB", "ETHNIC"))
   }
   a5 <- ard_rows(s$planner, "analyses", "T-14-1-5")
-  expect_setequal(a5$analysis_id, c("GROUPN", "RACE", "ASIANSUB", "CONT", "CAT"))
-  expect_true(all(a5$overall[a5$analysis_id != "GROUPN"] %in% "TRUE"))
+  expect_setequal(a5$analysis_id, c("BIGN", "RACE", "ASIANSUB", "CONT", "CAT"))
+  expect_true(all(a5$overall[a5$analysis_id != "BIGN"] %in% "TRUE"))
+})
+
+test_that("the preview says each page's heading where the report prints one", {
+  d <- data.frame(PARAM = rep(c("ALT (U/L)", "Hemoglobin (g/L)"), each = 2L), row = c("a", "b"), n = c("1", "2"))
+  pages <- rtfreporter::as_rtftables(d, split = "by_value", group_col = "PARAM")
+  names(pages) <- c("Parameter: ALT (U/L)", "Parameter: Hemoglobin (g/L)...2")
+  # (the page names print nowhere: no heading)
+  expect_no_match(as.character(preview_html(pages)), "rp-pv-heading", fixed = TRUE)
+  for (i in 1:2) attr(pages[[i]], "rtf_heading_at") <- "title"
+  h <- as.character(preview_html(pages))
+  expect_match(h, "<div class=\"rp-pv-heading\">Parameter: ALT (U/L)</div>", fixed = TRUE)
+  expect_match(h, "<div class=\"rp-pv-heading\">Parameter: Hemoglobin (g/L)</div>", fixed = TRUE)
 })

@@ -1,0 +1,24 @@
+fixture,where,severity,problem
+toc-yaml-flow,,,
+toc-yaml-block,,,
+toc-json,,,
+toc-japanese,,,
+toc-two-blocks,,,
+toc-no-block,answer,error,no answer block found
+toc-wrong-task,tflspec_ai,error,the answer is for the task 'figure'
+toc-version,tflspec_ai,error,version 2 is not known
+toc-unknown-column,toc row 2 field owner,error,is not a column of toc
+toc-nested,toc row 1 field title,error,a mapping or a nested list
+toc-nested,toc row 2,error,is not a mapping
+toc-truncated,block,error,the block is not closed
+toc-syntax,block,error,the block could not be read: YAML
+toc-unknown-key,listings,error,is not a key of a toc answer
+figure-yaml,,,
+figure-json,,,
+figure-unquoted-brace,block,error,the block could not be read: YAML
+figure-no-output-id,tflspec_ai,error,the header has no output_id
+figure-template-args,template args,error,write the template's arguments beside `name:`
+figure-no-template,template,error,a figure is a template report
+figure-unknown-key,plot,error,is not a key of a figure answer
+figure-not-pieces,data,error,is a flat list of data rows
+figure-not-pieces,content,error,is a list of items

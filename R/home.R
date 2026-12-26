@@ -115,9 +115,9 @@ tflplanner_home <- function() {
 #' @param standards A company standards workbook ([standards_template()])
 #'   to install, `"builtin"` to go back to the built-in draft, or `NULL` to
 #'   keep what is installed.
-#' @param sample `TRUE` adds the sample study (SAMPLE-01) to the studies
-#'   folder and makes its ARD and reports ([create_sample_study()]); a
-#'   sample already there is left as it is.
+#' @param sample `TRUE` adds the sample study (DMY-001-SAMPLE) to the studies
+#'   folder, with the results of its reports in place
+#'   ([create_sample_study()]); a sample already there is left as it is.
 #' @param port The port the app runs on when started from its shortcut or
 #'   [launch_app()] (default 7470); `NULL` keeps the setting.
 #' @param check_updates Whether the app looks for a newer version when it
@@ -125,6 +125,12 @@ tflplanner_home <- function() {
 #'   keeps the setting.  tflplanner is updated only when you ask:
 #'   [update_tflplanner()], or the "update and launch" shortcut
 #'   (`add_shortcut(update = TRUE)`).
+#' @param report_params The template arguments written in a new report SPEC:
+#'   `"full"` (the default), every argument with its value, or `"minimal"`,
+#'   the required ones and those that differ from the template's defaults
+#'   ([tflspec::tfl_report_params()]); `NULL` keeps the setting.  Reports that
+#'   exist are not changed ([set_report_params()] converts one), and the AI's
+#'   are always minimal.
 #' @return The settings, invisibly.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
@@ -148,9 +154,10 @@ tflplanner_home <- function() {
 setup_tflplanner <- function(home = NULL, studies_root = NULL,
                              language = NULL, standards = NULL,
                              sample = FALSE, port = NULL,
-                             check_updates = NULL) {
+                             check_updates = NULL, report_params = NULL) {
   if (nargs() == 0L && interactive()) return(.setup_wizard())
   if (!is.null(port)) port <- .check_port(port)
+  if (!is.null(report_params)) report_params <- match.arg(report_params, .report_params_forms)
   # the home and the study folders: never the home inside the studies
   # (checked when either is set, or on a first setup)
   h <- if (is.null(home)) tflplanner_home() else normalizePath(home, "/", mustWork = FALSE)
@@ -190,17 +197,21 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
   if (!is.null(language)) cfg$language <- match.arg(language, app_languages())
   if (!is.null(port)) cfg$port <- port
   if (!is.null(check_updates)) cfg$check_updates <- isTRUE(check_updates)
+  if (!is.null(report_params)) cfg$report_params <- report_params
   if (!is.null(standards)) {
     f <- .standards_file(home)
     if (identical(standards, "builtin")) {
-      unlink(f)
+      .standards_to_builtin(f)
     } else {
-      read_standards(standards)          # refuse a workbook that does not read
-      dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-      file.copy(standards, f, overwrite = TRUE)
+      # (one import: each old column's note once, 7-2-2-2-3)
+      .std_notes_once({
+        read_standards(standards)          # refuse a workbook that does not read
+        .install_standards_file(standards, f)
+      })
     }
   }
   .write_config(cfg, home)
+  .tflspec_home_options(home)
   message("tflplanner home: ", home, "\nnew studies go to: ",
           cfg$studies_root)
   if (isTRUE(sample)) {
@@ -220,7 +231,11 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
 #'
 #' @param home The home folder.
 #' @return A list: `studies_root`, `last_study`, `language`, and when set
-#'   `port`, `update_channel`, `check_updates`.
+#'   `port`, `update_channel`, `check_updates`, `report_params` (the template
+#'   arguments written in a new report SPEC, `"full"` when not set),
+#'   `zip_download_limit_mb` (the
+#'   largest run folder the Runs tab downloads as one ZIP at once, in MB;
+#'   500 when not set).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -236,6 +251,14 @@ tflplanner_config <- function(home = tflplanner_home()) {
   cfg[keys] <- lapply(cfg[keys], function(v)
       if (is.null(v) || !nzchar(v)) NULL else as.character(v))
   cfg
+}
+
+# The template arguments written in a new report SPEC (8-6-4): the setting,
+# "full" when there is none or it says neither
+.report_params_forms <- c("full", "minimal")
+.report_params <- function(home = tflplanner_home()) {
+  v <- as.character(tflplanner_config(home)$report_params %||% "")[1L]
+  if (v %in% .report_params_forms) v else "full"
 }
 
 .write_config <- function(cfg, home = tflplanner_home()) {
@@ -269,7 +292,7 @@ studies_root <- function(home = tflplanner_home()) {
 .study_folder_above <- function(path) {
   p <- normalizePath(path, "/", mustWork = FALSE)
   repeat {
-    if (file.exists(file.path(p, "study.yml"))) return(p)
+    if (file.exists(tflspec::.study_path("study", p))) return(p)
     up <- dirname(p)
     if (identical(up, p)) return(NA_character_)
     p <- up
@@ -384,12 +407,18 @@ studies_root <- function(home = tflplanner_home()) {
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   st <- .state_of(study)
   st$spec <- .draft_spec_of(study)
+  st$style_edits <- .draft_style_edits(study$planner$style_edits)
+  # (the series card's unsaved values: they are in no sheet and no spec
+  # file until the study is saved, .series_save_edits())
+  st$series_edits <- .draft_series_edits(study$planner$series_edits)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   invisible(f)
 }
 
 # A draft read back: the study with its sheets, and with its spec when
-# the draft holds one (`planner$spec`; NULL: the study folder's)
+# the draft holds one (`planner$spec`; NULL: the study folder's).  A draft
+# whose spec does not come back is no draft to take back -- a part of it
+# only, with nothing said --: the attribute `unread` says why.
 .read_draft <- function(id, home = tflplanner_home()) {
   f <- .draft_file(id, home)
   if (!file.exists(f)) return(NULL)
@@ -397,10 +426,46 @@ studies_root <- function(home = tflplanner_home()) {
                  error = function(e) NULL)
   if (is.null(st)) return(NULL)
   d <- .study_from_state(st)
-  if (!is.null(st$spec)) {
-    d$planner$spec <- tryCatch(.draft_spec_back(st$spec, d$path), error = function(e) NULL)
+  # (`[[`: the state's `spec_text` is no spec of the draft's, which `$`
+  # takes for it when the draft has none)
+  sp <- st[["spec"]]
+  if (!is.null(sp)) {
+    d$planner$spec <- tryCatch(.draft_spec_back(sp, d$path), error = function(e) {
+      attr(d, "unread") <<- conditionMessage(e)
+      NULL
+    })
+    if (is.null(d$planner$spec) && is.null(attr(d, "unread"))) attr(d, "unread") <- "no study.yml"
   }
+  d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
+  d$planner$series_edits <- .draft_series_edits(st$series_edits)
   d
+}
+
+# A planner's `style_edits` (the Page tab's unsaved study-wide page edits,
+# "<series>/<style>" -> the page, R/style_page.R) as a draft keeps them:
+# the R object as one text (its serialized bytes, base64), so that it comes
+# back exactly; NULL when there is none (review 2026-12-06, finding 4)
+.draft_style_edits <- function(e) {
+  if (!is.list(e) || !length(e)) return(NULL)
+  jsonlite::base64_enc(serialize(e, NULL, xdr = TRUE))
+}
+.draft_style_edits_back <- function(x) {
+  if (!is.character(x) || length(x) != 1L || !nzchar(x)) return(NULL)
+  e <- tryCatch(unserialize(jsonlite::base64_dec(x)), error = function(err) NULL)
+  if (is.list(e) && length(e)) e
+}
+
+# A planner's `series_edits` (series -> the study's own values as YAML
+# texts) as a draft keeps it and as it comes back: each value one text,
+# NULL when there is none (the planner then has no `series_edits`)
+.draft_series_edits <- function(e) {
+  if (!is.list(e) || !length(e) || is.null(names(e))) return(NULL)
+  out <- lapply(e, function(v) {
+    if (!is.list(v) || is.null(names(v))) return(NULL)
+    lapply(v, function(x) if (is.null(x)) NULL else paste(as.character(unlist(x)), collapse = "\n"))
+  })
+  out <- out[!vapply(out, is.null, NA)]
+  if (length(out)) out
 }
 
 # The spec's part of a draft (#415): the spec's files whose text differs
@@ -412,7 +477,7 @@ studies_root <- function(home = tflplanner_home()) {
   sp <- study$planner$spec
   root <- study$path
   if (is.null(sp) || is.null(sp$base) || is.null(root) || !dir.exists(root)) return(NULL)
-  drop <- function(r, x) if (identical(r, .study_file)) x[!startsWith(x, "updated:")] else x
+  drop <- function(r, x) if (identical(r, .study_file())) x[!startsWith(x, "updated:")] else x
   disk <- function(r) {
     f <- file.path(root, r)
     if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
@@ -434,16 +499,42 @@ studies_root <- function(home = tflplanner_home()) {
   text[intersect(as.character(unlist(x$gone)), names(text))] <- NULL
   tmp <- tempfile("tflplanner-draft")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  # (the folder's other files first -- the study's copy of its series, the
+  # ADaM metadata: what the reader takes from them, the tokens and code
+  # lists, is the study's too, and a study read without them is saved
+  # without them)
+  dir <- file.path(root, study_layout()[["spec"]])
+  if (dir.exists(dir)) {
+    dir.create(tmp)
+    if (!all(file.copy(dir, tmp, recursive = TRUE))) stop("The study's spec/ folder could not be read.")
+    unlink(file.path(tmp, setdiff(.spec_files_yaml(tmp), names(text))))
+  }
   for (r in names(text)) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
     writeLines(text[[r]], file.path(tmp, r), useBytes = TRUE)
   }
   new <- .spec_load(tmp)
   if (is.null(new)) return(NULL)
+  # (the texts of the study's copy of its series -- the Study tab's
+  # plan_cells: .spec_load() reads no spec/series/ file, so put back as the
+  # draft has them; review 2026-12-06, finding 4)
+  ser <- names(x$text)[startsWith(names(x$text), paste0(study_layout()[["spec"]], "/series/"))]
+  if (length(ser)) {
+    new$text[ser] <- text[ser]
+    new$text <- new$text[sort(names(new$text), method = "radix")]
+  }
   new$study$dir <- if (is.null(sp)) root else sp$study$dir
   new$base <- .planner_body(.study_spec_keys(.planner_from_state(list(planner = x$base))))
   new$meta <- .spec_meta(x$meta)
   new
+}
+
+# A draft that cannot be taken back, put aside under a name no later draft
+# takes (the next unsaved change writes draft.json anew): its file
+.keep_draft_aside <- function(id, home = tflplanner_home()) {
+  f <- .draft_file(id, home)
+  to <- file.path(dirname(f), format(Sys.time(), "draft-unread-%Y%m%d_%H%M%S.json"))
+  if (file.rename(f, to)) to else f
 }
 
 .drop_draft <- function(id, home = tflplanner_home()) {
@@ -462,14 +553,43 @@ studies_root <- function(home = tflplanner_home()) {
   lapply(as.list(x), as.character)
 }
 
+# The form of the state file.  3: the ARD sheets conditions and ards have
+# their open columns (a state of form 2 may have lost them when it was read
+# back and saved)
+.state_format <- 3L
+
+.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
+
 .state_of <- function(study) {
-  list(format = 2L,
+  list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
-       meta = lapply(study$meta[.study_fields], function(v)
+       meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
-       planner = .planner_state(study$planner))
+       planner = .planner_state(study$planner),
+       spec_text = .state_template_text(study$planner))
+}
+
+# The files of the reports that name a template, as the study's spec has
+# them (by report: its file and lines): the state keeps them, because the
+# sheets hold such a report as its expanded items, and a write of the
+# spec from the state (write_spec(), a part kept when changes are taken
+# in) would otherwise write the items for the template, its arguments and
+# the report's own cards.  NULL: none.
+.state_template_text <- function(p) {
+  sp <- p$spec
+  if (is.null(sp) || !length(sp$outputs)) return(NULL)
+  dir <- sp$study$dir
+  out <- list()
+  for (id in names(sp$outputs)) {
+    rel <- unname(sp$where[id])
+    txt <- if (!is.na(rel)) sp$text[[rel]]
+    if (!is.null(txt) && .names_template(sp$outputs[[id]], dir)) {
+      out[[id]] <- list(file = rel, lines = as.character(txt))
+    }
+  }
+  if (length(out)) out
 }
 
 # A planner's sheets as the state keeps them (.planner_from_state() reads
@@ -489,7 +609,10 @@ studies_root <- function(home = tflplanner_home()) {
                    null = "null")
 }
 
-.df_from <- function(cols, template) {
+# (`open`: a sheet of open columns, .ard_open_sheets -- the columns the
+# state has beside the template's are kept, after them)
+.df_from <- function(cols, template, open = FALSE) {
+  if (open) for (cn in setdiff(names(cols), names(template))) template[[cn]] <- rep(NA_character_, nrow(template))
   n <- if (length(cols)) max(0L, lengths(cols)) else 0L
   out <- lapply(names(template), function(cn) {
     v <- cols[[cn]]
@@ -527,7 +650,7 @@ studies_root <- function(home = tflplanner_home()) {
   p$fig_designs <- .fig_designs_from_state(ps$fig_designs)
   if (!is.null(ps$ard)) {
     for (s in names(p$ard)) {
-      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]]), s)
+      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
     }
   }
   p <- .migrate_step_code(p, old)
@@ -544,7 +667,9 @@ studies_root <- function(home = tflplanner_home()) {
 # (#274): written after the files, so what is recorded is what is on disk.
 # A change of the fingerprints only (a workbook saved again unchanged) is
 # written without a history entry.
-.write_state <- function(study, home = tflplanner_home()) {
+# (`save`: the save that writes it, its journal's number: always written,
+# as it tells the save finished -- R/save_journal.R)
+.write_state <- function(study, home = tflplanner_home(), save = NULL) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
@@ -553,8 +678,10 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .state_file(id, home)
   new <- .state_of(study)
   new$files <- .spec_fingerprints(study$path)
+  new$save <- save
   body <- function(x) {
     x$saved <- NULL
+    x$save <- NULL
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
@@ -567,22 +694,99 @@ studies_root <- function(home = tflplanner_home()) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
-      if (identical(old$files, back$files) &&
+      if (is.null(save) && identical(old$files, back$files) &&
           identical(old$format, new$format)) {
         return(invisible(FALSE))
       }
       new$saved <- old$saved %||% new$saved
-      writeLines(enc2utf8(.json(new)), f, useBytes = TRUE)
+      .write_lines_atomic(enc2utf8(.json(new)), f)
       return(invisible(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
-  writeLines(enc2utf8(nj), f, useBytes = TRUE)
+  .write_lines_atomic(enc2utf8(nj), f)
   invisible(TRUE)
 }
 
 .from_json <- function(txt) jsonlite::fromJSON(txt, simplifyVector = FALSE)
+
+# A study's row of the study list, kept beside its state (summary.json):
+# what the list shows, read without the whole state (its planner and its
+# ARD sheets).  Made again from the state whenever the state is not the
+# one it was made from (the state file's time and size are kept in it), so
+# every write of the state is followed, whoever wrote it.
+.summary_file <- function(id, home = tflplanner_home()) {
+  file.path(.store_dir(id, home), "summary.json")
+}
+
+.state_stamp <- function(f) {
+  i <- file.info(f, extra_cols = FALSE)
+  paste(format(as.numeric(i$mtime), digits = 15L), format(i$size, scientific = FALSE))
+}
+
+.study_summary <- function(id, home = tflplanner_home()) {
+  f <- .state_file(id, home)
+  if (!file.exists(f)) return(NULL)
+  stamp <- .state_stamp(f)
+  sf <- .summary_file(id, home)
+  if (file.exists(sf)) {
+    s <- tryCatch(jsonlite::fromJSON(sf, simplifyVector = FALSE), error = function(e) NULL)
+    if (identical(s$stamp, stamp)) return(s)
+  }
+  st <- .read_state(id, home)
+  if (is.null(st)) return(NULL)
+  n <- function(x) length(x$output_id %||% list())
+  s <- list(stamp = stamp, format = st$format %||% 1L, files = !is.null(st$files),
+            tflplanner = st$tflplanner, saved = st$saved, path = st$path,
+            meta = st$meta, reports = n(st$planner$outputs),
+            analyses = n(st$planner$ard$analyses))
+  # (not written: the list is still right, made from the state next time)
+  try(writeLines(enc2utf8(.json(s)), sf, useBytes = TRUE), silent = TRUE)
+  s
+}
+
+# The head of a study's study.yml, read as lines (no yaml, no tflspec): its
+# SPEC form (`spec_version:`) and the tflplanner that saved it last
+# (`tflplanner:`, the last line of that name)
+.study_yml_head <- function(path) {
+  f <- file.path(path %||% "", .study_file())
+  l <- if (file.exists(f)) {
+    tryCatch(readLines(f, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+  } else character()
+  key <- function(k) {
+    v <- grep(paste0("^", k, ":"), l, value = TRUE)
+    v <- gsub("^['\"]|['\"]$", "", trimws(sub(paste0("^", k, ":"), "", v)))
+    if (length(v)) v[[length(v)]] else NA_character_
+  }
+  list(found = length(l) > 0L,
+       spec_version = suppressWarnings(as.integer(key("spec_version"))),
+       tflplanner = key("tflplanner"))
+}
+
+# A study of an older version than this tflplanner (1-1-8-4): its study.yml
+# of another SPEC form, or its state of an earlier form (one opening reads
+# all its files again).  Judged from the heads only, never by opening it
+# (1-1-8-6).  A folder not found is not judged (the list marks it).
+.study_is_old <- function(sm, head) {
+  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < .state_format
+  spec_old <- isTRUE(head$found) &&
+    !identical(head$spec_version, as.integer(.tflspec_spec_version()))
+  state_old || spec_old
+}
+
+# Whether the study opened last is opened when a session starts: registered
+# and of this version.  An old one is not (1-1-8-6): the session starts with
+# no study open, the list shows its old mark, and opening it from there
+# shows what its older version needs (1-1-8-5)
+.opens_at_start <- function(id, home = tflplanner_home()) {
+  .move_old_stores(home)
+  sm <- tryCatch(.study_summary(id, home), error = function(e) NULL)
+  # (a save that did not finish: its study.yml may be half written, and the
+  # open is what puts it back, #1125)
+  !is.null(sm) && (isTRUE(file.exists(.journal_file(sm$path %||% ""))) ||
+                     !.study_is_old(sm, .study_yml_head(sm$path)))
+}
 
 # The state file as this process last wrote it, and the planner it wrote it
 # from (.merge_saved(): a save from that planner with the file unchanged

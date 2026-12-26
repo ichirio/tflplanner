@@ -1,16 +1,18 @@
+spec_version: 3
 id: L-16-2-7
 kind: listing
 label: Listing of severe treatment-emergent adverse events
-extends:
-  - defaults
+template:
+  name: tflspec_v1/page_standard
 data:
-  source: dataset
-  dataset: ADAE
-  where: !r AESEV == "SEVERE" & TRTEMFL == "Y"
-  sort:
-    - TRT01AN
-    - USUBJID
-    - ASTDT
+  - id: adae_sub
+    from: ADAE
+    population: SAF
+    where: !r AESEV == "SEVERE" & TRTEMFL == "Y"
+    arrange:
+      - TRT01AN
+      - USUBJID
+      - ASTDT
 content:
   - plan_listing:
       cols:
@@ -62,10 +64,10 @@ content:
       type: multiline
   - plan_paginate_rows:
       max_rows: 22
+tokens:
+  OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
-  tokens:
-    OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
 

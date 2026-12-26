@@ -1,8 +1,8 @@
-# The AI drafts tab's step 4, the list (tflspec::tfl_ai_outputs()): every
+# The AI drafts tab's step 4, the list (tflplanner::tfl_ai_outputs()): every
 # report the AI was asked for, its draft (ai/spec/outputs) and whether it
 # is adopted into the study (spec/outputs).  A row's RTF opens from here;
 # the reports ticked -- at first the drafts new to the study or newer than
-# its report -- are adopted (copied, tflspec::tfl_ai_adopt()).  One
+# its report -- are adopted (copied, tflplanner::tfl_ai_adopt()).  One
 # confirmation lists them: the ones the study has already are overwritten
 # only by their own button, beside the warning of what may be lost, with
 # what changes (tfl_ai_adopted_diff()).  The study is read again, so the
@@ -12,28 +12,85 @@
 # The list as the table shows it (NULL: no study, or tflspec cannot list)
 .ai_list <- function(dir) {
   if (is.null(dir) || !dir.exists(dir)) return(NULL)
-  d <- tryCatch(suppressWarnings(tflspec::tfl_ai_outputs(dir)), error = function(e) NULL)
+  d <- tryCatch(suppressWarnings(tfl_ai_outputs(dir)), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "title", "population", "split", "status", "adopted", "rtf", "problem",
               "questions", "file", "toc_id", "request")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
   }
+  # (a draft whose R calls a function a draft may not: not adoptable, the
+  # function and the place its problem when the check gave it none, 6-1-6-3)
+  d$refused <- rep(NA_character_, nrow(d))
+  has <- which(!is.na(d$file) & nzchar(d$file))
+  if (length(has)) {
+    ref <- tryCatch(.ai_adopt_refused(dir, file.path(dir, d$file[has]), d$output_id[has]),
+                    error = function(e) character())
+    hit <- match(names(ref), d$output_id)
+    d$refused[hit] <- unname(ref)
+    # (a report the collection marked error says the collection's problem)
+    say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
+    d$problem[hit[say]] <- unname(ref)[say]
+  }
+  d$rtf <- .ai_list_rtf(dir, d$output_id, d$rtf)
   d
+}
+
+# Each report's RTF as step 4 opens it (#1185): the latest official run's
+# (runs/<id>/output/tfl, .latest_ok(): the one reader of the runs), else
+# the agent's build's (ai/built.csv, output/tfl) while that file is there;
+# NA when neither is.  `rtf`: tfl_ai_outputs()'s, relative to the study.
+# The run's file: the same relative path in the batch folder, else the
+# report's own name there ({output_id}.rtf, the default file).
+.ai_list_rtf <- function(dir, ids, rtf) {
+  ids <- as.character(ids)
+  rtf <- as.character(rtf)
+  if (!length(ids)) return(rtf)
+  ok <- tryCatch(.latest_ok(list(path = dir), ids), error = function(e) NULL)
+  out <- rep(NA_character_, length(ids))
+  for (i in seq_along(ids)) {
+    b <- if (is.null(ok)) NA_character_ else ok$path[i]
+    if (!is.na(b)) {
+      cand <- c(if (!is.na(rtf[i]) && nzchar(rtf[i])) file.path(b, rtf[i]),
+                file.path(b, "output", "tfl", paste0(ids[i], ".rtf")))
+      cand <- cand[file.exists(cand)]
+      if (length(cand)) {
+        out[i] <- cand[1L]
+        next
+      }
+    }
+    if (!is.na(rtf[i]) && nzchar(rtf[i]) && file.exists(file.path(dir, rtf[i]))) out[i] <- rtf[i]
+  }
+  out
+}
+
+# A file opened by the OS (`opener`, the app's): NULL when it went, else
+# why not -- the opener stopped or warned, or (Linux) there is no
+# xdg-open to hand it to
+.ai_open_file <- function(full, opener) {
+  if (identical(opener, .external_browser) && .Platform$OS.type != "windows" &&
+      !identical(Sys.info()[["sysname"]], "Darwin") &&
+      !nzchar(Sys.which(Sys.getenv("R_BROWSER", "xdg-open")))) {
+    return("no program to open it")
+  }
+  tryCatch({
+    opener(full)
+    NULL
+  }, warning = function(w) conditionMessage(w), error = function(e) conditionMessage(e))
 }
 
 # What adopting the rows would do, or NULL when it cannot say: output_id,
 # status (new / replace / same / no draft)
 .ai_adopt_plan <- function(dir, ids) {
-  p <- tryCatch(tflspec::tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
+  p <- tryCatch(tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
   if (!is.data.frame(p)) return(NULL)
   p
 }
 
 # The differences of the reports adopting replaces
-# (tflspec::tfl_ai_adopted_diff()), or NULL
+# (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tflspec::tfl_ai_adopted_diff(dir, id))),
+  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
                 error = function(e) NULL)
   if (is.data.frame(d) && nrow(d)) d else NULL
 }
@@ -41,7 +98,7 @@
 #' @noRd
 ai_list_panel <- function(ns, t) {
   bslib::nav_panel(
-    paste0("4 ", t("Copy into the study"), " (tfl_ai_adopt)"), value = "list",
+    .ai_step_title("4", t("Copy into the study"), "tfl_ai_adopt"), value = "list",
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2",
       shiny::h6(class = "mb-0 me-auto", with_tip(
@@ -59,12 +116,22 @@ ai_list_panel <- function(ns, t) {
       shiny::uiOutput(ns("list_ticked"), inline = TRUE),
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
-    shiny::uiOutput(ns("list_empty")),
-    DT::DTOutput(ns("list_table")),
+    # (the table within the window: its columns' widths fixed, a long text
+    # cut to two lines -- .ai_clamp_cells())
+    shiny::tags$style(shiny::HTML(
+      "table.ai-list-fixed { table-layout: fixed; width: 100% !important; }
+       table.ai-list-fixed td, table.ai-list-fixed th { vertical-align: top; white-space: normal !important; }
+       table.ai-list-fixed td { overflow-wrap: anywhere; }
+       table.ai-list-fixed th { word-break: keep-all; }
+       .ai-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+         -webkit-box-orient: vertical; overflow: hidden; }")),
+    # (the message slot, empty while there is a list, and the table in one
+    # box: the panel's 24 px gap once, not again for the empty slot, G17)
+    shiny::div(shiny::uiOutput(ns("list_empty")), DT::DTOutput(ns("list_table"))),
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
          e.preventDefault();
-         Shiny.setInputValue(this.dataset.ns + 'open_rtf', {file: this.dataset.file, n: Date.now()},
+         Shiny.setInputValue(this.dataset.ns + 'open_rtf', {file: this.dataset.file, id: this.dataset.id, n: Date.now()},
                              {priority: 'event'});
        });
        $(document).off('change.aick').on('change.aick', '.ai-adopt-ck', function() {
@@ -76,7 +143,8 @@ ai_list_panel <- function(ns, t) {
 # The rows a draft can be adopted from (its file, a state not an error)
 # and, of them, the ones the list ticks at first: not adopted yet
 .ai_adoptable <- function(d) {
-  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer"))
+  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer")) &
+    (if (is.null(d$refused)) TRUE else is.na(d$refused))
 }
 # A report's copy state: "new" (not in the study), "replace" (the draft is
 # newer), "same", or NA (no draft to copy).  `plan` is .ai_adopt_plan()'s
@@ -99,18 +167,38 @@ ai_list_panel <- function(ns, t) {
   d$output_id[.ai_adoptable(d) & state %in% c("new", "replace")]
 }
 
+# Whether step 4 has been opened in this session (`input$step`, the steps'
+# tabs, once "list"): TRUE from then on.  The list is read only from then:
+# it checks every draft's R, many seconds with a hundred reports, and is
+# not wanted at every start.
+.ai_list_opened <- function(input) {
+  opened <- shiny::reactiveVal(FALSE)
+  o <- shiny::observe({
+    if (identical(input$step, "list")) {
+      opened(TRUE)
+      o$destroy()
+    }
+  })
+  opened
+}
+
 # The server part: `path()` the study's folder, `ver()` bumped when the
-# answers are checked again, `reload_now()` the app's
+# answers are checked again, `reload_now()` the app's.  `shown()`: whether
+# step 4 has been opened (.ai_list_opened()); until then the list is not
+# read (NULL, as with no study).
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE) {
+                           dirty = function() FALSE, levels = function() NULL,
+                           shown = function() TRUE) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
+    if (!isTRUE(shown())) return(NULL)
     ver()
     again()
-    .ai_list(path())
+    # (the levels step 3 shows laid over it: one level a report)
+    .ai_list_levels(.ai_list(path()), shiny::isolate(levels()))
   })
   # what copying each adoptable report would do (the plan asked once)
   copy_state <- shiny::reactive({
@@ -135,7 +223,9 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     first <- .ai_ticked_first(d, copy_state())
     ticked(if (is.null(seen$ids)) first
            else union(intersect(ticked(), d$output_id[.ai_adoptable(d)]), setdiff(first, seen$ids)))
-    seen$ids <- d$output_id
+    # (a report with no draft yet -- "not answered" -- is not seen: its draft,
+    # when it comes, is ticked)
+    seen$ids <- d$output_id[.ai_adoptable(d)]
   }, ignoreNULL = FALSE)
   shiny::observeEvent(path(), seen$ids <- NULL, ignoreInit = TRUE)
   shiny::observeEvent(input$ck_toggle, {
@@ -191,15 +281,21 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     ck <- sprintf("<input type=\"checkbox\" class=\"ai-adopt-ck\" data-ns=\"%s\" data-id=\"%s\"%s%s>",
                   ns(""), htmltools::htmlEscape(d$output_id, attribute = TRUE),
                   ifelse(d$output_id %in% on, " checked", ""), ifelse(ok, "", " disabled"))
-    rtf <- ifelse(!is.na(d$rtf) & nzchar(d$rtf), sprintf(
-      "<a href=\"#\" class=\"ai-open-rtf\" data-ns=\"%s\" data-file=\"%s\">%s</a>",
-      ns(""), htmltools::htmlEscape(d$rtf, attribute = TRUE), t("Open")), "")
+    # (no RTF: a dash that says why when clicked, not an empty cell)
+    has_rtf <- !is.na(d$rtf) & nzchar(d$rtf)
+    rtf <- sprintf(
+      "<a href=\"#\" class=\"ai-open-rtf%s\" data-ns=\"%s\" data-id=\"%s\" data-file=\"%s\">%s</a>",
+      ifelse(has_rtf, "", " text-muted"), ns(""), htmltools::htmlEscape(d$output_id, attribute = TRUE),
+      htmltools::htmlEscape(ifelse(has_rtf, d$rtf, ""), attribute = TRUE),
+      ifelse(has_rtf, t("Open"), "\u2014"))
     # (tflspec's words in the app's language: the state, adopted)
     tw <- function(x) ifelse(is.na(x) | !nzchar(x), "", vapply(as.character(x), t, ""))
     # (what copying would do, in plain words)
     state_words <- c(new = t("Not copied"), replace = t("The draft is newer (can overwrite)"),
                      same = t("Copied (same)"))
     copy_cell <- unname(state_words[as.character(copy_state())])
+    # (a draft refused for its R: not adoptable, said in the row)
+    copy_cell[!is.na(d$refused)] <- t("Not adoptable: its R calls a function a draft may not use")
     # (a report's status in this list's words: "ok" and "error" are kept in
     # English elsewhere, as program states)
     # (the check's three levels: ERROR, WARNING, OK -- step 3's words)
@@ -212,27 +308,40 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       out
     }
     # (a warning's or an error's reason under it, from ai/manifest.csv)
-    v <- data.frame(ck, d$output_id, d$title, d$population, d$split,
+    v <- data.frame(ck, d$output_id, .ai_clamp_cells(d$title), d$population, d$split,
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
-                                     .ai_manifest_reasons(path())),
-                    copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
-    names(v) <- c(t("Tick to copy"), "output_id", t("Title (title)"), t("Analysis set (population)"),
-                  t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
+                                     .ai_manifest_reasons(path()), t),
+                    copy_cell, rtf, .ai_clamp_cells(d$problem), stringsAsFactors = FALSE)
+    names(v) <- c(t("Tick to copy"), t("Report ID (output_id)"), t("Title (title)"),
+                  t("Analysis set (population)"), t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
                   t("First problem"))
     v[is.na(v)] <- ""
-    # (the boxes and the RTF links: not escaped)
-    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% c(t("Tick to copy"), t("Check"), "RTF")),
-                  selection = "none",
-                  options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = TRUE))
+    # (the boxes, the RTF links and the cells cut to two lines: HTML made
+    # here, their texts escaped)
+    html <- c(t("Tick to copy"), t("Title (title)"), t("Check"), "RTF", t("First problem"))
+    # (within 1100 px: the columns' widths fixed, a long text two lines and
+    # its whole on hover)
+    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% html),
+                  selection = "none", class = "display compact ai-list-fixed",
+                  style = "default", width = "100%",
+                  options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
+                                 autoWidth = FALSE,
+                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])),
+                                                                rtf = any(has_rtf))))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
     p <- path()
-    if (!nzchar(f) || is.null(p)) return()
+    if (is.null(p)) return()
+    if (!nzchar(f)) {
+      return(notify(sprintf(t("%s has no RTF yet: copy it into the study, then make an official run."),
+                            input$open_rtf$id %||% ""), "warning"))
+    }
     full <- if (grepl("^(/|[A-Za-z]:)", f)) f else file.path(p, f)
     if (!file.exists(full)) return(notify(sprintf(t("No file %s."), f), "warning"))
-    opener <- getOption("tflplanner.open_folder", .external_browser)
-    opener(normalizePath(full))
+    full <- normalizePath(full)
+    why <- .ai_open_file(full, getOption("tflplanner.open_folder", .external_browser))
+    if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, full), "warning")
   })
   # the reports ticked, apart: those not in the study yet, those it has
   # with an older draft (copying overwrites the study's), and the same ones
@@ -282,7 +391,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
         if (!is.null(diff)) shiny::tags$details(
           open = NA, shiny::tags$summary(sprintf(t("What replacing changes (%d)"), nrow(diff))),
           table_of(diff, c("output_id", "where", "change", "adopted", "draft"),
-                   c("output_id", t("Where"), t("Change"), t("In the study"), t("Draft"))))),
+                   c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         if (length(s$over)) .btn(ns("adopt_over"), sprintf(t("Overwrite %d and copy"), length(s$over)),
@@ -291,19 +400,44 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                                   class = "btn-primary")),
       size = "xl", easyClose = TRUE))
   })
+  # One adopt at a time: the button off and a progress bar while it runs
+  # (the messages go out as they are sent, before the run ends), on again
+  # when it ends, on an error too
+  adopting <- FALSE
   do_adopt <- function(fresh, over) {
     shiny::removeModal()
+    if (adopting) return()
     if (unsaved()) return()
+    adopting <<- TRUE
+    session$sendCustomMessage("ai-disable", list(id = ns("adopt"), on = TRUE))
+    on.exit({
+      adopting <<- FALSE
+      session$sendCustomMessage("ai-disable", list(id = ns("adopt"), on = FALSE))
+    }, add = TRUE)
+    shiny::withProgress(message = t("Adopt (copy) into the study"),
+                        .do_adopt_run(fresh, over))
+  }
+  .do_adopt_run <- function(fresh, over) {
     p <- path()
     # (each call NULL when it failed: guarded() said why)
-    done_fresh <- if (length(fresh)) !is.null(guarded(tflspec::tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE)))
-    done_over <- if (length(over)) !is.null(guarded(tflspec::tfl_ai_adopt(p, outputs = over, overwrite = TRUE)))
+    r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
+    r_over <- if (length(over)) guarded(tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
     again(again() + 1L)
-    n_fresh <- if (isTRUE(done_fresh)) length(fresh) else 0L
-    n_over <- if (isTRUE(done_over)) length(over) else 0L
+    # (a draft with an ERROR is not copied: tflspec says which, and why)
+    skipped <- c(.ai_adopt_skipped(r_fresh), .ai_adopt_skipped(r_over))
+    if (length(skipped)) {
+      notify(paste0(sprintf(t("%d drafts were not copied: they have an ERROR (fix them in step 3 and check again)."),
+                            length(skipped)), " ",
+                    paste0(names(skipped), ": ", skipped, collapse = "; ")),
+             "error")
+    }
+    fresh <- setdiff(if (!is.null(r_fresh)) fresh, names(skipped))
+    over <- setdiff(if (!is.null(r_over)) over, names(skipped))
+    n_fresh <- length(fresh)
+    n_over <- length(over)
     if (!(n_fresh + n_over)) return()
     # (saved too: their programs and batch.R written, for a run)
-    adopted <- c(if (isTRUE(done_fresh)) fresh, if (isTRUE(done_over)) over)
+    adopted <- c(fresh, over)
     saved <- isTRUE(reload_now(save = TRUE, after = function(x) .ai_apply_toc_batches(x, p, adopted)))
     notify(if (saved) sprintf(t("%d reports adopted (copied) into the study, %d of them replaced: on the Report list."),
                               n_fresh + n_over, n_over)
@@ -322,6 +456,18 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   invisible(listed)
 }
 
+# The drafts tflplanner::tfl_ai_adopt() did not copy because they have an
+# ERROR (status "skipped (error)"), each its first problem, named by the
+# report; none: character()
+.ai_adopt_skipped <- function(res) {
+  if (!is.data.frame(res) || !all(c("output_id", "status") %in% names(res))) return(character())
+  i <- res$status %in% "skipped (error)"
+  if (!any(i)) return(character())
+  why <- if ("problem" %in% names(res)) as.character(res$problem[i]) else rep(NA_character_, sum(i))
+  why[is.na(why) | !nzchar(why)] <- "ERROR"
+  stats::setNames(why, as.character(res$output_id[i]))
+}
+
 # Whether a report's file (from the study folder) is the study's own,
 # spec/outputs -- not a draft in the AI's area, ai/spec/outputs
 .ai_in_study_spec <- function(f) {
@@ -338,7 +484,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 # toc.yml's batches: a data frame batch, output_id (none: no row)
 .ai_toc_batches <- function(p) {
   none <- data.frame(batch = character(), output_id = character(), stringsAsFactors = FALSE)
-  f <- if (!is.null(p)) file.path(p, "spec", "toc.yml")
+  f <- if (!is.null(p)) tflspec::.study_path("toc", p)
   if (is.null(f) || !file.exists(f)) return(none)
   y <- tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   if (!is.list(y)) return(none)
@@ -393,7 +539,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   if (is.null(p) || !length(ids) || !dir.exists(file.path(p, "ai"))) return(none)
   m <- .ai_adopted_marks(p, ids)
   # (the study's reports with places still to confirm: tfl_ai_confirm())
-  cf <- tryCatch(tflspec::tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
+  cf <- tryCatch(tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
   confirm <- if (is.data.frame(cf) && nrow(cf)) intersect(ids, unique(cf$output_id)) else character()
   list(newer = names(m)[m == "newer"], confirm = confirm)
 }
@@ -415,16 +561,60 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   stats::setNames(trimws(m$reason), m$output_id)
 }
 
+# Step 4's columns' widths (percent of the table: the table fits a window
+# 1100 px wide, 6-6-6-5), in the order of the list's columns
+.ai_list_col_defs <- function(problems = TRUE, rtf = TRUE) {
+  # (a column no row has anything in -- no report with a problem, no RTF
+  # yet -- is not shown, its room the title's; a heading not broken inside
+  # a word; the tick's column as narrow as its heading, #1203 G17)
+  w <- c(5, 10, 19, 11, 7, 12, 11, 5, 20)
+  hide <- c(rep(FALSE, 7L), !rtf, !problems)
+  w[3L] <- w[3L] + sum(w[hide])
+  w[hide] <- 0
+  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = paste0(w[[i]], "%")))
+  for (i in which(hide)) d[[i]]$visible <- FALSE
+  d
+}
+
+# A long text cut to two lines in its cell, the whole of it on hover
+# (HTML, escaped; NA or empty: "")
+.ai_clamp_cells <- function(x) {
+  x <- as.character(x)
+  out <- rep("", length(x))
+  has <- !is.na(x) & nzchar(x)
+  e <- htmltools::htmlEscape(x[has], attribute = TRUE)
+  out[has] <- sprintf("<div class=\"ai-clamp2\" title=\"%s\">%s</div>", e, e)
+  out
+}
+
 # The Check cell of step 4's list: the status, and under it the reason of a
 # warning or an error (HTML; the texts escaped).  `status`: the cell's words,
 # `raw`: the report's status (ok / warning / error ...), `reason`: the
 # reasons, as .ai_manifest_reasons() gives them, or NULL.
-.ai_status_cells <- function(status, raw, ids, reason) {
+.ai_status_cells <- function(status, raw, ids, reason, t = identity) {
   out <- htmltools::htmlEscape(status)
   if (is.null(reason)) return(out)
-  why <- unname(reason[match(ids, names(reason))])
+  why <- .ai_reason_words(unname(reason[match(ids, names(reason))]), t)
   show <- as.character(raw) %in% c("warning", "error") & !is.na(why)
-  out[show] <- sprintf("%s<div class=\"small text-muted ai-reason\">%s</div>", out[show],
-                       htmltools::htmlEscape(why[show]))
+  out[show] <- sprintf("%s<div class=\"small text-muted ai-reason ai-clamp2\" title=\"%s\">%s</div>", out[show],
+                       htmltools::htmlEscape(why[show], attribute = TRUE), htmltools::htmlEscape(why[show]))
   out
+}
+
+# A reason of the collection's own (ai/manifest.csv, the check's `first`)
+# in the app's words; a check's problem (a draft's place and what is wrong
+# there) stays as the check wrote it
+.ai_reason_words <- function(x, t = identity) {
+  x <- as.character(x)
+  fixed <- c("listed in the answer's `reports`, but the answer has no report file for it",
+             "no draft has been written for it yet", .ai_no_reason_text)
+  words <- c(t("listed in the answer's `reports`, but the answer has no report file for it"),
+             t("no draft has been written for it yet"), t("the check gave no reason: check again"))
+  i <- match(x, fixed)
+  x[!is.na(i)] <- words[i[!is.na(i)]]
+  pat <- "^another draft of request (.+) has an error: fix it, then check again$"
+  o <- !is.na(x) & grepl(pat, x)
+  x[o] <- sprintf(t("another draft of request %s has an error: fix it, then check again"),
+                  sub(pat, "\\1", x[o]))
+  x
 }

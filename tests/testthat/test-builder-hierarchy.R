@@ -117,19 +117,22 @@ test_that("an order by any statistic of the ARD, or a key of the user's", {
   expect_identical(unname(.sort_key_choices("n", hier = FALSE)), "alpha")
 })
 
-test_that("a hierarchy counted of a denominator has the subjects per group", {
+test_that("a hierarchy's header N is its BIGN's, not the hierarchy's denominator", {
   p <- hier_planner()
   expect_true(.has_group_n(p, "T-AE", "TRT01A"))
+  # the hierarchy alone: its denominator counts the subjects per group too,
+  # but the header reads BIGN only (tflspec#969)
   a <- ard_rows(p, "analyses", "T-AE")
-  a$denominator <- NA
   a$output_id <- NULL
+  a <- a[a$analysis_id != "BIGN", , drop = FALSE]
+  expect_identical(a$denominator, "adsl_saf")
   expect_false(.has_group_n(set_ard_rows(p, "analyses", "T-AE", a), "T-AE", "TRT01A"))
 })
 
 test_that("the builder opens on a hierarchy table, and writes its order", {
   skip_on_cran()
   local_home()
-  s <- create_study("BH", planner = hier_planner())
+  s <- new_study("BH", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -145,8 +148,8 @@ test_that("the builder opens on a hierarchy table, and writes its order", {
     expect_match(h, "Most frequent first (ties by name)", fixed = TRUE)
     expect_match(h, "Counted in", fixed = TRUE)
     expect_no_match(h, "Rows: variables in order", fixed = TRUE)
-    # no warning about the subjects per group: the denominator counts them
-    expect_no_match(h, "a header's (N=n) prints NA", fixed = TRUE)
+    # no warning about the subjects per group: the starter wrote BIGN
+    expect_no_match(h, "reads its N from BIGN", fixed = TRUE)
     bf <- session$userData$bform
     b <- function(x) paste0("b", bf$n, "_", x)
     v <- list()
@@ -221,7 +224,7 @@ test_that("an order of the sheets' own is kept, and the card's order is one clic
   tb <- sheet_rows(p, "tables", "T-AE")
   tb$output_id <- NULL
   tb$sort <- "group1 | -n"
-  s <- create_study("BO", planner = set_sheet_rows(p, "tables", "T-AE", tb))
+  s <- new_study("BO", planner = set_sheet_rows(p, "tables", "T-AE", tb))
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -302,7 +305,7 @@ test_that("an ARD read without its hierarchy takes the analysis's: the levels, n
 test_that("the hierarchy's levels are fixed chips, the last the label; normalize_ard() has the overall row", {
   skip_on_cran()
   local_home()
-  s <- create_study("BF", planner = hier_planner())
+  s <- new_study("BF", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -341,7 +344,7 @@ test_that("the hierarchy's levels are fixed chips, the last the label; normalize
 test_that("opening the builder on an ARD just read writes nothing: the study stays saved", {
   skip_on_cran()
   local_home()
-  s <- create_study("BD", planner = hier_planner())
+  s <- new_study("BD", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   # as the review's preview read it: no hierarchy seen (the old reading)

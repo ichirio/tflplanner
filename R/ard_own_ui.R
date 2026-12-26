@@ -195,9 +195,12 @@ own_function_checks <- function(study) {
     stringsAsFactors = FALSE), "analyses")
   code <- tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"), part = "body")
   stop_at <- match("# ---- analyses ----", code)
-  # the analysis pipes its data into the call: `ard_try <- adsl_saf |>`
-  call <- code[grep("^ard_try <- ", code)[1L]]
-  obj <- sub("^ard_try <- ([A-Za-z0-9_.]+).*$", "\\1", call)
+  # the analysis pipes its data into the call: `.ard_try <- adsl_saf |>`
+  # (`ard_try` before tflspec#867)
+  call <- code[grep("^[.]?ard_try <- ", code)[1L]]
+  # (none found: the try says so, as a data error, not a try on NA)
+  if (is.na(call)) return("stop(\"the ARD program names no data for the analysis\")")
+  obj <- sub("^[.]?ard_try <- ([A-Za-z0-9_.]+).*$", "\\1", call)
   c(code[seq_len(stop_at - 1L)], paste(".data <-", obj))
 }
 
@@ -287,15 +290,12 @@ try_ard_function <- function(study, name, dataset = NA_character_,
     "}, error = function(e) { .res$error <<- paste(\"[function]\", conditionMessage(e)); NULL })",
     sprintf("saveRDS(.res, %s)", q(f_out)))
   f_script <- file.path(tmp, "try.R")
-  writeLines(enc2utf8(script), f_script, useBytes = TRUE)
   t0 <- Sys.time()
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f_script,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(script, study$path, timeout, file = f_script)
   res <- if (file.exists(f_out)) readRDS(f_out) else
     list(problems = NULL, ard = NULL,
          error = if (isTRUE(px$timeout)) sprintf("It did not finish in %d seconds.", timeout)
-                 else .first_error(px$stdout) %||% "It could not be tried.")
+                 else .first_error(px$stdout, none = "It could not be tried."))
   res$seconds <- round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
   file_now <- if (!is.na(own$study_file[k])) file.path(study$path, own$study_file[k]) else own$company_file[k]
   p <- res$problems
@@ -432,6 +432,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
 #' # a function in the company standards, and a copy of it in the study
 #' s <- new_ard_function(s, "ard_my_mean", where = "company", test = FALSE)
 #' own <- own_ard_functions(s)
+#' dir.create(file.path(s$path, "programs/ard/functions"), showWarnings = FALSE)
 #' file.copy(own$company_file, file.path(s$path, "programs/ard/functions"))
 #' own_ard_functions(s)[, c("name", "where")]
 #' # the study's copy is overwritten with the company's

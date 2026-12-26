@@ -10,7 +10,7 @@ test_that("records, objects and by: [] survive opening and saving the study", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  x <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  x <- suppressMessages(sample_study_copy(home))
   d <- x$path %||% file.path(home, "studies", "SAMPLE-01")
   dy <- file.path(d, "spec", "data.yml")
   cat("records:", "  - id: TEAE", "    dataset: ADAE", "    where: !r TRTEMFL == \"Y\"",
@@ -19,9 +19,10 @@ test_that("records, objects and by: [] survive opening and saving the study", {
       sep = "\n", file = dy, append = TRUE)
   of <- file.path(d, "spec", "outputs", "T-14-1-1.yml")
   y <- readLines(of, encoding = "UTF-8")
-  at <- grep("^  analyses:", y)
-  y <- append(y, c("    - id: NALL", "      label: All subjects", "      method: total_n",
-                   "      data: adsl_saf", "      by: []"), at)
+  # (a report's analysis: is the list of its analyses, spec SR0120)
+  at <- grep("^analysis:", y)
+  y <- append(y, c("  - id: NALL", "    label: All subjects", "    method: total_n",
+                   "    data: adsl_saf", "    by: []"), at)
   writeLines(y, of, useBytes = TRUE)
   suppressMessages(reload_from_spec("SAMPLE-01", home = home))
   st <- suppressMessages(open_study("SAMPLE-01", home = home))

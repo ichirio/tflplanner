@@ -1,6 +1,7 @@
-# A report's ARD takes the code lists it inherits from its layers (the study
-# defaults, a pattern), as tflspec's helper gives them (tflspec #655): the
-# programs, builds and hashes all read them through .study_codelists().
+# A report's ARD takes the code lists it has of its own (the codelists sheet):
+# no layer gives it one since tflspec#857 (the study's lists are
+# study$codelists, the ADaM levels come from study$adam_meta).  The programs,
+# builds and hashes all read them through .study_codelists().
 # Fictional data (cards::ADSL).
 
 skip_on_cran()
@@ -17,21 +18,22 @@ cl_home <- function(env = parent.frame()) {
 cl_trt <- "TRT01A: [{value: Placebo}, {value: Xanomeline Low Dose}, {value: Xanomeline High Dose}]"
 
 cl_planner <- function() {
-  p <- add_output(new_planner(), "DM")
+  # (the company's tokens the built-in page header says: with none it stops)
+  p <- with_sample_tokens(add_output(new_planner(), "DM"))
   p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
   p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
                                   where = "SAFFL == \"Y\"")
   p$ard$analyses <- data.frame(
-    output_id = c("DM", "DM"), analysis_id = c("GROUPN", "AGE"),
+    output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
     by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
   p
 }
 
-# A study of the YAML spec, in step with its files, with: DM extending the
-# defaults (code list SEX there); DM2 extending the pattern pp (TRT01A and
-# SEX there); DM3 extending the defaults, with a list SEX of its own; and
+# A study of the YAML spec, in step with its files, with: DM and DM2
+# extending the defaults (code list SEX there); DM3 extending the
+# defaults, with a list SEX of its own; and
 # a left-over spec/codelists.yml (read by no one since tflspec #659) if
 # `file`.
 cl_study <- function(id, file = TRUE) {
@@ -45,20 +47,15 @@ cl_study <- function(id, file = TRUE) {
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
                                          label = c("OwnF", "OwnM"), order = c("1", "2")))
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
-  cat("codelists:\n  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]\n",
-      file = file.path(sp, "defaults.yml"), append = TRUE)
-  dir.create(file.path(sp, "patterns"))
-  # (a pattern with a page: tflspec's sheets name a pattern by its page
-  # rows, and a pattern with none is refused by the report sheet)
-  writeLines(c("codelists:", paste0("  ", cl_trt),
-               "  SEX: [{value: F, label: PatF}, {value: M, label: PatM}]",
-               "page:", "  titles:", "    1: {center: Pattern title}"),
-             file.path(sp, "patterns", "pp.yml"))
-  f <- file.path(sp, "outputs", "DM2.yml")
-  writeLines(sub("^  - defaults$", "  - patterns/pp", readLines(f)), f)
+  # (a study with no lists has `{}` for its defaults.yml: no key can follow it)
+  dflt <- file.path(sp, "defaults.yml")
+  x <- readLines(dflt, encoding = "UTF-8", warn = FALSE)
+  x <- x[!grepl("^[{][}][[:space:]]*$", x)]
+  writeLines(c(x, "codelists:", "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]"),
+             dflt, useBytes = TRUE)
   if (file) writeLines(cl_file_text, file.path(sp, "codelists.yml"))
   # (taken in as an open does it: the files changed outside are read)
   open_study(id)
@@ -68,7 +65,7 @@ cl_file_text <- "ANRIND: [{value: LOW, label: Low}, {value: HIGH, label: High}]"
 
 # A study of one report (DM) in step with its files, nothing in the layers
 cl_plain <- function(id) {
-  s <- create_study(id, planner = cl_planner())
+  s <- new_study(id, planner = cl_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   save_study(s)
 }
@@ -90,6 +87,36 @@ cl_ahead <- function(p, id = "DM") {
 }
 # a program without its banner (the date, the description)
 cl_body <- function(x) x[!grepl("^#", x)]
+# a table program without its plan_labels() step: tflspec writes one merged
+# step from the study's code lists when the program is generated from the
+# spec (tflspec #796); the view ahead of the spec (the sheets path) has none.
+# Nor does it have the page the spec path writes from the built-in standard
+# page configuration (tokens, the section's header and footer): those lines
+# go too, so what is compared is the table.
+cl_unlabel <- function(x) {
+  x <- cl_unpage(x)
+  i <- grep("  plan_labels(", x, fixed = TRUE)
+  if (!length(i)) return(x)
+  i <- i[1L]
+  # (its last line: `)` when it ends the pipe, `) |>` when a step follows,
+  # as a fold of the style's cards may put after it)
+  one <- grepl("\\)( \\|>)?$", x[i]) && !endsWith(x[i], "(")
+  j <- if (one) i else i + which(grepl("^  \\)( \\|>)?$", x[-seq_len(i)]))[1L]
+  last <- !endsWith(x[j], "|>")
+  x <- x[-(i:j)]
+  if (last) x[i - 1L] <- sub(" |>", "", x[i - 1L], fixed = TRUE)
+  x
+}
+cl_unpage <- function(x) {
+  # (its tokens = list(...) argument, on one line or several)
+  i <- grep("^  tokens = list\\(", x)[1L]
+  if (!is.na(i)) {
+    j <- if (grepl("),$", x[i])) i else i - 1L + which(x[-seq_len(i - 1L)] == "  ),")[1L]
+    x <- x[-(i:j)]
+  }
+  x <- x[!grepl("^  rtf_section\\(header = ", x)]
+  sub(", auto_section = TRUE", "", x, fixed = TRUE)
+}
 
 cl_ard <- function(s, id) .ard_spec_code(.ard_spec(s$planner$ard), id,
                                          codelists = .study_codelists(s$planner))
@@ -120,30 +147,28 @@ test_that("a left-over spec/codelists.yml is ignored: its lists reach no report 
   expect_false(grepl("ANRIND", txt, fixed = TRUE))
 })
 
-test_that("a report takes its layers' lists: defaults, a pattern; its own list wins", {
+test_that("a report has its own lists only: no layer (the defaults) gives it one", {
   cl_home()
   s <- cl_study("CL2")
   cl <- .study_codelists(s$planner)
-  expect_identical(cl_labels(cl, "DM", "SEX"), c("DefF", "DefM"))
-  expect_identical(sort(unique(cl$variable[cl$output_id == "DM"])), "SEX")
-  expect_identical(cl_labels(cl, "DM2", "SEX"), c("PatF", "PatM"))
-  expect_identical(cl$value[cl$output_id == "DM2" & cl$variable == "TRT01A"],
-                   c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose"))
-  # (DM3 has the defaults' list too: its own is the one)
+  expect_identical(unique(cl$output_id), "DM3")
+  expect_identical(cl_labels(cl, "DM", "SEX"), character())
+  expect_identical(cl_labels(cl, "DM2", "SEX"), character())
   expect_identical(cl_labels(cl, "DM3", "SEX"), c("OwnF", "OwnM"))
   # the sheet's columns, character like its rows
   expect_identical(names(cl), names(s$planner$sheets$codelists))
   expect_true(all(vapply(cl, is.character, NA)))
   # the programs
-  prog <- cl_ard(s, "DM")
-  expect_true("cl_sex <- c(F = \"DefF\", M = \"DefM\")" %in% prog)
-  expect_true("cl_trt01a <- c(\"Placebo\", \"Xanomeline Low Dose\", \"Xanomeline High Dose\")" %in%
-                cl_ard(s, "DM2"))
-  expect_true("cl_sex <- c(F = \"OwnF\", M = \"OwnM\")" %in% cl_ard(s, "DM3"))
-  expect_false(any(grepl("^cl_trt01a <- ", prog)))
+  expect_false(any(grepl("^cl_sex <- ", cl_ard(s, "DM"))))
+  expect_false(any(grepl("^cl_sex <- ", cl_ard(s, "DM2"))))
+  # (the ARD program: the list's codes in its order -- since tflspec's
+  # CANON-3 without labels, which are the report program's plan_labels();
+  # the labelled form is the tflspec before it)
+  expect_true(any(c("cl_sex <- c(\"F\", \"M\")", "cl_sex <- c(F = \"OwnF\", M = \"OwnM\")") %in%
+                    cl_ard(s, "DM3")))
 })
 
-test_that("an own list edited in the sheet wins at once; one removed there is the layer's again, or none", {
+test_that("an own list edited in the sheet wins at once; one removed there is none", {
   cl_home()
   s <- cl_study("CL3")
   p <- s$planner
@@ -153,18 +178,12 @@ test_that("an own list edited in the sheet wins at once; one removed there is th
   expect_false(identical(.planner_body(p), p$spec$base))
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM", "SEX"), c("EditM", "EditF"))
-  # DM3: the own list removed in the sheet: the report has none of its own
-  # any more, so the defaults' list is its list again (not the spec's copy
-  # of the own one)
+  # DM3: the own list removed in the sheet: the report has none (the
+  # defaults' list is study$codelists, not the report's)
   p$sheets$codelists <- p$sheets$codelists[!p$sheets$codelists$output_id %in% "DM3", , drop = FALSE]
   expect_identical(nrow(sheet_rows(p, "codelists", "DM3")), 0L)
   cl <- .study_codelists(p)
-  expect_identical(cl_labels(cl, "DM3", "SEX"), c("DefF", "DefM"))
-  expect_identical(cl_labels(cl, "DM2", "SEX"), c("PatF", "PatM"))
-  # a report removed from the sheets has no layer rows either
-  q <- p
-  q$outputs <- q$outputs[q$outputs$output_id != "DM2", , drop = FALSE]
-  expect_false("DM2" %in% .study_codelists(q)$output_id)
+  expect_identical(cl_labels(cl, "DM3", "SEX"), character())
 })
 
 test_that("an own list with no layer behind it, removed in the sheet, gives no rows and does not come back from the spec", {
@@ -185,29 +204,17 @@ test_that("a report that cannot be resolved does not stop the lists: the sheet's
   cl_home()
   s <- cl_study("CL4")
   p <- s$planner
-  p$spec$outputs[["DM2"]]$extends <- "patterns/nothing_here"
-  expect_error(tflspec::tfl_report_codelists(p$spec$study, p$spec$outputs))
+  p$spec$outputs[["DM2"]]$extends <- "nothing_here"
   cl <- expect_no_error(.study_codelists(p))
   expect_identical(unique(cl$output_id), "DM3")
 })
 
-test_that("the lists are asked of tflspec once for the same spec", {
-  cl_home()
-  s <- cl_study("CL5")
-  p <- s$planner
-  a <- .study_codelists(p)
-  k <- .report_codelists_cache$value
-  expect_identical(.study_codelists(p), a)
-  expect_identical(.report_codelists_cache$value, k)
-  # another list in a layer: asked again
-  p$spec$study$defaults$codelists$SEX[[1L]]$label <- "Girls"
-  expect_identical(cl_labels(.study_codelists(p), "DM", "SEX")[1L], "Girls")
-})
-
-test_that("the ARD built from the layers' lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
-  skip_if_not_installed("cards")
+test_that("the ARD built with a report's own lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
   cl_home()
   s <- save_study(cl_study("CL6"))
+  # (a new study sets a rounding: tflspec's fingerprint counts it, the app's
+  # too, tflplanner#1336)
+  expect_false(is.null(tflspec::tfl_study_rounding(s$planner$spec$study)))
   # the ARD program of the planner
   u <- update_study_ard(s, "DM2")
   expect_true(u$ok)
@@ -222,11 +229,31 @@ test_that("the ARD built from the layers' lists is built, not outdated (programs
   st <- .read_ard_status(s)
   h <- tflspec::tfl_ard_spec_hash(spec, "DM", dir = s$path,
                                   codelists = .study_codelists(s$planner))
-  expect_identical(h, st$definition[st$output_id == "DM"])
-  # (and as it would be with the sheet's rows only)
-  own <- s$planner$sheets$codelists
-  own <- own[!is.na(own$output_id), , drop = FALSE]
-  expect_false(identical(h, tflspec::tfl_ard_spec_hash(spec, "DM", dir = s$path, codelists = own)))
+  # (the console's build counts the rounding too: the app's now; the batch's
+  # fingerprint of the definition alone is the same definition)
+  expect_identical(.ard_hash_now(s, "DM"), st$definition[st$output_id == "DM"])
+  expect_true(h %in% .ard_hash_accepted(s, "DM"))
+})
+
+test_that("a study with no rounding line and no define.xml: the console's ARD is built, and so is an ARD recorded with the fingerprint of the definition alone", {
+  cl_home()
+  s <- save_study(cl_study("CL7"))
+  f <- file.path(s$path, "spec", "options.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  writeLines(y[!startsWith(y, "rounding:")], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
+  expect_null(tflspec::.adam_meta_used(s$planner$spec$study))
+  suppressMessages(tflspec::tfl_build_ard(s$planner$spec$study, dir = s$path, output_id = "DM", save = TRUE))
+  expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
+  expect_identical(.read_ard_status(s)$definition[1L], .ard_hash_now(s, "DM"))
+  # (the fingerprint of the definition alone: an ARD the app made before)
+  h <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"), "DM",
+                                  dir = s$path, codelists = .study_codelists(s$planner))
+  expect_true(h %in% .ard_hash_accepted(s, "DM"))
+  r <- .read_ard_status(s)
+  r$definition <- h
+  .write_ard_record(s, r)
+  expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
 })
 
 test_that("no spec: the sheet's lists as they are", {
@@ -241,7 +268,7 @@ test_that("no spec: the sheet's lists as they are", {
   expect_identical(.study_codelists(p), p$sheets$codelists)
 })
 
-test_that("the code lists' screen reads the sheet's rows of its report: the layers' lists are not shown", {
+test_that("the code lists' screen reads the sheet's rows of its report", {
   cl_home()
   s <- cl_study("CL7")
   p <- s$planner
@@ -249,7 +276,7 @@ test_that("the code lists' screen reads the sheet's rows of its report: the laye
   expect_identical(nrow(sheet_rows(p, "codelists", "DM")), 0L)
   expect_identical(nrow(sheet_rows(p, "codelists", "DM2")), 0L)
   expect_identical(sheet_rows(p, "codelists", "DM3")$label, c("OwnF", "OwnM"))
-  expect_gt(sum(.study_codelists(p)$output_id == "DM"), 0L)
+  expect_identical(sum(.study_codelists(p)$output_id == "DM"), 0L)
 })
 
 # ---- spec/codelists.yml: left over, ignored -----------------------------------
@@ -287,46 +314,32 @@ test_that("a program is written with the view ahead of the spec, like the one fr
   expect_false(anyNA(p$sheets$codelists$output_id))
   expect_false(is.null(.code_spec(p)))
   ahead <- cl_ahead(p)
-  expect_null(.code_spec(ahead))
+  # (the view ahead of its spec is bridged -- that report alone, #1203 G1 --
+  # not the planner's own spec, PR-3b: one report, one program by either path)
+  expect_false(identical(.code_spec(ahead), ahead$spec))
   for (id in c("DM", "DM2", "DM3")) {
     a <- program_code(p, id)
     b <- expect_no_error(program_code(cl_ahead(p, id), id))
     expect_false(any(grepl("does not hold", b, fixed = TRUE)))
-    # the inherited lists are the ARD program's: neither table program has
-    # a line for them (the sheets path with them would write plan_levels()
-    # for a variable the ARD does not read, which the spec path does not).
-    # (DM2 extends a pattern with no normalize_ard(): its two paths differ
-    # there, not in the lists)
-    if (id != "DM2") expect_identical(cl_body(b), cl_body(a))
+    # the inherited lists are the ARD program's (set_levels()): neither
+    # table program has a line for them; the labels reach the table through
+    # one plan_labels() (the sheets path has the lists its sheets hold: an
+    # own list, not the inherited ones)
+    expect_identical(cl_body(cl_unlabel(b)), cl_body(cl_unlabel(a)), info = id)
   }
 })
 
-test_that("the sheets path takes no inherited list a variable the ARD does not read would write", {
-  cl_home()
-  s <- cl_study("CL12")
-  p <- s$planner
-  cat("  AGEGR1: [{value: '<65', label: Young}, {value: '>=65', label: Old}]\n",
-      file = file.path(s$path, "spec", "defaults.yml"), append = TRUE)
-  p <- open_study("CL12")$planner
-  ahead <- cl_ahead(p)
-  expect_true("AGEGR1" %in% .study_codelists(p)$variable)
-  expect_identical(cl_body(program_code(ahead, "DM")), cl_body(program_code(p, "DM")))
-  expect_false(any(grepl("agegr1", program_code(ahead, "DM"), ignore.case = TRUE)))
-})
-
-test_that("the ARS reads a report's inherited lists: a condition on a label is the data's value", {
-  skip_if_not_installed("cards")
+test_that("the ARS reads a report's own lists: a condition on a label stops", {
+  # tflspec #796: the data hold the codes, so a `where` written with a label
+  # stops in the ARS as in the ARD program, and says the code to write
   cl_home()
   s <- cl_study("CL13")
   p <- s$planner
-  i <- which(p$ard$analyses$output_id == "DM2" & p$ard$analyses$analysis_id == "AGE")
-  p$ard$analyses$where[i] <- "SEX == \"PatF\""
+  i <- which(p$ard$analyses$output_id == "DM3" & p$ard$analyses$analysis_id == "AGE")
+  p$ard$analyses$where[i] <- "SEX == \"OwnF\""
   s$planner <- p
-  txt <- paste(utils::capture.output(utils::str(.ars_build(s)$ars, max.level = 99)),
-               collapse = "\n")
-  # (PatF is the pattern's label of F, a list DM2 has from its layer only)
-  expect_true(grepl("SEX == \\\"F\\\"", txt, fixed = TRUE))
-  expect_false(grepl("PatF", txt, fixed = TRUE))
+  # (OwnF is DM3's own label of F)
+  expect_error(.ars_build(s), "SEX: write \"F\" for \"OwnF\"", fixed = TRUE)
 })
 
 test_that("the study is saved after an edit, and spec/codelists.yml is left as it is", {
@@ -421,8 +434,12 @@ test_that("the other readers of the sheets leave an old workbook's rows with no 
     c("ANRIND", "LOW")
   expect_true(anyNA(s$planner$sheets$codelists$output_id))
   expect_false(anyNA(.study_table_spec(s)$codelists$output_id))
-  # (preview_pages() builds the table spec first: it stops later, on no data)
-  msg <- tryCatch(preview_pages(s$planner, "DM", data.frame()),
+  # (preview_pages() of the sheets -- a planner with no spec; with one it
+  # plans the report resolved, #964 -- builds the table spec first: it stops
+  # later, on no data)
+  p <- s$planner
+  p$spec <- NULL
+  msg <- tryCatch(preview_pages(p, "DM", data.frame()),
                   error = function(e) conditionMessage(e))
   expect_false(grepl("has no `output_id`", msg, fixed = TRUE))
 })

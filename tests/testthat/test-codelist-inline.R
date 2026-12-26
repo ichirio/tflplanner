@@ -1,5 +1,5 @@
-# A code list edited in place: a click on a column of the code lists' part
-# (1-1 part 4, a listing's, a figure's) opens its values and labels right
+# A code list edited in place: a click on a column of the report's code
+# lists' card opens its values and labels right
 # below, one at a time; and the table builder's rows as the code list of
 # `variable` (the variables sheet's labels and order).
 
@@ -23,7 +23,7 @@
   do.call(session$setInputs, v)
 }
 
-test_that("1-1 part 4: a click opens a column's code list in place, one at a time", {
+test_that("the card: a click opens a column's code list in place, one at a time", {
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T1", type = "table")
@@ -36,7 +36,7 @@ test_that("1-1 part 4: a click opens a column's code list in place, one at a tim
                                         value = c("F", "M", "WHITE"),
                                         label = c("Female", "Male", "White"),
                                         order = c("1", "2", "1")))
-  s <- create_study("CI", planner = p)
+  s <- new_study("CI", planner = p)
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(data.frame(USUBJID = c("1", "2"), SEX = c("F", "M"), RACE = "WHITE",
                      AGEGR1 = c("<65", ">=65"), SAFFL = "Y"),
@@ -47,58 +47,57 @@ test_that("1-1 part 4: a click opens a column's code list in place, one at a tim
     session$setInputs(ard_adata_pick = "adsl_saf")
     session$setInputs(adata_id = "adsl_saf", adata_from = "ADSL", adata_add = NULL,
                       adata_keep = NULL)
-    h <- output$adata_cl$html
+    h <- output$rep_cl$html
     # each line opens its list; a column without one can start one
-    expect_match(h, "Shiny.setInputValue(&#39;adata_cl_pick&#39;, &#39;SEX&#39;", fixed = TRUE)
-    expect_match(h, "adata_cl_new", fixed = TRUE)
+    expect_match(h, "Shiny.setInputValue(&#39;rep_cl_pick&#39;, &#39;SEX&#39;", fixed = TRUE)
+    expect_match(h, "rep_cl_new", fixed = TRUE)
     expect_match(h, "AGEGR1", fixed = TRUE)
-    expect_error(output$adata_cl_detail)          # nothing open
-    session$setInputs(adata_cl_pick = "SEX")
-    expect_match(output$adata_cl_detail$html, "Code list of SEX", fixed = TRUE)
-    expect_match(output$adata_cl$html, "table-active", fixed = TRUE)
-    g <- output$adata_cl_hot
+    expect_error(output$rep_cl_detail)          # nothing open
+    session$setInputs(rep_cl_pick = "SEX")
+    expect_match(output$rep_cl_detail$html, "Code list of SEX", fixed = TRUE)
+    expect_match(output$rep_cl$html, "table-active", fixed = TRUE)
+    g <- output$rep_cl_hot
     expect_match(g, "Female", fixed = TRUE)
     expect_false(grepl("White", g, fixed = TRUE))  # one column's grid only
     # an edit writes that column's rows, the others as they were
-    .cl_grid_edit(session, output, "adata_cl_hot", 2L, "label", "Men")
+    .cl_grid_edit(session, output, "rep_cl_hot", 2L, "label", "Men")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$variable, c("SEX", "SEX", "RACE"))
     expect_identical(d$label, c("Female", "Men", "White"))
-    expect_match(output$adata_cl$html, "M → Men", fixed = TRUE)
+    expect_match(output$rep_cl$html, "M → Men", fixed = TRUE)
     # another column: its grid instead (one at a time); its own click closes
-    session$setInputs(adata_cl_pick = "RACE")
-    expect_match(output$adata_cl_detail$html, "Code list of RACE", fixed = TRUE)
-    session$setInputs(adata_cl_pick = "RACE")
-    expect_error(output$adata_cl_detail)
+    session$setInputs(rep_cl_pick = "RACE")
+    expect_match(output$rep_cl_detail$html, "Code list of RACE", fixed = TRUE)
+    session$setInputs(rep_cl_pick = "RACE")
+    expect_error(output$rep_cl_detail)
     # a list for a column without one, typed in its grid
-    session$setInputs(adata_cl_new = "AGEGR1")
-    expect_match(output$adata_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
-    .cl_grid_edit(session, output, "adata_cl_hot", 1L, "value", "<65")
+    session$setInputs(rep_cl_new = "AGEGR1")
+    expect_match(output$rep_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
+    .cl_grid_edit(session, output, "rep_cl_hot", 1L, "value", "<65")
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "AGEGR1"], "<65")
     # the values its data has that the list lacks: added, and the list open
-    expect_match(output$adata_cl$html, "AGEGR1: the data has values", fixed = TRUE)
-    session$setInputs(adata_cl_close = 1)
-    session$setInputs(adata_cl_add = "AGEGR1")
-    expect_match(output$adata_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
+    expect_match(output$rep_cl$html, "AGEGR1: the data has values", fixed = TRUE)
+    session$setInputs(rep_cl_close = 1)
+    session$setInputs(rep_cl_add = "AGEGR1")
+    expect_match(output$rep_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "AGEGR1"], c("<65", ">=65"))
-    # the dialog of every code list and the copy dialog stay
-    expect_match(output$adata_cl$html, "cl21_open", fixed = TRUE)
-    expect_match(output$adata_cl$html, "cl21_copy", fixed = TRUE)
+    # the dialog of every code list stays; no copy (company -> study -> report)
+    expect_match(output$rep_cl$html, "cl21_open", fixed = TRUE)
+    expect_false(grepl("cl21_copy", output$rep_cl$html, fixed = TRUE))
     # another report: nothing open
     session$setInputs(target = NULL)
     session$setInputs(target = "T1")
-    expect_error(output$adata_cl_detail)
+    expect_error(output$rep_cl_detail)
   })
 })
 
 test_that("the table builder's rows as the code list of variable: labels and order", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("BV", planner = p)
+  s <- new_study("BV", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))

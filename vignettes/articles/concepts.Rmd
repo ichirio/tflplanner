@@ -95,8 +95,9 @@ program written, from the template's content, so its `by`, `by_break` and
   the study's information (company name, analysis type, protocol ID, ...)
   are set once and reused; each report's program carries only its own
   values.
-- **Screens => spec => code.**  The app writes the spec (which can also be
-  edited directly), and the programs are written from the spec; a
+- **Screens => spec => code.**  The app writes the spec (to edit it outside the
+  app, export it, edit the copy and import it; a spec file edited in place is
+  also checked, and the app asks before it takes the change in), and the programs are written from the spec; a
   generated program is not edited inside the tool.
 
 ## Updating
@@ -130,9 +131,11 @@ run_app()
 ```
 
 `sample = TRUE` (or `create_sample_study()`, or *Add the sample study* in
-the app's settings) copies the sample study **SAMPLE-01** into the studies
-folder and makes it: the simulated oncology study XYZ-ONC-01 of
-[tflspec](https://github.com/ichirio/tflspec) (Drug X vs Control: its
-ADSL with the screen failures, ADAE, ADVS and ADTTE), one study ARD,
-tables, a listing, two designed figures and two whose content is their own
-R code -- a study to try everything on.
+the app's settings) copies the sample study **DMY-001-SAMPLE** into the studies
+folder: a finished fictional study (Placebo, Drug A 10 mg and Drug A 20 mg).
+It holds its data, its SPEC and the results of its about thirty reports --
+tables, figures and listings of the subjects, efficacy and safety, nearly
+every one made with a template of the series -- as one official run made
+them, so it opens with every report made and current.  The eight reports of
+the AI sample (`create_ai_sample_study()`, the same fictional study) are
+among them; the study's `README.md` says under which number.

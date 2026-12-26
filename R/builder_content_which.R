@@ -30,7 +30,7 @@
   .plan_tier_cache[[fn]] <- tr
   tr
 }
-.plan_tier_fns <- function(tier, fns = names(.plan_meaning)) {
+.plan_tier_fns <- function(tier, fns = .plan_verbs) {
   fns[vapply(fns, function(f) identical(.plan_tier(f), tier), NA)]
 }
 
@@ -122,7 +122,7 @@
 # shown (a verb is one card) and the required
 .plan_addable <- function(items, template = FALSE) {
   shown <- vapply(items, function(it) it$fn, "")
-  setdiff(names(.plan_meaning), c(if (template) .tpl_inner_fns else .plan_tier_fns("required"), shown))
+  setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"), shown))
 }
 
 # "+ Add a card": every verb of the plan in the pipe's order (the schema's
@@ -133,19 +133,12 @@
 .plan_add_menu <- function(items, made = character(), template = FALSE) {
   shown <- vapply(items, function(it) it$fn, "")
   rank <- function(f) as.numeric(.schema_of(f)$rank %||% 500)
-  fns <- names(.plan_meaning)
+  fns <- .plan_verbs
   fns <- setdiff(fns, if (template) .tpl_inner_fns else .plan_tier_fns("required"))
   fns <- fns[order(vapply(fns, rank, 0))]
   group <- if (template) ifelse(fns %in% made, "made", "new") else rep("new", length(fns))
   ord <- order(match(group, c("made", "new")))
   lapply(ord, function(i) list(fn = fns[[i]], group = group[[i]], ok = !fns[[i]] %in% shown))
-}
-
-# ... the schema of those verbs, for add_item_input() (NULL: none known)
-.plan_add_schema <- function(items) {
-  sch <- tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
-  if (is.null(sch)) return(NULL)
-  sch[intersect(names(sch), .plan_addable(items))]
 }
 
 # What a card switched on (or added) is written with: its values from the
@@ -174,9 +167,13 @@
         lv <- Filter(length, c(lv, kl))
         lv <- lv[intersect(names(lv), fac)]
       }
+      # (a variable whose values are not known yet -- the ARD not read --
+      # has none: no card of blank levels)
+      lv <- Filter(function(x) any(!is.na(x) & nzchar(x)), lv)
       if (!length(lv)) NULL else lv
     },
-    plan_digits = list(rounding = "sas"),
+    # (no rounding: the study's, forced -- options.yml `rounding:`)
+    plan_digits = list(),
     plan_sort = if (hier && length(st$row_keys)) {
       list(keys = trimws(strsplit(.hier_sort(
         c(rep("alpha", length(st$row_keys) - 1L), "freq"),
@@ -203,7 +200,7 @@
 # seen is a warning (check it).  A list: `text` (the sentences), `warn`.
 .level_order_words <- c(
   ard = "The ARD's order (its factor levels).",
-  codelist = "The code list's order (the Analysis data step).",
+  codelist = "The code list's order (the data step).",
   seen = "Check this order: the data do not give one (no factor, no numeric twin such as TRT01AN), so it is the ARD's.",
   differs = "The ARD's order differs from the code list's; the table uses the code list's.")
 
@@ -217,14 +214,6 @@
   list(text = txt, warn = identical(src, "seen") || isTRUE(from$differs))
 }
 
-# ... as a line (NULL: none)
-.level_order_note <- function(from, lang = "en") {
-  w <- .level_order_text(from, lang)
-  if (is.null(w)) return(NULL)
-  shiny::div(class = paste("small rp-level-from", if (w$warn) "text-warning" else "text-muted"),
-             w$text)
-}
-
 # A card's own line above its body, by verb (`r`: the card's Edit as R is
 # offered beside it; `level_from`: the variables' orders' sources, for
 # plan_levels()): what the card does not show yet, or where its values go
@@ -232,11 +221,9 @@
   t <- function(x) tr(x, lang)
   switch(
     fn,
-    # (said behind the (i): where the card writes -- plan_cells(), the
-    # study's defaults.yml -- one card a function's exception)
+    # (said behind the (i): where the card writes -- plan_cells())
     plan_digits = shiny::div(class = "rp-card-note",
-                             help_tip(paste(t("The decimals are written into plan_cells()'s formats."),
-                                            t("Applies to every report (the study's defaults.yml)")))),
+                             help_tip(t("The decimals are written into plan_cells()'s formats."))),
     # (a line; what it does and one row before and after under the (i))
     normalize_ard = shiny::div(
       class = "rp-card-note",
@@ -361,42 +348,11 @@
       path = it$path, lang = lang,
       own_label = if (isTRUE(it$present) && identical(from, "own")) it$own_word %||% "This table",
       absent = absent, rare = rare, section = sec,
-      tag = .plan_section_labels[[sec]],
+      tag = .plan_section_labels[[sec]], when = it$when,
       new = identical(it$path, new),
       also = if (identical(it$fn, "plan_digits")) "plan_cells")
   }
   out
-}
-
-# The bar above the cards: "Cards (plan)" -- every card in the content's
-# order, by group, each a link that opens it and brings it into view (the
-# seldom changed ones faint)
-.table_cards_bar <- function(items, id = function(path) path, lang = "en") {
-  t <- function(x) tr(x, lang)
-  started <- character()
-  entries <- list()
-  for (it in items) {
-    sec <- .plan_section(it$fn)
-    if (!sec %in% started) {
-      started <- c(started, sec)
-      if (sec %in% names(.plan_section_notes)) {
-        entries[[length(entries) + 1L]] <- shiny::tags$li(
-          shiny::tags$h6(class = "dropdown-header", t(.plan_section_labels[[sec]])))
-      }
-    }
-    entries[[length(entries) + 1L]] <- shiny::tags$li(shiny::tags$a(
-      href = "#", class = paste("dropdown-item rp-layer-go",
-                                if (it$fn %in% .plan_rare) "rp-layer-rare"),
-      `data-target` = id(it$path),
-      builder_label(.verb_meaning(it$fn), it$fn, "fn", lang)))
-  }
-  shiny::div(
-    class = "rp-cards-bar",
-    shiny::div(class = "dropdown",
-               shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle rp-layers-btn",
-                                  `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-                                  t("Cards (plan)")),
-               shiny::tags$ul(class = "dropdown-menu", entries)))
 }
 
 # "+ Add a card" below the last card: a menu of every verb in the pipe's

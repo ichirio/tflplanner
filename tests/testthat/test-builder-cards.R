@@ -23,13 +23,16 @@ test_that("a label is the meaning and the name; the name alone without a meaning
   # the schema's label by language, the English translated by tr()
   expect_match(html(builder_label(list(en = "Lines", ja = "\u7dda"), "geom_line", "fn", lang = "ja")),
                "\u7dda", fixed = TRUE)
+  # (no ja: the English by the app's texts)
   expect_match(html(builder_label(list(en = "Lines"), "geom_line", "fn", lang = "ja")),
-               ">Lines<", fixed = TRUE)
+               paste0(">", tr("Lines", "ja"), "<"), fixed = TRUE)
+  expect_match(html(builder_label(list(en = "Lines", ja = NA_character_), "geom_line", "fn", lang = "ja")),
+               paste0(">", tr("Lines", "ja"), "<"), fixed = TRUE)
   expect_match(html(builder_label("Column", "cols", "arg", lang = "ja")), "\u5217", fixed = TRUE)
   # a meaning that says the name already (a translation "... (rounding)"):
   # the name once
   for (lang in c("en", "ja")) {
-    h <- html(builder_label("Rounding", "rounding", "arg", lang = lang))
+    h <- html(builder_label("Rounding (rounding)", "rounding", "arg", lang = lang))
     expect_identical(lengths(regmatches(h, gregexpr("(rounding)", h, fixed = TRUE))), 1L, info = lang)
   }
   h <- html(builder_label("Rows (table_plan())", "table_plan", "fn"))
@@ -82,8 +85,15 @@ test_that("a field is chosen by its type, with its R switch and its (i)", {
                       required = TRUE, help = "The keys across."))
   expect_match(h, 'class="rp-field rp-field-list rp-field-required"', fixed = TRUE)
   expect_match(h, 'id="c1__cols"', fixed = TRUE)
-  expect_match(h, 'id="c1__cols__r"', fixed = TRUE)
-  expect_match(h, 'id="c1__cols__isr"', fixed = TRUE)
+  # (the R switch only where the type takes an R expression: canon 17dfbb8)
+  expect_false(grepl('id="c1__cols__r"', h, fixed = TRUE))
+  expect_false(grepl('id="c1__cols__isr"', h, fixed = TRUE))
+  hr <- html(arg_field("c1", "breaks", "list<number>|r"))
+  expect_match(hr, 'id="c1__breaks__r"', fixed = TRUE)
+  expect_match(hr, 'id="c1__breaks__isr"', fixed = TRUE)
+  # (a value that is R already keeps its switch, whatever the type)
+  expect_match(html(arg_field("c1", "cols", "list<column>", value = tflspec::tfl_r("names(x)"))),
+               'id="c1__cols__isr" class="rp-isr" checked', fixed = TRUE)
   expect_match(h, 'aria-label="The keys across."', fixed = TRUE)
   expect_match(h, "rp-req", fixed = TRUE)
   expect_match(h, "(cols)", fixed = TRUE)
@@ -169,8 +179,8 @@ test_that("a group puts its fields on one row; the folded arguments are the rest
                              "inherit.aes", "width", "orientation"),
                  args = list(na.rm = list(type = "logical", description = "Drop missing values?")))
   h <- html(arg_more("c1", "geom_errorbar", used = "mapping", schema = schema))
-  expect_match(h, "Other arguments", fixed = TRUE)
-  expect_match(h, "Other arguments (6)", fixed = TRUE)
+  expect_match(h, "More settings", fixed = TRUE)
+  expect_match(h, "More settings (6)", fixed = TRUE)
   expect_match(h, 'id="c1__more_q"', fixed = TRUE)
   for (a in c("data", "inherit.aes", "na.rm", "orientation", "show.legend", "stat")) {
     expect_match(h, paste0('data-arg="', a, '"'), fixed = TRUE, info = a)
@@ -200,7 +210,6 @@ test_that("a group puts its fields on one row; the folded arguments are the rest
   # nothing left: nothing
   expect_null(arg_more("c1", "f", used = c("a", "b"), schema = list(formals = c("a", "b"))))
   # without `formals` in the schema: the installed function's
-  skip_if_not_installed("ggplot2")
   h <- html(arg_more("c1", "geom_errorbar", schema = list(package = "ggplot2", visible = "width")))
   expect_match(h, 'data-arg="na.rm"', fixed = TRUE)
   expect_false(grepl('data-arg="..."', h, fixed = TRUE))
@@ -253,6 +262,8 @@ test_that("the Code lines' map is on the page for the code view; a hint has the 
   expect_match(.builder_cards_css, "html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-card-selected", fixed = TRUE)
   expect_match(.builder_cards_js, "rp-ln-hl", fixed = TRUE)
+  # (a press on the heading does both)
+  expect_match(.builder_cards_js, "$(document).on('click', '.rp-card-head'", fixed = TRUE)
   # the page carries the style and the script
   ui <- as.character(app_ui())
   expect_match(ui, ".rp-card-head {", fixed = TRUE)
@@ -273,12 +284,6 @@ test_that("the add field lists the schema's functions as meaning (fn), narrowed 
   expect_identical(unname(.item_choices(schema, c("plot", "layer"))), c("ggplot", "geom_line", "geom_point"))
   expect_identical(unname(.item_choices(schema, "plan")), c("table_plan", "plan_sort"))
   expect_identical(names(.item_choices(schema, "plot", lang = "ja")), "Plot \u4f5c\u6210 (ggplot())")
-  h <- html(add_item_input("add_layer", "layer", schema))
-  expect_match(h, 'id="add_layer"', fixed = TRUE)
-  expect_match(h, 'id="add_layer__add"', fixed = TRUE)
-  expect_match(h, "Lines (geom_line())", fixed = TRUE)
-  expect_match(h, '"create":true', fixed = TRUE)
-  expect_false(grepl("labs()", h, fixed = TRUE))
 })
 
 # ---- the arguments <-> R text -------------------------------------------------------
@@ -393,7 +398,7 @@ test_that("a figure's functions round trip through R text; what is no literal st
   rt_text("ggsurvfit", list(fit = r("fit"), linewidth = 0.3, type = "survival"))
   rt("add_risktable", list(times = r("x_breaks"), risktable_stats = c("n.risk", "cum.event"), size = 3))
   expect_identical(rt("wrap_plots", list(plots = c("km", "risk"), ncol = 1L, heights = c(3, 1), guides = "collect")),
-                   'plots = c("km", "risk"), ncol = 1, heights = c(3, 1), guides = "collect"')
+                   'km, risk, ncol = 1, heights = c(3, 1), guides = "collect"')
   rt_text("geom_hline", list(yintercept = -30, linetype = "dashed", colour = r("tfl_setting(\"zero_line_colour\")")))
   # a nested call the form cannot split stays R
   expect_identical(.args_plain(args_from_r("theme", "legend.position = c(0.8, 1 - 0.2)")),
@@ -487,6 +492,12 @@ test_that("a type's kind picks the field", {
     gsub("&amp;", "&", x, fixed = TRUE)
   }
   out <- list()
+  # a table field: its state (data-state), as its input binding sends it
+  tb <- regmatches(html, gregexpr("<div class=\"rp-tbl [^\"]*\" id=\"[^\"]+\"[^>]*data-state=\"[^\"]*\"", html))[[1L]]
+  for (s in tb) {
+    id <- sub("^.*? id=\"([^\"]+)\".*$", "\\1", s)
+    out[[id]] <- unesc(sub("^.*data-state=\"([^\"]*)\"$", "\\1", s))
+  }
   ta <- regmatches(html, gregexpr("<textarea[^>]*id=\"[^\"]+\"[^>]*>[^<]*</textarea>", html))[[1L]]
   for (s in ta) {
     id <- sub("(?s)^.*?id=\"([^\"]+)\".*$", "\\1", s, perl = TRUE)
@@ -526,7 +537,7 @@ test_that("a type's kind picks the field", {
 test_that("the ARD preview, the form as drawn and its other arguments leave the study unchanged", {
   skip_on_cran()
   local_home()
-  suppressMessages(create_sample_study(run = FALSE))
+  suppressMessages(sample_study_copy())
   for (id in c("T-14-3-1", "T-14-1-1", "T-14-2-3")) {
     shiny::testServer(server_for("SAMPLE-01"), {
       session$setInputs(target = id, nav = "make", step = "content", content_nav = "content",
@@ -537,7 +548,7 @@ test_that("the ARD preview, the form as drawn and its other arguments leave the 
       bf <- session$userData$bform
       n <- bf$n
       b <- function(x) paste0("b", n, "_", x)
-      # the form as the page draws it: the cards (their "Other arguments"
+      # the form as the page draws it: the cards (their "More settings"
       # among them: drawn folded, there all the same), the column header,
       # the decimals ... (some drawn once the form's first values come)
       drawn <- function() {
@@ -557,7 +568,7 @@ test_that("the ARD preview, the form as drawn and its other arguments leave the 
       d <- drawn()
       if (identical(id, "T-14-3-1")) {
         # a row-header cell's text with a line break: a field that keeps it
-        expect_match(d$html, "<textarea[^>]*_stub1\"[^>]*>System Organ Class\n", perl = TRUE)
+        expect_match(d$html, "<textarea[^>]*_text\"[^>]*>System Organ Class\n", perl = TRUE)
       }
       expect_gt(length(d$v), 0L)
       do.call(session$setInputs, d$v)

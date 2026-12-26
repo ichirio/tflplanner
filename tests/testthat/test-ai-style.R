@@ -2,7 +2,7 @@
 
 test_that("the survey's files are the home's, not a study's", {
   local_home()
-  expect_identical(.ai_home(), file.path(tflplanner_home(), "ai"))
+  expect_identical(.aitab_home(), file.path(tflplanner_home(), "ai"))
   expect_identical(.ai_reference_home(), file.path(tflplanner_home(), "ai", "reference"))
   expect_identical(.ai_past_dir(), file.path(tflplanner_home(), "ai", "past_tfl"))
 })
@@ -30,7 +30,7 @@ test_that("the company standard maps onto the conventions tflspec sets it agains
   expect_match(v[["digits"]], "mean 1, sd 2", fixed = TRUE)
   expect_identical(v[["titles"]],
                    "page header, centred: {OUTPUT_LABEL} / {OUTPUT_TITLE} / ({OUTPUT_POPULATION})")
-  expect_match(v[["footnotes"]], "^page footer, left: \\{PROGRAM\\}")
+  expect_match(v[["footnotes"]], "^page footer, left: \\{PROGRAM_FULL\\}")
   # what the standards do not hold is not there (shown as new)
   expect_false(any(c("rules", "spanner_rule", "zero", "first_row", "sort", "font", "orientation") %in%
                      names(v)))
@@ -63,7 +63,7 @@ write_learned <- function(dir) {
     "  demog:",
     "    n_form: {value: \"N = xx\", seen: 3, of: 4}",
     "    zero: {value: \"-\", seen: 1, of: 4}",
-    "  ae_soc_pt:",
+    "  hierarchical:",
     "    first_row: {value: \"Any TEAE\", seen: 2, of: 2}"), f)
   f
 }
@@ -75,18 +75,19 @@ style_server <- function(input, output, session) {
 
 test_that("the result is set against the standard, ticked lines adopted into the pack", {
   local_home()
-  f <- write_learned(.ai_home())
+  f <- write_learned(.aitab_home())
   std <- .std_conventions()
-  d <- tflspec::tfl_ai_style_diff(f, std)
+  d <- tfl_ai_style_diff(f, std)
   at <- function(kind, key) which(d$kind == kind & d$key == key)
   # the first ticks: proposed lines that differ or are new
   ticks <- .style_default_ticks(d)
   expect_true(ticks[at("all", "font")])            # new
   expect_true(ticks[at("demog", "n_form")])        # differs
-  expect_true(ticks[at("ae_soc_pt", "first_row")]) # new
+  expect_true(ticks[at("hierarchical", "first_row")]) # new
   expect_false(ticks[at("all", "stub_heading")])   # same
   expect_false(ticks[at("demog", "zero")])         # by hand
   expect_false(any(ticks[d$status == "not learned"]))
+  test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(style_server, {
     session$setInputs(style_read = 1)
     h <- output$style_diff$html
@@ -123,7 +124,8 @@ test_that("the result is set against the standard, ticked lines adopted into the
     expect_match(built, "style_pack_open", fixed = TRUE)
     # its folder opened
     opened <- NULL
-    withr::local_options(tflplanner.open_folder = function(p) opened <<- p)
+    withr::local_options(tflplanner.open_folder = function(p) opened <<- p,
+                         .local_envir = test_frame)
     session$setInputs(style_pack_open = 1)
     expect_identical(normalizePath(opened, "/"), normalizePath(.ai_reference_home(), "/"))
   })
@@ -131,7 +133,7 @@ test_that("the result is set against the standard, ticked lines adopted into the
 
 test_that("a new reading starts its boxes afresh", {
   local_home()
-  write_learned(.ai_home())
+  write_learned(.aitab_home())
   shiny::testServer(style_server, {
     session$setInputs(style_read = 1)
     session$setInputs(style_adopt_1_1 = FALSE)
@@ -151,6 +153,15 @@ test_that("the app points tflspec at the home's AI folder while it runs", {
   expect_identical(getOption("tflspec.ai_home"), file.path(tflplanner_home(), "ai"))
   stop_fn()
   expect_identical(getOption("tflspec.ai_home"), "before home")
+})
+
+test_that("no option and no folder given: the AI folder's functions stop, naming the option", {
+  withr::local_options(tflspec.ai_home = NULL)
+  expect_error(tfl_ai_style_prompt(withr::local_tempdir()), "tflspec.ai_home", fixed = TRUE)
+  expect_error(tfl_ai_style_read(), "tflspec.ai_home", fixed = TRUE)
+  expect_error(tfl_ai_reference_build(data.frame(kind = "all", key = "font", value = "x")),
+               "tflspec.ai_home", fixed = TRUE)
+  expect_null(.ai_reference_copy(withr::local_tempdir()))
 })
 
 # ---- tflspec's functions mocked --------------------
@@ -188,7 +199,7 @@ test_that("the prompt goes to the AI folder with the standard, the hints file is
       fake_read(file)
     },
     tfl_ai_style_diff = fake_diff,
-    .package = "tflspec")
+    .package = "tflplanner")
   # the field's placeholder is the AI folder's past_tfl
   expect_match(as.character(ai_style_ui(identity, identity)), .ai_past_dir(), fixed = TRUE)
   shiny::testServer(style_server, {
@@ -198,7 +209,7 @@ test_that("the prompt goes to the AI folder with the standard, the hints file is
     dir.create(.ai_past_dir(), recursive = TRUE)
     session$setInputs(style_rtf = "", style_prompt = 2)
     expect_identical(got$prompt$rtf_dir, .ai_past_dir())
-    expect_identical(got$prompt$dir, .ai_home())
+    expect_identical(got$prompt$dir, .aitab_home())
     expect_identical(got$prompt$standard, .std_conventions())
     # a folder of the person's own
     own <- withr_tempdir()

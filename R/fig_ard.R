@@ -10,16 +10,15 @@
 #   import:<file>     an ARD taken in (input/ard/)
 #
 # The program puts it in `ard` at the top of `# ---- data ----`; the
-# design's `ard_stats` steps and `ard_number` layers read it with the
-# study helpers' ard_stats() / ard_value().
+# report's items read it with the study helpers' ard_stats() /
+# ard_value().
 
 #' Where a figure's ARD comes from
 #'
 #' Sets the figure's report row `ard_source`: its own analyses (`"own"`), a
 #' table's ARD (`"table:<output_id>"`), or none (`NULL`).  An ARD taken in
 #' is [use_imported_ard()].  The figure's program then reads that ARD as
-#' `ard`, for its design's `ard_stats` steps and `ard_number` layers (see
-#' [tflspec::tfl_fig_parts()]).
+#' `ard`, for the items of the report that print its numbers.
 #'
 #' @param x A `tflplanner`.
 #' @param output_id The figure.
@@ -35,8 +34,8 @@
 #' # (a few seconds: the sample study and its data)
 #' s <- create_sample_study(run = FALSE)
 #' # the figure reads the ARD of a table of the study
-#' p <- set_fig_ard_source(s$planner, "F-14-2-1", "table:T-14-2-1")
-#' p$sheets$report[which(p$sheets$report$output_id == "F-14-2-1"),
+#' p <- set_fig_ard_source(s$planner, "14.2.1", "table:14.1.1")
+#' p$sheets$report[which(p$sheets$report$output_id == "14.2.1"),
 #'                 c("output_id", "ard_source")]
 #' }
 #' options(old)
@@ -73,29 +72,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   id %in% output_ids(x) && identical(report_info(x, id)$type, "table")
 }
 
-# the analyses a design's ARD pieces name
-.fig_ard_analyses <- function(design) {
-  unique(c(unlist(lapply(design$data, function(s) if (identical(s$step, "ard_stats")) .ard_ids(s$analysis_id))),
-           unlist(lapply(design$layers, function(l) if (identical(l$layer, "ard_number")) .ard_ids(l$analysis_id)))))
-}
-
-# The figures printing a table's analyses, for the ARS (#293): output_id
-# (the figure), source (the table), analysis_id (each analysis its design's
-# ARD pieces name); a figure with its own analyses is an ARS output of its
-# own already
-.fig_ars_references <- function(x) {
-  out <- data.frame(output_id = character(), source = character(),
-                    analysis_id = character(), stringsAsFactors = FALSE)
-  for (id in names(x$fig_designs %||% list())) {
-    src <- .fig_ard_source(x, id)
-    if (!identical(src$kind, "table")) next
-    an <- .fig_ard_analyses(fig_design(x, id))
-    if (length(an)) out <- rbind(out, data.frame(output_id = id, source = src$id,
-                                                 analysis_id = an, stringsAsFactors = FALSE))
-  }
-  out
-}
-
 # A figure's ARD source: kind (none, own, table, import) and its report
 # (own: the figure; table: the table) or file (import)
 .fig_ard_source <- function(x, output_id) {
@@ -106,39 +82,38 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (startsWith(src, "import:")) return(list(kind = "import", file = sub("^import:", "", src)))
   # a template figure with analyses of its own (forest_hr): the ARD it
   # makes, though its report row says nothing (derived here, not saved)
-  if (!is.null(.tpl_of(x, output_id)) && NROW(ard_rows(x, "analyses", output_id))) {
+  # (a report drawn by a content function's card too, `- forest_hr: {...}`)
+  if ((!is.null(.tpl_of(x, output_id)) || !is.null(.fig_card_name(.fig_list(x, output_id)))) &&
+      .makes_ard(x, output_id)) {
     return(list(kind = "own", id = output_id))
   }
   list(kind = "none")
 }
 
-# whether a figure's design reads an ARD (its ard_stats / ard_number pieces):
-# what its script's attr(, "ard") says, from the design alone
-.fig_reads_ard <- function(design, output_id = "fig") {
-  if (is.null(design)) return(FALSE)
-  isTRUE(tflspec::tfl_fig_uses_ard(design))
+# The content function card of a figure's design (`- km_curves: {...}`,
+# `- forest_hr: {...}`, tflspec's figure content functions): its function's
+# name, else NULL
+.fig_card_name <- function(design) {
+  for (it in design$content %||% list()) {
+    fn <- if (!is.list(it)) NULL else if (!is.null(it$fn)) it$fn else if (length(it) == 1L) names(it)
+    if (length(fn) == 1L && fn %in% .fig_content_fn_names) return(fn)
+  }
+  NULL
 }
+.fig_content_fn_names <- c("km_curves", "forest_hr")
 
 # The lines of a figure's program that put its ARD in `ard` (none without a
-# source; a design that reads one without a source stops, saying where to
-# choose it)
-.fig_ard_lines <- function(x, output_id, design = NULL) {
+# source)
+.fig_ard_lines <- function(x, output_id) {
   src <- .fig_ard_source(x, output_id)
-  path <- .path_lit(.ard_study_value(x$ard, "output", "output/ard/ard.rds"))
   switch(src$kind,
-    none = if (.fig_reads_ard(design, output_id)) c(
-      "# the design reads an ARD (`ard`), but the figure has none",
-      sprintf("stop(\"%s reads an ARD: choose it in the figure's step %s (ARD).\")", output_id, .step_no("ard")),
-      ""),
+    none = NULL,
     own = , table = {
       prog <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(src$id))
       id <- encodeString(src$id, quote = "\"")
-      c(if (src$kind == "own") "# this figure's ARD (its rows of the study ARD)"
-        else sprintf("# the ARD of %s (its rows of the study ARD)", src$id),
-        paste0("ard <- readRDS(", path, ") |>"),
-        sprintf("  filter(output_id == %s)", id),
-        sprintf("if (!nrow(ard)) stop(\"The study ARD has no rows for %s: run %s first.\")",
-                src$id, prog),
+      c(if (src$kind == "own") sprintf("# this figure's ARD (its own file, made by %s)", prog)
+        else sprintf("# the ARD of %s (its own file, made by %s)", src$id, prog),
+        sprintf("ard <- read_ard(%s)", id),
         "# (the definition it was made from: the report records it, #293)",
         sprintf("ard_built <- ard_fingerprint(%s)", id),
         "")
@@ -154,43 +129,72 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
     })
 }
 
-# The report whose ARD a figure reads from the study ARD (its own id, or
-# the table's), when its design reads one; NA otherwise (none, or an ARD
-# taken in: no definition to follow)
-.fig_ard_need <- function(x, output_id) {
-  if (!identical(report_info(x, output_id)$type, "figure")) return(NA_character_)
-  src <- .fig_ard_source(x, output_id)
-  if (!src$kind %in% c("own", "table")) return(NA_character_)
-  # its design reads it, or a step of its own code has it in reach
-  own_code <- .is_code_step(x, output_id, "data") || .is_code_step(x, output_id, "content")
-  if (!own_code && !.fig_reads_ard(fig_design(x, output_id), output_id)) return(NA_character_)
-  src$id
+# The reports whose ARD a figure reads: the official run's decision
+# (.batch_reads_one(), R/batch.R -- its own analyses, or its ARD source's
+# report), whether or not its code uses it; character() for none (no ARD, or
+# one taken in: no definition to follow), and for a report that is not a
+# figure (`tables = TRUE`: a table's own ARD too).  run_study() makes these
+# ARDs, and a report is outdated when one is, as the run that made it had it
+.fig_ard_reads <- function(x, output_id, tables = FALSE) {
+  type <- report_info(x, output_id)$type
+  if (!identical(type, "figure") && !(tables && identical(type, "table"))) return(character())
+  r <- .batch_reads_one(x, output_id)
+  if (is.null(r)) return(character())
+  unique(r$reads[!is.na(r$reads)])
+}
+
+# whether an analysis item of a figure's report (a model or a value, made by
+# its code) reads `ard`
+.fig_objects_read_ard <- function(x, output_id) {
+  an <- x$spec$outputs[[output_id]]$ard$analyses %||% list()
+  any(vapply(an, function(a) is.list(a) && isTRUE(a$type %in% c("model", "value")) &&
+               any(grepl("\\bard\\b", as.character(a$code %||% ""))), NA))
 }
 
 # The figures printing an ARD's numbers that are to be made again because
 # of that ARD (#293): "ard:<id>" when the ARD is not made from its
 # definition now (not made, an error, another definition or study setup),
 # or the figure was made from another definition than the one now; "" for
-# the others.  Read from ard_status.csv and report_status.csv, the
+# the others.  Read from the ARDs' records and report_status.csv, the
 # fingerprint worked out once a table: for study_status() and the report
 # list's lighter state alike.
-.fig_ard_why <- function(study, ids) {
+#
+# `roots`: a named vector, output id to the folder to read (a batch folder:
+# a figure's own run); each figure's two files are then read there, and a
+# figure with no folder (NA, not in it) is left "".  NULL: the study's
+# working files, as the builder and the figure preview read them.
+.fig_ard_why <- function(study, ids, roots = NULL) {
   p <- study$planner
   out <- stats::setNames(rep("", length(ids)), ids)
-  need <- vapply(ids, function(id) tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_), "")
-  if (all(is.na(need))) return(out)
-  st <- .read_ard_status(study)
-  from <- .report_ard_recorded(study$path, ids)
-  for (tb in unique(stats::na.omit(need))) {
-    now <- tryCatch(tflspec::tfl_ard_spec_hash(structure(p$ard, class = "tfl_ard_spec"), tb,
-                                               dir = study$path, codelists = .study_codelists(p)),
-                    error = function(e) NA_character_)
-    r <- st[st$output_id == tb, , drop = FALSE]
-    made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
-      identical(r$definition[1L], now) && !isTRUE(.setup_changed(r$setup[1L], study$path))
-    k <- which(need %in% tb)
-    stale <- !made | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
-    out[k[stale]] <- paste0("ard:", tb)
+  # (with the run folders: a table too -- its RTF is of the ARD that run made;
+  # the working files judge a figure only)
+  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, tables = !is.null(roots)),
+                                            error = function(e) character()))
+  is_table <- vapply(ids, function(id) !is.null(roots) && identical(report_info(p, id)$type, "table"), NA)
+  if (!length(unlist(need))) return(out)
+  where <- if (is.null(roots)) rep(study$path, length(ids)) else
+    unname(roots[ids])
+  for (rt in unique(stats::na.omit(where))) {
+    in_rt <- which(where %in% rt)
+    st <- .read_ard_status(study, root = rt)
+    from <- .report_ard_recorded(rt, ids)
+    for (tb in unique(unlist(need[in_rt]))) {
+      now <- .ard_hash_accepted(study, tb)
+      r <- st[st$output_id == tb, , drop = FALSE]
+      made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
+        r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
+      k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
+      # (a table whose run folder has no row of its ARD -- a run of the
+      # reports alone: that run did not make it -- or whose row is an error
+      # -- study_status() says "error" with the ARD's log -- is not judged
+      # here)
+      if (nrow(r) == 0L || (!is.na(r$error[1L]) && nzchar(r$error[1L]))) k <- k[!is_table[k]]
+      stale <- rep(!made, length(k)) | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
+      k <- k[stale]
+      # (the first of its ARDs that is outdated names it)
+      k <- k[!nzchar(out[k])]
+      out[k] <- paste0("ard:", tb)
+    }
   }
   out
 }
@@ -208,13 +212,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
       a <- tflspec::tfl_read_ard(p)
       if ("output_id" %in% names(a)) a[a$output_id %in% output_id, , drop = FALSE] else a
     })
-}
-
-# ids in a field: "KM, HR" (or "KM | HR") as c("KM", "HR")
-.ard_ids <- function(x) {
-  if (is.null(x)) return(character())
-  v <- trimws(unlist(strsplit(as.character(x), "[,|]")))
-  v[nzchar(v)]
 }
 
 # The figures whose ARD is a table's: their ids, by the table's
@@ -236,12 +233,11 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   x
 }
 
-# A figure's ARD problems, for the study review and the designer: its
-# source (a table that is not one; a design that reads an ARD without a
-# source; an ARD not made yet) and its pieces against the rows it has.
-# `rule` (the review's, F04-F08), and each problem's sentence (`template`)
-# and values (`args`), for a translation
-.fig_ard_problems <- function(study, output_id, design = fig_design(study$planner, output_id)) {
+# A figure's ARD problems, for the study review and the figure's preview:
+# its source, a table that is not one (F04).  `rule` (the review's), and
+# each problem's sentence (`template`) and values (`args`), for a
+# translation
+.fig_ard_problems <- function(study, output_id) {
   rows <- list()
   add <- function(p, f, rule, tpl, args = character(), sev = "error") {
     rows[[length(rows) + 1L]] <<- list(
@@ -258,171 +254,10 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   }
   x <- study$planner
   src <- .fig_ard_source(x, output_id)
-  reads <- .fig_reads_ard(design, output_id)
   if (src$kind == "table" && !.is_table(x, src$id)) {
     add("ard", "ard_source", "F04",
         if (src$id %in% output_ids(x)) "%s is not a table of the study"
         else "%s is not a table of the study (deleted, or renamed by hand)", src$id)
-    return(done())
   }
-  if (src$kind == "none") {
-    if (reads) add("ard", "ard_source", "F05",
-                   "the design reads an ARD, but the figure has none: choose it in step %s",
-                   .step_no("ard"))
-    return(done())
-  }
-  if (!reads) return(done())
-  # the analyses the pieces name are the source's definition's (its ARD
-  # made before a change still has the old ones)
-  if (src$kind %in% c("own", "table")) {
-    defined <- ard_rows(x, "analyses", src$id)$analysis_id
-    for (a in setdiff(.fig_ard_analyses(design), defined)) {
-      add("ard", "analysis_id", "F06",
-          "%s has no analysis %s (any more): the figure prints from it", c(src$id, a))
-    }
-    if (length(rows)) return(done())
-  }
-  ard <- .fig_ard_rows(study, output_id)
-  if (is.null(ard) || !nrow(ard)) {
-    add("ard", "ard_source", "F07", "the ARD of %s is not made yet: make it first (its step %s)",
-        c(if (src$kind == "import") src$file else src$id, .step_no("ard")), "warning")
-    return(done())
-  }
-  ck <- tflspec::tfl_check_fig_design(design, ard = ard)
-  ck <- ck[grepl("ard_", ck$part, fixed = TRUE), , drop = FALSE]
-  # tflspec's words about the ARD's rows (no analysis, no statistic ...)
-  for (i in seq_len(nrow(ck))) add(ck$part[i], ck$field[i], "F08", "%s", ck$problem[i])
   done()
-}
-
-# The study's analysis set whose condition is a flag (SAFFL: the set
-# `SAFFL == "Y"`), or NA
-.population_of_flag <- function(x, flag) {
-  po <- x$ard$populations
-  if (is.null(flag) || is.na(flag) || is.null(po) || !nrow(po)) return(NA_character_)
-  if (flag %in% po$population_id) return(flag)
-  k <- which(vapply(po$where, function(w) identical(.pop_flag(w), flag), NA))
-  if (length(k)) po$population_id[k[1L]] else NA_character_
-}
-
-#' A figure's own analyses, written from its design
-#'
-#' A design made from a template that brings its analyses -- the forest
-#' plot's hazard ratios, `attr(design, "analyses")` from
-#' [tflspec::tfl_fig_forest_analyses()] -- writes them to the figure's ARD
-#' definition: its `analysis_data` and `analyses` rows (a row of the same
-#' id is replaced, the others kept) and the report row's `ard_source =
-#' "own"`.  The study's ARD then has to be made again for the figure.
-#'
-#' @param x A `tflplanner`.
-#' @param output_id The figure.
-#' @param analyses A list of two data frames, `analysis_data` and
-#'   `analyses` (without `output_id`), as a design's attribute `analyses`.
-#' @param population_id The report's population, by its id, put on the
-#'   analysis data (a template names the population's flag, not the study's
-#'   id for it); `NULL` keeps what `analyses` says.
-#' @return The `tflplanner`, with attribute `written`: the ids of the
-#'   analyses written.
-#' @examples
-#' # a home in the temporary folder: used in this R session only, nothing
-#' # is written to your settings
-#' old <- options(tflplanner.home = NULL)
-#' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' \donttest{
-#' # (a few seconds: the sample study and its data)
-#' s <- create_sample_study(run = FALSE)
-#' # the forest plot's hazard ratios, written as the figure's own analyses
-#' design <- tflspec::tfl_fig_forest_analyses()
-#' p <- set_fig_own_analyses(s$planner, "F-14-2-2", design, population_id = "SAF")
-#' attr(p, "written")
-#' }
-#' options(old)
-#' @export
-set_fig_own_analyses <- function(x, output_id, analyses, population_id = NULL) {
-  if (!is.list(analyses) || !all(c("analysis_data", "analyses") %in% names(analyses))) {
-    stop("`analyses` is a list of two data frames, analysis_data and analyses.",
-         call. = FALSE)
-  }
-  if (!is.null(population_id) && !is.na(population_id) && nrow(analyses$analysis_data)) {
-    analyses$analysis_data$population_id <- population_id
-  }
-  put <- function(sheet, key, new) {
-    if (is.null(new) || !nrow(new)) return()
-    new$output_id <- NULL
-    # the report's own rows (ard_rows() filters the analyses sheet only)
-    have <- x$ard[[sheet]]
-    have <- have[!is.na(have$output_id) & have$output_id == output_id, , drop = FALSE]
-    have$output_id <- NULL
-    have <- have[!have[[key]] %in% new[[key]], , drop = FALSE]
-    new <- .normalize_ard_sheet(new, sheet)
-    new$output_id <- NULL
-    rows <- rbind(have, new[names(have)])
-    x <<- set_ard_rows(x, sheet, output_id, rows)
-  }
-  put("analysis_data", "data_id", analyses$analysis_data)
-  put("analyses", "analysis_id", analyses$analyses)
-  x <- set_fig_ard_source(x, output_id, "own")
-  attr(x, "written") <- analyses$analyses$analysis_id
-  x
-}
-
-# A figure's ARD analysis steps (`ard`, tflspec >= 0.0.24.9102) as its rows
-# of the ARD definition: each step's ID, function (method), analysis data
-# (data) and arguments, over the figure's row of that ID (its other
-# columns kept) or a new one; the figure's other rows (a template's) stay,
-# and a figure with no ARD reads its own.  An analysis data of another
-# report is copied into the figure.  A step without an ID or a function
-# writes nothing yet; rows already so are not written again.
-.fig_ard_steps_rows <- function(x, output_id, design) {
-  steps <- Filter(function(s) identical(s$step, "ard"), design$data %||% list())
-  one <- function(v) if (is.null(v) || !length(v) || all(is.na(v))) NA_character_ else
-    if (is.list(v) || !is.null(names(v))) paste(names(v), "=", unlist(v), collapse = ", ") else
-      paste(as.character(v), collapse = ", ")
-  new <- do.call(rbind, lapply(steps, function(s) {
-    id <- trimws(one(s$analysis_id))
-    fn <- trimws(one(s$fn))
-    if (is.na(id) || !nzchar(id) || is.na(fn) || !nzchar(fn)) return(NULL)
-    data.frame(analysis_id = id, method = fn, data = one(s[["in"]]), args = one(s$args),
-               stringsAsFactors = FALSE)
-  }))
-  if (is.null(new) || !nrow(new)) return(x)
-  # an analysis data of another report: copied into the figure (with what
-  # it is made from), as "Copy from another report" does
-  for (d in unique(stats::na.omit(new$data))) {
-    if (d %in% .adata_rows(x, output_id)$data_id) next
-    all <- x$ard$analysis_data
-    from <- all$output_id[!is.na(all$output_id) & all$data_id %in% d][1L]
-    if (is.na(from)) next
-    x <- import_analysis_data(x, from, output_id, d)
-    cp <- attr(x, "copied")
-    attr(x, "copied") <- NULL
-    if (!d %in% cp) new$data[new$data %in% d] <- cp[1L]
-  }
-  rows <- ard_rows(x, "analyses", output_id)
-  rows$output_id <- NULL
-  changed <- FALSE
-  for (i in seq_len(nrow(new))) {
-    k <- match(new$analysis_id[i], rows$analysis_id)
-    if (is.na(k)) {
-      add <- .normalize_ard_sheet(new[i, , drop = FALSE], "analyses")
-      add$output_id <- NULL
-      rows <- rbind(rows, add[names(rows)])
-      changed <- TRUE
-      next
-    }
-    for (cn in c("method", "data", "args")) {
-      if (!identical(rows[[cn]][k], new[[cn]][i])) {
-        rows[[cn]][k] <- new[[cn]][i]
-        changed <- TRUE
-      }
-    }
-  }
-  if (!changed) return(x)
-  x <- set_ard_rows(x, "analyses", output_id, rows)
-  # a figure with no ARD reads its own now; one that reads a table's keeps
-  # it (its numbers are that table's) -- the step's form says so
-  if (.fig_ard_source(x, output_id)$kind %in% c("none", "own")) {
-    x <- set_fig_ard_source(x, output_id, "own")
-  }
-  x
 }

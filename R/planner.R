@@ -9,19 +9,12 @@
 #            (the TOC's heading it is under; blank: from its ID),
 #            population (its analysis set: the TOC's, step 1's),
 #            datasets (the report's: the TOC's, and those a step of its
-#            own code reads, "ADSL | ADAE") -- the
-#            part rtfreporter does not read, kept in the report workbook's
-#            `_tflplanner` sheet (a sheet whose name starts with `_` is
-#            not read by rtfreporter)
+#            own code reads, "ADSL | ADAE")
 #   setup    code every report program runs before its own data code
-#
-# The two workbooks split the sheets the way rtfreporter's samples do: the
-# table half and `rounding` in table_spec.xlsx, the report half,
-# `output_path` and `program_dir` in report_spec.xlsx.
 
-#' Sheets of the two definition workbooks
+#' The table and report sheets
 #'
-#' The sheet names each workbook carries, in the order they are written.
+#' The sheet names of each half of the view, in their order.
 #'
 #' @return `table_sheets()` and `report_sheets()` return a character vector.
 #' @noRd
@@ -70,7 +63,10 @@ report_types <- function() c("table", "listing", "figure")
 #' is replaced, the others are kept (rows with no `under` column keep the
 #' `under` the report's values have).  A code list is a report's (tflspec:
 #' every row names its report); to use one in several reports, copy it
-#' ([import_codelist()], `standard_codelists()`).
+#' ([import_codelist()], `standard_codelists()`).  A report's list that is
+#' one of the study's lists (`{list: SEX}` in its file; the sheet's `list`
+#' cell) has the study's rows, which are read only: `set_codelist()` stops
+#' on rows of such a variable.
 #'
 #' @param path An `.xlsx` or `.csv` file.
 #' @param x A `tflplanner`.
@@ -130,6 +126,15 @@ set_codelist <- function(x, output_id, rows) {
   rows <- rows[.codelist_cols]
   rows[] <- lapply(rows, as.character)
   old <- sheet_rows(x, "codelists", output_id)
+  # (a variable whose list is one of the study's -- its `list` cell -- has
+  # the study's rows, read only: R/codelist_refs.R)
+  refs <- intersect(.cl_ref_vars(old), rows$variable)
+  if (length(refs)) {
+    stop("The code list of ", paste(refs, collapse = ", "), " in ", output_id,
+         " is one of the study's lists (its `list` cell): its rows are the study's, read only. ",
+         "Change the study's list (spec/defaults.yml `codelists:`), or the report's file.",
+         call. = FALSE)
+  }
   key <- function(d) paste(d$variable, d$value, sep = "\r")
   # rows that do not say `under` (a file of variable, value, label and
   # order): each value's `under` as the report has it
@@ -151,10 +156,19 @@ set_codelist <- function(x, output_id, rows) {
 
 # The study's settings no workbook sheet holds: written into study.yml's
 # `settings:` by the app itself (.spec_bridge()) -- `treatment`, the
-# treatment variable a template's by / group reads (settings.treatment),
-# and `sd_missing`, what a Mean (SD) cell prints for a group with no SD
-# (settings.sd_missing)
-.study_own_settings <- c("treatment", "sd_missing")
+# treatment variable the planner suggests (grey) for a template's by / group
+# (settings.treatment; a report writes its own by),
+# `sd_missing`, what a Mean (SD) cell prints for a group with no SD
+# (settings.sd_missing), and the ADaM levels (#742): `adam_levels`, the
+# source whose levels study$adam gets (define_xml or define_spec; not set:
+# none), `adam_levels_file`, the file it was read from, and
+# `adam_levels_applied`, when (R/adam_levels.R)
+.study_own_settings <- c("treatment", "sd_missing", "adam_levels",
+                         "adam_levels_file", "adam_levels_applied")
+
+# Of those, the ones only the app reads (tflspec's study keys have
+# adam_levels alone): left out of what tflspec reviews
+.study_app_only_settings <- setdiff(.study_own_settings, "adam_levels")
 
 # Of those, the ones for which "" is a value (sd_missing: "" prints the
 # mean alone); for the others blank is not set.  NA is not set for all.
@@ -350,43 +364,6 @@ output_ids <- function(x) {
   d
 }
 
-#' Read the definition workbooks
-#'
-#' Reads `table_spec.xlsx` and `report_spec.xlsx` (or any rtfreporter
-#' definition workbooks, one or several) through
-#' [tflspec::tfl_read_report_spec()], so what the app opens is exactly what
-#' the report programs will read.  The report list and the data code come
-#' from the `_tflplanner` sheet when a workbook has one; otherwise the list
-#' is every report a sheet names.
-#'
-#' @param path One or more `.xlsx` files.
-#' @return An `tflplanner` object.
-#' @keywords internal
-#' @noRd
-read_planner <- function(path) {
-  # a report sheet that says type user is read from a copy that does not
-  # (.migrate_step_code() then makes its code a step's)
-  path0 <- path
-  path <- .old_user_type_copies(path0)
-  user <- attr(path, "user")
-  path <- as.character(path)
-  sp <- tflspec::tfl_read_report_spec(path)
-  pl <- NULL
-  for (f in path) {
-    # _rtfplanner: the sheet's name before the package was renamed
-    sh <- intersect(c(.planner_sheet, "_rtfplanner"), readxl::excel_sheets(f))
-    if (length(sh)) pl <- .read_sheet_text(f, sh[1L])
-  }
-  p <- .planner_from_sheets(sp, pl)
-  old <- attr(p, "old_data_code")
-  attr(p, "old_data_code") <- NULL
-  # (a figure has a design when its file is beside the workbooks)
-  fig_dir <- file.path(dirname(path0[1L]), .fig_design_dir)
-  p <- .migrate_step_code(p, old, user,
-                          has_design = function(id) file.exists(file.path(fig_dir, paste0(id, ".yml"))))
-  .renamed_outputs(p)
-}
-
 # ---------------------------------------------------------------- editing
 
 .check_id <- function(id) {
@@ -441,6 +418,14 @@ read_planner <- function(path) {
 #'   [set_report_population()], which also makes its analysis data).
 #' @param at Where the new report goes: `"natural"` (where its id sorts
 #'   among the others) or `"end"`.
+#' @param template For a report of a template: the template and its arguments,
+#'   `list(name = "tflspec_v1/t_summary", by = "TRT01A")`.  The study needs its
+#'   YAML spec.  The report goes where its id sorts (`at` is not used), and
+#'   takes no `process_code`.
+#' @param params The template's arguments written in the report SPEC: `"full"`
+#'   (every argument with its value) or `"minimal"` (the required ones and
+#'   those that differ from the template's defaults); `NULL`: the app's
+#'   setting (`setup_tflplanner(report_params = )`).
 #' @return The updated `tflplanner`.
 #' @examples
 #' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
@@ -451,13 +436,22 @@ read_planner <- function(path) {
 add_output <- function(x, output_id, description = NA_character_,
                        type = "table",
                        process_code = NA_character_, section = NA_character_,
-                       population = NA_character_, at = c("natural", "end")) {
+                       population = NA_character_, at = c("natural", "end"),
+                       template = NULL, params = NULL) {
   at <- match.arg(at)
   id <- .check_id(output_id)
   if (id %in% x$outputs$output_id) {
     stop("Report '", id, "' is already on the list.", call. = FALSE)
   }
   type <- match.arg(type, report_types())
+  if (!is.null(template)) {
+    if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
+    if (!is.na(process_code)) {
+      stop("`process_code` is not for a template's report: its processing is the template's.", call. = FALSE)
+    }
+    o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
+    return(.spec_add_template(x, o, label = description, section = section, population = population))
+  }
   if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
   row <- data.frame(
     output_id = id, description = as.character(description),
@@ -514,6 +508,8 @@ copy_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     d <- x$sheets[[s]]
     own <- d[!is.na(d$output_id) & d$output_id == from, , drop = FALSE]
@@ -538,17 +534,18 @@ copy_output <- function(x, from, to) {
     x$lf[[sh]] <- rbind(d, own)
     rownames(x$lf[[sh]]) <- NULL
   }
-  x <- set_fig_design(x, to, fig_design(x, from))
+  x <- .set_fig_list(x, to, .fig_list(x, from))
   src <- x$outputs[x$outputs$output_id == from, , drop = FALSE]
   # the copy is the same kind of report (its report row was copied above)
   x <- add_output(x, to,
                   description = if (nrow(src)) src$description else NA,
                   process_code = if (nrow(src)) src$process_code else NA,
+                  section = if (nrow(src)) src$section %||% NA_character_ else NA_character_,
                   population = if (nrow(src)) src$population %||% NA else NA,
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)
   if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
-  x
+  .spec_put_template_report(x, kept$output, to)
 }
 
 #' @rdname add_output
@@ -559,6 +556,8 @@ rename_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     i <- !is.na(x$sheets[[s]]$output_id) & x$sheets[[s]]$output_id == from
     x$sheets[[s]]$output_id[i] <- to
@@ -573,10 +572,30 @@ rename_output <- function(x, from, to) {
     i <- !is.na(x$lf[[sh]]$output_id) & x$lf[[sh]]$output_id == from
     x$lf[[sh]]$output_id[i] <- to
   }
-  d <- fig_design(x, from)
-  x <- set_fig_design(set_fig_design(x, from, NULL), to, d)
+  d <- .fig_list(x, from)
+  x <- .set_fig_list(.set_fig_list(x, from, NULL), to, d)
   # a table renamed: the figures that read its ARD read it under the new id
-  .rename_fig_ard_refs(x, from, to)
+  x <- .rename_fig_ard_refs(x, from, to)
+  .spec_put_template_report(x, kept$output, to)
+}
+
+# A template report copied or renamed keeps its file: the template and its
+# arguments, under the new id.  The view's rows hold the template's items
+# expanded, and a report made from them would be those items, its template
+# and arguments gone (and a call its ARD needs with them; #1203 G7).
+# .spec_template_report(): the planner with its view's edits in its spec,
+# and the report's SPEC (NULL: not a template report, or no spec);
+# .spec_put_template_report(): that SPEC written as the report `to`.
+.spec_template_report <- function(x, id) {
+  if (is.null(.tpl_of(x, id))) return(list(p = x, output = NULL))
+  x <- .spec_in_step(x)
+  list(p = x, output = x$spec$outputs[[id]])
+}
+
+.spec_put_template_report <- function(x, output, to) {
+  if (is.null(output)) return(x)
+  output$id <- to
+  .spec_set_output(x, to, output)
 }
 
 #' @rdname add_output
@@ -602,7 +621,7 @@ remove_output <- function(x, output_id) {
                     drop = FALSE]
     rownames(x$lf[[sh]]) <- NULL
   }
-  set_fig_design(x, output_id, NULL)
+  .set_fig_list(x, output_id, NULL)
 }
 
 # The rows of a sheet one filter shows: "" = every row, NA = the defaults,
@@ -660,8 +679,8 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
 # ---------------------------------------------------------------- writing
 
 # The codelists sheet without the rows that have no report (NA output_id):
-# only an old workbook's (read_planner(); a YAML spec has none, tflspec
-# #659) and no report's.  tflspec's tfl_table_spec() refuses such a row (a
+# only an old workbook's (a state saved from one; a YAML spec has none,
+# tflspec #659) and no report's.  tflspec's tfl_table_spec() refuses such a row (a
 # workbook's blank output_id must not be ignored), so every call that hands
 # the sheets to tflspec filters first.  NULL stays NULL.
 .codelists_of_reports <- function(cl) {
@@ -684,138 +703,44 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
   tflspec::tfl_table_spec(args)
 }
 
-# tflspec writes the workbook -- its half's sheets, the study keys, the
-# spec_version, each column's help on its header -- and the app adds the
-# sheets tflspec does not read.
-.write_book <- function(sp, path, writer, extra = list()) {
-  writer(sp, path)
-  if (!length(extra)) return(invisible(path))
-  wb <- openxlsx::loadWorkbook(path)
-  for (nm in names(extra)) {
-    openxlsx::addWorksheet(wb, nm)
-    openxlsx::writeData(wb, nm, extra[[nm]], keepNA = FALSE)
-    openxlsx::freezePane(wb, nm, firstRow = TRUE)
-  }
-  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
-  invisible(path)
-}
-
-# What one workbook is written from: the table half (its sheets and the
-# rounding) or the report half (its sheets, the paths, the report list and
-# the data code)
-.book_half <- function(x, book) {
-  x <- unclass(x)
-  if (identical(book, "table")) {
-    list(x$sheets[table_sheets()], x$study[.study_keys$table])
-  } else {
-    list(x$sheets[report_sheets()], x$study[.study_keys$report], x$outputs,
-         x$setup)
-  }
-}
-
-#' Write the two definition workbooks
-#'
-#' `table_spec.xlsx` gets the table sheets and `rounding`
-#' ([tflspec::tfl_write_table_spec()]); `report_spec.xlsx` the report
-#' sheets, `output_path`, `program_dir` ([tflspec::tfl_write_report_spec()])
-#' and the `_tflplanner` sheet (report list and data code).  Each holds only
-#' its own half's sheets; what a column means is a comment on its header
-#' cell ([tflspec::tfl_spec_columns()]).  Both are checked by
-#' [tflspec::tfl_table_spec()] on the way out.
-#'
-#' @param x An `tflplanner`.
-#' @param dir Destination folder.
-#' @param table_file,report_file File names.
-#' @param books Which to write: `"table"`, `"report"` (both by default).
-#' @return The two paths, invisibly.
-#' @keywords internal
-#' @noRd
-write_planner <- function(x, dir, table_file = "table_spec.xlsx",
-                          report_file = "report_spec.xlsx",
-                          books = c("table", "report")) {
-  books <- match.arg(books, several.ok = TRUE)
-  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  tp <- file.path(dir, table_file)
-  rp <- file.path(dir, report_file)
-  if ("table" %in% books) {
-    .write_book(.spec_object(x, table_sheets(), .study_keys$table), tp,
-                tflspec::tfl_write_table_spec)
-  }
-  if (!"report" %in% books) return(invisible(c(table = tp, report = rp)))
-  # the report list, and the setup on a row of its own
-  o <- x$outputs[names(.empty_outputs())]
-  o$setup_code <- rep(NA_character_, nrow(o))
-  meta <- rbind(
-    data.frame(output_id = NA_character_, description = "(every report)",
-               setup_code = x$setup, process_code = NA_character_,
-               section = NA_character_, population = NA_character_,
-               datasets = NA_character_, batches = NA_character_,
-               stringsAsFactors = FALSE),
-    o)
-  .write_book(.spec_object(x, report_sheets(), .study_keys$report), rp,
-              tflspec::tfl_write_report_spec,
-              stats::setNames(list(meta), .planner_sheet))
-  invisible(c(table = tp, report = rp))
-}
-
 #' Check the definition the way the report programs will read it
 #'
-#' Writes the workbooks to a temporary folder and reads each report back
-#' with [tflspec::tfl_read_report_spec()] narrowed to it, the call every
-#' report program makes.  (What needs the data -- a column the ARD lacks --
-#' shows only when the program runs.)
+#' Writes the planner's YAML spec to a temporary study folder (as a save
+#' writes it) and reads each report back the way every report program
+#' reads it: [tflspec::tfl_read_output()], then
+#' [tflspec::tfl_resolve_output()] against the study.  (What needs the
+#' data -- a column the ARD lacks -- shows only when the program runs.)
 #'
 #' @param x An `tflplanner`.
-#' @return A data frame: `output_id`, `ok`, `message`.
+#' @return A data frame: `output_id`, `ok`, `message`, one row a report.
+#'   When the spec cannot be written or its study does not read, one row
+#'   `"(spec)"` with what went wrong.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: the report is written and read back)
+#' # (a few seconds: the spec is written and each report read back)
 #' x <- add_output(new_planner(), "F-1", type = "figure")
 #' check_planner(x)  # one row a report: ok, and the message when not
 #' }
 #' options(old)
 #' @export
 check_planner <- function(x) {
-  dir <- tempfile("tflplanner")
-  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  paths <- tryCatch(write_planner(x, dir), error = function(e) e)
-  if (inherits(paths, "error")) {
-    return(data.frame(output_id = "(workbook)", ok = FALSE,
-                      message = conditionMessage(paths),
-                      stringsAsFactors = FALSE))
+  failed <- function(msg) {
+    data.frame(output_id = "(spec)", ok = FALSE, message = msg, stringsAsFactors = FALSE)
   }
-  ids <- output_ids(x)
-  res <- lapply(ids, function(id) {
-    msg <- character()
-    r <- withCallingHandlers(
-      tryCatch({
-        tflspec::tfl_read_report_spec(unname(rev(paths)), output_id = id)
-        TRUE
-      }, error = function(e) {
-        msg <<- c(msg, conditionMessage(e))
-        FALSE
-      }),
-      message = function(m) {
-        msg <<- c(msg, trimws(conditionMessage(m)))
-        invokeRestart("muffleMessage")
-      },
-      warning = function(w) {
-        msg <<- c(msg, conditionMessage(w))
-        invokeRestart("muffleWarning")
-      })
-    data.frame(output_id = id, ok = r,
-               message = paste(msg, collapse = "\n"),
-               stringsAsFactors = FALSE)
-  })
-  out <- do.call(rbind, c(list(data.frame(output_id = character(),
-                                          ok = logical(),
-                                          message = character())), res))
-  rownames(out) <- NULL
-  out
+  # (the study's code lists and company tokens as a save writes them)
+  b <- tryCatch(.spec_bridge(x, list(),
+                             codelists = if (!is.null(x$spec)) .own_codelists(x$spec$study$codelists %||% list()),
+                             company = x$spec$study$options$tokens),
+                error = function(e) e)
+  if (inherits(b, "error")) return(failed(conditionMessage(b)))
+  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
+  r <- .spec_read_back(b$dir)
+  if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
+  r[c("output_id", "ok", "message")]
 }
 
 # A report's type, on its report row (added when it has none)
@@ -836,8 +761,7 @@ check_planner <- function(x) {
 # The planner from the sheets as tflspec reads them (`sp`: the table and
 # report sheets and `study`, the key / value rows) and the report list (`pl`:
 # the _tflplanner sheet's rows, its setup row's output_id blank; NULL
-# none): what read_planner() reads from the workbooks and
-# .planner_from_yaml() from the YAML spec.  The old data code of a
+# none): what .planner_from_yaml() reads from the YAML spec.  The old data code of a
 # _tflplanner sheet before 0.0.2.9206 is the attribute `old_data_code`.
 .planner_from_sheets <- function(sp, pl = NULL) {
   p <- new_planner()

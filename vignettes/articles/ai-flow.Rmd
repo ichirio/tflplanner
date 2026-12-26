@@ -31,7 +31,7 @@ The Japanese edition is [AI 連携の使い方](ja-ai-flow.html).
 
 ## What you need
 
-- R 4.1 or later.
+- R 4.3 or later.
 - An editor with an AI agent in **agent mode**, one of:
   - VS Code with GitHub Copilot (agent mode in its chat), or
   - Claude Code (the Claude desktop app's Code tab, or its VS Code extension).
@@ -46,7 +46,9 @@ install.packages("remotes")
 ref <- "ai-test-2026-11-09"  # the trial's tag; use the one you were given
 remotes::install_github(paste0("ichirio/rtfreporter@", ref), upgrade = "never")
 remotes::install_github(paste0("ichirio/tflspec@", ref), upgrade = "never")
-remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
+remotes::install_github(paste0("ichirio/tflplanner@", ref), dependencies = TRUE, upgrade = "never")
+# the three versions and refs: all three show the tag you used (a "next" means a dependency was fetched from next: install it again)
+sapply(c("rtfreporter", "tflspec", "tflplanner"), function(p) with(packageDescription(p), paste(Version, RemoteRef, substr(RemoteSha, 1, 8))))
 # what the sample's reports use
 install.packages(c("cards", "cardx", "haven", "broom", "broom.helpers", "parameters",
                    "dplyr", "tidyr", "readxl", "officer", "ggsurvfit", "patchwork"))
@@ -145,9 +147,9 @@ under **Add a reference**. Each **Browse...** opens in the study's folder.
 > study and writes the same requests as the buttons above:
 >
 > ```{r}
-> made <- tflplanner::create_ai_sample_study()   # New study > The sample for the AI tab
+> made <- tflplanner::create_ai_sample_study(series = "tflspec_v1")   # New study > The sample for the AI tab
 > kit <- made$kit
-> p <- tflspec::tfl_ai_prepare(
+> p <- tflplanner::tfl_ai_prepare(
 >   dir = made$study$path, toc = kit$toc, adam = kit$adam,
 >   shells = kit$shells, adam_spec = kit$adam_spec, docs = kit$docs,
 >   sheet_roles = c("General conventions" = "other"),   # Sheets: move to Other
@@ -216,7 +218,7 @@ same chat, and check again once the agent has fixed it.
 2. Where the agent assumed something, its assumptions and the points **to
    confirm** are listed with each report. Mark each as right or wrong; what is
    wrong can be sent back to the chat as a correction request.
-3. Make the reports (the **Runs** tab, **Run all**) and open the RTFs.
+3. Make the reports (the **Runs** tab, **Start the official run**, "ARD, then reports": it runs everything again, from the ARD) and open the RTFs.
 
 ## Build and check {#build-check}
 
@@ -258,7 +260,7 @@ The agent can learn how your company's TFLs usually look.
    or in R:
 
 ```{r}
-tflspec::tfl_ai_style_prompt(standard = company_standard)
+tflplanner::tfl_ai_style_prompt(standard = company_standard)
 ```
 
 3. Give the agent `AGENTS-learn.md`.

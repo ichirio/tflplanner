@@ -13,7 +13,7 @@ ard_planner <- function() {
   p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
                                   where = "SAFFL == \"Y\"")
   p$ard$analyses <- data.frame(
-    output_id = c("DM", "DM"), analysis_id = c("GROUPN", "AGE"),
+    output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
     by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
@@ -39,10 +39,10 @@ test_that("a report's analyses are edited like the other sheets", {
   expect_identical(q$ard, p$ard)
 })
 
-test_that("a table the ARD definition serves reads its part of the study ARD", {
+test_that("a table the ARD definition serves reads its own ARD file", {
   p <- ard_planner()
   code <- data_lines(p, "DM")
-  expect_true(any(grepl("readRDS(\"output/ard/ard.rds\")", code, fixed = TRUE)))
+  expect_true(any(grepl("readRDS(\"output/ard/report/DM.rds\")", code, fixed = TRUE)))
   # normalized in the table's plan (tflspec #302), not here
   expect_false(any(grepl("normalize_ard(", code, fixed = TRUE)))
   expect_true(any(grepl("still to be written", data_lines(p, "L1"))))
@@ -50,15 +50,14 @@ test_that("a table the ARD definition serves reads its part of the study ARD", {
   # study ARD read for it)
   p <- set_step_code(p, "DM", "data", "ard <- my_ard()")
   expect_true("ard <- my_ard()" %in% data_lines(p, "DM"))
-  expect_false(any(grepl("ard.rds", data_lines(p, "DM"))))
+  expect_false(any(grepl("DM.rds", data_lines(p, "DM"))))
   expect_false(any(grepl("make_ard", autoexec_code(p))))
 })
 
 test_that("the definition is saved, reopened and run", {
-  skip_if_not_installed("cards")
   skip_on_cran()
   local_home2()
-  s <- create_study("A1", planner = ard_planner())
+  s <- new_study("A1", planner = ard_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   # no workbook: the ARD definition in the report's YAML file, the catalog
   # in data.yml, and the programs
@@ -66,9 +65,11 @@ test_that("the definition is saved, reopened and run", {
   expect_false(file.exists(file.path(s$path, "spec", "ard_definition.json")))
   expect_true(file.exists(file.path(s$path, "spec", "data.yml")))
   expect_false(is.null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "DM.yml"))$ard))
-  for (f in c("ard_setup.R", "DM.R", "autoexec_ard.R")) {
+  for (f in c("DM.R", "autoexec_ard.R")) {
     expect_true(file.exists(file.path(s$path, "programs", "ard", f)))
   }
+  # (their setup is study_setup.R's ARD section: tflspec#1038)
+  expect_false(file.exists(file.path(s$path, "programs", "ard", "ard_setup.R")))
   expect_true(file.exists(file.path(s$path, "programs", "tfl", "DM.R")))
   s2 <- save_study(s)
   expect_true(all(s2$files$status[grepl("ard", s2$files$file)] == "unchanged"))
@@ -77,15 +78,19 @@ test_that("the definition is saved, reopened and run", {
 
   r <- run_ard(o, "DM")
   expect_null(r$error)
-  expect_setequal(unique(r$ard$analysis_id), c("GROUPN", "AGE"))
+  expect_setequal(unique(r$ard$analysis_id), c("BIGN", "AGE"))
   v <- ard_view(r$ard)
   expect_true(all(c("analysis_id", "variable", "stat_name", "stat") %in%
                     names(v)))
-  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
-  # a preview of one output: the working ARD, no log
+  expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  # a preview of one output: the working ARD (its own file and record), no
+  # log, and no study ARD collected in the working folder
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.csv")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard_status.csv")))
   expect_equal(ard_status(o)$state, "built")
   expect_equal(nrow(list_batches(o)), 0L)
 
@@ -94,22 +99,28 @@ test_that("the definition is saved, reopened and run", {
   expect_true(b$ok)
   expect_match(basename(b$batch), "^[0-9]{8}_[0-9]{6}_ard$")
   for (f in c("logs/ard/DM.log", "output/ard/ard.rds",
-              "output/ard/ard_status.csv", "run.csv", "batch.txt",
-              "code/programs/ard/DM.R", "code/programs/ard/ard_setup.R",
-              "code/programs/batch.R")) {
+              "output/ard/ard_status.csv", "output/ard/report/DM.rds",
+              "output/ard/report/DM.csv", "run.csv", "batch.txt",
+              "programs/ard/DM.R", "programs/study_setup.R",
+              "programs/batch.R", "snapshot.csv", "run_paths.R")) {
     expect_true(file.exists(file.path(b$batch, f)), label = f)
   }
-  expect_false(file.exists(file.path(b$batch, "code", "programs", "tfl",
-                                     "autoexec_report.R")))
+  # the folder holds the whole study's programs: its own entry files too
+  expect_true(file.exists(file.path(b$batch, "autoexec_ard.R")))
+  # the study's own output/ is untouched by the run (the working ARD is a
+  # preview's: made above)
   expect_equal(b$result$status, "OK")
   Sys.sleep(1.1)
   b2 <- run_batch(o, "ard", code = FALSE)
-  expect_false(dir.exists(file.path(b2$batch, "code")))
+  expect_true(b2$ok)
   expect_equal(nrow(list_batches(o)), 2L)
 
   # the reports: previews keep what they print in logs/preview
+  # (a failed preview is the design aid's: preview_error, not the report's
+  # status, which is the latest official run's)
   st <- run_study(o, "DM")
-  expect_equal(st$status[st$output_id == "DM"], "error")   # no table spec
+  expect_true(st$preview_error[st$output_id == "DM"])   # no table spec
+  expect_equal(st$status[st$output_id == "DM"], "not run")
   expect_true(file.exists(file.path(s$path, "logs", "preview", "DM.log")))
 
   # a function the installed package has not: the definition's check says
@@ -125,7 +136,7 @@ test_that("the definition is saved, reopened and run", {
   expect_false(u$ok)
   expect_match(u$error, "ard_nope")
   expect_equal(ard_status(o2)$state, "error")
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
 
   bad <- o
   bad$planner$ard$analyses$method[2] <- "cards::ard_nope"
@@ -152,7 +163,7 @@ test_that("the study's analyses are exported as CDISC ARS", {
   local_home2()
   p <- ard_planner()
   p$ard$analyses$purpose <- "SECONDARY OUTCOME MEASURE"
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   d <- withr_tempdir()
   f <- export_ars(s, d)
   expect_true(all(file.exists(f)))
@@ -191,7 +202,7 @@ test_that("the ARS is built once with its problems, each with its report", {
   skip_on_cran()
   local_home2()
   p <- ard_planner()
-  s <- create_study("A3", planner = p)
+  s <- new_study("A3", planner = p)
   b <- .ars_build(s)
   expect_identical(b$profile, "cdisc")
   expect_identical(names(b$problems), c("kind", "output_id", "where", "item", "note"))
@@ -227,13 +238,12 @@ test_that("an ARS row names its report: the longest output id that fits", {
                                       item = "populations$derive", note = "x"))$sheet,
                    "populations")
   j <- .ars_jump_row(list(output_id = "T-1", where = "T-1 / SYSBP",
-                          item = "analysis_data$subjects",
+                          item = "analysis_data$subjects_in",
                           note = "advs_saf: `adsl_saf` -- ..."))
   expect_identical(j[c("sheet", "row")], list(sheet = "analysis_data", row = "advs_saf"))
 })
 
 test_that("a report's code lists reach its ARD program", {
-  skip_if_not_installed("cards")
   skip_on_cran()
   skip_if(utils::packageVersion("tflspec") < "0.0.24.9031")
   local_home2()
@@ -246,7 +256,7 @@ test_that("a report's code lists reach its ARD program", {
   p <- set_codelist(p, "DM", data.frame(
     variable = "AGEGR1", value = c("<65", "65-80", ">80", "unknown"),
     order = c("1", "2", "3", "4"), stringsAsFactors = FALSE))
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   prog <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   # (the code lists put on as tflspec writes it: the list at the head,
@@ -258,7 +268,7 @@ test_that("a report's code lists reach its ARD program", {
   o <- open_study("A2")
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  a <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
+  a <- readRDS(file.path(s$path, "output", "ard", "report", "DM.rds"))
   a <- a[a$analysis_id == "AGEGR" & a$stat_name == "n", ]
   lv <- vapply(a$variable_level, as.character, "")
   expect_identical(unique(lv), c("<65", "65-80", ">80", "unknown"))
@@ -268,10 +278,28 @@ test_that("a report's code lists reach its ARD program", {
   o$planner <- set_codelist(o$planner, "DM", data.frame(variable = "AGEGR1",
     value = "none", order = "5", stringsAsFactors = FALSE))
   expect_equal(ard_status(o)$state, "outdated")
+  # (a preview's question, its one report: the same answer)
+  expect_identical(.ard_status(o, only = "DM"), ard_status(o))
+})
+
+test_that("one report's ARD state is its row of every report's", {
+  skip_on_cran()
+  local_home2()
+  s <- create_sample_study(run = FALSE)
+  all_w <- ard_status(s)
+  all_r <- ard_status(s, from = "run")
+  ids <- all_w$output_id[c(1L, 2L, nrow(all_w))]
+  for (id in ids) {
+    expect_identical(.ard_status(s, only = id), all_w[all_w$output_id == id, , drop = FALSE] |>
+                       `rownames<-`(NULL))
+    expect_identical(.ard_status(s, "run", only = id), all_r[all_r$output_id == id, , drop = FALSE] |>
+                       `rownames<-`(NULL))
+  }
+  # (a report the definition has no analyses for: no row)
+  expect_identical(nrow(.ard_status(s, only = "NO-SUCH")), 0L)
 })
 
 test_that("the analysis data is saved, reopened and run (tflspec #135)", {
-  skip_if_not_installed("cards")
   skip_on_cran()
   local_home2()
   p <- ard_planner()
@@ -283,7 +311,7 @@ test_that("the analysis data is saved, reopened and run (tflspec #135)", {
   a$data[a$analysis_id == "AGE"] <- "adsl_saf"
   a$population_id[a$analysis_id == "AGE"] <- NA
   p$ard$analyses <- .normalize_ard_sheet(a, "analyses")
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("A2")
   expect_identical(o$planner$ard$analysis_data, p$ard$analysis_data)
@@ -307,7 +335,7 @@ test_that("a report's ARD program: only the code lists of what its analyses read
     variable = c("SEX", "SEX", "TRT01A", "TRT01A"), value = c("F", "M", "Drug", "Placebo"),
     order = c("1", "2", "2", "1"), stringsAsFactors = FALSE))
   expect_identical(unique(.study_codelists(p)$output_id), "DM")
-  s <- create_study("A3", planner = p)
+  s <- new_study("A3", planner = p)
   prog <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   expect_true("cl_trt01a <- c(\"Placebo\", \"Drug\")" %in% prog)
   expect_true(any(grepl("TRT01A = cl_trt01a", prog, fixed = TRUE)))
@@ -322,7 +350,7 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   # an analysis data made by code, `from` left blank: not a valid definition
   p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
     output_id = "DM", data_id = "adsl_x", code = "adsl"), "analysis_data")
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   # saving: no ARD program, and a message that says why (the rest is saved)
   expect_message(s2 <- save_study(s), "no ARD program was written")
   expect_match(s2$ard_problem, "from", fixed = TRUE)
@@ -336,7 +364,7 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   # an official run of a study never saved with a valid one: says why
   expect_error(run_batch(open_study("A2"), "ard"), "does not hold writes no ARD program")
   # a valid definition saves without the message
-  s3 <- create_study("A3", planner = ard_planner())
+  s3 <- new_study("A3", planner = ard_planner())
   expect_null(suppressMessages(save_study(s3))$ard_problem)
   # the runner: a program it is to run that is not there is said as such,
   # not failed on a log never written
@@ -346,4 +374,29 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   r <- b$result[b$result$program == "programs/ard/DM.R", ]
   expect_identical(r$status, "ERROR")
   expect_match(r$note, "no program programs/ard/DM.R: save the study", fixed = TRUE)
+})
+
+test_that("a report whose analyses make no `ard`: its program stops saying so, the save goes on (tflspec#1037)", {
+  skip_on_cran()
+  local_home2()
+  p <- ard_planner()
+  p <- add_output(p, "FIT")
+  fit <- .normalize_ard_sheet(data.frame(
+    output_id = "FIT", analysis_id = "LM", method = "stats::lm", population_id = "SAF",
+    args = "AGE ~ SEX", type = "model"), "analyses")
+  p$ard$analyses <- rbind(p$ard$analyses, fit)
+  expect_message(s <- new_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
+  ard_dir <- file.path(s$path, "programs", "ard")
+  # (the other report's program as ever; the setup and the autoexec too)
+  for (f in c("DM.R", "autoexec_ard.R")) expect_true(file.exists(file.path(ard_dir, f)))
+  expect_true(file.exists(file.path(s$path, .study_setup_path())))
+  expect_false(any(grepl("no object named", readLines(file.path(ard_dir, "DM.R")), fixed = TRUE)))
+  fit_prog <- readLines(file.path(ard_dir, "FIT.R"))
+  expect_true(any(startsWith(fit_prog, "stop(\"FIT: the report has no object named `ard`")))
+  # the save says it, the definition itself holds
+  s2 <- suppressMessages(save_study(s))
+  expect_match(s2$ard_no_ard, "^FIT: the report has no object named `ard`")
+  expect_null(s2$ard_problem)
+  # (and the app's Japanese says it whole)
+  expect_false(identical(.error_view(s2$ard_no_ard, function(x) tr(x, "ja")), s2$ard_no_ard))
 })
