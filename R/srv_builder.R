@@ -1167,6 +1167,7 @@
   # plan_filter()'s condition (the condition builder): written through the
   # bridge as the item's `where` (none: no condition), the card's other
   # values as they are now
+  filter_of <- new.env()
   filter_cond <- condition_builder_server(
     "b_filter_cond",
     data = shiny::reactive({
@@ -1177,7 +1178,13 @@
       bform_drawn()
       bform$filter_where %||% NA_character_
     }),
-    lang = lang, key = bform_drawn)
+    lang = lang, key = bform_drawn,
+    # (the same report's form drawn again, not another one opened)
+    keep = function() {
+      was <- filter_of$id
+      filter_of$id <- bform$id
+      !is.null(was) && identical(was, bform$id)
+    })
   # (taken in before a save and before another report is opened, as the
   # cards' other fields: R/waiting.R.  Read again with each drawing, whatever
   # its condition: a report's first one may be the last one's)

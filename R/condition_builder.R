@@ -339,15 +339,19 @@ condition_builder_ui <- function(id, lang = "en") {
     shiny::uiOutput(ns("body")))
 }
 
+# Is an output not on the page, or not in view (a reactive read)
+.out_hidden <- function(session, id) isTRUE(session$clientData[[paste0("output_", id, "_hidden")]])
+
 # `data` a reactive of the data the values come from (NULL: no data, the
 # variables and values typed in); `value` a reactive of the condition now
 # (R, NA for none); `labels` a reactive of the variables' labels (named),
 # else the data's label attributes; `key` a reactive whose change reads
-# `value` again (the row chosen).  Returns a reactive:
+# `value` again (the row chosen); `keep()`, asked at each such change: TRUE
+# where the form on the page is only drawn again, not opened.  Returns a reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
 # changed only when the condition changes.
 condition_builder_server <- function(id, data, value, labels = NULL, lang = "en",
-                                     key = NULL) {
+                                     key = NULL, keep = function() FALSE) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     t <- function(x) tr(x, lang)
@@ -397,9 +401,10 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     }, ignoreNULL = FALSE)
     # (the form drawn again after its own change was written: the rows are
     # those on the screen, their fields with the same ids, so what is typed
-    # in one meanwhile stays)
+    # in one meanwhile stays.  Opened: fields of new ids, always)
     if (!is.null(key)) shiny::observeEvent(key(), {
       v <- value()
+      if (!keep()) return(load(v))
       r <- if (is.null(st$raw)) rows_now()
       own <- !is.null(r) && nrow(r) > 0L && same(v, seen$v) && all(vapply(seq_len(nrow(r)), function(i)
         !is.na(.cond_write(r[i, , drop = FALSE])), NA)) && same(.cond_write(r), v)
@@ -407,6 +412,17 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       st$rows <- r
       redraw()
     }, ignoreInit = TRUE)
+
+    # The fields taken off the page (the form closed, another way to make the
+    # column): the next drawing has fields of new ids, with the rows as they
+    # are now.  Shown again, the page first puts back what it last drew here
+    # and says those values: they are no edit, and with the ids in use they
+    # would be taken for one (>= 65 became == and nothing)
+    shiny::observeEvent(.out_hidden(session, ns("body")), {
+      if (!.out_hidden(session, ns("body"))) return()
+      if (is.null(st$raw)) st$rows <- with_ids(rows_now()) else st$raw <- input$raw %||% st$raw
+      redraw()
+    }, ignoreInit = TRUE, priority = 100)
 
     # the data, changed only when it is another: read again and the same (each
     # edit of the study asks for it again), it draws nothing -- the fields

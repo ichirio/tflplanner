@@ -263,7 +263,7 @@ test_that("the form drawn again after its own change keeps its rows; another rep
   val <- shiny::reactiveVal(NA_character_)
   key <- shiny::reactiveVal(0L)
   shiny::testServer(condition_builder_server, args = list(
-    data = shiny::reactive(d), value = val, key = key), {
+    data = shiny::reactive(d), value = val, key = key, keep = function() TRUE), {
     session$flushReact()
     session$setInputs(add = 1)
     session$setInputs(var_1 = "AGE")
@@ -317,5 +317,53 @@ test_that("a condition read from the file stays when its form is opened, and ano
     expect_match(output$body$html, "AESER", fixed = TRUE)
     expect_match(output$body$html, '<option value="MODERATE" selected>', fixed = TRUE)
     expect_no_match(output$body$html, '<option value="SEVERE" selected>', fixed = TRUE)
+  })
+})
+
+test_that("fields taken off the page and shown again: what the page last drew is no edit, the condition stays", {
+  d <- data.frame(SEX = c("F", "M"), AGE = c(30, 70), stringsAsFactors = FALSE)
+  hidden <- shiny::reactiveVal(FALSE)
+  local_mocked_bindings(.out_hidden = function(session, id) hidden())
+  val <- shiny::reactiveVal(NA_character_)
+  key <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(data = shiny::reactive(d), value = val, key = key), {
+    session$flushReact()
+    session$setInputs(add = 1)
+    session$setInputs(var_1 = "AGE", op_1 = "==", val_1 = "")
+    session$setInputs(op_1 = ">=", val_1 = "65")
+    expect_identical(session$returned()$expr, "AGE >= 65")
+    # closed, and opened again: the page says its last drawing's values first
+    hidden(TRUE)
+    session$flushReact()
+    val("AGE >= 65")
+    key(1L)
+    session$flushReact()
+    hidden(FALSE)
+    session$setInputs(op_1 = "==", val_1 = "")
+    expect_identical(session$returned()$expr, "AGE >= 65")
+    id <- st$rows$id
+    expect_false(id == 1L)
+    expect_match(output$body$html, sprintf('id="proxy1-val_%d" type="text"[^>]* value="65"', id))
+    v <- list("50")
+    names(v) <- paste0("val_", id)
+    do.call(session$setInputs, v)
+    expect_identical(session$returned()$expr, "AGE >= 50")
+  })
+})
+
+test_that("the same condition opened again without a word that it was closed: fields of new ids", {
+  d <- data.frame(SEX = c("F", "M"), AGE = c(30, 70), stringsAsFactors = FALSE)
+  val <- shiny::reactiveVal("AGE >= 65")
+  key <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(data = shiny::reactive(d), value = val, key = key), {
+    session$flushReact()
+    id <- st$rows$id
+    key(1L)
+    session$flushReact()
+    expect_false(st$rows$id == id)
+    old <- list("==", "")
+    names(old) <- paste0(c("op_", "val_"), id)
+    do.call(session$setInputs, old)
+    expect_identical(session$returned()$expr, "AGE >= 65")
   })
 })
