@@ -212,3 +212,110 @@ test_that("each variable's kind, for a form outside the component", {
   adsl <- data.frame(USUBJID = c("a", "b"), SAFFL = "Y", DTHFL = c("Y", NA))
   expect_identical(unname(.cond_var_kind(names(adsl), adsl)), c("other", "population", "other"))
 })
+
+# A form drawn again shows what its fields say now, not what they were drawn
+# with: the browser would say the old value, and the condition would go back.
+test_that("a value typed stays when the data is read again, the same or another", {
+  d <- data.frame(SAFFL = c("Y", "Y", "N"), AGE = c(30, 70, 50), stringsAsFactors = FALSE)
+  other <- transform(d, WEIGHT = 1)
+  now <- shiny::reactiveVal(d)
+  read <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(
+    data = shiny::reactive({
+      read()
+      now()
+    }), value = shiny::reactiveVal("AGE >= 60")), {
+    session$flushReact()
+    n <- st$ver
+    session$setInputs(var_1 = "AGE", op_1 = ">=", val_1 = "65")
+    # read again, the same: nothing is drawn
+    read(1L)
+    session$flushReact()
+    expect_identical(st$ver, n)
+    expect_identical(session$returned()$expr, "AGE >= 65")
+    # another data: drawn, with the value typed
+    now(other)
+    session$flushReact()
+    expect_match(output$body$html, "WEIGHT", fixed = TRUE)
+    expect_match(output$body$html, 'id="proxy1-val_1" type="text"[^>]* value="65"')
+    expect_identical(session$returned()$expr, "AGE >= 65")
+  })
+})
+
+test_that("another operator leaves the value's field; is blank takes it away", {
+  d <- data.frame(SEX = c("F", "M"), AGE = c(30, 70), stringsAsFactors = FALSE)
+  shiny::testServer(condition_builder_server, args = list(
+    data = shiny::reactive(d), value = shiny::reactiveVal("AGE >= 60")), {
+    session$flushReact()
+    session$setInputs(var_1 = "AGE", op_1 = ">=", val_1 = "60")
+    n <- st$ver
+    session$setInputs(op_1 = "<")
+    expect_identical(session$returned()$expr, "AGE < 60")
+    expect_identical(st$ver, n)
+    session$setInputs(op_1 = "is.na")
+    expect_identical(session$returned()$expr, "is.na(AGE)")
+    expect_false(grepl("val_1", output$body$html, fixed = TRUE))
+  })
+})
+
+test_that("the form drawn again after its own change keeps its rows; another report's is read", {
+  d <- data.frame(SEX = c("F", "M"), AGE = c(30, 70), stringsAsFactors = FALSE)
+  val <- shiny::reactiveVal(NA_character_)
+  key <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(
+    data = shiny::reactive(d), value = val, key = key), {
+    session$flushReact()
+    session$setInputs(add = 1)
+    session$setInputs(var_1 = "AGE")
+    session$setInputs(op_1 = ">=", val_1 = "65")
+    # written, and the card drawn anew: the same row, its value the one typed
+    val("AGE >= 65")
+    key(1L)
+    session$flushReact()
+    expect_identical(st$rows$id, 1L)
+    expect_match(output$body$html, 'id="proxy1-val_1" type="text"[^>]* value="65"')
+    # a row not finished is not another report's: read anew
+    session$setInputs(add = 1)
+    key(2L)
+    session$flushReact()
+    expect_identical(nrow(st$rows), 1L)
+    val('SEX == "F"')
+    key(3L)
+    session$flushReact()
+    expect_identical(st$rows$var, "SEX")
+    expect_identical(session$returned()$expr, 'SEX == "F"')
+  })
+})
+
+test_that("a condition read from the file stays when its form is opened, and another value picked from the list stays", {
+  d <- data.frame(AESEV = c("MILD", "MODERATE", "SEVERE"), ASTDY = c(1, 5, 9), stringsAsFactors = FALSE)
+  other <- transform(d, AESER = "N")
+  now <- shiny::reactiveVal(d)
+  read <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(
+    data = shiny::reactive({
+      read()
+      now()
+    }), value = shiny::reactiveVal('ASTDY >= 5 & AESEV == "SEVERE"')), {
+    session$flushReact()
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "SEVERE"')
+    session$setInputs(var_1 = "ASTDY", op_1 = ">=", val_1 = "5", var_2 = "AESEV", op_2 = "==", val_2 = "SEVERE")
+    n <- st$ver
+    # the study's data asked for again (another field of the form changed)
+    read(1L)
+    session$flushReact()
+    expect_identical(st$ver, n)
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "SEVERE"')
+    session$setInputs(val_2 = "MODERATE")
+    read(2L)
+    session$flushReact()
+    expect_identical(st$ver, n)
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "MODERATE"')
+    # drawn for another data: the value picked, not the one first drawn
+    now(other)
+    session$flushReact()
+    expect_match(output$body$html, "AESER", fixed = TRUE)
+    expect_match(output$body$html, '<option value="MODERATE" selected>', fixed = TRUE)
+    expect_no_match(output$body$html, '<option value="SEVERE" selected>', fixed = TRUE)
+  })
+})
