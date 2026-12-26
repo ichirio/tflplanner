@@ -1,0 +1,8 @@
+# The site profile of an R process tflplanner starts (.child_r_env()): the
+# site's own profile, then the library paths of the session that started it
+local({
+  site <- Sys.getenv("TFLPLANNER_SITE_PROFILE")
+  if (nzchar(site) && file.exists(site)) try(sys.source(site, envir = baseenv()))
+  libs <- strsplit(Sys.getenv("TFLPLANNER_LIBS"), .Platform$path.sep, fixed = TRUE)[[1L]]
+  if (length(libs)) .libPaths(libs, include.site = FALSE)
+})

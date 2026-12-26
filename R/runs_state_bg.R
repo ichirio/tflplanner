@@ -59,7 +59,7 @@
     px <- processx::process$new(
       file.path(R.home("bin"), "Rscript"),
       c("--no-init-file", "--no-environ", file.path(tmp, "state.R"), file.path(tmp, "in.rds")),
-      wd = k, env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+      wd = k, env = .child_r_env(),
       stdout = file.path(tmp, "output.txt"), stderr = "2>&1", cleanup = TRUE)
     assign(k, list(process = px, tmp = tmp), envir = .runs_state_bg)
     invisible(px)

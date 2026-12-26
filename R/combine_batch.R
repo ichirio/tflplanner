@@ -272,7 +272,7 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
     file.path(R.home("bin"), "Rscript"),
     c("--no-init-file", "--no-environ", file.path(tmp, "combine.R"), file.path(tmp, "in.rds")),
     wd = study$path,
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = NULL, stderr = "|", cleanup = TRUE)
   .combine_jobs[[key]] <- list(px = px, tmp = tmp, batch = batch)
   invisible(key)

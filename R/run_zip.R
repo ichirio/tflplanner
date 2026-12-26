@@ -68,7 +68,7 @@
     "if (!file.rename(args[3L], args[2L])) stop('could not write ', args[2L])")
   px <- processx::process$new(
     file.path(R.home("bin"), "Rscript"), c("-e", code, key, out, part),
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = NULL, stderr = "|", cleanup = TRUE)
   .zip_jobs[[key]] <- px
   px
