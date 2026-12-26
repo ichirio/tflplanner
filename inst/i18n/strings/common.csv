@@ -569,6 +569,7 @@
 "What separates the stacked variables (listing_col(sep = )); quote it to keep its spaces; blank: the type's (/).","縦に積む変数の区切り（listing_col(sep = )）。空白を残すときは引用符で囲む。空欄 = タイプのデフォルト（/）。"
 "left / center / right (listing_col(align = )); blank: the type's (left).","left / center / right（listing_col(align = )）。空欄 = タイプのデフォルト（left）。"
 "Report title","タイトル"
+"Report label","レポートのラベル"
 "Datasets","データセット"
 "Populations","解析対象集団"
 "The variable (an analysis variable or a column key).","変数（解析変数か列のキー）。"
@@ -1650,3 +1651,5 @@
 "Still working ...","まだ作業中です"
 "The app has not answered the choice of the report. You can show the form again and choose once more.","帳票の切り替えに応答がありません。画面を表示し直して、もう一度選んでください。"
 "Show the form","画面を表示する"
+"Report '%s' is already on the list (%s): an ID is used once, whatever its kind and its case.","帳票 '%s' はすでにあります（%s）。ID は種類や大文字・小文字に関わらず 1 回だけ使えます。"
+"Report '%s' is already on the list as '%s' (%s): an ID is used once, whatever its kind and its case.","帳票 '%s' は '%s' としてすでにあります（%s）。ID は種類や大文字・小文字に関わらず 1 回だけ使えます。"

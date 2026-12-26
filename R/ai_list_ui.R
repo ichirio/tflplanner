@@ -18,18 +18,34 @@
               "questions", "file", "toc_id", "request")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
   }
-  # (a draft whose R calls a function a draft may not: not adoptable, the
-  # function and the place its problem when the check gave it none, 6-1-6-3)
+  # (the draft's state, 6-5-1-8: one function, the copy's too.  A draft that
+  # reads is WARNING at worst -- an error finding of the check does not stop
+  # its copy; one that does not read is ERROR, not copied; one whose R calls
+  # a function a draft may not is not adoptable, the function and the place
+  # its problem when the check gave it none, 6-1-6-3)
   d$refused <- rep(NA_character_, nrow(d))
+  d$noprog <- rep(FALSE, nrow(d))
   has <- which(!is.na(d$file) & nzchar(d$file))
   if (length(has)) {
-    ref <- tryCatch(.ai_adopt_refused(dir, file.path(dir, d$file[has]), d$output_id[has]),
-                    error = function(e) character())
-    hit <- match(names(ref), d$output_id)
-    d$refused[hit] <- unname(ref)
-    # (a report the collection marked error says the collection's problem)
-    say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
-    d$problem[hit[say]] <- unname(ref)[say]
+    stt <- tryCatch(.ai_draft_state(dir, .ai_area(dir) %||% tflspec::.study_path("outputs"), d$output_id[has]),
+                    error = function(e) NULL)
+    if (is.data.frame(stt)) {
+      # (a finding that still stops a program: WARNING says so, 6-5-1-8)
+      d$noprog[has] <- d$status[has] %in% "error" & stt$state %in% "reads"
+      d$status[has] <- .ai_shown_level(d$status[has], stt$state)
+      bad <- has[stt$kind %in% "unreadable"]
+      d$status[bad] <- "error"
+      if (length(bad) && any(is.na(d$problem[bad]))) {
+        why <- stt$why[stt$kind %in% "unreadable"]
+        d$problem[bad] <- ifelse(is.na(d$problem[bad]), why, d$problem[bad])
+      }
+      rf <- stt$kind %in% "refused"
+      hit <- has[rf]
+      d$refused[hit] <- stt$why[rf]
+      # (a report the collection marked error says the collection's problem)
+      say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
+      d$problem[hit[say]] <- stt$why[rf][say]
+    }
   }
   d$rtf <- .ai_list_rtf(dir, d$output_id, d$rtf)
   d
@@ -366,6 +382,9 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       out <- tw(x)
       has <- !is.na(lv)
       out[has] <- vapply(lv[has], t, "", USE.NAMES = FALSE)
+      # (WARNING whose finding still stops a program: said so, 6-5-1-8)
+      np <- as.logical(d$noprog) %in% TRUE & x %in% "warning"
+      out[np] <- t("WARNING (no program yet)")
       out
     }
     # (a warning's or an error's reason under it, from ai/manifest.csv)
@@ -503,6 +522,19 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                     paste0(names(skipped), ": ", skipped, collapse = "; ")),
              "error")
     }
+    # (a draft with no `label:`: the title the list of reports gave it, or none)
+    for (r in list(r_fresh, r_over)) {
+      fl <- .ai_adopt_filled(r)
+      if (length(fl)) {
+        notify(paste0(t("A report had no title (label): the list of reports' title was filled in:"), " ",
+                      paste0(names(fl), ": \"", fl, "\"", collapse = "; ")), "message")
+      }
+      ms <- .ai_adopt_untitled(r)
+      if (length(ms)) {
+        notify(paste0(t("No title in the list of reports either; copied without. Write the report's Description (the Check shows the ERROR):"),
+                      " ", paste(ms, collapse = ", ")), "warning")
+      }
+    }
     fresh <- setdiff(if (!is.null(r_fresh)) fresh, names(skipped))
     over <- setdiff(if (!is.null(r_over)) over, names(skipped))
     n_fresh <- length(fresh)
@@ -538,6 +570,22 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   why <- if ("problem" %in% names(res)) as.character(res$problem[i]) else rep(NA_character_, sum(i))
   why[is.na(why) | !nzchar(why)] <- "ERROR"
   stats::setNames(why, as.character(res$output_id[i]))
+}
+
+# The titles tfl_ai_adopt() filled in from the list of reports, named by the
+# report; none: character()
+.ai_adopt_filled <- function(res) {
+  if (!is.data.frame(res) || !all(c("output_id", "title", "label") %in% names(res))) return(character())
+  i <- res$title %in% "filled"
+  if (!any(i)) return(character())
+  stats::setNames(as.character(res$label[i]), as.character(res$output_id[i]))
+}
+
+# The reports copied with no title at all (a draft with no `label:`, the list
+# of reports with none either)
+.ai_adopt_untitled <- function(res) {
+  if (!is.data.frame(res) || !all(c("output_id", "title") %in% names(res))) return(character())
+  as.character(res$output_id[res$title %in% "missing"])
 }
 
 # Whether a report's file (from the study folder) is the study's own,
@@ -688,5 +736,15 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   o <- !is.na(x) & grepl(pat, x)
   x[o] <- sprintf(t("another draft of request %s has an error: fix it, then check again"),
                   sub(pat, "\\1", x[o]))
+  # (a report with no title: where its title comes from, after the problem, 6-5-1-7)
+  n1 <- " -- the list of reports has no title for it either: write the report's Description"
+  o <- !is.na(x) & endsWith(x, n1)
+  x[o] <- paste0(substr(x[o], 1L, nchar(x[o]) - nchar(n1)), " -- ",
+                 t("the list of reports has no title for it either: write the report's Description"))
+  pat2 <- " -- the list of reports' title \"(.*)\" is filled in when it is copied$"
+  o <- !is.na(x) & grepl(pat2, x)
+  x[o] <- paste0(sub(pat2, "", x[o]), " -- ",
+                 sprintf(t("the list of reports' title \"%s\" is filled in when it is copied"),
+                         sub(paste0(".*", pat2), "\\1", x[o])))
   x
 }

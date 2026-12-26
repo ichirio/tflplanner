@@ -84,7 +84,7 @@ test_that("Copy to an ID that exists changes nothing and says why", {
     session$setInputs(nav = "outputs", target = "T-2", copy = 1)
     suppressMessages(session$setInputs(modal_id = "T-3", copy_ok = 1))
     expect_identical(ids(rv$p), c("T-1", "T-2", "T-3"))
-    expect_true(any(grepl("already exists", note_texts(shown), fixed = TRUE)))
+    expect_true(any(grepl("already on the list", note_texts(shown), fixed = TRUE)))
     expect_identical(shown$notes[[length(shown$notes)]]$type, "error")
   })
 })
@@ -117,7 +117,7 @@ test_that("Rename to an ID that exists changes nothing and says why", {
     session$setInputs(nav = "outputs", target = "T-1", rename = 1)
     suppressMessages(session$setInputs(modal_id = "T-3", rename_ok = 1))
     expect_identical(ids(rv$p), c("T-1", "T-2", "T-3"))
-    expect_true(any(grepl("already exists", note_texts(shown), fixed = TRUE)))
+    expect_true(any(grepl("already on the list", note_texts(shown), fixed = TRUE)))
   })
 })
 
