@@ -179,7 +179,9 @@
     d <- read_grid(h)
     if (is.null(d)) return()
     p <- rv$p
-    guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d))
+    before <- .adata_rows(p, ard_target())
+    if (is.null(guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
+    adata_follow(before)
   })
   output$ard_methods <- DT::renderDT({
     d <- .std_ard_methods()[c("method", "call", "kind", "defaults", "formats", "note")]

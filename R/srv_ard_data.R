@@ -704,11 +704,30 @@
     }
     if (is.null(e$old)) return(invisible())
     if (is.na(k)) return(adata_close())
-    adata_pick(e$old)
-    adata_edit(list(old = e$old, note = e$note))
+    adata_redraw(e, ad[k, ])
+  }
+  # the form open, drawn again from its row in the study
+  adata_redraw <- function(e, row) {
+    adata_pick(row$data_id)
+    adata_edit(list(old = row$data_id, note = e$note))
     adata_form_ui(NULL)
-    adata_form(as.list(ad[k, ]), t("Analysis data"))
+    adata_form(as.list(row), t("Analysis data"))
     invisible()
+  }
+  # the report's sheet edited (`before`: its rows as they were): the form
+  # open follows its row -- its next edit writes every field, and would put
+  # the old values back.  Its row renamed is the one in its place; gone, the
+  # form closes
+  adata_follow <- function(before) {
+    e <- adata_edit()
+    if (is.null(e$old)) return(invisible())
+    now <- .adata_rows(rv$p, ard_target())
+    i <- match(e$old, before$data_id)
+    k <- match(e$old, now$data_id)
+    if (is.na(k) && !is.na(i) && nrow(now) == nrow(before) && !now$data_id[i] %in% c(NA, before$data_id)) k <- i
+    if (is.na(k)) return(adata_close())
+    if (!is.na(i) && identical(as.list(before[i, ]), as.list(now[k, ]))) return(invisible())
+    adata_redraw(e, now[k, ])
   }
   # analysis data of another report copied into this one (the same names;
   # one the report has already gets _1 ...)
