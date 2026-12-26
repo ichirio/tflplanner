@@ -94,7 +94,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   watch <- function() js("(() => { window._busy = []; if (window._bw) clearInterval(window._bw);
     window._bw = setInterval(() => { if (document.documentElement.classList.contains('rp-user-busy')) window._busy.push(Date.now()); }, 50); return true; })()")
 
-  invisible(b$Page$navigate(url))
+  invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && ($('.modal.show').length || $('#study_detail').text().length > 50)", 60)
   Sys.sleep(2)

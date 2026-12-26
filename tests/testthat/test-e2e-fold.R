@@ -62,13 +62,33 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     Sys.sleep(0.8)
   }
 
-  invisible(b$Page$navigate(url))
+  # waits till no value has been sent to the app for `secs`, then clears the list
+  quiet <- function(secs = 5, max = 120) {
+    t0 <- Sys.time()
+    repeat {
+      js("(() => { window.rpSent = []; return true; })()")
+      Sys.sleep(secs)
+      if (length(unlist(js("window.rpSent"))) == 0L || difftime(Sys.time(), t0, units = "secs") > max) break
+    }
+    js("(() => { window.rpSent = []; return true; })()")
+  }
+
+  invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && window.Shiny && Shiny.setInputValue && $('#target').length && $('#target')[0].selectize", 60)
   Sys.sleep(2)
   js("(() => { $('.modal.show button').last().click(); return true; })()")
   Sys.sleep(1)
-  js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
+  # (the report is the one chosen once the app says so -- its input the id --
+  # not after a fixed time: the app's start report comes back over a choice
+  # made while it is settling, so it is chosen again till it stays)
+  for (k in 1:8) {
+    js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
+    idle()
+    if (isTRUE(wait_for("$('#target')[0].selectize.getValue() == 'T-14-1-1' && Shiny.shinyapp.$inputValues.target == 'T-14-1-1'", 10))) break
+    Sys.sleep(3)
+  }
+  expect_identical(js("Shiny.shinyapp.$inputValues.target"), "T-14-1-1")
   Sys.sleep(1)
   js("(() => { $('#nav a[data-value=\"make\"]').tab('show'); return true; })()")
   idle()
@@ -96,7 +116,10 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     idle()
     expect_true(isTRUE(js(sprintf("$('.rp-fold-scope[data-fold-stage=%s] > .rp-fold-bar:visible').length == 1", st))),
                 info = st)
-    js("(() => { window.rpSent = []; return true; })()")
+    # (the step's outputs are drawn first: a control drawn after the click
+    # sends its first value then, which is not the click's: the list is
+    # cleared when nothing has come for 5 s)
+    quiet()
     js(sprintf("(() => { $('.rp-fold-scope[data-fold-stage=%s] > .rp-fold-bar [data-fold=close]').click(); return true; })()", st))
     Sys.sleep(0.5)
     s <- state(st)

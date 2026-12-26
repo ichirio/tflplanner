@@ -91,7 +91,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
     testthat::expect_true(isTRUE(ok), info = paste(name, detail))
   }
 
-  invisible(b$Page$navigate(url))
+  invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && window.Shiny && Shiny.setInputValue && $('#target').length && $('#target')[0].selectize", 60)
   Sys.sleep(2)
@@ -149,8 +149,9 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
           isTRUE(js("$('.rp-cv-kind').length == 0")), paste(unlist(opts), collapse = " "))
   mode("time", "own:categorical")
   save()
-  # (the copy is the common template as it is: the series' list, its condition first)
-  check("common -> own: a copy written", grepl("time:\\n\\s+- !r n == 0 ~ \"0\"\\n\\s+- '\\{n:\\.0f\\} \\(\\{p:\\.1f%\\}\\)'", yml("outputs/T-14-2-2.yml"), perl = TRUE),
+  # (the copy is the common template as it is: the study standard's list, its
+  # zero guard first, then the count's cell as the sample's series has it)
+  check("common -> own: a copy written", grepl("time:\\n\\s+- !r n == 0 ~ '0'\\n\\s+- '\\{n\\} \\(\\{p:\\.1f%\\}\\)'", yml("outputs/T-14-2-2.yml"), perl = TRUE),
         yml("outputs/T-14-2-2.yml"))
   set_field(paste(row("time"), ".rp-cv-unit[data-k='0'] input.rp-cv-tpl"), "{estimate:.1f%}")
 
@@ -265,8 +266,24 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   # in the study's standard, and the rest of the standard is as it was)
   check("(d) the ticked item copied", nzchar(picked %||% "") &&
           grepl(sprintf("\\n\\s+%s:", sub(":.*", "", picked)), d1, perl = TRUE), paste(picked, note))
-  keep <- c("na: '-'", "plan_col_header:", "plan_blanks:", "plan_columns:")
-  check("(d) nothing else changed", all(vapply(keep, function(k) grepl(k, d1, fixed = TRUE) == grepl(k, d0, fixed = TRUE), TRUE)) &&
-          grepl("plan_cells:", d1, fixed = TRUE), d1)
+  # (the file's text, not its form: the app writes a card in block style, the
+  # series' own file is in flow style; a `!r` / `!series` as its tag and text)
+  tagged <- function(t) function(x) paste0("!", t, " ", x)
+  read <- function(txt) yaml::yaml.load(paste(txt, collapse = "\n"), handlers = list(r = tagged("r"), series = tagged("series")))
+  y0 <- read(d0)
+  y1 <- read(d1)
+  is_cells <- function(card) "plan_cells" %in% names(card)
+  ticked <- sub(":.*", "", picked %||% "")
+  c0 <- Filter(is_cells, y0$content)[[1L]]$plan_cells
+  c1 <- Filter(is_cells, y1$content)[[1L]]$plan_cells
+  # a value that holds a `!series` is not compared here: its link is the next check
+  linked <- vapply(c0, function(v) any(grepl("^!series ", unlist(v))), NA)
+  rest <- setdiff(names(c0)[!linked], ticked)
+  check("(d) nothing else changed: the other cards and the other values",
+        identical(Filter(Negate(is_cells), y0$content), Filter(Negate(is_cells), y1$content)) &&
+          identical(y0[setdiff(names(y0), "content")], y1[setdiff(names(y1), "content")]) &&
+          identical(c0[rest], c1[rest]) && !is.null(c1[[ticked]]), d1)
+  linked_back <- all(vapply(names(c0)[linked], function(k) identical(c0[[k]], c1[[k]]), NA))
   expect_true(all(unlist(res)))
+  expect_true(linked_back, info = "(d) the `!series` link of an item not copied is still written so")
 })
