@@ -97,6 +97,18 @@
 #' times never have their values or codes listed.
 #' Paste the text into the chat; never attach the datasets themselves.
 #'
+#' The section "Digits by parameter" gives each parameter's decimals (of
+#' `AVAL`), counts and digits only, and names where each comes from, in
+#' this order: the define's value-level digits (`define`; a display format
+#' such as `4.` without digits is 0); a character result column (`AVALC`)
+#' that holds numbers, the digits as collected (`collected`); the values of
+#' `AVAL` (`estimated`: the least number of digits that covers 95 percent
+#' of the values, with the share it covers; a guess to confirm).  Long
+#' decimals (a unit conversion, a mean), fewer than five values or none are
+#' `not settled`: never a number.  The noise of floating point (`0.1 +
+#' 0.2`) is no decimal.  A parameter in two units (a unit variable such as
+#' `AVALU`, else `PARAM`, with two values for it) has a row for each.
+#'
 #' The summary's `variables` frame is what [tfl_ai_context()] takes as
 #' `datasets`: [tfl_ai_check()] then checks every dataset and variable an
 #' answer names against it.
@@ -130,8 +142,12 @@
 #'   or the variable it pairs with -- `AGEGR1N` and `AGEGR1`, `ARMCD` and
 #'   `ARM`, `PARAMCD` and `PARAM` -- when each code has one text) and `datasets` (`dataset`, `label`,
 #'   `records`, `subjects` -- the distinct `USUBJID`s, `NA` without one --
-#'   `variables`), and `value_level` (the define's, one row an
-#'   entry; none without a define).  `format()` gives the text.
+#'   `variables`), `value_level` (the define's, one row an
+#'   entry; none without a define) and `digits` (the decimals of each
+#'   parameter: one row a PARAMCD, and unit when it has two, of each dataset
+#'   with PARAMCD and a numeric `AVAL`; `parameter`, `unit`, `digits` --
+#'   `NA` when not settled --, `source`, `share`, `n`, `note`; see Details).
+#'   `format()` gives the text.
 #' @seealso [tfl_ai_read_shell()], [tfl_ai_context()].
 #' @examples
 #' s <- tfl_ai_adam_summary(list(adsl = tflspec::adsl, adae = tflspec::adae))
@@ -194,8 +210,9 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
     vl <- .ai_adam_value_level(def, names(x))
   }
   vars <- .ai_adam_hide(vars, x, def)
-  text <- .ai_adam_text(ds, vars, vl, src)
-  out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl),
+  dg <- .ai_adam_digits(x, vl)
+  text <- .ai_adam_text(ds, vars, vl, src, dg)
+  out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl, digits = dg),
                    class = "tfl_ai_adam")
   if (!is.null(file)) tflspec::.ai_write_text(text, file)
   out
@@ -351,7 +368,7 @@ print.tfl_ai_adam <- function(x, ...) {
   vl
 }
 
-.ai_adam_text <- function(ds, vars, vl = NULL, define = NULL) {
+.ai_adam_text <- function(ds, vars, vl = NULL, define = NULL, dg = NULL) {
   head <- c(
     "# ADaM datasets: variables only",
     "",
@@ -407,7 +424,7 @@ print.tfl_ai_adam <- function(x, ...) {
               ds$variables[i]),
       lines, "")
   }), use.names = FALSE)
-  paste(c(head, body, vl_text), collapse = "\n")
+  paste(c(head, body, vl_text, .ai_digits_text(dg, define)), collapse = "\n")
 }
 
 # ---- the study folder ---------------------------------------------------------
