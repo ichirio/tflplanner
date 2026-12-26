@@ -46,6 +46,18 @@ jobs:
             case $f in test-ard-fresh.R|test-run-end.R|test-program-hashes.R|test-child-r.R|test-data-outside.R|test-preview-worker.R) ;; *) rm "$f" ;; esac
           done
           ls test-*.R
+      - name: What a child R says under callr's profile
+        shell: bash
+        run: |
+          R CMD INSTALL --no-docs --no-multiarch . > /dev/null 2>&1
+          cat > "$RUNNER_TEMP/in.R" <<'R'
+          cat(readLines(Sys.getenv("R_PROFILE")), sep = "\n")
+          r <- processx::run(file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", "-e", "print(.libPaths())"),
+                             env = tflplanner:::.child_r_env(site_libs = TRUE), error_on_status = FALSE)
+          print(r)
+          R
+          Rscript -e 'r <- callr::rscript(file.path(Sys.getenv("RUNNER_TEMP"), "in.R"), libpath = .libPaths(), show = FALSE, fail_on_status = FALSE); cat("#### CHILD\n", r$stdout, r$stderr)'
+          R CMD REMOVE tflplanner
       - name: rcmdcheck, as the weekly job
         shell: Rscript {0}
         run: |
