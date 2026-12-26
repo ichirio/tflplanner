@@ -21,10 +21,21 @@ whole_study <- function(env = parent.frame()) {
     if (grepl("^(l_|sample_dm_rows)", t)) "listing" else "table"
   # (the arguments a template declares that have no default: the sample's)
   given <- c(by = "TRT01A", population = "SAF", param = "TTSKIN", from = "ADSL")
+  # (the required arguments of the others: helper-template-values.R's, so that a new template with a
+  # required argument is served there once for every test that walks the templates)
+  dat <- list()
+  for (x in c("adsl", "adae", "adlb", "advs", "adtte")) {
+    e <- new.env()
+    utils::data(list = x, package = "tflspec", envir = e)
+    dat[[x]] <- e[[x]]
+  }
+  cases <- template_value_cases(s$path, dat)
+  cases <- stats::setNames(cases, vapply(cases, `[[`, "", "short"))
   for (i in seq_along(tn)) {
     lines <- readLines(file.path(tdir, paste0(tn[i], ".yml")), encoding = "UTF-8")
     spec <- c(list(name = paste0("tflspec_v1/", tn[i])),
               as.list(given[vapply(names(given), function(a) any(grepl(paste0("^  ", a, ":\\s*$"), lines)), NA)]))
+    spec <- c(spec[c("name")], utils::modifyList(spec[setdiff(names(spec), "name")], cases[[tn[i]]]$args %||% list()))
     # (a template that extends one with `by`: it needs one too)
     if (is.null(spec$by) && tn[i] == "sample_shift_fn") spec$by <- given[["by"]]
     o <- .new_template_output(sprintf("Z-%02d", i), kind_of(tn[i]), spec, p$spec$study,
