@@ -696,7 +696,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 # (its condition, added, derived, one row per), then the rest
 .adata_preview_cols <- function(d, r, subj = .adata_subject_key()) {
   named <- unique(c(subj, .split_bar(r$add), .split_bar(r$distinct),
-                    sub("\\s*=.*$", "", .split_bar(r$derive)),
+                    sub("\\s*=.*$", "", tflspec::.split_bar(r$derive)),
                     if (!.is_blank(r$where)) {
                       tryCatch(all.vars(str2lang(.where_text(r$where))), error = function(e) NULL)
                     }))

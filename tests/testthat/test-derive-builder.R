@@ -49,6 +49,22 @@ test_that("a derive's columns: each kept as written unless made again", {
   expect_identical(.drv_text(list()), NA_character_)
 })
 
+test_that("a | in a condition or in a text parts no column", {
+  d <- paste0('GRP = ifelse(AGE < 30 | AGE > 80, "X", "M") | TXT = ifelse(SEX == "a|b", "c | d", "e") | ',
+              'TWICE = AGE * 2')
+  v <- .drv_read_all(d)
+  expect_identical(vapply(v, `[[`, "", "name"), c("GRP", "TXT", "TWICE"))
+  expect_identical(vapply(v, `[[`, "", "kind"), c("cond", "cond", "r"))
+  expect_identical(v[[1L]]$branches[[1L]]$cond, "AGE < 30 | AGE > 80")
+  expect_identical(.drv_text(v), d)
+  # one taken out: the others whole
+  expect_identical(.drv_text(v[-1L]), sub("^.*? [|] TXT", "TXT", sub("AGE < 30 | AGE", "AGE", d, fixed = TRUE), perl = TRUE))
+  # the columns it makes, by name, for the preview
+  r <- list(derive = d, add = NA, distinct = NA, where = NA)
+  x <- data.frame(USUBJID = "1", GRP = "X", TXT = "e", TWICE = 2)
+  expect_true(all(c("GRP", "TXT", "TWICE") %in% .adata_preview_cols(x, r)))
+})
+
 test_that("a column the form makes: the errors in words", {
   expect_error(.drv_write(list(name = "", kind = "r", expr = "A")), "needs a name")
   expect_error(.drv_write(list(name = "X", kind = "cond",
