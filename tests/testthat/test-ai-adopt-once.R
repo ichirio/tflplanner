@@ -73,8 +73,11 @@ test_that("6-5-1-6: a changed draft is checked again, a refused one stays refuse
   n <- aco_count(r <- tflplanner:::.ai_adopt_refused(d, f, "T-14-1-1"))
   expect_gte(n, 1L)
   expect_match(r[["T-14-1-1"]], "Sys.getenv", fixed = TRUE)
-  # (put back as it was: its old md5, its old result -- and no check)
-  writeLines(clean, f, useBytes = TRUE)
+  # (put back as it was, to the byte, LF on Windows too, as the app writes it:
+  # its old md5, its old result -- and no check)
+  con <- file(f, "wb")
+  writeLines(clean, con, useBytes = TRUE)
+  close(con)
   n_back <- aco_count(r_back <- tflplanner:::.ai_adopt_refused(d, f, "T-14-1-1"))
   expect_identical(n_back, 0L)
   expect_length(r_back, 0L)
