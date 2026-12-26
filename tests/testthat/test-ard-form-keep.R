@@ -104,3 +104,31 @@ test_that("the analysis form follows what is its own: another analysis, another 
     expect_true(is.na(an_form(output)$n) || an_form(output)$n != n)
   })
 })
+
+test_that(".changed_only() tells its readers only of a value that is another", {
+  shiny::testServer(function(input, output, session) {
+    src <- shiny::reactiveVal(list(a = 1, noise = 1))
+    key <- .changed_only(function() src()$a)
+    n <- 0L
+    shiny::observe({
+      key()
+      n <<- n + 1L
+    })
+    session$userData$src <- src
+    session$userData$n <- function() n
+  }, {
+    session$flushReact()
+    n0 <- session$userData$n()
+    session$userData$src(list(a = 1, noise = 2))
+    session$flushReact()
+    expect_identical(session$userData$n(), n0)
+    session$userData$src(list(a = 2, noise = 2))
+    session$flushReact()
+    expect_identical(session$userData$n(), n0 + 1L)
+  })
+})
+
+test_that("the typing keeper knows the page form's fields", {
+  expect_match(.keep_typing_js, "page_form", fixed = TRUE)
+  expect_match(.keep_typing_js, "data-key", fixed = TRUE)
+})

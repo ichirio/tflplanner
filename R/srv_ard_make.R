@@ -592,15 +592,13 @@
   # The form hung on all of rv$p, so a change of the study that was none of
   # these (another report's page, a token, a save) drew it again with new
   # field ids, in the middle of an edit.
-  st_key <- shiny::reactiveVal(NULL)
-  shiny::observe({
+  st_key <- .changed_only(function() {
     tg <- ard_target()
     p <- rv$p
-    key <- list(tg, has_study(), st_rows(), p$ard$datasets, p$ard$populations,
-                if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
-                tg %in% p$outputs$output_id)
-    if (!identical(key, shiny::isolate(st_key()))) st_key(key)
-  }, priority = 10000)
+    list(tg, has_study(), st_rows(), p$ard$datasets, p$ard$populations,
+         if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
+         tg %in% p$outputs$output_id)
+  })
   output$ard_stat_ui <- shiny::renderUI({
     st_key()
     an_pick()

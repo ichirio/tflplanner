@@ -12,15 +12,30 @@
 #     when its answer came (most answers leave the card on the page)
 #   - not kept: a number no number yet ("-", its text cannot be read), and the
 #     text of another report
+# The page step's form (page_form) is such a card too: its fields (R/page_form.R)
+# are known by their data-key, say what they hold by their own `change` (no
+# shiny input), so the text typed and not left yet is put in again and said
+# by a `change` when the field is left or Enter is pressed.
 .keep_typing_js <- "
 (function() {
-  var CARDS = /^tpl_card/, sent = {}, held = null, at = null, seen = {};
+  var CARDS = /^(tpl_card|page_form$)/, sent = {}, held = null, at = null, seen = {};
   function report() { return document.body.getAttribute('data-rp-id'); }
   function said(el) {
     return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
   }
+  // (a field is known by its id, a page field by its data-key)
+  function ident(el) {
+    return el.id || (el.classList.contains('pg-in') && el.getAttribute('data-key') ?
+      'pg:' + el.getAttribute('data-key') : '');
+  }
+  function find(out, id) {
+    if (id.indexOf('pg:') !== 0) return document.getElementById(id);
+    var k = id.slice(3), all = out.querySelectorAll('.pg-in');
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-key') === k) return all[i];
+    return null;
+  }
   function typed(el) {
-    return el && el.id && (el.tagName === 'TEXTAREA' ||
+    return el && ident(el) && (el.tagName === 'TEXTAREA' ||
       (el.tagName === 'INPUT' && /^(text|number|search)$/.test(el.type)));
   }
   $(document).on('focusin', function(e) {
@@ -52,8 +67,14 @@
     try { sel = [old.selectionStart, old.selectionEnd]; } catch (err) { sel = null; }
     if (!said(old)) {
       now.value = old.value;
-      mine = held = {id: now.id};
-      setTimeout(function() { if (held === mine) held = null; }, 2000);
+      if (now.classList.contains('pg-in')) {
+        // (a page field says its text by `change`: when left, or at Enter)
+        var send = function() { if (now.value !== now.defaultValue) $(now).trigger('change'); };
+        $(now).one('blur', send).on('keydown', function(e) { if (e.key === 'Enter') send(); });
+      } else {
+        mine = held = {id: now.id};
+        setTimeout(function() { if (held === mine) held = null; }, 2000);
+      }
     }
     now.focus({preventScroll: true});
     try { if (sel && sel[0] !== null) now.setSelectionRange(sel[0], sel[1]); } catch (err) {}
@@ -65,7 +86,7 @@
     seen[out.id] = new MutationObserver(function() {
       if (!at || at.el.isConnected || at.report !== report()) return;
       if (document.activeElement && document.activeElement !== document.body) return;
-      var now = document.getElementById(at.el.id);
+      var now = find(out, ident(at.el));
       if (typed(now) && out.contains(now)) keep(at.el, now);
     });
     seen[out.id].observe(out, {childList: true, subtree: true});
