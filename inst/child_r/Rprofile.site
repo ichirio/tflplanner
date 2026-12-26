@@ -2,7 +2,19 @@
 # site's own profile, then the library paths of the session that started it
 local({
   site <- Sys.getenv("TFLPLANNER_SITE_PROFILE")
-  if (nzchar(site) && file.exists(site)) try(sys.source(site, envir = baseenv()))
+  if (nzchar(site) && file.exists(site)) {
+    # (one expression after the other in the base environment, an error ending
+    # the process: as R itself reads it)
+    con <- file(site, "r")
+    on.exit(close(con))
+    while (length(e <- parse(con, n = 1L, keep.source = FALSE))) {
+      v <- withVisible(eval(e, baseenv()))
+      if (v$visible) print(v$value)
+    }
+  }
   libs <- strsplit(Sys.getenv("TFLPLANNER_LIBS"), .Platform$path.sep, fixed = TRUE)[[1L]]
-  if (length(libs)) .libPaths(libs, include.site = FALSE)
+  if (length(libs)) {
+    if (identical(Sys.getenv("TFLPLANNER_SITE_LIBS"), "true")) libs <- c(libs, .libPaths())
+    .libPaths(libs, include.site = FALSE)
+  }
 })

@@ -12,7 +12,8 @@ site_profile <- function(env = parent.frame()) {
   d <- withr_tempdir(env)
   dir.create(file.path(d, "sitelib"))
   f <- file.path(d, "Rprofile.site")
-  writeLines(c(sprintf("options(site.word = \"kept\")"),
+  writeLines(c("options(site.word = \"kept\", repos = c(CRAN = \"https://cran.example.com\"))",
+               "Sys.setenv(SITE_VAR = \"kept too\")",
                sprintf(".libPaths(\"%s\")", normalizePath(file.path(d, "sitelib"), "/"))), f)
   withr::local_envvar(R_PROFILE = f, .local_envir = env)
   f
@@ -26,8 +27,51 @@ test_that("a site profile's own .libPaths() does not take the session's librarie
   alone <- child_says(libs_code, c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
   expect_false(identical(alone, here))
   expect_identical(child_says(libs_code, .child_r_env()), here)
-  # what else the site's profile does still holds
-  expect_identical(child_says("writeLines(getOption('site.word'))", .child_r_env()), "kept")
+  # what else the site's profile sets stays
+  expect_identical(child_says("writeLines(c(getOption('site.word'), getOption('repos')[['CRAN']], Sys.getenv('SITE_VAR')))",
+                              .child_r_env()), c("kept", "https://cran.example.com", "kept too"))
+})
+
+test_that("the site's own libraries stay after the session's where asked (an official run)", {
+  f <- site_profile()
+  got <- child_says(libs_code, .child_r_env(site_libs = TRUE))
+  here <- normalizePath(.libPaths(), "/")
+  own <- normalizePath(file.path(dirname(f), "sitelib"), "/")
+  # (R's own library is the last of all)
+  expect_identical(got[seq_len(length(here) - 1L)], here[-length(here)])
+  expect_true(own %in% got)
+  expect_true(all(here %in% got))
+})
+
+test_that("a site profile that is absent, prints or stops: the process does as R itself", {
+  f <- withr::local_tempfile(fileext = ".site")
+  run <- function(env) {
+    processx::run(file.path(R.home("bin"), "Rscript"),
+                  c("--no-init-file", "--no-environ", "-e", "cat('started', getOption('a'), getOption('b'))"),
+                  env = env, error_on_status = FALSE)
+  }
+  both <- function() {
+    withr::local_envvar(R_PROFILE = f)
+    list(r = run(c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))),
+         ours = run(.child_r_env()))
+  }
+  # absent
+  x <- both()
+  expect_identical(x$ours[c("status", "stdout", "stderr")], x$r[c("status", "stdout", "stderr")])
+  expect_match(x$ours$stdout, "started", fixed = TRUE)
+  # a value printed
+  writeLines(c("options(a = 1)", "5", "invisible(6)", "options(b = 2)"), f)
+  x <- both()
+  expect_identical(x$ours[c("status", "stdout")], x$r[c("status", "stdout")])
+  expect_match(x$ours$stdout, "started 1 2", fixed = TRUE)
+  # an error, one of its syntax: the process ends, the error said
+  for (code in c("stop('my stop')", "options(b = = 2)")) {
+    writeLines(c("options(a = 1)", "cat('first ')", code), f)
+    x <- both()
+    expect_identical(x$ours[c("status", "stdout")], x$r[c("status", "stdout")])
+    expect_false(x$ours$status == 0L)
+    expect_match(x$ours$stderr, if (grepl("stop", code)) "my stop" else "=", fixed = TRUE)
+  }
 })
 
 test_that("a process that one starts has them too, and one started as the session was", {
@@ -51,6 +95,13 @@ test_that("an official run where the site sets its own libraries: its ARDs are r
   expect_true(r$ok, info = paste(r$output, collapse = "\n"))
   s <- open_study(s$meta$study_id)
   root <- .ard_run_current(s, "T-14-1-2")
-  expect_identical(attr(.run_packages(root), "libs"), normalizePath(.libPaths(), "/"))
+  here <- normalizePath(.libPaths(), "/")
+  expect_true(all(here %in% attr(.run_packages(root), "libs")))
   expect_true(.run_ard_same(s, "T-14-1-2", root))
+  # nothing of the app's own profile is in the study: a run by hand, or on
+  # another PC, is as before
+  fs <- list.files(s$path, "[.](R|csv|txt|log|yml|json)$", recursive = TRUE, full.names = TRUE)
+  expect_true(any(startsWith(fs, root)))
+  hit <- vapply(fs, function(x) any(grepl("child_r|TFLPLANNER_(LIBS|SITE)", readLines(x, warn = FALSE), useBytes = TRUE)), NA)
+  expect_identical(basename(fs[hit]), character())
 })
