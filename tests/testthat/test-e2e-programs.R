@@ -209,6 +209,46 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_expect_ok(e2e_results(s, c("F-DM", "A-DM")))
 })
 
+test_that("an adopted draft without a label: the list's title fills it, and a report with no title anywhere warns in the official run", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("AI-3", c("adsl"), home)
+  s <- suppressMessages(open_study("AI-3", home = home))
+  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
+                           group = "TRT01A", variables = c("AGE", "SEX"))
+  s <- suppressMessages(save_study(s, home = home))
+  # two drafts of that report with no `label:`; the list of reports has a title for one
+  o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
+  o$label <- NA_character_
+  dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  for (id in c("A-TITLED", "A-NONE")) {
+    o$id <- id
+    tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", paste0(id, ".yml")))
+  }
+  tf <- file.path(st$path, "spec", "toc.yml")
+  toc <- tflspec::.yaml_read(tf)
+  toc$outputs <- c(toc$outputs, list(list(id = "A-TITLED", kind = "table", label = "Title of the list")))
+  writeLines(yaml::as.yaml(toc), tf)
+  r <- suppressMessages(tfl_ai_adopt(st$path, c("A-TITLED", "A-NONE")))
+  expect_identical(stats::setNames(r$title, r$output_id), c(`A-TITLED` = "filled", `A-NONE` = "missing"))
+  s <- suppressMessages(reload_from_spec("AI-3", home = home))
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  run <- e2e_run(s)
+  # the page of the filled one has the list's title; the other has none, and the run says so
+  prog <- function(id) readLines(file.path(s$path, "programs", "tfl", paste0(id, ".R")), warn = FALSE)
+  expect_false(any(grepl("^# untitled:", prog("A-TITLED"))))
+  expect_true(any(grepl("Title of the list", prog("A-TITLED"), fixed = TRUE)))
+  expect_true(any(grepl("^# untitled:", prog("A-NONE"))))
+  bp <- if (dir.exists(run$batch)) run$batch else file.path(s$path, run$batch)
+  iss <- utils::read.csv(file.path(bp, "issues.csv"), colClasses = "character")
+  w <- iss[iss$level == "warning" & grepl("has no title", iss$text), , drop = FALSE]
+  # (F-DM, made here with no description, has none either)
+  expect_true("A-NONE" %in% w$output_id)
+  expect_false("A-TITLED" %in% w$output_id)
+  e2e_expect_ok(e2e_results(s, c("F-DM", "A-TITLED", "A-NONE")))
+})
+
 test_that("every template of the study's series makes its report in an official run", {
   e2e_skip()
   home <- local_home()
@@ -303,7 +343,7 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   p <- mk(p, "D-EV", "tflspec_v1/t_event", list(population = "SAF", by = "TRT01A", from = "ADAE", ref_group = "Control", compare = three,
             events = ev))
   p <- mk(p, "D-RP", "tflspec_v1/f_rate_plot", list(population = "SAF", by = "TRT01A", ref_group = "Control", compare = "Drug X",
-            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X"), kind = "figure")
+            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X", sort_by = "none"), kind = "figure")
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
   e2e_run(s)
@@ -324,6 +364,8 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   rtf <- function(id) list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
   official <- lapply(c("D-HD", "D-HP", "D-EV"), function(id) { f <- rtf(id); expect_true(file.exists(f), info = id); e2e_number_cells(f) })
   for (id in c("D-HD", "D-HP", "D-EV", "D-RP")) expect_true(file.exists(rtf(id)), info = id)
+  # (the rate plot's order, sort_by: written into its program)
+  expect_true(any(grepl("sort_by", readLines(file.path(s$path, "programs", "tfl", "D-RP.R"), warn = FALSE))))
   for (i in seq_along(official)) expect_true(length(official[[i]]) > 3L, info = as.character(i))
   for (i in seq_along(official)) {
     id <- c("D-HD", "D-HP", "D-EV")[i]

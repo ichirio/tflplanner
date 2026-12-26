@@ -308,3 +308,12 @@ test_that("6-1-4-1: the requests stand one a line, with their reports and their 
   expect_no_match(h, "shiny-input-container", fixed = TRUE)
   expect_match(h, "r-2</label> </td> <td class=\"text-muted\">T-3</td> <td> <span[^>]*>ERROR remains: go on in step 3</span>")
 })
+
+test_that("6-5-1-8: a request left unmended says the draft's state: WARNING (no program yet) where its drafts read, ERROR where one cannot be copied", {
+  can <- list(n = 3L, pick = character(), all = data.frame(request = c("r-1", "r-2", "r-3"), outputs = c("T-1", "T-2", "T-3")),
+              state = c(`r-1` = "could_not_fix", `r-2` = "could_not_fix", `r-3` = "ok"),
+              nofix = c(`r-1` = "warn", `r-2` = "error"))
+  h <- gsub("\\s+", " ", as.character(.ai_jobs_pick(can, shiny::NS("ai"), identity)))
+  expect_match(h, "r-1</label> </td> <td class=\"text-muted\">T-1</td> <td> <span[^>]*>WARNING \\(no program yet\\): go on in step 3</span>")
+  expect_match(h, "r-2</label> </td> <td class=\"text-muted\">T-2</td> <td> <span[^>]*>ERROR remains: go on in step 3</span>")
+})

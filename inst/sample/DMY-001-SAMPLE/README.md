@@ -15,7 +15,12 @@ What is in it:
   used; 14.1.1 is written by hand, without a report template.
 - `spec/series/`: the study's copy of the series, taken from the installed
   tflspec when the study was made.
-- `data/adam/`: ADSL, ADAE, ADLB, ADVS, ADTTE and ADRS.
+- `data/adam/`: ADSL, ADAE, ADLB, ADVS, ADTTE, ADRS and ADPC.  ADPC holds
+  fictional plasma concentrations of Drug A for the subjects of the safety
+  set who received it (the Pharmacokinetic Analysis Set, PK): seven samples
+  on Cycle 1 Day 1, from before the dose to 24 hours after it.  A value below
+  the limit of quantification (1.00 ng/mL) has no number: `AVALC` is BLQ and
+  `BLQFL` is Y.
 - `runs/`: the results of one run of every report, so the study opens with
   its reports made.  Their footers show a fixed time, 24Dec2026 09:00.
   Changing a report's SPEC marks that report, and no other, to be made again.

@@ -17,6 +17,9 @@ datasets:
   - dataset: ADRS
     level: ADaM
     path: data/adam/adrs.xpt
+  - dataset: ADPC
+    level: ADaM
+    path: data/adam/adpc.xpt
 populations:
   - id: SAF
     dataset: ADSL
@@ -30,4 +33,9 @@ populations:
     dataset: ADSL
     where: !r ENRLFL == "Y"
     label: Enrolled Set
+  # (ADSL has no flag for it: the subjects of the safety set who took Drug A)
+  - id: PK
+    dataset: ADSL
+    where: !r SAFFL == "Y" & TRT01A != "Placebo"
+    label: Pharmacokinetic Analysis Set
 
