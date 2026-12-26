@@ -566,7 +566,7 @@
             "kaplan[- ]meier" = "km", "demograph[a-z]*" = "demog", "laborator[a-z]*" = "lab",
             "vital signs?" = "vs", "hazard ratios?" = "hr", "\\bexposure[- ]adjusted\\b" = "eair",
             "incidence rates?" = "eair", "(objective )?response( rate)?" = "orr",
-            "器官別大分類" = "soc", "基本語" = "pt", "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
+            "\u5668\u5b98\u5225\u5927\u5206\u985e" = "soc", "\u57fa\u672c\u8a9e" = "pt", "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
             "number at risk" = "risk", "confidence interval|\\bci\\b" = "ci",
             "standard error|\\bse\\b" = "se", "change from baseline|changes?" = "change",
             "abnormal[a-z]*" = "abnormal", "shifts?" = "shift", "overview|summary of ae" = "overview")
@@ -595,7 +595,7 @@
   # (the maximum severity table (its label says "maximum", SR1512) is for a title that asks for the
   # adverse events by SOC and PT and by severity (severity, intensity, the maximum): not for
   # severity alone, nor for a toxicity grade, which needs worst_var changed)
-  sev_title <- grepl("severity|intensity|重症度", tolower(paste(titles, collapse = " ")))
+  sev_title <- grepl("severity|intensity|\u91cd\u75c7\u5ea6", tolower(paste(titles, collapse = " ")))
   for (i in which(vapply(own, function(x) "maximum" %in% x$words, NA))) {
     if (!(sev_title && all(c("soc", "pt") %in% w))) score[i] <- 0
   }
