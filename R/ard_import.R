@@ -62,7 +62,7 @@ ard_imports <- function(study) {
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   if (file.exists(f)) Sys.chmod(f, "0644")
   tmp <- paste0(f, ".tmp")
-  utils::write.csv(d, tmp, row.names = FALSE, na = "")
+  .write_csv_lf(d, tmp, na = "")
   .rename_retry(tmp, f)
 }
 

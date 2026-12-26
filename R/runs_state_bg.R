@@ -43,16 +43,20 @@
     if (.runs_state_warm(s$planner)) return(invisible(NULL))
     tmp <- tempfile("runs-state-bg")
     dir.create(tmp)
-    # (the same options and libraries: the record's key is the same there)
+    # (the same options, libraries and locale: the record's key is the same
+    # there.  A session's locale may be another than its environment says: a
+    # profile or a test sets it, and that R reads neither)
     opts <- options()
     opts <- opts[grepl("^(tflplanner|tflspec|rtfreporter)[.]", names(opts)) &
                    !vapply(opts, is.function, NA)]
     # (the study as the session has it -- its planner adjusted on open --
     # not as read again: else the programs' keys differ from the session's)
-    saveRDS(list(study = s, options = opts), file.path(tmp, "in.rds"))
+    cats <- c("LC_COLLATE", "LC_CTYPE", "LC_MONETARY", "LC_TIME")
+    saveRDS(list(study = s, options = opts, locale = vapply(cats, Sys.getlocale, "")), file.path(tmp, "in.rds"))
     writeLines(c(
       "inp <- readRDS(commandArgs(TRUE)[1L])",
       "options(inp$options)",
+      "for (k in names(inp$locale)) if (!identical(Sys.getlocale(k), inp$locale[[k]])) Sys.setlocale(k, inp$locale[[k]])",
       "loadNamespace(\"tflplanner\")",
       "invisible(tflplanner::study_status(inp$study))"),
       file.path(tmp, "state.R"))

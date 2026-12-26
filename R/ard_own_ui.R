@@ -385,7 +385,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
   k <- d - 1L
   while (k >= 1L && grepl("^[[:space:]]*#", x[k])) k <- k - 1L
   x <- append(x, "# tflplanner-keywords: ", after = k)
-  writeLines(enc2utf8(x), file, useBytes = TRUE)
+  .write_lf(x, file)
   invisible(TRUE)
 }
 

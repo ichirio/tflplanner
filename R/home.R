@@ -412,7 +412,7 @@ studies_root <- function(home = tflplanner_home()) {
   # (the series card's unsaved values: they are in no sheet and no spec
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
-  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  .write_lf(.json(st), f)
   # (made from the study as it is now, not from an earlier state)
   unlink(.draft_base_file(study$meta$study_id, home))
   invisible(f)
@@ -577,7 +577,7 @@ studies_root <- function(home = tflplanner_home()) {
   }
   for (r in names(text)) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
-    writeLines(text[[r]], file.path(tmp, r), useBytes = TRUE)
+    .write_lf(text[[r]], file.path(tmp, r))
   }
   new <- .spec_load(tmp)
   if (is.null(new)) return(NULL)
@@ -775,7 +775,7 @@ studies_root <- function(home = tflplanner_home()) {
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
-  new$files <- .spec_fingerprints(study$path)
+  new$files <- `attr<-`(.spec_fingerprints(study$path), "root", NULL)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
@@ -841,7 +841,7 @@ studies_root <- function(home = tflplanner_home()) {
             meta = st$meta, reports = n(st$planner$outputs),
             analyses = n(st$planner$ard$analyses))
   # (not written: the list is still right, made from the state next time)
-  try(writeLines(enc2utf8(.json(s)), sf, useBytes = TRUE), silent = TRUE)
+  try(.write_lf(.json(s), sf), silent = TRUE)
   s
 }
 
