@@ -153,3 +153,28 @@ test_that("check_planner() reads each report back as the programs read it", {
   expect_false(r$ok)
   expect_match(r$message, "cannot write", fixed = TRUE)
 })
+
+test_that("a sheet's column help is asked of tflspec once, and shown in the language of now", {
+  local_home()
+  sheets <- names(.sheet_columns_all())
+  # what is kept is what tflspec says, sheet by sheet
+  for (sh in c(sheets, "datasets", "populations", "conditions")) {
+    expect_identical(.spec_columns(sh), tflspec::tfl_spec_columns(sh), info = sh)
+  }
+  asked <- 0L
+  real <- tflspec::tfl_spec_columns
+  local_mocked_bindings(tfl_spec_columns = function(sheet = NULL) {
+    asked <<- asked + 1L
+    real(sheet)
+  }, .package = "tflspec")
+  lang <- "en"
+  local_mocked_bindings(tflplanner_language = function() lang)
+  en <- .help_table("report")
+  lang <- "ja"
+  ja <- .help_table("report")
+  lang <- "en"
+  expect_identical(.help_table("report"), en)
+  expect_identical(ja$description, tr(en$description, "ja"))
+  expect_false(identical(ja$description, en$description))
+  expect_identical(asked, 0L)
+})

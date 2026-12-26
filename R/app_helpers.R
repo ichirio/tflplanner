@@ -621,7 +621,7 @@ $(document).on('hidden.bs.modal', function() {
 
 # tflspec's column help is English; the app shows it in its language
 .help_table <- function(sheet) {
-  rd <- tflspec::tfl_spec_columns(sheet)
+  rd <- .spec_columns(sheet)
   rd$sheet <- NULL
   rd$description <- tr(rd$description)
   rd

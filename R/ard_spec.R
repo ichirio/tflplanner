@@ -241,7 +241,7 @@
 
 # a sheet's own help (tflspec's, English; "" for none)
 .ard_sheet_help <- function(sheet) {
-  d <- tryCatch(tflspec::tfl_spec_columns(sheet), error = function(e) NULL)
+  d <- tryCatch(.spec_columns(sheet), error = function(e) NULL)
   h <- if (is.data.frame(d)) d$description[is.na(d$column)] else character()
   if (length(h)) h[[1L]] else ""
 }

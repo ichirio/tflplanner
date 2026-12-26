@@ -199,6 +199,15 @@ sheet_columns <- function(sheet) {
   .sheet_cols_cache$cols
 }
 
+# What tflspec says of a sheet's columns (tfl_spec_columns()), asked once a
+# session a sheet: it makes the rows of every sheet at each call, and each
+# start of the app shows the help of twenty sheets
+.spec_columns_cache <- new.env(parent = emptyenv())
+.spec_columns <- function(sheet) {
+  if (is.null(.spec_columns_cache[[sheet]])) .spec_columns_cache[[sheet]] <- tflspec::tfl_spec_columns(sheet)
+  .spec_columns_cache[[sheet]]
+}
+
 .empty_sheet <- function(sheet) {
   cols <- sheet_columns(sheet)
   as.data.frame(stats::setNames(
