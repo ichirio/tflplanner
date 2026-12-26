@@ -448,7 +448,9 @@
   todo <- which(!is.na(text) & nzchar(text))
   if (!is.list(ids)) ids <- list(all = ids)
   text[todo] <- vapply(text[todo], .ai_ids_out, "", ids = ids$subject, USE.NAMES = FALSE)
-  ids <- ids$all
+  # (the others only: a subject's own were looked for by the one rule, which
+  # leaves the 001 of the study DMY-001)
+  ids <- setdiff(ids$all, ids$subject)
   quoted <- "\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019"
   # (the texts pasted once: most ids are in none of them -- and only those
   # in them are then sorted)
@@ -457,7 +459,8 @@
   for (i in todo) {
     s <- text[i]
     for (id in ids[vapply(ids, grepl, NA, x = s, fixed = TRUE)]) {
-      s <- gsub(.ai_word(id), "<subject>", s, perl = TRUE)
+      # (digits after a name and a hyphen are the name's)
+      s <- gsub(paste0(if (grepl("^[0-9]+$", id)) "(?<![A-Za-z]-)", .ai_word(id)), "<subject>", s, perl = TRUE)
     }
     if (!is.null(known)) {
       m <- gregexpr(quoted, s, perl = TRUE)[[1L]]
