@@ -521,3 +521,7 @@
 "Baseline grade variable","ベースラインのグレードの変数"
 "Subject disposition","被験者の内訳"
 "Adverse events by System Organ Class, Preferred Term and Maximum Severity","有害事象（SOC・PT 別、最大重症度別）"
+"Text after a heading that goes on","続く見出しの後ろに付ける文字"
+"Least rows kept with a heading","見出しと同じページに置く最少の行数"
+"The text added to a group's heading on the page it goes on to, after a page break; "" (Cont.)"" by default.","改ページで次のページに続く群の見出しに付ける文字。デフォルトは "" (Cont.)""。"
+"The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.","見出しと同じページに置く群の行の最少の数。これより少なくなる群は次のページに送り、群の途中で切る時も次のページに同じ数以上を残す。デフォルトは 2、0 ならこの規則を使わない。"

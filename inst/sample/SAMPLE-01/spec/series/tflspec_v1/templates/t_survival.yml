@@ -276,6 +276,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
 derive:
   # the rows asked for (SR1417): each block only when `stats` has it and what it needs is written
   use_events: {if: "{stats}", has: events, then: true}
@@ -568,7 +582,7 @@ content:
     id: count_cells
   - plan_col_header: {header: "{sv_header}"}
     id: header
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+  - plan_paginate_rows: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_safe}
     id: paginate
 page:
   titles: ~
