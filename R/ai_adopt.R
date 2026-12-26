@@ -356,7 +356,9 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 .shared_files <- function(study_dir) {
   under <- function(d) if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE) else character()
   sp <- under(file.path(study_dir, "spec"))
-  sp <- sp[!grepl("/spec/(outputs|[.]rejected|[.]backup)/", sp)]
+  # (nor the list a conversion writes of what the sheets could not hold: no
+  # definition, nothing reads it, and it differs with the reports)
+  sp <- sp[!grepl("/spec/((outputs|[.]rejected|[.]backup)/|_not_converted[.]yml$)", sp)]
   base::sort(c(sp, under(file.path(study_dir, "programs", "ard", "functions"))))
 }
 

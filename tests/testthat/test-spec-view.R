@@ -202,6 +202,18 @@ test_that("a copy reads and checks the reports copied, no other", {
   expect_identical(checked, "T-14-1-1")
 })
 
+test_that("a second copy after a save makes the new report's rows only, the study as saved too", {
+  fresh_view()
+  ids <- c("T-14-1-1", "F-14-2-3")
+  st <- copy_study(ids)
+  copy_in(st, ids[1L])
+  s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = character())
+  s$planner <- .study_spec_keys(s$planner)
+  suppressMessages(save_study(s, base = s, fill_widths = TRUE))
+  copy_in(st, ids[2L])
+  expect_identical(made_by(.ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = character())), ids[2L])
+})
+
 test_that("a report nobody touched does not refuse a copy; one a shared change breaks does, both named", {
   fresh_view()
   st <- copy_study("T-14-1-1")
