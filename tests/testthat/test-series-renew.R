@@ -255,3 +255,28 @@ test_that("a template a renewed one extends that the old copy lacks is brought a
   expect_true(file.exists(file.path(x$tpl, "style_figure.yml")))
   expect_false(file.exists(file.path(x$tpl, "t_by_visit.yml")))
 })
+
+# ------------------------------------------------ nothing changes before the person chooses (7-6-4-3)
+
+test_that("opening an old copy and then cancelling changes nothing in the study folder, nor the registration", {
+  x <- old_copy_study()
+  suppressMessages(create_sample_study(run = FALSE, study_id = "OPEN-001"))
+  before <- tree_md5(x$path)
+  # the refusal itself (register from R): the folder as it was, the error names the files
+  e <- tryCatch(register_study(x$path), error = function(e) e)
+  expect_s3_class(e, "error")
+  expect_identical(tree_md5(x$path), before)
+  expect_false("OLD-001" %in% list_studies()$study_id)
+  # the dialog: shown, then closed with its Cancel (a client-side close: no input reaches the server)
+  shown <- NULL
+  testthat::local_mocked_bindings(showModal = function(ui, session = NULL) shown <<- as.character(ui), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("OPEN-001"), {
+    session$setInputs(reg_path = x$path, reg_ok = 1L)
+    expect_match(shown, "data-bs-dismiss=\"modal\"", fixed = TRUE)
+    expect_match(shown, "Cancel", fixed = TRUE)
+    expect_identical(session$userData$rv$study$meta$study_id, "OPEN-001")
+  }))
+  expect_identical(tree_md5(x$path), before)
+  expect_false(dir.exists(file.path(x$path, "spec", ".backup")))
+  expect_false("OLD-001" %in% list_studies()$study_id)
+})
