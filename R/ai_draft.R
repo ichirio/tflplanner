@@ -576,7 +576,7 @@
 }
 
 # Said when what the read was for has changed (the workbooks, their sheets)
-.ai_stale_msg <- "The workbook or its sheets changed: press \"Read\" again to count the requests."
+.ai_stale_msg <- "The workbook or its sheets changed: press \"Read and check\" again to count the requests."
 
 # The reports a request holds by default: one for a coding agent (it
 # answers, checks and fixes each report in turn), tflspec's 3 for a chat
