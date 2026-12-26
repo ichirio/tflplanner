@@ -32,7 +32,7 @@ test_that("6-6-6-5, 6-6-1-18-6: the box: estimate, asking, the reply, the answer
       .ai_api_ask_main(run)
       session$elapse(1100)
       expect_match(html("talk"), "Because &lt;b&gt;x", fixed = TRUE)
-      expect_match(html("talk"), "Cost: [0-9.]+ USD")
+      expect_match(html("talk"), "Cost: USD [0-9.]+")
       expect_identical(html("state"), "")
       expect_identical(changed, 1L)
       session$setInputs(use = 1L)

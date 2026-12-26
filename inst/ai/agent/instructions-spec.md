@@ -59,8 +59,13 @@ report's skeleton and nothing of its look:
   define's value level) are the study's: the variable-level digits are
   not known to be the collected precision of each parameter.  So when
   the shell shows no digits, ask one question that lists the parameters
-  without digits of their own, the variable-level digits (if any) as the
-  default offered; do not apply one rule to all.  Write the answers and
+  without digits of their own, the estimated digits (else the
+  variable-level digits, if any) as the default offered; do not apply one
+  rule to all.  The summary's "Digits by
+  parameter" section gives each parameter's digits and their source
+  (`define.xml` is the study's, `collected` is as written, `estimated` is
+  a guess to offer for the person to confirm, `not settled` has no
+  number: ask).  Write the answers and
   the define's digits by parameter (*Digits that differ by parameter*,
   below);
 - the titles: {{titles_rule}}  (A TOC row for one shell that covers
@@ -337,6 +342,10 @@ needs that variable in `by`.
   value gives digits only to a cell written without them (`{mean}
   ({sd})`), as `t_by_visit`'s are; a cell with its own (`{mean:.1f}`)
   keeps them.
+  A template's `cells:` argument (a map, label to cell template) replaces
+  the template's whole map: write every row the table shows, in order
+  (`n`, `Mean (SD)`, `Median`, `Min, Max`), the guarded one as a list
+  under its own label; a row left out is not printed.
 - **Every row the shell shows** (Race's Multiple, ECOG 0 to 3): each
   value in `codelists` (value and label, in the shell's order) -- a value
   the data does not have too: it prints as a 0 row.  A value left out of

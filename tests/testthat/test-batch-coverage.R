@@ -554,8 +554,10 @@ test_that("a save writes the runner, the setups and the autoexec files, then non
 
 # a study whose autoexec is a stub: it prints its arguments, then does what
 # `body` says; batch.R is a comment that names the flags the runner knows
-# (or not, as an earlier tflplanner's did not)
-bc_stub <- function(id, body = "", flags = "--exclude= --batch --data") {
+# (or not, as an earlier tflplanner's did not).  The stubs are run as they
+# are: not the programs the SPEC gives, which a run looks at first
+bc_stub <- function(id, body = "", flags = "--exclude= --batch --data", env = parent.frame()) {
+  local_mocked_bindings(.programs_in_step = function(...) list(said = character()), .env = env)
   s <- bc_make(id)
   prog <- file.path(s$path, "programs", "ard", .ard_autoexec_file)
   dir.create(dirname(prog), recursive = TRUE, showWarnings = FALSE)
