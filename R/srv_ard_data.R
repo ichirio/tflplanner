@@ -1454,7 +1454,7 @@
         class = "alert alert-warning py-1 small",
         shiny::strong(t("Errors and warnings inside the analyses")),
         lapply(seq_len(nrow(cn)), function(i) shiny::div(
-          shiny::span(class = if (cn$level[i] == "error") "text-danger" else "text-warning",
+          shiny::span(class = if (cn$level[i] == "error") "text-danger" else "text-warning-emphasis",
                       if (cn$level[i] == "error") t("error") else t("warning")),
           sprintf(" %s / %s: %s", cn$analysis_id[i] %||% "", cn$variable[i] %||% "", cn$message[i]),
           if (cn$level[i] == "error") shiny::span(

@@ -66,3 +66,5 @@
 "Stopped at: no key (connection %s). Nothing was sent. Put the key in at ""0 AI settings"" with ""Put the key in the keyring"", then press again.","止まった所: キーが無い（つなぎ先 %s）。何も送っていません。「0 AI の設定」の「キーを鍵の保管所に入れる」でキーを入れてから、もう一度押してください。"
 "a reply that is not the service's","AI のサービスのものではない返事"
 "A company proxy may have answered, not the service. Check the endpoint (endpoint) and the network.","会社のプロキシが返した可能性があります。エンドポイント (endpoint) とネットワークを確かめてください。"
+"There is no AI API connection named ""%s"". Your connections: tfl_ai_api_connections().","AI の API のつなぎ先「%s」はありません。つなぎ先の一覧は tfl_ai_api_connections() で確かめてください。"
+"This tflspec does not take study.yml's `ai: connection` yet: give the connection to tfl_ai_api_run(connection = ""%s"").","この tflspec は study.yml の `ai: connection` にまだ対応していません。tfl_ai_api_run(connection = ""%s"") でつなぎ先を指定してください。"

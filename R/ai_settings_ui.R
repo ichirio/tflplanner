@@ -155,7 +155,7 @@
   shiny::tagList(
     sprintf(t("Stopped at: %s%s."), .ai_settings_stage(stage, t), st), " ", check,
     shiny::span(class = "small text-muted ms-1", paste0("(", .ai_settings_when(lt$at), ")")),
-    if (identical(stage, "http") && length(msg)) shiny::div(class = "small text-muted", msg))
+    if (identical(stage, "http") && length(msg)) shiny::div(class = "small text-muted", .error_view(msg, t)))
 }
 
 #' @noRd
