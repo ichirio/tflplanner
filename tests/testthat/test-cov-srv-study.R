@@ -134,3 +134,50 @@ test_that("what a session keeps by report ID goes when another study is open", {
     expect_length(bf$cache, 0L)
   })
 })
+
+test_that("the report list drawn again keeps the page's choice and a report the app chose (#1064, #1469)", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) {
+      if (identical(inputId, "target")) sent[[length(sent) + 1L]] <<- list(type = "input", message = message)
+    }
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "rp-target-choices")) sent[[length(sent) + 1L]] <<- list(type = "choices", message = message)
+    }
+    refill <- function() { rv$ver <- rv$ver + 1L; session$flushReact(); out <- sent; sent <<- list(); out }
+    chose <- function(x) vapply(x, function(m) if (identical(m$type, "input")) as.character(m$message$value %||% NA) else NA_character_, "")
+    session$setInputs(target = "T-14-2-2")
+    session$flushReact()
+    sent <- list()
+    # the same list again: nothing sent (the page keeps its own choice)
+    expect_length(refill(), 0L)
+    # a pick still on its way (the server chose T-14-1-1, the page has not
+    # sent it back): a refill does not put T-14-2-2 back
+    shiny::updateSelectInput(session, "target", selected = "T-14-1-1")
+    sent <- list()
+    expect_length(refill(), 0L)
+    session$setInputs(target = "T-14-1-1")
+    session$flushReact()
+    sent <- list()
+    expect_length(refill(), 0L)
+    # a list that differs (a report added): sent to the page to set, with no choice
+    rv$p <- add_output(rv$p, "T-NEW-1", type = "table", description = "new")
+    got <- refill()
+    expect_identical(vapply(got, function(m) m$type, ""), "choices")
+    expect_true("T-NEW-1" %in% unlist(lapply(got[[1L]]$message, function(g) g$values)))
+    # a report the app chose (added or copied: rv$want): the choice is sent
+    rv$want <- "T-NEW-1"
+    rv$p <- add_output(rv$p, "T-NEW-2", type = "table", description = "new")
+    expect_identical(chose(refill()), "T-NEW-1")
+    session$setInputs(target = "T-NEW-1")
+    session$flushReact()
+    sent <- list()
+    # the report chosen is no longer there: the first report is chosen
+    rv$p <- remove_output(rv$p, "T-NEW-1")
+    got <- refill()
+    expect_identical(chose(got)[!is.na(chose(got))][1L], rv$p$outputs$output_id[1L])
+  })
+})

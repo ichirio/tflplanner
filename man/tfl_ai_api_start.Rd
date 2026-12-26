@@ -13,7 +13,11 @@ tfl_ai_api_start(
   effort = NULL,
   rest = FALSE,
   answered = FALSE,
-  max_tokens = 16000L
+  max_tokens = 16000L,
+  fix = NULL,
+  instruction = NULL,
+  findings = NULL,
+  dry_run = FALSE
 )
 
 tfl_ai_api_jobs(study_dir)
@@ -30,9 +34,11 @@ tfl_ai_api_stop(study_dir)
 \item{effort}{The model's effort, \code{"low"}, \code{"medium"} (\code{NULL}),
 \code{"high"}, \code{"xhigh"} or \code{"max"}.}
 
-\item{rest}{\code{TRUE}: send what the last job did not finish -- the requests
+\item{rest}{\code{TRUE}: send what the study's sends have left -- the requests
 not sent, stopped, or ended by an error or a time-out; a request that
-"could not be fixed" is finished (send it with \verb{requests =}) (6-6-1-17).
+ended with an ERROR left is finished (send it with \verb{requests =}) (6-6-1-17).
+One left stays left until a later send finishes it, also when others are
+sent on their own in between; one that was written anew since is not left.
 It is sent from the start.}
 
 \item{answered}{\code{TRUE}: send again the requests an answer changes, as
@@ -40,6 +46,23 @@ It is sent from the start.}
 
 \item{max_tokens}{The reply's length limit (the request does not stream:
 a larger limit risks the time-out).}
+
+\item{fix}{One report's id (\code{"14.3.4.2"}): its draft, at ERROR or WARNING in
+the check, is mended (6-6-1-2-2).  Its request is sent with the present
+draft and the text \code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}}'s check gives; the reply may
+write this draft only, the one before is kept in \verb{ai/.backup/<stamp>-<request>/},
+and the request's questions and answers stay.}
+
+\item{instruction}{With \code{fix}: your own words to the AI.  When the first
+reply has come they are written into \code{ai/decisions.md} for this report.}
+
+\item{findings}{With \code{fix}: what is wrong, one text; \code{NULL}: what the check
+of the draft says.}
+
+\item{dry_run}{With \code{fix}: \code{TRUE} sends and writes nothing and gives a list:
+\code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated),
+\code{shared} (of them the shared text's) and \code{instruction} (the one of a
+mending of this report that was stopped last, else \code{NULL}).}
 }
 \value{
 \code{tfl_ai_api_start()}: (invisibly) a list: \code{job} (its id, the log
@@ -50,11 +73,14 @@ frame, a row a job: \code{job}, \code{state} (\code{"running"}, \code{"done"},
 \code{ended}, \code{n} (requests finished or stopped), \code{N}, \code{ok}, \code{warning},
 \code{could_not_fix}, \code{stopped}, \code{questions}, \code{cost_usd}, \code{after} (the job
 it follows: the rest of it, or the requests its answers change),
-\code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"expired"}: requests
-stopped because the AWS keys expired; \code{"other"}; else \code{NA}) and \code{reason}
-(the first stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
+\code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"waited_network"}, \code{"waited_keys"}: stopped after 24 hours of waiting, 6-6-1-17-5; \code{"expired"}: requests
+stopped because the AWS keys expired; \code{"auth"}: the key refused; \code{"model"}: no such model; \code{"not_service"}: the
+reply was not the service's, such as a proxy's page; \code{"check"}: the R process that checks the
+drafts broke off; \code{"other"}; else \code{NA}) and \code{reason}
+(that stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
 while the job waits, 6-6-1-17; else \code{NA}), \code{waiting_since} and \code{resent}
-(rounds sent again after a wait).  \code{tfl_ai_api_stop()}:
+(rounds sent again after a wait), \code{fix} (the report a job was started to
+mend; else \code{NA}).  \code{tfl_ai_api_stop()}:
 (invisibly) \code{TRUE} when a job was stopped.
 }
 \description{
@@ -96,6 +122,7 @@ tfl_ai_api_start("study")
 tfl_ai_api_jobs("study")
 tfl_ai_api_stop("study")
 tfl_ai_api_start("study", rest = TRUE)
+tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "The columns: Low, Normal, High.")
 }
 }
 \seealso{

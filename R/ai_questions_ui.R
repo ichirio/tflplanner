@@ -305,28 +305,14 @@ ai_questions_panel <- function(ns, t) {
       }))))
 }
 
-# What "send again" needs, looked up without sending: the study's
-# connection, whether a send is going on (`d` the jobs card's list), and
-# `why` the reason the button is off ("" when it is on).  (The jobs card
-# has no send of its own here yet: when it has, its look-up takes this
-# one's place.)
-.ai_questions_can <- function(study_dir, d, t) {
-  n <- tryCatch(nrow(tfl_ai_requests(study_dir)), error = function(e) 0L)
-  conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
-  runs <- !is.null(d) && nrow(d) > 0L && any(d$state == "running")
-  why <- if (runs) t("A send is going on.") else
-    if (!n) t("No requests yet: write them first (Write the requests).") else
-      if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
-  list(conn = conn, runs = runs, why = why)
-}
-
 # The dialog before the requests are sent again
-.ai_questions_modal <- function(n, conn, ns, t) {
+.ai_questions_modal <- function(send, conn, ns, t, study_dir) {
   shiny::modalDialog(
     title = t("Send again the requests an answer changes"),
     shiny::tags$ul(
-      shiny::tags$li(sprintf(t("Requests: %d"), n)),
-      shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-"))),
+      shiny::tags$li(sprintf(t("Requests: %d (%s)"), length(send), paste(send, collapse = ", "))),
+      shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
+      .ai_again_said(study_dir, send, t)),
     shiny::p(.ai_api_sends_said(t)),
     shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
     footer = shiny::tagList(
@@ -337,7 +323,7 @@ ai_questions_panel <- function(ns, t) {
 
 # The server part, in the AI module: `path()` the study's folder, `jobs()`
 # the jobs card's list (a send going on turns only "send again" off).
-# Gives list(counts(): n, open; unsaved(): the rows whose field holds text
+# Gives list(counts(): n, open; need(): the open ones a draft waits for; unsaved(): the rows whose field holds text
 # that is not saved; reads()).
 #' @noRd
 ai_questions_server <- function(input, output, session, path, t, guarded = identity, jobs = function() NULL) {
@@ -492,8 +478,12 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   })
 
   output$q_count <- shiny::renderUI({
-    q <- read()$q
-    if (is.null(q) || !nrow(q)) return(shiny::span(class = "small text-muted", t("No question from the AI yet.")))
+    x <- read()
+    q <- x$q
+    if (is.null(q) || !nrow(q)) {
+      return(shiny::span(class = "small text-muted",
+                         if (NROW(x$before)) t("No question without an answer.") else t("No question from the AI yet.")))
+    }
     shiny::span(class = "small text-muted",
                 sprintf(t("%d questions, %d not answered"), nrow(q), sum(!q$answered)))
   })
@@ -510,7 +500,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   can <- function() {
     x <- read()
     p <- x$p
-    c(.ai_questions_can(p, jobs(), t), list(send = x$send %||% character()))
+    c(.ai_jobs_can(p, jobs(), t, step2 = FALSE), list(send = x$send %||% character()))
   }
   # (why "send again" is off; when it is on, what goes: the requests by
   # name up to three, their number beyond)
@@ -578,7 +568,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     c0 <- can()
     if (!length(c0$send) || nzchar(c0$why) || n_dirty() || is.null(c0$conn)) return()
     armed <<- list(p = path())
-    shiny::showModal(.ai_questions_modal(length(c0$send), c0$conn, ns, t))
+    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path()))
   })
   shiny::observeEvent(input$q_send_go, {
     a <- armed
@@ -592,6 +582,11 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   list(counts = shiny::reactive({
          q <- read()$q
          if (is.null(q)) list(n = 0L, open = 0L) else list(n = nrow(q), open = sum(!q$answered))
+       }),
+       # (those without an answer whose drafts wait for it)
+       need = shiny::reactive({
+         q <- read()$q
+         if (is.null(q)) 0L else sum(q$blocker & !q$answered)
        }),
        unsaved = function() shiny::isolate(n_dirty() + n_gone()),
        rows = function() rows, reads = function() reads)

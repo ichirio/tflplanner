@@ -171,12 +171,13 @@ test_that("a near spelling is found when little else is", {
 })
 
 test_that("a question with no function of its own leads on", {
-  # MMRM: the mmrm package through ard_regression and emmeans (checked)
+  # MMRM: adjusted_means first; then the mmrm package through ard_regression and emmeans (checked)
   s <- fn_find("MMRM")
-  expect_setequal(s$call, c("cardx::ard_regression", "cardx::ard_emmeans_emmeans",
-                            "cardx::ard_emmeans_contrast"))
-  expect_true(all(s$rank == 2L))
-  expect_match(s$note[1L], "package = \"mmrm\"", fixed = TRUE)
+  expect_identical(s$value[1L], "adjusted_means")
+  expect_setequal(s$call[-1L], c("cardx::ard_regression", "cardx::ard_emmeans_emmeans",
+                                 "cardx::ard_emmeans_contrast"))
+  expect_true(all(s$rank[-1L] == 2L))
+  expect_match(s$note[2L], "package = \"mmrm\"", fixed = TRUE)
   # a correlation: near, to custom code, saying so
   s <- fn_find("\u76f8\u95a2", lang = "ja")
   expect_identical(s$value, "custom")

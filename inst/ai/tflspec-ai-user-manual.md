@@ -714,11 +714,11 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   that change the numbers first -- read it too, as the defaults can differ
   from run to run.  It reads the request and the
   files it names only (`agent_reads = c("workbook", "adam")` and `docs =`
-  allow more; a document inside the study folder -- its `docs/` -- is read
-  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pptx`,
-  `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html` is written as
-  Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
-  the agent reads the text), runs nothing, installs nothing.  `define =` (a `define.xml`)
+  allow more; every document stands in the study's `docs/` -- one
+  outside is copied there -- and the agent reads its text in `ai/docs/`:
+  a `.docx`, `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`
+  is written as Markdown there, `tfl_ai_doc_text()`; a `.md` or `.txt`
+  is copied), runs nothing, installs nothing.  `define =` (a `define.xml`)
   or `adam_spec =` (a Pinnacle 21 ADaM spec workbook) puts the study's
   code lists (in order, with decodes), digits and display formats --
   value level too, a lab parameter's AVAL -- into `ai/adam_summary.md`: the
@@ -922,7 +922,10 @@ tfl_ai_api_stop("study")              # stops the job going on
 tfl_ai_api_start("study", rest = TRUE)       # what the last job did not finish
 tfl_ai_api_questions("study")         # the questions the AI listed (it took its default)
 tfl_ai_api_ask("study", "Q3")          # ask the AI what a question means; tfl_ai_api_asks() lists what was asked
+tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "...")   # one report at ERROR or WARNING mended, with your own words
 tfl_ai_api_start("study", answered = TRUE)   # after tfl_ai_api_answer(): the requests the answers change
+tfl_ai_api_rewritten("study")         # after a send: the changes made in the drafts before it that the new ones do not have
+tfl_ai_api_draft_back("study", "14.3.4.2")   # the draft before put back and checked; back = FALSE: the new one stays
 tfl_ai_api_run("study", dry_run = TRUE)      # nothing sent: the bodies and the estimate, in ai/api/logs/
 ```
 
@@ -1119,7 +1122,7 @@ back): rename the value or choose another separator.
 `tfl_ai_write_requests` `tfl_ai_collect_answers` `tfl_ai_adopt` `tfl_ai_adopted_diff` `tfl_ai_style_prompt` `tfl_ai_style_read` `tfl_ai_style_diff` `tfl_ai_style_adopt` `tfl_ai_reference_build` `tfl_rtf_style_scan` `tfl_rtf_style_tables` `tfl_ai_migrate` `tfl_ai_outputs` `tfl_ai_assumptions` `tfl_ai_study_init`
 `tfl_ai_prepare` `tfl_ai_prepare_settings` `tfl_ai_refresh_agents` `tfl_ai_sample_study` `tfl_ai_requests` `tfl_fill_widths` `tfl_ai_run` `tfl_ai_compare`
 
-**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_ask` `tfl_ai_api_asks` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
+**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_ask` `tfl_ai_api_asks` `tfl_ai_api_rewritten` `tfl_ai_api_draft_back` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
 
 On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai/api/logs/<run>/<req>-round<n>-files.txt`, before adopting the drafts: that code ran in the check and runs again in the build.
 
@@ -1220,7 +1223,7 @@ cat(tfl_report_code(sp, content = "plan"), sep = "\n")
 - `method`: a keyword — `continuous`, `categorical`, `dichotomous`,
   `missing`, `hierarchical`, `max`, `subjects`, `total_n`, `proportion_ci`,
   `mean_ci`, `ttest`, `wilcox`, `chisq`, `fisher`, `cmh`, `prop_diff`,
-  `lsmeans`, `lsmeans_diff`, `km`, `logrank`, `abnormal`, `incidence_rate`,
+  `lsmeans`, `lsmeans_diff`, `adjusted_means`, `km`, `logrank`, `abnormal`, `incidence_rate`,
   `regression`, `anova`, `kruskal`, `paired_ttest`, `paired_wilcox`,
   `mcnemar`, `km_diff`, `hierarchical_count` (event counts),
   `onesample_ttest`, `onesample_wilcox`, `smd`, `poisson`, `oneway`, `aov`,
