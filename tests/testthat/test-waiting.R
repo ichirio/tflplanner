@@ -96,6 +96,34 @@ test_that("a listing's edit stays when something else of the study changes befor
   })
 })
 
+test_that("a listing's preview pressed right after an edit is made with it", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(new_planner(), "L1", type = "listing")
+  p <- set_lf_rows(p, "listings", "L1", data.frame(type = "listing", dataset = "ADSL", where = "AGE > 1"))
+  p <- set_lf_rows(p, "listing_cols", "L1", data.frame(vars = "USUBJID", label = "Subject"))
+  suppressMessages(new_study("WT4", planner = p))
+  made <- NULL
+  local_mocked_bindings(preview_listing = function(x, output_id, ...) {
+    made <<- c(made, lf_rows(x$planner, "listings", output_id)$where)
+    character()
+  })
+  shiny::testServer(server_for("WT4"), {
+    lf <- session$userData$lf_env
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("lf", lf$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(target = "L1", nav = "make", step = "data")
+    set(type = "listing", dataset = "ADSL", where = "AGE > 1", sort = "", max_rows = NA)
+    session$elapse(1000)
+    set(where = "AGE > 30")
+    session$setInputs(lf_preview = 1)
+  })
+  expect_identical(made, "AGE > 30")
+})
+
 test_that("a listing's form follows what changes elsewhere: its row, the catalog, its type, another report, Discard", {
   skip_on_cran()
   local_home()
