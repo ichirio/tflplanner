@@ -204,7 +204,7 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
   p <- add_output(new_planner(), "F1", process_code = "content <- 1")
   s <- new_study("PK", planner = p)
   missing_pkgs("ggsurvfit")
-  testthat::local_mocked_bindings(.report_needs = function(p, output_id, shared = NULL)
+  testthat::local_mocked_bindings(.report_needs = function(p, output_id, shared = NULL, ard = TRUE)
     if (identical(output_id, "F1")) c("survival", "ggsurvfit") else character())
   expect_error(run_study(s, "F1", wait = FALSE), "Install the ggsurvfit package",
                class = "tflplanner_need_pkg")

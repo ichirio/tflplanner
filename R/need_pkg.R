@@ -141,18 +141,6 @@
   libs[nzchar(libs)]
 }
 
-# What the reports of a planner share when their needs are read: the ARD
-# definition (made once), the reports that make an ARD, the figure setup's
-# packages
-.needs_context <- function(p) {
-  a <- p$ard
-  spec <- if (!is.null(a) && NROW(a$analyses)) tryCatch(.with_figures(.ard_spec(a), p), error = function(e) NULL)
-  list(spec = spec,
-       ard_ids = if (is.null(spec)) character() else tryCatch(.ard_report_ids(p), error = function(e) character()),
-       codelists = tryCatch(.study_codelists(p), error = function(e) NULL),
-       figure_libs = tryCatch(.fig_setup_libs(p), error = function(e) character()))
-}
-
 # The cardx functions the study helpers call (tflspec's tfl_helpers_code(),
 # which every program carries), by helper: the program names the helper
 # (ard_hr(), ard_risk_diff()), and the helper the cardx function whose own
@@ -198,28 +186,66 @@
   unique(c(unlist(lapply(defs[used], `[[`, "asks")), if (length(fns)) "cardx",
            unlist(lapply(fns, .cardx_fn_needs))))
 }
+# What the reports of a planner share when their needs are read, each
+# made when a report asks: the ARD definition, the reports that make an ARD,
+# the figure setup's packages
+.needs_context <- function(p, study = NULL) {
+  once <- function(f) { done <- FALSE; val <- NULL; function() { if (!done) { val <<- f(); done <<- TRUE }; val } }
+  spec <- once(function() {
+    a <- p$ard
+    if (!is.null(a) && NROW(a$analyses)) tryCatch(.with_figures(.ard_spec(a), p), error = function(e) NULL)
+  })
+  list(study = study,
+       spec = spec,
+       ard_ids = once(function() if (is.null(spec())) character() else
+         tryCatch(.ard_report_ids(p), error = function(e) character())),
+       codelists = once(function() tryCatch(.study_codelists(p), error = function(e) NULL)),
+       figure_libs = once(function() tryCatch(.fig_setup_libs(p), error = function(e) character())))
+}
+
+# A program as the study has it on file (what a run runs), NULL when there is none
+.program_on_file <- function(study, kind, file) {
+  if (is.null(study) || is.na(file)) return(NULL)
+  f <- file.path(study$path, study_layout()[[kind]], file)
+  if (file.exists(f)) readLines(f, warn = FALSE)
+}
 
 # A report's packages beyond R's own: what its program and its ARD program
-# say -- written from the report as it stands now, as the run writes them
-# -- and, for a figure, the packages its setup attaches
-.report_needs <- function(p, output_id, shared = .needs_context(p)) {
-  prog <- tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
-  ard <- if (output_id %in% shared$ard_ids) {
-    tryCatch(ard_program_code(shared$spec, output_id, codelists = shared$codelists), error = function(e) NULL)
+# say, and for a figure the packages its setup attaches.  With the `study`,
+# the programs on file, which are what a run runs (read, not made: a report
+# of a saved study costs a read); else made from the report as it stands
+# now.  `ard = FALSE`: the program alone (a preview runs the report's data
+# step, never its ARD program).
+.report_needs <- function(p, output_id, shared = .needs_context(p), ard = TRUE) {
+  st <- shared$study
+  tfl_file <- tryCatch(report_info(p, output_id)$program, error = function(e) NA_character_)
+  prog <- .program_on_file(st, "programs_tfl", tfl_file)
+  from_file <- !is.null(prog)
+  if (!from_file) prog <- tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
+  code <- prog
+  if (ard) {
+    ard_code <- .program_on_file(st, "programs_ard", .ard_prog_name(output_id))
+    if (is.null(ard_code) && !from_file && output_id %in% shared$ard_ids()) {
+      ard_code <- tryCatch(ard_program_code(shared$spec(), output_id, codelists = shared$codelists()),
+                           error = function(e) NULL)
+    }
+    code <- c(code, ard_code)
   }
   fig <- if (identical(tryCatch(report_info(p, output_id)$type, error = function(e) NA), "figure")) {
-    shared$figure_libs
+    setup <- .program_on_file(st, "programs_tfl", .fig_setup_file)
+    if (is.null(setup)) shared$figure_libs() else .pkgs_in_code(setup)
   }
-  unique(c(.pkgs_in_code(c(prog, ard)), .helper_pkgs(c(prog, ard)), fig))
+  unique(c(.pkgs_in_code(code), .helper_pkgs(code), fig))
 }
 
 # Before reports run: stop when one needs a package not installed, naming
 # each package with the reports that need it
-.need_report_pkgs <- function(p, output_ids, lang = tflplanner_language()) {
+.need_report_pkgs <- function(p, output_ids, lang = tflplanner_language(), ard = TRUE,
+                              study = NULL) {
   if (!length(output_ids)) return(invisible(TRUE))
-  shared <- .needs_context(p)
+  shared <- .needs_context(p, study)
   needs <- lapply(stats::setNames(output_ids, output_ids), function(id)
-    tryCatch(.report_needs(p, id, shared), error = function(e) character()))
+    tryCatch(.report_needs(p, id, shared, ard = ard), error = function(e) character()))
   all <- unique(unlist(needs))
   miss <- all[!.pkg_installed(all)]
   if (!length(miss)) return(invisible(TRUE))

@@ -168,8 +168,6 @@ study_status <- function(study) {
 run_study <- function(study, output_id = NULL, wait = TRUE) {
   p <- study$planner
   ids <- output_id %||% p$outputs$output_id
-  # a package a report needs, not installed: said before anything runs (#682)
-  .need_report_pkgs(p, ids)
   # a figure printing an ARD's numbers: that ARD first, when it is not made
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
@@ -187,6 +185,9 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     ids <- setdiff(ids, step$stopped)
     need <- setdiff(need, step$stopped)
   }
+  # a package a report needs, not installed: said before anything runs (#682),
+  # from the programs just written, which are what runs
+  .need_report_pkgs(p, ids, study = study)
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
     for (tb in need) {
