@@ -1577,10 +1577,14 @@ body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !impor
 body.rp-adding::after { content: attr(data-loading); visibility: visible; z-index: 1040;
   background: var(--bs-body-bg, #fff); color: #6c757d; padding: 6rem 2rem; font-size: .95rem; }
 
-body.rp-switching .rp-report-loading { display: block; }
+body.rp-switching .rp-report-loading, body.rp-choosing .rp-report-loading { display: block; }
 body.rp-switching #step ~ .tab-content, body.rp-switching #report_head, #report_head.rp-stale,
-body.rp-switching #tpl_head {
+body.rp-switching #tpl_head, body.rp-choosing #step ~ .tab-content, body.rp-choosing #report_head,
+body.rp-choosing #tpl_head, body.rp-choosing #rp_preview, .rp-old {
   visibility: hidden; }
+/* (the page's own cover, R/form_subject.R, when it takes long) */
+.rp-choosing-note { display: none; }
+body.rp-choosing-long .rp-choosing-note.rp-long, body.rp-choosing-lost .rp-choosing-note.rp-lost { display: block; }
 /* a step's card older than the report, until it is drawn (opening the step) */
 .rp-due > * { display: none !important; }
 .rp-due::before { content: attr(data-loading); color: #6c757d; }

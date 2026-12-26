@@ -44,6 +44,7 @@
   .code_hash_rec$versions <- vapply(names(.code_hash_rec$builds), function(p)
     tryCatch(as.character(utils::packageVersion(p)), error = function(e) ""), "")
   .tflspec_home_options()
+  shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
   invisible()
 }
 
