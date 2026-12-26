@@ -53,9 +53,17 @@
 # serialization's header, which names it, is left out), not the packages'.
 # (Beside the programs, not in their banners: a program's file changes only
 # when its code does -- a run's md5 of it stays the run's.)
-.program_def_md5 <- function(p, id) {
-  b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
+.program_def_md5 <- function(p, id, with_dir = FALSE) {
+  b <- serialize(list(.program_key(p, id, with_dir), .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
+}
+# (the definition as the records had it until the study's folder left the key
+# (versions up to 0.0.2.9286): such a record of a study still in its folder counts
+# as today's, and the next save writes today's.  It can go, with `def_old`
+# and `with_dir`, from the release after the next one: every study in use
+# has been saved by then)
+.program_def_md5_old <- function(p, id) {
+  tryCatch(.program_def_md5(p, id, with_dir = TRUE), error = function(e) NULL)
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
 .def_file_name <- ".definitions.csv"
@@ -95,11 +103,14 @@
   chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", lines, value = TRUE))
   if (length(chk)) chk[1L] else NA_character_
 }
-# (whether a program's record is for this checksum and definition)
-.program_def_current <- function(f, chk, def) {
+# (whether a program's record is for this checksum and definition; `def_old`,
+# the definition with the study's folder in its key -- .program_def_md5_old()
+# -- is worked out only when the record is not today's)
+.program_def_current <- function(f, chk, def, def_old = NULL) {
   x <- .program_defs(dirname(f))
   k <- match(basename(f), x$program)
-  !is.na(k) && !is.na(chk) && identical(x$checksum[k], chk) && identical(x$definition[k], def)
+  !is.na(k) && !is.na(chk) && identical(x$checksum[k], chk) &&
+    (identical(x$definition[k], def) || identical(x$definition[k], def_old))
 }
 # (whether a report's program is recorded as written from the definition
 # the planner has now)
@@ -108,7 +119,7 @@
   f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
   if (!file.exists(f)) return(FALSE)
   .program_def_current(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")),
-                       .program_def_md5(p, id))
+                       .program_def_md5(p, id), .program_def_md5_old(p, id))
 }
 
 # missing   no file yet
@@ -152,7 +163,7 @@
 # (the study's rows and the patterns' kept whole; the report list and the
 # ARD sheets by report too), and whether its spec is in step with the
 # sheets for it
-.program_key <- function(p, id) {
+.program_key <- function(p, id, with_dir = FALSE) {
   # (the planner cut by report once for all its reports)
   if (!identical(.program_cache$cut_of, p)) {
     cut <- function(d) {
@@ -194,7 +205,7 @@
   list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
        outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
-       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id),
+       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id, with_dir),
        series_copy = .program_key_series(p), ard_ok = ct$ard_ok,
        in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !any(ids %in% ct$in_step)))
 }
@@ -307,7 +318,11 @@
 # (and of the TOC, the report's own entry: another report's description
 # edited made every report's key new, and a save made all their programs
 # again -- #1203 G3)
-.program_key_spec_study <- function(st, id = NULL) {
+.program_key_spec_study <- function(st, id = NULL, with_dir = FALSE) {
+  # (the study's folder is no part of what a program is written from -- a
+  # program holds no path of it: a study moved, copied or taken in elsewhere
+  # keeps its definitions, and no program is made again to compare)
+  if (is.list(st) && !with_dir) st$dir <- NULL
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
     if (length(st$study$tokens)) st$study$tokens <- .program_key_tokens(st$study$tokens)
@@ -362,7 +377,7 @@
   # program without a record -- compared with the program made again, as
   # before: the definition's md5 takes in more than the program reads, so
   # a new one does not by itself mean a new program)
-  state <- if (.program_def_current(f, chk, def)) .program_state_file(have, chk) else
+  state <- if (.program_def_current(f, chk, def, .program_def_md5_old(p, id))) .program_state_file(have, chk) else
     .program_state_read(f, .program_hash_last(p, id))
   .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
