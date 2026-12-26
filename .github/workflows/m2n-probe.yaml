@@ -1,0 +1,61 @@
+# A short-lived look at the libraries of the R processes the app starts, on Windows; never merged.
+on:
+  push:
+    branches: [linux/m2n-win-probe]
+name: m2n-probe
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      GITHUB_PAT: ${{ github.token }}
+      NOT_CRAN: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache-version: no-source
+          needs: check
+      - name: Three libraries - the new head, plain next, the other version
+        shell: bash
+        run: |
+          for d in new base old; do mkdir -p "$RUNNER_TEMP/lib-$d"; done
+          NEW=$(cygpath -m "$RUNNER_TEMP/lib-new"); BASE=$(cygpath -m "$RUNNER_TEMP/lib-base"); OLD=$(cygpath -m "$RUNNER_TEMP/lib-old")
+          # the new head
+          R CMD INSTALL --no-docs --no-multiarch -l "$RUNNER_TEMP/lib-new" . > /dev/null 2>&1
+          # plain next
+          git worktree add -q "$RUNNER_TEMP/next-src" origin/next
+          R CMD INSTALL --no-docs --no-multiarch -l "$RUNNER_TEMP/lib-base" "$RUNNER_TEMP/next-src" > /dev/null 2>&1
+          # tflspec and rtfreporter of next, in both; an older set in the other version's
+          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@next','ichirio/tflspec@next'), lib='$NEW', upgrade='never', dependencies=FALSE, INSTALL_opts='--no-multiarch')"
+          cp -r "$NEW/rtfreporter" "$NEW/tflspec" "$BASE/"
+          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@227fb3adcd8b25773e366e4f71ae4c2a73a9f827','ichirio/tflspec@3ab401927'), lib='$OLD', upgrade='never', dependencies=FALSE, INSTALL_opts='--no-multiarch')"
+          R CMD INSTALL --no-docs --no-multiarch -l "$RUNNER_TEMP/lib-old" "$RUNNER_TEMP/next-src" > /dev/null 2>&1
+          ls "$NEW" "$BASE" "$OLD"
+      - name: The probe, five cases, plain next and the new head
+        shell: bash
+        run: |
+          NEW=$(cygpath -m "$RUNNER_TEMP/lib-new"); BASE=$(cygpath -m "$RUNNER_TEMP/lib-base"); OLD=$(cygpath -m "$RUNNER_TEMP/lib-old")
+          for v in base new; do
+            for c in none site site2 personal renviron; do
+              H="$RUNNER_TEMP/home-$v-$c"; mkdir -p "$H"
+              : > "$H/.Renviron"
+              [ $c = renviron ] && echo "R_LIBS=$OLD" > "$H/.Renviron"
+              LIB=$NEW; [ $v = base ] && LIB=$BASE
+              echo "#### RUN $v $c"
+              PROBE_CASE=$c PROBE_OLD_LIBS="$OLD" PROBE_NEW_LIB="$LIB" PROBE_DIR="$(pwd)/probe" PROBE_RAW="$RUNNER_TEMP/raw-$v-$c.tsv" \
+                R_ENVIRON_USER="$(cygpath -m "$H/.Renviron")" HOME="$H" R_USER="$H" \
+                Rscript probe/probe-m2n.R 2>&1 | tail -60 || true
+              echo "#### RAW $v $c"
+              sed "s/^/RAW $v $c\t/" "$RUNNER_TEMP/raw-$v-$c.tsv" || true
+            done
+          done
