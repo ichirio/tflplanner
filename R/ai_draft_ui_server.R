@@ -1308,7 +1308,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       fixes <- co$checks$fix
       # (6-6-1-2-2: sent from here through the API; when it cannot be, why)
       off <- if (any(r$status %in% c("error", "warning"))) api_fix$why() else ""
-      level_of <- function(i) .ai_check_level(r$status[i])
+      level_of <- function(i) .ai_check_level(.ai_state_of(r)[i])
+      # (WARNING whose finding still stops a program says so, 6-5-1-8)
+      cell_of <- function(i) {
+        if (isTRUE(r$noprog[i])) {
+          t("WARNING (no program yet)")
+        } else t(level_of(i))
+      }
       fix_btn <- function(i) {
         id <- r$output_id[i]
         if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
@@ -1340,7 +1346,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
               shiny::tags$tr(
                 shiny::tags$td(r$output_id[i]),
                 shiny::tags$td(class = { lc <- unname(lv_cls[level_of(i)]); if (is.na(lc)) "" else lc },
-                               t(level_of(i))),
+                               cell_of(i)),
                 shiny::tags$td(class = "text-nowrap",
                                if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
                 shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),

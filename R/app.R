@@ -33,17 +33,18 @@
 .step_no <- function(step) sub(" .*$", "", .step_labels[[step]])
 
 .type_labels <- c(table = "Table", listing = "Listing", figure = "Figure")
-# a new report's ID begins with its kind's prefix (the Add dialog)
-.id_prefix <- c(table = "T-", listing = "L-", figure = "F-")
 # the kinds in the Add dialog: tables, figures, listings (TFL)
 .tfl_order <- c("table", "figure", "listing")
-# the ID typed after the prefix (typed with it already: not twice)
-.id_with_prefix <- function(id, kind) {
-  id <- trimws(id %||% "")
-  pre <- .id_prefix[kind %||% ""]
-  if (!nzchar(id) || is.na(pre) || startsWith(toupper(id), toupper(pre))) return(id)
-  paste0(pre, id)
+# The example in the Add dialog's ID field (a placeholder, never a value):
+# one ID of the chosen kind from the study, else T-14-1-1 (L-, F- for the
+# others)
+.id_example <- function(x, kind) {
+  kind <- match.arg(kind, report_types())
+  ids <- tryCatch(.report_rows(x), error = function(e) NULL)
+  ids <- if (is.null(ids)) character() else ids$output_id[ids$type == kind]
+  if (length(ids)) ids[[1L]] else paste0(c(table = "T", listing = "L", figure = "F")[[kind]], "-14-1-1")
 }
+.id_examples <- function(x) stats::setNames(lapply(report_types(), function(k) .id_example(x, k)), report_types())
 # one line on each kind, where a report's kind is chosen
 .type_notes <- list(
   table = "Table: made from the ARD and the table definition.",
