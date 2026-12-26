@@ -149,7 +149,7 @@
 # others by now.  Said, where a person typed it: a value never goes silently.
 .grid_old <- function(h, key, notify, t) {
   if (identical(h$params$planner_key, key)) return(FALSE)
-  if (!is.null(h$changes$changes)) {
+  if (.grid_changed(h)) {
     notify(t("This table was drawn again just as you typed: your last change is not in it. Please put it in once more."), "warning")
   }
   TRUE
@@ -167,4 +167,13 @@
     next_of = function(h, p, id) {
       !is.null(last) && identical(h$params$planner_key, last$key) && identical(id, last$id) && identical(p, last$p)
     })
+}
+
+# An edit that says something: a grid drawn again says its spare row's cells
+# too, each from nothing to nothing (a change is row, column, before, after)
+.grid_changed <- function(h) {
+  one <- function(x) if (is.null(x) || is.na(x)) "" else as.character(x)
+  any(vapply(h$changes$changes, function(ch) {
+    length(ch) < 4L || !identical(one(ch[[3L]]), one(ch[[4L]]))
+  }, NA))
 }

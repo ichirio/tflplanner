@@ -448,7 +448,11 @@
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
     if (!is.null(p2)) {
-      rv$p <- .lf_follow_content(p2, current())
+      p2 <- .lf_follow_content(p2, current())
+      # (a grid drawn again says its spare row as an edit: written and drawn
+      # once more for it, it would never come to rest)
+      if (identical(p2, rv$p)) return()
+      rv$p <- p2
       lf_edits$took(h, rv$p, current())
       bump()
     }

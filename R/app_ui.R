@@ -233,7 +233,7 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
   grid-template-columns: minmax(0, 1fr); }
 .rp-split.rp-lay-one.rp-show-def > :nth-child(2),
 .rp-split.rp-lay-one.rp-show-out > :nth-child(1) { display: none !important; }
-.rhandsontable.html-widget { overflow: hidden; }
+.rhandsontable.html-widget { overflow: hidden; isolation: isolate; }
 /* step 1's Result: the analysis data's first rows, a cell on one line;
    the pane scrolls down, the table sideways */
 .rp-adata-preview { overflow-x: auto; }
@@ -864,6 +864,7 @@ app_ui <- function(lang = "en") {
                               "$(function() { document.body.classList.add('rp-scroll-c'); });")),
                             shiny::tags$script(shiny::HTML(.fit_js)),
                             shiny::tags$script(shiny::HTML(.keep_typing_js)),
+                            shiny::tags$script(shiny::HTML(.keep_grid_cell_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.ai_job_notice_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),

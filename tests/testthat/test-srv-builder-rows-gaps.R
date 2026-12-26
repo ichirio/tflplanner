@@ -330,4 +330,9 @@ test_that("an edit on a drawing of a grid from before is not taken, and said whe
   expect_length(said, 0L)
   expect_true(.grid_old(h(typed), "a|2", notify, identity))
   expect_match(said, "Please put it in once more", fixed = TRUE)
+  # its empty spare row, said cell by cell when it is drawn
+  expect_true(.grid_old(h(list(list(1L, 2L, NULL, NULL), list(1L, 3L, "", NULL))), "a|2", notify, identity))
+  expect_length(said, 1L)
+  expect_true(.grid_old(h(list(list(1L, 2L, "x", NULL))), "a|2", notify, identity))
+  expect_length(said, 2L)
 })
