@@ -219,3 +219,80 @@ test_that("a dataset that cannot be read: said by name, sent only when the perso
   expect_match(conditionMessage(e), "none of the study's datasets could be read", fixed = TRUE)
   expect_length(seen$calls, before)
 })
+
+test_that("an ID as Word, a Japanese keyboard, a file name or a wrapped line writes it is one, and out of a message whole", {
+  ids <- c(sprintf("ABC-101-%04d", 7:9), "ABC-101-0010A", "ZZ-\u00c5SA-0012")
+  for (x in c("ABC\u2013101\u20130007", "ABC\u2011101\u20110007", "ABC\u2212101\u22120007", "ABC\u00a0101\u00a00007",
+              "A\u200bBC-101-00\u00ad07", "\uff21\uff22\uff23\uff0d\uff11\uff10\uff11\uff0d\uff10\uff10\uff10\uff17",
+              "x_ABC-101-0007_y", "plot_ABC-101-0007.png", "ABC-101-0007A", "ABC-101-0007_listing.rtf", "ABC-101-\n0007",
+              "ABC-101-\r\n  0007", "ABC-101-0010A", "abc 101 0010a", "zz-\u00e5sa-0012", "ZZ-A\u030aSA-0012",
+              "plot_101-0007.png")) {
+    text <- paste0("\u6700\u5f8c\u306e ", x, " is out")
+    expect_length(.ai_id_lines(text, ids), 1L)
+    # (nothing of it left, and the words beside it stay)
+    out <- .ai_ids_out(text, ids)
+    expect_match(out, "^\u6700\u5f8c\u306e (x_|plot_)?<subject>(_y|A|[.]png|_listing[.]rtf)? is out$", info = x)
+  }
+  # numbers: with the word before them
+  num <- c("1003", "1004")
+  for (x in c("pt 1003", "Pts. 1003", "id=1003", "ID 1003", "(id: 1003)", "randomization number 1003", "subject no. 1003")) {
+    expect_length(.ai_id_lines(x, num), 1L)
+  }
+  for (x in c("site ID 1003", "analysis_id: 1003", "opt 1003", "1003 subjects", "id: 1003.1", "width 1003")) {
+    expect_length(.ai_id_lines(x, num), 0L)
+  }
+  # ordinary text with the same signs
+  for (x in c("Table 14\u20131\u20131", "95%\u00a0CI 10\u201320", "ABC-101", "ABC\u2013101 study", "p\u00a0<\u00a00.0007",
+              "10\n0007 of", "\u88ab\u9a13\u8005\u30c7\u30fc\u30bf")) {
+    expect_length(.ai_id_lines(x, setdiff(ids, "0007")), 0L)
+  }
+})
+
+test_that("the study's list of datasets: unreadable, nothing goes; no subject in the data yet, the person decides", {
+  local_api_run_home()
+  d <- gate_study()
+  seen <- local_api_mock(list(`demographics-1` = list(api_reply("x")), `ae-1` = list(api_reply("x"))))
+  f <- file.path(d, "spec", "data.yml")
+  was <- readBin(f, "raw", 1e7)
+  body <- list(system = list(), messages = list(list(role = "user", content = "plain")))
+  expect_true(.ai_send_gate(d, body))
+  writeLines("datasets: [a: {", f)
+  expect_true(is.na(.ai_subject_ids(d)$n))
+  old <- options(tflplanner.ai_unread_ok = .ai_no_data)
+  on.exit(options(old))
+  expect_match(conditionMessage(gate_error(.ai_send_gate(d, body))), "(spec/data.yml) could not be read", fixed = TRUE)
+  options(old)
+  writeLines("datasets: []", f)
+  expect_identical(.ai_subject_ids(d)$unread, .ai_no_data)
+  expect_match(conditionMessage(gate_error(.ai_send_gate(d, body))), "give no subject's ID yet", fixed = TRUE)
+  options(tflplanner.ai_unread_ok = .ai_no_data)
+  expect_true(.ai_send_gate(d, body))
+  options(old)
+  expect_match(as.character(.ai_unread_said(.ai_no_data, function(x) tr(x, "ja"))), "\u307e\u3060\u88ab\u9a13\u8005 ID \u304c\u306a\u3044")
+  writeBin(was, f)
+  expect_true(.ai_send_gate(d, body))
+  expect_length(seen$calls, 0L)
+})
+
+test_that("every text of a body is looked at, a document's under its title; a dataset put over with the same size and time is read anew", {
+  local_api_run_home()
+  d <- gate_study()
+  body <- function(...) list(model = "m", messages = list(list(role = "user", content = list(...))))
+  doc <- function(text) list(type = "document", title = "SAP.txt", source = list(type = "text", media_type = "text/plain", data = text))
+  e <- gate_error(.ai_send_gate(d, body(doc(c("one", paste("subject", gate_id))))))
+  expect_match(conditionMessage(e), "SAP.txt", fixed = TRUE)
+  expect_true(.ai_send_gate(d, body(doc("one"))))
+  expect_s3_class(gate_error(.ai_send_gate(d, body(list(type = "tool_result", data = gate_id)))), "tflplanner_ai_api_error")
+  # a picture's bytes, and what the model signed
+  expect_true(.ai_send_gate(d, body(list(type = "image", source = list(type = "base64", media_type = "image/png", data = gate_id)),
+                                    list(type = "thinking", thinking = "", signature = gate_id))))
+  f <- file.path(d, "adam", "adsl.xpt")
+  at <- file.mtime(f)
+  a <- as.data.frame(haven::read_xpt(f))
+  a$USUBJID <- sub("^ZZTEST", "QQTEST", a$USUBJID)
+  size <- file.size(f)
+  haven::write_xpt(a, f)
+  Sys.setFileTime(f, at)
+  expect_identical(file.size(f), size)
+  expect_s3_class(gate_error(.ai_send_gate(d, body(list(type = "text", text = "QQTEST-77-1003")))), "tflplanner_ai_api_error")
+})

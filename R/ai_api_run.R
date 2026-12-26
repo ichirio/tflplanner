@@ -977,7 +977,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #' @param unread_ok The names of datasets of the study that cannot be read
 #'   now and that the send goes without: the subjects' IDs in them are not
 #'   looked for in what is sent.  With another unreadable dataset, or none
-#'   readable, nothing is sent.
+#'   readable, nothing is sent.  `"(no data)"`: the study's data give no
+#'   subject's ID yet, and the send goes all the same.
 #' @return A `tfl_ai_api_run` data frame, a row a request: `request`,
 #'   `rounds` (the messages sent), `status` (`"ok"`, `"warning"` -- built,
 #'   warnings left after the repairs --, `"could_not_fix"`, `"stopped"`,

@@ -1562,5 +1562,5 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
 
 # What the API is sent, in a line (6-6-4-3-1)
 .ai_api_sends_said <- function(t) {
-  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). The rows of the data are never sent. A subject's ID found in a text to be sent stops the send. An ID that is only a number cannot be told from other numbers: do not write one in an answer or a draft.")
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects; the words in a picture are not looked at). The rows of the data are never sent. A subject's ID in a text you wrote stops the send. An ID that is only a number may not be found: do not write one in an answer or a draft.")
 }

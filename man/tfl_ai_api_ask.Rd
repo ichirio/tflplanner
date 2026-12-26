@@ -32,7 +32,8 @@ explain in more detail.}
 \item{unread_ok}{The names of datasets of the study that cannot be read
 now and that the send goes without: the subjects' IDs in them are not
 looked for in what is sent.  With another unreadable dataset, or none
-readable, nothing is sent.}
+readable, nothing is sent.  \code{"(no data)"}: the study's data give no
+subject's ID yet, and the send goes all the same.}
 }
 \value{
 \code{tfl_ai_api_ask()}: invisibly, a list: \code{reply} (the text),
