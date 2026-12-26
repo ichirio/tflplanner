@@ -341,9 +341,9 @@ condition_builder_ui <- function(id, lang = "en") {
 
 # `data` a reactive of the data the values come from (NULL: no data, the
 # variables and values typed in); `value` a reactive of the condition now
-# (R, NA for none); `labels` a reactive of the variables' labels (named),
-# else the data's label attributes; `key` a reactive whose change reads
-# `value` again (the row chosen).  Returns a reactive:
+# (R, NA for none; the variables' labels are the data's own); `key` a
+# reactive whose change reads `value` again (the row chosen).  Returns a
+# reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
 # changed only when the condition changes.
 condition_builder_server <- function(id, data, value, lang = "en",

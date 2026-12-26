@@ -588,6 +588,6 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
          q <- read()$q
          if (is.null(q)) 0L else sum(q$blocker & !q$answered)
        }),
-       unsaved = function() shiny::isolate(n_dirty() + n_gone()),
+       unsaved = shiny::reactive(n_dirty() + n_gone()),
        rows = function() rows, reads = function() reads)
 }

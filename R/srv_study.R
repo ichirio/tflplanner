@@ -169,7 +169,21 @@
   session$userData$has_study <- has_study
   # unsaved changes: the page asks before it is left, and a draft keeps
   # them (written once the edits pause) until they are saved or discarded
-  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty())))
+  # (the answers typed in the AI tab's questions and not saved are asked
+  # about too: they are in no draft)
+  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty()) || ai_unsaved() > 0L))
+  # the answers to the AI's questions typed and not saved (0: none, no AI
+  # tab); `ai_unsaved_stop()` says so where a study would take the place of
+  # the open one
+  ai_unsaved <- function() {
+    n <- tryCatch(session$userData$ai$api_questions$unsaved(), error = function(e) 0L)
+    if (length(n) == 1L && !is.na(n)) n else 0L
+  }
+  ai_unsaved_stop <- function() {
+    n <- shiny::isolate(ai_unsaved())
+    if (n) notify(sprintf(t("%d answers typed in the AI tab (step 3) are not saved. Save them or empty them first."), n), "warning")
+    n > 0L
+  }
   draft_due <- shiny::debounce(shiny::reactive(list(dirty(), rv$p, rv$meta)),
                                2000)
   shiny::observe({
@@ -1001,8 +1015,11 @@
   })
   shiny::observeEvent(input$close_app, {
     unsaved <- isTRUE(dirty())
+    nq <- ai_unsaved()
     shiny::showModal(shiny::modalDialog(
       title = t("Close tflplanner"), easyClose = TRUE,
+      if (nq) shiny::div(class = "alert alert-warning py-2 small", sprintf(
+        t("%d answers typed in the AI tab (step 3) are not saved. Closing throws them away: Cancel, then save them there."), nq)),
       # an official run goes on by itself (its batch folder, when the study
       # is opened again); a preview stops with tflplanner
       if (!is.null(rv$job)) shiny::div(
@@ -1336,6 +1353,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (ai_unsaved_stop()) return()
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
     s <- guarded(try_study(register_study(trimws(input$reg_path))))
     if (is.null(s)) return()
@@ -1363,6 +1381,7 @@
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
     if (has_study() && identical(rv$study$meta$study_id, id)) {
+      if (ai_unsaved_stop()) return()
       # (the draft, offered when the study is registered again, holds the
       # last edits too: written now, not at the pause)
       .waiting_take(session)
@@ -1377,8 +1396,8 @@
     if (is.null(d)) return()
     # (answers typed in the AI tab's questions and not saved: they would be
     # gone with the study -- asked first, "Back" the button at hand)
-    nq <- tryCatch(session$userData$ai$api_questions$unsaved(), error = function(e) 0L)
-    if (!answers && length(nq) == 1L && nq > 0L) {
+    nq <- shiny::isolate(ai_unsaved())
+    if (!answers && nq > 0L) {
       to_open(d)
       return(shiny::showModal(shiny::modalDialog(
         title = t("Answers to the AI's questions are not saved"),
@@ -1563,6 +1582,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (ai_unsaved_stop()) return()
     # the AI sample: the study made at once from its materials
     # (tfl_ai_study_init) and opened; the AI tab's step 1 filled with them
     if (identical(input$ns_from, "ai_sample")) {
