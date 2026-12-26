@@ -284,9 +284,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
         identical(Filter(Negate(is_cells), y0$content), Filter(Negate(is_cells), y1$content)) &&
           identical(y0[setdiff(names(y0), "content")], y1[setdiff(names(y1), "content")]) &&
           identical(c0[rest], c1[rest]) && !is.null(c1[[ticked]]), d1)
-  # (the check is written to the end of the test: skipped while the fault stands)
   linked_back <- all(vapply(names(c0)[linked], function(k) identical(c0[[k]], c1[[k]]), NA))
   expect_true(all(unlist(res)))
-  skip("known fault: copying a company item writes the study standard's other items resolved (`!series count_cell` becomes its text)")
   expect_true(linked_back, info = "(d) the `!series` link of an item not copied is still written so")
 })

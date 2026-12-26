@@ -244,7 +244,11 @@
   filled <- new.env()
   fill <- function(input_id, value, owner, update) {
     f <- filled[[input_id]] %||% list(pending = list())
-    shown <- shiny::isolate(input[[input_id]])
+    # (what the editor shows before this fill: the last one still on its way,
+    # else what the page said -- A, B, A, C chosen quickly: A's second echo is
+    # one, no edit of C)
+    n <- length(f$pending)
+    shown <- if (n) f$pending[[n]] else shiny::isolate(input[[input_id]])
     if (!identical(shown, value)) f$pending <- c(f$pending, list(value))
     f$owner <- owner
     filled[[input_id]] <- f

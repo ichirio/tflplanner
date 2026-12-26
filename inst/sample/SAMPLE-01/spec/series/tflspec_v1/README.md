@@ -48,3 +48,9 @@ an R programmer, where a function's program shows only its call. A company
 deletes what it does not need from its copy (and renames `package:`). The
 same demographics in three forms: `system.file("examples",
 "dm-three-forms", package = "tflspec")`.
+
+A function that a data row's `then:` calls and that adds no column (it checks,
+reorders or drops records) says so in the comment right above its definition:
+`# adds-no-column: <a few words>`. The review's check of the columns against the
+data then reads past it; without the line it leaves the analyses on that data
+out of the check.
