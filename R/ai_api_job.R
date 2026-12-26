@@ -224,6 +224,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   all_req <- tfl_ai_requests(study_dir)
   if (!nrow(all_req)) .ai_api_stop("The study has no AI requests: prepare it first (tfl_ai_prepare()).")
   last <- tfl_ai_api_jobs(study_dir)
+  .ai_api_passed_back(study_dir)
   after <- NA_character_
   if (isTRUE(rest) || isTRUE(answered)) {
     if (!nrow(last)) .ai_api_stop("The study has no AI send before this one.")
@@ -255,7 +256,10 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   docs <- .ai_api_docs(study_dir)
   .ai_api_docs_say(docs)
-  est <- .ai_api_estimate(conn, .ai_api_first_bodies(study_dir, conn, q, effort, as.integer(max_tokens), docs, fx))
+  bodies <- .ai_api_first_bodies(study_dir, conn, q, effort, as.integer(max_tokens), docs, fx)
+  # (said here, before a job starts; every round is looked at again as it goes)
+  .ai_send_gate(study_dir, bodies)
+  est <- .ai_api_estimate(conn, bodies)
   # 6-6-1-16-4
   message("The send goes on when the app or R is closed; turning the PC off or letting it sleep stops it.")
   log <- .ai_api_log_dir(study_dir)
@@ -434,7 +438,10 @@ tfl_ai_api_jobs <- function(study_dir) {
     if (is.null(st)) return(NULL)
     state <- st$state %||% "stopped"
     # a process gone without its end written
-    if (identical(state, "running") && !.ai_api_job_alive(st)) state <- "stopped"
+    if (identical(state, "running") && !.ai_api_job_alive(st)) {
+      state <- "stopped"
+      .ai_api_passed_back(study_dir)
+    }
     ct <- function(s) as.integer(st$counts[[s]] %||% 0L)
     one <- function(x) if (is.null(x) || !length(x)) NA_character_ else as.character(x[[1L]])
     # waiting for the network or new keys (ai_api_wait.R): only a job still running
@@ -486,6 +493,7 @@ tfl_ai_api_stop <- function(study_dir) {
     for (k in kids) try(ps::ps_kill(k), silent = TRUE)
   }
   unlink(rec$file)
+  .ai_api_passed_back(study_dir, ended = TRUE)
   log <- file.path(study_dir, "ai", "api", "logs", rec$what)
   st <- .ai_api_job_read(log)
   if (!is.null(st)) {

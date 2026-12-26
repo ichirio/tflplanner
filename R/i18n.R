@@ -160,6 +160,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   "A send is going on: put the draft back when it has ended.",
   "The draft before is not there any more: %s.",
   "ai/decisions.md is being written by another R: nothing was changed. Try again.",
+  "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
   # (the transport's stops that a screen shows in their words,
   # R/ai_api_transport.R; the other stages have words of their own)
   paste0("The connection \"%s\" stopped at: no key. Put its key in the keyring entry \"%s\" / \"%s\" ",

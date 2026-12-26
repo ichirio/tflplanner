@@ -33,6 +33,7 @@ ai_ask_ui <- function(id, t = identity) {
 .ai_ask_error_words <- function(e, conn, t) {
   if (identical(e$stage, "gone")) return(t("The AI was being asked when the process ended: no reply was kept. It may have been billed. Ask again."))
   if (identical(e$stage, "other")) return(paste(t("The question could not be sent:"), .error_view(e$message, t)))
+  if (identical(e$stage, "subject")) return(.error_view(e$message, t))
   # (the study's connection gone since: where it stopped, and no more)
   if (is.null(conn)) {
     st <- if (!is.null(e$status)) paste0(" (HTTP ", e$status, ")") else ""

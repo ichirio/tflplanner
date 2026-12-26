@@ -506,7 +506,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # 6-6-5-1: no cost): characters / 3.5, nothing sent; with `count` (the
 # user's count_tokens = TRUE), the anthropic kind's count_tokens endpoint,
 # which is sent the bodies (free)
-.ai_api_estimate <- function(conn, bodies, count = FALSE) {
+.ai_api_estimate <- function(conn, bodies, count = FALSE, study_dir = NULL) {
   chars <- function(b) nchar(paste(c(vapply(b$system, function(x) x$text, ""),
                                      unlist(lapply(b$messages, function(m) lapply(m$content, function(x) x$text)))),
                                    collapse = ""), type = "chars")
@@ -514,7 +514,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   why <- ""
   if (count) {
     if (identical(conn$kind, "anthropic")) {
-      n <- tryCatch(vapply(bodies, function(b) .ai_api_count(conn, b), 0L), error = function(e) NULL)
+      n <- tryCatch(vapply(bodies, function(b) .ai_api_count(conn, b, study_dir), 0L), error = function(e) NULL)
       if (is.null(n)) why <- "; count_tokens could not be reached"
     } else {
       why <- "; count_tokens is the anthropic kind's only"
@@ -1006,7 +1006,11 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   # 6-2-7-4: instruction files of another version made again before the
   # send; in the job of tfl_ai_api_start() only said (the start made them
   # in the calling session: never in the job)
-  if (is.null(getOption("tflplanner.ai_api_job"))) .ai_kit_remake(study_dir) else {
+  if (is.null(getOption("tflplanner.ai_api_job"))) {
+    # (the drafts of a send that was cut off, first)
+    .ai_api_passed_back(study_dir)
+    .ai_kit_remake(study_dir)
+  } else {
     kit <- .ai_kit_note(study_dir)
     if (length(kit)) message(kit)
   }
@@ -1035,9 +1039,12 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   # (a draft to mend, 6-6-1-2-2: only from tfl_ai_api_start(fix = ))
   first <- .ai_api_first_bodies(study_dir, conn, q, effort, mt, docs, job$fix)
   systems <- attr(first, "systems")
+  # (nothing goes out, not to count_tokens either, that names a subject)
+  if (!isTRUE(dry_run) || isTRUE(count_tokens)) .ai_send_gate(study_dir, first)
   # 6-6-5: the input before sending, no cost; count_tokens only when asked
   .ai_api_docs_say(docs)
-  est <- .ai_api_estimate(conn, first, count = isTRUE(count_tokens) && !identical(key, "none"))
+  est <- .ai_api_estimate(conn, first, count = isTRUE(count_tokens) && !identical(key, "none"),
+                          study_dir = study_dir)
   out <- data.frame(request = q$request, rounds = 0L, status = NA_character_,
                     reason = NA_character_, n_questions = 0L, input_tokens = 0L,
                     output_tokens = 0L, cost_usd = 0, stringsAsFactors = FALSE)
@@ -1157,8 +1164,15 @@ print.tfl_ai_api_run <- function(x, ...) {
   hand <- character()
   give_back <- function() {
     b <- if (!is.null(passed)) .ai_api_restore(study_dir, passed, own, hand)
-    passed <<- NULL
+    if (is.null(fix)) .ai_api_written_note(study_dir, b)
+    passed_over()
     b
+  }
+  # (on disk too, as long as they are held: R/ai_api_keep.R)
+  passed_note <- function() if (!is.null(passed)) .ai_api_passed_put(study_dir, req, passed, own, hand, !is.null(fix))
+  passed_over <- function() {
+    passed <<- NULL
+    unlink(.ai_api_passed_file(study_dir, req))
   }
   back <- function(reason) {
     if (length(give_back())) paste0(reason, "; the checked drafts kept") else reason
@@ -1178,11 +1192,11 @@ print.tfl_ai_api_run <- function(x, ...) {
     cur$rounds <- round
     runs$current <- cur
     # (a job waits for the network or new keys: ai_api_wait.R)
-    sent <- .ai_api_send_waiting(conn, body, runs, getOption("tflplanner.ai_api_job"), round)
+    sent <- .ai_api_send_waiting(conn, body, runs, getOption("tflplanner.ai_api_job"), round, study_dir)
     if (inherits(sent, "error")) {
       writeLines(enc2utf8(conditionMessage(sent)), paste0(stem, "-error.txt"), useBytes = TRUE)
-      cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
-                          conditionMessage(sent))
+      cur$reason <- if (identical(sent$stage, "subject")) conditionMessage(sent) else
+        paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:", conditionMessage(sent))
       message("  ", cur$reason)
       # (every request after this one would fail the same way.  Stage "model"
       # is a 404, or a 400 that says the model ID is wrong, as Bedrock
@@ -1243,6 +1257,8 @@ print.tfl_ai_api_run <- function(x, ...) {
     just <- ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote]
     written <- union(written, just)
     own[just] <- tools::md5sum(.ai_api_fix_draft(study_dir, just))
+    if (is.null(fix)) .ai_api_written_note(study_dir, just)
+    passed_note()
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
     for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
     wrote <- grep("^R CODE ", wrote, value = TRUE, invert = TRUE)
@@ -1259,7 +1275,7 @@ print.tfl_ai_api_run <- function(x, ...) {
     v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
     nxt <- NULL
     note <- NULL
-    if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed <- NULL
+    if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed_over()
     left <- round <= max_repairs
     if (identical(v$kind, "ok")) {
       # 6-6-4-3: one review, within the limit
@@ -1268,6 +1284,7 @@ print.tfl_ai_api_run <- function(x, ...) {
         nxt <- rv
         reviewed <- TRUE
         passed <- .ai_api_snapshot(study_dir, ids)
+        passed_note()
       } else if (!is.null(rv)) {
         skipped <- if (max_repairs == 0L) "study.yml's ai: repair_rounds is 0" else "no round was left"
       }

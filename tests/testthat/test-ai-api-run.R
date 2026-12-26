@@ -440,7 +440,7 @@ test_that("6-6-1-13: a time-out is its own stage: the reply may have been billed
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
     list(status = NA_integer_, error = "Timeout was reached", timeout = TRUE)
   })
-  e <- tryCatch(.ai_api_send("claude", list(model = "x")), error = function(e) e)
+  e <- tryCatch(.ai_api_send("claude", list(model = "x"), NULL), error = function(e) e)
   expect_identical(e$stage, "timeout")
   expect_match(conditionMessage(e), "billed", fixed = TRUE)
   expect_no_match(conditionMessage(e), "no network", fixed = TRUE)

@@ -160,6 +160,73 @@
   FALSE
 }
 
+# Where a text names a subject of `ids`: the numbers of its lines.  As
+# .ai_holds_id(), but for an id of digits only ("001", "1001"): part of
+# another name (the 001 of the study DMY-001) it is none, and a plain number
+# is one only after the word subject or patient
+.ai_id_lines <- function(text, ids) {
+  lines <- strsplit(enc2utf8(paste(text, collapse = "\n")), "\n", fixed = TRUE)[[1L]]
+  if (!length(lines) || !length(ids)) return(integer())
+  hit <- rep(FALSE, length(lines))
+  all <- paste(lines, collapse = "\n")
+  digits <- grepl("^[0-9]+$", ids)
+  named <- .ai_text_ids(ids[vapply(ids, grepl, NA, x = all, fixed = TRUE, USE.NAMES = FALSE)])
+  for (id in named) {
+    rx <- if (grepl("^[0-9]+$", id)) paste0("(?<![A-Za-z0-9_./:-])", id, "(?![A-Za-z0-9_/:-]|[.][0-9])") else .ai_word(id)
+    hit <- hit | grepl(rx, lines, perl = TRUE)
+  }
+  number <- ids[digits & nchar(ids) >= 3L]
+  if (length(number)) {
+    said <- "(?i)(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005)[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?\\K[0-9]+(?![A-Za-z0-9_%]|[.][0-9])"
+    for (i in grep(said, lines, perl = TRUE)) {
+      hit[i] <- hit[i] || any(regmatches(lines[i], gregexpr(said, lines[i], perl = TRUE))[[1L]] %in% number)
+    }
+  }
+  which(hit)
+}
+
+# 6-6-4-3-2, at the send itself: every text of the body (a Messages API
+# body: its system blocks, every turn, whatever part of the app put it
+# there) is looked at for the subjects' ids of the study's data; with one in
+# it nothing is sent, and the error says which file and line hold it (the id
+# itself is not in the message, which is kept in ai/api/).  Nothing is taken
+# out of the text without a word
+.ai_send_gate <- function(study_dir, body) {
+  ids <- .ai_subject_ids(study_dir)$subject
+  if (!length(ids)) return(invisible(TRUE))
+  # (not the pictures' bytes, not the signatures of the model's thinking)
+  texts <- function(x, name = "") {
+    if (is.list(x)) {
+      nm <- names(x) %||% rep("", length(x))
+      return(unlist(lapply(seq_along(x), function(i) texts(x[[i]], nm[i]))))
+    }
+    if (is.character(x) && !name %in% c("data", "signature", "type", "model", "media_type")) x
+  }
+  found <- unique(unlist(lapply(texts(body), .ai_send_found, ids = ids)))
+  if (!length(found)) return(invisible(TRUE))
+  .ai_api_error("subject", sprintf(
+    "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
+    paste(found, collapse = "; ")))
+}
+
+# Where one text of a body holds an id: "ai/decisions.md line 12", by the
+# "=== FILE: ===" line above it; a part of no file by its first words (none
+# of the id's line itself)
+.ai_send_found <- function(text, ids) {
+  at <- .ai_id_lines(text, ids)
+  if (!length(at)) return(NULL)
+  lines <- strsplit(enc2utf8(text), "\n", fixed = TRUE)[[1L]]
+  heads <- grep("^=== .* ===$", lines)
+  vapply(at, function(i) {
+    h <- heads[heads < i]
+    if (!length(h)) return("the text of this message")
+    h <- max(h)
+    f <- sub("^=== FILE: (.*) ===$", "\\1", lines[h])
+    if (!identical(f, lines[h])) return(sprintf("%s%s line %d", if (grepl("^(/|[A-Za-z]:)", f)) "" else "ai/", f, i - h))
+    if (any(at == h)) "the text of this message" else gsub("^=== | ===$", "", lines[h])
+  }, "")
+}
+
 # Texts without the subjects: an id as a whole word is <subject>; a value
 # in quotes that is not in `known` is "<value>".  Backticked and unquoted
 # names stay (what the draft needs fixing), and a number alone.  `known`
