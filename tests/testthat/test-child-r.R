@@ -14,6 +14,8 @@ site_profile <- function(env = parent.frame()) {
   f <- file.path(d, "Rprofile.site")
   writeLines(c("options(site.word = \"kept\", repos = c(CRAN = \"https://cran.example.com\"))",
                "Sys.setenv(SITE_VAR = \"kept too\")",
+               # (what ?.libPaths has it set, and callr's profile does)
+               ".Library.site <- character()", ".libPaths(.libPaths())",
                sprintf(".libPaths(\"%s\")", normalizePath(file.path(d, "sitelib"), "/"))), f)
   withr::local_envvar(R_PROFILE = f, .local_envir = env)
   f
@@ -43,7 +45,7 @@ test_that("the site's own libraries stay after the session's where asked (an off
   expect_true(all(here %in% got))
 })
 
-test_that("a site profile that is absent, prints or stops: the process does as R itself", {
+test_that("a site profile that is absent or prints is read as R reads it; an error in it is said, not the end", {
   f <- withr::local_tempfile(fileext = ".site")
   run <- function(env) {
     processx::run(file.path(R.home("bin"), "Rscript"),
@@ -64,14 +66,29 @@ test_that("a site profile that is absent, prints or stops: the process does as R
   x <- both()
   expect_identical(x$ours[c("status", "stdout")], x$r[c("status", "stdout")])
   expect_match(x$ours$stdout, "started 1 2", fixed = TRUE)
-  # an error, one of its syntax: the process ends, the error said
-  for (code in c("stop('my stop')", "options(b = = 2)")) {
-    writeLines(c("options(a = 1)", "cat('first ')", code), f)
-    x <- both()
-    expect_identical(x$ours[c("status", "stdout")], x$r[c("status", "stdout")])
-    expect_false(x$ours$status == 0L)
-    expect_match(x$ours$stderr, if (grepl("stop", code)) "my stop" else "=", fixed = TRUE)
-  }
+  # what ?.libPaths has a site's profile do, and an object of its own
+  lib <- normalizePath(withr_tempdir(), "/")
+  writeLines(c(sprintf(".Library.site <- '%s'", lib), sprintf(".libPaths(c('%s', .libPaths()))", lib),
+               "options(a = class(environment()), b = environmentName(environment()))"), f)
+  x <- both()
+  expect_identical(x$ours[c("status", "stdout", "stderr")], x$r[c("status", "stdout", "stderr")])
+  expect_match(x$ours$stdout, "started", fixed = TRUE)
+  # an error: said, and the process goes on with the rest and the session's
+  # libraries (R itself ends; a session started with it is there all the same)
+  writeLines(c("options(a = 1)", "stop('my stop')", "options(b = 2)", ".libPaths(tempdir())"), f)
+  x <- both()
+  expect_false(x$r$status == 0L)
+  expect_identical(x$ours$status, 0L)
+  expect_match(x$ours$stdout, "started 1 2", fixed = TRUE)
+  expect_match(x$ours$stderr, "my stop", fixed = TRUE)
+  expect_match(x$ours$stderr, basename(f), fixed = TRUE)
+  withr::with_envvar(c(R_PROFILE = f), expect_identical(child_says(libs_code, .child_r_env()), normalizePath(.libPaths(), "/")))
+  # one of its syntax: what comes before it holds
+  writeLines(c("options(a = 1)", "options(b = = 2)"), f)
+  x <- both()
+  expect_identical(x$ours$status, 0L)
+  expect_match(x$ours$stdout, "started 1", fixed = TRUE)
+  expect_true(nzchar(x$ours$stderr))
 })
 
 test_that("a process that one starts has them too, and one started as the session was", {

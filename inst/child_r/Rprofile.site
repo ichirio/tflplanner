@@ -3,13 +3,19 @@
 local({
   site <- Sys.getenv("TFLPLANNER_SITE_PROFILE")
   if (nzchar(site) && file.exists(site)) {
-    # (one expression after the other in the base environment, an error ending
-    # the process: as R itself reads it)
+    # (one expression after the other, where R evaluates this file, as R reads
+    # it; but an error is said and the process goes on: the session was started
+    # with this profile, so what fails is only this way of reading it)
+    env <- parent.env(environment())
+    said <- function(e) {
+      message("The site's R profile ", site, ": ", conditionMessage(e))
+      NULL
+    }
     con <- file(site, "r")
     on.exit(close(con))
-    while (length(e <- parse(con, n = 1L, keep.source = FALSE))) {
-      v <- withVisible(eval(e, baseenv()))
-      if (v$visible) print(v$value)
+    while (length(e <- tryCatch(parse(con, n = 1L, keep.source = FALSE), error = said))) {
+      v <- tryCatch(withVisible(eval(e, env)), error = said)
+      if (isTRUE(v$visible)) print(v$value)
     }
   }
   libs <- strsplit(Sys.getenv("TFLPLANNER_LIBS"), .Platform$path.sep, fixed = TRUE)[[1L]]
