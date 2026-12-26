@@ -40,8 +40,15 @@ test_that("an older tflplanner found first: an official run ends before it does 
   expect_identical(r$status, 0L)
   expect_true(grepl("RAN", r$out))
   expect_false(grepl("stopped before", r$err))
+  expect_match(r$err, "Previews and check results may differ from what the app's own version makes.", fixed = TRUE)
+  expect_true(any(grepl("Previews and check results may differ", r$said, fixed = TRUE)))
+  # (an official run has the stop line instead)
+  expect_false(grepl("Previews and check results", child(lib, s, guard = "stop")$err))
   expect_match(r$err, "background R 0.0.1", fixed = TRUE)
-  # Japanese
+  # Japanese: the line of a child that does not stop
+  r <- child(lib, s, guard = "say", lang = "ja")
+  expect_match(r$err, "\u30d7\u30ec\u30d3\u30e5\u30fc\u3084\u691c\u67fb\u306e\u7d50\u679c\u304c\u3001\u30a2\u30d7\u30ea\u306e\u7248\u3067\u4f5c\u308b\u7269\u3068\u9055\u3046\u3053\u3068\u304c\u3042\u308a\u307e\u3059\u3002", fixed = TRUE)
+  expect_false(grepl("\u5b9f\u884c\u306f\u3001", r$err))
   r <- child(lib, s, guard = "stop", lang = "ja")
   expect_match(r$err, "裏で動く R", fixed = TRUE)
   expect_match(r$err, "tflplanner：アプリ 0.0.2.9285（3ab40192）", fixed = TRUE)

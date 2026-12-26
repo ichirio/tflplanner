@@ -85,6 +85,7 @@ local({
           else paste0(m[i, 1L], ": app ", short(m[i, 2L], m[i, 3L]), ", background R ", short(m[i, 4L], m[i, 5L]), ".")
         }, ""),
         if (stop_now) { if (ja) "\u5b9f\u884c\u306f\u3001\u4f55\u3082\u66f8\u304d\u8fbc\u3080\u524d\u306b\u6b62\u3081\u307e\u3057\u305f\u3002" else "The run was stopped before it wrote anything." },
+        if (!stop_now) { if (ja) "\u30d7\u30ec\u30d3\u30e5\u30fc\u3084\u691c\u67fb\u306e\u7d50\u679c\u304c\u3001\u30a2\u30d7\u30ea\u306e\u7248\u3067\u4f5c\u308b\u7269\u3068\u9055\u3046\u3053\u3068\u304c\u3042\u308a\u307e\u3059\u3002" else "Previews and check results may differ from what the app's own version makes." },
         if (ja) "\u30a2\u30d7\u30ea\u3092\u8d77\u52d5\u3057\u76f4\u3057\u3066\u3082\u51fa\u308b\u6642\u306f\u3001\u7ba1\u7406\u8005\u306b\u3001R \u306e\u8a2d\u5b9a\uff08Rprofile.site\uff09\u306e\u30d1\u30c3\u30b1\u30fc\u30b8\u306e\u5834\u6240\u3092\u78ba\u304b\u3081\u3066\u3082\u3089\u3063\u3066\u304f\u3060\u3055\u3044\u3002" else "If it still shows after restarting the app, ask your administrator to check the package locations set in the R settings (Rprofile.site).")
       for (l in lines) said(l)
       file <- Sys.getenv("TFLPLANNER_GUARD_FILE")
