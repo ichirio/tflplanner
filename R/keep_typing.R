@@ -18,6 +18,16 @@
 # by a `change` when the field is left or Enter is pressed.
 .keep_typing_js <- "
 (function() {
+  // (.text_unless_typed(): a text the app fills by itself)
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('tfl-text-unless-typed', function(x) {
+      var el = document.getElementById(x.id);
+      if (!el || el.value !== x.was) return;
+      el.value = x.value;
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      $(el).trigger('change');
+    });
+  });
   var CARDS = /^(tpl_card|page_form$)/, sent = {}, held = null, at = null, seen = {};
   // (a template card, the page's form; the rows of a condition, R/condition_builder.R)
   function card(out) { return CARDS.test(out.id || '') || !!$(out).closest('.tfl-cond').length; }
@@ -98,3 +108,15 @@
   });
 })();
 "
+
+# A text field filled by the app itself (a suggested name, a folder found, a
+# reply that empties the question), no button pressed for it: only while it
+# holds what the server knows of it.  The server may have been busy for
+# seconds; what was typed meanwhile is the person's, and stays.
+.text_unless_typed <- function(session, id, value) {
+  was <- shiny::isolate(session$input[[id]])
+  x <- list(id = session$ns(id), was = as.character(was %||% ""), value = as.character(value))
+  # (after what this flush draws, as an update of an input)
+  session$onFlushed(function() session$sendCustomMessage("tfl-text-unless-typed", x), once = TRUE)
+  invisible()
+}

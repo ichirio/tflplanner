@@ -93,7 +93,7 @@
       nm <- .adata_suggest(rv$p, ard_target(), root, adata_pop_name(), adata_where_now())
     }
     if (!is.na(nm) && !identical(nm, input$adata_id)) {
-      shiny::updateTextInput(session, "adata_id", value = nm)
+      .text_unless_typed(session, "adata_id", nm)
       e$suggested <- nm
       adata_edit(e)
     }

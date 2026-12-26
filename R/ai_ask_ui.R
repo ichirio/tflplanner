@@ -73,7 +73,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       # (a question of one's own that was not answered: in the field again)
       e <- st()$error
       if (length(e$text) && !identical(e$text, .ai_api_ask_explain) && !nzchar(trimws(input$text %||% ""))) {
-        shiny::updateTextAreaInput(session, "text", value = e$text)
+        .text_unless_typed(session, "text", e$text)
       }
       if (is.null(est())) fresh()
       on(TRUE)
@@ -87,7 +87,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       shiny::isolate({
         n <- length(new$turns)
         if (is.null(new$error) && n && identical(new$turns[[n]]$text, .ai_ask_typed())) {
-          shiny::updateTextAreaInput(session, "text", value = "")
+          .text_unless_typed(session, "text", "")
         }
         st(new)
         fresh()

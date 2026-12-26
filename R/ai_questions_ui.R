@@ -449,7 +449,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
           # holds something typed since)
           v <- field(r$n)
           if (!identical(v, saved) && (identical(v, r$saved) || identical(v, r$sent))) {
-            shiny::updateTextAreaInput(session, paste0("q_a_", r$n), value = saved)
+            .text_unless_typed(session, paste0("q_a_", r$n), saved)
             r$sent <- saved
           }
           r$saved <- saved
