@@ -218,7 +218,7 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     "}",
     "quit(status = if (bad) 1L else 0L)"), f)
   px <- processx::process$new(file.path(R.home("bin"), "Rscript"), f,
-                              wd = study$path, env = .child_r_env(site_libs = TRUE), stdout = NULL,
+                              wd = study$path, env = .child_r_env(site_libs = TRUE, wd = study$path), stdout = NULL,
                               stderr = NULL, cleanup = TRUE)
   if (!wait) return(px)
   px$wait()
