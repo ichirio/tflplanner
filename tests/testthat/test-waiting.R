@@ -66,6 +66,109 @@ test_that("a listing's edit is in the save pressed at once after it, and the dra
   })
 })
 
+test_that("a listing's edit stays when something else of the study changes before it is written", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(add_output(new_planner(), "L1", type = "listing"), "L2", type = "listing")
+  p <- set_lf_rows(p, "listings", "L1", data.frame(type = "listing", dataset = "ADSL", where = "AGE > 1"))
+  suppressMessages(new_study("WT2", planner = p))
+  shiny::testServer(server_for("WT2"), {
+    rv <- session$userData$rv
+    lf <- session$userData$lf_env
+    where <- function() lf_rows(rv$p, "listings", "L1")$where
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("lf", lf$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(target = "L1", nav = "make", step = "data")
+    set(type = "listing", dataset = "ADSL", where = "AGE > 1", sort = "", max_rows = NA)
+    session$elapse(1000)
+    n <- lf$n
+    set(where = "AGE > 30")
+    session$elapse(100)
+    rv$p$outputs$description[2L] <- "another report's"
+    session$flushReact()
+    session$elapse(1000)
+    expect_identical(where(), "AGE > 30")
+    # (the form is the one that was typed in)
+    expect_identical(lf$n, n)
+  })
+})
+
+test_that("a listing's form follows what changes elsewhere: its row, the catalog, its type, another report, Discard", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(add_output(new_planner(), "L1", type = "listing"), "L2", type = "listing")
+  p <- set_lf_rows(p, "listings", "L1", data.frame(type = "listing", dataset = "ADSL", where = "AGE > 1"))
+  p <- set_lf_rows(p, "listings", "L2", data.frame(type = "listing", dataset = "ADSL", where = "AGE > 2"))
+  suppressMessages(new_study("WT3", planner = p))
+  shiny::testServer(server_for("WT3"), {
+    rv <- session$userData$rv
+    lf <- session$userData$lf_env
+    where <- function(id) lf_rows(rv$p, "listings", id)$where
+    set <- function(..., n = lf$n) {
+      v <- list(...)
+      names(v) <- paste0("lf", n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    drawn <- function() set(type = "listing", dataset = "ADSL", where = lf$last$where, sort = "", max_rows = NA)
+    session$setInputs(target = "L1", nav = "make", step = "data")
+    drawn()
+    session$elapse(1000)
+    # an edit, then Discard: the form says what was saved
+    set(where = "AGE > 30")
+    session$elapse(1000)
+    expect_identical(where("L1"), "AGE > 30")
+    session$setInputs(discard_ok = 1)
+    session$elapse(1000)
+    expect_identical(lf$last$where, "AGE > 1")
+    expect_identical(where("L1"), "AGE > 1")
+    # the row changed in the sheet's grid (it asks for the drawing)
+    drawn()
+    session$elapse(1000)
+    d <- lf_rows(rv$p, "listings", "L1")
+    d$where <- "AGE > 5"
+    rv$p <- set_lf_rows(rv$p, "listings", "L1", d[setdiff(names(d), "output_id")])
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    expect_identical(lf$last$where, "AGE > 5")
+    # a dataset more in the catalog: offered
+    n <- lf$n
+    cat1 <- rv$p$ard$datasets
+    cat1[nrow(cat1) + 1L, ] <- NA
+    cat1$dataset[nrow(cat1)] <- "ADNEW"
+    rv$p$ard$datasets <- cat1
+    session$flushReact()
+    expect_gt(lf$n, n)
+    expect_match(as.character(output$lf_data_form$html), "ADNEW", fixed = TRUE)
+    # another report within the pause: the edit is its own report's, asked
+    # about, and what the old form still says later goes nowhere
+    drawn()
+    session$elapse(1000)
+    old <- lf$n
+    set(where = "AGE > 40")
+    session$setInputs(target = "L2")
+    expect_identical(where("L1"), "AGE > 40")
+    expect_identical(session$userData$current(), "L1")
+    session$setInputs(switch_save = 1)
+    session$flushReact()
+    expect_identical(session$userData$current(), "L2")
+    expect_identical(lf$id, "L2")
+    expect_identical(lf$last$where, "AGE > 2")
+    drawn()
+    session$elapse(1000)
+    set(where = "AGE > 99", n = old)
+    session$elapse(1000)
+    expect_identical(where("L2"), "AGE > 2")
+    expect_identical(where("L1"), "AGE > 40")
+    # another kind of report: no listing's form
+    rv$p <- .set_report_type(rv$p, "L2", "table")
+    session$flushReact()
+    expect_error(output$lf_form, class = "shiny.silent.error")
+  })
+})
+
 test_that("a save drops the draft at once: 'Save and close' leaves none", {
   skip_on_cran()
   local_home()

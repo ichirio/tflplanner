@@ -1027,6 +1027,8 @@
     }
   })
   shiny::observeEvent(input$close_app, {
+    # (an edit made just before the press is one to ask about too)
+    .waiting_take(session)
     unsaved <- isTRUE(dirty())
     shiny::showModal(shiny::modalDialog(
       title = t("Close tflplanner"), easyClose = TRUE,
