@@ -307,6 +307,25 @@
     tryCatch(ard_preview_state(shiny::isolate(current_study()), id),
              error = function(e) NA_character_)
   }
+  # A report an official run has made, with nothing changed since (its mark in
+  # the report list), and no preview of it here yet: said, with the way to
+  # the run's RTF, in place of "no ARD yet".  NULL otherwise
+  run_made <- function(id) {
+    d <- list_rows()
+    identical(d$state[match(id %||% NA_character_, d$output_id)], "ok")
+  }
+  run_made_note <- function(id) {
+    if (!isTRUE(run_made(id))) return(NULL)
+    at <- shiny::isolate(.latest_ok(current_study(), id))$finished[1L]
+    if (is.na(at)) return(NULL)
+    open <- if (isTRUE(app_local())) shiny::tags$a(
+      href = "#", class = "ms-1 rp-run-open", `data-id` = id,
+      onclick = "Shiny.setInputValue('status_open', this.dataset.id, {priority: 'event'}); return false;",
+      t("Open the RTF of this run"))
+    shiny::div(class = "small text-muted rp-run-made",
+               sprintf(t("This report has been run (%s). Update preview makes its preview here, from the definition as it is now."),
+                       format(at, "%Y-%m-%d %H:%M")), open)
+  }
   # Update preview, and when it would make the ARD, why: none yet, or
   # outdated (its mark beside it); current: the button only redraws
   preview_button <- function(input_id, id, class = "btn-sm btn-primary") {
@@ -317,7 +336,8 @@
     }
     st <- preview_state(id)
     mark <- switch(st %||% "",
-      missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark", t("No ARD yet")),
+      missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark",
+                            if (isTRUE(run_made(id))) t("Not previewed yet") else t("No ARD yet")),
       outdated = shiny::span(class = "badge text-bg-warning rp-pv-mark", t("ARD outdated")),
       NULL)
     shiny::span(class = "d-inline-flex align-items-center gap-1",

@@ -336,7 +336,8 @@ test_that("no information or warning toast stays until closed: duration = NULL o
   for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
     for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
   }
-  expect_identical(sort(found), c("srv_study.R", "srv_study.R"))
+  # (an AI send that ended is told once: its message stays until closed, 6-6-1-18-3)
+  expect_identical(sort(found), c("ai_job_notice.R", "srv_study.R", "srv_study.R"))
 })
 
 test_that("#1185: step 4's RTF is the latest official run's, else the build's, else none", {

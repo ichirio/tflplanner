@@ -144,7 +144,7 @@
       type = t("The builder is for Tables; Listings and Figures are made in their data code."),
       # (Update preview is the one above the right-hand tabs, with the mark
       # "No ARD yet": one button for it on this tab, not three)
-      meta = t("This table has no ARD yet: the builder is built from it."),
+      meta = run_made_note(id) %||% t("This table has no ARD yet: the builder is built from it."),
       NULL)
     # (plan_cells()' variables of their own, read only, until the ARD is
     # there to edit them against -- #454)
