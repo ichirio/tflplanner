@@ -1,0 +1,7 @@
+file,shard
+test-run-end.R,1
+test-child-r.R,1
+test-child-r-ai.R,1
+test-child-guard.R,1
+test-preview-worker.R,1
+test-run-coverage.R,1
