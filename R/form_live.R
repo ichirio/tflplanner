@@ -19,6 +19,10 @@
 #   comes.  has(id): the field is on the page, so that nothing is its value:
 #   it was emptied.  A field that has said nothing yet is not drawn, or
 #   cannot show the value it stands for: its value is kept.
+# - came(): the drawing's values are all back (the form says what the study
+#   has), though it is not ready() yet.  early(): TRUE for such a form, and it
+#   is ready from now on: asked where the form is left, so that an edit made
+#   just after it was opened is written and does not go with the form.
 # - changed(): the form has written since it was opened.
 # - rebase(p): the study saved, or its changes discarded: Undo goes back to
 #   `p` from now on (what the form wrote before is no longer its to undo).
@@ -35,11 +39,16 @@
   e$wait <- function() {
     e$s <- session$userData$form_settle %||% settle
     e$t0 <- Inf
-    e$edited <- FALSE
+    e$edited <- e$back <- FALSE
     session$onFlushed(function() e$t0 <- as.numeric(Sys.time()), once = TRUE)
     invisible()
   }
   e$ready <- function() !is.null(e$t0) && (e$edited || as.numeric(Sys.time()) - e$t0 >= e$s)
+  e$came <- function() e$back <- TRUE
+  e$early <- function() {
+    if (is.null(e$t0) || !isTRUE(e$back) || e$ready()) return(FALSE)
+    e$edited <- TRUE
+  }
   e$wrote <- function(p, before = e$mine %||% e$p0) {
     # (writes one after another are one step)
     n <- length(e$steps)

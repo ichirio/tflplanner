@@ -471,6 +471,7 @@
     p
   }
   shiny::observeEvent(input$ard_adata_new, {
+    adata_take()
     tg <- ard_target()
     shiny::req(has_study(), tg)
     p <- rv$p
@@ -490,6 +491,7 @@
     adata_form(list(from = from, data_id = nm), t("New analysis data"))
   })
   shiny::observeEvent(input$ard_adata_pick, {
+    adata_take()
     id <- input$ard_adata_pick
     if (identical(shiny::isolate(adata_pick()), id)) return(adata_close())
     ad <- .adata_rows(rv$p, ard_target())
@@ -504,6 +506,7 @@
     adata_form(as.list(ad[match(id, ad$data_id), ]), t("Analysis data"))
   })
   shiny::observeEvent(input$ard_adata_name, {
+    adata_take()
     v <- input$ard_adata_name
     # a second click closes it, as on a named data
     if (identical(shiny::isolate(adata_pick()), paste0("auto:", v))) return(adata_close())
@@ -625,7 +628,12 @@
   adata_apply <- function() {
     e <- adata_edit()
     # (no form open -- it was closed with the report it was for: nothing to write)
-    if (is.null(e) || !adata_live$ready()) return(invisible())
+    if (is.null(e)) return(invisible())
+    if (!adata_live$ready()) {
+      p <- if (!is.null(e$old)) tryCatch(adata_planner(), error = function(err) NULL)
+      if (!is.null(p) && .same_planner(p, rv$p)) adata_live$came()
+      return(invisible())
+    }
     # (the name, checked first: the definition's own message is English)
     id <- trimws(input$adata_id %||% "")
     bad <- .adata_name_problem(rv$p, ard_target(), id, e$old)
@@ -657,6 +665,10 @@
     adata_pick(id)
     bump()
   }
+  # the form is left (closed, another one opened, the study saved, another
+  # report): an edit made just after it was opened is written first
+  adata_take <- function() if (!is.null(adata_edit()) && adata_live$early()) adata_apply()
+  session$userData$waiting <- c(session$userData$waiting, adata_take)
   shiny::observe({
     # every field of the form, and the condition and the columns made as
     # their parts give them
@@ -767,6 +779,7 @@
     notify(sprintf(t("%s copied from %s (save to keep them)."), paste(made, collapse = ", "), input$adata_import_from))
   })
   shiny::observeEvent(input$ard_adata_copy, {
+    adata_take()
     id <- adata_pick()
     shiny::req(id)
     p2 <- guarded(copy_analysis_data(rv$p, ard_target(), id))
@@ -1353,7 +1366,9 @@
   # SPEC | Code | Result of step 1 (R/result_tabs.R): SPEC the analyses
   # sheet (this report's, or every report's), Result this report's ARD
   shiny::observeEvent(an_pick(), {
-    if (!is.null(an_pick())) adata_close()
+    if (is.null(an_pick())) return()
+    adata_take()
+    adata_close()
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
   # (an analysis data's own SPEC and Result are the first step's: adata_right)
   output$ard_spec_pane <- shiny::renderUI({

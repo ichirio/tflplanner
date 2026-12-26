@@ -78,3 +78,42 @@ test_that("the open form follows every column of its row, and its row's new name
     expect_identical(asf_row(rv, "adsl_new")$where, "AGE >= 65")
   })
 })
+
+test_that("an edit made just after a data's form was opened is written when the form is left at once; what the drawing says is not", {
+  local_home()
+  asf_study()
+  shiny::testServer(server_for("SF"), {
+    rv <- session$userData$rv
+    # (the form not ready for the whole test: what it is for a moment)
+    session$userData$form_settle <- 60
+    says <- function(id, keep = NULL) {
+      session$setInputs(adata_id = id, adata_from = "ADSL", adata_subj = "", adata_add = NULL,
+                        adata_keep = keep, adata_distinct = NULL, adata_code = "")
+    }
+    session$setInputs(nav = "make", step = "data", target = "DM")
+    before <- rv$p
+    # opened, its fields back, edited, and another opened
+    session$setInputs(ard_adata_pick = "adsl_sex")
+    says("adsl_sex")
+    session$setInputs(adata_keep = c("USUBJID", "SEX"))
+    session$setInputs(ard_adata_pick = "adsl_old")
+    expect_identical(asf_row(rv, "adsl_sex")$keep, "USUBJID | SEX")
+    # another data opened while the fields still say the last one's: nothing written
+    p <- rv$p
+    session$setInputs(ard_adata_pick = "adsl_sex")
+    expect_identical(rv$p$ard, p$ard)
+    session$setInputs(ard_adata_pick = "adsl_old")
+    expect_identical(rv$p$ard, p$ard)
+    # edited, and another data opened
+    says("adsl_old")
+    session$setInputs(adata_distinct = "USUBJID")
+    session$setInputs(ard_adata_pick = "adsl_sex")
+    expect_identical(asf_row(rv, "adsl_old")$distinct, "USUBJID")
+    expect_identical(asf_row(rv, "adsl_old")$where, "AGE >= 65")
+    # edited, and the study saved
+    says("adsl_sex", c("USUBJID", "SEX"))
+    session$setInputs(adata_keep = "USUBJID")
+    session$setInputs(save = 1L)
+    expect_identical(asf_row(rv, "adsl_sex")$keep, "USUBJID")
+  })
+})
