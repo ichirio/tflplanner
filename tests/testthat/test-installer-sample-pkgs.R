@@ -44,9 +44,12 @@ test_that("the update script's lists hold what the sample study's programs need 
   skip_on_cran()
   skip_if_not_installed("cardx")
   local_home()
-  # (the user's sample study, finished: the helpers shadow create_sample_study()
-  # with the fixture SAMPLE-01 the tests are written on)
-  study <- suppressMessages(utils::getFromNamespace("create_sample_study", "tflplanner")(run = FALSE))$path
+  # (the user's sample study, finished: the test helpers shadow
+  # create_sample_study() with the fixture SAMPLE-01, so it is made as it does)
+  h <- tflplanner_home()
+  study <- suppressMessages(.sample_make(.sample_id, studies_root(h), FALSE, .sample_id,
+                                         NULL, NULL, NULL, NULL, NULL, h))$path
+  expect_identical(basename(study), "DMY-001-SAMPLE")
   progs <- list.files(file.path(study, "programs"), pattern = "[.][Rr]$", recursive = TRUE, full.names = TRUE)
   helper <- file.path(study, "programs", "study_helpers.R")
   expect_true(file.exists(helper))
