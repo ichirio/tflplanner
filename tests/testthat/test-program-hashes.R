@@ -342,6 +342,9 @@ test_that("a cold record: the programs' states are worked out in an R process of
                                                                               "output.txt")), collapse = "\n"))
   # ended: taken off, the record read again -- it vouches for the reports
   expect_false(.runs_state_bg_running(s$path))
+  # (covr writes what the process ran into the library's folder when it ends:
+  # the library has changed then, and the record no longer stands for it)
+  skip_on_covr()
   .use_study(s$path)
   # (not warm: did what the programs are made from change here meanwhile, or
   # was it another in the process?)

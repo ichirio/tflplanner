@@ -259,7 +259,10 @@ test_that("no information or warning toast stays until closed: duration = NULL o
       for (i in seq_along(e)) walk(e[[i]], f)
     }
   }
-  for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
+  src <- list.files(root, pattern = "[.]R$", full.names = TRUE)
+  # (an installed package's R/ holds no sources, as under covr: nothing to read)
+  skip_if(length(src) == 0L, "no R sources here")
+  for (f in src) {
     for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
   }
   expect_identical(sort(found), c("srv_study.R", "srv_study.R"))
