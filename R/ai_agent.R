@@ -630,13 +630,13 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   !is.na(b$rtf) && ok(b$rtf) && ok(b$png)
 }
 
-# what every report reads: the study's files, the ADaM, the packages
+# what every report reads: the study's files (its rounding too), its templates
+# and copies of series, the ADaM, the packages
 .ai_built_common <- function(st) {
   md5 <- function(f) {
     f <- f[file.exists(f)]
     if (length(f)) paste(basename(f), unname(tools::md5sum(f)), collapse = ";") else ""
   }
-  tpl <- sort(list.files(file.path("spec", "templates"), "[.][Rr]$", full.names = TRUE))
   # (the datasets' paths: from the study folder, or whole)
   data <- unlist(lapply(st$data$datasets %||% list(), function(d) d$path), use.names = FALSE)
   data <- data %||% character()
@@ -647,7 +647,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # builds every report again)
   # ("facts 2": what the facts beside an RTF or a PNG hold changed,
   # 6-6-4-3-2 -- those of a run before are made again)
-  paste("facts 3", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
+  paste("facts 3", md5(tflspec::.study_path(c("study", "data", "defaults", "options"))), .study_series_md5("."), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }
