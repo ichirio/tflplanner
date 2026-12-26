@@ -37,7 +37,7 @@
 .ai_settings_stage <- function(stage, t) {
   w <- c(no_key = "no key", auth = "auth refused", expired = "the AWS keys have expired", model = "model not found",
          network = "no network", timeout = "a time-out", busy = "the service busy or failing",
-         http = "an error")
+         not_service = "a reply that is not the service's", http = "an error")
   t(if (isTRUE(stage %in% names(w))) w[[stage]] else w[["http"]])
 }
 
@@ -148,6 +148,7 @@
     expired = t("Take new keys from the AWS access portal and put them in the keyring again."),
     model = t("Check the connection's model (model)."),
     network = t("Check the endpoint (endpoint) and the network."),
+    not_service = t("A company proxy may have answered, not the service. Check the endpoint (endpoint) and the network."),
     timeout = t("No reply in time: it may still have been made and billed. Check the usage in the provider's console before sending again."),
     busy = t("Try again later."),
     NULL)

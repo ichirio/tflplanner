@@ -1043,6 +1043,17 @@
       add_issues(result$program[k], oid[k], "note", "output", "no rows")
     }
   }
+  # a report whose page prints {OUTPUT_TITLE} and which has no title anywhere
+  # (its program says so in a comment line, "# untitled: ..."): a warning, the
+  # report is made as it is.  A program without the line (an older one) is as before.
+  for (k in which(result$part == "tfl")) {
+    x <- tryCatch(readLines(result$program[k], warn = FALSE, n = 400L), error = function(e) character())
+    if (any(startsWith(x, "# untitled: the page prints {OUTPUT_TITLE}"))) {
+      add_issues(result$program[k], oid[k], "warning", "output",
+                 paste0("the report has no title: its page prints {OUTPUT_TITLE}, which is empty. ",
+                        "Write the report's Description (`label:`)."))
+    }
+  }
   # one rule for errors: a program is ERROR when its exit status is not 0, or
   # it has an error-level issue from any source; an ERROR program with no
   # error issue gets one, from the log

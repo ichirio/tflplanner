@@ -244,7 +244,8 @@
   tmp <- tempfile("programs-", tmpdir = dirname(f), fileext = ".rds")
   ok <- tryCatch({
     saveRDS(.code_hash_rec$entries, tmp)
-    file.rename(tmp, f)
+    .rename_retry(tmp, f)
+    TRUE
   }, error = function(e) FALSE, warning = function(w) FALSE)
   if (!isTRUE(ok)) unlink(tmp)
   .code_hash_rec$dirty <- FALSE

@@ -42,9 +42,9 @@ test_that("the sample is the finished study: SPEC and data, its reports the TOC'
   expect_setequal(s$planner$outputs$output_id, ids)
   expect_setequal(sub("[.]yml$", "", list.files(file.path(s$path, "spec", "outputs"))), ids)
   expect_true(file.exists(file.path(s$path, "DMY-001-SAMPLE.Rproj")))
-  # the data: the AI sample's, written when the study is made, and the finished study's own ADRS
+  # the data: the AI sample's, written when the study is made, and the finished study's own ADRS and ADPC
   adam <- list.files(file.path(s$path, "data", "adam"))
-  expect_setequal(sub("[.].*$", "", adam), c(names(.ai_sample_labels), "adrs"))
+  expect_setequal(sub("[.].*$", "", adam), c(names(.ai_sample_labels), "adrs", "adpc"))
   # its programs are written, and no report is made yet
   expect_setequal(study_status(s)$program_state, "current")
   expect_setequal(study_status(s)$status, "not run")
@@ -72,12 +72,39 @@ test_that("with its results the reports are made and current, and the study open
   rec <- utils::read.csv(file.path(run, "output", "tfl", "report_status.csv"), colClasses = "character")
   figs <- st$output_id[st$type == "figure"]
   expect_gt(length(figs), 0L)
-  for (id in figs) expect_identical(rec$ard[rec$output_id == id], .ard_hash_now(s, id), info = id)
+  # (a figure with no ARD -- 14.3.6.3, one point a subject -- names none)
+  reads <- vapply(figs, function(id) length(.fig_ard_reads(s$planner, id)) > 0L, NA)
+  expect_true(any(reads) && any(!reads))
+  for (id in figs[reads]) expect_identical(rec$ard[rec$output_id == id], .ard_hash_now(s, id), info = id)
+  expect_setequal(rec$ard[rec$output_id %in% figs[!reads]], "")
   expect_setequal(rec$ard[!rec$output_id %in% figs], "")
   # opened again, in another session's way, nothing is to be made again
   s2 <- open_study(s$path)
   expect_setequal(study_status(s2)$status, "ok")
   expect_identical(s2$spec$status, "same")
+  # in the app: a report with no preview yet says that it has been run, and
+  # opens the run's RTF; not one whose definition was changed since (3-9-2-2)
+  got <- character()
+  old <- options(tflplanner.open_folder = function(x) got <<- c(got, x))
+  on.exit(options(old), add = TRUE)
+  testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
+  html <- function(x) paste(as.character(x$html), collapse = "")
+  shiny::testServer(server_for(s$meta$study_id), {
+    type <- stats::setNames(st$type, st$output_id)
+    pane <- c(table = "builder_preview", figure = "tpl_fig_out", listing = "lf_preview_out")
+    for (k in names(pane)) {
+      id <- names(type)[type == k][1L]
+      session$setInputs(nav = "make", target = id, step = "content", content_nav = "content")
+      expect_match(html(output[[pane[[k]]]]), "This report has been run", fixed = TRUE, info = k)
+      session$setInputs(status_open = id)
+      expect_identical(basename(got[length(got)]), basename(st$rtf_path[st$output_id == id]))
+    }
+    session$setInputs(target = "14.1.3")
+    expect_match(html(output$builder_preview), "This report has been run", fixed = TRUE)
+    tpl_fill(session, output, "14.1.3", list(population = "FAS"))
+    session$setInputs(step = "content")
+    expect_match(html(output$builder_preview), "Nothing yet", fixed = TRUE)
+  })
 })
 
 test_that("a changed SPEC marks that report, and no other, to be made again", {
@@ -111,8 +138,8 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
   kit <- file.path(withr::local_tempdir(), "kit")
   tfl_ai_sample_study(kit)
   have <- list.files(file.path(s$path, "data", "adam"))
-  expect_setequal(have, c(list.files(file.path(kit, "adam")), "adrs.xpt"))
-  have <- setdiff(have, "adrs.xpt")
+  expect_setequal(have, c(list.files(file.path(kit, "adam")), "adrs.xpt", "adpc.xpt"))
+  have <- setdiff(have, c("adrs.xpt", "adpc.xpt"))
   skip_if_not_installed("haven")
   for (f in have) {
     # (haven keeps the file's own times beside the data: no part of them)
@@ -243,9 +270,10 @@ test_that("every report template of the series has a report in the sample, but t
   used <- unique(unlist(lapply(
     list.files(file.path(one_sample(), "spec", "outputs"), full.names = TRUE),
     function(f) sub("^.*/", "", unlist(yaml::read_yaml(f)$template$name)))))
-  # the templates still without a report: a new template of the series belongs into the sample,
-  # with a report of its own (and a report added for one of these takes it off this list)
-  gaps <- c("f_rate_plot", "f_scatter_ref", "t_disposition", "t_listing_summary", "t_pk_conc", "t_response", "t_shift")
+  # the templates still without a report -- open, to come, no exceptions for good: a new template
+  # of the series belongs into the sample, with a report of its own (and a report added for one
+  # of these takes it off this list).  None now.
+  gaps <- character()
   # (one the installed series does not have yet is no gap)
   gaps <- intersect(gaps, shipped)
   none <- setdiff(shipped, used)
@@ -332,4 +360,30 @@ test_that("the finished study's ADRS agrees with its ADSL and ADTTE: one record 
   death <- a$adsl$DTHDT[match(r$USUBJID, as.character(a$adsl$USUBJID))]
   expect_false(any(r$ADT > death, na.rm = TRUE))
   expect_identical(as.character(r$TRT01P), as.character(a$adsl$TRT01P[match(r$USUBJID, as.character(a$adsl$USUBJID))]))
+})
+
+test_that("the finished study's ADPC: the safety set's subjects on Drug A, seven samples each, the same at every call", {
+  a <- .ai_sample_adam()
+  set.seed(1)
+  before <- .Random.seed
+  d <- .sample_adpc(a$adsl)
+  # (the session's random numbers go on as they were)
+  expect_identical(.Random.seed, before)
+  expect_identical(d, .sample_adpc(a$adsl))
+  on <- as.character(a$adsl$USUBJID[as.character(a$adsl$SAFFL) %in% "Y" &
+                                      !as.character(a$adsl$TRT01A) %in% "Placebo"])
+  expect_setequal(d$USUBJID, on)
+  expect_true(all(table(d$USUBJID) == length(.sample_adpc_times)))
+  # below the limit of quantification: no value, the text BLQ and the flag -- every sample before the dose
+  blq <- d$BLQFL %in% "Y"
+  expect_true(all(blq[d$ATPTN == 0]))
+  expect_true(all(is.na(d$AVAL[blq])) && all(d$AVALC[blq] == "BLQ"))
+  expect_true(all(d$AVAL[!blq] >= .sample_adpc_lloq))
+})
+
+test_that("14.3.1.8: the percentage its title names is the threshold its rows are kept by", {
+  # (a title takes no argument's value: the two are written apart in the report's file)
+  x <- yaml::read_yaml(file.path(one_sample(), "spec", "outputs", "14.3.1.8.yml"),
+                       handlers = list(r = function(v) v))
+  expect_match(x$label, paste0("by ", x$template$min_pct, "% or More"), fixed = TRUE)
 })

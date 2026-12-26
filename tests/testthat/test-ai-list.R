@@ -333,10 +333,14 @@ test_that("no information or warning toast stays until closed: duration = NULL o
       for (i in seq_along(e)) walk(e[[i]], f)
     }
   }
-  for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
+  src <- list.files(root, pattern = "[.]R$", full.names = TRUE)
+  # (an installed package's R/ holds no sources, as under covr: nothing to read)
+  skip_if(length(src) == 0L, "no R sources here")
+  for (f in src) {
     for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
   }
-  expect_identical(sort(found), c("srv_study.R", "srv_study.R"))
+  # (an AI send that ended is told once: its message stays until closed, 6-6-1-18-3)
+  expect_identical(sort(found), c("ai_job_notice.R", "srv_study.R", "srv_study.R"))
 })
 
 test_that("#1185: step 4's RTF is the latest official run's, else the build's, else none", {

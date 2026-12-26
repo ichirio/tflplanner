@@ -69,12 +69,12 @@
 #' \donttest{
 #' # (a few seconds: the sample study and its data)
 #' s <- create_sample_study(run = FALSE)
-#' rows <- lf_rows(s$planner, "listings", "16.2.7.1")
+#' rows <- lf_rows(s$planner, "listings", "16.2.7")
 #' rows[, c("output_id", "type", "dataset", "max_rows")]
 #' # change a row and put it back
 #' rows$max_rows <- 30
-#' p <- set_lf_rows(s$planner, "listings", "16.2.7.1", rows)
-#' lf_rows(p, "listings", "16.2.7.1")$max_rows
+#' p <- set_lf_rows(s$planner, "listings", "16.2.7", rows)
+#' lf_rows(p, "listings", "16.2.7")$max_rows
 #' }
 #' options(old)
 #' @export
@@ -184,7 +184,7 @@ listing_types <- function() company_standards()$listing_types
 #' # (a few seconds: it runs the listing's data part)
 #' s <- create_sample_study(run = FALSE)
 #' # runs the listing's data part in a fresh R process
-#' pages <- preview_listing(s, "16.2.7.1")
+#' pages <- preview_listing(s, "16.2.7")
 #' length(pages)
 #' }
 #' options(old)

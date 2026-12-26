@@ -63,7 +63,7 @@ ard_imports <- function(study) {
   if (file.exists(f)) Sys.chmod(f, "0644")
   tmp <- paste0(f, ".tmp")
   .write_csv_lf(d, tmp, na = "")
-  file.rename(tmp, f)
+  .rename_retry(tmp, f)
 }
 
 #' Take an ARD made elsewhere into a study

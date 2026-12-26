@@ -880,8 +880,9 @@
     open_id <- shiny::isolate(if (has_study()) rv$study$meta$study_id)
     # a study whose run is going on (an official run in the background;
     # an official run started before this app, which goes on by itself)
-    running <- unique(c(if (!is.null(rv$job)) rv$job_study,
-                        tryCatch(.live_runs()$study_id, error = function(e) NULL)))
+    # (an AI send: its own mark, n of N, put on by the page -- ai_job_notice.R)
+    live <- tryCatch(.live_runs(), error = function(e) NULL)
+    running <- unique(c(if (!is.null(rv$job)) rv$job_study, live$study_id[!live$kind %in% "ai_api"]))
     v <- data.frame(
       a = .study_list_ids(d, open_id, running, t),
       b = d$title, e = substr(d$saved, 1L, 16L),
@@ -1425,8 +1426,27 @@
       note <- .old_codelists_note(s$path)
       if (!is.null(note)) notify(t(note), "warning")
       rv$studies_ver <- rv$studies_ver + 1L
-      bslib::nav_select("nav", "outputs")
+      # (`then`: from the message of an AI send that ended, its result)
+      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else bslib::nav_select("nav", "outputs")
     }
+  }
+  see_ai_job <- function() {
+    go("ai")
+    bslib::nav_select("ai-step", "requests")
+  }
+  # an AI send seen from the whole app (6-6-1-18-1 to -4, ai_job_notice.R)
+  if (.ai_drafts_on()) {
+    open_study_now <- shiny::reactive(if (has_study()) rv$study$meta$study_id)
+    ai_job_notice_server(
+      input, session, t, open_id = open_study_now, jobs = session$userData$ai$api_jobs$jobs,
+      known = function(id) id %in% c(open_study_now(), studies()$study_id),
+      see = function(id) {
+        if (identical(id, open_study_now())) return(see_ai_job())
+        d <- studies()
+        d <- d[d$study_id %in% id, , drop = FALSE][1L, ]
+        attr(d, "then") <- "ai_job"
+        open_row(d)
+      })
   }
   shiny::observeEvent(input$open_study, open_row(selected_study()))
   shiny::observeEvent(input$open_study2, open_row(shown_study()))

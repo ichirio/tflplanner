@@ -70,12 +70,14 @@ folder's name), \code{log_dir}, \code{requests}, \code{input_tokens} (the estima
 and \code{process} (the \link[processx:process]{processx::process}).  \code{tfl_ai_api_jobs()}: a data
 frame, a row a job: \code{job}, \code{state} (\code{"running"}, \code{"done"},
 \code{"cancelled"} -- stopped by the user --, \code{"stopped"}), \code{started},
-\code{ended}, \code{n} (requests finished or stopped), \code{N}, \code{ok}, \code{warning},
+\code{ended}, \code{n} (requests finished), \code{N}, \code{ok}, \code{warning},
 \code{could_not_fix}, \code{stopped}, \code{questions}, \code{cost_usd}, \code{after} (the job
 it follows: the rest of it, or the requests its answers change),
 \code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"waited_network"}, \code{"waited_keys"}: stopped after 24 hours of waiting, 6-6-1-17-5; \code{"expired"}: requests
-stopped because the AWS keys expired; \code{"other"}; else \code{NA}) and \code{reason}
-(the first stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
+stopped because the AWS keys expired; \code{"auth"}: the key refused; \code{"model"}: no such model; \code{"not_service"}: the
+reply was not the service's, such as a proxy's page; \code{"check"}: the R process that checks the
+drafts broke off; \code{"other"}; else \code{NA}) and \code{reason}
+(that stopped request's reason), \code{waiting} (\code{"network"} or \code{"keys"}
 while the job waits, 6-6-1-17; else \code{NA}), \code{waiting_since} and \code{resent}
 (rounds sent again after a wait), \code{fix} (the report a job was started to
 mend; else \code{NA}).  \code{tfl_ai_api_stop()}:

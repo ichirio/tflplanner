@@ -74,6 +74,16 @@
   invisible(f)
 }
 
+# An .rds read, tried for about 2 s for the same reason; NULL: it cannot be
+.read_rds_retry <- function(f, tries = 20L, wait = 0.1) {
+  for (i in seq_len(tries)) {
+    x <- tryCatch(list(suppressWarnings(readRDS(f))), error = function(e) NULL)
+    if (!is.null(x)) return(x[[1L]])
+    if (i < tries) Sys.sleep(wait)
+  }
+  NULL
+}
+
 # Lines written to `f` whole or not at all
 .write_lines_atomic <- function(lines, f) {
   tmp <- paste0(f, ".tmp-", Sys.getpid())

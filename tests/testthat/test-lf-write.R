@@ -123,3 +123,29 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
   s4 <- suppressMessages(open_study(s$meta$study_id, home = home))
   expect_false(any(s4$spec$files$status != "same"))
 })
+
+test_that("a file held for a moment is written with \\n ends once it is let go", {
+  d <- withr_tempdir()
+  real_rename <- base::file.rename
+  held <- 3L  # the renames refused (a virus scanner holds the file), then it is let go
+  testthat::local_mocked_bindings(
+    file.rename = function(from, to) {
+      if (held > 0L) { held <<- held - 1L; return(FALSE) }
+      real_rename(from, to)
+    },
+    Sys.sleep = function(time) invisible(NULL),
+    .package = "base")
+  f <- file.path(d, "kept.txt")
+  .write_lines_atomic(c("one", "two"), f)
+  expect_identical(rawToChar(readBin(f, "raw", file.size(f))), "one\ntwo\n")
+  expect_identical(held, 0L)
+  # a csv put in place the same way (the ARD record writer)
+  study <- list(path = d)
+  held <- 2L
+  .write_imports(study, data.frame(a = 1:2, b = c("x", "y")))
+  g <- .import_log(study)
+  expect_false(has_cr(g))
+  expect_identical(utils::read.csv(g)$b, c("x", "y"))
+  expect_identical(held, 0L)
+  expect_identical(grep("\\.tmp", list.files(d, recursive = TRUE, all.files = TRUE), value = TRUE), character())
+})

@@ -95,8 +95,26 @@ ai_api_jobs_panel <- function(ns) {
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
   state <- if (n) stats::setNames(rep("new", n), all$request) else character()
   if (n && has) state <- tryCatch(.ai_api_request_states(study_dir, d), error = function(e) state)
+  # (a request left "could not be fixed": its drafts' state, 6-5-1-8 -- ERROR
+  # only where one cannot be copied, else WARNING with no program yet)
+  nofix <- .ai_jobs_nofix(study_dir, all, names(state)[state %in% "could_not_fix"])
   list(n = n, conn = conn, before = has, runs = runs, rest = rest, why = why,
-       all = all, state = state, pick = names(state)[.ai_jobs_ticked(state, own)])
+       all = all, state = state, nofix = nofix, pick = names(state)[.ai_jobs_ticked(state, own)])
+}
+
+# For each request left "could not be fixed": "error" when one of its drafts
+# does not read or is not allowed (.ai_draft_state(): not copied), else "warn"
+# (they read: WARNING, no program yet).  A named character vector.
+.ai_jobs_nofix <- function(study_dir, all, requests) {
+  out <- stats::setNames(rep("error", length(requests)), requests)
+  area <- .ai_area(study_dir) %||% tflspec::.study_path("outputs")
+  for (r in requests) {
+    ids <- trimws(unlist(strsplit(as.character(all$outputs[match(r, all$request)]), ",", fixed = TRUE)))
+    ids <- ids[!is.na(ids) & nzchar(ids)]
+    st <- tryCatch(.ai_draft_state(study_dir, area, ids), error = function(e) NULL)
+    if (is.data.frame(st) && !any(st$state %in% "error")) out[[r]] <- "warn"
+  }
+  out
 }
 
 # Which requests are ticked (6-1-4-1-1): those with no answer yet -- never
@@ -117,8 +135,11 @@ ai_api_jobs_panel <- function(ns) {
 
 # How a request stands, beside its tick: an answer's status, or that there is
 # none -- one written anew since its answer is not sent yet, never its old "OK"
-.ai_jobs_pick_state <- function(state, t) {
-  w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING", could_not_fix = t("ERROR remains: go on in step 3"))
+.ai_jobs_pick_state <- function(state, t, nofix = NULL) {
+  w <- c(new = t("not sent yet"), open = t("no answer yet"), ok = "OK", warning = "WARNING",
+         could_not_fix = t("ERROR remains: go on in step 3"),
+         no_program = t("WARNING (no program yet): go on in step 3"))
+  if (identical(state, "could_not_fix") && identical(unname(nofix), "warn")) state <- "no_program"
   if (is.null(state) || !state %in% names(w)) return(NULL)
   shiny::span(class = paste("text-nowrap", if (state %in% c("new", "open")) "text-warning-emphasis" else "text-muted"), w[[state]])
 }
@@ -149,7 +170,7 @@ ai_api_jobs_panel <- function(ns) {
                                              checked = if (r %in% can$pick) "checked")),
             shiny::tags$td(shiny::tags$label(`for` = box, r)),
             shiny::tags$td(class = "text-muted", can$all$outputs[i]),
-            shiny::tags$td(.ai_jobs_pick_state(can$state[[r]], t)))
+            shiny::tags$td(.ai_jobs_pick_state(can$state[[r]], t, can$nofix[r])))
         })))))
 }
 
@@ -232,11 +253,12 @@ ai_api_jobs_panel <- function(ns) {
 # and the line on the questions' card (.ai_jobs_line()) read it from the same
 # places.  The results by status:
 .ai_jobs_results <- function(d, t) {
-  k <- c(OK = d$ok, WARNING = d$warning)
-  k[t("ERROR remains")] <- d$could_not_fix
-  k[t("stopped")] <- d$stopped
-  k <- k[k > 0L]
-  if (!length(k)) "" else paste(sprintf("%s %d", names(k), k), collapse = " \u00b7 ")
+  # (6-5-1-8: no level word for the requests left unmended: this count cannot
+  # tell an unreadable draft from one that reads)
+  parts <- c(if (d$ok > 0L) sprintf("OK %d", d$ok), if (d$warning > 0L) sprintf("WARNING %d", d$warning),
+             if (d$could_not_fix > 0L) sprintf(t("%d to finish in step 3"), d$could_not_fix),
+             if (d$stopped > 0L) sprintf("%s %d", t("stopped"), d$stopped))
+  if (!length(parts)) "" else paste(parts, collapse = " \u00b7 ")
 }
 
 # n of N requests, with the bar
@@ -273,7 +295,7 @@ ai_api_jobs_panel <- function(ns) {
   .ai_jobs_state(if (!is.na(d$waiting)) "waiting" else d$state, t, part)
 }
 
-# Why it stopped: expired AWS keys with what to do, in the app's language;
+# Why it stopped, with what to do, in the app's language;
 # any other reason as the error file has it (NULL: it did not stop)
 .ai_jobs_why <- function(d, t) {
   if (identical(d$why, "expired")) {
@@ -282,6 +304,16 @@ ai_api_jobs_panel <- function(ns) {
     t("The network was not back after 24 hours, so the send was stopped. When it is connected again, press \"Send the rest\".")
   } else if (identical(d$why, "waited_keys")) {
     t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "auth")) {
+    t("The service refused the key (HTTP 401 or 403). Check the key and what it may use at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "model")) {
+    t("The model was not found. Check the connection's model at \"0 AI settings\", then press \"Send the rest\".")
+  } else if (identical(d$why, "not_service")) {
+    t("What came back is not the AI service's reply: a company proxy may have answered. Check the endpoint at \"0 AI settings\" and the network, then press \"Send the rest\".")
+  } else if (identical(d$why, "check")) {
+    # (with what R said, e.g. its exit status: for a report of the fault)
+    sprintf(t("The check of the drafts broke off. Press \"Send the rest\" to go on. (%s)"),
+            trimws(sub("^.*process stopped:", "", d$reason)))
   } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) d$reason
 }
 
