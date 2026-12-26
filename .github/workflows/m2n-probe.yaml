@@ -46,6 +46,8 @@ jobs:
         shell: bash
         run: |
           NEW=$(cygpath -m "$RUNNER_TEMP/lib-new"); BASE=$(cygpath -m "$RUNNER_TEMP/lib-base"); OLD=$(cygpath -m "$RUNNER_TEMP/lib-old")
+          # (the other version's libraries: its own, then the one the dependencies are in)
+          OLD="$OLD;$(cygpath -m "$R_LIBS_USER")"
           for v in base new; do
             for c in none site site2 personal renviron; do
               H="$RUNNER_TEMP/home-$v-$c"; mkdir -p "$H"
