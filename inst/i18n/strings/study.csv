@@ -263,3 +263,6 @@
 "%d more","ほか %d 件"
 "The copy has no ADaM levels (adam_meta:): the study's stay as they are.","コピーに ADaM のレベル（adam_meta:）がないため、試験のレベルをそのまま残します。"
 "In the copy","コピーの値"
+"The file is not whole.","ファイルが途中で切れています。"
+"The changes not saved the last time are kept in %s.","前回保存していない変更は %s に残してあります。"
+"The changes not saved the last time this study was open are kept. The app asks about them once the files can be read.","前回この試験で保存していない変更は残してあります。ファイルが読めるようになったら、戻すかどうかをお聞きします。"

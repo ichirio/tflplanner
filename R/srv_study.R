@@ -23,7 +23,7 @@
     study = NULL, p = NULL, saved = NULL, meta = NULL, saved_meta = NULL,
     ver = 0L, want = NULL, job = NULL, job_what = NULL, status_ver = 0L,
     studies_ver = 0L, ard_ver = 0L, save_ver = 0L, spec = NULL,
-    spec_merge = NULL, adopting = FALSE)
+    spec_merge = NULL, adopting = FALSE, draft_waits = FALSE)
   bump <- function() rv$ver <- rv$ver + 1L
   # an ARD method's name and note as the user reads them: the translation
   # kept by the app under "method:<name>" / "method-note:<name>", else
@@ -179,6 +179,13 @@
       # draft waits: it is offered once that is decided)
       # (so while a draft's conflict with the files is asked about)
       if (!has_study() || !is.null(rv$draft) || !is.null(rv$spec_merge) || isTRUE(rv$adopting)) return()
+      # (a draft of before waits for the files to read: it stays until it can
+      # be asked about.  An edit made meanwhile is a draft of its own, the
+      # one before put aside and named)
+      if (isTRUE(rv$draft_waits)) {
+        if (!unsaved) return()
+        draft_aside()
+      }
       # (a draft not written is said, never the session's end)
       tryCatch(if (unsaved) .write_draft(current_study()) else .drop_draft(rv$study$meta$study_id),
                error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
@@ -227,7 +234,7 @@
     rv$adopting <- FALSE
     shiny::removeModal()
     out <- guarded(try_study(.apply_adoption(s, take)))
-    if (is.null(out)) return()
+    if (is.null(out)) return(offer_draft(rv$study))
     say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
@@ -275,6 +282,7 @@
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
+    rv$draft_waits <- FALSE
     .drop_study_notes()
     say_save_notes(s$path)
     s$planner <- .study_spec_keys(s$planner)
@@ -341,6 +349,8 @@
       adopt_modal(s)
       return(invisible())
     } else if (identical(s$spec$status, "invalid")) {
+      # (a draft is put on the files, which do not read: it waits for them)
+      rv$draft_waits <- file.exists(.draft_file(s$meta$study_id))
       spec_modal()
       return(invisible())
     }
@@ -415,6 +425,7 @@
   spec_modal <- function() {
     shiny::showModal(shiny::modalDialog(
       title = t("The definition files do not read"),
+      if (isTRUE(rv$draft_waits)) shiny::p(t("The changes not saved the last time this study was open are kept. The app asks about them once the files can be read.")),
       spec_problems_ui(rv$spec, "_m"), size = "l", easyClose = TRUE,
       footer = shiny::modalButton(t("Close"))))
   }
@@ -465,7 +476,14 @@
     keys
   })
   # a draft left by a session that did not save: take it back, or drop it
+  # (one that waits, where something else takes its place)
+  draft_aside <- function() {
+    rv$draft_waits <- FALSE
+    notify(sprintf(t("The changes not saved the last time are kept in %s."),
+                   .keep_draft_aside(rv$study$meta$study_id)), "warning")
+  }
   offer_draft <- function(s) {
+    rv$draft_waits <- FALSE
     d <- .read_draft(s$meta$study_id)
     if (is.null(d)) return(invisible())
     if (!is.null(attr(d, "unread"))) {
@@ -596,6 +614,7 @@
     notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
+    if (isTRUE(rv$draft_waits)) offer_draft(rv$study)
   }
   # The study read again from its definition files, when a part of the app
   # wrote some (the AI drafts' check, its reports' files): taken in as they
@@ -637,6 +656,8 @@
     rv$ard_ver <- rv$ard_ver + 1L
     if (is.function(after)) rv$p <- after(rv$p)
     bump()
+    # (the save made here would take the place of a draft that waits)
+    if (isTRUE(rv$draft_waits)) if (isTRUE(save)) draft_aside() else offer_draft(s)
     if (isTRUE(save)) return(isTRUE(do_save()))
     TRUE
   }
@@ -686,6 +707,7 @@
     rv$status_ver <- rv$status_ver + 1L
     bump()
     notify(t("The replaced files were copied to spec/.rejected/."))
+    if (isTRUE(rv$draft_waits)) offer_draft(rv$study)
   }
   for (b in c("spec_writeback", "spec_writeback_m")) local({
     id <- b
