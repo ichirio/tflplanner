@@ -106,7 +106,7 @@ test_that("a report's rows are made again when its file, its list row or the stu
   expect_length(made_by(view()), n + 1L)
 })
 
-test_that("rows made with a warning are not kept: every read says it", {
+test_that("a warning of a part is said once, by every read, as of the whole", {
   fresh_view()
   st <- view_study()
   sp <- .spec_load(st)
@@ -115,8 +115,18 @@ test_that("rows made with a warning are not kept: every read says it", {
     if ("T-14-1-1" %in% names(outputs)) warning("a word on T-14-1-1")
     real(study, outputs)
   })
-  expect_warning(.planner_of_reports(sp$study, sp$outputs, st), "a word on T-14-1-1")
-  expect_warning(.planner_of_reports(sp$study, sp$outputs, st), "a word on T-14-1-1")
+  for (k in 1:2) {
+    w <- capture_warnings(p <- .planner_of_reports(sp$study, sp$outputs, st))
+    expect_identical(w, "a word on T-14-1-1")
+    expect_identical(p, real(sp$study, sp$outputs))
+  }
+  # an error of two reports: the one the whole read says
+  local_mocked_bindings(.planner_from_spec = function(study, outputs) {
+    bad <- intersect(c("T-14-3-1", "T-14-1-1"), names(outputs))
+    if (length(bad)) stop("no ", bad[1L])
+    real(study, outputs)
+  })
+  expect_error(.planner_of_reports(sp$study, sp$outputs, st), "no T-14-3-1")
 })
 
 # -- the copy ----------------------------------------------------------------------
@@ -154,7 +164,7 @@ test_that("a copy writes byte for byte the files the read of every report writes
       .outputs_to_check = function(diff, outputs, n, r, shared) outputs)
     for (k in list(ids[1:2], ids[3L])) {
       expect_identical(copy_in(st, k), character())
-      s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE)
+      s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = character())
       s$planner <- .study_spec_keys(s$planner)
       suppressMessages(save_study(s, base = s, fill_widths = TRUE))
     }
@@ -186,7 +196,7 @@ test_that("a copy reads and checks the reports copied, no other", {
     checked <<- outputs
     real(p, outputs, ...)
   })
-  expect_identical(made_by(s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE)), "T-14-1-1")
+  expect_identical(made_by(s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = character())), "T-14-1-1")
   expect_identical(s$spec$status, "adopted")
   # (and a figure that prints its numbers, if one does)
   expect_identical(checked, "T-14-1-1")
@@ -202,7 +212,7 @@ test_that("a report nobody touched does not refuse a copy; one a shared change b
     real(x, output_id, ...)
   })
   state <- .read_state("SAMPLE-01", tflplanner_home())
-  s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE)
+  s <- .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = character())
   expect_identical(s$spec$status, "adopted")
   # the same copy, had it changed the study's data too
   .write_state(.study_from_state(state), tflplanner_home())
@@ -212,6 +222,62 @@ test_that("a report nobody touched does not refuse a copy; one a shared change b
   m <- e$problems$message[grepl("T-14-3-1", e$problems$message)]
   expect_match(m, "no data row SAF")
   expect_match(m, "the copy changed spec/data.yml", fixed = TRUE)
+})
+
+test_that("what every report is made with changed by hand before a copy: the check is as without one", {
+  fresh_view()
+  st <- copy_study("T-14-1-1")
+  shared <- copy_in(st, "T-14-1-1")
+  state <- .read_state("SAMPLE-01", tflplanner_home())
+  expect_true(nzchar(state$made_with))
+  got <- list()
+  real <- .outputs_to_check
+  local_mocked_bindings(.outputs_to_check = function(diff, outputs, n, r, shared = NULL) {
+    x <- real(diff, outputs, n, r, shared)
+    got[[length(got) + 1L]] <<- list(all = outputs, checked = x, null = is.null(shared))
+    x
+  })
+  back <- function() .write_state(.study_from_state(state), tflplanner_home())
+  # nothing by hand: the report copied
+  .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = shared)
+  expect_identical(got[[1L]]$checked, "T-14-1-1")
+  # a reload that is no copy
+  back()
+  .ai_reload_study("SAMPLE-01", unsaved = FALSE)
+  expect_true(got[[2L]]$null)
+  expect_identical(got[[2L]]$checked, got[[2L]]$all)
+  # a function of the study, a file of its series, an option
+  back()
+  f <- file.path(st, "programs", "ard", "functions", "mine.R")
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  writeLines("mine <- function(x) x", f)
+  .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = shared)
+  expect_true(got[[3L]]$null)
+  unlink(f)
+  back()
+  old <- options(tflspec.view_test = 1)
+  on.exit(options(old), add = TRUE)
+  .ai_reload_study("SAMPLE-01", unsaved = FALSE, shared = shared)
+  expect_true(got[[4L]]$null)
+})
+
+test_that("the shared file is named on another report's row only", {
+  p <- .spec_problems("spec", c("T-14-3-1: no data row", "T-14-1-1: bad", "R cannot read it: x", "a word"))
+  m <- .name_shared(p, "spec/data.yml", c("T-14-3-1", "T-14-3-2"))$message
+  expect_identical(grepl("the copy changed spec/data.yml", m, fixed = TRUE), c(TRUE, FALSE, FALSE, FALSE))
+})
+
+test_that("a list of reports with a number as an id, or a bare word, reads as with all at once", {
+  fresh_view()
+  st <- view_study()
+  sp <- .spec_load(st)
+  for (e in list(list(id = 14, section = "x"), "T-9")) {
+    s <- sp$study
+    s$toc$outputs <- c(s$toc$outputs, list(e))
+    a <- tryCatch(.planner_from_spec(s, sp$outputs), error = conditionMessage)
+    b <- tryCatch(.planner_of_reports(s, sp$outputs, st), error = conditionMessage)
+    expect_identical(b, a)
+  }
 })
 
 test_that("what a copy changed of the shared files is told by their contents", {

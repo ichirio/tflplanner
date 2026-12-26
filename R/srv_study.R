@@ -592,7 +592,7 @@
   # (`after`: a change made to the planner read, before that save -- the
   # adopted reports' batches)
   # (`shared`: .ai_reload_study()'s)
-  reload_now <- function(save = FALSE, after = NULL, shared = character()) {
+  reload_now <- function(save = FALSE, after = NULL, shared = NULL) {
     if (!has_study()) return(FALSE)
     s <- tryCatch(.ai_reload_study(rv$study$meta$study_id, unsaved = isTRUE(dirty()), shared = shared),
                   tflplanner_save_unfinished = function(e) {

@@ -329,8 +329,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     dirs <- dirs[nzchar(dirs) & dir.exists(dirs)]
     sd <- unlist(lapply(dirs, function(d) {
       f <- list.files(d, recursive = TRUE, full.names = TRUE)
-      i <- file.info(f)
-      paste(f, i$size, as.numeric(i$mtime))
+      paste(f, unname(tools::md5sum(f)))
     }))
     pk <- unique(unlist(lapply(files[grepl("series[.]yml$", files)], function(f) {
       x <- readLines(f, warn = FALSE)

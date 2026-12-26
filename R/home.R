@@ -678,12 +678,14 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .state_file(id, home)
   new <- .state_of(study)
   new$files <- .spec_fingerprints(study$path)
+  new$made_with <- .made_with(study$path)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
     x$save <- NULL
     x$tflplanner <- NULL
     x$files <- NULL
+    x$made_with <- NULL
     x$format <- NULL
     x
   }
@@ -695,6 +697,7 @@ studies_root <- function(home = tflplanner_home()) {
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
       if (is.null(save) && identical(old$files, back$files) &&
+          identical(old$made_with, back$made_with) &&
           identical(old$format, new$format)) {
         return(invisible(FALSE))
       }

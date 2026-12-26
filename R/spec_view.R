@@ -28,7 +28,9 @@
   sig <- .ai_study_sig(root, but = tflspec::.study_path("toc"))
   if (is.na(sig)) return(whole())
   toc <- study$toc$outputs %||% list()
-  toc_ids <- vapply(toc, function(e) e$id %||% NA_character_, "")
+  toc_ids <- vapply(toc, function(e) {
+    if (is.list(e)) as.character(e$id %||% NA)[1L] else NA_character_
+  }, "")
   # (what the reports share, without the list's entries and the folder)
   base <- study
   base$toc$outputs <- NULL
@@ -37,26 +39,28 @@
   # the list's order, then the rest
   ids <- vapply(outputs, function(o) o$id, "")
   ord <- order(match(ids, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(ids))
-  one <- lapply(outputs[ord], function(o) {
-    # (every entry of its id: the first is its list row, the last its place)
-    key <- rlang::hash(list(base, o, toc[toc_ids %in% o$id]))
-    .view_keep(key, function() .planner_from_spec(study, stats::setNames(list(o), o$id)))
-  })
-  own <- .view_keep(rlang::hash(list(base, "study")), function() .planner_from_spec(study, list()))
-  .join_views(own, stats::setNames(one, ids[ord])) %||% whole()
+  # (a warning or an error of a part: all are read together, which says each
+  # once and in tflspec's own order)
+  no <- function(e) NULL
+  p <- tryCatch({
+    one <- lapply(outputs[ord], function(o) {
+      # (every entry of its id: the first is its list row, the last its place)
+      key <- rlang::hash(list(base, o, toc[toc_ids %in% o$id]))
+      .view_keep(key, function() .planner_from_spec(study, stats::setNames(list(o), o$id)))
+    })
+    own <- .view_keep(rlang::hash(list(base, "study")), function() .planner_from_spec(study, list()))
+    .join_views(own, stats::setNames(one, ids[ord]))
+  }, warning = no, error = no)
+  p %||% whole()
 }
 
-# The rows `make()` makes, kept by `key`; made with a warning they are not
-# kept, so that every read says it
+# The rows `make()` makes, kept by `key`
 .view_keep <- function(key, make) {
   hit <- .view_kept$rows[[key]]
   if (!is.null(hit)) return(hit)
-  warned <- FALSE
-  value <- withCallingHandlers(make(), warning = function(w) warned <<- TRUE)
-  if (!warned) {
-    if (length(.view_kept$rows) >= .view_kept_max) .view_kept$rows <- new.env(parent = emptyenv())
-    assign(key, value, envir = .view_kept$rows)
-  }
+  value <- make()
+  if (length(.view_kept$rows) >= .view_kept_max) .view_kept$rows <- new.env(parent = emptyenv())
+  assign(key, value, envir = .view_kept$rows)
   value
 }
 
@@ -71,7 +75,8 @@
     d <- lapply(one[order], function(v) {
       x <- get(v)
       if (is.null(x)) return(NULL)
-      x[!is.na(x$output_id), , drop = FALSE]
+      # (the study's own rows, each part has: those of `own`)
+      x[!is.na(x$output_id) & !startsWith(x$output_id, "@"), , drop = FALSE]
     })
     .bind_rows_text(if (first) c(list(mine), d) else c(d, list(mine)))
   }

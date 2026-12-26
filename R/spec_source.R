@@ -253,7 +253,7 @@
 # parts, outputs, problems).  `full`: read every part (the first open of a
 # state with no record, a reload) whatever the fingerprints say.  `shared`:
 # .outputs_to_check()'s.
-.adopt_spec <- function(st, home, full = FALSE, shared = character()) {
+.adopt_spec <- function(st, home, full = FALSE, shared = NULL) {
   s <- .study_from_state(st)
   # (before any file of the folder is read, #1125)
   .check_unfinished_save(s$path)
@@ -297,9 +297,12 @@
   # what changed, checked as an import is: its R cells, its figure
   # designs, the programs of the reports it touches written and parsed
   if (length(chg)) {
+    # (a copy's only: made with the same as the record, .made_with())
+    if (!length(shared) && !identical(st$made_with, .made_with(s$path))) shared <- NULL
     out <- .outputs_to_check(diff, .changed_outputs(n, r, chg), n, r, shared)
     copied <- names(r$planner$spec$where)[r$planner$spec$where %in% changed]
-    problems <- rbind(problems, .name_shared(.check_spec(.read_in_step(r), out), shared, copied))
+    problems <- rbind(problems, .name_shared(.check_spec(.read_in_step(r), out), shared,
+                                             setdiff(names(r$planner$spec$outputs), copied)))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
       return(s)
@@ -338,14 +341,16 @@
 }
 
 # The reports a read of the files checks, of the ones it finds changed
-# (`outputs`; `n` the study as saved, `r` as read).  When the only files that
-# differ from the record (`diff`) are reports' own and the list of reports:
-# the ones whose file or list row differs, and the figures that print the
-# numbers of one.  A report nobody touched can read otherwise than its saved
-# rows (the sheets do not hold all of a template report), but its programs
-# are those of its last save.  `shared`: files every report is made with, that
-# a copy into the study changed (.shared_changed()): every report then.
-.outputs_to_check <- function(diff, outputs, n, r, shared = character()) {
+# (`outputs`; `n` the study as saved, `r` as read): all of them, but for a
+# copy of drafts into the study.  `shared`: the files every report is made
+# with that the copy changed (.shared_changed()): every report then.  None
+# (character()), and the only files that differ from the record (`diff`) are
+# reports' own and the list of reports: the ones whose file or list row
+# differs, and the figures that print the numbers of one.  A report nobody
+# touched can read otherwise than its saved rows (the sheets do not hold all
+# of a template report), but its programs are those of its last save.
+.outputs_to_check <- function(diff, outputs, n, r, shared = NULL) {
+  if (is.null(shared)) return(outputs)
   if (length(shared)) return(names(r$planner$spec$outputs))
   own <- .own_changed(diff, n, r)
   if (is.null(own)) return(outputs)
@@ -364,12 +369,20 @@
         if (!all(own)) .changed_outputs(n, r, "report list"))
 }
 
+# What every report is made with, as one text the state keeps (`made_with`,
+# .write_state()): the study's files but the reports' own and the list, the
+# series, options and versions; NULL when it cannot be told
+.made_with <- function(path) {
+  x <- .ai_study_sig(path, but = tflspec::.study_path("toc"))
+  if (!is.na(x)) x
+}
+
 # The check's rows (`problems`) with the shared files a copy changed named in
-# each that is not of a report copied (`own`)
-.name_shared <- function(problems, shared, own) {
+# each that is of a report it did not copy (`others`)
+.name_shared <- function(problems, shared, others) {
   if (!length(shared) || !NROW(problems)) return(problems)
   id <- sub(":.*$", "", problems$message)
-  k <- !id %in% own
+  k <- id %in% others
   problems$message[k] <- sprintf("%s (the copy changed %s, which this report is made with)",
                                  problems$message[k], paste(shared, collapse = ", "))
   problems
@@ -526,7 +539,7 @@
 reload_from_spec <- function(study, home = tflplanner_home()) .reload_spec(study, home)
 
 # (`shared`: .outputs_to_check()'s)
-.reload_spec <- function(study, home, shared = character()) {
+.reload_spec <- function(study, home, shared = NULL) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
