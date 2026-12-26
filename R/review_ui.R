@@ -21,6 +21,9 @@
 .review_count <- function(n, level, t) sprintf(t(.review_count_words[[level]]), n)
 .review_level_class <- c(error = "text-danger", check = "text-warning",
                          hand = "text-secondary")
+# the level's words as text (a dot keeps the plain class above)
+.review_level_text_class <- c(error = "text-danger", check = "text-warning-emphasis",
+                              hand = "text-secondary")
 
 #' @noRd
 review_ui <- function(id, lang = "en") {

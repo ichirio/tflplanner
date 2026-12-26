@@ -1131,7 +1131,6 @@ app_ui <- function(lang = "en") {
         shiny::div(
           class = "d-flex flex-wrap gap-2",
           .btn("status_refresh", t("Refresh"))),
-        shiny::uiOutput("job"),
         report_search_ui("status_q", lang),
         # a study of many reports takes seconds to read: said so in the
         # table's place until it is drawn (an empty card looked broken)
@@ -1163,6 +1162,9 @@ app_ui <- function(lang = "en") {
           shiny::uiOutput("batch_open_ui", inline = TRUE),
           .btn("batch_compare", t("Compare...")),
           .btn("batch_combine", t("Combine reports..."))),
+        # what the run is doing, and why it ended before its folder (5-2-9): under the
+        # button the user pressed, where the user is
+        shiny::uiOutput("job"),
         # the data the run would keep: its size, before the run
         shiny::uiOutput("batch_data_size"),
         # the reports the run takes: all, unless some are left out
