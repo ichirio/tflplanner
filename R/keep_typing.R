@@ -32,7 +32,10 @@
   // (a template card, the page's form; the rows of a condition, R/condition_builder.R)
   function card(out) { return CARDS.test(out.id || '') || !!$(out).closest('.tfl-cond').length; }
   function report() { return document.body.getAttribute('data-rp-id'); }
+  // (a page field, by its last `change`: left, or Enter)
+  $(document).on('change', '.pg-in', function() { this.rpSaid = this.value; });
   function said(el) {
+    if (el.classList.contains('pg-in')) return el.value === (el.rpSaid === undefined ? el.defaultValue : el.rpSaid);
     return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
   }
   // (a field is known by its id, a page field by its data-key)
@@ -80,9 +83,17 @@
     if (!said(old)) {
       now.value = old.value;
       if (now.classList.contains('pg-in')) {
-        // (a page field says its text by `change`: when left, or at Enter)
-        var send = function() { if (now.value !== now.defaultValue) $(now).trigger('change'); };
-        $(now).one('blur', send).on('keydown', function(e) { if (e.key === 'Enter') send(); });
+        // (a page field says its text by `change`: when left, or at Enter.
+        // The browser does so itself where the user typed on, so it goes
+        // first, and what it said is not said again.  Taken off the page, or
+        // the window left, is not the field left)
+        var send = function() {
+          setTimeout(function() {
+            if (now.isConnected && !said(now)) $(now).trigger('change');
+          }, 0);
+        };
+        $(now).on('blur', function() { if (document.activeElement !== now) send(); })
+          .on('keydown', function(e) { if (e.key === 'Enter') send(); });
       } else if (now.closest('.tfl-cond')) {
         // (one said while it is typed is said as it comes back)
         $(now).trigger('input');
@@ -94,8 +105,20 @@
     now.focus({preventScroll: true});
     try { if (sel && sel[0] !== null) now.setSelectionRange(sel[0], sel[1]); } catch (err) {}
   }
+  // (the browser says the `change` of a field that is taken off the page while
+  // typed in, too: for a page field, held back until it is known whether it was
+  // left or taken off -- its text then goes on in the new field)
+  var going = null;
+  document.addEventListener('change', function(e) {
+    var el = e.target;
+    if (!going || el !== going || !e.isTrusted) return;
+    going = null;
+    e.stopImmediatePropagation();
+    setTimeout(function() { if (el.isConnected) $(el).trigger('change'); }, 0);
+  }, true);
   $(document).on('shiny:value', function(e) {
     var out = e.target;
+    if (card(out) && at && at.el.classList.contains('pg-in') && out.contains(at.el)) going = at.el;
     if (!card(out) || seen[out.id]) return;
     // (one for each card, for as long as the page is there)
     seen[out.id] = new MutationObserver(function() {

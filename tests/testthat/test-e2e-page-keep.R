@@ -76,5 +76,7 @@ test_that("text typed in a page field stays over a drawing of the form, and is w
   # left: written, whole
   js("document.activeElement.blur()")
   expect_true(wait_for(sprintf("%s.value === 'HALF TYPED'", field("b"))))
+  # (a second one would be written after the first is shown)
+  Sys.sleep(2.5)
   expect_identical(trimws(readLines(log)), c("a one", "b half typed"))
 })
