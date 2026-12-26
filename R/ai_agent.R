@@ -309,6 +309,14 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   })
 }
 
+# The step a run is in, said at once on stderr where the option asks for it
+# (the API's check, .ai_api_check(): when its R process breaks off, its last
+# lines tell where)
+.ai_step_mark <- "[tflplanner step] "
+.ai_step_said <- function(...) {
+  if (isTRUE(getOption("tflplanner.ai_steps"))) cat(.ai_step_mark, ..., "\n", sep = "", file = stderr())
+}
+
 .ai_run <- function(study_dir, rtf, requests, rebuild) {
   fn <- "tfl_ai_run()"
   # (the study's reports read once for the run -- the drafts' checks, the
@@ -348,6 +356,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (is.null(subjects)) subjects <<- .ai_subject_ids(here)
     subjects
   }
+  .ai_step_said("read the drafts")
   res <- withCallingHandlers(tfl_ai_collect_answers(study_dir), message = log_message,
                              warning = log_warning)
   r <- res$reports
@@ -374,6 +383,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   ask <- which(r$status %in% c("ok", "warning") & !is.na(r$file) &
                  (is.null(requests) | r$request %in% requests))
   if (length(ask)) {
+    .ai_step_said("check the drafts: ", paste(unique(r$output_id[ask]), collapse = ", "))
     checks <- withCallingHandlers(
       .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
       message = log_message, warning = log_warning)
@@ -467,6 +477,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
           r$built[i] <- "kept"
           next
         }
+        .ai_step_said("build ", id)
         made <- tryCatch({
           # (a listing whose columns have no widths: fitted to its data, for
           # this build alone, as a table's below)
@@ -514,6 +525,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # a table whose columns have no widths: the usual layout's
             # (the stub wider), for this build alone -- the draft is read, not
             # written; step 4 writes them when it copies it (.ai_adopt_widths())
+            .ai_step_said("build ", id, ": lay out")
             if (isTRUE(rtf)) {
               plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
               w <- tflspec::.ai_table_widths(outs[[id]], o, plan)
@@ -558,6 +570,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       .ai_built_write(".", done)
     }
   }, message = log_message, warning = log_warning)
+  .ai_step_said("write what was found")
   if (built_any || length(log_lines)) .ai_build_log_write(study_dir, gate(log_lines))
   # a report that passed its checks but could not be built: a repair, as
   # for an answer with errors

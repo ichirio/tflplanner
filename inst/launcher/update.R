@@ -149,12 +149,21 @@ for (p in pkgs) {
   say(p, ": now ", installed(p))
 }
 # the app's own packages (tflplanner's .gui_pkgs and .gui_soft_pkgs: in its
-# Suggests, which the installs above leave out), from CRAN when missing; one
+# Suggests, which the installs above leave out) and the sample study's, from
+# CRAN when missing; one
 # that cannot be installed is said and does not stop the update -- the app
 # names what it misses
 app_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny", "sortable",
               "keyring", "httr2")
-miss <- app_pkgs[is.na(vapply(app_pkgs, installed, ""))]
+# what the bundled sample study's reports call and the installs above leave
+# out (its programs and tflspec's helpers name them; a test in tflplanner,
+# test-installer-sample-pkgs.R, keeps this list whole): haven reads and
+# writes its SAS transport data, ggsurvfit draws its Kaplan-Meier figures,
+# broom.helpers is what cardx::ard_regression() (the hazard ratios) needs,
+# ratesci the risk difference's interval
+sample_pkgs <- c("haven", "ggsurvfit", "broom.helpers", "ratesci")
+want <- c(app_pkgs, sample_pkgs)
+miss <- want[is.na(vapply(want, installed, ""))]
 for (p in miss) {
   say(p, ": not installed -> CRAN")
   tryCatch(utils::install.packages(p, lib = lib),

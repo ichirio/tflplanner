@@ -48,7 +48,7 @@
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
-      return(shiny::div(class = "small text-muted",
+      return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
@@ -550,7 +550,7 @@
     now <- pat_now()
     shiny::req(!is.na(now))
     pg_marks(paste0("@", now))
-    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
+    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t, lang)
   })
   # only the user's change, of the report it was drawn for (#418): a code
   # report's style (its template)
@@ -570,7 +570,7 @@
     id <- page_report()
     if (is.null(id)) return(NULL)
     pg_marks(id)
-    .page_form_ui(shiny::isolate(rv$p), id, t)
+    .page_form_ui(shiny::isolate(rv$p), id, t, lang)
   })
   page_write <- function(p2) {
     if (is.null(p2)) return()

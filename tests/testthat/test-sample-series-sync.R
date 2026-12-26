@@ -21,6 +21,12 @@ test_that("the sample's tflspec_v1 copy is the installed tflspec's series", {
     mine <- testthat::test_path("..", "..", "inst", "sample", "SAMPLE-01", "spec", "series", "tflspec_v1")
   }
   skip_if(!dir.exists(mine), "the sample study is not here")
+  # (git may write a checkout's text files with CRLF on Windows: line ends
+  # do not count)
+  text <- function(f) {
+    b <- readBin(f, "raw", file.size(f))
+    b[b != as.raw(13L)]
+  }
   files <- function(d) sort(list.files(d, recursive = TRUE, all.files = TRUE))
   f_src <- files(src)
   f_mine <- files(mine)
@@ -32,8 +38,7 @@ test_that("the sample's tflspec_v1 copy is the installed tflspec's series", {
     in_mine <- f %in% f_mine
     if (in_src && !in_mine) return("missing in the sample")
     if (!in_src && in_mine) return("not in tflspec (add it to the allow-list if deliberate)")
-    if (!identical(unname(tools::md5sum(file.path(src, f))),
-                   unname(tools::md5sum(file.path(mine, f))))) {
+    if (!identical(text(file.path(src, f)), text(file.path(mine, f)))) {
       return("differs from tflspec's")
     }
     ""

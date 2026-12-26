@@ -504,7 +504,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   # a report whose template or code needs a package not installed: said
   # now, not as an error in the middle of the run (#682)
   if ("tfl" %in% parts) {
-    .need_report_pkgs(study$planner, .batch_report_ids(study$planner, only, exclude, batch))
+    .need_report_pkgs(study$planner, .batch_report_ids(study$planner, only, exclude, batch), study = study)
   }
   # leaving reports out, a named batch: the runner that knows how (a study
   # saved by an earlier tflplanner has an older programs/batch.R)
@@ -533,7 +533,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   px <- processx::process$new(
     file.path(R.home("bin"), "Rscript"),
     # the run's R reads neither the user's .Rprofile nor .Renviron (B2, the
-    # user's decision 2026-11-24): its library paths are this R's (R_LIBS)
+    # user's decision 2026-11-24): its library paths are this R's, the
+    # site's others after them (.child_r_env())
     c("--no-init-file", "--no-environ", prog,
       if (!code) "--no-code", if (isTRUE(data)) "--data", only,
       if (length(exclude)) paste0("--exclude=", .batch_exclude(study$planner, exclude)),
@@ -541,8 +542,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     wd = study$path,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep),
-            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
+    env = c(.child_r_env(site_libs = TRUE), TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)

@@ -45,7 +45,8 @@
 # A job's state from the request statuses so far (`status`: NA not sent)
 .ai_api_job_fill <- function(st, status, questions = 0L, cost = 0, current = NA_character_) {
   st$status <- as.list(stats::setNames(as.character(status), st$requests))
-  st$n <- sum(status %in% c(.ai_api_done_status, "stopped"))
+  # (finished only: "5 / 5" with two broken off would read as if all were done)
+  st$n <- sum(status %in% .ai_api_done_status)
   st$counts <- as.list(stats::setNames(vapply(.ai_api_job_counts, function(s) sum(status %in% s), 0L),
                                        .ai_api_job_counts))
   st$questions <- as.integer(questions)
@@ -75,6 +76,8 @@
       "auth"
     } else if (has("stopped at: model not found")) {
       "model"
+    } else if (has("stopped at: the service busy")) {
+      "busy"
     } else if (has(.ai_api_check_broke)) {
       "check"
     } else {
@@ -82,9 +85,10 @@
     }
   }
   # (the first the screen has words for, else the first; what ended the
-  # whole send goes before a check that broke off, which stops its request only)
+  # whole send goes before a check that broke off or a busy service, which
+  # stop their request only)
   k <- vapply(r, kind, "", USE.NAMES = FALSE)
-  i <- c(which(!k %in% c("other", "check")), which(k == "check"), 1L)[1L]
+  i <- c(which(!k %in% c("other", "check", "busy")), which(k %in% c("check", "busy")), 1L)[1L]
   list(kind = k[i], text = r[i])
 }
 
@@ -162,12 +166,12 @@
 #'   and `process` (the [processx::process]).  `tfl_ai_api_jobs()`: a data
 #'   frame, a row a job: `job`, `state` (`"running"`, `"done"`,
 #'   `"cancelled"` -- stopped by the user --, `"stopped"`), `started`,
-#'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
+#'   `ended`, `n` (requests finished), `N`, `ok`, `warning`,
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
 #'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests
 #'   stopped because the AWS keys expired; `"auth"`: the key refused; `"model"`: no such model; `"not_service"`: the
-#'   reply was not the service's, such as a proxy's page; `"check"`: the R process that checks the
+#'   reply was not the service's, such as a proxy's page; `"busy"`: the service busy or failing after every try; `"check"`: the R process that checks the
 #'   drafts broke off; `"other"`; else `NA`) and `reason`
 #'   (that stopped request's reason), `waiting` (`"network"` or `"keys"`
 #'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
@@ -272,6 +276,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   px <- .ai_api_job_spawn(log, study_dir)
   tryCatch(.record_run(px, list(meta = list(study_id = id), path = study_dir), basename(log), kind = "ai_api"),
            error = function(e) NULL)
+  # (its end is told once, whenever the app sees it: ai_job_notice.R)
+  tryCatch(.ai_untold_put(id, study_dir, basename(log)), error = function(e) NULL)
   message(sprintf("Sending %d request%s in the background (job %s). Logs: %s", length(requests),
                   if (length(requests) == 1L) "" else "s", basename(log), log))
   invisible(list(job = basename(log), log_dir = log, requests = requests, input_tokens = sum(est$tokens),

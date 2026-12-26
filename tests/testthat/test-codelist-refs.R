@@ -121,6 +121,16 @@ test_that("a grid with every column read only has no row items in its menu; a ce
   expect_match(as.character(app_ui("en")), ".handsontable td.htDimmed { background-color: #f3f3f3; }", fixed = TRUE)
 })
 
+test_that("a grid's read-only rows are read only in the widget's cells, and only those rows", {
+  d <- data.frame(value = c("A", "B", "C"), label = c("a", "b", "c"), stringsAsFactors = FALSE)
+  g <- .grid(d, "codelists", "k", list(), read_only_rows = c(1L, 3L, 9L), spare = 0L)
+  cells <- Filter(function(cc) isTRUE(cc$readOnly), g$x$cell)
+  # (0-based rows; one cell for each column; row 9 is not in the grid)
+  expect_setequal(vapply(cells, function(cc) as.integer(cc$row), 0L), c(0L, 2L))
+  expect_length(cells, 2L * ncol(d))
+  expect_null(.grid(d, "codelists", "k", list(), spare = 0L)$x$cell)
+})
+
 test_that("a writer's defaults.yml takes the spec's own blocks (code lists, ADaM metadata) from its text", {
   old <- c("# the study's lists", "codelists:", "  SEX: [F, M]", "adam_meta:", "  variables: []",
            "styles:", "  standard: {}", "content:", "  defaults:", "    - plan_style: {}")

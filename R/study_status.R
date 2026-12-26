@@ -168,8 +168,6 @@ study_status <- function(study) {
 run_study <- function(study, output_id = NULL, wait = TRUE) {
   p <- study$planner
   ids <- output_id %||% p$outputs$output_id
-  # a package a report needs, not installed: said before anything runs (#682)
-  .need_report_pkgs(p, ids)
   # a figure printing an ARD's numbers: that ARD first, when it is not made
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
@@ -187,6 +185,9 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     ids <- setdiff(ids, step$stopped)
     need <- setdiff(need, step$stopped)
   }
+  # a package a report needs, not installed: said before anything runs (#682),
+  # from the programs just written, which are what runs
+  .need_report_pkgs(p, ids, study = study)
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
     for (tb in need) {
@@ -210,15 +211,15 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     "for (p in progs) {",
     paste0("  log <- file.path(", encodeString(lay[["logs_preview"]], quote = "\""),
            ", sub(\"[.][Rr]$\", \".log\", p))"),
-    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), shQuote(file.path(",
-           encodeString(lay[["programs_tfl"]], quote = "\""), ", p)),"),
+    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-environ\", shQuote(file.path(",
+           encodeString(lay[["programs_tfl"]], quote = "\""), ", p))),"),
     "                stdout = log, stderr = log)",
     "  cat(if (identical(rc, 0L)) \"OK   \" else \"ERROR\", p, \"\\n\")",
     "  if (!identical(rc, 0L)) bad <- bad + 1L",
     "}",
     "quit(status = if (bad) 1L else 0L)"), f)
-  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), f,
-                              wd = study$path, stdout = NULL,
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-environ", f),
+                              wd = study$path, env = .child_r_env(site_libs = TRUE, wd = study$path), stdout = NULL,
                               stderr = NULL, cleanup = TRUE)
   if (!wait) return(px)
   px$wait()

@@ -82,6 +82,29 @@ test_that("with its results the reports are made and current, and the study open
   s2 <- open_study(s$path)
   expect_setequal(study_status(s2)$status, "ok")
   expect_identical(s2$spec$status, "same")
+  # in the app: a report with no preview yet says that it has been run, and
+  # opens the run's RTF; not one whose definition was changed since (3-9-2-2)
+  got <- character()
+  old <- options(tflplanner.open_folder = function(x) got <<- c(got, x))
+  on.exit(options(old), add = TRUE)
+  testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
+  html <- function(x) paste(as.character(x$html), collapse = "")
+  shiny::testServer(server_for(s$meta$study_id), {
+    type <- stats::setNames(st$type, st$output_id)
+    pane <- c(table = "builder_preview", figure = "tpl_fig_out", listing = "lf_preview_out")
+    for (k in names(pane)) {
+      id <- names(type)[type == k][1L]
+      session$setInputs(nav = "make", target = id, step = "content", content_nav = "content")
+      expect_match(html(output[[pane[[k]]]]), "This report has been run", fixed = TRUE, info = k)
+      session$setInputs(status_open = id)
+      expect_identical(basename(got[length(got)]), basename(st$rtf_path[st$output_id == id]))
+    }
+    session$setInputs(target = "14.1.3")
+    expect_match(html(output$builder_preview), "This report has been run", fixed = TRUE)
+    tpl_fill(session, output, "14.1.3", list(population = "FAS"))
+    session$setInputs(step = "content")
+    expect_match(html(output$builder_preview), "Nothing yet", fixed = TRUE)
+  })
 })
 
 test_that("a changed SPEC marks that report, and no other, to be made again", {

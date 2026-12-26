@@ -280,12 +280,7 @@
   ns <- function(f) get0(f, envir = asNamespace("tflspec"), inherits = FALSE)
   f <- ns(".tpl_def")
   def <- if (is.function(f)) tryCatch(f(template, study$dir), error = function(e) NULL)
-  full <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
-  root <- if (length(study$dir)) paste0(full(study$dir), "/")
-  under <- function(x) {
-    x <- full(x)
-    if (length(root) && startsWith(x, root)) substring(x, nchar(root) + 1L)
-  }
+  under <- function(x) .written_under(study, x)
   series <- sub("/.*$", "", template)
   of <- function(name) {
     if (length(name) != 1L || is.na(name)) return(NULL)
@@ -304,6 +299,13 @@
   }
   list(row = from, arg = function(a, key = "defaults") from(key, a),
        report = function(id) spec("outputs", paste0(id, ".yml")), study = spec)
+}
+# A file's path under the study's folder; NULL when it is not there
+.written_under <- function(study, file) {
+  full <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  root <- if (length(study$dir)) paste0(full(study$dir), "/")
+  file <- full(file)
+  if (length(root) && startsWith(file, root)) substring(file, nchar(root) + 1L)
 }
 # ... said, for a badge's title
 .written_say <- function(file, lang = "en") if (length(file)) sprintf(tr("Written in %s", lang), file)

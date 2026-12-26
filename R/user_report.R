@@ -77,14 +77,14 @@
 #' # (a few seconds: it runs the report's code)
 #' s <- create_sample_study(run = FALSE)
 #' # runs the listing's program up to its report in a fresh R process
-#' res <- preview_code(s, "16.2.7.1")
+#' res <- preview_code(s, "16.2.7")
 #' res$error  # NULL: the code ran
 #' }
 #' options(old)
 #' @export
 preview_code <- function(study, output_id, timeout = 300) {
   # a package the report needs, not installed: said before it runs (#682)
-  .need_report_pkgs(study$planner, output_id)
+  .need_report_pkgs(study$planner, output_id, ard = FALSE)
   code <- data_lines(study$planner, output_id, todo = FALSE)
   if (is.null(code)) stop("The report has no code yet.", call. = FALSE)
   code <- c(.report_id_line(output_id), code)
