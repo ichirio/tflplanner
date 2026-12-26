@@ -160,29 +160,94 @@
   FALSE
 }
 
-# Where a text names a subject of `ids`: the numbers of its lines.  As
-# .ai_holds_id(), but for an id of digits only ("001", "1001"): part of
-# another name (the 001 of the study DMY-001) it is none, and a plain number
-# is one only after the word subject or patient
-.ai_id_lines <- function(text, ids) {
-  lines <- strsplit(enc2utf8(paste(text, collapse = "\n")), "\n", fixed = TRUE)[[1L]]
-  if (!length(lines) || !length(ids)) return(integer())
-  hit <- rep(FALSE, length(lines))
-  all <- paste(lines, collapse = "\n")
-  digits <- grepl("^[0-9]+$", ids)
-  named <- .ai_text_ids(ids[vapply(ids, grepl, NA, x = all, fixed = TRUE, USE.NAMES = FALSE)])
-  for (id in named) {
-    rx <- if (grepl("^[0-9]+$", id)) paste0("(?<![A-Za-z0-9_./:-])", id, "(?![A-Za-z0-9_/:-]|[.][0-9])") else .ai_word(id)
-    hit <- hit | grepl(rx, lines, perl = TRUE)
+# Where a text (one string) names a subject of `ids` (.ai_subject_ids()'s
+# `subject`): a data frame of `start` and `len`, in the text's order, none
+# inside another.  The one rule of what is taken out of a message
+# (.ai_no_subjects()) and of what stops a send (.ai_send_gate()).  An id is
+# seen in any case and with any or no sign between its parts ("zz 77 1003" of
+# ZZ-77-1003); without its first parts too ("77-1003"); its last part
+# alone, when that is letters and digits.  An id, or a last part, of digits
+# only ("1003") may be any number, or a part of another name (the 001 of the
+# study DMY-001): a plain one is seen after the word subject or patient, or
+# "the first:" alone.
+.ai_id_places <- function(text, ids) {
+  none <- data.frame(start = integer(), len = integer())
+  ids <- unique(ids[!is.na(ids) & nchar(ids) >= 3L])
+  if (is.na(text) || !nzchar(text) || !length(ids)) return(none)
+  got <- none
+  take <- function(rx, keep = function(x) rep(TRUE, length(x))) {
+    m <- gregexpr(rx, text, perl = TRUE)[[1L]]
+    if (m[1L] < 0L) return(invisible())
+    len <- attr(m, "match.length")
+    k <- keep(substring(text, m, m + len - 1L))
+    got <<- rbind(got, data.frame(start = as.integer(m)[k], len = len[k]))
   }
-  number <- ids[digits & nchar(ids) >= 3L]
-  if (length(number)) {
-    said <- "(?i)(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005)[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?\\K[0-9]+(?![A-Za-z0-9_%]|[.][0-9])"
-    for (i in grep(said, lines, perl = TRUE)) {
-      hit[i] <- hit[i] || any(regmatches(lines[i], gregexpr(said, lines[i], perl = TRUE))[[1L]] %in% number)
+  sep <- "[ \t_./-]"
+  squash <- function(x) gsub(paste0(sep, "+"), "", tolower(x))
+  digits <- grepl("^[0-9]+$", ids)
+  parts <- lapply(strsplit(tolower(ids), paste0(sep, "+")), function(x) x[nzchar(x)])
+  # the ids written out (only those in the text are looked for)
+  flat <- squash(text)
+  here <- vapply(squash(ids), grepl, NA, x = flat, fixed = TRUE, USE.NAMES = FALSE)
+  for (k in which(here & !(digits & .ai_plain_number(ids)))) {
+    if (digits[k]) {
+      take(paste0("(?<![A-Za-z0-9_./:-])", ids[k], "(?![A-Za-z0-9_/:-]|[.][0-9])"))
+    } else if (nchar(squash(ids[k])) >= 6L && grepl("[0-9]", ids[k])) {
+      take(paste0("(?i)(?<![A-Za-z0-9_])(?<!(?<![0-9])0[.])",
+                  paste(vapply(parts[[k]], .ai_literal, ""), collapse = paste0(sep, "*")), "(?![A-Za-z0-9_])"))
+    } else {
+      take(paste0(if (grepl("[0-9]", ids[k])) "(?i)", .ai_word(ids[k])))
     }
   }
-  which(hit)
+  # without the first parts
+  tails <- unique(unlist(lapply(parts[lengths(parts) > 2L], function(x) {
+    vapply(2:(length(x) - 1L), function(a) paste(x[a:length(x)], collapse = "-"), "")
+  })))
+  tails <- tails[nchar(gsub("-", "", tails, fixed = TRUE)) >= 6L & grepl("[0-9]", tails)]
+  if (length(tails)) {
+    take("(?<![A-Za-z0-9_./:-])[A-Za-z0-9]+(?:[_/-][A-Za-z0-9]+)+(?![A-Za-z0-9_/:-])",
+         function(x) gsub("[_/]", "-", tolower(x)) %in% tails)
+  }
+  last <- unique(vapply(parts[lengths(parts) > 1L], function(x) x[length(x)], ""))
+  # (one last part for all: no subject's)
+  if (length(last) < 2L) last <- character()
+  word <- last[nchar(last) >= 4L & grepl("[0-9]", last) & grepl("[a-z]", last)]
+  if (length(word)) {
+    take("(?<![A-Za-z0-9_])[A-Za-z0-9]{4,}(?![A-Za-z0-9_])", function(x) tolower(x) %in% word)
+  }
+  number <- c(ids[digits], last[nchar(last) >= 3L & grepl("^[0-9]+$", last)])
+  if (length(number)) {
+    take(paste0("(?i)(?:(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005)",
+                "[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?",
+                "|the first(?: is|:)[^A-Za-z0-9\n]{1,3})",
+                "\\K[0-9]+(?![A-Za-z0-9_%\u540d\u4eba\u4f8b]|[.][0-9])"),
+         function(x) x %in% number)
+  }
+  if (!nrow(got)) return(none)
+  got <- got[order(got$start, -got$len), , drop = FALSE]
+  end <- got$start + got$len
+  got <- got[c(TRUE, got$start[-1L] >= cummax(end)[-nrow(got)]), , drop = FALSE]
+  rownames(got) <- NULL
+  got
+}
+
+# The numbers of a text's lines that name a subject
+.ai_id_lines <- function(text, ids) {
+  text <- enc2utf8(paste(text, collapse = "\n"))
+  at <- .ai_id_places(text, ids)$start
+  if (!length(at)) return(integer())
+  ends <- gregexpr("\n", text, fixed = TRUE)[[1L]]
+  unique(findInterval(at, if (ends[1L] > 0L) ends else integer()) + 1L)
+}
+
+# A text with <subject> for each of them
+.ai_ids_out <- function(text, ids) {
+  p <- .ai_id_places(text, ids)
+  for (k in rev(seq_len(nrow(p)))) {
+    text <- paste0(substr(text, 1L, p$start[k] - 1L), "<subject>",
+                   substr(text, p$start[k] + p$len[k], nchar(text)))
+  }
+  text
 }
 
 # 6-6-4-3-2, at the send itself: every text of the body (a Messages API
@@ -230,11 +295,16 @@
 # Texts without the subjects: an id as a whole word is <subject>; a value
 # in quotes that is not in `known` is "<value>".  Backticked and unquoted
 # names stay (what the draft needs fixing), and a number alone.  `known`
-# NULL: the ids only (titles, headers, labels).
+# NULL: the ids only (titles, headers, labels).  `ids`: .ai_subject_ids()'s
+# list: the subjects' ids as .ai_id_places() finds them -- what the send
+# would be stopped for is out --, the other identifying values as they are.
 .ai_no_subjects <- function(text, ids, known = NULL) {
   if (!length(text)) return(text)
   text <- enc2utf8(as.character(text))
   todo <- which(!is.na(text) & nzchar(text))
+  if (!is.list(ids)) ids <- list(all = ids)
+  text[todo] <- vapply(text[todo], .ai_ids_out, "", ids = ids$subject, USE.NAMES = FALSE)
+  ids <- ids$all
   quoted <- "\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019"
   # (the texts pasted once: most ids are in none of them -- and only those
   # in them are then sorted)
@@ -280,7 +350,7 @@
     if (!length(x) || !any(!is.na(x) & nzchar(x))) return(x)
     if (is.null(ids)) ids <<- .ai_subject_ids(study_dir)
     if (quoted && is.null(known)) known <<- .ai_known_words(study_dir)
-    .ai_no_subjects(x, ids$all, if (quoted) known)
+    .ai_no_subjects(x, ids, if (quoted) known)
   }
 }
 
