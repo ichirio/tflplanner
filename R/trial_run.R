@@ -466,6 +466,17 @@
 
 .trial_layout <- function(k) study_layout()[[k]]
 
+# The environment of the trial's R: this session's libraries, as every R the
+# app starts has them (.child_r_env(): a site profile that sets .libPaths()
+# does not replace them).  Until that is in this branch: R_LIBS, as run_batch()
+# did.
+.trial_child_env <- function() {
+  if (exists(".child_r_env", mode = "function")) {
+    return(.child_r_env(site_libs = TRUE))
+  }
+  c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+}
+
 # Start a waiting run of the session when a place is free
 .trial_pump <- function(key = .trial_key()) {
   e <- .trial_reg[[key]]
@@ -487,7 +498,7 @@
     # .Renviron, the library paths this R's
     c("--no-init-file", "--no-environ", "go.R"),
     wd = e$dir, stdout = file.path(e$dir, "run.out"), stderr = file.path(e$dir, "run.err"),
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .trial_child_env(),
     cleanup = TRUE, cleanup_tree = TRUE)
   pid <- px$get_pid()
   created <- .proc_created(pid)
