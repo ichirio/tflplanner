@@ -97,13 +97,15 @@ $(document).on('change', '.pg-ins-sel', function() {
   f.focus(); f.selectionStart = f.selectionEnd = a + tk.length;
   $(f).trigger('change');
 });
-// drawn again: the field in focus, and where the page was (no jump)
+// drawn again: the field in focus, and where the page was (no jump); a field
+// elsewhere that has the focus by now keeps it, and what is typed in it
 $(document).on('shiny:value', function(e) {
   if (e.name !== 'page_form' && e.name !== 'pat_form') return;
   var y = rpScrollY();
   setTimeout(function() {
     rpScrollTo(y);
-    if (!window.pgFocus) return;
+    var at = document.activeElement;
+    if (!window.pgFocus || (at && at !== document.body && !$(at).hasClass('pg-in'))) return;
     var el = $('.pg-in').filter(function() { return $(this).data('key') === window.pgFocus; });
     if (el.length) el[0].focus({preventScroll: true});
   }, 0);
