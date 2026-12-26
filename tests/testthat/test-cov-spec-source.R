@@ -135,18 +135,6 @@ test_that("a part in a few words: none, a long text cut, a design, a vector", {
   expect_identical(s[3], "its settings \u2192 its settings")
 })
 
-test_that("a copy in a zip is read like a folder", {
-  skip_on_cran()
-  home <- local_home()
-  cov_src_study()
-  z <- file.path(home, "copy.zip")
-  export_spec_files("CS-1", z)
-  pv <- preview_spec_import("CS-1", z)
-  expect_true(pv$ok)
-  expect_identical(pv$parts, character())
-  expect_true(any(startsWith(pv$files, "spec/outputs/")))
-})
-
 test_that("a report's unsaved spec that cannot be set is said in a warning, the merge going on", {
   base <- list(spec = list(outputs = list(A = list(x = 1))))
   mine <- list(spec = list(outputs = list(A = list(x = 2))))

@@ -126,6 +126,7 @@ test_that("the exported zip holds YAML only, comes back unchanged, and with an e
   pv <- preview_spec_import("IM-1", z)
   expect_true(pv$ok)
   expect_length(pv$parts, 0L)
+  expect_true(any(startsWith(pv$files, "spec/outputs/")))
   # edited
   out <- file.path(home, "copy")
   utils::unzip(z, exdir = out)

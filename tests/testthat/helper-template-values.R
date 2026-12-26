@@ -79,3 +79,12 @@ e2e_study <- function(id, datasets, home) {
   invisible(suppressMessages(register_study(d, home = home)))
   list(path = d, data = dat)
 }
+
+# The value a template's argument starts a test's report with: the study's, else
+# the template's default (a `!series` one from `series`, the series' values),
+# else (`sample`) its sample value
+.tpl_dialog_start <- function(x, study = NULL, sample = FALSE, series = NULL) {
+  .tpl_study_value(study, x) %||% x$default %||%
+    (if (!identical(.tpl_type(x), "table")) .tpl_series_value(study, NULL, x, series)) %||%
+    if (isTRUE(sample) && length(x$sample)) x$sample
+}

@@ -143,20 +143,13 @@ test_that("the code dialog's set control has its (?), the flags note behind it (
   })
 })
 
-test_that("the dialog's argument of role population is an argument as any other: the setter writes the report's set from it (canon 12-21, review H5)", {
+test_that("f_forest_hr's argument of role population is its optional `population` (canon 12-21, review H5)", {
   # (tflspec_v1/f_forest_hr: its `population` of role population, optional)
   v1 <- "tflspec_v1/f_forest_hr"
   skip_if_not(v1 %in% .tpl_list("figure")$name)
   p1 <- .tpl_params(v1)
   expect_identical(.tpl_role_arg(p1), "population")
   expect_false(isTRUE(p1$population$required))
-  c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A", ref_group = "Control"))
-  expect_null(attr(c1, "missing"))
-  expect_null(attr(c1, "population"))
-  expect_identical(c1$population, "SAF")
-  d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A", ref_group = "Control"))
-  expect_null(attr(d1, "missing"))
-  expect_null(d1$population)
 })
 
 test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the builder: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {

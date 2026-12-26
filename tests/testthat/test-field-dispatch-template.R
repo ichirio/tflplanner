@@ -1,27 +1,18 @@
-# The one field dispatcher draws every template field as before (step 2 of
-# s1-tools one-dispatcher-plan-2026-11-25.md: no visible change).  A walk,
-# not cases: every parameter of every template of the sample study's series
-# (SAMPLE-01, tflspec_v1) and of the test series (local_test_series()),
-# drawn by tpl_widget() -- the template surface of field_ui() -- and by
-# .legacy_tpl_widget(), the verbatim copy of tpl_widget() before the move
-# (helper-legacy-fields.R), in the server's environment.  The two HTML
-# strings must be the same.  Values: none (the default shown), "(none)"
-# (tflspec::tfl_unset()) and the values field_samples() gives the field's
-# type.  The callers' ways: the dialog's required and more arguments (the
-# suggestion, the data rows) and the template card's (its args, rows and the
-# "(none)" of a study reference).  The argument of role population is left
-# out: it was a look of its own before (the report's set control), it is a
-# pick of the study's populations now (canon 12-21, a change on purpose;
-# its own tests in test-srv-add-report-gaps.R).  So is a column header (known
-# by its type): the header's own form now (3-9-1-1, a change on purpose; its
-# tests in test-header-arg.R).
+# Every field of every template draws.  A walk, not cases: every parameter of
+# every template of the sample study's series (SAMPLE-01, tflspec_v1) and of
+# the test series (local_test_series()), drawn by tpl_widget() -- the template
+# surface of field_ui() -- in the server's environment as the template's card
+# draws it, with and without the "(none)" of a study reference.  Values: none
+# (the default shown), "(none)" (tflspec::tfl_unset()) and the values
+# field_samples() gives the field's type.  Each draws without an error and has
+# the field's id.  The argument of role population (a pick of the study's
+# populations, test-srv-add-report-gaps.R) and a column header (the header's
+# own form, test-header-arg.R) are drawn another way and have their own tests.
 
-# a field's HTML (an error: its message -- both must fail alike); an id
-# drawn at random by a widget made the same in both
+# a field's HTML; an error: its message
 .tdispatch_html <- function(f) {
-  h <- tryCatch(as.character(htmltools::doRenderTags(shiny::isolate(f()))),
-                error = function(e) paste("<error>", conditionMessage(e)))
-  gsub("(bslib-[a-z-]+-)[0-9]+", "\\1N", h)
+  tryCatch(as.character(htmltools::doRenderTags(shiny::isolate(f()))),
+           error = function(e) paste("<error>", conditionMessage(e)))
 }
 
 # a value in a failure's message
@@ -33,7 +24,7 @@
   c(list(NULL, tflspec::tfl_unset()), sm)
 }
 
-test_that("every template field draws as before the dispatcher (the sample's series, the test series)", {
+test_that("every template field draws, with every kind of value (the sample's series, the test series)", {
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
@@ -45,21 +36,15 @@ test_that("every template field draws as before the dispatcher (the sample's ser
   acc$tpls <- character()
   suppressWarnings(suppressMessages(shiny::testServer(
     function(input, output, session) app_server(input, output, session, s), {
-      # (the report's purpose, read by a required set's suggestion)
-      session$setInputs(modal_desc = "Adverse events, safety population")
       env <- Filter(function(e) is.environment(e) && exists("tpl_widget", envir = e),
                     lapply(session$userData, function(x) if (is.function(x)) environment(x) else x))
-      senv <- env[[1L]]
-      new_w <- get("tpl_widget", envir = senv)
-      old_w <- .legacy_tpl_widget
-      environment(old_w) <- senv
-      tpl_label <- get("tpl_label", envir = senv)
-      same <- function(what, ...) {
-        a <- list(...)
-        new <- .tdispatch_html(function() do.call(new_w, a))
-        old <- .tdispatch_html(function() do.call(old_w, a))
+      tpl_widget <- get("tpl_widget", envir = env[[1L]])
+      tpl_label <- get("tpl_label", envir = env[[1L]])
+      draws <- function(what, id, ...) {
+        h <- .tdispatch_html(function() tpl_widget(id, ...))
         acc$n <- acc$n + 1L
-        if (!identical(new, old)) acc$bad <- c(acc$bad, what)
+        if (startsWith(h, "<error>")) acc$bad <- c(acc$bad, paste(what, h)) else
+          if (!grepl(id, h, fixed = TRUE)) acc$bad <- c(acc$bad, paste(what, "has no", id))
       }
       tt <- do.call(rbind, lapply(report_types(), .tpl_list))
       tps <- unique(c(tt$name, "tflplanner_test/params"))
@@ -68,7 +53,6 @@ test_that("every template field draws as before the dispatcher (the sample's ser
         prm_all <- .tpl_params(n)
         prm <- .tpl_shown(prm_all)
         drows <- .tpl_data_rows(n, params = prm_all)
-        id <- function(a) paste0("mtpl_", .tpl_id_part(n), "__", .tpl_id_part(a))
         role <- .tpl_role_arg(prm_all)
         for (x in prm_all) {
           if (identical(x$name, role) || .tpl_is_header(x)) next
@@ -76,15 +60,11 @@ test_that("every template field draws as before the dispatcher (the sample's ser
           acc$types <- c(acc$types, type)
           for (v in .tdispatch_values(x, n, type)) {
             what <- sprintf("%s: %s = %s [%s]", n, x$name, .tdispatch_show(v), type)
-            # (the dialog: its required and more arguments)
-            same(paste(what, "dialog"), id(x$name), x, v, params = prm,
-                 say_first = TRUE, tpl = n, rows = drows)
-            # (the template card: the report's args, a study reference's "(none)")
             for (none in c(FALSE, TRUE)) {
-              same(paste(what, "card, none =", none), paste0("tpl_", .tpl_id_part(n), "__", x$name), x, v,
-                   params = prm, rows = drows, name = n, none = none,
-                   label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, if (none) "key"),
-                                       shiny::span(class = "rp-tpl-arg-marks", "mark")))
+              draws(paste(what, "none =", none), paste0("tpl_", .tpl_id_part(n), "__", x$name), x, v,
+                    params = prm, rows = drows, name = n, tpl = n, none = none,
+                    label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, if (none) "key"),
+                                        shiny::span(class = "rp-tpl-arg-marks", "mark")))
             }
           }
         }

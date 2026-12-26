@@ -48,19 +48,6 @@ test_that("ards keep a call's keys; a fixed sheet still drops a column it has no
   expect_false("no_such" %in% names(a))
 })
 
-test_that("the open columns survive the study's ARD copy (JSON) read back", {
-  skip_if_no_item_sheets()
-  p <- new_planner()
-  p <- set_ard_rows(p, "conditions", "T-3",
-                    data.frame(analysis_id = "ORR", row = "1", subgroup = "ALL", where = "TRUE"))
-  f <- tempfile(fileext = ".json")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(jsonlite::toJSON(p$ard, dataframe = "columns", na = "null", auto_unbox = FALSE), f)
-  back <- .read_ard_json(f)
-  expect_identical(back$conditions$subgroup, "ALL")
-  expect_identical(back$conditions$where, "TRUE")
-})
-
 test_that("the sheets' own help is tflspec's, shown in Japanese too", {
   skip_if_no_item_sheets()
   for (s in c("conditions", "ards")) {

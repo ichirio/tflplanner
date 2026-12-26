@@ -215,28 +215,3 @@ nav_hint <- function(text, where = c("group", "field"), lang = "en") {
   if (is.character(text)) text <- tr(text, lang)
   shiny::div(class = paste("rp-nav-hint", paste0("rp-nav-", where)), text)
 }
-
-# ---- adding an item --------------------------------------------------------------------
-
-# the functions offered: a named vector (value fn, name "meaning (fn)"),
-# in the schema's rank
-.item_choices <- function(schema, kinds = NULL, lang = "en") {
-  if (!length(schema)) return(character())
-  nms <- names(schema)
-  keep <- vapply(nms, function(n) {
-    e <- schema[[n]]
-    if (is.null(kinds)) return(TRUE)
-    if ("plan" %in% kinds && grepl("^(table_plan$|plan_)", n)) return(TRUE)
-    fig <- e$figure
-    !is.null(fig) && any(fig %in% kinds)
-  }, NA)
-  nms <- nms[keep]
-  if (!length(nms)) return(character())
-  rank <- vapply(nms, function(n) as.numeric(schema[[n]]$rank %||% 9999), 0)
-  nms <- nms[order(rank, nms)]
-  labels <- vapply(nms, function(n) {
-    m <- .label_text(schema[[n]]$label, lang)
-    if (is.null(m)) paste0(n, "()") else paste0(m, " (", n, "())")
-  }, "")
-  stats::setNames(nms, labels)
-}

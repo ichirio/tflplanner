@@ -376,17 +376,6 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   out
 }
 
-# the copy in the study folder, read back
-.read_ard_json <- function(f) {
-  x <- jsonlite::fromJSON(f, simplifyVector = TRUE)
-  stats::setNames(lapply(names(.ard_sheets()), function(s) {
-    d <- x[[s]]
-    d <- if (is.null(d) || !length(d)) data.frame() else
-      as.data.frame(lapply(d, as.character), stringsAsFactors = FALSE)
-    .normalize_ard_sheet(d, s)
-  }), names(.ard_sheets()))
-}
-
 #' Run a report's analyses, or the whole study's
 #'
 #' Runs [tflspec::tfl_ard_code()] in its own R process from the study folder,

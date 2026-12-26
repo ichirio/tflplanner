@@ -70,29 +70,7 @@ test_that("3-3-8 an argument written at the default has its own badge and stays 
                           function(x) !isTRUE(x$required) && !.tpl_is_key(x), NA)))
 })
 
-test_that("3-1-14-3 the dialog of full reports starts with the sample values; emptied, they are not written", {
-  prm <- .tpl_params("tflspec_v1/t_summary")
-  expect_null(.tpl_dialog_start(prm$continuous))
-  expect_identical(.tpl_dialog_start(prm$continuous, sample = TRUE), c("AGE", "HEIGHTBL"))
-  raws <- list(population = "SAF", by = "TRT01A", continuous = c("AGE", "HEIGHTBL"), categorical = character())
-  a <- .tpl_dialog_args(prm, raws, sample = TRUE)
-  expect_identical(a$continuous, c("AGE", "HEIGHTBL"))
-  expect_null(a$categorical)
-  # a `!series` default is the field's start too, and no edit when it is left
-  sv <- .tpl_series_values(NULL, "tflspec_v1/t_event")
-  ev <- .tpl_params("tflspec_v1/t_event")
-  expect_identical(.tpl_dialog_start(ev$population, series = sv), "SAF")
-  expect_identical(.tpl_dialog_start(ev$missing_label %||% prm$missing_label, series = sv), sv$missing_label)
-  raws$missing_label <- sv$missing_label
-  expect_null(.tpl_dialog_args(prm, raws, series = sv)$missing_label)
-  # a required one: its rows as the table field sends them; emptied, it is missing
-  prm <- .tpl_params("tflspec_v1/t_event")
-  smp <- .tpl_dialog_start(prm$events, sample = TRUE)
-  expect_length(smp, 2L)
-  raws <- list(population = "SAF", by = "TRT01A", from = "ADAE")
-  expect_identical(attr(.tpl_dialog_args(prm, raws, sample = TRUE), "missing"), "events")
-  raws$events <- .tpl_table_state(smp, prm$events)
-  expect_equal(.tpl_dialog_args(prm, raws, sample = TRUE)$events, smp, ignore_attr = TRUE)
+test_that("2-4-1-7 a full report added has the sample values of the arguments with no default, and resolves", {
   p <- rp_sample()$planner
   for (nm in c("t_summary", "t_dm_baseline", "t_event")) {
     p <- add_output(p, paste0("T-ZZ-", nm), template = c(

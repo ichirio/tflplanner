@@ -186,8 +186,11 @@ test_that("a card of a series function reads its definition in its report's scop
   # (an argument ggplot2 also has: its @param text, not ggplot2's help)
   expect_identical(.arg_help("demo_curves", "linewidth"), "The curves' line width.")
   expect_true(.args_known("demo_curves"))
-  # "+ Add an item" offers it among a figure's plots; out of scope, not
-  plots <- function() .item_choices(.in_cards_scope(tflspec::tfl_schema()), "plot")
+  # it is among the functions of a figure's plot; out of scope, not
+  plots <- function() {
+    s <- .in_cards_scope(tflspec::tfl_schema())
+    names(s)[vapply(s, function(e) "plot" %in% e$figure, NA)]
+  }
   expect_true("demo_curves" %in% plots())
   expect_match(args_to_r("demo_curves", list(strata = "TRT01A")), "^strata = .*TRT01A")
   # (its definitions table, as a tflspec function's)

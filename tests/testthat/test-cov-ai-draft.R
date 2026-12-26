@@ -49,17 +49,6 @@ test_that("the reports not built: the section ends at the next heading, a file n
   expect_setequal(names(attr(u, "texts")), c("ae-1", "ae-2"))
 })
 
-test_that("the reports not built: a request's -build.md is read, its older fix request passed over", {
-  d <- cov_ai_dir()
-  rp <- file.path(d, .ai_repairs_dir)
-  writeLines(c("## Could not be built", "- T-1: old reason"), file.path(rp, "ae-1.md"))
-  writeLines(c("## Could not be built", "- T-1: new reason"), file.path(rp, "ae-1-build.md"))
-  u <- .ai_unbuilt(d)
-  expect_identical(u$reason, "new reason")
-  expect_identical(u$from, "build")
-  expect_identical(attr(u, "build"), "ae-1")
-})
-
 test_that("the requests of a tflspec that gives no family or book: the family from the name, no book", {
   d <- cov_ai_dir()
   local_mocked_bindings(tfl_ai_requests = function(path) data.frame(

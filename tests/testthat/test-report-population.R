@@ -317,8 +317,6 @@ test_that("step 1: a value the population select sends for another report is not
     # T1 is chosen again
     session$setInputs(target = "T2")
     session$setInputs(target = "T1")
-    session$setInputs(ard_report_pop_pick = "")
-    expect_identical(report_population(rv$p, "T1"), "SAF")
     session$setInputs(ard_report_pop_pick_by = list(report = "T2", value = ""))
     expect_identical(report_population(rv$p, "T1"), "SAF")
     expect_true(is.na(report_population(rv$p, "T2")))

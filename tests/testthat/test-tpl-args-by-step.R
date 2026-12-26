@@ -240,12 +240,11 @@ test_that("T-14-1-1T's analysis set is seen in step 1 (data) (#751 item 6)", {
   invisible(tfl_copy_templates(s$path))
   s <- suppressMessages(reload_from_spec(s, home = home))
   suppressMessages(save_study(s, home = home))
-  # what tflspec resolves: the report's set, the template's analysis data with theirs
-  pv <- .tpl_pop_view(s$planner, "T-14-1-1T")
-  expect_identical(pv$population, "SAF")
-  expect_identical(pv$rows$id, "adsl_sub")
-  expect_identical(pv$rows$from, "ADSL")
-  expect_identical(pv$rows$population, "SAF")
+  # what tflspec resolves: the template's analysis data, with the report's set
+  expect_identical(.o_population(s$planner$spec$outputs[["T-14-1-1T"]]), "SAF")
+  ad <- .tpl_resolved(s$planner, "T-14-1-1T")$ard$analysis_data
+  expect_identical(vapply(ad, function(x) as.character(x$id), ""), "adsl_sub", ignore_attr = TRUE)
+  expect_identical(as.character(ad[[1L]]$from), "ADSL")
   # the data step shows them: the analysis data as a card each (R/data_card.R),
   # the set as the template's argument of role population -- no line or
   # table of its own above them

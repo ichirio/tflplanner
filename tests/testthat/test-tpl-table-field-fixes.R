@@ -275,12 +275,12 @@ test_that("a map argument with a name changed is not its default", {
   # (values with no names, as a field reads them back: the default still)
   y <- list(name = "breaks", default = c("a", "b"))
   expect_length(.tpl_set_arg(list(), y, c("a", "b")), 0L)
-  # (the add dialog's comparison of a table)
+  # (the comparison of a table's rows: its names are among what it says)
   cells <- .tpl_params("tflspec_v1/t_summary")$cells
   d <- cells$default
-  expect_true(.tpl_same_value(d, d, "table", cells))
+  expect_identical(.tpl_table_key(d, cells), .tpl_table_key(cells$default, cells))
   names(d)[[2L]] <- "Mean (Std Dev)"
-  expect_false(.tpl_same_value(d, cells$default, "table", cells))
+  expect_false(identical(.tpl_table_key(d, cells), .tpl_table_key(cells$default, cells)))
 })
 
 test_that("a table whose default entries are R shows their code, and an edit of one row leaves the others as they were", {
@@ -451,7 +451,7 @@ test_that("every map argument of the shipped templates: shown = written, an entr
       # (the default as the field draws it, sent back: nothing new)
       back <- .tpl_field_arg(st(rows), "table", prm, d, echo = FALSE)
       expect_identical(names(back), names(d), info = lab)
-      expect_true(.tpl_same_value(back, d, "table", prm), info = lab)
+      expect_identical(.tpl_table_key(back, prm), .tpl_table_key(d, prm), info = lab)
       # (each row's text typed over: that entry is written as typed, the others as they were)
       for (i in seq_along(rows)) {
         r2 <- rows

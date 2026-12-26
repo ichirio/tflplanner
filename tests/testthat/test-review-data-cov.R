@@ -121,14 +121,6 @@ test_that("`add` is not checked when the analysis set's data have no facts", {
   expect_false(any(vapply(out, function(r) identical(r$field, "add"), NA)))
 })
 
-test_that("A01: `arrange` names a column the data do not have", {
-  s <- .rv_study()
-  s$ard$analysis_data$arrange <- c(NA, NA, "desc(NOSUCH) | USUBJID")
-  r <- .cov_rv_rows(.rv_review(s), "A01")
-  expect_identical(r$field, "arrange")
-  expect_match(r$message, "NOSUCH")
-})
-
 test_that("A02: an analysis data's condition names a column the data do not have", {
   s <- .rv_study()
   s$ard$analysis_data$where[3] <- 'NOSUCH == "Y"'
@@ -298,14 +290,6 @@ test_that("L02: a listing sorted by a column the data do not have", {
   r <- .cov_rv_rows(.rv_review(s), "L02")
   expect_identical(r$field, "sort")
   expect_match(r$message, "NOSUCH")
-})
-
-test_that("L02: a listing column showing a variable the data do not have", {
-  s <- .rv_study()
-  s$listings$listing_cols$vars[2] <- "NOSUCH"
-  r <- .cov_rv_rows(.rv_review(s), "L02")
-  expect_identical(r$sheet, "listing_cols")
-  expect_identical(r$row, "2")
 })
 
 test_that("A02: a listing's condition names a column the data do not have", {

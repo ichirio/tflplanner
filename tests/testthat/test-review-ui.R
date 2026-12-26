@@ -51,7 +51,9 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     tb <- output$`review-table`
     expect_match(tb, "SEX", fixed = TRUE)
     session$setInputs(`review-levels` = "error")
-    expect_false(grepl("A06", jsonlite::toJSON(review_now()[0, ]), fixed = TRUE))
+    # (A06 is one to check, not an error: its row is not listed then)
+    expect_true(all(r$level[r$rule == "A06"] == "check"))
+    expect_false(grepl("SEX", output$`review-table`, fixed = TRUE))
     # the head's link: the tab, that report and that level
     session$setInputs(review_goto = list(id = "T1", level = "check"))
     session$setInputs(`review-levels` = c("error", "check", "hand"))
@@ -160,12 +162,22 @@ test_that("the deep check is the Review tab's (the Runs tab has no check card)",
   expect_match(ui, "review-deep", fixed = TRUE)
   local_home()
   new_study("RV", planner = .rv_ui_study())
+  n <- 0L
+  read <- .rule_p01
+  local_mocked_bindings(.rule_p01 = function(...) {
+    n <<- n + 1L
+    read(...)
+  })
   shiny::testServer(server_for("RV"), {
-    review_now <- session$userData$review_now
     session$elapse(2100)
+    # nothing read or listed till it is pressed; pressed: the definition read
+    # as the programs do, and the tab has a check to list
+    expect_identical(n, 0L)
+    expect_null(session$userData$check_now())
     session$setInputs(`review-deep` = 1)
     session$elapse(2100)
-    expect_s3_class(review_now(), "tfl_review")
+    expect_identical(n, 1L)
+    expect_s3_class(session$userData$check_now(), "tfl_review")
   })
 })
 

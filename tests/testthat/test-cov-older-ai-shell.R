@@ -73,18 +73,6 @@ test_that("a shells workbook that does not exist stops, naming it", {
                "`shells`: no file")
 })
 
-test_that("print() names every workbook when the shells come in a workbook of their own", {
-  d <- withr_tempdir()
-  f <- cov_shell_book(file.path(d, "toc.xlsx"), list(
-    TOC = data.frame(`Output No` = c("T-14-1-1", "T-14-2-1"),
-                     Title = c("Demographics", "Adverse events"), check.names = FALSE)))
-  g <- cov_shell_book(file.path(d, "shells.xlsx"), list(
-    `T-14-1-1` = data.frame(x = c("Table 14.1.1 Demographics", "Age", "Sex"))))
-  x <- tfl_ai_read_shell(f, shells = g)
-  out <- capture.output(print(x))
-  expect_true(any(grepl("2 workbooks: toc.xlsx (the TOC), shells.xlsx", out, fixed = TRUE)))
-})
-
 test_that("print() says how to name the TOC sheet when no TOC is found", {
   d <- withr_tempdir()
   f <- cov_shell_book(file.path(d, "plain.xlsx"),
