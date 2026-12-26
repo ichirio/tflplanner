@@ -38,7 +38,7 @@
   at <- grep("^#  Generated  :", code)[1L]
   chk <- .body_hash(code)
   code <- append(code, paste("#  Checksum   :", chk), at)
-  .save_write(f, writeLines(enc2utf8(code), f, useBytes = TRUE))
+  .save_write(f, .write_lf(code, f))
   invisible(chk)
 }
 
@@ -96,7 +96,7 @@
   y <- y[order(y$program), , drop = FALSE]
   rownames(y) <- NULL
   if (identical(y, x)) return(invisible(FALSE))
-  .save_write(.def_file(dir), utils::write.csv(y, .def_file(dir), row.names = FALSE))
+  .save_write(.def_file(dir), .write_csv_lf(y, .def_file(dir)))
   invisible(TRUE)
 }
 .program_checksum <- function(lines) {
