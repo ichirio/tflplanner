@@ -89,3 +89,21 @@ test_that("a run that ends before its folder: its output is in the home, the rec
   expect_identical(r$output, readLines(out, warn = FALSE))
   expect_false(dir.exists(file.path(s$path, "runs")) && length(list.files(file.path(s$path, "runs"))) > 0L)
 })
+
+test_that("study_user.R with an absolute path: the real run is refused, no run folder, the box names the file and line", {
+  skip_on_cran()
+  skip_if_not_installed("rtfreporter")
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  for (line in c('x <- readRDS("/data/adsl.rds")', 'x <- readRDS("C:/data/adsl.rds")', 'x <- readRDS("//server/share/adsl.rds")')) {
+    f <- file.path(s$path, .study_user_path())
+    writeLines(line, f)
+    r <- suppressMessages(run_batch(s, "ard", only = "T-14-1-2"))
+    expect_false(r$ok, info = line)
+    expect_false(dir.exists(file.path(s$path, "runs")) && length(list.files(file.path(s$path, "runs"))) > 0L, info = line)
+    w <- .run_ended_why(r$output)
+    expect_identical(w$kind, "paths", info = line)
+    expect_match(w$detail[[1L]], "programs/study_user.R:1:", fixed = TRUE)
+    expect_match(w$detail[[1L]], "is an absolute path", fixed = TRUE)
+  }
+})
