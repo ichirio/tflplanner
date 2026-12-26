@@ -644,27 +644,28 @@ derive:
   hierarchy_sort_rd_no_ref: {if: "{ref_group}", then: "", else: "{hierarchy_sort_rd}"}
 check:
   - fail: {value: "{hierarchy_rd_by_many}"}
-    args: [ref_group, by]
+    marks: [by, ref_group]
     message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
   - fail: {value: "{hierarchy_rd_no_ref}"}
-    args: [compare]
+    marks: [compare, ref_group]
     message: "compare needs ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_min_diff_no_ref}"}
-    args: [min_diff]
+    marks: [min_diff, ref_group]
     message: "min_diff is a risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_rd_and_worst}"}
+    marks: [ref_group, worst_var]
     message: "ref_group (the risk difference) and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_levels_column}"}
-    args: [sort_by, sort_column]
+    marks: [sort_column, sort_by]
     message: "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff."
   - fail: {value: "{hierarchy_sort_rd_no_ref}"}
-    args: [sort_by, ref_group]
+    marks: [sort_by, ref_group]
     message: "sort_by risk_diff orders the rows by the risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_events_worst}"}
-    args: [event_count, worst_var]
+    marks: [event_count, worst_var]
     message: "event_count and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_events_rd}"}
-    args: [event_count, ref_group]
+    marks: [event_count, ref_group]
     message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub

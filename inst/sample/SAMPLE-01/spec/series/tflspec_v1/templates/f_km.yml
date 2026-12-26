@@ -539,10 +539,11 @@ derive:
   legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
 check:
   - fail: {value: "{cox_no_ref}"}
+    marks: [summary_stats, ref_group]
     args: [ref_group]
     message: "needs ref_group for hr and hr_ci: give the control group, one of the values of {by}."
   - fail: {value: "{compare_no_ref}"}
-    args: [compare]
+    marks: [compare, ref_group]
     message: "compare needs ref_group: give the control group, one of the values of {by}."
 data:
   - id: adsl_sub

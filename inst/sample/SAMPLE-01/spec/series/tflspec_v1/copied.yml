@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9239
     template: f_km
-  at: 2026-12-25 12:00:00
-  md5: 0a0ef7ddb7ecdfe2e02c8506818e5bbc
+  at: 2026-12-25 16:32:53
+  md5: 2790100b80a73b3a619850939fe73af5
 templates/f_km_fn.yml:
   from:
     source: package
@@ -99,15 +99,15 @@ templates/f_rate_plot.yml:
     source: package
     version: 0.0.24.9239
     template: f_rate_plot
-  at: 2026-12-25 12:42:58
-  md5: 6fabb26759a6e37754f8eac5629b3a1f
+  at: 2026-12-25 21:46:46
+  md5: bf52bb03f093f99512765e269fe4121b
 templates/f_scatter_ref.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-24 12:33:42
-  md5: 591341a1c85276c08240ca56067fda8a
+  at: 2026-12-25 16:32:53
+  md5: 136e686316093fac32514cd43afba366
 templates/f_trend.yml:
   from:
     source: package
@@ -120,8 +120,8 @@ templates/l_records.yml:
     source: package
     version: 0.0.24.9238
     template: l_records
-  at: 2026-12-22 20:04:48
-  md5: 882b4f9cdad2d62f93805ab2eed41558
+  at: 2026-12-25 16:32:53
+  md5: e2f89df62b745a0d45cc814aa8560704
 templates/page_small.yml:
   from:
     source: package
@@ -211,15 +211,15 @@ templates/t_event.yml:
     source: package
     version: 0.0.24.9238
     template: t_event
-  at: 2026-12-25 12:05:58
-  md5: 7d335808a945173b1ddf7de407814660
+  at: 2026-12-25 16:32:53
+  md5: f9d239414d601f1eb125ca6a19d571ff
 templates/t_hierarchy.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 12:05:58
-  md5: 27d4bade6c181da9e8240337453c1f64
+  at: 2026-12-25 16:32:53
+  md5: 19c49281b4a85409dfbc501c85bf4085
 templates/t_lab_shift.yml:
   from:
     source: package
@@ -267,12 +267,12 @@ templates/t_response.yml:
     source: package
     version: 0.0.24.9239
     template: t_response
-  at: 2026-12-25 07:44:39
-  md5: e2e16619a2bf71dbaca172f73329e185
+  at: 2026-12-25 16:32:53
+  md5: 6018d298b9abe31ded4f6667a0b4b036
 templates/t_survival.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: t_survival
-  at: 2026-12-25 14:37:28
-  md5: b624bb5809bdc33acff397090bfb01c6
+  at: 2026-12-25 16:32:53
+  md5: 419ad7cf525fe473b6d1aa718a56a27b
