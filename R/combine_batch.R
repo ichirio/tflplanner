@@ -123,6 +123,14 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
 # got since comes last, with no RTF: not made in the run.  `spec`: "run", or
 # "study" when the run has no copy or one this tflspec does not read.
 .combine_spec_rows <- function(study, dir, files) {
+  # (a run that made no RTF: tflspec wants a folder or files, so an empty
+  # folder stands for none)
+  if (!length(files)) {
+    none <- tempfile("no-rtf-")
+    dir.create(none)
+    on.exit(unlink(none, recursive = TRUE), add = TRUE)
+    files <- none
+  }
   read <- function(path) {
     suppressMessages(tflspec::tfl_combine_rtf(path, files, output_file = NULL))$rows
   }
@@ -272,7 +280,7 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
     file.path(R.home("bin"), "Rscript"),
     c("--no-init-file", "--no-environ", file.path(tmp, "combine.R"), file.path(tmp, "in.rds")),
     wd = study$path,
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = NULL, stderr = "|", cleanup = TRUE)
   .combine_jobs[[key]] <- list(px = px, tmp = tmp, batch = batch)
   invisible(key)

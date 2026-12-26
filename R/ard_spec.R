@@ -740,7 +740,7 @@ study_ard_rows <- function(study, output_id) {
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tmp <- paste0(f, ".tmp")
   utils::write.csv(row, tmp, row.names = FALSE)
-  file.rename(tmp, f)
+  .rename_retry(tmp, f)
 }
 
 # The analysis step's one mark of a report, from every ARD it can print

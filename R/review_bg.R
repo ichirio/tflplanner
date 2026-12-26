@@ -53,7 +53,7 @@
     file.path(R.home("bin"), "Rscript"),
     c("--no-init-file", "--no-environ", script, w$dir, as.character(Sys.getpid()),
       .ai_api_dev_path() %||% "-"),
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = NULL, stderr = file.path(w$dir, "stderr.txt"), cleanup = TRUE)
   invisible(w)
 }
@@ -81,10 +81,12 @@
   # (written whole, then put in place: the worker never reads half a file)
   tmp <- file.path(w$dir, sprintf("job-%d.tmp", w$n))
   saveRDS(w$job, tmp, compress = FALSE)
-  if (!file.rename(tmp, file.path(w$dir, "job.rds"))) {
-    unlink(file.path(w$dir, "job.rds"))
-    file.rename(tmp, file.path(w$dir, "job.rds"))
-  }
+  # (one that cannot be put there: no worker, so .review_bg_take() makes it)
+  tryCatch(.rename_retry(tmp, file.path(w$dir, "job.rds")),
+           error = function(e) {
+             message("tflplanner: the study could not be sent to the review's process: ", conditionMessage(e))
+             tryCatch(w$px$kill(), error = function(e) NULL)
+           })
   invisible(w$n)
 }
 
@@ -108,8 +110,13 @@
   }
   n <- as.integer(gsub("[^0-9]", "", f))
   k <- which.max(n)
-  res <- tryCatch(readRDS(file.path(w$dir, f[k])), error = function(e) NULL)
+  res <- .read_rds_retry(file.path(w$dir, f[k]))
   unlink(file.path(w$dir, f))
+  # (rows that cannot be read are made here: they never fail to come)
+  if (is.null(res) && n[k] == w$n) {
+    message("tflplanner: the review's rows could not be read (", f[k], "): made in the session.")
+    res <- .review_bg_job(w$job)
+  }
   # (rows older than those taken last are not taken)
   if (is.null(res) || res$n <= w$got) return(NULL)
   w$got <- res$n
@@ -162,13 +169,15 @@
   kept <- new.env(parent = emptyenv())
   repeat {
     if (file.exists(job) && isTRUE(file.rename(job, run))) {
-      inp <- tryCatch(readRDS(run), error = function(e) NULL)
+      inp <- .read_rds_retry(run)
       unlink(run)
-      if (is.null(inp)) next
+      # (a study that cannot be read, or rows that cannot be put there: the
+      # worker ends, and .review_bg_take() makes them)
+      if (is.null(inp)) stop("the study sent could not be read")
       res <- .review_bg_job(inp)
       tmp <- file.path(dir, sprintf("res-%d.tmp", inp$n))
       saveRDS(res, tmp, compress = FALSE)
-      file.rename(tmp, file.path(dir, sprintf("res-%d.rds", inp$n)))
+      .rename_retry(tmp, file.path(dir, sprintf("res-%d.rds", inp$n)))
       if (!is.null(inp$check)) {
         .check_bg_run(inp, kept, made = attr(res$rows, "facts_made"),
                       give = function(x) .check_bg_put(dir, x),
