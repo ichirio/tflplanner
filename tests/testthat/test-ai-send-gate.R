@@ -233,6 +233,10 @@ test_that("an ID as Word, a Japanese keyboard, a file name or a wrapped line wri
     out <- .ai_ids_out(text, ids)
     expect_match(out, "^\u6700\u5f8c\u306e (x_|plot_)?<subject>(_y|A|[.]png|_listing[.]rtf)? is out$", info = x)
   }
+  # the study's own name stays, whatever the subjects' and the sites' numbers
+  ids3 <- list(subject = sprintf("%03d", 1:30), all = c(sprintf("%03d", 1:30), "040"))
+  expect_identical(.ai_no_subjects("study DMY-001, DMY-040: site 040, subject 001", ids3),
+                   "study DMY-001, DMY-040: site <subject>, subject <subject>")
   # numbers: with the word before them
   num <- c("1003", "1004")
   for (x in c("pt 1003", "Pts. 1003", "id=1003", "ID 1003", "(id: 1003)", "randomization number 1003", "subject no. 1003")) {
