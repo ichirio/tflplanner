@@ -24,6 +24,7 @@ test_that("inputs set in the page arrive in order, and no empty update is sent",
     "};",
     "runApp(shinyApp(ui, server), port = %dL, launch.browser = FALSE)"),
     normalizePath(log, "/", FALSE), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")

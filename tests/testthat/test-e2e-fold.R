@@ -22,6 +22,7 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")
@@ -76,19 +77,18 @@ test_that("Collapse all / Expand all in each step of the report screen", {
   invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && window.Shiny && Shiny.setInputValue && $('#target').length && $('#target')[0].selectize", 60)
+  # (the start is over when the veil is off: nothing is pressed before)
+  wait_for("!document.documentElement.classList.contains('rp-starting')", 60)
   Sys.sleep(2)
   js("(() => { $('.modal.show button').last().click(); return true; })()")
   Sys.sleep(1)
-  # (the report is the one chosen once the app says so -- its input the id --
-  # not after a fixed time: the app's start report comes back over a choice
-  # made while it is settling, so it is chosen again till it stays)
-  for (k in 1:8) {
-    js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
-    idle()
-    if (isTRUE(wait_for("$('#target')[0].selectize.getValue() == 'T-14-1-1' && Shiny.shinyapp.$inputValues.target == 'T-14-1-1'", 10))) break
-    Sys.sleep(3)
-  }
-  expect_identical(js("Shiny.shinyapp.$inputValues.target"), "T-14-1-1")
+  # the report is chosen once, as soon as the list has entries, and it stays
+  # (a late fill of the list does not put the start report back, #1064)
+  wait_for("$('#target')[0].selectize && Object.keys($('#target')[0].selectize.options).length > 3", 120)
+  js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
+  expect_true(wait_for("Shiny.shinyapp.$inputValues.target == 'T-14-1-1'", 30))
+  Sys.sleep(10)
+  expect_identical(js("$('#target')[0].selectize.getValue() + ' ' + Shiny.shinyapp.$inputValues.target"), "T-14-1-1 T-14-1-1")
   Sys.sleep(1)
   js("(() => { $('#nav a[data-value=\"make\"]').tab('show'); return true; })()")
   idle()
