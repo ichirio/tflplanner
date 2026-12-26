@@ -44,6 +44,10 @@
 sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FALSE,
                                missing = TRUE, missing_text = "Missing") {
   by <- all.vars(substitute(by))
+  # (`overall`: a subject under several treatments would count once for each)
+  if (isTRUE(overall) && "USUBJID" %in% names(data) && all(by %in% names(data))) {
+    data <- values_one_group(data, "USUBJID", by, "sample_dm_ard_rows()", "a Total column")
+  }
   # (the table as a report gives it: a list of rows, each a map)
   if (!is.data.frame(defs)) {
     cols <- c("analysis_id", "variable", "type", "statistics", "format", "label", "order")
