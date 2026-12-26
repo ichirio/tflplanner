@@ -1337,7 +1337,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
           class = "table table-sm small mt-2 ai-result-all",
           if (nzchar(off)) shiny::tags$caption(class = "caption-top small text-muted py-1", off),
           shiny::tags$thead(shiny::tags$tr(lapply(c(t("Report ID (output_id)"), t("Check"), t("To confirm"),
-                                                    t("first problem"), ""), shiny::tags$th))),
+                                                    t("first problem"), ""), function(h) shiny::tags$th(class = "text-nowrap", h)))),
           shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) {
             k <- n_cf(r$output_id[i])
             shiny::tagList(

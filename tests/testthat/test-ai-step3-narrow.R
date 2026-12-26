@@ -40,3 +40,12 @@ test_that("the word WARNING as text has one colour: text-warning-emphasis (dots 
   expect_identical(unname(.review_level_text_class[["check"]]), "text-warning-emphasis")
   expect_identical(unname(.review_level_class[["check"]]), "text-warning")
 })
+
+test_that("step 3's header 'Check' does not stand one letter to a line, and step 4's bracket may break inside its column", {
+  src <- test_path("..", "..", "R", "ai_draft_ui_server.R")
+  skip_if_not(file.exists(src), "source not available (installed package)")
+  code <- paste(readLines(src, encoding = "UTF-8"), collapse = "\n")
+  expect_match(code, "function(h) shiny::tags$th(class = \"text-nowrap\", h)", fixed = TRUE)
+  # (no space in a Japanese bracket: it breaks inside the column rather than run under the next one)
+  expect_match(as.character(htmltools::tagList(.ai_noprog_cell("WARNING\uff08\u307e\u3060\uff09"))), "text-break", fixed = TRUE)
+})
