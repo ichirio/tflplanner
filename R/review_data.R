@@ -182,6 +182,10 @@
     if (is.null(ch)) next
     rows <- ado[match(ch, ado$data_id), , drop = FALSE]
     if (any(!is.na(rows$code %||% NA))) next
+    # (the R each row runs after it, `then:`: the columns its mutate() makes
+    # count; a step the review cannot read leaves the data out, 4-2-2-2)
+    th <- lapply(rows[["then"]] %||% rep(NA_character_, nrow(rows)), tflspec::.then_made)
+    if (any(vapply(th, function(z) z$unknown, NA))) next
     ds <- tflspec::.adata_dataset(ado, ad$data_id[i])
     cols <- .facts_cols(facts, ds)
     if (is.null(cols)) next
@@ -189,6 +193,7 @@
     above <- rows[-nrow(rows), , drop = FALSE]
     avail <- c(cols$name, tflspec::.derive_names(above$derive), tflspec::.join_names(above[["join"]]),
                unlist(lapply(above$add, .split_bar)),
+               unlist(lapply(th[-length(th)], function(z) z$made)),
                tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
                tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(ds)]))
     # `add` brings columns of the population's data (ADSL), by the subject
@@ -198,6 +203,8 @@
     from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
                   tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(pds)]))
     # (what its join adds and its derive makes: after its condition)
+    # (not the row's own `then:`: it runs after the row's keep, distinct and
+    # arrange, so what it makes is for the rows below and the analyses)
     later <- c(tflspec::.join_names(ad[["join"]][i]), tflspec::.derive_names(ad$derive[i]))
     for (cn in c("add", "keep", "distinct")) {
       have <- if (cn == "add") {
