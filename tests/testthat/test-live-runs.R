@@ -136,7 +136,7 @@ test_that("the app follows an official run started before it, and leaves it runn
   skip_on_cran()
   local_home()
   new_study("LR", planner = add_output(new_planner(), "T1"))
-  px <- sleeper()
+  px <- sleeper(600)  # (longer than the session below takes on a slow computer)
   on.exit(px$kill(), add = TRUE)
   .record_run(px, open_study("LR"), "ard+tfl", before = "20261001_000000_all")
   shiny::testServer(server_for("LR"), {
