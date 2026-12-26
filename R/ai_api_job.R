@@ -240,7 +240,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   processx::process$new(
     file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", f, dir),
     wd = study_dir,
-    env = c("current", R_LIBS = paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)),
+    env = .child_r_env(unique(c(.ai_api_own_lib(), .libPaths()))),
     stdout = file.path(dir, paste0(name, "-output.txt")), stderr = "2>&1", cleanup = FALSE)
 }
 

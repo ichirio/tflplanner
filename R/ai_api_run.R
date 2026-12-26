@@ -574,7 +574,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     grepl("(_API_KEY|_TOKEN)$", nm, ignore.case = TRUE) | grepl("_SECRET", nm, ignore.case = TRUE) |
     grepl("KEYRING", nm, ignore.case = TRUE)
   env <- env[!drop]
-  env[["R_LIBS"]] <- paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)
+  # (the libraries as a site profile cannot take them away: the variables .child_r_env() sets, this tflplanner's
+  # library first.  None of them can hold a key: paths and "false")
+  v <- .child_r_env(unique(c(.ai_api_own_lib(), .libPaths())))[-1L]
+  env[names(v)] <- v
   env
 }
 
