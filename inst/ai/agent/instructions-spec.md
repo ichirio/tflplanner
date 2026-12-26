@@ -291,7 +291,12 @@ hierarchical_count, onesample_ttest, onesample_wilcox, smd, poisson,
 oneway, aov, mcnemar_long, records, labels, nested_models,
 regression_basic, cohens_d, hedges_g, paired_cohens_d, paired_hedges_g,
 mood, vif, wald, stack, subgroups, pairwise (a `parent`'s), custom (or a `pkg::function` the instructions list).  `denominator` is `population`,
-`row`, `column`, `cell`, or an analysis data's id.
+`row`, `column`, `cell`, or an analysis data's id.  For a percent of the
+subjects tested, name a data row of its own, never a record row (one with
+several records a subject): `{id: lb_den, from: <the records>, distinct:
+[USUBJID, PARAMCD]}`; for a laboratory shift take the template
+`tflspec_v1/t_lab_shift` or `tflspec_v1/t_lab_shift_grade`, which do it
+themselves.
 
 `table_plan`: `cols` names a `by` variable of the analyses (the arms),
 `rows` the variables or the groups (`{group1: AEBODSYS}`); the levels of
@@ -409,7 +414,8 @@ Group: {RENALGR}"`.
   the template's condition; both hold).
 - **A laboratory shift table**: by the reference range (Low, Normal, High) the
   template `tflspec_v1/t_lab_shift`, by the toxicity grade the template
-  `tflspec_v1/t_lab_shift_grade` (`param`, `where` for the records counted).
+  `tflspec_v1/t_lab_shift_grade` (`param`, `where` for the records counted);
+  both divide by the subjects tested, so no `denominator` is written.
 - **A shift table with percents of the Total row** (the % of the arm's
   subjects with a post-baseline value for the parameter, the Missing row
   among them): the template `tflspec_v1/t_shift` with a cell with `{p}`:
