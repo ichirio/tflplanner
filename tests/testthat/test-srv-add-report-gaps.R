@@ -378,23 +378,23 @@ test_that("Add: the ID is taken as typed (no letter put before it); an ID the li
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     # a plain ID, a figure: the ID stays as typed, spaces around cut
-    session$setInputs(add = 1, modal_type = "figure", modal_id = " 14.2.9 ", modal_desc = "A figure", modal_section = "")
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend", modal_id = " 14.2.9 ", modal_desc = "A figure", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     expect_true("14.2.9" %in% rv$p$outputs$output_id)
     expect_false(any(c("F-14.2.9", "T-14.2.9") %in% rv$p$outputs$output_id))
     expect_identical(report_info(rv$p, "14.2.9")$type, "figure")
     # the same ID as a table: refused, the report named with its kind
     n <- nrow(rv$p$outputs)
-    session$setInputs(add = 2, modal_type = "table", modal_id = "14.2.9", modal_desc = "A table", modal_section = "")
+    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "14.2.9", modal_desc = "A table", modal_section = "")
     session$setInputs(add_ok = 2)
     expect_identical(nrow(rv$p$outputs), n)
     expect_match(add_notes(shown)[length(shown$notes)], "'14.2.9' is already on the list (Figure)", fixed = TRUE)
     # the same ID in other letters (one file on Windows): refused too
-    session$setInputs(add = 3, modal_type = "table", modal_id = "T-14-1-1", modal_desc = "A table", modal_section = "")
+    session$setInputs(add = 3, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "T-14-1-1", modal_desc = "A table", modal_section = "")
     session$setInputs(add_ok = 3)
     expect_identical(nrow(rv$p$outputs), n)
     expect_match(add_notes(shown)[length(shown$notes)], "'T-14-1-1' is already on the list", fixed = TRUE)
-    session$setInputs(add = 4, modal_type = "table", modal_id = "t-14-1-1", modal_desc = "A table", modal_section = "")
+    session$setInputs(add = 4, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "t-14-1-1", modal_desc = "A table", modal_section = "")
     session$setInputs(add_ok = 4)
     expect_identical(nrow(rv$p$outputs), n)
     expect_match(add_notes(shown)[length(shown$notes)], "'t-14-1-1' is already on the list as 'T-14-1-1'", fixed = TRUE)
