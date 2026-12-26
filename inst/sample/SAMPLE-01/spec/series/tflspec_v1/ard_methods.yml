@@ -104,10 +104,19 @@ methods:
     kind: none
     note: differences in LS means between arms, with CI and p-value (args as for lsmeans);
       by and variables blank
+  - method: adjusted_means
+    label: Adjusted means and their differences from a control group
+    call: ard_adjusted_means
+    kind: none
+    note: 'adjusted means of an ANCOVA or an MMRM by arm, and the difference of each arm
+      from a control group, with CI and p-value (args: formula = CHG ~ TRT01P + BASE,
+      ref_group = "Placebo"; an MMRM by visit: formula = CHG ~ TRT01P * AVISIT + BASE *
+      AVISIT, model = "mmrm", visit = "AVISIT"); by and variables blank'
   - method: km
     label: Kaplan-Meier estimates
     call: cardx::ard_survival_survfit
     kind: none
+    makes: probs=prob | times=time
     defaults: method.args = list(conf.type = "log-log")
     note: 'Kaplan-Meier survival at times, or quantiles of the time to event (args:
       y = "survival::Surv(AVAL, CNSR == 0)", times = c(6, 12) or probs = 0.5); variables
@@ -174,6 +183,7 @@ methods:
     label: Difference in Kaplan-Meier estimates
     call: cardx::ard_survival_survfit_diff
     kind: none
+    makes: times=time
     defaults: method.args = list(conf.type = "log-log")
     note: 'differences in Kaplan-Meier survival between the arms at times, with CI
       (args: x = survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRTA, data =

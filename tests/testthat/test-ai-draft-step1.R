@@ -535,7 +535,7 @@ test_that("the requests to write: one report each; the workbook changed, read ag
     expect_identical(got$size, 1L)
     # another TOC sheet: read again first
     session$setInputs(`ai-toc_sheet` = "Safety")
-    expect_match(output$`ai-prep_status`$html, "press \"Read\" again", fixed = TRUE)
+    expect_match(output$`ai-prep_status`$html, "press \"Read and check\" again", fixed = TRUE)
     got$size <- NULL
     session$setInputs(`ai-write` = 1)
     expect_null(got$size)
@@ -636,6 +636,7 @@ test_that("6-2-3-1-10-2: step 1 has the general sheet chosen at first; taken out
   local_home()
   withr::local_options(tflplanner.ai_drafts = TRUE)
   k <- .ai_sample_kit(withr::local_tempdir())
+  more <- file.path(withr::local_tempdir(), "more.xlsx")
   p <- ai_study()
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
@@ -643,7 +644,6 @@ test_that("6-2-3-1-10-2: step 1 has the general sheet chosen at first; taken out
     expect_identical(sent$sheets$selected, "General conventions")
     # taken out by the person: the same workbooks with one more do not bring it back
     session$setInputs(`ai-sheets` = character())
-    more <- file.path(withr::local_tempdir(), "more.xlsx")
     file.copy(ai_toc, more)
     session$setInputs(`ai-shell_paths` = paste(k$shells, more, sep = "\n"))
     expect_false("General conventions" %in% sent$sheets$selected)

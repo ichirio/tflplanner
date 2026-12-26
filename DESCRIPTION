@@ -67,6 +67,7 @@ Suggests:
     patchwork,
     pdftools,
     purrr (>= 1.0.0),
+    ratesci,
     rhandsontable (>= 0.3.4),
     shiny (>= 1.11.0),
     sortable (>= 0.5.0),

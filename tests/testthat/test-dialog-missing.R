@@ -33,7 +33,7 @@ test_that("the add-report dialog's OK is never greyed out and an empty ID makes 
     expect_length(notes, 1L)
     expect_match(notes[[1]]$text, "Fill in the required fields: Report ID (output_id), Description.", fixed = TRUE)
     # the description is the report's title, `label:`: required too
-    session$setInputs(modal_id = "9")
+    session$setInputs(modal_id = "T-9")
     session$setInputs(add_ok = 2)
     expect_identical(nrow(rv$p$outputs), n0)
     expect_match(notes[[2]]$text, "Fill in the required field: Description.", fixed = TRUE)

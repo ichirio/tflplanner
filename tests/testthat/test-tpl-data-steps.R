@@ -122,11 +122,48 @@ test_that("a report's analysis set changed on the card is its toc line's too", {
   expect_identical(.spec_set_toc_population(p, "F-9", "ITT"), p)
 })
 
-test_that("a new report's ID gets its type's prefix once", {
-  expect_identical(.id_with_prefix("14.1.1", "table"), "T-14.1.1")
-  expect_identical(.id_with_prefix(" t-14.1.1 ", "table"), "t-14.1.1")
-  expect_identical(.id_with_prefix("1", "figure"), "F-1")
-  expect_identical(.id_with_prefix("1", "listing"), "L-1")
-  expect_identical(.id_with_prefix("", "table"), "")
-  expect_identical(.id_with_prefix("X1", NULL), "X1")
+test_that("a new report's ID is taken as typed; an ID the list has is refused, naming it (2-3-1)", {
+  p <- add_output(new_planner(), "14.2.1")
+  expect_identical(p$outputs$output_id, "14.2.1")
+  p <- add_output(p, " 14.1.1 ", type = "figure")
+  expect_identical(p$outputs$output_id, c("14.1.1", "14.2.1"))
+  # the same ID, and one kind apart: refused, the report named
+  e <- expect_error(add_output(p, "14.2.1", type = "figure"), "'14.2.1' is already on the list \\(Table\\)")
+  expect_error(add_output(p, "14.1.1", type = "table"), "\\(Figure\\)")
+  # upper and lower case alike (one file on Windows)
+  p <- add_output(p, "T-9")
+  expect_error(add_output(p, "t-9"), "'t-9' is already on the list as 'T-9' \\(Table\\)")
+  expect_error(add_output(p, " T-9 "), "already on the list")
+  # (a character a file name cannot hold: as before)
+  expect_error(add_output(p, "a/b"), "cannot hold")
+  # the example in the field: one ID of the kind from the study, else T-14-1-1
+  expect_identical(.id_example(p, "figure"), "14.1.1")
+  expect_identical(.id_example(p, "table"), "T-9")
+  expect_identical(.id_example(p, "listing"), "L-14-1-1")
+  expect_identical(.id_example(new_planner(), "table"), "T-14-1-1")
+  expect_identical(.id_example(new_planner(), "figure"), "F-14-1-1")
+})
+
+test_that("a study that holds IDs differing in case or across kinds is read as it is; the rule is for adding, copying and renaming (2-3-1)", {
+  p <- add_output(new_planner(), "T-9")
+  o <- p$outputs
+  o2 <- o[rep(1L, 2L), ]
+  o2$output_id <- c("t-9", "9")
+  p$outputs <- rbind(o, o2)
+  p$outputs$type <- NULL
+  # (reading: the list, the report's info and the rows of the list work)
+  expect_identical(output_ids(p), c("T-9", "t-9", "9"))
+  expect_identical(report_info(p, "t-9")$type, "table")
+  expect_identical(nrow(.report_rows(p)), 3L)
+  expect_identical(nrow(sort_outputs(p)$outputs), 3L)
+  # (adding another one still works; copying onto one the list has is refused)
+  p2 <- add_output(p, "T-10")
+  expect_length(output_ids(p2), 4L)
+  expect_error(copy_output(p2, "T-10", "T-9"), "already on the list")
+  expect_error(copy_output(p2, "T-10", "T-T-9"), NA)
+  # renaming: onto another report's ID (other letters too) is refused; the
+  # report's own letters changed is allowed
+  expect_error(rename_output(p2, "T-10", "T-9"), "already on the list")
+  expect_error(rename_output(p2, "T-10", "9"), "already on the list")
+  expect_identical(output_ids(rename_output(add_output(new_planner(), "T-1"), "T-1", "t-1")), "t-1")
 })

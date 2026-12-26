@@ -18,7 +18,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     rv <- session$userData$rv
     session$setInputs(add = 1)
     expect_match(add_modal(shown), "Add a report", fixed = TRUE)
-    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "ZZ-1",
+    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "L-ZZ-1",
                       modal_desc = "  Zebra listing ", modal_section = " Zebras ")
     session$setInputs(add_ok = 1)
     row <- add_row(rv$p, "L-ZZ-1")
@@ -31,7 +31,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     # a blank description: nothing is made (the description is the report's title); a blank section is left empty
     rv <- session$userData$rv
     n0 <- nrow(rv$p$outputs)
-    session$setInputs(add = 1, modal_type = "figure", modal_tpl_figure = c("tflspec_v1/page_standard", "tflspec_v1/style_figure"), modal_id = "ZZ-2",
+    session$setInputs(add = 1, modal_type = "figure", modal_tpl_figure = c("tflspec_v1/page_standard", "tflspec_v1/style_figure"), modal_id = "F-ZZ-2",
                       modal_desc = "   ", modal_section = "")
     session$setInputs(add_ok = 2)
     expect_identical(nrow(rv$p$outputs), n0)
@@ -59,7 +59,7 @@ test_that("2-4-7, 2-4-7-2, 2-4-7-3: a page style and a look style make a report 
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     # styles only: the report's own cards over the styles, in the order picked
-    session$setInputs(add = 1, modal_type = "table", modal_id = "ZZ-5", modal_desc = "Own title", modal_section = "",
+    session$setInputs(add = 1, modal_type = "table", modal_id = "T-ZZ-5", modal_desc = "Own title", modal_section = "",
                       modal_tpl_table = c("tflspec_v1/page_small", "tflspec_v1/style_table"))
     session$setInputs(add_ok = 1)
     expect_identical(nrow(add_row(rv$p, "T-ZZ-5")), 1L)
@@ -70,7 +70,7 @@ test_that("2-4-7, 2-4-7-2, 2-4-7-3: a page style and a look style make a report 
     # a template with its own page and a page style: tflspec's error under
     # the list and when pressed; nothing made
     before <- rv$p$outputs$output_id
-    session$setInputs(add = 2, modal_type = "table", modal_id = "ZZ-6",
+    session$setInputs(add = 2, modal_type = "table", modal_id = "T-ZZ-6",
                       modal_tpl_table = c("tflspec_v1/t_summary", "tflspec_v1/page_small"))
     expect_match(add_html(output$modal_tpl_error$html), "both set the page step", fixed = TRUE)
     suppressMessages(session$setInputs(add_ok = 2))
@@ -90,7 +90,7 @@ test_that("Add from a template refuses with no template chosen or an ID that exi
     # no template chosen
     rv <- session$userData$rv
     before <- rv$p$outputs$output_id
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "ZZ-3",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-ZZ-3",
                       modal_desc = "Own title", modal_tpl_table = "")
     session$setInputs(add_ok = 1)
     expect_identical(add_notes(shown), "Fill in the required field: Template.")
@@ -98,7 +98,7 @@ test_that("Add from a template refuses with no template chosen or an ID that exi
     expect_identical(rv$p$outputs$output_id, before)
     # a required argument empty: no field of the dialog, the report is added
     # (its arguments are put in the builder, 2-4-1)
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "ZZ-4",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-ZZ-4",
                       modal_desc = "Own title", modal_tpl_table = "tflspec_v1/t_hierarchy")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 2)))
     expect_true("T-ZZ-4" %in% rv$p$outputs$output_id)
@@ -133,7 +133,7 @@ test_that("the dialog asks no argument; the builder's head says the required one
     session$setInputs(add_ok = 1)
     expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required", fixed = TRUE)
     # an ID and a template: the report is made, open in the builder
-    session$setInputs(modal_id = "ZZ-5", modal_desc = "Own title")
+    session$setInputs(modal_id = "T-ZZ-5", modal_desc = "Own title")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 2)))
     expect_true("T-ZZ-5" %in% rv$p$outputs$output_id)
     # (opened on the step of its first required value still empty, 2-4-1)
@@ -169,10 +169,10 @@ test_that("Add from a template writes the report with its template, the argument
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                      modal_id = "ZZ-5", modal_desc = " Demography ", modal_section = "Sec A")
+                      modal_id = "T-ZZ-5", modal_desc = " Demography ", modal_section = "Sec A")
     session$setInputs(add_ok = 1)
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-5", "table"), list(population = "SAF", by = "TRT01A", missing_row = TRUE, continuous = "AGE"))
+    tpl_fill(session, output, "T-ZZ-5", list(population = "SAF", by = "TRT01A", missing_row = TRUE, continuous = "AGE"))
     row <- add_row(rv$p, "T-ZZ-5")
     expect_identical(row$description, "Demography")
     expect_identical(row$section, "Sec A")
@@ -235,10 +235,10 @@ test_that("a template card: an edit is written, a value just replaced is not an 
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_shift",
-                      modal_id = "ZZ-6", modal_desc = "Own title", modal_section = "")
+                      modal_id = "T-ZZ-6", modal_desc = "Own title", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 1))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-6", "table"), list(population = "SAF", by = "TRT01A"))
+    tpl_fill(session, output, "T-ZZ-6", list(population = "SAF", by = "TRT01A"))
     session$setInputs(target = "T-ZZ-6", nav = "make", step = "content", content_nav = "content")
     invisible(suppressMessages(output$tpl_card$html))
     expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
@@ -296,10 +296,10 @@ test_that("a template report made in the dialog writes no extends", {
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
-                      modal_id = "ZZ-8", modal_desc = "Own title", modal_section = "")
+                      modal_id = "L-ZZ-8", modal_desc = "Own title", modal_section = "")
     session$setInputs(add_ok = 1)
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-8", "listing"), list(from = "ADAE", columns = "USUBJID | Subject"))
+    tpl_fill(session, output, "L-ZZ-8", list(from = "ADAE", columns = "USUBJID | Subject"))
     expect_identical(.tpl_of(rv$p, "L-ZZ-8")$name, "tflspec_v1/l_records")
     expect_null(rv$p$spec$outputs[["L-ZZ-8"]]$extends)
     txt <- paste(rv$p$spec$text[["spec/outputs/L-ZZ-8.yml"]], collapse = "
@@ -317,10 +317,10 @@ test_that("a template listing: its preview, then Convert to code asks first", {
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
-                      modal_id = "ZZ-7", modal_desc = "Own title", modal_section = "")
+                      modal_id = "L-ZZ-7", modal_desc = "Own title", modal_section = "")
     session$setInputs(add_ok = 1)
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-7", "listing"), list(from = "ADAE", columns = "USUBJID | Subject"))
+    tpl_fill(session, output, "L-ZZ-7", list(from = "ADAE", columns = "USUBJID | Subject"))
     expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "tflspec_v1/l_records")
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
@@ -356,7 +356,7 @@ test_that("OK pressed twice adds and copies once; a refused OK leaves a code rep
     sent <- character()
     session$setInputs(add_ok = 1)
     expect_true("rp-tpl-mode" %in% sent)
-    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "ZZ-9")
+    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "L-ZZ-9")
     session$setInputs(add_ok = 2)
     n <- length(shown$notes)
     before <- rv$p$outputs$output_id
@@ -369,5 +369,34 @@ test_that("OK pressed twice adds and copies once; a refused OK leaves a code rep
     n <- length(shown$notes)
     session$setInputs(copy_ok = 2)
     expect_identical(length(shown$notes), n)
+  })
+})
+
+test_that("Add: the ID is taken as typed (no letter put before it); an ID the list has is refused, naming it, whatever its case or kind (2-3-1)", {
+  id <- sample_for_add()
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    # a plain ID, a figure: the ID stays as typed, spaces around cut
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend", modal_id = " 14.2.9 ", modal_desc = "A figure", modal_section = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    expect_true("14.2.9" %in% rv$p$outputs$output_id)
+    expect_false(any(c("F-14.2.9", "T-14.2.9") %in% rv$p$outputs$output_id))
+    expect_identical(report_info(rv$p, "14.2.9")$type, "figure")
+    # the same ID as a table: refused, the report named with its kind
+    n <- nrow(rv$p$outputs)
+    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "14.2.9", modal_desc = "A table", modal_section = "")
+    session$setInputs(add_ok = 2)
+    expect_identical(nrow(rv$p$outputs), n)
+    expect_match(add_notes(shown)[length(shown$notes)], "'14.2.9' is already on the list (Figure)", fixed = TRUE)
+    # the same ID in other letters (one file on Windows): refused too
+    session$setInputs(add = 3, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "T-14-1-1", modal_desc = "A table", modal_section = "")
+    session$setInputs(add_ok = 3)
+    expect_identical(nrow(rv$p$outputs), n)
+    expect_match(add_notes(shown)[length(shown$notes)], "'T-14-1-1' is already on the list", fixed = TRUE)
+    session$setInputs(add = 4, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary", modal_id = "t-14-1-1", modal_desc = "A table", modal_section = "")
+    session$setInputs(add_ok = 4)
+    expect_identical(nrow(rv$p$outputs), n)
+    expect_match(add_notes(shown)[length(shown$notes)], "'t-14-1-1' is already on the list as 'T-14-1-1'", fixed = TRUE)
   })
 })

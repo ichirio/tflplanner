@@ -387,7 +387,7 @@ dc_server_report <- function(study_id, env = parent.frame()) {
   home
 }
 dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
-  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "DC-1",
+  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-DC-1",
                     modal_desc = "Own title", modal_tpl_table = nm)
   suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
   # (its arguments put in the builder after Add, spec 2-4-1)

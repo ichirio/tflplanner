@@ -382,6 +382,29 @@ output_ids <- function(x) {
   trimws(id)
 }
 
+# The report of the list an ID is the same as: the same letters, upper and
+# lower case alike (the files of two IDs that differ in case are one file on
+# Windows), whatever the kind (Table 14.2.1 and Figure 14.2.1 are one ID).
+# NA when the ID is free.
+.id_taken <- function(x, id) {
+  have <- as.character(x$outputs$output_id)
+  hit <- have[!is.na(have) & tolower(have) == tolower(trimws(id))]
+  if (length(hit)) hit[[1L]] else NA_character_
+}
+# Stops with a sentence that names the ID in the list, its kind too, when the
+# ID is taken (R and the Add dialog have the one rule)
+.check_id_free <- function(x, id, except = NULL) {
+  hit <- .id_taken(x, id)
+  if (is.na(hit) || identical(hit, except)) return(invisible(id))
+  kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
+  kind <- .type_labels[[kind]] %||% kind
+  stop(if (identical(hit, id)) {
+    sprintf("Report '%s' is already on the list (%s): an ID is used once, whatever its kind and its case.", id, kind)
+  } else {
+    sprintf("Report '%s' is already on the list as '%s' (%s): an ID is used once, whatever its kind and its case.", id, hit, kind)
+  }, call. = FALSE)
+}
+
 #' Edit the report list
 #'
 #' `add_output()` puts a report on the list; `copy_output()` gives a new
@@ -440,9 +463,7 @@ add_output <- function(x, output_id, description = NA_character_,
                        template = NULL, params = NULL) {
   at <- match.arg(at)
   id <- .check_id(output_id)
-  if (id %in% x$outputs$output_id) {
-    stop("Report '", id, "' is already on the list.", call. = FALSE)
-  }
+  .check_id_free(x, id)
   type <- match.arg(type, report_types())
   if (!is.null(template)) {
     if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
@@ -509,9 +530,7 @@ sort_outputs <- function(x) {
 copy_output <- function(x, from, to) {
   to <- .check_id(to)
   if (!from %in% output_ids(x)) stop("No report '", from, "'.", call. = FALSE)
-  if (to %in% output_ids(x)) {
-    stop("Report '", to, "' already exists.", call. = FALSE)
-  }
+  .check_id_free(x, to)
   kept <- .spec_template_report(x, from)
   x <- kept$p
   for (s in names(x$sheets)) {
@@ -557,9 +576,8 @@ copy_output <- function(x, from, to) {
 rename_output <- function(x, from, to) {
   to <- .check_id(to)
   if (identical(from, to)) return(x)
-  if (to %in% output_ids(x)) {
-    stop("Report '", to, "' already exists.", call. = FALSE)
-  }
+  # (the same report in other letters is allowed: its own case changed)
+  .check_id_free(x, to, except = from)
   kept <- .spec_template_report(x, from)
   x <- kept$p
   for (s in names(x$sheets)) {
