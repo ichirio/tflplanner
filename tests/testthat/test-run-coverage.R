@@ -6,7 +6,7 @@ test_that("a study id's record file name keeps only safe characters", {
   home <- withr_tempdir()
   f <- .live_file("S 1/../x", home)
   expect_identical(basename(f), "S_1_.._x.dcf")
-  expect_identical(dirname(f), file.path(home, "live_runs"))
+  expect_identical(normalizePath(dirname(f), "/", FALSE), normalizePath(file.path(home, "live_runs"), "/", FALSE))
 })
 
 test_that("a home with no record has no run, with the columns the screens read", {

@@ -35,8 +35,8 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: the sample study and its data)
 s <- create_sample_study(run = FALSE)
-# the code list of SEX in one report is copied into another
-p <- import_codelist(s$planner, "14.1.1", "14.1.2", variables = "SEX")
+# the code list of RACE in one report is copied into another
+p <- import_codelist(s$planner, "14.1.3", "14.1.2", variables = "RACE")
 sum(p$sheets$codelists$output_id \%in\% "14.1.2")
 }
 options(old)

@@ -109,9 +109,8 @@
 # tflplanner sets (a path under the home's standards/series)
 .series_source_label <- function(source, t = identity, path = NULL) {
   if (!is.null(path) && length(path) == length(source)) {
-    home <- paste0(normalizePath(file.path(tflplanner_home(), "standards", "series"), "/",
-                                 mustWork = FALSE), "/")
-    at_home <- source == "option" & startsWith(normalizePath(path, "/", mustWork = FALSE), home)
+    home <- paste0(.real_path(file.path(tflplanner_home(), "standards", "series")), "/")
+    at_home <- source == "option" & startsWith(vapply(path, .real_path, "", USE.NAMES = FALSE), home)
     source[at_home] <- "home"
   }
   lab <- c(option = t("Set by an option (tflspec.series_dir)"),

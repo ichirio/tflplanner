@@ -44,6 +44,8 @@
 "Only when the figure prints numbers of an analysis -- a KM median, a forest plot's hazard ratios: its own analyses, or a table's ARD. Most figures need none.","Figure が解析の数値（KM の中央値、フォレストプロットのハザード比など）を載せるときだけ：Figure 自身の解析か、Table の ARD。たいていの Figure には不要です。"
 "No ARD yet","ARD がまだありません"
 "ARD outdated","ARD が古い"
+"Not previewed yet","プレビューはまだ"
+"This report has been run (%s). Update preview makes its preview here, from the definition as it is now.","この帳票は実行済みです（%s）。「プレビューを更新」で、今の定義のプレビューをここに作ります。"
 "%s is not in the Report list: its ARD is shown, no table is made from it.","%s は帳票一覧にありません。ARD を表示します（Table は作りません）。"
 "making its ARD (%d analyses, in its own R process)","ARD を作成中（解析 %d 本、別の R で）"
 "running its data code (in its own R process)","データのコードを実行中（別の R で）"
