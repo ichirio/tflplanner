@@ -199,6 +199,38 @@ test_that("the sample's hazard ratio reports name broom.helpers, and its figures
   expect_match(conditionMessage(e), "The report 14.3.6.1 needs the patchwork package", fixed = TRUE)
 })
 
+test_that("Update preview: an ARD that fails for want of a package says the package, in English and Japanese", {
+  skip_on_cran()
+  skip_if_not_installed("cardx")
+  s <- .user_sample()
+  notes <- character()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ..., id = NULL, type = "default") {
+      notes <<- c(notes, gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", paste(as.character(ui), collapse = " "))))
+      invisible("id")
+    },
+    showModal = function(ui, session = NULL) invisible(),
+    removeModal = function(session = NULL) invisible(),
+    .package = "shiny")
+  # the ARD's own program stops, as it does without ratesci
+  testthat::local_mocked_bindings(
+    fetch_ard = function(...) stop("Error in ard_risk_diff(): its interval needs ratesci", call. = FALSE))
+  missing_pkgs("ratesci")
+  for (lang in c("en", "ja")) {
+    testthat::local_mocked_bindings(tflplanner_language = function() lang)
+    notes <- character()
+    suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+      session$setInputs(target = "14.2.4", nav = "make", step = "content", content_nav = "content")
+      session$setInputs(b_preview = 1L)
+    }))
+    said <- paste(notes, collapse = " | ")
+    want <- if (lang == "en") "The report 14.2.4 needs the ratesci package, which is not installed." else
+      "帳票 14.2.4 には ratesci パッケージが必要ですが、インストールされていません。"
+    expect_match(said, want, fixed = TRUE)
+    expect_match(said, "install.packages(\"ratesci\")", fixed = TRUE)
+  }
+})
+
 test_that("run_study(), run_batch() and preview_code() check the reports' packages first", {
   local_home()
   p <- add_output(new_planner(), "F1", process_code = "content <- 1")

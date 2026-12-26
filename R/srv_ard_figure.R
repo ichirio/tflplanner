@@ -543,6 +543,11 @@
           NULL
         }))
       if (is.null(m)) {
+        # (a package the report's programs need and the computer lacks: said
+        # by name, as the run says it, not as the program's own error; looked
+        # for only now that the ARD failed, so a preview that works pays nothing)
+        need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
+        if (inherits(need, "tflplanner_need_pkg")) err <- need
         msg <- .error_text(err, t)
         ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
         ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
