@@ -171,7 +171,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
     for (i in seq_along(want)) {
       nm <- want[[i]]
       ins <- list(add = i, modal_type = "figure", modal_how = "template", modal_tpl_figure = nm,
-                  modal_id = names(want)[i], modal_desc = "Own title", modal_section = "")
+                  modal_id = paste0("F-", names(want)[i]), modal_desc = "Own title", modal_section = "")
       do.call(session$setInputs, ins)
       suppressWarnings(suppressMessages(session$setInputs(add_ok = i)))
       rid <- paste0("F-", names(want)[i])
@@ -285,7 +285,7 @@ test_that("a figure of several pages: each page a plot, all of them in the previ
   watch_add()
   shiny::testServer(server_for(id), {
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
-                      modal_id = "F-PG-1", modal_desc = "", modal_section = "")
+                      modal_id = "F-PG-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     tpl_fill(session, output, "F-PG-1", list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF",
                                              by = "TRT01A"))
