@@ -254,3 +254,56 @@ test_that("what is left for the person to set (ai/status.md) names no subject ei
   expect_true(any(grepl("sample company", txt, fixed = TRUE)))
   expect_false(any(grepl(id, c(txt, chk$fix, chk$problems$message), fixed = TRUE)))
 })
+
+test_that("6-4-1-7: a check never changes a draft: each stays as the person left it, to the byte, checked and built twice; missing widths are used, not written", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- dc_study(withr::local_tempdir())
+  fs <- list.files(file.path(d, "ai", "spec", "outputs"), full.names = TRUE)
+  # a comment of one's own, another form, and a table without widths
+  for (f in fs) cat("\n# my own note\n", file = f, append = TRUE)
+  f1 <- dc_draft(d, "T-14-1-1")
+  o <- tflspec::tfl_read_output(f1)
+  o$content <- Filter(function(it) !identical(it$fn, "plan_columns"), o$content)
+  tflspec::tfl_write_output(o, f1)
+  cat("# without widths\n", file = f1, append = TRUE)
+  before <- tools::md5sum(fs)
+  af <- tflspec::.study_path("assumptions", d)
+  for (i in 1:2) {
+    r <- suppressMessages(tfl_ai_run(d, requests = tfl_ai_requests(d)$request[1L]))
+    expect_identical(tools::md5sum(fs), before)
+    # (the check's own list of assumptions: a note in it stays too)
+    if (i == 1L) cat("# my own note\n", file = af, append = TRUE)
+  }
+  expect_true("# my own note" %in% readLines(af))
+  k <- r$reports[r$reports$output_id == "T-14-1-1", ]
+  expect_identical(k$status, "ok")
+  expect_true(file.exists(file.path(d, k$rtf)))
+  # the build has the widths: they are the default ones
+  a <- tflspec::.ai_folder_assumptions(d)
+  expect_true(any(a$output_id == "T-14-1-1" & a$item == "widths"))
+})
+
+test_that("6-4-1-7: the overall row's over_variables, left out of a draft: the build has it, the draft not, the copy into the study does", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- dc_study(withr::local_tempdir())
+  f <- dc_draft(d, "T-14-3-1")
+  x <- readLines(f, encoding = "UTF-8")
+  at <- grep("over_variables = TRUE", x, fixed = TRUE)
+  expect_length(at, 1L)
+  writeLines(c(x[-at], "# my own note"), f)
+  before <- tools::md5sum(f)
+  req <- tfl_ai_requests(d)
+  r <- suppressWarnings(suppressMessages(tfl_ai_run(d, requests = req$request[grepl("T-14-3-1", req$outputs)])))$reports
+  k <- r[r$output_id == "T-14-3-1", ]
+  expect_identical(k$built, "built")
+  expect_identical(tools::md5sum(f), before)
+  # (the overall row is in what was built)
+  facts <- readLines(file.path(d, sub("[.]rtf$", "-facts.txt", k$rtf)), encoding = "UTF-8")
+  expect_true(any(grepl("at least one TEAE", facts, fixed = TRUE)))
+  # what the copy will add is said before it (step 4's dialog)
+  expect_identical(.ai_adopt_adds(d, "T-14-3-1")$overall, "T-14-3-1")
+  suppressMessages(tfl_ai_adopt(d, "T-14-3-1"))
+  expect_true(any(grepl("over_variables = TRUE", readLines(file.path(d, "spec", "outputs", "T-14-3-1.yml")), fixed = TRUE)))
+})

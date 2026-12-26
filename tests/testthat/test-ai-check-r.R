@@ -85,6 +85,10 @@ test_that("the refused drafts of a list are checked in one pass, each its own pr
     n <<- n + 1L
     rows(...)
   })
+  # (the results kept by the draft's md5, 6-5-1-6, are not what is looked at
+  # here: the way the drafts are checked)
+  forget <- function() rm(list = ls(.ai_check_cache, all.names = TRUE), envir = .ai_check_cache)
+  forget()
   ref <- .ai_adopt_refused(d, file.path(od, paste0(ids, ".yml")), ids)
   expect_identical(n, 1L)
   expect_identical(names(ref), "T-14-1-1")
@@ -92,6 +96,7 @@ test_that("the refused drafts of a list are checked in one pass, each its own pr
   # (a file whose id is not its name: each file on its own, as before)
   writeLines(sub("^id: .*$", "id: T-OTHER", clean), file.path(od, "T-14-1-1B.yml"), useBytes = TRUE)
   n <- 0L
+  forget()
   expect_identical(names(.ai_adopt_refused(d, file.path(od, paste0(ids, ".yml")), ids)), "T-14-1-1")
   expect_identical(n, 3L)
 })

@@ -1457,7 +1457,7 @@
       shiny::conditionalPanel(
         "input.ns_from == 'ai_sample'",
         shiny::p(class = "small text-muted",
-                 t("Makes the study now (its TOC and shells in docs/, the ADaM in data/adam, the SAP in ai/docs/) and opens it in the AI tab's step 1 with them filled in."))),
+                 t("Makes the study now (its TOC, shells and SAP in docs/, the ADaM in data/adam) and opens it in the AI tab's step 1 with them filled in."))),
       shiny::conditionalPanel(
         "input.ns_from == 'study'",
         shiny::selectInput("ns_src", t("Copy from"),

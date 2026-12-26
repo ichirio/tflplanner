@@ -865,6 +865,7 @@
     v <- .tpl_value(raw, type, prm)
   }
   if (.is_unset(v)) return(v)
+  if (identical(type, "table")) v <- .tbl_keep_entries(v, shown)
   if (type %in% c("list", "lines", "columns")) v <- .tpl_drop_empty(v)
   if (is.null(v)) return(NULL)
   if (echo && !is.null(shown) && identical(v, .tpl_untouched(shown, type, prm))) return(NULL)
