@@ -590,8 +590,7 @@
       unfinished(e)
       NULL
     }, tflplanner_spec_invalid = function(e) {
-      rv$spec <- list(status = "invalid", problems = e$problems,
-                      files = spec_status(id), old_form = isTRUE(e$old_form))
+      rv$spec <- .spec_of_invalid(e, spec_status(id))
       if (!defer_modal) spec_modal()
       NULL
     }, error = function(e) {
@@ -647,9 +646,7 @@
                     NULL
                   },
                   tflplanner_spec_invalid = function(e) {
-                    rv$spec <- list(status = "invalid", problems = e$problems,
-                                    files = spec_status(rv$study$meta$study_id),
-                                    old_form = isTRUE(e$old_form))
+                    rv$spec <- .spec_of_invalid(e, spec_status(rv$study$meta$study_id))
                     spec_modal()
                     NULL
                   }, error = function(e) {

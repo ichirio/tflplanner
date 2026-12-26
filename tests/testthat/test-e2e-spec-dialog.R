@@ -71,6 +71,12 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   }
   invisible(b$Page$navigate(url, timeout_ = 60))
   stopifnot(wait_for("window.Shiny && Shiny.setInputValue && document.querySelector('.navbar, .nav')"))
+  # a guard for any test here: a second dialog (or a second wrapper) standing beside one for a whole second
+  # is told in the console of the page and noted; the tests ask for none
+  js("window.__twice = []; (() => { let t = null; const look = () => { const n = document.querySelectorAll('.modal.show').length, w = document.querySelectorAll('#shiny-modal-wrapper').length;
+      if (n > 1 || w > 1) { if (!t) t = setTimeout(() => { t = null; const n2 = document.querySelectorAll('.modal.show').length, w2 = document.querySelectorAll('#shiny-modal-wrapper').length;
+        if (n2 > 1 || w2 > 1) { window.__twice.push(n2 + ' dialogs, ' + w2 + ' wrappers'); console.warn('two dialogs at once: ' + n2 + ' open, ' + w2 + ' wrappers'); } }, 1000); } };
+    new MutationObserver(look).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class']}); })(); true")
   js("window.__ev = []; $(document).on('shiny:inputchanged', function(e) { if (!/^[.]clientdata/.test(e.name)) window.__ev.push(e.name); }); true")
   # the press of a button by a real mouse: where it lies on the screen; what is there must be the button
   press <- function(selector) {
@@ -101,6 +107,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   bound <- function(ids) vapply(ids, function(i) isTRUE(js(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i))), NA)
   list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, heard = heard, idle = idle,
        titles = titles, dialog_ready = dialog_ready, bound = bound, app = app,
+       twice = function() length(js("window.__twice")),
        wrappers = function() js("document.querySelectorAll('#shiny-modal-wrapper').length"),
        open_dialogs = function() js("document.querySelectorAll('.modal.show').length"))
 }
@@ -141,6 +148,7 @@ test_that("the dialog 'The definition files do not read', alone: every button wo
   expect_true(e$wait_for("!document.getElementById('spec_reload')"))
   expect_identical(e$open_dialogs(), 0L)
   expect_false(isTRUE(e$js("document.getElementById('save').disabled")))
+  expect_identical(e$twice(), 0L)
 })
 
 test_that("the dialog 'The definition files do not read': the red button overwrites and keeps what it replaced", {
@@ -155,6 +163,7 @@ test_that("the dialog 'The definition files do not read': the red button overwri
   rej <- list.files(file.path(e$path, "spec", ".rejected"))
   expect_true(any(grepl("^T-14-1-2_", rej)))   # (what was replaced is kept)
   expect_false(any(grepl("bad:", readLines(file.path(e$path, "spec", "outputs", "T-14-1-2.yml")), fixed = TRUE)))
+  expect_identical(e$twice(), 0L)
 })
 
 test_that("after a renewal: the lines come first, then the dialog, whose every button works by mouse", {
@@ -207,4 +216,5 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_true(e$idle())
   expect_true(e$wait_for("document.querySelectorAll('.modal.show').length === 0"))
   expect_true(e$wait_for("!document.getElementById('spec_reload')"))
+  expect_identical(e$twice(), 0L)
 })

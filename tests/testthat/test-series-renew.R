@@ -203,6 +203,14 @@ test_that("a refusal of the files carries whether they are of the old form, and 
   expect_s3_class(e, "tflplanner_spec_invalid")
   expect_true(isTRUE(e$old_form))
   expect_false(isTRUE(.spec_invalid_condition(data.frame(file = "a", message = "b"))$old_form))
+  # what the dialog is drawn from: the open's status a refusal says, with its reason kept
+  pr <- data.frame(file = "a", sheet = NA_character_, severity = "error", message = "b", stringsAsFactors = FALSE)
+  sp <- .spec_of_invalid(.spec_invalid_condition(pr, list(old_form = TRUE, not_changed = TRUE, other = 1)), files = NULL)
+  expect_identical(sp$status, "invalid")
+  expect_true(isTRUE(sp$old_form))
+  expect_true(isTRUE(sp$not_changed))
+  expect_null(sp$other)
+  expect_false(isTRUE(.spec_of_invalid(.spec_invalid_condition(pr))$old_form))
 })
 
 # ------------------------------------------------ a report's own `figure:`
