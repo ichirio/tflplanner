@@ -111,6 +111,43 @@
   .md5_raw(charToRaw(txt))
 }
 
+# The md5 of a text file's bytes in its three forms: as it is, with "\n" for
+# every line end, with "\r\n" for every line end.  A file made on Windows
+# (lines ended "\r\n") and the same text made on another system differ in
+# their bytes only so.  Not a text file: its bytes as they are, three times.
+.md5_eol_forms <- function(f) {
+  b <- readBin(f, "raw", file.size(f))
+  asis <- .md5_raw(b)
+  lf <- b[!(b == as.raw(13L) & c(b[-1L] == as.raw(10L), FALSE))]
+  if (length(lf) == length(b) && !any(b == as.raw(10L))) return(c(asis, asis, asis))
+  nl <- lf == as.raw(10L)
+  crlf <- rep(lf, times = 1L + nl)
+  at <- which(crlf == as.raw(10L))
+  crlf[at[seq(1L, length(at), by = 2L)]] <- as.raw(13L)
+  c(asis, .md5_raw(lf), .md5_raw(crlf))
+}
+
+# The md5 a record keeps for a text file: that of its text with "\n" line ends
+# (so that the file made on another system is the same).  A record of an
+# earlier version holds the md5 of the bytes: see .md5_matches().
+.md5_text <- function(f) {
+  f <- f[!is.na(f)]
+  vapply(f, function(p) {
+    b <- readBin(p, "raw", file.size(p))
+    if (!any(b == as.raw(13L))) return(unname(tools::md5sum(p)))
+    .md5_eol_forms(p)[[2L]]
+  }, "", USE.NAMES = FALSE)
+}
+
+# Is the file `f` the one a record's `md5` is of?  Its bytes or its text with
+# either line end: a record made on Windows (or before) and a file made
+# anywhere agree, in both directions
+.md5_matches <- function(f, md5) {
+  if (!length(md5) || is.na(md5) || !file.exists(f)) return(FALSE)
+  if (identical(unname(as.character(tools::md5sum(f))), as.character(md5))) return(TRUE)
+  as.character(md5) %in% .md5_eol_forms(f)
+}
+
 # Does this R's md5sum() take the bytes (`bytes =`, R 4.5)?
 .md5_of_bytes <- function() {
   if (is.null(.code_hash_rec$bytes)) .code_hash_rec$bytes <- "bytes" %in% names(formals(tools::md5sum))

@@ -405,7 +405,7 @@
   } else {
     lines <- c(lines, "settings:", paste0("  ", add))
   }
-  writeLines(lines, f, useBytes = TRUE)
+  .write_lf(lines, f)
   invisible(f)
 }
 
@@ -565,7 +565,7 @@
     out <- e$was
     out$dir <- tmp
     out$text[[.study_file()]] <- now$text[[.study_file()]]
-    writeLines(now$text[[.study_file()]], file.path(tmp, .study_file()), useBytes = TRUE)
+    .write_lf(now$text[[.study_file()]], file.path(tmp, .study_file()))
     return(out)
   }
   NULL
@@ -673,7 +673,7 @@
       lines <- now$text[[.study_file()]]
       # (no blank line between tflspec's part and the study's)
       while (length(lines) && !nzchar(trimws(lines[length(lines)]))) lines <- lines[-length(lines)]
-      writeLines(c(lines, sub("\n$", "", yaml::as.yaml(more))), sy, useBytes = TRUE)
+      .write_lf(c(lines, sub("\n$", "", yaml::as.yaml(more))), sy)
       now$text[[.study_file()]] <- readLines(sy, encoding = "UTF-8", warn = FALSE)
     }
     new <- .spec_load(now$dir)
@@ -797,7 +797,7 @@
   if (!is.null(keep_now) && identical(style, p$spec$study$study$settings$style) &&
       identical(.bridge_fields(meta), .bridge_fields(p$spec$meta))) {
     if (!is.null(keep_now$text[[.study_file()]])) {
-      writeLines(keep_now$text[[.study_file()]], file.path(now$dir, .study_file()), useBytes = TRUE)
+      .write_lf(keep_now$text[[.study_file()]], file.path(now$dir, .study_file()))
     }
     .spec_base_put(list(p$spec$base, p$spec$meta, style, scl, sco, seed), keep_now)
     kept_now <- TRUE
@@ -1053,7 +1053,7 @@
     same <- .spec_file_same(root, r, text[[r]])
     if (!same) {
       dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-      .save_write(to, writeLines(text[[r]], to, useBytes = TRUE))
+      .save_write(to, .write_lf(text[[r]], to))
       .save_step("spec file")
     }
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")

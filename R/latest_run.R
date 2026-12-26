@@ -221,7 +221,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
                              setup = FALSE) {
   if (!file.exists(prog)) return(FALSE)
   if (!is.na(md5) && nzchar(md5)) {
-    if (!identical(unname(tools::md5sum(prog)), md5)) return(TRUE)
+    if (!.md5_matches(prog, md5)) return(TRUE)
   } else if (isTRUE(.mtime(prog) > finished)) return(TRUE)
   .program_sources_changed(prog, root, run_path, finished,
                            if (setup) .study_setup_present(root) else character())

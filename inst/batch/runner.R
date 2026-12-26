@@ -2,6 +2,23 @@
 # (tflplanner writes the lists above for the study; this part is the same
 # for every study)
 
+# Text written to a file of the batch folder: UTF-8, "\n" ends of line on every
+# system (writeLines() to a path ends each line "\r\n" on Windows)
+.batch_lf <- function(text, f) {
+  text <- enc2utf8(as.character(text))
+  con <- file(f, open = "wb")
+  on.exit(close(con))
+  writeLines(text, con, sep = "\n", useBytes = TRUE)
+  invisible(f)
+}
+.batch_csv_lf <- function(x, f, ...) {
+  force(x)
+  con <- file(f, open = "wb")
+  on.exit(close(con))
+  utils::write.csv(x, con, eol = "\n", ...)
+  invisible(f)
+}
+
 .rscript <- file.path(R.home("bin"), "Rscript")
 
 # A program's R reads neither the user's .Rprofile nor .Renviron (B2, the
@@ -157,7 +174,7 @@
                     rows = "", error = if (nzchar(note)) note else "failed",
                     stringsAsFactors = FALSE)
   dir.create(dirname(sf), recursive = TRUE, showWarnings = FALSE)
-  utils::write.csv(row, sf, row.names = FALSE)
+  .batch_csv_lf(row, sf, row.names = FALSE)
 }
 
 # The study ARD, once, at the end of a run that made ARDs: the study's own
@@ -509,7 +526,7 @@
     md5 = unname(tools::md5sum(at)),
     modified = format(file.mtime(at), "%Y-%m-%d %H:%M:%S"),
     stringsAsFactors = FALSE)
-  utils::write.csv(man, "data_manifest.csv", row.names = FALSE)
+  .batch_csv_lf(man, "data_manifest.csv", row.names = FALSE)
   man
 }
 
@@ -530,7 +547,7 @@
   read <- do.call(rbind, c(list(data.frame(
     program = character(), file = character(), size = numeric(),
     md5 = character(), stringsAsFactors = FALSE)), rows))
-  utils::write.csv(read, "data_read.csv", row.names = FALSE)
+  .batch_csv_lf(read, "data_read.csv", row.names = FALSE)
 }
 
 # The imported ARDs (input/ard/) the run's programs read, in inputs.csv:
@@ -541,7 +558,7 @@
   f <- .batch_norm(f)
   f <- f[startsWith(f, "input/ard/")]
   md5 <- if (length(f)) unname(tools::md5sum(f)) else character()
-  utils::write.csv(data.frame(file = f, kind = rep("imported ARD", length(f)),
+  .batch_csv_lf(data.frame(file = f, kind = rep("imported ARD", length(f)),
                               md5 = md5, stringsAsFactors = FALSE),
                    "inputs.csv", row.names = FALSE)
 }
@@ -558,8 +575,7 @@
   if (!length(f)) return("none")
   tmp <- tempfile()
   on.exit(unlink(tmp))
-  writeLines(paste(f, tools::md5sum(file.path(.batch_spec, f))), tmp,
-             useBytes = TRUE)
+  .batch_lf(paste(f, tools::md5sum(file.path(.batch_spec, f))), tmp)
   unname(tools::md5sum(tmp))
 }
 
@@ -628,7 +644,7 @@
     for (p in pkgs) try(suppressPackageStartupMessages(loadNamespace(p)), silent = TRUE)
     vapply(pkgs, function(p) as.character(utils::packageVersion(p)), "")
   }, error = function(e) structure(character(), note = conditionMessage(e)))
-  writeLines(c(
+  .batch_lf(c(
     "The R and packages of the run: the packages its programs name, with",
     "the versions installed where it ran, then sessionInfo() once they are loaded.",
     "",
@@ -753,7 +769,7 @@
         stop("could not copy ", f)
       }
     }
-    utils::write.csv(data.frame(path = files, size = size, md5 = before,
+    .batch_csv_lf(data.frame(path = files, size = size, md5 = before,
                                 stringsAsFactors = FALSE),
                      file.path(dir, "snapshot.csv"), row.names = FALSE)
     copy <- unname(tools::md5sum(file.path(dir, files)))
@@ -763,12 +779,12 @@
       paste0("The copy does not match the study (something was saved while it was made): ",
              paste(utils::head(bad, 5L), collapse = ", "))
     } else {
-      writeLines(.batch_paths_lines(if (plan$data) "." else study_root, study_root),
+      .batch_lf(.batch_paths_lines(if (plan$data) "." else study_root, study_root),
                  file.path(dir, "run_paths.R"))
-      writeLines(args, file.path(dir, "run_args.txt"))
+      .batch_lf(args, file.path(dir, "run_args.txt"))
       for (e in c(all = "all", ard = "ard", report = "report")) {
         p <- switch(e, all = "c(\"ard\", \"tfl\")", ard = "\"ard\"", report = "\"tfl\"")
-        writeLines(c(paste0("# Entry file of this batch folder: run it from here (",
+        .batch_lf(c(paste0("# Entry file of this batch folder: run it from here (",
                             "Rscript autoexec_", e, ".R)."),
                      "source(\"programs/batch.R\")",
                      paste0("run_batch(", p, ", commandArgs(TRUE))")),
@@ -876,7 +892,7 @@
     if (file.exists("issues.csv") && !file.exists("issues_1.csv")) file.copy("issues.csv", "issues_1.csv")
     rep_ids <- unname(.batch_report_ids[plan$selected[["tfl"]]])
     .batch_clear(parts, rep_ids[!is.na(rep_ids)])
-    if (length(root_arg)) writeLines(.batch_paths_lines(root, paths$study), "run_paths.R")
+    if (length(root_arg)) .batch_lf(.batch_paths_lines(root, paths$study), "run_paths.R")
   }
   # the programs' own R processes find the packages this one does
   libs <- Sys.getenv("R_LIBS", unset = NA)
@@ -927,7 +943,7 @@
     log_dir <- file.path("logs", part)
     dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
     for (p in progs) {
-      try(writeLines(paste(length(rows), n_all), progress), silent = TRUE)
+      try(.batch_lf(paste(length(rows), n_all), progress), silent = TRUE)
       # a report whose ARD program failed in this run is not run on the
       # rows an earlier run left: it is recorded as failed
       bad <- intersect(unlist(.batch_needs[p], use.names = FALSE), failed_ard)
@@ -1061,11 +1077,11 @@
   result <- cbind(result[1:2], output_id = oid, result[-(1:2)],
                   stringsAsFactors = FALSE)
   result$empty <- empty
-  utils::write.csv(result, "run.csv", row.names = FALSE)
-  utils::write.csv(issues, "issues.csv", row.names = FALSE)
+  .batch_csv_lf(result, "run.csv", row.names = FALSE)
+  .batch_csv_lf(issues, "issues.csv", row.names = FALSE)
   # the end record, written last
   now <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-  writeLines(c(
+  .batch_lf(c(
     paste("Batch    :", basename(getwd())),
     paste("Kind     :", .batch_kind),
     paste("Study    :", .batch_study),

@@ -739,7 +739,7 @@ study_ard_rows <- function(study, output_id) {
   f <- file.path(study$path, .report_ard_rel(row$output_id[1L], "csv"))
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tmp <- paste0(f, ".tmp")
-  utils::write.csv(row, tmp, row.names = FALSE)
+  .write_csv_lf(row, tmp)
   file.rename(tmp, f)
 }
 

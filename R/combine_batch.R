@@ -231,7 +231,7 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
                   rel, NROW(res$included),
                   if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")) else "",
                   if (identical(spec, "study")) "; titles and numbers of the study's SPEC at this time" else "")
-  cat(line, "\n", file = bt, sep = "", append = TRUE)
+  .write_lf(line, bt, append = TRUE)
   invisible(line)
 }
 
