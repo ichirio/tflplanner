@@ -1,0 +1,4 @@
+"en","ja"
+"%d answers typed in the AI tab (step 3) are not saved. Save them or empty them first.","AI 連携タブ（手順 3）で入力した答え %d 件が保存されていません。先に保存するか、入力を消してください。"
+"%d answers typed in the AI tab (step 3) are not saved. Closing throws them away: Cancel, then save them there.","AI 連携タブ（手順 3）で入力した答え %d 件が保存されていません。閉じると、その入力は捨てられます。残すには「取消」を押し、そこで保存してください。"
+"This table was drawn again just as you typed: your last change is not in it. Please put it in once more.","表がちょうど描き直されたため、最後の変更は入っていません。もう一度入れてください。"

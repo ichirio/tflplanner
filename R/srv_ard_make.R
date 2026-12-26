@@ -140,7 +140,7 @@
       h <- input[[out_id]]
       if (is.null(h$changes$changes) &&
           !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-      if (!identical(h$params$planner_key, key())) return()
+      if (.grid_old(h, key(), notify, t)) return()
       d <- read_grid(h)
       if (is.null(d)) return()
       tg <- tg_of()
@@ -175,7 +175,7 @@
     h <- input$hot_adata_report
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, adata_grid_key())) return()
+    if (.grid_old(h, adata_grid_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p <- rv$p

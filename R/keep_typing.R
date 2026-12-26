@@ -120,3 +120,14 @@
   session$onFlushed(function() session$sendCustomMessage("tfl-text-unless-typed", x), once = TRUE)
   invisible()
 }
+
+# An edit (`h`, a grid's input) made on a drawing of the grid that is not the
+# one shown now (its key `key`): TRUE, and it is not taken -- the rows may be
+# others by now.  Said, where a person typed it: a value never goes silently.
+.grid_old <- function(h, key, notify, t) {
+  if (identical(h$params$planner_key, key)) return(FALSE)
+  if (!is.null(h$changes$changes)) {
+    notify(t("This table was drawn again just as you typed: your last change is not in it. Please put it in once more."), "warning")
+  }
+  TRUE
+}

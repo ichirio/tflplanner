@@ -44,7 +44,7 @@
   shiny::observeEvent(input$b_vcl_hot, {
     h <- input$b_vcl_hot
     if (is.null(h$changes$changes)) return()
-    if (!identical(h$params$planner_key, vcl_key())) return()
+    if (.grid_old(h, vcl_key(), notify, t)) return()
     d <- read_grid(h)
     st <- shiny::isolate(bstate())
     if (is.null(d) || is.null(st)) return()

@@ -421,7 +421,7 @@
     h <- input$hot_lf_cols
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_cols_key())) return()
+    if (.grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
@@ -442,7 +442,7 @@
     h <- input$hot_lf_listings
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_key())) return()
+    if (.grid_old(h, lf_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))

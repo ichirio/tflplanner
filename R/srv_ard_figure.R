@@ -190,7 +190,7 @@
       h <- input[[out_id]]
       if (is.null(h$changes$changes) &&
           !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-      if (!identical(h$params$planner_key, key())) return()
+      if (.grid_old(h, key(), notify, t)) return()
       d <- read_grid(h)
       if (is.null(d)) return()
       # (a look sheet takes no study row: the study's look is its copy of its
