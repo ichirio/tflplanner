@@ -23,7 +23,8 @@
 .ai_untold_put <- function(study_id, path, job, home = tflplanner_home()) {
   f <- .ai_untold_file(study_id, home)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  write.dcf(data.frame(study_id = study_id, path = path, job = job, stringsAsFactors = FALSE), f)
+  # (the path as it is: a long one is otherwise broken into lines, at a space too)
+  write.dcf(data.frame(study_id = study_id, path = path, job = job, stringsAsFactors = FALSE), f, keep.white = "path")
   invisible(f)
 }
 

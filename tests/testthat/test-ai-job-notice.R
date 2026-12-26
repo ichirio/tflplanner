@@ -146,3 +146,10 @@ test_that("6-6-1-18-3: a job just started, its process not yet written in its lo
   .record_run(px, list(meta = list(study_id = "DMY-001"), path = a), "20261225-100000", kind = "ai_api")
   expect_true(.ai_untold_job(.ai_untold()[[1L]])$going)
 })
+
+test_that("6-6-1-18-3: a study in a long folder with spaces is found again from its record", {
+  local_home()
+  d <- file.path(withr::local_tempdir(), "One Drive - Example Pharma", strrep("a", 70), "DMY 001")
+  .ai_untold_put("DMY-001", d, "20261225-100000")
+  expect_identical(.ai_untold()[[1L]]$path, d)
+})
