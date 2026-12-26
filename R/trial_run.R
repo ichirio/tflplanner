@@ -237,6 +237,46 @@
   ard
 }
 
+# The study's spec as a trial is made from when the series card has unsaved
+# values: a temporary mirror of the study's spec/ with the planner's own
+# spec texts (its unsaved page and argument edits) and the card's values
+# written in, read as a spec (R/programs.R .code_spec() takes it in place of
+# the planner's while it is set).  The study's own files are not written.
+# Returns the function that puts things back.  Nothing to do without unsaved
+# series values.
+.trial_series_edited <- function(root, p) {
+  if (!length(p$series_edits)) return(function() invisible())
+  tmp <- tempfile("trial-series-")
+  mir <- file.path(tmp, "mirror")
+  dir.create(file.path(mir, "spec"), recursive = TRUE)
+  file.copy(list.files(file.path(root, "spec"), full.names = TRUE), file.path(mir, "spec"), recursive = TRUE)
+  if (file.exists(file.path(root, "study.yml"))) file.copy(file.path(root, "study.yml"), mir)
+  for (r in names(p$spec$text)) {
+    if (!identical(.spec_part(r)$kind, "series")) {
+      dir.create(dirname(file.path(mir, r)), recursive = TRUE, showWarnings = FALSE)
+      writeLines(p$spec$text[[r]], file.path(mir, r), useBytes = FALSE)
+    }
+  }
+  .series_save_edits(mir, p$series_edits)
+  .series_override$root <- file.path(mir, "spec", "series")
+  .series_override$spec <- .spec_load(mir)
+  .trial_forget_programs()
+  function() {
+    .series_override$root <- NULL
+    .series_override$spec <- NULL
+    .trial_forget_programs()
+    unlink(tmp, recursive = TRUE, force = TRUE)
+    invisible()
+  }
+}
+
+# the programs and specs made in memory: not those of the series as they were
+.trial_forget_programs <- function() {
+  .code_spec_cache$key <- NULL
+  .spec_sync_cache$out <- NULL
+  rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
+}
+
 # The path to refuse: Windows' 260 characters, said before R fails in the middle
 .trial_path_check <- function(run, rel) {
   lim <- getOption("tflplanner.trial_path_max", if (.Platform$OS.type == "windows") 250L else Inf)
@@ -337,7 +377,10 @@
   n <- max(c(.trial_numbers(rd), .trial_latest(rd), 0L), na.rm = TRUE) + 1L
   run <- file.path(rd, n)
   info <- report_info(p, id)
-  # the texts, made from the screen's planner in the study's code context
+  # the texts, made from the screen's planner in the study's code context; the
+  # series card's unsaved values are in the series the texts are made from
+  done <- .trial_series_edited(root, p)
+  on.exit(done(), add = TRUE)
   made <- .with_study_context(root, {
     reads <- .trial_reads(p, id)
     need <- if (is.null(ard)) reads else setdiff(reads, id)
@@ -358,6 +401,7 @@
          setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
          helpers = study_helpers_code())
   })
+  done()
   prog <- file.path("programs", "tfl", info$program)
   texts <- c(stats::setNames(list(made$report), prog),
              stats::setNames(made$ards, file.path("programs", "ard", names(made$ards))),

@@ -250,6 +250,10 @@
 # a planner with no spec yet is saved into (one read from its state:
 # import_spec_files(), write_spec(), .save_yaml_spec()) -- its copy, the
 # planner knowing no folder of its own
+# the folder of the series' copies a trial run reads in place of the study's
+# (NULL: the study's own)
+.series_override <- new.env()
+
 .planner_series <- function(planner, dir = NULL) {
   have <- .study_series_copy_of(planner)
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
@@ -263,8 +267,10 @@
          "reports use under spec/series/ and move the others out of the study.", call. = FALSE)
   }
   if (length(have$series)) {
-    return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
-                own = TRUE))
+    # (a trial run's programs are made from the series card's unsaved values:
+    # its copy of the series, R/trial_run.R)
+    root <- .series_override$root %||% .series_copy_root(have$dir)
+    return(list(series = have$series, from = file.path(root, have$series), own = TRUE))
   }
   s <- planner$series %||% getOption("tflplanner.series")
   if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {

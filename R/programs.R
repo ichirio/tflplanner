@@ -692,7 +692,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   # it in, study.yml alone: no report bridged again)
   own <- ahead && !is.null(x$spec$base) &&
     identical(.planner_core(body), .planner_core(x$spec$base))
-  spec <- if (!ahead) x$spec else {
+  # (a trial run made from the series card's unsaved values: the spec of the
+  # mirror R/trial_run.R made; a view ahead of its spec is bridged whole from
+  # the copy of the series with those values)
+  spec <- if (!ahead && !is.null(.series_override$spec)) .series_override$spec else if (!ahead) x$spec else {
     s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
     # (a view ahead by some reports' own rows alone: those reports bridged
     # alone, .spec_sync(only =) -- an edit of one report bridged the whole
@@ -703,7 +706,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
       if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
                                      error = function(e) NULL)
     }
-    if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
+    # (a trial run made from the series card's unsaved values: the view
+    # bridged whole, from its copy of the series, R/trial_run.R)
+    if (inherits(s$study, "tfl_study_spec") && is.null(.series_override$root)) s else .code_spec_bridged(x)
   }
   # (the study's page text as its sheets' cells mean it)
   if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
