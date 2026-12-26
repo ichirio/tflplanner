@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [before, after]
+        code: [after]
     name: ${{ matrix.code }}
     env:
       GITHUB_PAT: ${{ github.token }}
@@ -43,7 +43,7 @@ jobs:
         run: |
           cd tests/testthat
           for f in test-*.R; do
-            case $f in test-ard-fresh.R|test-run-end.R|test-program-hashes.R|test-child-r.R|test-data-outside.R) ;; *) rm "$f" ;; esac
+            case $f in test-ard-fresh.R|test-run-end.R|test-program-hashes.R|test-child-r.R|test-data-outside.R|test-preview-worker.R) ;; *) rm "$f" ;; esac
           done
           ls test-*.R
       - name: rcmdcheck, as the weekly job
