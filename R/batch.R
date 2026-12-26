@@ -542,7 +542,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     wd = study$path,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
-    env = c(.child_r_env(site_libs = TRUE), TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
+    env = c(.child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard")),
+            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)
