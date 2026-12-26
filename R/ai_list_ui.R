@@ -510,6 +510,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   }
   .do_adopt_run <- function(fresh, over) {
     p <- path()
+    before <- .shared_md5(p)
     # (each call NULL when it failed: guarded() said why)
     r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
     r_over <- if (length(over)) guarded(tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
@@ -542,7 +543,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (!(n_fresh + n_over)) return()
     # (saved too: their programs and batch.R written, for a run)
     adopted <- c(fresh, over)
-    saved <- isTRUE(reload_now(save = TRUE, after = function(x) .ai_apply_toc_batches(x, p, adopted)))
+    saved <- isTRUE(reload_now(save = TRUE, after = function(x) .ai_apply_toc_batches(x, p, adopted),
+                               shared = .shared_changed(before, .shared_md5(p))))
     notify(if (saved) sprintf(t("%d reports adopted (copied) into the study, %d of them replaced: on the Report list."),
                               n_fresh + n_over, n_over)
            else sprintf(t("%d reports adopted (copied) into the study, but the study was not saved: save it to write their programs."),

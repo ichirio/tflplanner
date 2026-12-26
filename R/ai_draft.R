@@ -486,12 +486,14 @@
 # records their fingerprints, so that no save sees them as made outside the
 # app.  Never over unsaved changes: they would have to be merged (the
 # Reload dialog does that), an error of class tflplanner_ai_unsaved here.
-.ai_reload_study <- function(study_id, unsaved, home = tflplanner_home()) {
+# (`shared`: the files every report is made with that a copy of drafts
+# changed, .shared_changed(): every report is then checked, 6-5-1)
+.ai_reload_study <- function(study_id, unsaved, home = tflplanner_home(), shared = character()) {
   if (isTRUE(unsaved)) {
     stop(structure(class = c("tflplanner_ai_unsaved", "error", "condition"),
                    list(message = "Save first: the study has unsaved changes.", call = NULL)))
   }
-  reload_from_spec(study_id, home = home)
+  .reload_spec(study_id, home, shared = shared)
 }
 
 # ---- step 1: the requests prepared (tfl_ai_prepare()) -----------------------

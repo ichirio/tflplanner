@@ -45,7 +45,7 @@
     # (a spec with no reports' folder: what tflspec reads of it)
     return(.planner_from_spec(.study_spec_read(root), tflspec::tfl_read_outputs(root)))
   }
-  p <- .planner_from_spec(sp$study, sp$outputs)
+  p <- .planner_of_reports(sp$study, sp$outputs, root)
   p$spec <- sp
   p
 }

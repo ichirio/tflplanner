@@ -9,7 +9,12 @@
 # engine passes them.
 
 # the sheets of an ARD definition and their columns (tflspec's)
-.ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
+.ard_sheets <- function() {
+  if (is.null(.ard_sheets_kept$cols)) .ard_sheets_kept$cols <- lapply(tflspec::tfl_ard_spec_template(), names)
+  .ard_sheets_kept$cols
+}
+# (tflspec's own list, the same all session: asked for once)
+.ard_sheets_kept <- new.env(parent = emptyenv())
 
 # A part of the inputs the reports and their programs use (canon 12-09,
 # 12-12): while a study is open (.use_study()), the study's copy of its

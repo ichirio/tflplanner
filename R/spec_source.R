@@ -251,8 +251,9 @@
 # A study opened from its state `st`, the files compared with the record:
 # the result has `spec` (status same / touched / adopted / invalid, files,
 # parts, outputs, problems).  `full`: read every part (the first open of a
-# state with no record, a reload) whatever the fingerprints say.
-.adopt_spec <- function(st, home, full = FALSE) {
+# state with no record, a reload) whatever the fingerprints say.  `shared`:
+# .outputs_to_check()'s.
+.adopt_spec <- function(st, home, full = FALSE, shared = character()) {
   s <- .study_from_state(st)
   # (before any file of the folder is read, #1125)
   .check_unfinished_save(s$path)
@@ -296,7 +297,9 @@
   # what changed, checked as an import is: its R cells, its figure
   # designs, the programs of the reports it touches written and parsed
   if (length(chg)) {
-    problems <- rbind(problems, .check_spec(.read_in_step(r), .changed_outputs(n, r, chg)))
+    out <- .outputs_to_check(diff, .changed_outputs(n, r, chg), n, r, shared)
+    copied <- names(r$planner$spec$where)[r$planner$spec$where %in% changed]
+    problems <- rbind(problems, .name_shared(.check_spec(.read_in_step(r), out), shared, copied))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
       return(s)
@@ -332,6 +335,44 @@
                  # made against (merged with .merge_parts())
                  was = list(planner = s$planner, meta = s$meta))
   .spec_said_keys(r)
+}
+
+# The reports a read of the files checks, of the ones it finds changed
+# (`outputs`; `n` the study as saved, `r` as read).  When the only files that
+# differ from the record (`diff`) are reports' own and the list of reports:
+# the ones whose file or list row differs, and the figures that print the
+# numbers of one.  A report nobody touched can read otherwise than its saved
+# rows (the sheets do not hold all of a template report), but its programs
+# are those of its last save.  `shared`: files every report is made with, that
+# a copy into the study changed (.shared_changed()): every report then.
+.outputs_to_check <- function(diff, outputs, n, r, shared = character()) {
+  if (length(shared)) return(names(r$planner$spec$outputs))
+  own <- .own_changed(diff, n, r)
+  if (is.null(own)) return(outputs)
+  reads <- vapply(outputs, function(id) any(.program_reads(r$planner, id) %in% own), NA)
+  outputs[reads]
+}
+
+# The reports whose own file or row of the list of reports differs from the
+# record; NULL when another of the study's files does
+.own_changed <- function(diff, n, r) {
+  f <- diff$file[diff$status != "same"]
+  own <- startsWith(f, paste0(tflspec::.study_path("outputs"), "/"))
+  if (!length(f) || !all(own | f == tflspec::.study_path("toc"))) return(NULL)
+  where <- r$planner$spec$where
+  union(names(where)[where %in% f[own]],
+        if (!all(own)) .changed_outputs(n, r, "report list"))
+}
+
+# The check's rows (`problems`) with the shared files a copy changed named in
+# each that is not of a report copied (`own`)
+.name_shared <- function(problems, shared, own) {
+  if (!length(shared) || !NROW(problems)) return(problems)
+  id <- sub(":.*$", "", problems$message)
+  k <- !id %in% own
+  problems$message[k] <- sprintf("%s (the copy changed %s, which this report is made with)",
+                                 problems$message[k], paste(shared, collapse = ", "))
+  problems
 }
 
 # A study just read from its files (.read_spec()) with its view and its
@@ -482,11 +523,14 @@
 #' }
 #' options(old)
 #' @export
-reload_from_spec <- function(study, home = tflplanner_home()) {
+reload_from_spec <- function(study, home = tflplanner_home()) .reload_spec(study, home)
+
+# (`shared`: .outputs_to_check()'s)
+.reload_spec <- function(study, home, shared = character()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
-  s <- .adopt_spec(st, home, full = TRUE)
+  s <- .adopt_spec(st, home, full = TRUE, shared = shared)
   if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems))
   .set_config("last_study", s$meta$study_id, home)
   s

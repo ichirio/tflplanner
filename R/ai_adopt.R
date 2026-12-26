@@ -319,14 +319,11 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 # the functions they register), the study's own functions, the allow-list,
 # the options tflspec reads, the series' search folders and the packages
 # series name, and the versions of R, tflspec and tflplanner.  NA when it
-# cannot be worked out: then nothing is kept.
-.ai_study_sig <- function(study_dir) {
+# cannot be worked out: then nothing is kept.  `but`: a file left out, its path
+# in the study (what is kept has it in its own key, R/spec_view.R).
+.ai_study_sig <- function(study_dir, but = character()) {
   tryCatch({
-    under <- function(d) if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE) else character()
-    sp <- under(file.path(study_dir, "spec"))
-    sp <- sp[!grepl("/spec/(outputs|[.]rejected|[.]backup)/", sp)]
-    fn <- under(file.path(study_dir, "programs", "ard", "functions"))
-    files <- base::sort(c(sp, fn))
+    files <- setdiff(.shared_files(study_dir), file.path(study_dir, but))
     sf <- c(system.file("ai", "r_allowlist.csv", package = "tflplanner"))
     dirs <- unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
     dirs <- dirs[nzchar(dirs) & dir.exists(dirs)]
@@ -343,7 +340,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     pv <- vapply(base::sort(pk), function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "none"), "")
     op <- options()
     op <- op[order(names(op))]
-    op <- op[grepl("^(tflspec|tflplanner)[.]", names(op))]
+    op <- op[grepl("^(rtfreporter|tflspec|tflplanner)[.]", names(op))]
     txt <- paste(c(unname(tools::md5sum(c(files, sf))), sub(study_dir, "", files, fixed = TRUE), sd,
                    paste(names(pv), pv), paste(deparse(op), collapse = ""), as.character(getRversion()),
                    as.character(utils::packageVersion("tflspec")),
@@ -353,6 +350,27 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     writeLines(txt, f)
     unname(tools::md5sum(f))
   }, error = function(e) NA_character_)
+}
+
+# A study's files every report is made with: its definition files but the
+# reports' own (its copy of the series among them), and its own functions
+.shared_files <- function(study_dir) {
+  under <- function(d) if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE) else character()
+  sp <- under(file.path(study_dir, "spec"))
+  sp <- sp[!grepl("/spec/(outputs|[.]rejected|[.]backup)/", sp)]
+  base::sort(c(sp, under(file.path(study_dir, "programs", "ard", "functions"))))
+}
+
+# ... their md5, study.yml's too, the list of reports left out, by their
+# path in the study; and the files that differ between two of them
+.shared_md5 <- function(study_dir) {
+  f <- c(file.path(study_dir, .study_file()), .shared_files(study_dir))
+  f <- setdiff(f[file.exists(f)], file.path(study_dir, tflspec::.study_path("toc")))
+  stats::setNames(unname(tools::md5sum(f)), substring(f, nchar(study_dir) + 2L))
+}
+.shared_changed <- function(before, after) {
+  f <- union(names(before), names(after))
+  f[!vapply(f, function(x) identical(unname(before[x]), unname(after[x])), NA)]
 }
 
 # The key of one draft's check: its kind, the draft's md5, its id and the
