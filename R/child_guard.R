@@ -39,9 +39,11 @@
 # run's own, one file a run)
 .guard_files <- new.env(parent = emptyenv())
 .guard_file <- function() file.path(tempdir(), "tflplanner-child-guard.txt")
-.guard_register <- function(file) {
+# `notify` FALSE: the file's sentence is shown by the one who started the
+# process in another place (an official run's box on the Runs page): not twice
+.guard_register <- function(file, notify = TRUE) {
   if (is.null(.guard_files$seen)) { .guard_files$seen <- character(); .guard_files$done <- list() }
-  .guard_files$files <- unique(c(.guard_files$files, file))
+  if (notify) .guard_files$files <- unique(c(.guard_files$files, file))
   file
 }
 

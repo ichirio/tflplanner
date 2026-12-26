@@ -513,7 +513,11 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          "write it again.", call. = FALSE)
   }
   before <- list_batches(study)$batch
-  out <- tempfile("batch", fileext = ".txt")
+  # (in the home, beside the run's record: an app opened while the run goes on, or after it ended
+  # before its folder, finds it; one official run a study at a time)
+  out <- .run_out_file(study$meta$study_id)
+  dir.create(dirname(out), recursive = TRUE, showWarnings = FALSE)
+  unlink(c(out, paste0(out, ".guard")))
   # detached: the run goes on when the app (this R process) ends -- closing
   # the browser, [Close], starting the app again -- and is recorded in the
   # home so an app opened later finds it (live_runs.R)
@@ -529,9 +533,9 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     wd = study$path,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
-    env = .child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard")),
+    env = .child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard"), notify = FALSE),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
-  rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
+  rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before, out = out),
                   error = function(e) NULL)
   if (!wait) return(px)
   px$wait()

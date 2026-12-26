@@ -1,0 +1,91 @@
+# An official run that ends before its run folder exists says why (5-2-9, 5-6-1-2):
+# each reason in the app's words, the line the output names, what to do
+
+why <- function(lines, lang = "en") .run_ended_why(lines, function(x) tr(x, lang))
+
+test_that("each refusal of the runner gets its own words, in English and Japanese", {
+  paths <- c("Batch folder: x", "The run was not started: it would read or write outside its batch folder.",
+             "  Study source file 'C:/Users/me/study_user.R' is an absolute path: it must lie inside programs/, spec/ or input/ (they are copied into the batch folder).")
+  w <- why(paths)
+  expect_identical(w$kind, "paths")
+  expect_match(w$title, "outside the study folder", fixed = TRUE)
+  expect_match(w$detail, "study_user.R", fixed = TRUE)
+  expect_match(w$hint, "then start again", fixed = TRUE)
+  wj <- why(paths, "ja")
+  expect_false(identical(wj$title, w$title))
+  expect_match(wj$title, "\u8a66\u9a13\u30d5\u30a9\u30eb\u30c0\u306e\u5916", fixed = TRUE)
+  ard <- c("The run was not started: a selected report reads the ARD of a report the run does not select, or what it reads cannot be worked out.",
+           "  T-14-1-1 reads the ARD of T-14-1-2", "Select the reports it reads too (or leave this report out), fix the others, then start again.")
+  expect_identical(why(ard)$kind, "ard_reads")
+  expect_identical(why(ard)$detail, "T-14-1-1 reads the ARD of T-14-1-2")
+  ch <- why("The copy does not match the study (something was saved while it was made): programs/a.R, programs/b.R")
+  expect_identical(ch$kind, "changed")
+  expect_match(ch$detail, "programs/a.R", fixed = TRUE)
+  expect_identical(why("The batch folder could not be made: cannot open file")$kind, "folder")
+  expect_identical(why("Cannot make a batch folder in runs.")$kind, "folder")
+  expect_identical(why("Nothing to run.")$kind, "nothing")
+  # every title and hint has a Japanese text of its own
+  for (l in list(paths, ard, "Nothing to run.", "The copy does not match the study (x): y",
+                 "The batch folder could not be made: z", "Error in x : y", "something else")) {
+    a <- why(l); b <- why(l, "ja")
+    expect_false(identical(a$title, b$title), info = a$kind)
+    expect_false(identical(a$hint, b$hint), info = a$kind)
+  }
+})
+
+test_that("an error of R's own: the message, the file and line where it names them", {
+  w <- why(c("Error in source(file) : programs/study_user.R:12:3: unexpected symbol", "Execution halted"))
+  expect_identical(w$kind, "error")
+  expect_match(w$detail[[1L]], "unexpected symbol", fixed = TRUE)
+  expect_match(w$detail[[2L]], "programs/study_user.R:12", fixed = TRUE)
+  # (a long call puts the message on the next line)
+  w <- why(c("Error in f(x) :", "  the message", "Execution halted"))
+  expect_match(w$detail[[1L]], "the message", fixed = TRUE)
+})
+
+test_that("anything else: it ended before it began, with the last lines", {
+  lines <- paste("line", 1:20)
+  w <- why(lines)
+  expect_identical(w$kind, "unknown")
+  expect_identical(w$title, "The run ended before it began.")
+  expect_identical(w$detail, paste("line", 13:20))
+})
+
+test_that("the guard's sentence, status 97, is the reason it gives", {
+  lines <- c("<<tflplanner-guard>> An R running in the background loads other packages than the app.",
+             "<<tflplanner-guard>> tflplanner: app 0.0.1 (aaaaaaaa), background R 0.0.2.", "<<tflplanner-guard>> The run was stopped before it wrote anything.",
+             "<<tflplanner-guard>> note: tflspec not found here; not compared")
+  w <- why(lines)
+  expect_identical(w$kind, "guard")
+  expect_match(w$title, "loads other packages", fixed = TRUE)
+  expect_match(w$hint, "stopped before it wrote anything", fixed = TRUE)
+})
+
+test_that("the box is dismissable and holds the detail lines", {
+  html <- as.character(.run_ended_why_ui(why(c("Nothing to run.")), "x_close"))
+  expect_match(html, "alert-dismissible", fixed = TRUE)
+  expect_match(html, "Shiny.setInputValue(&#39;x_close&#39;", fixed = TRUE)
+  expect_null(.run_ended_why_ui(NULL, "x"))
+})
+
+test_that("a run that ends before its folder: its output is in the home, the record says where, run_batch() gives it back", {
+  skip_on_cran()
+  skip_if_not_installed("rtfreporter")
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  # (the child stops at its start: the session said to have another tflplanner)
+  testthat::local_mocked_bindings(.session_pkgs = function(...) "tflplanner|0.0.1|aaaaaaaa11111111||/somewhere")
+  px <- suppressMessages(run_batch(s, "ard", only = "T-14-1-2", wait = FALSE))
+  rec <- .live_run(s$meta$study_id)
+  out <- .run_out_file(s$meta$study_id)
+  px$wait()
+  expect_identical(px$get_exit_status(), .guard_status)
+  expect_true(file.exists(out))
+  w <- .run_ended_why(readLines(out, warn = FALSE))
+  expect_identical(w$kind, "guard")
+  if (!is.null(rec)) expect_identical(normalizePath(rec$out, "/"), normalizePath(out, "/"))
+  r <- suppressMessages(run_batch(s, "ard", only = "T-14-1-2"))
+  expect_false(r$ok)
+  expect_identical(r$output, readLines(out, warn = FALSE))
+  expect_false(dir.exists(file.path(s$path, "runs")) && length(list.files(file.path(s$path, "runs"))) > 0L)
+})
