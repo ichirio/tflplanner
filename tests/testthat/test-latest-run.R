@@ -370,6 +370,22 @@ test_that("a failed run of what has changed since is to be run again, not an err
   expect_identical(state()$why, "program ard:DM")
 })
 
+test_that("a failed figure whose table's ARD changed since is to be run again, not an error", {
+  local_home()
+  s <- lr_study("LR9F")
+  s <- suppressMessages(save_study(s))
+  # VS stands for a figure that prints DM's ARD (the official run's decision)
+  testthat::local_mocked_bindings(
+    .fig_ard_reads = function(p, output_id, ...) if (identical(output_id, "VS")) "DM" else character())
+  fake_run(s$path, "20260101_100000_all", "tfl", "VS", status = "ERROR",
+           finished = Sys.time() + 2, ard_status = lr_ard_row(s, "DM"))
+  state <- function() unlist(.report_run_state(s, "VS")[c("state", "why")], use.names = FALSE)
+  expect_identical(state()[1L], "error")
+  # the table's analyses mended: the failure is of what is no more
+  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  expect_identical(state(), c("outdated", "ard:DM"))
+})
+
 test_that("a failed ARD run of a definition changed since is outdated, as the report is", {
   local_home()
   s <- lr_study("LR10")
