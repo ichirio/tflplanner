@@ -127,6 +127,31 @@ test_that("a preview's R has the session's libraries first too, started for it o
   ok(.run_rscript(code, wd, 120)$stdout)
 })
 
+test_that("a personal .Rprofile that sets libraries does not part a preview from the session either", {
+  here <- normalizePath(.libPaths(), "/")
+  wd <- withr_tempdir()
+  dir.create(file.path(wd, "mine"))
+  mine <- normalizePath(file.path(wd, "mine"), "/")
+  lines <- c("options(my.word = 'mine')", sprintf(".libPaths('%s')", mine))
+  code <- c(libs_code, "writeLines(getOption('my.word'))")
+  ok <- function(out) {
+    out <- strsplit(trimws(out), "\r?\n")[[1L]]
+    expect_identical(out[seq_len(length(here) - 1L)], here[-length(here)])
+    expect_true(all(c(mine, here, "mine") %in% out))
+  }
+  withr::local_options(tflplanner.warm_r = FALSE)
+  # named by R_PROFILE_USER; the folder's own
+  f <- file.path(wd, "named.R")
+  writeLines(lines, f)
+  withr::with_envvar(c(R_PROFILE_USER = f), ok(.run_rscript(code, wd, 120)$stdout))
+  file.rename(f, file.path(wd, ".Rprofile"))
+  withr::local_envvar(R_PROFILE_USER = NA)
+  ok(.run_rscript(code, wd, 120)$stdout)
+  w <- .rscript_start(code, wd, 120)
+  w$p$wait(120000)
+  ok(.rscript_end(w)$stdout)
+})
+
 test_that("an official run where the site sets its own libraries: its ARDs are read, not made again", {
   local_home()
   site_profile()
@@ -142,6 +167,6 @@ test_that("an official run where the site sets its own libraries: its ARDs are r
   # another PC, is as before
   fs <- list.files(s$path, "[.](R|csv|txt|log|yml|json)$", recursive = TRUE, full.names = TRUE)
   expect_true(any(startsWith(fs, root)))
-  hit <- vapply(fs, function(x) any(grepl("child_r|TFLPLANNER_(LIBS|SITE)", readLines(x, warn = FALSE), useBytes = TRUE)), NA)
+  hit <- vapply(fs, function(x) any(grepl("child_r|TFLPLANNER_(LIBS|SITE|USER)", readLines(x, warn = FALSE), useBytes = TRUE)), NA)
   expect_identical(basename(fs[hit]), character())
 })
