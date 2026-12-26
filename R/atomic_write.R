@@ -49,6 +49,31 @@
        call. = FALSE)
 }
 
+# Lines written to a text file of the study as UTF-8, each ended by "\n" on
+# every system.  writeLines() to a path opens the file as text, which on
+# Windows ends each line "\r\n": a file that came with "\n" (from the package,
+# another PC) would come back changed.  A connection opened "wb" writes the
+# bytes as they are.  `append`: after what the file holds; `eol`: another
+# line end, for a file that keeps its own (.spec_line_end()).
+.write_lf <- function(lines, f, append = FALSE, eol = "\n") {
+  # (the lines first: they may be read from the file, which opening empties)
+  lines <- enc2utf8(as.character(lines))
+  con <- file(f, open = if (append) "ab" else "wb")
+  on.exit(close(con))
+  writeLines(lines, con, sep = eol, useBytes = TRUE)
+  invisible(f)
+}
+
+# utils::write.csv(x, f, row.names = FALSE, ...) with "\n" ends of line on every
+# system (R/atomic_write.R, .write_lf())
+.write_csv_lf <- function(x, f, ...) {
+  force(x)
+  con <- file(f, open = "wb")
+  on.exit(close(con))
+  utils::write.csv(x, con, row.names = FALSE, eol = "\n", ...)
+  invisible(f)
+}
+
 # An .rds read, tried for about 2 s for the same reason; NULL: it cannot be
 .read_rds_retry <- function(f, tries = 20L, wait = 0.1) {
   for (i in seq_len(tries)) {
@@ -63,7 +88,7 @@
 .write_lines_atomic <- function(lines, f) {
   tmp <- paste0(f, ".tmp-", Sys.getpid())
   on.exit(unlink(tmp), add = TRUE)
-  .write_whole(writeLines(lines, tmp, useBytes = TRUE))
+  .write_whole(.write_lf(lines, tmp))
   .save_step("state tmp")
   .rename_retry(tmp, f)
 }

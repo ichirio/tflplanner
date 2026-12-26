@@ -404,9 +404,12 @@ test_that("a re-saved spec file with only its line ends changed is no change to 
   eol <- if (as.raw(13L) %in% raw) "\n" else "\r\n"
   writeBin(charToRaw(paste0(paste(x, collapse = eol), eol)), f)
   expect_false(identical(readBin(f, "raw", file.size(f)), raw))
+  re <- readBin(f, "raw", file.size(f))
+  # (8-4-4-3: the line ends alone are no change: the same study, and the file is left as it is)
   o <- open_study("CL17")
-  expect_identical(o$spec$status, "touched")
+  expect_identical(o$spec$status, "same")
   expect_null(o$spec$parts)
+  expect_identical(readBin(f, "raw", file.size(f)), re)
 })
 
 test_that("a change to a left-over spec/codelists.yml is no change to the study", {

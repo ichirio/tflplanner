@@ -349,7 +349,9 @@ condition_builder_ui <- function(id, lang = "en") {
 # at each such change: TRUE where the form on the page is only drawn again,
 # not opened.  Returns a reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
-# changed only when the condition changes.
+# changed only when the condition changes; its attribute `loads` is a reactive
+# that changes each time a condition is read into the fields (not when they
+# are only drawn again).
 condition_builder_server <- function(id, data, value, lang = "en",
                                      key = NULL, keep = function() FALSE) {
   shiny::moduleServer(id, function(input, output, session) {
@@ -365,6 +367,7 @@ condition_builder_server <- function(id, data, value, lang = "en",
       seen$v <- v$expr
       if (!identical(shiny::isolate(out()), v)) out(v)
     }
+    loads <- shiny::reactiveVal(0L)
     redraw <- function() st$ver <- shiny::isolate(st$ver) + 1L
     # each row's fields are named by an id never used again (a field of a
     # row taken out keeps its value in the browser for a while)
@@ -378,6 +381,7 @@ condition_builder_server <- function(id, data, value, lang = "en",
     # read the condition again: from the definition, for another row
     load <- function(expr) {
       seen$v <- expr
+      loads(shiny::isolate(loads()) + 1L)
       r <- .cond_parse(expr)
       if (is.null(r)) {
         st$raw <- expr
@@ -633,6 +637,7 @@ condition_builder_server <- function(id, data, value, lang = "en",
       st$rows <- with_ids(r)
       redraw()
     })
+    attr(out, "loads") <- loads
     out
   })
 }

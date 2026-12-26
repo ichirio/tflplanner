@@ -1185,9 +1185,17 @@
       filter_of$id <- bform$id
       !is.null(was) && identical(was, bform$id)
     })
-  filter_cond_d <- shiny::debounce(shiny::reactive(filter_cond()$expr), 600)
-  shiny::observeEvent(filter_cond_d(), builder_guard({
-    e <- filter_cond_d()
+  # (taken in before a save and before another report is opened, as the
+  # cards' other fields: R/waiting.R.  Read again with each drawing, whatever
+  # its condition: a report's first one may be the last one's.  The form
+  # drawn again with its fields kept is no new one: what was typed in it
+  # meanwhile is an edit, taken in by a save pressed at once)
+  filter_loads <- attr(filter_cond, "loads")
+  .waiting(session, shiny::reactive({
+    bform_drawn()
+    filter_loads()
+    filter_cond()$expr
+  }), ms = 600, drawn = function() list(bform$id, filter_loads()), apply = function(e) builder_guard({
     shiny::req(builder_case() %in% c("ok", "hierarchy"), identical(bform$id, bcur()))
     at <- which(vapply(bform$items, function(it) identical(it$path, "plan_filter"), NA))
     shiny::req(length(at) > 0L)
@@ -1214,7 +1222,7 @@
         fresh[c("args", "own_args", "from", "arg_from", "below", "revert", "present")]
       if (!was_present || !identical(fresh$from, it$from)) rv$bver <- rv$bver + 1L
     }
-  }), ignoreInit = TRUE)
+  }))
   # plan_levels(.drop_empty = ): a variable's values with no record hidden
   # (variables$empty_levels "hide") or shown
   shiny::observe(builder_guard({

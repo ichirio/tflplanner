@@ -23,10 +23,14 @@
   }
   f <- .spec_files(root)
   full <- file.path(root, f)
-  md5 <- unname(tools::md5sum(full))
+  md5 <- .md5_text(full)
   size <- file.size(full)
-  stats::setNames(lapply(seq_along(f), function(i)
+  out <- stats::setNames(lapply(seq_along(f), function(i)
     list(md5 = md5[[i]], size = size[[i]])), f)
+  # (where they are, for .spec_diff(): a record may hold the md5 of the
+  # bytes of a file with the other line ends)
+  attr(out, "root") <- root
+  out
 }
 
 # The record against the files now: one row a file, its status same /
@@ -39,7 +43,8 @@
   files <- union(names(rec), names(now))
   status <- vapply(files, function(f) {
     if (is.null(rec[[f]])) "added" else if (is.null(now[[f]])) "removed" else
-      if (identical(as.character(rec[[f]]$md5), as.character(now[[f]]$md5)))
+      if (identical(as.character(rec[[f]]$md5), as.character(now[[f]]$md5)) ||
+          .md5_matches(file.path(attr(now, "root") %||% "", f), rec[[f]]$md5))
         "same" else "changed"
   }, "", USE.NAMES = FALSE)
   size <- function(x, f) {
@@ -304,7 +309,7 @@
   if (length(chg) && anew) {
     problems <- .unread_templates(r, .changed_outputs(s, r, chg))
     if (.has_errors(problems)) {
-      s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = FALSE,
+      s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = isTRUE(attr(problems, "old_form")),
                      not_changed = TRUE, packages = .package_changes(st))
       return(s)
     }
@@ -365,15 +370,22 @@
 # then missing in the sheets.)
 .unread_templates <- function(r, ids) {
   sp <- r$planner$spec
+  old_form <- FALSE
   rows <- lapply(intersect(ids, names(sp$outputs)), function(id) {
     o <- sp$outputs[[id]]
     if (!.names_template(o, sp$study$dir)) return(NULL)
     tryCatch({
       suppressMessages(suppressWarnings(tflspec::tfl_template_to_spec(o, sp$study)))
       NULL
-    }, error = function(e) .spec_problems(unname(sp$where[[id]]), conditionMessage(e)))
+    }, error = function(e) {
+      # (a form of the SPEC tflspec does not read, a name it no longer takes: the report's own lines say what to write)
+      if (inherits(e, "tflspec_spec_form")) old_form <<- TRUE
+      .spec_problems(unname(sp$where[[id]]), conditionMessage(e))
+    })
   })
-  do.call(rbind, c(list(.spec_problems()), rows))
+  out <- do.call(rbind, c(list(.spec_problems()), rows))
+  attr(out, "old_form") <- old_form
+  out
 }
 
 # A study just read from its files (.read_spec()) with its view and its
@@ -529,7 +541,7 @@ reload_from_spec <- function(study, home = tflplanner_home()) {
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
   s <- .adopt_spec(st, home, full = TRUE)
-  if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems))
+  if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems, s$spec))
   .set_config("last_study", s$meta$study_id, home)
   s
 }
@@ -611,12 +623,24 @@ spec_status <- function(study, home = tflplanner_home()) {
   .error_templates[startsWith(.error_templates, "The study has old names of the bundled templates")][[1L]]
 }
 
-.spec_invalid_condition <- function(problems) {
+# (`spec`: what the reading said besides the problems -- whether the files are of an older form of the SPEC
+# (`old_form`), whether nobody changed them and the packages are the cause (`not_changed`, `packages`).  The app
+# then offers the renewal or the lines to change, or says the packages are the cause, never the overwrite with
+# the last save, which is of the same form and cannot succeed; see .spec_of_invalid())
+.spec_invalid_condition <- function(problems, spec = NULL, old_form = isTRUE(spec$old_form)) {
   structure(class = c("tflplanner_spec_invalid", "error", "condition"),
     list(message = paste0(
       "The definition files do not read:\n",
       paste0("  ", problems$file, ": ", problems$message, collapse = "\n")),
-      call = NULL, problems = problems))
+      call = NULL, problems = problems, old_form = isTRUE(old_form), spec = spec))
+}
+
+# the open's status ("invalid") a refusal says, with the part of the reading that tells why (see above)
+.spec_of_invalid <- function(e, files = NULL) {
+  keep <- c("old_form", "not_changed", "packages")
+  c(list(status = "invalid", problems = e$problems, files = files),
+    e$spec[intersect(keep, names(e$spec))],
+    if (is.null(e$spec$old_form) && isTRUE(e$old_form)) list(old_form = TRUE))
 }
 
 # ------------------------------------------------------- export / import
@@ -885,8 +909,8 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
         m <- yaml::read_yaml(file.path(stage, f))
         y <- readLines(file.path(conv, f), encoding = "UTF-8")
         keep <- m[intersect(c("created", "updated", "tflplanner"), names(m))]
-        writeLines(c(y, if (length(keep)) sub("\n$", "", yaml::as.yaml(keep))),
-                   file.path(stage, f), useBytes = TRUE)
+        .write_lf(c(y, if (length(keep)) sub("\n$", "", yaml::as.yaml(keep))),
+                   file.path(stage, f))
       } else {
         file.copy(file.path(conv, f), file.path(stage, f), overwrite = TRUE)
       }
