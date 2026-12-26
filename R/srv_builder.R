@@ -1003,6 +1003,7 @@
   # card stays; the menu's Remove takes one away).  The form is drawn
   # again either way.
   card_switch <- function(it, on) {
+    .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
     added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
@@ -1031,6 +1032,10 @@
     }
     rv$bver <- rv$bver + 1L
   }
+  # (each of these draws the form again: an edit made just before it is taken
+  # in first, from the form it was made in -- and before the card itself goes)
+  shiny::observeEvent(list(input$b_add_pick, input$b_card_remove, input$b_card_revert, input$b_card_r,
+                           input$b_part_act), .waiting_take(session), ignoreInit = TRUE, priority = 200)
   # the changes discarded (the top bar): the cards added or switched off
   # since the save go with them -- the cards are the report's as saved
   # (#827; before the form is drawn again)

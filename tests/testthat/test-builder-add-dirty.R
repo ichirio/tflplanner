@@ -168,6 +168,46 @@ test_that("plan_filter()'s condition: an edit made just before a save, Close or 
   })
 })
 
+test_that("an edit made just before a card is added, reverted or removed is not lost, and brings no removed card back", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  s$planner <- .builder_item_write(s$planner, "T-AD", "plan_filter", list(where = tflspec::tfl_r("n > 1")))
+  save_study(s)
+  shiny::testServer(server_for("BS"), {
+    rv <- session$userData$rv
+    where <- function() {
+      .filter_where_text(.builder_args(builder_items(rv$p, "T-AD"), "plan_filter")$where)
+    }
+    raw <- function(v) {
+      session$setInputs(`b_filter_cond-to_raw` = v)
+      session$elapse(1000)
+      session$setInputs(`b_filter_cond-raw` = v)
+    }
+    add_dirty_open(session, "T-AD")
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    # another card added within the pause
+    fn <- setdiff(.plan_addable(session$userData$bform$items), "plan_filter")[1L]
+    raw("n > 22")
+    session$setInputs(b_add_pick = fn)
+    session$elapse(1000)
+    expect_true(fn %in% own_fns(rv$p, "T-AD"))
+    expect_identical(where(), "n > 22")
+    # another card removed
+    raw("n > 33")
+    session$setInputs(b_card_remove = list(path = fn, t = 1))
+    session$elapse(1000)
+    expect_false(fn %in% own_fns(rv$p, "T-AD"))
+    expect_identical(where(), "n > 33")
+    # the filter itself removed right after its edit: it stays away
+    raw("n > 44")
+    session$setInputs(b_card_remove = list(path = "plan_filter", t = 2))
+    session$elapse(1000)
+    expect_false("plan_filter" %in% own_fns(rv$p, "T-AD"))
+  })
+})
+
 test_that("a report's content merged item by item: a card only the SPEC has is kept (#827)", {
   it <- function(fn, ...) tflspec::tfl_item(fn, list(...))
   was <- list(it("table_plan", cols = "TRT01A"), it("plan_cells"))
