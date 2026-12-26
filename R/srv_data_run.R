@@ -119,8 +119,9 @@
   # program for it
   shiny::observeEvent(input$status_open, {
     if (!isTRUE(app_local())) return()
-    d <- status()
-    f <- d$rtf_path[match(input$status_open, d$output_id)]
+    id <- input$status_open
+    if (!has_study() || !id %in% rv$p$outputs$output_id) return()
+    f <- .run_rtf(current_study(), id)
     if (is.na(f) || !file.exists(f)) {
       return(notify(sprintf(t("The run's file of %s is no longer there: %s"), input$status_open,
                             if (is.na(f)) "-" else f), "warning"))

@@ -1486,7 +1486,7 @@
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
     body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
-      shiny::p(class = "small text-muted", t("Update preview draws the figure."))
+      run_made_note(id) %||% shiny::p(class = "small text-muted", t("Update preview draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
