@@ -1,0 +1,13 @@
+file,shard
+test-spec-model.R,1
+test-spec-source.R,1
+test-save-journal.R,1
+test-batch-sets.R,1
+test-whole-write-templates.R,1
+test-state-build.R,1
+test-program-hashes.R,1
+test-study-setup.R,1
+test-combine-batch.R,1
+test-latest-run.R,1
+test-lf-write.R,1
+test-cov-spec-source.R,1
