@@ -583,7 +583,11 @@ $(document).on('hidden.bs.modal', function() {
   }
   # (rows kept as they are -- a code list that is one of the study's)
   rows <- read_only_rows[read_only_rows >= 1L & read_only_rows <= nrow(d)]
-  if (length(rows)) h <- rhandsontable::hot_row(h, rows, readOnly = TRUE)
+  # (cell by cell: hot_row() of rhandsontable 0.3.6, the oldest version
+  # allowed, takes one row at a time and counts the rows for the columns)
+  for (r in rows) {
+    for (cc in seq_along(d)) h <- rhandsontable::hot_cell(h, r, cc, readOnly = TRUE)
+  }
   h
 }
 

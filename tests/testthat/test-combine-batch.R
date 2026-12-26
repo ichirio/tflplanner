@@ -24,6 +24,17 @@ cb_rtf <- function(title) {
   readLines(f, warn = FALSE)
 }
 
+test_that("combine_batch_reports(): a run that made no RTF lists every report as not made", {
+  local_home()
+  s <- cb_study("CBN")
+  b <- "20260101_100000_report"
+  fake_run(s$path, b)
+  s <- open_study(s$path)
+  r <- combine_batch_reports(s, b)
+  expect_setequal(r$output_id, c("DM", "VS", "AE"))
+  expect_true(all(r$state == "not made"))
+})
+
 test_that("combine_batch_reports(): the TOC's order, what the run made well; combine_batch(): the chosen ones, in the order given", {
   local_home()
   s <- cb_study()
