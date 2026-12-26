@@ -106,6 +106,9 @@ test_that("a process that one starts has them too, and one started as the sessio
 
 test_that("a preview's R has the session's libraries first too, started for it or ahead", {
   f <- site_profile()
+  # (no user's profile: one that sets libraries, as callr's under R CMD check,
+  # takes the site's own away, as in any R)
+  withr::local_envvar(R_PROFILE_USER = "")
   own <- normalizePath(file.path(dirname(f), "sitelib"), "/")
   here <- normalizePath(.libPaths(), "/")
   wd <- withr_tempdir()
@@ -150,6 +153,21 @@ test_that("a personal .Rprofile that sets libraries does not part a preview from
   w <- .rscript_start(code, wd, 120)
   w$p$wait(120000)
   ok(.rscript_end(w)$stdout)
+  # an environment file that names the profiles, as a personal .Renviron may
+  # (and callr's does): it does not take the libraries away
+  other <- file.path(wd, "other.R")
+  writeLines(sprintf(".libPaths('%s')", mine), other)
+  env <- file.path(wd, "Renviron")
+  writeLines(sprintf(c("R_PROFILE=%s", "R_PROFILE_USER=%s"), normalizePath(other, "/")), env)
+  withr::local_envvar(R_ENVIRON_USER = env)
+  ok(.run_rscript(code, wd, 120)$stdout)
+  w <- .rscript_start(code, wd, 120)
+  w$p$wait(120000)
+  ok(.rscript_end(w)$stdout)
+  withr::local_options(tflplanner.warm_r = TRUE)
+  withr::defer(.pv_worker_stop())
+  expect_false(is.null(.pv_worker_start(wd)))
+  ok(.run_rscript(code, wd, 120)$stdout)
 })
 
 test_that("an official run where the site sets its own libraries: its ARDs are read, not made again", {
