@@ -17,7 +17,7 @@
 .ai_plain_number <- function(x) grepl("^-?(0|[1-9][0-9]*)([.][0-9]+)?$", x)
 
 # No ids: none read, or none given
-.ai_no_ids <- list(subject = character(), all = character())
+.ai_no_ids <- list(subject = character(), all = character(), unread = character(), n = 0L)
 
 # Does a column's name (or label) say it identifies a subject?  Not a
 # site's, an investigator's, a date's or a time's, though .ai_identifies()
@@ -72,11 +72,13 @@
 }
 
 # The values that identify, in the study's datasets (spec/data.yml); none
-# when none can be read
+# when none can be read.  `unread`: the datasets that could not be read now
+# (their ids are not known), of `n`
 .ai_subject_ids <- function(study_dir) {
   st <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_study_spec(study_dir))),
                  error = function(e) NULL)
-  got <- lapply(st$data$datasets %||% list(), function(z) {
+  sets <- st$data$datasets %||% list()
+  got <- lapply(sets, function(z) {
     p <- z$path
     if (!is.character(p) || length(p) != 1L || is.na(p)) return(NULL)
     if (!grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) p <- file.path(study_dir, p)
@@ -92,7 +94,9 @@
     .ai_ids_memo[[k]]
   })
   one <- function(k) unique(as.character(unlist(lapply(got, `[[`, k), use.names = FALSE)))
-  list(subject = one("subject"), all = one("all"))
+  not <- vapply(got, is.null, NA)
+  name <- vapply(seq_along(sets), function(i) as.character(sets[[i]]$dataset %||% names(sets)[i] %||% i)[1L], "")
+  list(subject = one("subject"), all = one("all"), unread = unique(name[not]), n = length(sets))
 }
 
 # Which of a column's or a scale's labels are subjects' ids (`ids`).  A
@@ -220,7 +224,7 @@
     take(paste0("(?i)(?:(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005)",
                 "[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?",
                 "|the first(?: is|:)[^A-Za-z0-9\n]{1,3})",
-                "\\K[0-9]+(?![A-Za-z0-9_%\u540d\u4eba\u4f8b]|[.][0-9])"),
+                "\\K[0-9]++(?![A-Za-z0-9_%]| ?[\u540d\u4eba\u4f8b]|[.][0-9])"),
          function(x) x %in% number)
   }
   if (!nrow(got)) return(none)
@@ -255,10 +259,15 @@
 # there) is looked at for the subjects' ids of the study's data; with one in
 # it nothing is sent, and the error says which file and line hold it (the id
 # itself is not in the message, which is kept in ai/api/).  Nothing is taken
-# out of the text without a word
+# out of the text without a word.  A dataset that cannot be read has ids that
+# are not known: nothing is sent, unless the person said to send without it
+# (`unread_ok` of the senders, .ai_unread_said())
 .ai_send_gate <- function(study_dir, body) {
-  ids <- .ai_subject_ids(study_dir)$subject
-  if (!length(ids)) return(invisible(TRUE))
+  data <- .ai_subject_ids(study_dir)
+  ids <- data$subject
+  if (data$n && length(data$unread) && !length(data$all)) {
+    .ai_api_error("subject", "Nothing was sent: none of the study's datasets could be read, so it is not known whether a subject's ID is in what would go to the AI. Put the data files right and send again.")
+  }
   # (not the pictures' bytes, not the signatures of the model's thinking)
   texts <- function(x, name = "") {
     if (is.list(x)) {
@@ -267,11 +276,43 @@
     }
     if (is.character(x) && !name %in% c("data", "signature", "type", "model", "media_type")) x
   }
-  found <- unique(unlist(lapply(texts(body), .ai_send_found, ids = ids)))
-  if (!length(found)) return(invisible(TRUE))
+  found <- if (length(ids)) unique(unlist(lapply(texts(body), .ai_send_found, ids = ids)))
+  if (!length(found)) {
+    left <- setdiff(data$unread, getOption("tflplanner.ai_unread_ok"))
+    if (length(left)) {
+      .ai_api_error("subject", sprintf(
+        "Nothing was sent: these datasets could not be read, so the subjects' IDs in them were not looked for: %s. Put the data files right, or send again knowing this.",
+        paste(left, collapse = ", ")))
+    }
+    return(invisible(TRUE))
+  }
   .ai_api_error("subject", sprintf(
     "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
     paste(found, collapse = "; ")))
+}
+
+# What the person typed for the AI, as it is: with a subject's id in it
+# nothing goes on (the words are the person's to change)
+.ai_typed <- function(study_dir, text) {
+  if (length(.ai_id_lines(text, .ai_subject_ids(study_dir)$subject))) {
+    .ai_api_error("subject", "Nothing was sent: a subject's ID of the study's data is in the text you typed. Take it out and send again.")
+  }
+  text
+}
+
+# The senders' `unread_ok`, for this send and the processes it starts
+# (.ai_api_spawn_options()): gives options() to put back
+.ai_unread_agreed <- function(unread_ok) {
+  options(tflplanner.ai_unread_ok = union(getOption("tflplanner.ai_unread_ok"), as.character(unread_ok)))
+}
+
+# Said in the dialogs before a send: the datasets (`unread`) whose ids were
+# not looked for
+.ai_unread_said <- function(unread, t) {
+  if (!length(unread)) return(NULL)
+  shiny::div(class = "alert alert-warning py-2", role = "alert",
+             sprintf(t("These datasets could not be read: %s. The subjects' IDs in them were not looked for in what is sent."),
+                     paste(unread, collapse = ", ")))
 }
 
 # Where one text of a body holds an id: "ai/decisions.md line 12", by the
@@ -372,5 +413,6 @@
 # What goes to the AI, said before the first send or hand-over
 .ai_sends_api <- paste(
   "The API is sent: the prompt files, each report's program, the numbers in its tables, and the",
-  "pictures of its figures (not of a figure that shows single subjects). Never sent: rows of",
-  "single subjects and their IDs.")
+  "pictures of its figures (not of a figure that shows single subjects). The rows of the data are",
+  "never sent. A subject's ID found in a text to be sent stops the send. An ID that is only a number",
+  "cannot be told from other numbers: do not write one in an answer or a draft.")

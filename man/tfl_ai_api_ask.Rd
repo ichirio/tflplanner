@@ -10,7 +10,8 @@ tfl_ai_api_ask(
   question,
   text = NULL,
   connection = NULL,
-  dry_run = FALSE
+  dry_run = FALSE,
+  unread_ok = NULL
 )
 
 tfl_ai_api_asks(study_dir)
@@ -27,6 +28,11 @@ explain in more detail.}
 \item{connection}{The connection's name; \code{NULL} (default): the study's.}
 
 \item{dry_run}{\code{TRUE}: nothing is sent, the estimate is returned.}
+
+\item{unread_ok}{The names of datasets of the study that cannot be read
+now and that the send goes without: the subjects' IDs in them are not
+looked for in what is sent.  With another unreadable dataset, or none
+readable, nothing is sent.}
 }
 \value{
 \code{tfl_ai_api_ask()}: invisibly, a list: \code{reply} (the text),

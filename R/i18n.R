@@ -161,6 +161,9 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   "The draft before is not there any more: %s.",
   "ai/decisions.md is being written by another R: nothing was changed. Try again.",
   "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
+  "Nothing was sent: none of the study's datasets could be read, so it is not known whether a subject's ID is in what would go to the AI. Put the data files right and send again.",
+  "Nothing was sent: these datasets could not be read, so the subjects' IDs in them were not looked for: %s. Put the data files right, or send again knowing this.",
+  "Nothing was sent: a subject's ID of the study's data is in the text you typed. Take it out and send again.",
   # (the transport's stops that a screen shows in their words,
   # R/ai_api_transport.R; the other stages have words of their own)
   paste0("The connection \"%s\" stopped at: no key. Put its key in the keyring entry \"%s\" / \"%s\" ",

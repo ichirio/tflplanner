@@ -190,7 +190,10 @@
 #' }
 #' @export
 tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effort = NULL, rest = FALSE,
-                             answered = FALSE, max_tokens = 16000L, fix = NULL, instruction = NULL, findings = NULL, dry_run = FALSE) {
+                             answered = FALSE, max_tokens = 16000L, fix = NULL, instruction = NULL, findings = NULL, dry_run = FALSE,
+                             unread_ok = NULL) {
+  old <- .ai_unread_agreed(unread_ok)
+  on.exit(options(old), add = TRUE)
   study_dir <- normalizePath(study_dir, winslash = "/", mustWork = TRUE)
   id <- .ai_api_study_id(study_dir)
   if (is.null(fix) && (!is.null(instruction) || !is.null(findings) || isTRUE(dry_run))) {

@@ -974,6 +974,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'   from the characters and sends nothing for it.
 #' @param max_tokens The reply's length limit (the request does not stream:
 #'   a larger limit risks the time-out).
+#' @param unread_ok The names of datasets of the study that cannot be read
+#'   now and that the send goes without: the subjects' IDs in them are not
+#'   looked for in what is sent.  With another unreadable dataset, or none
+#'   readable, nothing is sent.
 #' @return A `tfl_ai_api_run` data frame, a row a request: `request`,
 #'   `rounds` (the messages sent), `status` (`"ok"`, `"warning"` -- built,
 #'   warnings left after the repairs --, `"could_not_fix"`, `"stopped"`,
@@ -992,7 +996,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #' }
 #' @export
 tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_run = FALSE,
-                           effort = NULL, count_tokens = FALSE, max_tokens = 16000L) {
+                           effort = NULL, count_tokens = FALSE, max_tokens = 16000L, unread_ok = NULL) {
+  old <- .ai_unread_agreed(unread_ok)
+  on.exit(options(old), add = TRUE)
   effort <- effort %||% "medium"
   if (!is.character(effort) || length(effort) != 1L || !effort %in% .ai_api_efforts) {
     .ai_api_stop("`effort` is one of ", paste0("\"", .ai_api_efforts, "\"", collapse = ", "), ".")

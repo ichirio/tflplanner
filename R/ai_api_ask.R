@@ -99,14 +99,13 @@
   list(tokens = shared + own, shared = shared)
 }
 
-# The person's own text: trimmed, a subject's ID in it hidden as in every
-# text that goes to the AI
+# The person's own text: trimmed; with a subject's ID in it nothing is sent
 .ai_api_ask_text <- function(study_dir, text) {
   if (is.null(text)) return(.ai_api_ask_explain)
   if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(trimws(text))) {
     .ai_api_stop("`text` is your question to the AI, one text; NULL asks it to explain.")
   }
-  .ai_gate(study_dir)(trimws(text), quoted = FALSE)
+  .ai_typed(study_dir, trimws(text))
 }
 
 # ---- asking --------------------------------------------------------------------
@@ -141,6 +140,7 @@
 #'   explain in more detail.
 #' @param connection The connection's name; `NULL` (default): the study's.
 #' @param dry_run `TRUE`: nothing is sent, the estimate is returned.
+#' @inheritParams tfl_ai_api_run
 #' @return `tfl_ai_api_ask()`: invisibly, a list: `reply` (the text),
 #'   `answer` (the answer suggested, `NA` when none), `input_tokens`,
 #'   `output_tokens`, `cost_usd` (`NA`: no price for the model).  With
@@ -160,7 +160,9 @@
 #' tfl_ai_api_asks("study")
 #' }
 #' @export
-tfl_ai_api_ask <- function(study_dir, question, text = NULL, connection = NULL, dry_run = FALSE) {
+tfl_ai_api_ask <- function(study_dir, question, text = NULL, connection = NULL, dry_run = FALSE, unread_ok = NULL) {
+  old <- .ai_unread_agreed(unread_ok)
+  on.exit(options(old), add = TRUE)
   q <- .ai_api_ask_question(study_dir, question)
   text <- .ai_api_ask_text(study_dir, text)
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
@@ -236,7 +238,9 @@ tfl_ai_api_asks <- function(study_dir) {
 # file says so meanwhile (`asking`: at, text and the process), and holds the
 # reply or the error after, also when the app was closed in between.  One
 # question at a time in a talk.
-.ai_api_ask_start <- function(study_dir, question, text = NULL, connection = NULL) {
+.ai_api_ask_start <- function(study_dir, question, text = NULL, connection = NULL, unread_ok = NULL) {
+  old <- .ai_unread_agreed(unread_ok)
+  on.exit(options(old), add = TRUE)
   q <- .ai_api_ask_question(study_dir, question)
   if (!is.null(.ai_api_ask_state(study_dir, q)$asking)) .ai_api_stop("The AI is still being asked about this question.")
   text <- .ai_api_ask_text(study_dir, text)

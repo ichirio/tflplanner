@@ -1555,12 +1555,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
 # What an agent reads on this PC, in a line (6-6-4-3-1); `reads`: the files
 # it may open besides ai/ (agent_reads): the ADaM's hold the subjects' rows
 .ai_agent_reads_said <- function(reads, t) {
-  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
+  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of the data; a subject's ID you write in an answer or a draft is read too, so do not write one. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
           if ("adam" %in% reads) t("You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.")),
         collapse = " ")
 }
 
 # What the API is sent, in a line (6-6-4-3-1)
 .ai_api_sends_said <- function(t) {
-  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.")
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). The rows of the data are never sent. A subject's ID found in a text to be sent stops the send. An ID that is only a number cannot be told from other numbers: do not write one in an answer or a draft.")
 }

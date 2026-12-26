@@ -106,3 +106,116 @@ test_that("what names a subject and what is a number or another name", {
   }
   expect_identical(.ai_id_lines("a\nb\nABC-01-001\nc\nsubject 1001", ids), c(3L, 5L))
 })
+
+test_that("an ID written another way than in the data is one: any case, spaces, no study before it", {
+  ids <- c("ZZTEST-77-1003", "ZZTEST-77-1004", "ZZTEST-78-S011", "ZZTEST-78-S012")
+  hit <- function(x, i = ids) length(.ai_id_lines(x, i)) > 0L
+  for (x in c("zztest-77-1003", "ZZTEST 77 1003", "ZZTEST - 77 - 1003", "ZZTEST771003", "zztest_77_1003", "ZZTEST/77/1003",
+              "Leave out 77-1003.", "subject 1003", "SUBJECT NO. 1003", "(the first: 1003)", "the first is 1003",
+              "only S011", "s012 is out", "78-S011")) {
+    expect_true(hit(x), info = x)
+  }
+  for (x in c("the study ZZTEST-77", "ZZTEST-77-10031", "visit 77", "1003 records", "N = 1003", "the first 1003 rows",
+              "177-1003", "2026-77-1003", "S0111", "the shape XS011Y", "\u88ab\u9a13\u8005 1003 \u4eba\u306e\u3046\u3061")) {
+    expect_false(hit(x), info = x)
+  }
+  # one last part for every subject names none
+  expect_false(hit("part S011", c("ZZ-101-S011", "ZZ-102-S011")))
+  # what stops a send is what is taken out of a message, all of it
+  said <- c("line one\nzztest 77 1003, then 77-1004; subject 1003 and (the first: 1004)", "ZZTEST-77-1003ZZTEST-77-1004")
+  out <- .ai_no_subjects(said, list(subject = ids, all = ids))
+  expect_identical(out[1L], "line one\n<subject>, then <subject>; subject <subject> and (the first: <subject>)")
+  expect_length(.ai_id_lines(out[1L], ids), 0L)
+})
+
+# texts of tflspec that name a subject (a finding of the check, a stop of a
+# run), and the same with the ID in other forms
+gate_said <- function(id = gate_id) c(
+  sprintf("The header N and the analysis AGE differ for a subject: %s is in \"Placebo\" there and in \"High Dose\" here.", id),
+  sprintf("Each subject must be in one group (the first: %s).", id),
+  sprintf("Each subject must have one record for each visit; the first is %s.", id),
+  sprintf("lab_grade_shift(): records without a grade. The first: subject %s, PARAMCD ALT", id))
+
+test_that("a finding or a run error that names a subject goes without the ID, through every way; the send goes on", {
+  local_api_run_home()
+  d <- gate_study()
+  ids <- .ai_subject_ids(d)$subject
+  for (id in c(gate_id, "zztest-77-1003", "ZZTEST 77 1003", "77-1003", "1003")) {
+    for (quoted in c(TRUE, FALSE)) {
+      out <- .ai_gate(d)(gate_said(id), quoted = quoted)
+      expect_true(all(grepl("<subject>", out, fixed = TRUE)), info = id)
+      expect_length(.ai_id_lines(out, ids), 0L)
+    }
+  }
+  # "Send to the AI to mend": the findings, by the button's own way
+  tfl_ai_api_study_connection_set(d, "claude")
+  gate_put(d, "ai/spec/outputs/T-14-1-1.yml", bad_yml("T-14-1-1"))
+  x <- suppressMessages(tfl_ai_api_start(d, fix = "T-14-1-1", findings = paste(gate_said(), collapse = "\n"), dry_run = TRUE))
+  expect_match(x$text, "(the first: <subject>)", fixed = TRUE)
+  conn <- .ai_api_connection_get("claude")
+  fx <- .ai_api_fix(d, "T-14-1-1", NULL, paste(gate_said(), collapse = "\n"))
+  q <- tfl_ai_requests(d)
+  expect_true(.ai_send_gate(d, .ai_api_first_bodies(d, conn, q[q$request == "demographics-1", ], "medium", 100L, fix = fx)))
+  # an instruction with one in it is the person's: refused, nothing changed in it
+  e <- gate_error(tfl_ai_api_start(d, fix = "T-14-1-1", findings = "x", instruction = paste("Leave out", gate_id)))
+  expect_identical(e$stage, "subject")
+  expect_match(conditionMessage(e), "in the text you typed", fixed = TRUE)
+  unlink(file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml"))
+
+  # the repair of a run that stops with such a text (what the next round is
+  # sent), its log and the list the app shows
+  out <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  writeLines(api_study_cache$good[["T-14-1-1"]], out)
+  testthat::local_mocked_bindings(.ai_review_write = function(...) stop(gate_said()[2L], call. = FALSE))
+  r <- suppressMessages(tfl_ai_run(d, requests = "demographics-1"))
+  expect_match(r$reports$rtf_problem[r$reports$output_id == "T-14-1-1"], "(the first: <subject>)", fixed = TRUE)
+  made <- list.files(file.path(d, "ai"), "[.](md|csv|log|txt)$", recursive = TRUE, full.names = TRUE)
+  text <- vapply(made, function(f) paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), "")
+  expect_true(any(grepl("(the first: <subject>)", text[grepl("/repairs/", made)], fixed = TRUE)))
+  expect_false(any(grepl(gate_id, text, fixed = TRUE)))
+})
+
+test_that("a question to the AI with a subject's ID is refused, its words left as they are", {
+  local_api_run_home()
+  d <- gate_study()
+  e <- gate_error(.ai_api_ask_text(d, "Is zztest-77-1003 in the SAF?"))
+  expect_identical(e$stage, "subject")
+  expect_match(.error_view(conditionMessage(e), function(x) tr(x, "ja")), "\u9001\u4fe1\u3057\u3066\u3044\u307e\u305b\u3093")
+  expect_identical(.ai_api_ask_text(d, " Is the SAF right? "), "Is the SAF right?")
+})
+
+test_that("a dataset that cannot be read: said by name, sent only when the person said so; none readable: not sent", {
+  local_api_run_home()
+  d <- gate_study()
+  seen <- local_api_mock(list(`demographics-1` = list(api_reply("x")), `ae-1` = list(api_reply("x"))))
+  expect_identical(.ai_subject_ids(d)$unread, character())
+  f <- file.path(d, "adam", "adae.xpt")
+  writeLines("not a dataset", f)
+  un <- .ai_subject_ids(d)$unread
+  expect_length(un, 1L)
+  e <- gate_error(tfl_ai_api_run(d, connection = "claude"))
+  expect_identical(e$stage, "subject")
+  expect_match(conditionMessage(e), sprintf("were not looked for: %s.", un), fixed = TRUE)
+  expect_match(conditionMessage(gate_error(tfl_ai_api_start(d, connection = "claude"))), "were not looked for", fixed = TRUE)
+  expect_match(conditionMessage(gate_error(tfl_ai_api_run(d, connection = "claude", unread_ok = "other"))), "were not looked for", fixed = TRUE)
+  expect_length(seen$calls, 0L)
+  # known: sent, and an ID of the others still stops it
+  suppressMessages(tfl_ai_api_run(d, "ae-1", connection = "claude", unread_ok = un))
+  expect_gt(length(seen$calls), 0L)
+  expect_null(getOption("tflplanner.ai_unread_ok"))
+  before <- length(seen$calls)
+  gate_put(d, "ai/decisions.md", paste("Left out:", gate_id))
+  e <- gate_error(tfl_ai_api_run(d, "ae-1", connection = "claude", unread_ok = un))
+  expect_match(conditionMessage(e), "ai/decisions.md line", fixed = TRUE)
+  # the dialog's words
+  ja <- function(x) tr(x, "ja")
+  expect_match(as.character(.ai_unread_said(un, ja)), un, fixed = TRUE)
+  expect_match(as.character(.ai_unread_said(un, ja)), "\u8aad\u3081\u307e\u305b\u3093")
+  expect_null(.ai_unread_said(character(), ja))
+  # none readable
+  unlink(file.path(d, "ai", "decisions.md"))
+  for (x in list.files(file.path(d, "adam"), "xpt$", full.names = TRUE)) writeLines("not a dataset", x)
+  e <- gate_error(tfl_ai_api_run(d, "ae-1", connection = "claude", unread_ok = .ai_subject_ids(d)$unread))
+  expect_match(conditionMessage(e), "none of the study's datasets could be read", fixed = TRUE)
+  expect_length(seen$calls, before)
+})
