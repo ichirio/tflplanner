@@ -258,7 +258,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_null(covers())
   was <- files()
   js(sprintf("(async () => { for (const s of ['%s', '%s', '%s']) { document.querySelector(s).click();
-    await new Promise(r => setTimeout(r, 40)); } return true; })()", item(reports[2L]), item("T-14-0-1"), item("F-14-2-3")))
+    await new Promise(r => setTimeout(r, 40)); } return true; })()", item(reports[2L]), item(reports[1L]), item("F-14-2-3")))
   expect_true(wait_for("rpForm.subject().report.endsWith('|F-14-2-3')"))
   expect_true(wait_for(uncovered))
   idle()
