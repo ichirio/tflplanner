@@ -874,6 +874,7 @@ app_ui <- function(lang = "en") {
                             # (one busy mark, the page's: none per output)
                             shiny::useBusyIndicators(spinners = FALSE, pulse = FALSE),
                             shiny::tags$script(shiny::HTML(.report_pick_js)),
+                            shiny::tags$script(shiny::HTML(.form_subject_js)),
                             shiny::tags$script(shiny::HTML(.dt_adjust_js)),
                             shiny::tags$script(shiny::HTML(.sticky_top_js)),
                             shiny::tags$script(shiny::HTML(.adata_code_js)),
@@ -920,6 +921,7 @@ app_ui <- function(lang = "en") {
         # the study chosen: what it is and how it is set, in one card (its
         # keys and setup code only for the study open)
         bslib::card(
+          `data-rp-forms` = "study",
           bslib::card_header(shiny::uiOutput("study_detail_title",
                                              inline = TRUE)),
           shiny::uiOutput("spec_card"),
@@ -935,9 +937,11 @@ app_ui <- function(lang = "en") {
           shiny::uiOutput("study_actions"))),
       # the template series and the open study's values for them (R/srv_series.R)
       bslib::card(
+        `data-rp-forms` = "study",
         bslib::card_header(with_tip(t("Template series"), t("tflspec's template series: their shared values (series.yml), and this study's own copies of the series and templates it uses (spec/series/): its values, and each copy against its source."))),
         shiny::uiOutput("series_card")),
       bslib::card(
+          `data-rp-forms` = "study",
           bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files, edited outside the app; try one after a change."))),
           shiny::uiOutput("own_counts"),
           shiny::div(class = "mb-2 d-flex gap-2",
@@ -949,7 +953,7 @@ app_ui <- function(lang = "en") {
     # the study's data in one place: on the left what there is (files, ARDs,
     # definitions), on the right the one chosen
     bslib::nav_panel(
-      t("Data"), value = "data",
+      t("Data"), value = "data", `data-rp-forms` = "study",
       bslib::navset_pill_list(
         id = "data_nav", widths = c(2, 10), well = FALSE,
         bslib::nav_item(shiny::div(class = "small text-muted fw-bold mt-2 px-2", t("Files and datasets"))),
@@ -1050,10 +1054,10 @@ app_ui <- function(lang = "en") {
         .scl_page(t, pane_head))),
 
     # tflspec's AI table requests and their answers (#431): before the Report list, where its reports go
-    if (.ai_drafts_on()) bslib::nav_panel(t("AI drafts"), value = "ai", ai_ui("ai", lang)),
+    if (.ai_drafts_on()) bslib::nav_panel(t("AI drafts"), value = "ai", `data-rp-forms` = "study", ai_ui("ai", lang)),
 
     bslib::nav_panel(
-      t("Report list"), value = "outputs",
+      t("Report list"), value = "outputs", `data-rp-forms` = "study",
       shiny::uiOutput("next_steps"),
       bslib::card(
         bslib::card_header(with_tip(t("Reports (TFL)"), t("Reports are made in this order (the official run too). Copy makes a new report with all of this one's definition. A double click makes the report (Make a report)."))),
@@ -1086,19 +1090,24 @@ app_ui <- function(lang = "en") {
         sidebar = report_side,
         fillable = FALSE,
         report_picker_compact_ui("rp", lang),
-        shiny::uiOutput("report_head"),
+        .forms_of(shiny::uiOutput("report_head"), "report"),
         # (a template report: its template, above the steps -- the template's
         # arguments are in the steps their `step:` names)
-        shiny::div(id = "tpl_head", class = "rp-tpl-only", shiny::uiOutput("tpl_card_head")),
+        shiny::div(id = "tpl_head", class = "rp-tpl-only", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
         shiny::conditionalPanel(
           "output.report_kind == ''",
           shiny::p(class = "text-muted mt-3",
                    t("Choose a report above, or in the list on the left (> opens it)."))),
         # (a report being opened: its steps hidden until drawn -- .tpl_js)
         shiny::div(class = "rp-report-loading text-muted my-3", t("Loading ...")),
+        shiny::div(class = "rp-choosing-note rp-long text-muted my-3", t("Still working ...")),
+        shiny::div(class = "rp-choosing-note rp-lost my-3",
+                   shiny::p(t("The app has not answered the choice of the report. You can show the form again and choose once more.")),
+                   shiny::tags$button(type = "button", id = "rp_choosing_show", class = "btn btn-sm btn-outline-primary",
+                                      t("Show the form"))),
         # the steps on the left, what they make on the right (preview_col)
         shiny::div(
-          id = "rp_make", class = "rp-make", `data-step` = "data",
+          id = "rp_make", class = "rp-make", `data-step` = "data", `data-rp-forms` = "report",
           shiny::div(
             class = "rp-make-left",
             bslib::navset_pill(
@@ -1116,7 +1125,7 @@ app_ui <- function(lang = "en") {
       review_ui("review", lang)),
 
     bslib::nav_panel(
-      t("Runs"), value = "results",
+      t("Runs"), value = "results", `data-rp-forms` = "study",
       bslib::card(
         bslib::card_header(t("Reports")),
         shiny::div(
