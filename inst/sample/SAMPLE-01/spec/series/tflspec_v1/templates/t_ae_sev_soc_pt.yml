@@ -1,0 +1,47 @@
+# tflspec_v1/templates/t_ae_sev_soc_pt.yml -- a report template: treatment-emergent adverse events by SOC and PT, by their worst severity
+# as t_hierarchy with only its defaults changed.  It adds no processing: the
+# hierarchy (SOC, PT), the order and the cells are t_hierarchy's, the split of
+# each row's subjects by their worst level is its worst_var.
+name: t_ae_sev_soc_pt
+label: Adverse events by System Organ Class, Preferred Term and Maximum Severity
+extends: t_hierarchy
+params:
+  from:
+    default: ADAE
+  subject_from:
+    default: ADSL
+  by:
+    default: [TRT01A]
+    required: false
+    tier: key
+    unset: stop
+    help:
+      en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01A（実際に投与された群）。"
+  where:
+    default: !r 'TRTEMFL == "Y"'
+    description: "A condition on the records rec_sub keeps, as R.  The treatment-emergent events (TRTEMFL == \"Y\") by default."
+    help:
+      en: "A condition on the records rec_sub keeps, as R.  The treatment-emergent events (TRTEMFL == \"Y\") by default."
+      ja: "rec_sub に残すレコードの条件（R の式）。デフォルトは、治療下で発現した事象（TRTEMFL == \"Y\"）です。"
+  worst_var:
+    default: AESEV
+    description: "The severity, as the column of the records that holds it: each row's subjects split by their worst level of it.  AESEV (mild, moderate, severe) by default; ATOXGR for the toxicity grade."
+    help:
+      en: "The severity, as the column of the records that holds it: each row's subjects split by their worst level of it.  AESEV (mild, moderate, severe) by default; ATOXGR for the toxicity grade."
+      ja: "重症度の列。各行の被験者を、その列の最も重い水準で分けます。デフォルトは AESEV（軽度・中等度・重度）です。毒性のグレードにするには ATOXGR にします。"
+  worst_levels:
+    default: [MILD, MODERATE, SEVERE]
+    description: "The levels of worst_var, the mildest first.  MILD, MODERATE, SEVERE by default; for ATOXGR give the grades, 1 to 5 (worst_var: ATOXGR, worst_levels: [\"1\", \"2\", \"3\", \"4\", \"5\"]).  With two groups the ten columns need max_rows: 17, and col_header can head them \"Grade 1\" to \"Grade 5\"."
+    help:
+      en: "The levels of worst_var, the mildest first.  MILD, MODERATE, SEVERE by default; for ATOXGR give the grades, 1 to 5 (worst_var: ATOXGR, worst_levels: [\"1\", \"2\", \"3\", \"4\", \"5\"]).  With two groups the ten columns need max_rows: 17, and col_header can head them \"Grade 1\" to \"Grade 5\"."
+      ja: "worst_var の水準を、軽いものから順に。デフォルトは MILD、MODERATE、SEVERE です。ATOXGR にする時は、グレード 1 から 5 を書きます（worst_var: ATOXGR、worst_levels: [\"1\", \"2\", \"3\", \"4\", \"5\"]）。2 群で 10 列になるので max_rows: 17 を指定し、col_header で「Grade 1」から「Grade 5」の見出しにできます。"
+  any_row_label:
+    default: Subjects with at least one TEAE
+    help:
+      en: "The label of the first row, the subjects with at least one event.  Subjects with at least one TEAE by default."
+      ja: "最初の行（1 件以上の被験者）のラベル。デフォルトは「Subjects with at least one TEAE」です。"
+page:
+  footnotes:
+    '1':
+      left: 'Each subject is counted once in each row, at the worst severity of the subject''s events in that row. Percentages are based on the number of subjects in the group (N).'
