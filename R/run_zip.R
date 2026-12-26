@@ -67,7 +67,7 @@
     "zip::zip(args[3L], basename(args[1L]), root = dirname(args[1L]), recurse = TRUE); ",
     "if (!file.rename(args[3L], args[2L])) stop('could not write ', args[2L])")
   px <- processx::process$new(
-    file.path(R.home("bin"), "Rscript"), c("-e", code, key, out, part),
+    file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", "-e", code, key, out, part),
     env = .child_r_env(),
     stdout = NULL, stderr = "|", cleanup = TRUE)
   .zip_jobs[[key]] <- px

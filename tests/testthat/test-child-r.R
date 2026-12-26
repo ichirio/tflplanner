@@ -130,44 +130,111 @@ test_that("a preview's R has the session's libraries first too, started for it o
   ok(.run_rscript(code, wd, 120)$stdout)
 })
 
-test_that("a personal .Rprofile that sets libraries does not part a preview from the session either", {
+test_that("a personal .Rprofile is read by no preview, as by no official run (4-1)", {
+  wd <- withr_tempdir()
+  code <- "writeLines(c(format(length(getOption('my.word'))), format(1/3)))"
+  mine <- file.path(wd, "mine.R")
+  writeLines(c("options(my.word = 'mine', digits = 3, OutDec = ',')", "invisible(Sys.setlocale('LC_COLLATE', 'C'))"), mine)
+  plain <- function(out) {
+    out <- strsplit(trimws(out), "\r?\n")[[1L]]
+    expect_identical(out[1:2], c("0", "0.3333333"))
+  }
+  withr::local_options(tflplanner.warm_r = FALSE)
+  # named by R_PROFILE_USER; the folder's own
+  withr::with_envvar(c(R_PROFILE_USER = mine), plain(.run_rscript(code, wd, 120)$stdout))
+  file.copy(mine, file.path(wd, ".Rprofile"))
+  withr::local_envvar(R_PROFILE_USER = NA)
+  plain(.run_rscript(code, wd, 120)$stdout)
+  w <- .rscript_start(code, wd, 120)
+  w$p$wait(120000)
+  plain(.rscript_end(w)$stdout)
+  withr::local_options(tflplanner.warm_r = TRUE)
+  withr::defer(.pv_worker_stop())
+  expect_false(is.null(.pv_worker_start(wd)))
+  plain(.run_rscript(code, wd, 120)$stdout)
+  # the site's profile still is read
+  site <- site_profile()
+  withr::local_options(tflplanner.warm_r = FALSE)
+  expect_identical(trimws(.run_rscript("writeLines(getOption('site.word'))", wd, 120)$stdout), "kept")
+})
+
+test_that("a preview's error says that a personal profile is not read, only where it can be the reason and one exists", {
+  wd <- withr_tempdir()
+  home <- withr_tempdir()
+  withr::local_envvar(R_PROFILE_USER = NA)
+  nf <- "could not find function \"my_fun\""
+  expect_false(.personal_profile(wd, home))
+  expect_identical(.with_profile_note(nf, wd, home), nf)
+  writeLines("options(a = 1)", file.path(wd, ".Rprofile"))
+  expect_true(.personal_profile(wd, home))
+  got <- .with_profile_note(nf, wd, home)
+  expect_match(got, "^could not find function .*\\.Rprofile")
+  expect_match(.with_profile_note("object 'x' not found", wd, home), ".Rprofile", fixed = TRUE)
+  # (R's Japanese messages too)
+  expect_match(.with_profile_note("\u95a2\u6570 \"f\" \u3092\u898b\u3064\u3051\u308b\u3053\u3068\u304c\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f", wd, home), ".Rprofile", fixed = TRUE)
+  expect_match(.with_profile_note("\u30aa\u30d6\u30b8\u30a7\u30af\u30c8 'x' \u304c\u3042\u308a\u307e\u305b\u3093", wd, home), ".Rprofile", fixed = TRUE)
+  # not after a column, a file or a package
+  for (e in c("column 'AGE' not found", "cannot open file 'x.csv'", "there is no package called 'zz'")) {
+    expect_identical(.with_profile_note(e, wd, home), e)
+  }
+  expect_identical(.problem_hint("column 'x' not found", wd = wd), "")
+  expect_identical(.with_profile_note(NULL, wd, home), NULL)
+  expect_identical(.with_profile_note(NA_character_, wd, home), NA_character_)
+  # a profile named by R_PROFILE_USER counts when the file is there, else not
+  withr::with_envvar(c(R_PROFILE_USER = file.path(wd, "none.R")), expect_false(.personal_profile(wd, home)))
+  withr::with_envvar(c(R_PROFILE_USER = file.path(wd, ".Rprofile")), expect_true(.personal_profile(NULL, home)))
+})
+
+test_that("an environment file that names the profiles does not take the session's libraries from a preview", {
   here <- normalizePath(.libPaths(), "/")
   wd <- withr_tempdir()
   dir.create(file.path(wd, "mine"))
   mine <- normalizePath(file.path(wd, "mine"), "/")
-  lines <- c("options(my.word = 'mine')", sprintf(".libPaths('%s')", mine))
-  code <- c(libs_code, "writeLines(getOption('my.word'))")
-  ok <- function(out) {
-    out <- strsplit(trimws(out), "\r?\n")[[1L]]
-    expect_identical(out[seq_len(length(here) - 1L)], here[-length(here)])
-    expect_true(all(c(mine, here, "mine") %in% out))
-  }
-  withr::local_options(tflplanner.warm_r = FALSE)
-  # named by R_PROFILE_USER; the folder's own
-  f <- file.path(wd, "named.R")
-  writeLines(lines, f)
-  withr::with_envvar(c(R_PROFILE_USER = f), ok(.run_rscript(code, wd, 120)$stdout))
-  file.rename(f, file.path(wd, ".Rprofile"))
-  withr::local_envvar(R_PROFILE_USER = NA)
-  ok(.run_rscript(code, wd, 120)$stdout)
-  w <- .rscript_start(code, wd, 120)
-  w$p$wait(120000)
-  ok(.rscript_end(w)$stdout)
-  # an environment file that names the profiles, as a personal .Renviron may
-  # (and callr's does): it does not take the libraries away
   other <- file.path(wd, "other.R")
   writeLines(sprintf(".libPaths('%s')", mine), other)
   env <- file.path(wd, "Renviron")
   writeLines(sprintf(c("R_PROFILE=%s", "R_PROFILE_USER=%s"), normalizePath(other, "/")), env)
   withr::local_envvar(R_ENVIRON_USER = env)
-  ok(.run_rscript(code, wd, 120)$stdout)
-  w <- .rscript_start(code, wd, 120)
+  ok <- function(out) {
+    out <- strsplit(trimws(out), "\r?\n")[[1L]]
+    expect_identical(out[seq_len(length(here) - 1L)], here[-length(here)])
+    expect_false(mine %in% out)
+  }
+  withr::local_options(tflplanner.warm_r = FALSE)
+  ok(.run_rscript(libs_code, wd, 120)$stdout)
+  w <- .rscript_start(libs_code, wd, 120)
   w$p$wait(120000)
   ok(.rscript_end(w)$stdout)
   withr::local_options(tflplanner.warm_r = TRUE)
   withr::defer(.pv_worker_stop())
   expect_false(is.null(.pv_worker_start(wd)))
-  ok(.run_rscript(code, wd, 120)$stdout)
+  ok(.run_rscript(libs_code, wd, 120)$stdout)
+})
+
+test_that("a personal profile with digits, OutDec and a locale does not part a preview from the official run", {
+  skip_if_not_installed("rtfreporter")
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  id <- "T-14-1-2"
+  prof <- withr::local_tempfile(fileext = ".R")
+  writeLines(c("options(digits = 3, OutDec = ',', scipen = -3)", "invisible(Sys.setlocale('LC_COLLATE', 'C'))"), prof)
+  withr::local_envvar(R_PROFILE_USER = prof)
+  rtf <- function() list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
+  same <- function(f) {
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    x <- gsub(normalizePath(s$path, "/"), "<study>", x, fixed = TRUE)
+    x <- gsub("<study>/runs/[^/]+/", "<study>/", x)
+    x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[A-Za-z]{3}[0-9]{4}|[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?", "<time>", x)
+    x
+  }
+  suppressMessages(run_study(s, id))
+  expect_true(file.exists(rtf()))
+  preview <- same(rtf())
+  unlink(rtf())
+  r <- suppressMessages(run_batch(s, c("ard", "tfl"), only = id))
+  expect_true(r$ok, info = paste(r$output, collapse = "\n"))
+  expect_true(file.exists(rtf()))
+  expect_identical(preview, same(rtf()))
 })
 
 test_that("an official run where the site sets its own libraries: its ARDs are read, not made again", {
