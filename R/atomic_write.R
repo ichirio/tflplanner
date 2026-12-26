@@ -53,13 +53,14 @@
 # every system.  writeLines() to a path opens the file as text, which on
 # Windows ends each line "\r\n": a file that came with "\n" (from the package,
 # another PC) would come back changed.  A connection opened "wb" writes the
-# bytes as they are.  `append`: after what the file holds.
-.write_lf <- function(lines, f, append = FALSE) {
+# bytes as they are.  `append`: after what the file holds; `eol`: another
+# line end, for a file that keeps its own (.spec_line_end()).
+.write_lf <- function(lines, f, append = FALSE, eol = "\n") {
   # (the lines first: they may be read from the file, which opening empties)
   lines <- enc2utf8(as.character(lines))
   con <- file(f, open = if (append) "ab" else "wb")
   on.exit(close(con))
-  writeLines(lines, con, sep = "\n", useBytes = TRUE)
+  writeLines(lines, con, sep = eol, useBytes = TRUE)
   invisible(f)
 }
 

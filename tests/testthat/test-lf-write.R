@@ -73,7 +73,7 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   real_write_lf <- .write_lf
   # the app as it was on Windows: every line ended "\r\n"
-  windows_lf <- function(lines, f, append = FALSE) {
+  windows_lf <- function(lines, f, append = FALSE, eol = "\n") {
     con <- file(f, open = if (append) "ab" else "wb")
     on.exit(close(con))
     writeLines(enc2utf8(as.character(lines)), con, sep = "\r\n", useBytes = TRUE)
