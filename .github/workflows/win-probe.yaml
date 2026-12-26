@@ -1,0 +1,70 @@
+# A short-lived look at the libraries of child R processes on Windows; never merged.
+on:
+  push:
+    branches: [linux/m2n-win-probe]
+name: m2n-win-probe-libs
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [before, after]
+    name: ${{ matrix.code }}
+    env:
+      GITHUB_PAT: ${{ github.token }}
+      NOT_CRAN: true
+      TFLPLANNER_TEST_WORKERS: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache-version: no-source
+          extra-packages: any::rcmdcheck
+          needs: check
+      - name: The code before the change
+        if: matrix.code == 'before'
+        shell: bash
+        run: |
+          git checkout 88a74fc9 -- R
+          rm -r R/child_r.R inst/child_r tests/testthat/test-child-r.R
+      - name: Only the files looked at
+        shell: bash
+        run: |
+          cd tests/testthat
+          for f in test-*.R; do
+            case $f in test-ard-fresh.R|test-run-end.R|test-program-hashes.R|test-child-r.R|test-data-outside.R|test-preview-worker.R) ;; *) rm "$f" ;; esac
+          done
+          ls test-*.R
+      - name: What a child R says under callr's profile
+        shell: bash
+        run: |
+          R CMD INSTALL --no-docs --no-multiarch . > /dev/null 2>&1
+          cat > "$RUNNER_TEMP/in.R" <<'R'
+          cat(readLines(Sys.getenv("R_PROFILE")), sep = "\n")
+          r <- processx::run(file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", "-e", "print(.libPaths())"),
+                             env = tflplanner:::.child_r_env(site_libs = TRUE), error_on_status = FALSE)
+          print(r)
+          R
+          Rscript -e 'r <- callr::rscript(file.path(Sys.getenv("RUNNER_TEMP"), "in.R"), libpath = .libPaths(), show = FALSE, fail_on_status = FALSE); cat("#### CHILD\n", r$stdout, r$stderr)'
+          R CMD REMOVE tflplanner
+      - name: rcmdcheck, as the weekly job
+        shell: Rscript {0}
+        run: |
+          Sys.setenv("_R_CHECK_CRAN_INCOMING_" = "false", "_R_CHECK_FORCE_SUGGESTS_" = "false")
+          r <- rcmdcheck::rcmdcheck(args = c("--no-manual", "--as-cran", "--no-examples", "--ignore-vignettes", "--no-codetools"),
+            build_args = c("--no-manual", "--no-build-vignettes"), error_on = "never", check_dir = "check")
+          f <- list.files("check", "^testthat[.]Rout", recursive = TRUE, full.names = TRUE)
+          x <- readLines(f[1L]); i <- grep("^(── )?(Failure|Error)|FAIL [0-9]|── (Failure|Error)", x)
+          cat("#### RESULT\n"); print(f); writeLines(x[i])
+          if (!any(grepl("FAIL 0 ", x))) quit(status = 1)
