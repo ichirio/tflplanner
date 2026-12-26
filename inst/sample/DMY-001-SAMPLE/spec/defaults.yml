@@ -18,6 +18,29 @@ codelists:
     - {value: HISPANIC OR LATINO, label: Hispanic or Latino}
     - {value: NOT HISPANIC OR LATINO, label: Not Hispanic or Latino}
     - {value: NOT REPORTED, label: Not Reported}
+  # the subjects' disposition: the status of the treatment and of the study, and the reasons
+  EOTSTT:
+    - {value: ONGOING, label: Ongoing}
+    - {value: DISCONTINUED, label: Discontinued}
+    - {value: NOT STARTED, label: Not started}
+  DCTREAS:
+    - {value: ADVERSE EVENT, label: Adverse event}
+    - {value: DEATH, label: Death}
+    - {value: PROGRESSIVE DISEASE, label: Progressive disease}
+  EOSSTT:
+    - {value: ONGOING, label: Ongoing}
+    - {value: DISCONTINUED, label: Discontinued}
+  DCSREAS:
+    - {value: DEATH, label: Death}
+  # the time points of the plasma samples, in their order
+  ATPT:
+    - {value: Pre-dose}
+    - {value: 0.5 h}
+    - {value: 1 h}
+    - {value: 2 h}
+    - {value: 4 h}
+    - {value: 8 h}
+    - {value: 24 h}
   # the reference range category of a laboratory value, at baseline and after it
   BNRIND:
     - {value: LOW, label: Low}
@@ -38,3 +61,4 @@ codelists:
     - {value: DIABP, label: Diastolic Blood Pressure (mmHg)}
     - {value: PULSE, label: Pulse Rate (beats/min)}
     - {value: WEIGHT, label: Weight (kg)}
+    - {value: DRUGA, label: Drug A (ng/mL)}
