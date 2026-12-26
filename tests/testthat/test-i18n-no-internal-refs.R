@@ -14,7 +14,13 @@ ui_csv_text_cols <- list(
   "review/ai_rules.csv" = c("message", "hint"),
   "review/rules.csv" = c("message", "hint"),
   "ard_search/fn_keywords.csv" = c("keyword", "note_ja", "note_en"),
-  "ai/r_allowlist.csv" = "note")
+  "ai/r_allowlist.csv" = "note",
+  # Monday's example study (fictional): the records of its AI proposal -- when it was adopted (a time stamp),
+  # the ids of its assumptions, the table of contents it was made from. No text the app shows; read for
+  # SR/ST numbers and canon notes: none.
+  "monday/DMY-TALK/ai/adopted.csv" = character(),
+  "monday/DMY-TALK/ai/assumption_ids.csv" = character(),
+  "monday/DMY-TALK/ai/manifest.csv" = character())
 
 test_that("no screen text (en or ja) nor other user text in inst/ carries an internal reference", {
   root <- system.file(package = "tflplanner")
