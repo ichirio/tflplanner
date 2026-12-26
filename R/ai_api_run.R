@@ -605,6 +605,16 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # screen has words for it: .ai_api_job_why())
 .ai_api_check_broke <- "the check's R process stopped:"
 
+# What the check's R process said last (at most `n` lines, no subject in
+# them) and the step it was in (.ai_step_said()), for one that broke off
+.ai_api_check_last <- function(stdout, study_dir, n = 20L) {
+  lines <- strsplit(paste(stdout, collapse = "\n"), "\r?\n")[[1L]]
+  lines <- lines[nzchar(trimws(lines))]
+  step <- utils::tail(lines[startsWith(lines, .ai_step_mark)], 1L)
+  list(step = if (length(step)) substring(step, nchar(.ai_step_mark) + 1L) else NA_character_,
+       lines = .ai_gate(study_dir)(utils::tail(lines, n)))
+}
+
 # tfl_ai_run() of one request, in a separate R process with no secret in
 # its environment (a draft's `!r` code runs in the build: it must not see
 # the key).  It reads neither .Rprofile nor .Renviron (a key may be set
@@ -622,6 +632,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # check's run does not make them again)
   opts$tflplanner.ai_kit_keep <- TRUE
   opts$tflplanner.ai_only <- only
+  opts$tflplanner.ai_steps <- TRUE
   inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
@@ -658,7 +669,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   why <- .first_error(run$stdout)
   why <- if (is.na(why)) paste0("exit status ", run$status) else .ai_gate(study_dir)(why)
-  list(res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
+  last <- .ai_api_check_last(run$stdout, study_dir)
+  if (!is.na(last$step)) why <- sprintf("%s (in the step: %s)", why, last$step)
+  list(last = last$lines, res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
                        list(message = paste(.ai_api_check_broke, why), call = NULL)),
        warnings = character())
 }
@@ -875,6 +888,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   writeLines(enc2utf8(c(sprintf("# Check: %s", v$kind), "", lines, if (!is.null(v$why)) c("", v$why),
                         if (!is.null(note)) c("", note),
+                        if (length(chk$last)) c("", "## What the check's R said last", "", paste0("    ", chk$last)),
                         if (length(chk$warnings)) c("", "## Warnings", "", paste("-", chk$warnings)),
                         if (!is.null(sent_next)) c("", "## Sent next", "", sent_next))), f, useBytes = TRUE)
 }

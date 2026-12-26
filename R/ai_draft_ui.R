@@ -304,7 +304,7 @@ ai_ui <- function(id, lang = "en") {
             class = "d-flex flex-wrap gap-2 align-items-center",
             shiny::span(class = "me-auto", with_tip(
               paste0(t("The AI's SPEC drafts"), " (ai/spec/outputs)"),
-              t("Check reads every draft and checks it: ERROR, the SPEC does not read (it cannot be copied); WARNING, it reads but no program can be made from it yet; OK, a program can be made (whether the report is right is yours to see). An ERROR or WARNING row's fix text goes to the agent's chat. A row opened shows what the agent assumed and what it left to confirm."))),
+              t("Check reads every draft and checks it: ERROR, it can't be read or isn't allowed: it isn't copied; WARNING, it reads and can be copied: its row says what to look at, or what still stops a program from being made; OK, a program can be made (whether the report is right is yours to see). An ERROR or WARNING row's fix text goes to the agent's chat. A row opened shows what the agent assumed and what it left to confirm."))),
             .btn(ns("status_reread"), paste0(t("Check"), " (tfl_ai_collect_answers, tfl_check_spec)"),
                  class = "btn-sm btn-primary"),
             shiny::uiOutput(ns("check_note_agent"), inline = TRUE)),

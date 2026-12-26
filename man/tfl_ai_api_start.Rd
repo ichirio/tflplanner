@@ -70,7 +70,7 @@ folder's name), \code{log_dir}, \code{requests}, \code{input_tokens} (the estima
 and \code{process} (the \link[processx:process]{processx::process}).  \code{tfl_ai_api_jobs()}: a data
 frame, a row a job: \code{job}, \code{state} (\code{"running"}, \code{"done"},
 \code{"cancelled"} -- stopped by the user --, \code{"stopped"}), \code{started},
-\code{ended}, \code{n} (requests finished or stopped), \code{N}, \code{ok}, \code{warning},
+\code{ended}, \code{n} (requests finished), \code{N}, \code{ok}, \code{warning},
 \code{could_not_fix}, \code{stopped}, \code{questions}, \code{cost_usd}, \code{after} (the job
 it follows: the rest of it, or the requests its answers change),
 \code{current} (the request in hand), \code{log_dir}, \code{why} (\code{"waited_network"}, \code{"waited_keys"}: stopped after 24 hours of waiting, 6-6-1-17-5; \code{"expired"}: requests

@@ -263,3 +263,31 @@ test_that("6-6-4-3: a draft that never passed is left as the last reply wrote it
   expect_match(paste(readLines(file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")), collapse = "\n"),
                "nonsense_method", fixed = TRUE)
 })
+
+test_that("6-6-1-13: a check whose R process dies says its step and leaves its last lines, with no subject", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  id <- .ai_subject_ids(d)$all[1L]
+  expect_true(nzchar(id))
+  real <- processx::run
+  # the check as it runs, its R gone before it could give its result
+  local_mocked_bindings(run = function(command, args, ...) {
+    got <- real(command, args, ...)
+    unlink(readRDS(args[length(args)])$out)
+    got$status <- -1073741819L
+    got$stdout <- paste0(got$stdout, "at subject ", id, "\n")
+    got
+  }, .package = "processx")
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "stopped")
+  expect_match(res$reason, "exit status -1073741819 (in the step: write what was found)", fixed = TRUE)
+  f <- list.files(file.path(d, "ai"), "round1-check[.]md$", recursive = TRUE, full.names = TRUE)
+  expect_length(f, 1L)
+  said <- readLines(f, encoding = "UTF-8")
+  expect_true("## What the check's R said last" %in% said)
+  expect_true(any(grepl("[tflplanner step] build T-14-1-1", said, fixed = TRUE)))
+  expect_false(any(grepl(id, said, fixed = TRUE)))
+})
