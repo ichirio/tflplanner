@@ -170,7 +170,8 @@ test_that("a bare call with names is a pick; the layers' position among them (G1
       }
     }
   }
-  expect_gte(n, 80L)
+  # (how many there are depends on the ggplot2 installed: fewer in 3.5.2)
+  expect_gte(n, 70L)
   p <- field_type(.schema_of("geom_bar")$args$position)
   expect_identical(as.character(p), "pick_one")
   expect_true(attr(p, "free"))
