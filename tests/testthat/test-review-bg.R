@@ -54,6 +54,31 @@ skip_on_cran()
     })
 }
 
+test_that("rows that cannot be read, or a study that cannot be sent: the review is made here", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  want <- .review_bg_job(list(n = 1L, study = s, lang = "en", home = tflplanner_home(), options = list()))$rows
+  # (no process: what it would leave is put there)
+  w <- .review_bg_new()
+  on.exit(.review_bg_stop(w), add = TRUE)
+  local_mocked_bindings(.review_bg_start = function(w) dir.create(w$dir, showWarnings = FALSE),
+                        .review_bg_alive = function(w) FALSE)
+  n <- .review_bg_send(w, s)
+  writeLines("not an rds file", file.path(w$dir, "res-1.rds"))
+  expect_message(res <- .review_bg_take(w), "could not be read (res-1.rds)", fixed = TRUE)
+  expect_identical(res$n, n)
+  expect_identical(res$rows$message, want$message)
+  expect_false(.review_bg_pending(w))
+  # job.rds cannot be put there: a folder with a file stands in its place
+  unlink(file.path(w$dir, "job.rds"))
+  dir.create(file.path(w$dir, "job.rds"))
+  file.create(file.path(w$dir, "job.rds", "x"))
+  expect_message(n <- .review_bg_send(w, s), "could not be sent", fixed = TRUE)
+  res <- .review_bg_take(w)
+  expect_identical(res$n, n)
+  expect_identical(res$rows$message, want$message)
+})
+
 test_that("the worker's rows are the session's study_review() after each kind of edit", {
   local_home()
   s <- suppressMessages(sample_study_copy())
@@ -91,11 +116,18 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
   s <- suppressMessages(sample_study_copy())
   old <- options(tflplanner.review_background = TRUE)
   on.exit(options(old), add = TRUE)
+  # (the worker's rows held back while the test looks at the screen that waits
+  # for them: a slow computer has them before it has looked)
+  held <- TRUE
+  take <- .review_bg_take
+  local_mocked_bindings(.review_bg_take = function(w) if (!held) take(w))
   shiny::testServer(server_for(s$meta$study_id), {
     review_now <- session$userData$review_now
     waiting <- session$userData$review_waiting
     rv <- session$userData$rv
     settle <- function() {
+      held <<- FALSE
+      on.exit(held <<- TRUE)
       for (i in seq_len(1200L)) {
         session$elapse(300)
         if (!waiting()) return(TRUE)

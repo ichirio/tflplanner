@@ -238,6 +238,24 @@ test_that("a package installed while the app runs is seen at once", {
   expect_identical(.installed_now("ownpkg")$version, "1.1")
 })
 
+# what .run_ard_same() compares, as text: said when it is not the same
+run_ard_facts <- function(s, id, root) {
+  d <- .read_run_csv(root, "data_read.csv", c("program", "file", "md5"))
+  was <- .run_packages(root)
+  now <- .installed_now(c(was$package, .ard_packages(s)$package))
+  now$was <- was$version[match(now$package, was$package)]
+  now$early <- as.numeric(file.info(.run_ard_file(root))$mtime) - now$at
+  rs <- .read_ard_status(s, root = root)
+  rec <- .ard_recorded_setup(rs[rs$output_id %in% id, , drop = FALSE][1L, ])
+  paste(utils::capture.output({
+    print(d)
+    print(.md5_kept(.data_file(s$path, d$file)))
+    print(c(rec = rec, changed = .setup_changed(rec, s$path)))
+    print(attr(was, "libs"))
+    print(now[c("package", "version", "was", "lib", "early")])
+  }), collapse = "\n")
+}
+
 test_that("the ARDs of an official run just made are read, not made again", {
   skip_on_cran()
   local_home()
@@ -248,7 +266,8 @@ test_that("the ARDs of an official run just made are read, not made again", {
   st <- .ard_status(s, only = a_table)
   root <- .ard_run_current(s, a_table)
   expect_false(is.na(root))
-  expect_true(.run_ard_same(s, a_table, root))
+  same <- .run_ard_same(s, a_table, root)
+  expect_true(same, info = if (!same) run_ard_facts(s, a_table, root))
   expect_true(.ard_rows_ready(s, a_table, st))
   expect_identical(.ard_rows_where(s, a_table, st), root)
   # a working ARD no record tells of, of the same definition: the run's is
