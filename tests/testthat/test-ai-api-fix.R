@@ -148,7 +148,7 @@ test_that("6-6-1-2-2: the button is off without a connection and says why; the d
     session$userData$fix$open("T-1")
     expect_identical(calls[[1L]], list(fix = "T-1", dry_run = TRUE))
     session$setInputs(mend_say = " Low first ", mend_go = 1L)
-    expect_identical(calls[[2L]], list(fix = "T-1", instruction = "Low first", unread_ok = character()))
+    expect_identical(calls[[2L]], list(fix = "T-1", instruction = "Low first", unread_ok = .ai_no_data))
     session$setInputs(mend_go = 2L)
     expect_length(calls, 2L)
   })
