@@ -133,6 +133,7 @@ test_that("plan_filter()'s condition: an edit made just before a save, Close or 
   where <- function(p) {
     .filter_where_text(.builder_args(builder_items(p, "T-AD"), "plan_filter")$where)
   }
+  frame <- environment()
   shiny::testServer(server_for("BS"), {
     add_dirty_open(session, "T-AD")
     rv <- session$userData$rv
@@ -153,7 +154,7 @@ test_that("plan_filter()'s condition: an edit made just before a save, Close or 
     expect_false(session$userData$dirty())
     # Close within the pause: asked about
     seen <- NULL
-    local_mocked_bindings(showModal = function(ui, ...) seen <<- as.character(ui), .package = "shiny")
+    local_mocked_bindings(showModal = function(ui, ...) seen <<- as.character(ui), .package = "shiny", .env = frame)
     session$setInputs(`b_filter_cond-raw` = "n > 33")
     session$setInputs(close_app = 1)
     expect_match(seen, "close_save", fixed = TRUE)
