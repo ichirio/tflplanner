@@ -30,6 +30,7 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
     "    textInput('b', 'B', v$b, updateOn = 'blur'))) };",
     "runApp(shinyApp(ui, server), port = %3$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), normalizePath(log, "/", mustWork = FALSE), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
   on.exit(app$kill(), add = TRUE)

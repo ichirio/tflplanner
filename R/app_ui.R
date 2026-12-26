@@ -453,7 +453,8 @@ app_ui <- function(lang = "en") {
     report_picker_ui("rp", lang),
     shiny::div(style = "display: none",
                shiny::selectInput("target", t("Report (output_id)"),
-                                  choices = c("-" = .all_rows), width = "100%")),
+                                  choices = c("-" = .all_rows), width = "100%"),
+               shiny::tags$script(shiny::HTML(.target_choices_js))),
     shiny::tags$details(
       class = "small text-muted",
       shiny::tags$summary(t("What do these mean?")),

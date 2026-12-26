@@ -380,7 +380,7 @@
     fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
     lang = lang, folded = shiny::reactive(identical(input$side, FALSE)),
-    counts = review_counts, marks = run_marks)
+    counts = review_counts, marks = run_marks, again = shiny::reactive(rp_again()))
   # the report list's and the runs' search: DT's own, on a hidden column
   # of the normalized text (the rows keep their numbers)
   shiny::observeEvent(input$outputs_q, .report_dt_set_search(session, "outputs", input$outputs_q))
@@ -418,6 +418,7 @@
   # asked when the server chose the report (added, copied) or the report
   # went away.
   switch_to <- new.env(parent = emptyenv())
+  rp_again <- shiny::reactiveVal(0L)
   switch_ask <- function(v) {
     old <- shiny::isolate(current())
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
@@ -444,6 +445,8 @@
     if (is.null(v)) return()
     if (go_on) return(current(v))
     shiny::updateSelectInput(session, "target", selected = from)
+    # (the folded chooser says the report it was given: back to the open one)
+    rp_again(shiny::isolate(rp_again()) + 1L)
   }
   shiny::observeEvent(input$switch_cancel, {
     shiny::removeModal()

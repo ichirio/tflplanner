@@ -471,13 +471,13 @@ derive:
   event_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 check:
   - fail: {value: "{event_rd_by_many}"}
-    args: [ref_group, by]
+    marks: [by, ref_group]
     message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
   - fail: {value: "{event_rd_no_ref}"}
-    args: [compare]
+    marks: [compare, ref_group]
     message: "compare needs ref_group, the control group the difference is taken from."
   - fail: {value: "{event_events_rd}"}
-    args: [event_count, ref_group]
+    marks: [event_count, ref_group]
     message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub

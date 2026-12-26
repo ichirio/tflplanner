@@ -132,6 +132,25 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   .review_language(.review_off(r), lang)
 }
 
+# The template of each report the planner holds (`output_id`, `template`), as
+# tflspec's review reads it beside the sheets; NULL when none names one.  A
+# report of its own code, which names its kind's styles, has none.
+.review_templates <- function(p) {
+  outs <- p$spec$outputs
+  if (!length(outs)) return(NULL)
+  dir <- p$spec$study$dir
+  nm <- vapply(outs, function(o) {
+    if (isTRUE(tryCatch(.names_template(o, dir), error = function(e) FALSE)) && is.list(o$template)) {
+      as.character(o$template$name)[1L]
+    } else NA_character_
+  }, "")
+  ids <- vapply(outs, function(o) as.character(o$id)[1L], "")
+  k <- !is.na(nm) & nzchar(nm) & !is.na(ids)
+  if (!any(k)) return(NULL)
+  structure(data.frame(output_id = unname(ids[k]), template = unname(nm[k]),
+                       stringsAsFactors = FALSE), study_dir = dir)
+}
+
 # The review of a planner: tflspec's rules on its sheets, and the report
 # list's own
 .review_planner <- function(p, facts = NULL) {
@@ -141,6 +160,9 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   st <- st[!names(st) %in% .study_app_only_settings]
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
+  # the template of each report, for tflspec's table rules: a row its
+  # template writes itself is not spoken of (SR1510); an older tflspec ignores it
+  spec[["_templates"]] <- .review_templates(p)
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
   r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts, .review_coded(p)),
                          facts)

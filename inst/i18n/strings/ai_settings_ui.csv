@@ -64,3 +64,5 @@
 "The keys of this connection are deleted from the keyring, because its way of signing in changes.","認証の方法が変わるため、このつなぎ先のキーは鍵の保管所から削除されます。"
 "Save and delete the keys","保存してキーを削除"
 "Stopped at: no key (connection %s). Nothing was sent. Put the key in at ""0 AI settings"" with ""Put the key in the keyring"", then press again.","止まった所: キーが無い（つなぎ先 %s）。何も送っていません。「0 AI の設定」の「キーを鍵の保管所に入れる」でキーを入れてから、もう一度押してください。"
+"a reply that is not the service's","AI のサービスのものではない返事"
+"A company proxy may have answered, not the service. Check the endpoint (endpoint) and the network.","会社のプロキシが返した可能性があります。エンドポイント (endpoint) とネットワークを確かめてください。"
