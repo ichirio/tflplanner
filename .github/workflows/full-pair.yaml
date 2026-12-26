@@ -1,0 +1,48 @@
+name: full-pair
+on:
+  push:
+    branches: ['linux/ci-full-**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [1,2,3,4,5,6,7,8]
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+      - name: The exact pair
+        shell: Rscript {0}
+        run: |
+          remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github("ichirio/tflspec@1f7be76d9a2aee6f0b6031584e6c4baea6a26e6c", upgrade = "never", dependencies = FALSE)
+          for (p in c("rtfreporter", "tflspec")) cat(sprintf("PAIR %s %s\n", p, utils::packageDescription(p)$RemoteSha))
+          cat("PAIR tflplanner 22322bcbfa32c64d63b52096cfcae2289c741461\n")
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+      - name: Tests
+        env:
+          TFLPLANNER_QUICK: false
+          SHARD: ${{ matrix.shard }}
+          TEST_PROCS: 4
+        run: bash .github/ci-shard-run.sh .github/full-pair-shards.csv
