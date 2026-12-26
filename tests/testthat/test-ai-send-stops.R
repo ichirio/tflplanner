@@ -53,6 +53,37 @@ test_that("6-6-1-13: a refused key or an unknown model ends the send at once; th
   }
 })
 
+test_that("6-6-1-13: a service busy at every try stops its request; the job's row says so, and the rest is sent later", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) list(get_pid = function() NA_integer_),
+                        .record_run = function(...) NULL)
+  busy <- c(refused(529L, "overloaded_error", "Overloaded"), list(headers = list(`retry-after` = "0")))
+  r <- good_replies()
+  r[["demographics-1"]] <- rep(list(busy), .ai_api_tries)
+  seen <- local_api_mock(r)
+  suppressMessages({
+    j <- tfl_ai_api_start(d, requests = two, connection = "claude")
+    .ai_api_job_main(j$log_dir)
+    j2 <- tfl_ai_api_start(d, connection = "claude", rest = TRUE)
+  })
+  # every try made, then the next request
+  expect_identical(sum(seen$calls == "messages"), .ai_api_tries + 1L)
+  row <- tfl_ai_api_jobs(d)
+  row <- row[row$job == basename(j$log_dir), ]
+  expect_identical(c(row$ok, row$stopped), c(1L, 1L))
+  expect_identical(row$why, "busy")
+  said <- .ai_jobs_why(row, function(x) tr(x, "ja"))
+  expect_match(said, "\uff08HTTP 529\uff09", fixed = TRUE)
+  expect_match(said, "\u300c\u6b8b\u308a\u3092\u9001\u308b\u300d", fixed = TRUE)
+  expect_identical(j2$requests, "demographics-1")
+  # what ended the whole send is said before it
+  out <- data.frame(status = "stopped", reason = c(row$reason, "The connection \"claude\" stopped at: auth refused (HTTP 401)."))
+  expect_identical(.ai_api_job_why(out)$kind, "auth")
+})
+
 test_that("6-6-1-13, 6-6-1-17: after a refused key 'send the rest' takes every request that has no answer", {
   skip_on_cran()
   skip_if_not_installed("haven")

@@ -76,6 +76,8 @@
       "auth"
     } else if (has("stopped at: model not found")) {
       "model"
+    } else if (has("stopped at: the service busy")) {
+      "busy"
     } else if (has(.ai_api_check_broke)) {
       "check"
     } else {
@@ -83,9 +85,10 @@
     }
   }
   # (the first the screen has words for, else the first; what ended the
-  # whole send goes before a check that broke off, which stops its request only)
+  # whole send goes before a check that broke off or a busy service, which
+  # stop their request only)
   k <- vapply(r, kind, "", USE.NAMES = FALSE)
-  i <- c(which(!k %in% c("other", "check")), which(k == "check"), 1L)[1L]
+  i <- c(which(!k %in% c("other", "check", "busy")), which(k %in% c("check", "busy")), 1L)[1L]
   list(kind = k[i], text = r[i])
 }
 
@@ -168,7 +171,7 @@
 #'   it follows: the rest of it, or the requests its answers change),
 #'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests
 #'   stopped because the AWS keys expired; `"auth"`: the key refused; `"model"`: no such model; `"not_service"`: the
-#'   reply was not the service's, such as a proxy's page; `"check"`: the R process that checks the
+#'   reply was not the service's, such as a proxy's page; `"busy"`: the service busy or failing after every try; `"check"`: the R process that checks the
 #'   drafts broke off; `"other"`; else `NA`) and `reason`
 #'   (that stopped request's reason), `waiting` (`"network"` or `"keys"`
 #'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
