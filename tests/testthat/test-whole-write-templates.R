@@ -35,7 +35,9 @@ whole_study <- function(env = parent.frame()) {
     lines <- readLines(file.path(tdir, paste0(tn[i], ".yml")), encoding = "UTF-8")
     spec <- c(list(name = paste0("tflspec_v1/", tn[i])),
               as.list(given[vapply(names(given), function(a) any(grepl(paste0("^  ", a, ":\\s*$"), lines)), NA)]))
-    spec <- c(spec[c("name")], utils::modifyList(spec[setdiff(names(spec), "name")], cases[[tn[i]]]$args %||% list()))
+    # (the report's own `from` stays: this study's data are not the sample's)
+    more <- cases[[tn[i]]]$args[setdiff(names(cases[[tn[i]]]$args), c("from", names(spec)))]
+    spec <- c(spec, more)
     # (a template that extends one with `by`: it needs one too)
     if (is.null(spec$by) && tn[i] == "sample_shift_fn") spec$by <- given[["by"]]
     o <- .new_template_output(sprintf("Z-%02d", i), kind_of(tn[i]), spec, p$spec$study,
