@@ -91,6 +91,9 @@ test_that("the programs read the path as written, and a save changes nothing (#4
   st <- outside_study()
   s <- suppressMessages(register_study(st$path, home = st$home))
   p <- s$planner
+  # (its programs as its setup has it, as the app writes them once the study
+  # is open: register_study() alone opens none)
+  .use_study(s$path)
   d <- as.Date("2026-01-01")
   code <- function(p) lapply(stats::setNames(p$outputs$output_id, p$outputs$output_id),
                              program_code, x = p, date = d)
