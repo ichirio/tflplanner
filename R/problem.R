@@ -23,6 +23,8 @@
 # result file it asked the script to save (and .first_error() of `stdout`).
 # A script given here starts with .error_marker_line(): its error's message
 # is written in a form .first_error() reads in any language.
+# The child has the session's library paths first (.child_r_env()): what is
+# shown is made with the packages the session and an official run use.
 .run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R"),
                          warm = FALSE) {
   if (!is.null(script)) {
@@ -34,7 +36,7 @@
     if (!is.null(r)) return(r)
   }
   processx::run(file.path(R.home("bin"), "Rscript"), file,
-                wd = wd, error_on_status = FALSE,
+                wd = wd, env = .child_r_env(site_libs = TRUE), error_on_status = FALSE,
                 timeout = timeout, stderr_to_stdout = TRUE)
 }
 

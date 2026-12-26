@@ -87,6 +87,29 @@ test_that("a process that one starts has them too, and one started as the sessio
   expect_identical(child_says("writeLines(getOption('site.word'))", .child_r_env()), "kept")
 })
 
+test_that("a preview's R has the session's libraries first too, started for it or ahead", {
+  f <- site_profile()
+  own <- normalizePath(file.path(dirname(f), "sitelib"), "/")
+  here <- normalizePath(.libPaths(), "/")
+  wd <- withr_tempdir()
+  code <- c(libs_code, "writeLines(getOption('site.word'))")
+  ok <- function(out) {
+    out <- strsplit(trimws(out), "\r?\n")[[1L]]
+    expect_identical(out[seq_len(length(here) - 1L)], here[-length(here)])
+    expect_true(all(c(own, here, "kept") %in% out))
+  }
+  withr::local_options(tflplanner.warm_r = FALSE)
+  ok(.run_rscript(code, wd, 120)$stdout)
+  w <- .rscript_start(code, wd, 120)
+  w$p$wait(120000)
+  ok(.rscript_end(w)$stdout)
+  # the one started ahead
+  withr::local_options(tflplanner.warm_r = TRUE)
+  withr::defer(.pv_worker_stop())
+  expect_false(is.null(.pv_worker_start(wd)))
+  ok(.run_rscript(code, wd, 120)$stdout)
+})
+
 test_that("an official run where the site sets its own libraries: its ARDs are read, not made again", {
   local_home()
   site_profile()
