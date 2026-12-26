@@ -21,10 +21,11 @@
   c(list(name = m[2L]), x, list(text = text))
 }
 
-# A derive's columns, in order
+# A derive's columns, in order (parted as tflspec parts them: a | of a
+# condition, or in a text, parts nothing)
 .drv_read_all <- function(derive) {
   if (.is_blank_v(derive %||% NA)[1L]) return(list())
-  lapply(.split_bar(derive), .drv_read)
+  lapply(tflspec::.split_bar(derive), .drv_read)
 }
 
 # The derive of the columns: each as written, unless the form made it again

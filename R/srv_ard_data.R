@@ -330,7 +330,7 @@
     subj <- subj %||% ""
     if (!nzchar(subj)) return(character())
     ad <- .adata_rows(rv$p, ard_target())
-    made <- trimws(sub("=.*$", "", .split_bar(ad$derive[match(subj, ad$data_id)])))
+    made <- trimws(sub("=.*$", "", tflspec::.split_bar(ad$derive[match(subj, ad$data_id)])))
     unique(c(adata_cols(adata_root(subj)), made))
   }
   adata_subj_value <- function() {
