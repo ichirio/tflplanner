@@ -64,11 +64,15 @@
   out
 }
 
-# Said where the user is: a notification of the open app, else R's console
+# Said where the user is: one notification of the open app (a later sentence
+# takes its place: it is the same trouble), one line a row; else R's console
 .guard_say <- function(x) {
   for (s in x) {
     if (!is.null(shiny::getDefaultReactiveDomain())) {
-      shiny::showNotification(s, type = "warning", duration = NULL)
+      lines <- strsplit(s, "\n", fixed = TRUE)[[1L]]
+      shiny::showNotification(
+        shiny::tagList(lapply(lines, function(l) shiny::tags$div(class = "mb-1", l))),
+        type = "warning", duration = NULL, id = "tflplanner-child-guard")
     } else message(s)
   }
   invisible(x)
