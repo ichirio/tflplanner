@@ -78,14 +78,32 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
         if (n2 > 1 || w2 > 1) { window.__twice.push(n2 + ' dialogs, ' + w2 + ' wrappers'); console.warn('two dialogs at once: ' + n2 + ' open, ' + w2 + ' wrappers'); } }, 1000); } };
     new MutationObserver(look).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class']}); })(); true")
   js("window.__ev = []; $(document).on('shiny:inputchanged', function(e) { if (!/^[.]clientdata/.test(e.name)) window.__ev.push(e.name); }); true")
-  # the press of a button by a real mouse: where it lies on the screen; what is there must be the button
-  press <- function(selector) {
-    pos <- js(sprintf("(() => { const b = document.querySelector(%s); if (!b) return null; b.scrollIntoView({block: 'center'});
+  # the press of a button by a real mouse: where it lies on the screen; what is there must be the button.
+  # The page is covered on purpose while the app is busy (the ring, the cover: row 8-7-7), and a dialog that
+  # is still sliding in or out is not pressable: so the press waits for the app to be idle and for the button
+  # to be what lies at its place, then measures (no smooth scrolling before the place is known)
+  quiet <- paste("!document.documentElement.classList.contains('shiny-busy')",
+                 "!document.documentElement.classList.contains('rp-ring')",
+                 "!document.documentElement.classList.contains('rp-user-busy')", sep = " && ")
+  where <- function(selector) js(sprintf("(() => { const b = document.querySelector(%s); if (!b) return null; b.scrollIntoView({block: 'center', behavior: 'instant'});
       const r = b.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;
-      const e = document.elementFromPoint(x, y); return {x: x, y: y, ok: !!(e && (e === b || b.contains(e)))}; })()",
-                     jsonlite::toJSON(selector, auto_unbox = TRUE)))
+      const e = document.elementFromPoint(x, y); return {x: x, y: y, ok: !!(e && (e === b || b.contains(e))), over: e ? (e.id || e.className || e.tagName) + ' in ' + ((e.closest('.modal,.shiny-notification') || {}).className || '-') : 'nothing'}; })()",
+                                  jsonlite::toJSON(selector, auto_unbox = TRUE)))
+  press <- function(selector) {
+    wait_for(quiet, secs = 120)
+    pos <- NULL
+    for (i in 1:50) {
+      pos <- where(selector)
+      if (isTRUE(pos$ok)) break
+      Sys.sleep(0.2)
+    }
     expect_false(is.null(pos), info = paste("no button", selector))
-    expect_true(isTRUE(pos$ok), info = paste("something else lies over", selector))
+    if (!isTRUE(pos$ok)) {
+      # (what lies there is told, and shown in a picture next to the test's log)
+      dir.create(shots <- file.path(Sys.getenv("TFLPLANNER_E2E_SHOTS", tempdir())), FALSE, TRUE)
+      writeBin(jsonlite::base64_dec(b$Page$captureScreenshot(format = "png")$data), file.path(shots, paste0("over-", gsub("[^A-Za-z0-9]+", "-", selector), ".png")))
+    }
+    expect_true(isTRUE(pos$ok), info = paste("something else lies over", selector, ":", pos$over))
     js("window.__ev = []; true")
     b$Input$dispatchMouseEvent(type = "mouseMoved", x = pos$x, y = pos$y)
     Sys.sleep(0.1)
@@ -95,7 +113,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     invisible(pos)
   }
   heard <- function(id) isTRUE(wait_for(sprintf("window.__ev.indexOf('%s') >= 0", id), secs = 10))
-  idle <- function() wait_for("!document.documentElement.classList.contains('shiny-busy') && !document.documentElement.classList.contains('rp-ring')", secs = 120)
+  idle <- function() wait_for(quiet, secs = 120)
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))
   dialog_ready <- function(title) {
     ok <- wait_for(sprintf("(() => { const m = Array.from(document.querySelectorAll('.modal.show')); return m.length === 1 && m[0].querySelector('.modal-title').innerText === %s && m[0].classList.contains('show'); })()",
@@ -160,7 +178,13 @@ test_that("the dialog 'The definition files do not read': the red button overwri
   expect_true(e$heard("spec_writeback_m"))
   expect_true(e$idle())
   expect_true(e$wait_for("document.querySelectorAll('.modal.show').length === 0"))
-  rej <- list.files(file.path(e$path, "spec", ".rejected"))
+  # (the dialog goes at once, the writing comes after: wait for what the press does)
+  for (i in 1:300) {
+    rej <- list.files(file.path(e$path, "spec", ".rejected"))
+    if (any(grepl("^T-14-1-2_", rej))) break
+    Sys.sleep(0.2)
+  }
+  expect_true(e$idle())
   expect_true(any(grepl("^T-14-1-2_", rej)))   # (what was replaced is kept)
   expect_false(any(grepl("bad:", readLines(file.path(e$path, "spec", "outputs", "T-14-1-2.yml")), fixed = TRUE)))
   expect_identical(e$twice(), 0L)
@@ -178,7 +202,12 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
     .copied_write(root, "tflspec_v1", ent)
     rf <- file.path(path, "spec", "outputs", "F-14-2-4.yml")
     writeLines(sub("^  ref_group:", "  ref:", readLines(rf, warn = FALSE)), rf)
-    unlink(file.path(path, ".tflplanner"), recursive = TRUE)
+    # a study saved by older packages (what the testers have): its record names them, and the files are as recorded
+    sf <- .state_file(basename(path))
+    st <- jsonlite::fromJSON(sf, simplifyVector = FALSE)
+    st$files <- `attr<-`(.spec_fingerprints(path), "root", NULL)
+    st$made_by$tflplanner <- "0.0.2.9100 R 4.6.1; ; 2026-11-01 10:00:00 UTC; unix"
+    writeLines(jsonlite::toJSON(st, auto_unbox = TRUE, pretty = TRUE, null = "null"), sf)
   }
   e <- e2e_spec_app(old_study)
   expect_true(e$dialog_ready(spec_title))
