@@ -37,9 +37,9 @@ jobs:
           git worktree add -q "$RUNNER_TEMP/next-src" origin/next
           R CMD INSTALL --no-docs --no-multiarch -l "$RUNNER_TEMP/lib-base" "$RUNNER_TEMP/next-src" > /dev/null 2>&1
           # tflspec and rtfreporter of next, in both; an older set in the other version's
-          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@next','ichirio/tflspec@next'), lib='$NEW', upgrade='never', dependencies=FALSE, INSTALL_opts='--no-multiarch')"
+          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@next','ichirio/tflspec@next'), lib='$NEW', upgrade='never', force=TRUE, dependencies=FALSE, INSTALL_opts='--no-multiarch')"
           cp -r "$NEW/rtfreporter" "$NEW/tflspec" "$BASE/"
-          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@227fb3adcd8b25773e366e4f71ae4c2a73a9f827','ichirio/tflspec@3ab401927'), lib='$OLD', upgrade='never', dependencies=FALSE, INSTALL_opts='--no-multiarch')"
+          Rscript -e "remotes::install_github(c('ichirio/rtfreporter@227fb3adcd8b25773e366e4f71ae4c2a73a9f827','ichirio/tflspec@3ab401927'), lib='$OLD', upgrade='never', force=TRUE, dependencies=FALSE, INSTALL_opts='--no-multiarch')"
           R CMD INSTALL --no-docs --no-multiarch -l "$RUNNER_TEMP/lib-old" "$RUNNER_TEMP/next-src" > /dev/null 2>&1
           ls "$NEW" "$BASE" "$OLD"
       - name: The probe, five cases, plain next and the new head
