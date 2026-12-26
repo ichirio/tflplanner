@@ -26,12 +26,14 @@ params:
       ja: "rec_sub に残すレコードの条件（R の式）。デフォルトは、治療下で発現した事象（TRTEMFL == \"Y\"）です。"
   worst_var:
     default: AESEV
+    tier: key
     description: "The severity, as the column of the records that holds it: each row's subjects split by their worst level of it.  AESEV (mild, moderate, severe) by default; ATOXGR for the toxicity grade."
     help:
       en: "The severity, as the column of the records that holds it: each row's subjects split by their worst level of it.  AESEV (mild, moderate, severe) by default; ATOXGR for the toxicity grade."
       ja: "重症度の列。各行の被験者を、その列の最も重い水準で分けます。デフォルトは AESEV（軽度・中等度・重度）です。毒性のグレードにするには ATOXGR にします。"
   worst_levels:
     default: [MILD, MODERATE, SEVERE]
+    tier: key
     description: "The levels of worst_var, the mildest first.  MILD, MODERATE, SEVERE by default; for ATOXGR give the grades, 1 to 5 (worst_var: ATOXGR, worst_levels: [\"1\", \"2\", \"3\", \"4\", \"5\"]).  With two groups the ten columns need max_rows: 17, and col_header can head them \"Grade 1\" to \"Grade 5\"."
     help:
       en: "The levels of worst_var, the mildest first.  MILD, MODERATE, SEVERE by default; for ATOXGR give the grades, 1 to 5 (worst_var: ATOXGR, worst_levels: [\"1\", \"2\", \"3\", \"4\", \"5\"]).  With two groups the ten columns need max_rows: 17, and col_header can head them \"Grade 1\" to \"Grade 5\"."

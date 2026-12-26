@@ -190,8 +190,8 @@ templates/t_ae_sev_soc_pt.yml:
     source: package
     version: 0.0.24.9239
     template: t_ae_sev_soc_pt
-  at: 2026-12-26 12:00:00
-  md5: 11b64eeaa77074c333b44193c96c8cd9
+  at: 2026-12-26 13:41:20
+  md5: 51d972646f98a65cc9d6a10d67f3c5d6
 templates/t_by_visit.yml:
   from:
     source: package
