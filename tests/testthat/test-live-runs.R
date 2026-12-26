@@ -35,6 +35,9 @@ test_that("a run is recorded in the home and found while its process lives", {
   # its process gone: no run, and the record is removed
   px$kill()
   px$wait(5000)
+  # (Windows may list a process for a moment after its end: each look asks the
+  # system anew, so the end is waited for, 10 s at most)
+  for (i in 1:100) if (h$is_alive()) Sys.sleep(0.1) else break
   expect_false(h$is_alive())
   expect_identical(nrow(.live_runs()), 0L)
   expect_false(file.exists(f))
