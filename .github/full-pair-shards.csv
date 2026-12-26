@@ -1,0 +1,7 @@
+file,shard
+test-save-journal.R,1
+test-report-picker.R,1
+test-program-hashes.R,1
+test-standards.R,1
+test-i18n-coverage.R,1
+test-echo-no-edit.R,1
