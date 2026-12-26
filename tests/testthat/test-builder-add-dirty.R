@@ -121,7 +121,7 @@ test_that("an added empty card: Remove then Undo; Save writes it, there when ope
   })
 })
 
-test_that("plan_filter()'s condition: an edit made just before a save or another report is not lost", {
+test_that("plan_filter()'s condition: an edit made just before a save, Close or another report is not lost", {
   skip_on_cran()
   local_home()
   s <- add_dirty_study("T-AD")
@@ -151,8 +151,13 @@ test_that("plan_filter()'s condition: an edit made just before a save or another
     expect_identical(where(open_study("BS")$planner), "n > 22")
     session$elapse(1000)
     expect_false(session$userData$dirty())
+    # Close within the pause: asked about
     seen <- NULL
     local_mocked_bindings(showModal = function(ui, ...) seen <<- as.character(ui), .package = "shiny")
+    session$setInputs(`b_filter_cond-raw` = "n > 33")
+    session$setInputs(close_app = 1)
+    expect_match(seen, "close_save", fixed = TRUE)
+    session$setInputs(save = 3)
     # another report within the pause: asked about, this report's own
     session$setInputs(`b_filter_cond-raw` = "n > 44")
     session$setInputs(target = "L1")
