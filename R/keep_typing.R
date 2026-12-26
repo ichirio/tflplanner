@@ -14,7 +14,9 @@
 #     text of another report
 .keep_typing_js <- "
 (function() {
-  var CARDS = /^tpl_card/, sent = {}, held = null, at = null, seen = {};
+  var sent = {}, held = null, at = null, seen = {};
+  // (a template card; the rows of a condition, R/condition_builder.R)
+  function card(out) { return /^tpl_card/.test(out.id || '') || !!$(out).closest('.tfl-cond').length; }
   function report() { return document.body.getAttribute('data-rp-id'); }
   function said(el) {
     return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
@@ -52,15 +54,19 @@
     try { sel = [old.selectionStart, old.selectionEnd]; } catch (err) { sel = null; }
     if (!said(old)) {
       now.value = old.value;
-      mine = held = {id: now.id};
-      setTimeout(function() { if (held === mine) held = null; }, 2000);
+      // (one said while it is typed is said as it comes back)
+      if (now.getAttribute('data-update-on') === 'change') $(now).trigger('input');
+      else {
+        mine = held = {id: now.id};
+        setTimeout(function() { if (held === mine) held = null; }, 2000);
+      }
     }
     now.focus({preventScroll: true});
     try { if (sel && sel[0] !== null) now.setSelectionRange(sel[0], sel[1]); } catch (err) {}
   }
   $(document).on('shiny:value', function(e) {
     var out = e.target;
-    if (!CARDS.test(out.id || '') || seen[out.id]) return;
+    if (!card(out) || seen[out.id]) return;
     // (one for each card, for as long as the page is there)
     seen[out.id] = new MutationObserver(function() {
       if (!at || at.el.isConnected || at.report !== report()) return;

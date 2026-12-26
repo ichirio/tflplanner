@@ -273,7 +273,6 @@
     if (identical(b[[k]]$cond, v)) return()
     b[[k]]$cond <- v
     br(b)
-    br_ver(br_ver() + 1L)
   })
 
   output$drv_list <- shiny::renderUI({
@@ -396,13 +395,29 @@
   # a split's branches: each a condition (made below, the one chosen) and
   # the value it gives
   val_id <- function(k) fid(paste0("val", k))
+  # (a condition's text is an output of its own: a change of it draws no value's
+  # field again, which may be typed in already)
+  cond_text <- function(b, k) {
+    cnd <- if (k <= length(b)) b[[k]]$cond
+    if (.is_blank_v(cnd %||% NA)[1L]) t("(the condition, below)") else cnd
+  }
+  cond_texts <- new.env()
+  cond_out <- function(k) {
+    id <- paste0("drv_cond_text", k)
+    if (is.null(cond_texts[[id]])) {
+      cond_texts[[id]] <- TRUE
+      output[[id]] <- shiny::renderText(cond_text(br(), k))
+    }
+    shiny::textOutput(id, container = function(...) {
+      shiny::tags$code(..., style = "max-width: 45%", cond_text(shiny::isolate(br()), k))
+    })
+  }
   output$drv_branches <- shiny::renderUI({
     br_ver()
-    b <- br()
+    b <- shiny::isolate(br())
     sel <- br_sel()
     shiny::tagList(
       lapply(seq_along(b), function(k) {
-        cnd <- b[[k]]$cond
         shiny::div(
           class = "d-flex align-items-center gap-2 small mb-1",
           shiny::tags$button(
@@ -410,8 +425,7 @@
             onclick = sprintf("Shiny.setInputValue('drv_br_pick', %d, {priority: 'event'})", k),
             if (k == sel) "\u25c9" else "\u25cb"),
           shiny::span(t("If")),
-          shiny::tags$code(class = "text-truncate", style = "max-width: 45%",
-                           if (.is_blank_v(cnd %||% NA)[1L]) t("(the condition, below)") else cnd),
+          shiny::tagAppendAttributes(cond_out(k), class = "text-truncate"),
           shiny::span("\u2192"),
           shiny::div(style = "width: 30%",
                      shiny::textInput(val_id(k), NULL, shiny::isolate(input[[val_id(k)]]) %||% b[[k]]$value,

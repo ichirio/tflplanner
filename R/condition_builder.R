@@ -395,9 +395,34 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       if (same(v, seen$v)) return()
       load(v)
     }, ignoreNULL = FALSE)
-    if (!is.null(key)) shiny::observeEvent(key(), load(value()), ignoreInit = TRUE)
+    # (the form drawn again after its own change was written: the rows are
+    # those on the screen, their fields with the same ids, so what is typed
+    # in one meanwhile stays, R/keep_typing.R)
+    if (!is.null(key)) shiny::observeEvent(key(), {
+      v <- value()
+      r <- if (is.null(st$raw)) rows_now()
+      own <- !is.null(r) && nrow(r) > 0L && same(v, seen$v) && all(vapply(seq_len(nrow(r)), function(i)
+        !is.na(.cond_write(r[i, , drop = FALSE])), NA)) && same(.cond_write(r), v)
+      if (!own) return(load(v))
+      st$rows <- r
+      redraw()
+    }, ignoreInit = TRUE)
 
-    d <- shiny::reactive(tryCatch(data(), error = function(e) NULL))
+    # the data, changed only when it is another: read again and the same (each
+    # edit of the study asks for it again), it draws nothing -- the fields
+    # would come back with the values they were drawn with
+    d <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      dd <- tryCatch(data(), error = function(e) NULL)
+      shiny::isolate({
+        if (identical(dd, d())) return()
+        d(dd)
+        rm(list = ls(cache), envir = cache)
+        # (another: the choices are others, the rows as typed)
+        if (is.null(st$raw)) st$rows <- rows_now()
+        redraw()
+      })
+    }, priority = 100)
     labs <- shiny::reactive({
       l <- if (!is.null(labels)) tryCatch(labels(), error = function(e) NULL)
       dd <- d()
@@ -418,7 +443,6 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     }
     # the values of a column, kept per data and column
     cache <- new.env()
-    shiny::observeEvent(d(), rm(list = ls(cache), envir = cache), ignoreNULL = FALSE)
     choices_of <- function(v) {
       dd <- d()
       if (is.null(dd) || !v %in% names(dd)) return(NULL)
@@ -429,10 +453,15 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     js <- function(name, value) sprintf("Shiny.setInputValue(%s, %s, {priority: 'event'});",
                                        .r_string(ns(name)), value)
 
+    # (drawn when st$ver says so, and at nothing else it reads)
     output$body <- shiny::renderUI({
       st$ver
-      raw <- shiny::isolate(st$raw)
-      rows <- shiny::isolate(st$rows)
+      if (!is.null(labels)) labs()
+      shiny::isolate(draw_body())
+    })
+    draw_body <- function() {
+      raw <- st$raw
+      rows <- st$rows
       if (!is.null(raw)) {
         return(shiny::tagList(
           shiny::p(class = "small text-muted mb-1",
@@ -507,7 +536,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
                              onclick = js("add_or", "Math.random()"), t("+ or (another group)")),
           shiny::tags$button(type = "button", class = "btn btn-sm btn-link py-0 text-muted",
                              onclick = js("to_raw", "Math.random()"), t("Write the condition as R (inside filter())"))))
-    })
+    }
 
     # the rows as the fields have them now
     rows_now <- function() {
@@ -529,8 +558,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       }
       r
     }
-    # a field changed: the condition again; a variable or an operator
-    # changed: the row's fields again too
+    # a field changed: the condition again; a variable changed, or an
+    # operator that takes a value or takes none: the row's fields again too
+    # (any other operator leaves them: a value typed right after it stays)
     shiny::observe({
       rows <- st$rows
       n <- nrow(rows)
@@ -548,7 +578,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
         r$op[fl] <- "=="
         r$values[fl] <- list("Y")
         st$rows <- r
-        redraw()
+        fields <- function(x) paste(x$var, x$type, x$op %in% c("is.na", "!is.na"),
+                                    x$type == "chr" & x$op %in% c("==", "!="))
+        if (!identical(fields(r), fields(rows))) redraw()
       }
       expr <- .cond_write(r)
       set_out(list(expr = expr, ok = TRUE, n_rows = nrow(r)))

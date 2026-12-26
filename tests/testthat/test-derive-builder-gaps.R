@@ -269,7 +269,7 @@ test_that("a split's last condition cannot be taken out, nor one that is not the
     session$flushReact()
     drv_set(session, "val1", "y")
     session$setInputs(drv_br_del = 1)
-    expect_match(output$drv_branches$html, "AGE &gt; 1", fixed = TRUE)
+    expect_identical(output$drv_cond_text1, "AGE > 1")
     session$setInputs(drv_br_add = 1)
     session$setInputs(drv_br_del = 7)
     expect_match(output$drv_branches$html, "AGE &gt; 1", fixed = TRUE)
@@ -282,5 +282,26 @@ test_that("a split's last condition cannot be taken out, nor one that is not the
     session$setInputs(drv_br_del = 2)
     session$setInputs(drv_ok = 1)
     expect_identical(ed$text(), "X = ifelse(AGE > 1, \"y\", NA)")
+  })
+})
+
+test_that("a split's condition changed draws no value's field again: what is typed in one stays", {
+  skip_on_cran()
+  shiny::testServer(drv_app(drv_told()), {
+    b <- session$userData$drv
+    session$setInputs(drv_new = 1)
+    drv_set(session, "name", "AGEGR", "kind", "cond")
+    drawn <- output$drv_branches$html
+    # (the value typed just now has not come: the server knows none yet)
+    b$cond_value("AGE < 65")
+    b$cond_key(shiny::isolate(b$cond_key()) + 1L)
+    session$flushReact()
+    drv_set(session, "val1", "young")
+    b$cond_value("AGE < 75")
+    b$cond_key(shiny::isolate(b$cond_key()) + 1L)
+    session$flushReact()
+    # the condition's text follows; the line is the one drawn before
+    expect_identical(output$drv_cond_text1, "AGE < 75")
+    expect_identical(output$drv_branches$html, drawn)
   })
 })
