@@ -150,20 +150,6 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
-  cont_label:
-    type: string
-    input: text
-    default: !series cont_label
-    step: content
-    tier: other
-    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
-  min_group_rows:
-    type: number
-    input: text
-    default: !series min_group_rows
-    step: content
-    tier: other
-    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
   formats:
     type: map<string,number|string>
     input: table
@@ -197,8 +183,8 @@ derive:
   empty: {if: "{empty_text}", then: {text: "{empty_text}"}}
   paginate:
     if: "{by_page}"
-    then: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", page_by: "{by_page}", heading: "{by_title}", heading_at: title}
-    else: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}"}
+    then: {max_rows: "{max_rows}", page_by: "{by_page}", heading: "{by_title}", heading_at: title}
+    else: {max_rows: "{max_rows}"}
 check:
   - fail: {if: "{by_block}", then: "{by_many}"}
     marks: [by_break, by]
