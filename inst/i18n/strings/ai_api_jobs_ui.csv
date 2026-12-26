@@ -54,3 +54,4 @@
 "The model was not found. Check the connection's model at ""0 AI settings"", then press ""Send the rest"".","モデルが見つかりません。「0 AI の設定」でつなぎ先のモデルを確かめてから「残りを送る」を押してください。"
 "What came back is not the AI service's reply: a company proxy may have answered. Check the endpoint at ""0 AI settings"" and the network, then press ""Send the rest"".","AI のサービスの返事ではないものが返りました。会社のプロキシが返した可能性があります。「0 AI の設定」のエンドポイントとネットワークを確かめてから「残りを送る」を押してください。"
 "The check of the drafts broke off. Press ""Send the rest"" to go on. (%s)","下書きのチェックが途中で止まりました。「残りを送る」を押すと続けられます。（%s）"
+"The AI service was busy or failing, also after several tries (%s). Press ""Send the rest"" a little later.","AI のサービスが混雑しているか、サービス側のエラーです。何回か送り直しましたが、だめでした（%s）。少し時間をおいて「残りを送る」を押してください。"
