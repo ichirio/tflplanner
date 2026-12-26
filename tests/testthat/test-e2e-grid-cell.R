@@ -17,14 +17,15 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   code <- sprintf(paste(
     "library(shiny); library(rhandsontable);",
     "v <- reactiveVal(data.frame(value = c('A', 'B', 'C'), label = c('a', 'b', 'c'), order = c('1', '2', '3')));",
-    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('card'), tags$p(id = 'away', 'x'));",
+    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('card'), tags$p(id = 'away', 'x'), rHandsontableOutput('flat'));",
     "server <- function(input, output, session) {",
     "  output$card <- renderUI({ v(); rHandsontableOutput('grid') });",
-    "  output$grid <- renderRHandsontable(hot_col(rhandsontable(v(), useTypes = FALSE), 'value', readOnly = TRUE));",
-    "  observeEvent(input$grid, { ch <- input$grid$changes$changes; if (is.null(ch)) return();",
+    "  draw <- function() renderRHandsontable(hot_col(rhandsontable(v(), useTypes = FALSE), 'value', readOnly = TRUE));",
+    "  output$grid <- draw(); output$flat <- draw();",
+    "  for (id in c('grid', 'flat')) local({ me <- id; observeEvent(input[[me]], { ch <- input[[me]]$changes$changes; if (is.null(ch)) return();",
     "    for (x in ch) cat(x[[1]], x[[2]], x[[4]], '\\n', file = '%2$s', append = TRUE);",
     "    d <- v(); d[ch[[1]][[1]] + 1, ch[[1]][[2]] + 1] <- ch[[1]][[4]];",
-    "    d <- d[order(as.numeric(d$order)), ]; d$order <- as.character(1:3); rownames(d) <- NULL; Sys.sleep(1.5); v(d) }) };",
+    "    d <- d[order(as.numeric(d$order)), ]; d$order <- as.character(1:3); rownames(d) <- NULL; Sys.sleep(1.5); v(d) }) }) };",
     "runApp(shinyApp(ui, server), port = %3$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), normalizePath(log, "/", mustWork = FALSE), port)
   code <- paste(.e2e_guard_code(), code)
@@ -110,4 +111,21 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   enter()
   expect_true(row_of(c("0, 1", "moved")))
   expect_identical(cell(0L, 0L), "B")
+  # a grid drawn again in its own place, not with a card
+  hot <- "HTMLWidgets.getInstance(document.getElementById('flat')).hot"
+  Sys.sleep(1)
+  click(paste0(hot, ".getCell(0, 1)"))
+  enter()
+  clear()
+  type("two")
+  enter()
+  enter()
+  clear()
+  type("ha")
+  expect_true(wait_for(paste0(hot, ".getDataAtCell(0, 1) === 'two'")))
+  Sys.sleep(1)
+  expect_identical(open_text(), "ha")
+  type("lf 2")
+  enter()
+  expect_true(wait_for(paste0(hot, ".getDataAtCell(1, 1) === 'half 2'")))
 })

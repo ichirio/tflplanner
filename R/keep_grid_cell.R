@@ -13,7 +13,7 @@
 #   - left alone once the user is in another field, or in another report
 .keep_grid_cell_js <- "
 (function() {
-  var held = null, all = [];
+  var held = null, all = [], timer = null;
   function report() { return document.body.getAttribute('data-rp-id'); }
   function hot(el) {
     var w = el && window.HTMLWidgets && el.id ? HTMLWidgets.find('#' + el.id) : null;
@@ -50,42 +50,68 @@
       if (!ed || !ed.isOpened || !ed.isOpened() || !ed.TEXTAREA) continue;
       x = {id: els[i].id, row: ed.row, col: ed.col, is: row(h, ed.row), name: name(h, ed.row),
               text: ed.TEXTAREA.value, from: ed.TEXTAREA.selectionStart,
-              to: ed.TEXTAREA.selectionEnd, report: report(), when: Date.now()};
+              to: ed.TEXTAREA.selectionEnd, report: report()};
     }
     return x;
   }
   function again() {
     gone();
-    var x = held, h = x && hot(document.getElementById(x.id)), r, ed, now;
+    var x = held, h = x && hot(document.getElementById(x.id)), r, ed, now, on;
     if (!h || h.isDestroyed) return;
-    // (the old drawing, still there)
+    if (x.report !== report()) { held = null; return; }
     ed = h.getActiveEditor();
-    if (ed && ed.isOpened && ed.isOpened()) return;
-    now = document.activeElement;
-    if (x.report !== report() || Date.now() - x.when > 10000 ||
-        (now && now !== document.body && !$(now).closest('.rhandsontable').length &&
-         /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName) &&
-         !$(now).hasClass('handsontableInput'))) { held = null; return; }
+    on = !!(ed && ed.isOpened && ed.isOpened());
     r = find(h, x);
-    if (r < 0 || x.col >= h.countCols()) return;
-    held = null;
+    if (on && ed.row === r && ed.col === x.col) {
+      // (still the old drawing, or the new one with the cell open and the
+      // value it had put back)
+      if (ed.TEXTAREA && ed.TEXTAREA.value !== x.text) put(ed, x);
+      return;
+    }
+    // (left open at its old place, with another row there now: closed, and
+    // nothing of it written)
+    if (on) ed.finishEditing(true);
+    now = document.activeElement;
+    if (r < 0 || x.col >= h.countCols() ||
+        (now && now !== document.body && !$(now).closest('.rhandsontable').length &&
+         /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName))) { if (on) held = null; return; }
     h.selectCell(r, x.col, r, x.col, false);
     ed = h.getActiveEditor();
-    if (!ed || !ed.TEXTAREA) return;
+    if (!ed || !ed.TEXTAREA) { held = null; return; }
     ed.beginEditing(x.text);
+    put(ed, x);
+  }
+  function put(ed, x) {
     ed.TEXTAREA.value = x.text;
     try { ed.TEXTAREA.setSelectionRange(x.from, x.to); } catch (err) {}
   }
+  // (the answer is here before the drawing, and a card's grid is drawn twice:
+  // looked after for five seconds)
+  function wait(n) {
+    clearTimeout(timer);
+    timer = setTimeout(function() {
+      again();
+      if (held && n > 0) wait(n - 1);
+      else held = null;
+    }, 50);
+  }
+  // (typed on meanwhile: the text, never the row, which can be another by now)
+  document.addEventListener('input', function(e) {
+    if (!held || !$(e.target).hasClass('handsontableInput')) return;
+    held.text = e.target.value;
+    held.from = e.target.selectionStart;
+    held.to = e.target.selectionEnd;
+  }, true);
   $(document).on('shiny:value', function(e) {
     var x = open(e.target);
-    if (x) held = x;
-    if (held) setTimeout(again, 0);
+    if (x && !held) held = x;
+    if (held) wait(100);
   });
-  // (the user went on elsewhere, or said the cell)
+  // (the user went on elsewhere, said the cell, or chooses in its list)
   document.addEventListener('mousedown', function() { gone(); held = null; }, true);
   document.addEventListener('keydown', function(e) {
     gone();
-    if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape') held = null;
+    if (/^(Enter|Tab|Escape|Arrow(Up|Down))$/.test(e.key)) held = null;
   }, true);
 })();
 "
