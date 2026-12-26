@@ -30,7 +30,8 @@ test_that(".need_pkg() names the package and how to install it, in en and ja", {
   keys <- c("Install the %s package: install.packages(%s)",
             "Install the %s packages: install.packages(%s)",
             "%s needs a package that is not installed.", "Reading .%s files",
-            "The report %s", "The reports %s")
+            "The report %s needs the %s package, which is not installed.",
+            "The reports %s need the %s package, which is not installed.")
   expect_true(all(nzchar(st$ja[match(keys, st$en)])))
 })
 
@@ -135,33 +136,67 @@ test_that("the analysis form: a function needing a missing package is marked, ch
   }))
 })
 
-test_that("a template's packages: its own", {
-  expect_identical(.template_needs("km"), c("survival", "ggsurvfit"))
-  expect_identical(.template_needs("ancova"), "emmeans")
-  expect_identical(.template_needs("demog"), character())
-  expect_identical(.template_needs(NA_character_), character())
-  # code that names a package, or a model's package
+test_that(".pkgs_in_code() reads the packages a program names, and cardx's own checks", {
   expect_identical(.pkgs_in_code("fit <- mmrm::mmrm(AVAL ~ ARM, data = d)"), "mmrm")
-  expect_identical(.pkgs_in_code("cardx::ard_regression(x, method = \"lmer\", package = \"mmrm\")"), "mmrm")
-  expect_identical(.pkgs_in_code("cardx::ard_emmeans_contrast(data)"), "emmeans")
+  expect_identical(.pkgs_in_code("cardx::ard_regression(x, method = \"lmer\", package = \"mmrm\")"),
+                   c("cardx", "mmrm", "broom.helpers"))
+  expect_setequal(.pkgs_in_code("library(ggsurvfit)\nstopifnot(requireNamespace(\"ratesci\"))"),
+                  c("ggsurvfit", "ratesci"))
+  # a comment, R's own packages and a function that only looks like one's
+  expect_identical(.pkgs_in_code(c("# mmrm::mmrm() is not run", "x <- stats::sd(y)")), character())
   expect_identical(.pkgs_in_code("my_ard_survival_x(data)"), character())
+  # what cardx itself checks for: broom.helpers behind ard_regression()
+  skip_if_not_installed("cardx")
+  expect_true("broom.helpers" %in% .cardx_fn_needs("ard_regression"))
+  expect_true("survival" %in% .ard_fn_needs("cardx::ard_survival_survfit"))
 })
 
-test_that("a template report whose package is missing stops before it is run", {
-  p <- add_output(add_output(new_planner(), "F1"), "T2")
-  p$spec <- list(outputs = list(F1 = list(template = list(name = "km", args = list()))))
-  expect_true(all(c("survival", "ggsurvfit") %in% .report_needs(p, "F1")))
-  expect_identical(.report_needs(p, "T2"), character())
-  missing_pkgs("ggsurvfit")
-  e <- tryCatch(.need_report_pkgs(p, c("F1", "T2")), error = function(e) e)
+# The user's sample study, finished (37 reports).  The test helpers shadow
+# create_sample_study() with the fixture the tests are written on, so the
+# sample is made as it does: .sample_make().
+.user_sample <- function(env = parent.frame()) {
+  local_home(env)
+  h <- tflplanner_home()
+  suppressMessages(.sample_make(.sample_id, studies_root(h), FALSE, .sample_id,
+                                NULL, NULL, NULL, NULL, NULL, h))
+}
+
+test_that("the sample's reports name a missing package before the run: ratesci, broom.helpers, none", {
+  skip_on_cran()
+  skip_if_not_installed("cardx")
+  s <- .user_sample()
+  p <- s$planner
+  ids <- as.character(p$outputs$output_id)
+  expect_length(ids, 37L)
+  # nothing missing
+  expect_true(.need_report_pkgs(p, ids))
+  # ratesci missing: the two risk difference reports, named
+  missing_pkgs("ratesci")
+  e <- tryCatch(.need_report_pkgs(p, ids), error = function(e) e)
   expect_s3_class(e, "tflplanner_need_pkg")
-  expect_identical(e$packages, "ggsurvfit")
-  expect_match(conditionMessage(e), "The report F1 needs a package", fixed = TRUE)
-  expect_true(.need_report_pkgs(p, "T2"))
-  # the reports a batch runs
-  expect_identical(.batch_report_ids(p), c("F1", "T2"))
-  expect_identical(.batch_report_ids(p, only = "T2"), "T2")
-  expect_identical(.batch_report_ids(p, exclude = "T2"), "F1")
+  expect_identical(e$packages, "ratesci")
+  expect_match(conditionMessage(e), "The reports 14.2.4, 14.3.1.8 need the ratesci package, which is not installed.", fixed = TRUE)
+  expect_match(conditionMessage(e), "install.packages(\"ratesci\")", fixed = TRUE)
+  ja <- tryCatch(.need_report_pkgs(p, ids, lang = "ja"), error = function(e) e)
+  expect_match(conditionMessage(ja), "帳票 14.2.4, 14.3.1.8 には ratesci パッケージが必要です", fixed = TRUE)
+  expect_false(grepl("needs the", conditionMessage(ja), fixed = TRUE))
+  # a run of one report that does not need it: nothing said
+  expect_true(.need_report_pkgs(p, "14.1.1"))
+})
+
+test_that("the sample's hazard ratio reports name broom.helpers, and its figures their setup's packages", {
+  skip_on_cran()
+  skip_if_not_installed("cardx")
+  p <- .user_sample()$planner
+  missing_pkgs("broom.helpers")
+  e <- tryCatch(.need_report_pkgs(p, as.character(p$outputs$output_id)), error = function(e) e)
+  expect_identical(e$packages, "broom.helpers")
+  expect_match(conditionMessage(e), "The reports 14.2.1.1, 14.2.1.2, 14.2.2.1, 14.2.2.2, 14.2.3.1, 14.2.3.2 need the broom.helpers package", fixed = TRUE)
+  # a figure's setup attaches patchwork: a figure names it, a table does not
+  missing_pkgs("patchwork")
+  e <- tryCatch(.need_report_pkgs(p, c("14.1.1", "14.3.6.1")), error = function(e) e)
+  expect_identical(e$packages, "patchwork")
+  expect_match(conditionMessage(e), "The report 14.3.6.1 needs the patchwork package", fixed = TRUE)
 })
 
 test_that("run_study(), run_batch() and preview_code() check the reports' packages first", {
@@ -169,7 +204,7 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
   p <- add_output(new_planner(), "F1", process_code = "content <- 1")
   s <- new_study("PK", planner = p)
   missing_pkgs("ggsurvfit")
-  testthat::local_mocked_bindings(.report_needs = function(p, output_id, templates = NULL)
+  testthat::local_mocked_bindings(.report_needs = function(p, output_id, shared = NULL)
     if (identical(output_id, "F1")) c("survival", "ggsurvfit") else character())
   expect_error(run_study(s, "F1", wait = FALSE), "Install the ggsurvfit package",
                class = "tflplanner_need_pkg")
@@ -180,9 +215,10 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
   if (!file.exists(f <- file.path(s$path, "programs", .autoexec_all_file))) {
     writeLines("", f)
   }
-  expect_error(run_batch(s, c("ard", "tfl"), only = "F1"), "The report F1",
+  expect_error(run_batch(s, c("ard", "tfl"), only = "F1"), "The report F1 needs the ggsurvfit package",
                class = "tflplanner_need_pkg")
   expect_length(list_batches(s)$batch, 0L)
+  expect_identical(.batch_report_ids(p), "F1")
 })
 
 test_that("the GUI packages are in DESCRIPTION's Suggests, and the app (planner_app(), run_app()) names a missing one first", {
