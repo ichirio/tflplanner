@@ -619,6 +619,7 @@ test_that("the run chosen stays the one chosen when a new run comes above it", {
   dr_batch(s, "20260102_100000_all", status = "OK")
   opened <- character()
   withr::local_options(tflplanner.open_folder = function(p) opened <<- c(opened, p))
+  testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
   dr_notes()
   shiny::testServer(server_for("DRS"), {
     rv <- session$userData$rv
