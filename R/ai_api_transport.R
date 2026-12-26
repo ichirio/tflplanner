@@ -15,7 +15,8 @@
 #  request stops, saying why.  Every stop is an error of class
 #  `tflplanner_ai_api_error` with its `stage`: "no_key", "auth", "expired", "model",
 #  "network", "timeout" (no reply in time: it may have been made and
-#  billed), "busy" or "http"; a transport's list may say `timeout = TRUE`.
+#  billed), "busy", "not_service" (an OK status whose body is not the
+#  service's: a proxy's page) or "http"; a transport's list may say `timeout = TRUE`.
 #  No message holds a key: it names the variable or the keyring entry.
 
 .ai_api_version <- "2026-10-21"   # curl/examples.md, "Required Headers"
@@ -82,10 +83,23 @@
   c(v, paste("Bearer", v))
 }
 
+# A web page, not the service's own words: a company proxy may have answered
+.ai_api_is_page <- function(body) {
+  is.character(body) && any(grepl("^\\s*(<!DOCTYPE|<html)", body, ignore.case = TRUE))
+}
+
+# An OK status with something else than a reply (what came is not shown: a
+# proxy's page may name the person)
+.ai_api_fail_not_service <- function(conn, res) {
+  .ai_api_error("not_service", sprintf(paste0(
+    "The connection \"%s\" stopped at: a reply that is not the service's (HTTP %s%s). ",
+    "A company proxy may have answered, not the service. Check the endpoint and the network."),
+    conn$name, res$status, if (.ai_api_is_page(res$body)) "; the reply is a web page" else ""), status = res$status)
+}
+
 .ai_api_fail <- function(conn, res, tries) {
   st <- res$status
-  # a web page, not the service's own error: a company proxy may have answered
-  html <- is.character(res$body) && any(grepl("^\\s*(<!DOCTYPE|<html)", res$body, ignore.case = TRUE))
+  html <- .ai_api_is_page(res$body)
   said <- if (html) "" else .ai_api_said(res$body, .ai_api_hide(conn))
   at <- function(stage, words, ...) {
     .ai_api_error(stage, paste0(sprintf("The connection \"%s\" stopped at: %s", conn$name, words), ...),
@@ -135,6 +149,12 @@
   at("http", "an error", " (HTTP ", st, said, ").")
 }
 
+# Whether a body with an OK status is the service's: a message with its
+# `content`, or the count's `input_tokens`.  Only the shape is asked for
+.ai_api_is_reply <- function(conn, body) {
+  is.list(body) && if (identical(conn$call, "count_tokens")) !is.null(body$input_tokens) else is.list(body$content)
+}
+
 # One response, as the transport returns it
 .ai_api_response <- function(res) {
   if (!is.list(res)) res <- list()
@@ -151,6 +171,7 @@
     res <- .ai_api_response(if (is.function(hook)) hook(conn, body) else .ai_api_http(conn, body))
     st <- res$status
     if (!is.na(st) && st >= 200L && st < 300L) {
+      if (!.ai_api_is_reply(conn, res$body)) .ai_api_fail_not_service(conn, res)
       return(list(response = res$body, status = st, tries = i,
                   seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
@@ -211,8 +232,8 @@
     return(list(status = NA_integer_, error = msg, timeout = timeout))
   }
   parsed <- tryCatch(httr2::resp_body_json(resp), error = function(e) NULL)
-  # an error that is not JSON (an AWS plain-text body): its text
-  if (is.null(parsed) && httr2::resp_status(resp) >= 300L) {
+  # not JSON (an AWS plain-text error, a proxy's page): its text
+  if (is.null(parsed)) {
     parsed <- tryCatch(httr2::resp_body_string(resp), error = function(e) NULL)
   }
   list(status = httr2::resp_status(resp), headers = as.list(httr2::resp_headers(resp)),

@@ -395,11 +395,12 @@ test_that("step 3: the table, the status line and step 4 show the same level for
     # the three screens' levels for each report must agree
     agree <- function() {
       r <- ai$collected()$reports
-      lv <- stats::setNames(.ai_check_level(r$status), r$output_id)
+      st <- .ai_state_of(r)
+      lv <- stats::setNames(.ai_check_level(st), r$output_id)
       # the table: each row's level
       html <- output$`ai-result_all`$html
       for (i in seq_len(nrow(r))) {
-        expect_match(html, sprintf("<td>%s</td>\\s*<td class=\"[a-z-]*\">%s</td>", r$output_id[i], lv[[i]]),
+        expect_match(html, sprintf("<td>%s</td>\\s*<td class=\"[a-z-]*\">%s( \\(no program yet\\))?</td>", r$output_id[i], lv[[i]]),
                      perl = TRUE)
       }
       # every ERROR / WARNING row says its first problem, in the table too
@@ -415,18 +416,22 @@ test_that("step 3: the table, the status line and step 4 show the same level for
       # list says the same level and first problem
       dl <- .ai_list_levels(.ai_list(path), r)
       dl <- dl[match(r$output_id, dl$output_id), ]
-      expect_identical(.ai_adoptable(dl)[!is.na(dl$file)] , r$status[!is.na(dl$file)] %in% c("ok", "warning"))
-      expect_identical(dl$status[r$status %in% "error"], r$status[r$status %in% "error"])
-      expect_identical(dl$problem[bad & r$status %in% "error"], r$first[bad & r$status %in% "error"])
-      ok <- r$output_id[r$status %in% c("ok", "warning")]
+      expect_identical(.ai_adoptable(dl)[!is.na(dl$file)] , st[!is.na(dl$file)] %in% c("ok", "warning"))
+      expect_identical(dl$status[st %in% "error"], st[st %in% "error"])
+      expect_identical(dl$problem[bad & st %in% "error"], r$first[bad & st %in% "error"])
+      ok <- r$output_id[st %in% c("ok", "warning") & !is.na(dl$file)]
       expect_match(output$`ai-list_ticked`$html, sprintf("%d ticked", length(ok)), fixed = TRUE)
       lv
     }
     session$setInputs(`ai-step` = "list", `ai-status_reread` = 1)
     lv <- agree()
-    # the check's ERROR is the report's level, not only the table's
-    expect_identical(lv[["T-14-1-1"]], "ERROR")
-    expect_identical(lv[["T-14-3-1"]], "ERROR")
+    # the check's error finding on a draft that reads is WARNING (6-5-1-8: it is
+    # copied); ERROR is a draft that does not read
+    expect_identical(lv[["T-14-1-1"]], "WARNING")
+    expect_identical(lv[["T-14-3-1"]], "WARNING")
+    # (and a WARNING whose finding still stops a program says so, in the table
+    # and in step 4's column)
+    expect_match(output$`ai-result_all`$html, "<td>T-14-1-1</td>\\s*<td class=\"[a-z-]*\">WARNING \\(no program yet\\)</td>", perl = TRUE)
     expect_identical(lv[["T-14-3-5"]], "ERROR")
     expect_identical(lv[["T-14-2-1"]], "no draft")
     r <- ai$collected()$reports
@@ -438,7 +443,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
     session$setInputs(`ai-status_reread` = 2)
     lv <- agree()
     expect_false(lv[["T-14-1-1"]] %in% "ERROR")
-    expect_identical(lv[["T-14-3-1"]], "ERROR")
+    expect_identical(lv[["T-14-3-1"]], "WARNING")
     expect_identical(lv[["T-14-3-5"]], "ERROR")
   })
 })

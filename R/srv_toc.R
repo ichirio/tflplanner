@@ -195,7 +195,7 @@
         line <- if (d$kind %in% c("other", "none") || (d$kind == "shells" && is.na(d$sheet))) {
           shiny::span(class = "text-warning", if (d$kind == "shells") {
             t("No TOC sheet: shells only. Their links are made from the TOC's file.")
-          } else t("Not a table this app can read by rules: take it in from a TOC workbook, or draft one from this document with an AI chat (Assist)."))
+          } else t("Not a table this app can read by rules: take it in from a TOC workbook."))
         } else {
           shiny::tagList(
             sprintf(t("TOC: %s (header on row %d), %d rows"), dQuote(d$sheet, FALSE),
@@ -501,7 +501,8 @@
                  unset = t("left out of the report (a template line the TOC does not have)"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
-                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
+                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"),
+                  REPORT_LABEL = t("Report label"))
     # an item edited here: the TOC's taken only when ticked (or all)
     choose <- function(input_id) {
       if (use_all) shiny::span(class = "text-primary", t("(the TOC's: all chosen above)"))
