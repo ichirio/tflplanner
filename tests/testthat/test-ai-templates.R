@@ -258,6 +258,18 @@ test_that("what every request repeats is a file, written once", {
   expect_false("demog" %in% .ai_templates_likely("Demographic and Baseline Characteristics", "table"))
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"), "tflspec_v1/l_records")
   expect_identical(.ai_templates_likely("", "table"), character())
+  # the maximum severity table (SR1512) is proposed for a title that says the maximum, or the severity
+  # beside what is counted; not for any adverse events title
+  sev <- "tflspec_v1/t_ae_sev_soc_pt"
+  for (t in c("Adverse events by maximum severity", "\u6700\u5927\u91cd\u75c7\u5ea6\u5225\u306e\u6709\u5bb3\u4e8b\u8c61",
+              "Adverse events by toxicity grade", "TEAEs by SOC, PT and severity")) {
+    expect_true(sev %in% .ai_templates_likely(t, "table"), info = t)
+  }
+  for (t in c("TEAEs by SOC / PT", "Adverse events by SOC and PT", "Serious adverse events by SOC and PT",
+              "Treatment-related adverse events by SOC and PT", "Summary of adverse events", "TEAEs by severity",
+              "Laboratory shift to grade 3 or 4", "Most common adverse events by preferred term")) {
+    expect_false(sev %in% .ai_templates_likely(t, "table"), info = t)
+  }
 })
 
 test_that("tfl_ai_compare(): a study without templates; no answer; a repair counted once", {
