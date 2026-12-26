@@ -1027,6 +1027,17 @@
       add_issues(result$program[k], oid[k], "note", "output", "no rows")
     }
   }
+  # a report whose page prints {OUTPUT_TITLE} and which has no title anywhere
+  # (its program says so in a comment line, "# untitled: ..."): a warning, the
+  # report is made as it is.  A program without the line (an older one) is as before.
+  for (k in which(result$part == "tfl")) {
+    x <- tryCatch(readLines(result$program[k], warn = FALSE, n = 400L), error = function(e) character())
+    if (any(startsWith(x, "# untitled: the page prints {OUTPUT_TITLE}"))) {
+      add_issues(result$program[k], oid[k], "warning", "output",
+                 paste0("the report has no title: its page prints {OUTPUT_TITLE}, which is empty. ",
+                        "Write the report's Description (`label:`)."))
+    }
+  }
   # one rule for errors: a program is ERROR when its exit status is not 0, or
   # it has an error-level issue from any source; an ERROR program with no
   # error issue gets one, from the log
@@ -1092,6 +1103,9 @@
           "program(s) without error"),
     paste("Errors   :", n_err),
     paste("Warnings :", n_warn),
+    # (which programs were written again before the run, or are edited by hand)
+    if (nzchar(said <- Sys.getenv("TFLPLANNER_RUN_PROGRAMS")))
+      paste("Programs :", strsplit(said, "\n", fixed = TRUE)[[1L]]),
     paste("Data root :", root),
     if (rerun) c(old_rerun, paste("Re-run   :", now)),
     if (!rerun && identical(.batch_kind, "run")) "Verified : yes"),

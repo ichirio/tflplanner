@@ -56,12 +56,13 @@
 #' is adopted as it is.  Where they cannot be filled, the report is adopted
 #' without, and a message says so.
 #'
-#' A draft with an error -- its YAML cannot be read as a report file, or
-#' the last collection ([tfl_ai_collect_answers()], `ai/manifest.csv`, when
-#' not older than the draft) marked it `error` -- is never copied, and
-#' never written over a study file: it is skipped (`skipped (error)`), the
-#' other drafts are adopted, and one message names each skipped report with
-#' its first error.  Drafts with warnings are adopted.  When every draft
+#' A draft that does not read -- its YAML cannot be read as a report file --
+#' is never copied, and never written over a study file: it is skipped
+#' (`skipped (error)`), the other drafts are adopted, and one message names
+#' each skipped report with its first error.  A draft that reads is copied
+#' whatever the check found in it (an unknown template, analysis set or
+#' variable: step 3 says WARNING, "reads, no program can be made yet"); the
+#' check's record and the files' times do not decide it.  When every draft
 #' asked for has an error, nothing is copied (and it is not an R error).
 #' A report with no draft (a request never answered) is `no draft`, quietly.
 #'
@@ -93,7 +94,12 @@
 #'   `NA` for `skipped (error)`, `refused` and `no draft`), `problem` (the
 #'   draft's first error for `skipped (error)`; for `refused`, each function
 #'   and the place of its R; else `NA`), `toc` (`added`: its entry was
-#'   added to `spec/toc.yml`; with `dry_run`, `add`).  The adoptions are recorded in
+#'   added to `spec/toc.yml`; with `dry_run`, `add`), `title` and `label`
+#'   (a draft with no `label:` of its own: `filled`, and `label` the title the
+#'   list of reports (`spec/toc.yml`) gave it, written as the draft's and the
+#'   study's `label:`; or `missing`, the list has none either, copied without
+#'   -- the Check shows the ERROR --; a draft's own label is never touched,
+#'   `NA`).  The adoptions are recorded in
 #'   `ai/adopted.csv` (the report, when, the draft's md5).
 #' @seealso [tfl_ai_migrate()], [tfl_ai_collect_answers()]
 #' @export
@@ -107,16 +113,19 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   drafts <- list.files(file.path(study_dir, a), "[.]ya?ml$", full.names = TRUE)
   ids <- tools::file_path_sans_ext(basename(drafts))
   want <- outputs %||% ids
-  # (a draft with an error is not adopted: it would make the study unreadable)
-  bad <- .ai_adopt_errors(study_dir, a, drafts[match(want, ids)], want)
-  # (a draft whose R calls a function a draft may not: refused, before
-  # anything reads it further, 6-5-1-2)
-  refused <- .ai_adopt_refused(study_dir, drafts[match(setdiff(want, names(bad)), ids)],
-                               setdiff(want, names(bad)))
+  # (a draft that does not read is not adopted: it would make the study
+  # unreadable; nor one whose R calls a function a draft may not, before
+  # anything reads it further, 6-5-1-2.  One function says it, 6-5-1-8: the
+  # same step 3 and step 4 show)
+  stt <- .ai_draft_state(study_dir, a, want)
+  bad <- stats::setNames(stt$why[stt$kind %in% "unreadable"], stt$output_id[stt$kind %in% "unreadable"])
+  refused <- stats::setNames(stt$why[stt$kind %in% "refused"], stt$output_id[stt$kind %in% "refused"])
   bad <- c(bad, refused)
   want_ok <- setdiff(want, names(bad))
   dest_dir <- file.path(tflspec::.spec_dir(study_dir), "outputs")
   dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)
+  # (a draft with no `label:`: the list of reports' title, else none)
+  titles <- .ai_label_plan(study_dir, drafts[match(want_ok, ids)], want_ok)
   # (a draft about to be adopted that has no widths gets tflspec's first,
   # written into the draft: the study's file is then the draft, as when the
   # draft went through tfl_ai_collect_answers() or tfl_ai_run())
@@ -126,7 +135,11 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     todo <- !is.na(src_of) & (!file.exists(dest_of) | isTRUE(overwrite))
     both <- todo & file.exists(dest_of)
     todo[both] <- unname(tools::md5sum(src_of[both])) != unname(tools::md5sum(dest_of[both]))
-    if (any(todo)) .ai_adopt_widths(study_dir, a, want_ok[todo])
+    if (any(todo)) {
+      .ai_adopt_overall(study_dir, a, want_ok[todo])
+      .ai_adopt_widths(study_dir, a, want_ok[todo])
+    }
+    .ai_label_write(src_of[todo], want_ok[todo], titles)
   }
   log <- .ai_adopted_read(study_dir)
   rows <- lapply(want, function(id) {
@@ -162,7 +175,11 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
                                           file = character())), rows))
   rownames(out) <- NULL
   out$problem <- unname(bad[out$output_id])
-  out <- out[c("output_id", "status", "file", "problem")]
+  # (the title of a draft with no label: only for a draft that is copied)
+  k <- out$status %in% c("adopted", "new", "replace")
+  out$title <- ifelse(k, attr(titles, "state")[out$output_id], NA_character_)
+  out$label <- ifelse(k & out$title %in% "filled", unname(titles[out$output_id]), NA_character_)
+  out <- out[c("output_id", "status", "file", "problem", "title", "label")]
   # (the report list shows what spec/toc.yml lists: a report adopted that
   # it does not -- a part, a report the AI named -- gets its entry)
   in_toc <- .ai_toc_ids(study_dir)
@@ -176,6 +193,18 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out$toc <- ifelse(out$output_id %in% added, "added", NA_character_)
   tflspec::.csv_write(log, .ai_adopted_file(study_dir))
   rownames(out) <- NULL
+  filled <- out[out$title %in% "filled" & !is.na(out$title), , drop = FALSE]
+  if (nrow(filled)) {
+    message(sprintf("tfl_ai_adopt(): %s had no `label:`; the title from the list of reports was filled in: %s.",
+                    if (nrow(filled) == 1L) "a draft" else sprintf("%d drafts", nrow(filled)),
+                    paste(sprintf("%s: \"%s\"", filled$output_id, filled$label), collapse = "; ")))
+  }
+  nolab <- out$output_id[out$title %in% "missing" & !is.na(out$title)]
+  if (length(nolab)) {
+    message(sprintf(paste0("tfl_ai_adopt(): %s has no `label:` and the list of reports has no title for it either; ",
+                           "copied without. The Check shows the ERROR: write the report's Description."),
+                    paste(nolab, collapse = ", ")))
+  }
   skipped <- out$output_id[out$status == "skipped (error)"]
   if (length(skipped)) {
     all_bad <- all(out$status %in% c("skipped (error)", "no draft"))
@@ -202,11 +231,143 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out
 }
 
+# A report's title in the list of reports (spec/toc.yml): its `label`, NA
+# when the list has none
+.ai_toc_title <- function(study_dir, id) {
+  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
+  e <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list() else list()
+  for (x in e) if (is.list(x) && identical(as.character(x$id %||% NA), id)) {
+    l <- x$label
+    if (is.character(l) && length(l) == 1L && !is.na(l) && nzchar(trimws(l))) return(trimws(l))
+  }
+  NA_character_
+}
+
+# A draft with no `label:`: its report's title in the list of reports
+# (spec/toc.yml), else none.  Named by report id: the title ("" for a draft
+# with a label of its own, or with no title in the list too), attribute
+# `state`: "filled" (the list gave one), "missing" (the list has none either),
+# NA (the draft has its own label: never touched, or it does not read)
+.ai_label_plan <- function(study_dir, src, ids) {
+  list_title <- function(id) .ai_toc_title(study_dir, id)
+  state <- rep(NA_character_, length(ids))
+  title <- rep("", length(ids))
+  for (i in seq_along(ids)) {
+    if (is.na(src[i])) next
+    o <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_output(src[i]))), error = function(e) NULL)
+    if (is.null(o)) next
+    lab <- unlist(o$label)
+    if (length(lab) && !all(is.na(lab) | !nzchar(trimws(as.character(lab))))) next
+    t <- list_title(ids[i])
+    if (is.na(t)) state[i] <- "missing" else {
+      state[i] <- "filled"
+      title[i] <- t
+    }
+  }
+  structure(stats::setNames(title, ids), state = stats::setNames(state, ids))
+}
+
+# The titles filled in: `label: <title>` written after the draft's `kind:` line
+# (else after `id:`), into the draft -- the study's file is then the draft, as
+# with the widths.  `src`: the drafts' files, `titles` the plan's, the same order.
+.ai_label_write <- function(src, ids, titles) {
+  st <- attr(titles, "state")[ids]
+  titles <- titles[ids]
+  for (i in seq_along(src)) {
+    if (!identical(unname(st[i]), "filled") || is.na(src[i])) next
+    x <- readLines(src[i], warn = FALSE, encoding = "UTF-8")
+    k <- c(grep("^kind:", x), grep("^id:", x), 0L)[1L]
+    line <- paste0("label: ", .ai_yaml_str(unname(titles[i])))
+    writeLines(enc2utf8(append(x, line, after = k)), src[i], useBytes = TRUE)
+  }
+  invisible()
+}
+
 # The drafts whose R calls a function a draft may not
 # (tfl_ai_check_r(), 6-5-1-3), named by report id: their problems,
 # each the function and the place, joined by "; ".  `src`: the drafts'
 # files (NA: none), `ids` theirs.
 .ai_adopt_refused <- function(study_dir, src, ids) {
+  out <- character()
+  has <- which(!is.na(src))
+  if (!length(has)) return(out)
+  # (a draft checked already, unchanged, with everything the check reads
+  # the same: its result again, not a second check; a changed draft, study
+  # file or allow-list is checked again)
+  sig <- .ai_study_sig(study_dir)
+  keys <- vapply(has, function(i) .ai_check_key("refused", sig, src[i], ids[i]), "")
+  hit <- !is.na(keys) & vapply(keys, exists, NA, envir = .ai_check_cache, inherits = FALSE)
+  for (j in which(hit)) {
+    m <- get(keys[j], envir = .ai_check_cache, inherits = FALSE)
+    if (nzchar(m)) out[ids[has[j]]] <- m
+  }
+  miss <- has[!hit]
+  if (length(miss)) {
+    r <- .ai_adopt_refused_run(study_dir, src[miss], ids[miss])
+    for (j in which(!hit)) {
+      m <- unname(r[ids[has[j]]])
+      if (is.na(m)) m <- ""
+      if (!is.na(keys[j])) assign(keys[j], m, envir = .ai_check_cache)
+      if (nzchar(m)) out[ids[has[j]]] <- m
+    }
+  }
+  out
+}
+
+# What the check reads besides a draft, as one text: the study's definition
+# files outside spec/outputs (its copy of the series and of the standards,
+# the functions they register), the study's own functions, the allow-list,
+# the options tflspec reads, the series' search folders and the packages
+# series name, and the versions of R, tflspec and tflplanner.  NA when it
+# cannot be worked out: then nothing is kept.
+.ai_study_sig <- function(study_dir) {
+  tryCatch({
+    under <- function(d) if (dir.exists(d)) list.files(d, recursive = TRUE, full.names = TRUE, all.files = TRUE) else character()
+    sp <- under(file.path(study_dir, "spec"))
+    sp <- sp[!grepl("/spec/(outputs|[.]rejected|[.]backup)/", sp)]
+    fn <- under(file.path(study_dir, "programs", "ard", "functions"))
+    files <- base::sort(c(sp, fn))
+    sf <- c(system.file("ai", "r_allowlist.csv", package = "tflplanner"))
+    dirs <- unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
+    dirs <- dirs[nzchar(dirs) & dir.exists(dirs)]
+    sd <- unlist(lapply(dirs, function(d) {
+      f <- list.files(d, recursive = TRUE, full.names = TRUE)
+      i <- file.info(f)
+      paste(f, i$size, as.numeric(i$mtime))
+    }))
+    pk <- unique(unlist(lapply(files[grepl("series[.]yml$", files)], function(f) {
+      x <- readLines(f, warn = FALSE)
+      trimws(sub("^package:[ \t]*", "", grep("^package:", x, value = TRUE)))
+    })))
+    pk <- pk[nzchar(pk)]
+    pv <- vapply(base::sort(pk), function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "none"), "")
+    op <- options()
+    op <- op[order(names(op))]
+    op <- op[grepl("^(tflspec|tflplanner)[.]", names(op))]
+    txt <- paste(c(unname(tools::md5sum(c(files, sf))), sub(study_dir, "", files, fixed = TRUE), sd,
+                   paste(names(pv), pv), paste(deparse(op), collapse = ""), as.character(getRversion()),
+                   as.character(utils::packageVersion("tflspec")),
+                   as.character(utils::packageVersion("tflplanner"))), collapse = "|")
+    f <- tempfile("sig")
+    on.exit(unlink(f), add = TRUE)
+    writeLines(txt, f)
+    unname(tools::md5sum(f))
+  }, error = function(e) NA_character_)
+}
+
+# The key of one draft's check: its kind, the draft's md5, its id and the
+# study's signature; NA when the draft or the signature cannot be read
+.ai_check_key <- function(kind, sig, file, id) {
+  if (is.na(sig)) return(NA_character_)
+  md5 <- unname(tools::md5sum(file))
+  if (is.na(md5)) return(NA_character_)
+  paste(kind, md5, id, sig, sep = "|")
+}
+
+# Check results kept in this R session only (never on disk)
+.ai_check_cache <- new.env(parent = emptyenv())
+
+.ai_adopt_refused_run <- function(study_dir, src, ids) {
   out <- character()
   has <- which(!is.na(src))
   if (!length(has)) return(out)
@@ -243,42 +404,104 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   }, "", USE.NAMES = FALSE)
 }
 
-# The drafts that have an error, named by report id: the first error, one
-# line.  A draft whose YAML cannot be read as a report file; one the last
-# collection's `ai/manifest.csv` (step 3: tfl_ai_collect_answers()) marks
-# `error`, when the manifest is not older than the draft.  `src`: the drafts' files (NA: none), `ids` theirs.
+# A draft's state as step 3 and the copy say it (6-5-1-8): one row a report
+# id, `state` "error" for a draft that does not read as a report file
+# (`kind` "unreadable") or whose R calls a function a draft may not
+# (`kind` "refused"), with `why`; "reads" for the others (a finding of the
+# SPEC check, even an error finding, does not stop the copy: the report then
+# says WARNING); NA for no draft.  The findings' own levels are the check's.
+.ai_draft_state <- function(study_dir, a, ids) {
+  src <- file.path(study_dir, a, paste0(ids, ".yml"))
+  src[!file.exists(src)] <- NA_character_
+  out <- data.frame(output_id = ids, state = ifelse(is.na(src), NA_character_, "reads"),
+                    kind = NA_character_, why = NA_character_, stringsAsFactors = FALSE)
+  bad <- .ai_adopt_errors(study_dir, a, src, ids)
+  out$kind[match(names(bad), ids)] <- "unreadable"
+  out$why[match(names(bad), ids)] <- unname(bad)
+  rest <- setdiff(ids[!is.na(src)], names(bad))
+  ref <- .ai_adopt_refused(study_dir, src[match(rest, ids)], rest)
+  out$kind[match(names(ref), ids)] <- "refused"
+  out$why[match(names(ref), ids)] <- unname(ref)
+  out$state[!is.na(out$kind)] <- "error"
+  out
+}
+
+# A report's level as every screen says it, from the check's finding level
+# (`status`: ok, warning, error, no answer) and the draft's state: an error
+# finding on a draft that reads is a WARNING (it is copied; no program can be
+# made yet), and only a draft that does not read, or is not allowed, an ERROR
+.ai_shown_level <- function(status, state) {
+  status <- as.character(status)
+  down <- status %in% "error" & state %in% "reads"
+  status[down] <- "warning"
+  status
+}
+
+# The drafts that do not read, named by report id: the first error, one
+# line (a draft whose YAML cannot be read as a report file).  The check's
+# record (ai/manifest.csv) and the files' times play no part: .ai_draft_state()
+# says the state.  `src`: the drafts' files (NA: none), `ids` theirs.
 .ai_adopt_errors <- function(study_dir, a, src, ids) {
   out <- character()
   has <- !is.na(src)
+  # (an unchanged draft read already, the study's files the same: its
+  # result again, as the check of its R)
+  sig <- .ai_study_sig(study_dir)
   for (i in which(has)) {
+    key <- .ai_check_key("read", sig, src[i], ids[i])
+    if (!is.na(key) && exists(key, envir = .ai_check_cache, inherits = FALSE)) {
+      m <- get(key, envir = .ai_check_cache, inherits = FALSE)
+      if (nzchar(m)) out[ids[i]] <- m
+      next
+    }
     r <- tryCatch(tflspec::tfl_read_output(src[i]), error = function(e) e)
-    if (inherits(r, "error")) {
-      out[ids[i]] <- tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:",
-                                        conditionMessage(r)))
-    }
+    m <- if (inherits(r, "error")) {
+      tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:", conditionMessage(r)))
+    } else ""
+    if (!is.na(key)) assign(key, m, envir = .ai_check_cache)
+    if (nzchar(m)) out[ids[i]] <- m
   }
-  mf <- file.path(study_dir, "ai", "manifest.csv")
-  rest <- setdiff(ids[has], names(out))
-  if (length(rest) && file.exists(mf)) {
-    m <- .ai_csv_read(mf)
-    if (!is.null(m) && all(c("output_id", "status") %in% names(m))) {
-      for (id in rest) {
-        j <- which(m$output_id == id & m$status %in% "error")
-        f <- src[match(id, ids)]
-        if (length(j) && file.mtime(f) <= file.mtime(mf)) {
-          why <- if ("reason" %in% names(m) && !is.na(m$reason[j[1L]])) m$reason[j[1L]] else
-            "the last check found an error"
-          out[id] <- tflspec::.ai_one_line(why)
-        }
-      }
-    }
+  out
+}
+
+# What the check adds to a draft for itself (.ai_answer_overall(): the
+# overall row's `over_variables`), written into the drafts about to be
+# adopted, as their widths are: the check only reads them (6-4-1-7)
+.ai_adopt_overall <- function(study_dir, a, ids) {
+  for (id in ids) {
+    f <- file.path(study_dir, a, paste0(id, ".yml"))
+    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+    if (is.null(o)) next
+    x <- .ai_answer_overall(list(outputs = stats::setNames(list(o), id)))
+    if (!is.null(x$assumption_rows)) tflspec::tfl_write_output(x$outputs[[id]], f)
+  }
+  invisible()
+}
+
+# What the copy will write into these drafts, before it does (step 4's dialog
+# names it): `overall` the reports whose overall row gets `over_variables`,
+# `widths` those without column widths
+.ai_adopt_adds <- function(study_dir, ids) {
+  a <- .ai_area(study_dir)
+  out <- list(overall = character(), widths = character())
+  if (is.null(a) || !length(ids)) return(out)
+  old <- options(tflspec.outputs_dir = a)
+  on.exit(options(old), add = TRUE)
+  st <- tryCatch(tflspec::tfl_read_study_spec(study_dir), error = function(e) NULL)
+  for (id in ids) {
+    o <- tryCatch(tflspec::tfl_read_output(file.path(study_dir, a, paste0(id, ".yml"))), error = function(e) NULL)
+    if (is.null(o)) next
+    outs <- stats::setNames(list(o), id)
+    if (!is.null(.ai_answer_overall(list(outputs = outs))$assumption_rows)) out$overall <- c(out$overall, id)
+    # (widths that the study's defaults or the template give are there)
+    has <- tryCatch(tflspec::.ai_has_widths(tflspec::tfl_resolve_output(o, st)), error = function(e) TRUE)
+    if (length(tflspec::.ai_widths_unset(outs)) && !has) out$widths <- c(out$widths, id)
   }
   out
 }
 
 # The widths of the drafts about to be adopted, as tfl_fill_widths() writes
-# them into reports that have none (and tfl_ai_collect_answers() into the
-# AI's): written into the drafts in the drafts' folder `a`, with their
+# them into reports that have none: written into the drafts in the drafts' folder `a`, with their
 # assumption.  A draft that has widths is not touched.  A failure never
 # stops the adoption: it says so, one line.
 .ai_adopt_widths <- function(study_dir, a, ids) {

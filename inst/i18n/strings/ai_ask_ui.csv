@@ -9,5 +9,5 @@
 "Put this answer into the answer field","この答えを答えの欄に入れる"
 "Asking the AI... You can go on elsewhere; the reply stays here.","AI に聞いています… ほかの画面に移っても構いません。返事はここに残ります。"
 "Ask your own question","自分の質問を聞く"
-"Cost: %s USD","費用: %s ドル"
+"Cost: %s","費用: %s"
 "Cost: unknown (no price for the model)","費用: 不明（このモデルの単価がありません）"

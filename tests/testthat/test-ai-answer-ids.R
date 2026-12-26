@@ -63,14 +63,14 @@ test_that("check: a table with no column key is an error; an overall row no anal
   expect_match(r$first[1L], "has no `cols`", fixed = TRUE)
   rep <- paste(readLines(file.path(d, "ai", "repairs", "ae-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_match(rep, "one arm too", fixed = TRUE)
-  # the overall row without over_variables: written into the report file
-  # (#366), and an assumption says so
+  # the overall row without over_variables: an assumption says that it is
+  # added (#366); the draft is left as it is (6-4-1-7: test-ai-drafts-check.R)
   put(d, "ae-1", sub(", args: !r over_variables = TRUE}", "}", ae, fixed = TRUE))
   res <- suppressMessages(tfl_ai_collect_answers(d))
   r <- res$reports[res$reports$request == "ae-1", , drop = FALSE]
   expect_identical(unique(r$status), "ok")
-  f <- readLines(file.path(d, "ai", "spec", "outputs", "T-14-3-1.yml"), encoding = "UTF-8")
-  expect_true(any(grepl("over_variables = TRUE", f, fixed = TRUE)))
+  has <- function(...) any(grepl("over_variables = TRUE", readLines(file.path(d, ...), encoding = "UTF-8"), fixed = TRUE))
+  expect_false(has("ai", "spec", "outputs", "T-14-3-1.yml"))
   asm <- readLines(file.path(d, "spec", "_assumptions.yml"), encoding = "UTF-8")
   expect_true(any(grepl("tflspec added over_variables = TRUE", asm, fixed = TRUE)))
   # a hand-written spec keeps the check's warning (tfl_ai_check() alone)

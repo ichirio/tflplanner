@@ -36,7 +36,9 @@
     # the dialog left open -- it stood behind the dialog, #1203 G8)
     refused <- add_refused
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
-    if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return(refused())
+    # (the description is the report's title, `label:`: every report has one)
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)"), modal_desc = t("Description")),
+                     extra = tpl_missing_ids())) return(refused())
     # (the ID as typed, the spaces around cut)
     id <- trimws(input$modal_id)
     # (pressed twice: only the "Loading ..." the second click put up to go)

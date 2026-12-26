@@ -1,9 +1,23 @@
-# The AI's reports always say their column widths: what an answer leaves
-# out, R writes -- a table's once it is built (tflspec's rule,
-# .tfl_default_widths()), a listing's when the answer is read -- with the
-# assumption that they are the default ones
+# The AI's reports always have column widths: what a draft leaves out, the
+# build makes for itself (tflspec's rule, .tfl_default_widths()) and never
+# writes into the draft (6-4-1-7; the copy into the study does, step 4),
+# with the assumption that they are the default ones
 
-test_that("a table with no widths gets the usual layout's in its report file, when read and when built", {
+# The widths a report was built with: of its program's last plan_columns()
+# (`rtf` its RTF, the program beside it)
+aw_built <- function(rtf) {
+  out <- NULL
+  walk <- function(e) {
+    if (is.call(e)) {
+      if (identical(deparse(e[[1L]])[1L], "plan_columns") && is.call(e$widths)) out <<- as.list(eval(e$widths))
+      for (x in as.list(e)) if (!missing(x)) walk(x)
+    }
+  }
+  for (e in as.list(parse(sub("[.]rtf$", ".R", rtf), encoding = "UTF-8"))) walk(e)
+  out
+}
+
+test_that("6-4-1-7: a table with no widths is built with the usual layout's, its draft left as it is", {
   skip_on_cran()
   skip_if_not_installed("haven")
   skip_if_not_installed("rtfreporter")
@@ -20,21 +34,15 @@ test_that("a table with no widths gets the usual layout's in its report file, wh
   copy_init_series(d)
   tfl_ai_prepare(unit = "toc", d, book, adam = ad, quiet = TRUE, size = 3L)
   ai_drafts_from_fixtures(d)
-  # read: the tables' widths written already (their data can be read)
-  col <- suppressMessages(tfl_ai_collect_answers(d))
-  f1 <- col$reports$file[col$reports$output_id == "T-14-1-1"]
-  y1 <- yaml::read_yaml(file.path(d, f1))
-  expect_true(any(vapply(y1$content, function(it) identical(names(it), "plan_columns"), NA)))
-  expect_true(file.exists(file.path(d, "ai", "widths.yml")))
+  drafts <- list.files(file.path(d, "ai", "spec", "outputs"), full.names = TRUE)
+  before <- tools::md5sum(drafts)
+  suppressMessages(tfl_ai_collect_answers(d))
   res <- suppressMessages(tfl_ai_run(d, requests = c("demographics-1", "ae-1")))
-  files <- res$reports$file[res$reports$request %in% c("demographics-1", "ae-1")]
+  expect_identical(tools::md5sum(drafts), before)
   # (tflspec's rule: one width a printed column, by name, in characters;
   # the stub at least 12)
-  for (f in files) {
-    y <- yaml::read_yaml(file.path(d, f))
-    pc <- Filter(function(it) identical(names(it), "plan_columns"), y$content)
-    expect_length(pc, 1L)
-    w <- pc[[1L]]$plan_columns$widths
+  for (f in res$reports$rtf[res$reports$request %in% c("demographics-1", "ae-1")]) {
+    w <- aw_built(file.path(d, f))
     expect_null(w$.values, info = f)
     expect_true(length(w) >= 2L && all(unlist(w) > 0), info = f)
     expect_true(w[[1L]] >= 12L, info = f)
@@ -107,10 +115,9 @@ test_that("a listing's columns get widths from their variables and headers", {
   expect_identical(tflspec:::.ai_listing_widths(t1, vars), t1)
 })
 
-# ---- remembered widths are tied to the draft they were made for (#639) ----
-# ai/widths.yml holds, per report, the widths and a fingerprint of the draft
-# (resolved over its layers, widths left out): a rewritten draft that changes
-# the columns gets widths made again, not the old names.
+# ---- the widths are those of the draft being built (#639) ----
+# made at each build from what it prints: a rewritten draft that changes the
+# columns has widths for the new ones, not the old names.
 
 aw639_study <- function(root) {
   ad <- file.path(root, "adam")
@@ -150,10 +157,7 @@ if (codelists) cl,
 aw639_run <- function(d) {
   res <- suppressMessages(tfl_ai_run(d, requests = "labs-1"))
   rp <- res$reports[res$reports$output_id == "T-14-3-5", , drop = FALSE]
-  y <- yaml::read_yaml(file.path(d, rp$file))
-  pc <- Filter(function(it) identical(names(it), "plan_columns"), y$content)
-  list(rp = rp, widths = if (length(pc)) pc[[1L]]$plan_columns$widths,
-       entry = yaml::read_yaml(file.path(d, "ai", "widths.yml"))[["T-14-3-5"]],
+  list(rp = rp, widths = aw_built(file.path(d, rp$rtf)),
        key = .ai_built_read(d)$key[.ai_built_read(d)$output_id == "T-14-3-5"])
 }
 
@@ -172,9 +176,6 @@ test_that("a rewritten draft that adds codelists gets widths for its new columns
   expect_true(r1$rp$status %in% c("ok", "warning"))
   expect_true(any(grepl("____LOW$", names(r1$widths))))
   expect_false(any(grepl("____Low$", names(r1$widths))))
-  # the entry: the widths and a fingerprint of the draft
-  expect_named(r1$entry, c("draft", "widths"), ignore.order = TRUE)
-  expect_true(is.character(r1$entry$draft) && length(r1$entry$draft) == 1L)
   # rewritten with codelists, still no widths
   aw639_draft(d, codelists = TRUE)
   r2 <- aw639_run(d)
@@ -183,17 +184,12 @@ test_that("a rewritten draft that adds codelists gets widths for its new columns
   expect_true(file.exists(file.path(d, r2$rp$rtf)))
   expect_true(any(grepl("____Low$", names(r2$widths))))
   expect_false(any(grepl("____LOW$", names(r2$widths))))
-  expect_false(identical(r2$entry$draft, r1$entry$draft))
-  expect_identical(names(r2$entry$widths), names(r2$widths))
 })
 
-test_that("a draft run again is kept, and a read-time build that cannot be made does not lose that (#639)", {
+test_that("a draft run again is kept (#639)", {
   aw639_skip()
   d <- aw639_study(withr::local_tempdir())
   aw639_draft(d)
-  # (the widths are not made when the answer is read: run.R's build gives them)
-  testthat::local_mocked_bindings(.ai_widths_on_read = function(...) invisible(character()),
-                                  .package = "tflspec")
   r1 <- aw639_run(d)
   expect_identical(r1$rp$built, "built")
   expect_true(length(r1$widths) > 1L)
@@ -201,7 +197,6 @@ test_that("a draft run again is kept, and a read-time build that cannot be made 
   expect_identical(r2$rp$built, "kept")
   expect_identical(r2$key, r1$key)
   expect_identical(r2$widths, r1$widths)
-  expect_identical(r2$entry, r1$entry)
 })
 
 test_that("a rewrite that changes only a title gets the same widths (#639)", {
@@ -214,7 +209,6 @@ test_that("a rewrite that changes only a title gets the same widths (#639)", {
   expect_true(r2$rp$status %in% c("ok", "warning"))
   expect_identical(r2$rp$built, "built")
   expect_identical(r2$widths, r1$widths)
-  expect_false(identical(r2$entry$draft, r1$entry$draft))
 })
 
 test_that("the study's code lists do not reach a rewritten draft: its columns stay the codes (#639)", {
@@ -239,22 +233,6 @@ test_that("the study's code lists do not reach a rewritten draft: its columns st
   expect_false(is.na(r2$rp$rtf))
   expect_true(any(grepl("____LOW$", names(r2$widths))))
   expect_identical(r2$widths, r1$widths)
-})
-
-test_that("an old-form ai/widths.yml naming columns that are gone does not stop a build (#639)", {
-  aw639_skip()
-  d <- aw639_study(withr::local_tempdir())
-  aw639_draft(d)
-  r1 <- aw639_run(d)
-  # (before: the widths alone, by the old column names)
-  yaml::write_yaml(list(`T-14-3-5` = r1$entry$widths), file.path(d, "ai", "widths.yml"))
-  aw639_draft(d, codelists = TRUE)
-  r2 <- aw639_run(d)
-  expect_true(r2$rp$status %in% c("ok", "warning"))
-  expect_false(is.na(r2$rp$rtf))
-  expect_true(any(grepl("____Low$", names(r2$widths))))
-  # and it is remembered in the new form
-  expect_named(r2$entry, c("draft", "widths"), ignore.order = TRUE)
 })
 
 test_that("a draft with its own widths is left alone (#639)", {

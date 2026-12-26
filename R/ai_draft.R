@@ -159,7 +159,51 @@
   # one level a report, for the status line, the table and step 4 alike: the
   # collect's, raised where the check (the build too) finds worse
   x$reports <- .ai_merge_levels(x$reports, x$checks)
+  # the draft's state (6-5-1-8): what the screens say and the copy obeys; the
+  # findings' own level stays in `status`, which the repairs and the builds read
+  x$reports <- .ai_add_state(path, x$reports, x$checks)
   x
+}
+
+# `reports` with `state` (ok, warning, error, no answer): the one function
+# of the copy (.ai_draft_state()) says which drafts do not read or are not
+# allowed (ERROR); the others with a finding are WARNING, the rest as
+# their level.  A report with no title says where its title comes from.
+.ai_add_state <- function(path, reports, checks = NULL) {
+  if (is.null(reports) || !nrow(reports)) return(reports)
+  a <- .ai_area(path) %||% tflspec::.study_path("outputs")
+  st <- .ai_draft_state(path, a, reports$output_id)
+  k <- match(reports$output_id, st$output_id)
+  reports$state <- .ai_shown_level(reports$status, st$state[k])
+  reports$state[st$state[k] %in% "error"] <- "error"
+  # (`noprog`: the finding that makes it WARNING still stops a program -- an
+  # error finding other than the missing title, which no program waits for)
+  reports$noprog <- reports$status %in% "error" & reports$state %in% "warning"
+  pr <- checks$problems
+  if (is.data.frame(pr) && nrow(pr)) {
+    isl <- pr$level %in% "error" & grepl("no `?label:?`?\\b|has no label|no label", pr$message)
+    other <- unique(pr$output_id[pr$level %in% "error" & !isl])
+    # (only the title's finding: a program can be made)
+    reports$noprog <- reports$noprog & !(reports$output_id %in% unique(pr$output_id[isl]) &
+                                           !reports$output_id %in% other)
+    lab <- pr[pr$level %in% "error" & grepl("no `?label:?`?\\b|has no label|no label", pr$message), , drop = FALSE]
+    for (id in unique(lab$output_id)) {
+      i <- match(id, reports$output_id)
+      if (is.na(i) || !reports$state[i] %in% "warning") next
+      t <- .ai_toc_title(path, id)
+      note <- if (is.na(t)) "the list of reports has no title for it either: write the report's Description"
+              else sprintf("the list of reports' title \"%s\" is filled in when it is copied", t)
+      reports$first[i] <- paste0(if (!is.na(reports$first[i])) paste0(reports$first[i], " -- ") else "", note)
+    }
+  }
+  reports
+}
+
+# The level a report is shown at: its state (6-5-1-8) where the check has
+# made one, else its status
+.ai_state_of <- function(reports) {
+  if (is.null(reports)) return(character())
+  as.character(if ("state" %in% names(reports)) reports$state else reports$status)
 }
 
 # ---- the last check kept (#1185) -------------------------------------------
@@ -262,9 +306,12 @@
 .ai_list_levels <- function(d, reports) {
   if (is.null(d) || is.null(reports) || !nrow(reports)) return(d)
   rk <- c(.ai_status_rank, draft = 1L, `not answered` = 3L)
+  shown <- .ai_state_of(reports)
+  if (is.null(d$noprog)) d$noprog <- rep(FALSE, nrow(d))
   for (i in seq_len(nrow(reports))) {
     j <- match(reports$output_id[i], d$output_id)
-    s <- reports$status[i]
+    s <- shown[i]
+    if (!is.na(j)) d$noprog[j] <- isTRUE(reports$noprog[i])
     if (is.na(j) || !s %in% c("warning", "error")) next
     cur <- as.character(d$status[j])
     if (is.na(cur) || !cur %in% names(rk) || rk[[cur]] < rk[[s]]) {
@@ -401,7 +448,7 @@
 .ai_request_status <- function(requests, reports) {
   if (is.null(reports) || !nrow(reports)) return(rep(NA_character_, length(requests)))
   vapply(requests, function(q) {
-    s <- reports$status[reports$request == q]
+    s <- .ai_state_of(reports)[reports$request == q]
     if (!length(s)) NA_character_ else s[which.max(.ai_status_rank[s])]
   }, "", USE.NAMES = FALSE)
 }
@@ -414,14 +461,14 @@
   vapply(seq_along(requests), function(i) {
     if (is.na(st[i])) return(NA_character_)
     if (identical(st[i], "no answer")) return(t(.ai_check_level(st[i])))
-    paste(t(.ai_check_level(st[i])), sum(reports$request == requests[i] & reports$status == st[i]))
+    paste(t(.ai_check_level(st[i])), sum(reports$request == requests[i] & .ai_state_of(reports) == st[i]))
   }, "")
 }
 
 # The status line's counts: requests, answers, reports by status
 .ai_counts <- function(requests, collected = NULL) {
   r <- collected$reports
-  st <- if (is.null(r)) character() else r$status
+  st <- if (is.null(r)) character() else .ai_state_of(r)
   # (each report once, though two requests list it: a conventions request
   # and the report's own -- as step 4's list counts them)
   ids <- function(x) {
@@ -645,8 +692,9 @@
   if (file.exists(to)) {
     same <- identical(unname(tools::md5sum(f)), unname(tools::md5sum(to)))
     if (same) return(normalizePath(to, "/"))
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(f)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(f), basename(f)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(file.copy(f, to))) {
@@ -670,8 +718,9 @@
                 normalizePath(to, "/", mustWork = FALSE))) return(to)
   if (file.exists(to)) {
     if (identical(unname(tools::md5sum(toc)), unname(tools::md5sum(to)))) return(to)
-    stop(sprintf("The study's docs/ has another %s already: rename one, or choose the one in docs/.",
-                 basename(name)), call. = FALSE)
+    stop(sprintf(paste0("The study's docs/ has another %s already: rename one, or choose the one in docs/. ",
+                        "To replace it, put the new file over docs/%s."),
+                 basename(name), basename(name)), call. = FALSE)
   }
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(suppressWarnings(file.copy(toc, to)))) {
@@ -934,6 +983,48 @@
   out <- as.character(out)
   out <- out[!is.na(out) & nzchar(out)]
   normalizePath(out, "/", mustWork = FALSE)
+}
+
+# The documents a study already has, as step 1's references before any request
+# is written: those in its docs/ -- not the workbooks (the TOC, the shells, the
+# ADaM spec: step 1 has fields for them, and a data guide is added by hand) nor
+# a define.xml -- and the documents an earlier version put into ai/docs/ (a
+# SAP the study came with, say), not the text made from one (sap.md beside
+# sap.docx), which the requests write themselves.  Their paths ("/"
+# separated); none when there is no such folder
+.ai_docs_in_study <- function(dir) {
+  if (is.null(dir)) return(character())
+  list_in <- function(d) if (dir.exists(d)) list.files(d, full.names = FALSE) else character()
+  docs <- list_in(file.path(dir, "docs"))
+  ext <- tolower(tools::file_ext(docs))
+  docs <- docs[ext %in% names(.ai_doc_formats()) & !ext %in% c("xlsx", "xlsm", "xls") &
+                 !grepl("^define.*[.]xml$", docs, ignore.case = TRUE)]
+  f <- list_in(file.path(dir, "ai", "docs"))
+  stem <- tools::file_path_sans_ext(f)
+  ext <- tolower(tools::file_ext(f))
+  # (a .md written from a document of the same name -- there or in docs/ --: its text;
+  # a copy of one in docs/)
+  conv <- setdiff(.ai_doc_exts(), "md")
+  from <- c(stem[ext %in% conv], tools::file_path_sans_ext(docs)[tolower(tools::file_ext(docs)) %in% conv])
+  made <- ext == "md" & stem %in% from
+  f <- f[!made & !f %in% docs]
+  out <- c(if (length(docs)) file.path(dir, "docs", docs), if (length(f)) file.path(dir, "ai", "docs", f))
+  if (!length(out)) return(character())
+  normalizePath(out, "/", mustWork = FALSE)
+}
+
+# 6-2-3-4-5-1: how many of the person's documents go with the requests -- those
+# the last writing of the requests was given, their text in ai/docs/ (what a
+# send takes along, .ai_api_docs()) -- as the status line says it.  In the
+# warning colour when the study has documents and none goes.
+.ai_refs_count <- function(dir) {
+  f <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(dir)$docs)))
+  sum(file.exists(file.path(dir, "ai", f)) & tolower(tools::file_ext(f)) %in% names(.ai_doc_formats()))
+}
+.ai_refs_said <- function(dir, t) {
+  n <- tryCatch(.ai_refs_count(dir), error = function(e) 0L)
+  if (n) return(shiny::span(class = "ai-refs-n", sprintf(t("references %d"), n)))
+  shiny::span(class = paste("ai-refs-n", if (length(.ai_docs_in_study(dir))) "text-warning-emphasis fw-bold"), t("references: none"))
 }
 
 # A dialog of utils (or tcltk) that could not open: said so, with what to

@@ -361,7 +361,7 @@ test_that("a study reads its own copy only; a template not copied stops with the
     out <- tflspec::tfl_template_resolve(rep, study = s)
     expect_identical(attr(out, "args")$max_rows, 25L)
     expect_identical(attr(out, "origins")[["max_rows"]], "series")
-    expect_identical(out$label, "Summary of STUDY-R")
+    expect_true(is.na(out$label %||% NA))  # (never the template's label)
   }
   # a study given as a list, without its folder: the package's series
   expect_identical(attr(tflspec::tfl_template_resolve(rep, study = list()), "args")$max_rows, 26L)
