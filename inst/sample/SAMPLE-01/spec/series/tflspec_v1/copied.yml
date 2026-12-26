@@ -35,7 +35,7 @@ ard_methods.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-26 11:38:25
-  md5: 9213ac18310f5c386ac4afc25866cced
+  md5: 37a9a4cbb5605289d629937af13183df
 ard_statistics.yml:
   from:
     source: package
