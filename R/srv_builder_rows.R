@@ -41,12 +41,16 @@
                                          allowColEdit = FALSE)
     suppressWarnings(rhandsontable::hot_col(h, "value", readOnly = TRUE))
   })
+  vcl_edits <- .grid_own_edits()
   shiny::observeEvent(input$b_vcl_hot, {
     h <- input$b_vcl_hot
     if (is.null(h$changes$changes)) return()
-    if (.grid_old(h, vcl_key(), notify, t)) return()
+    # (a second edit, of the grid the first one was made in: the form drawn
+    # since has not said its values yet, the report has them)
+    again <- vcl_edits$next_of(h, rv$p, bform$id) && !identical(h$params$planner_key, vcl_key())
+    if (!again && .grid_old(h, vcl_key(), notify, t)) return()
     d <- read_grid(h)
-    st <- shiny::isolate(bstate())
+    st <- if (again) builder_read(rv$p, bform$id, bform$meta) else shiny::isolate(bstate())
     if (is.null(d) || is.null(st)) return()
     d <- as.data.frame(d, stringsAsFactors = FALSE)
     o <- suppressWarnings(as.numeric(d$order))
@@ -60,6 +64,7 @@
     p2 <- guarded(builder_write(rv$p, bform$id, st, was = bform$last))
     shiny::req(!is.null(p2))
     rv$p <- p2
+    vcl_edits$took(h, p2, bform$id)
     rv$bver <- rv$bver + 1L
   })
   # plan_cells() by variable (#454): the table on the plan_cells() card,

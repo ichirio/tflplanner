@@ -131,3 +131,17 @@
   }
   TRUE
 }
+
+# A grid that is drawn again by its own edits: the next edit, made before the
+# new drawing is on the page, comes from the grid of before with both edits in
+# it.  `took(h, p, id)` after an edit is written (`p` the planner written, `id`
+# the report); `next_of(h, p, id)`: TRUE for an edit of that same grid, with
+# nothing else changed since -- its rows are taken.
+.grid_own_edits <- function() {
+  last <- NULL
+  list(
+    took = function(h, p, id) last <<- list(key = h$params$planner_key, p = p, id = id),
+    next_of = function(h, p, id) {
+      !is.null(last) && identical(h$params$planner_key, last$key) && identical(id, last$id) && identical(p, last$p)
+    })
+}

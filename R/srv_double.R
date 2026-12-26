@@ -438,16 +438,18 @@
           list(type = listing_types()$type, dataset = shiny::isolate(catalog())$dataset),
           read_only = "content_more")
   })
+  lf_edits <- .grid_own_edits()
   shiny::observeEvent(input$hot_lf_listings, {
     h <- input$hot_lf_listings
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (.grid_old(h, lf_key(), notify, t)) return()
+    if (!lf_edits$next_of(h, rv$p, current()) && .grid_old(h, lf_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
     if (!is.null(p2)) {
       rv$p <- .lf_follow_content(p2, current())
+      lf_edits$took(h, rv$p, current())
       bump()
     }
   })

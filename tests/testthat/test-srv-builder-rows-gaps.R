@@ -218,6 +218,20 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     session$setInputs(b_vcl_hot = grid(data))
     session$elapse(1000)
     expect_identical(session$userData$bform$st$variables$label[1L], "Age")
+    # a second edit, typed before the new drawing is on the page: it comes
+    # from the grid of before, with both in it, and is kept
+    said <- character()
+    data[[2L]][[2L]] <- "Body mass index"
+    session$setInputs(b_vcl_hot = grid(data))
+    session$elapse(1000)
+    session$flushReact()
+    expect_identical(session$userData$bform$st$variables$label[1:2], c("Age", "Body mass index"))
+    expect_length(said, 0L)
+    # ... not when something else has changed since: said
+    rv$p$sheets$titles <- rbind(rv$p$sheets$titles, NA)
+    data[[2L]][[2L]] <- "BMI"
+    session$setInputs(b_vcl_hot = grid(data))
+    expect_match(said, "your last change is not in it", fixed = TRUE)
   })
 })
 
