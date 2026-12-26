@@ -346,7 +346,7 @@ condition_builder_ui <- function(id, lang = "en") {
 # `value` again (the row chosen).  Returns a reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
 # changed only when the condition changes.
-condition_builder_server <- function(id, data, value, labels = NULL, lang = "en",
+condition_builder_server <- function(id, data, value, lang = "en",
                                      key = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
@@ -397,7 +397,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     }, ignoreNULL = FALSE)
     # (the form drawn again after its own change was written: the rows are
     # those on the screen, their fields with the same ids, so what is typed
-    # in one meanwhile stays, R/keep_typing.R)
+    # in one meanwhile stays)
     if (!is.null(key)) shiny::observeEvent(key(), {
       v <- value()
       r <- if (is.null(st$raw)) rows_now()
@@ -423,14 +423,8 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
         redraw()
       })
     }, priority = 100)
-    labs <- shiny::reactive({
-      l <- if (!is.null(labels)) tryCatch(labels(), error = function(e) NULL)
-      dd <- d()
-      if (is.null(l) && !is.null(dd)) {
-        l <- vapply(dd, function(x) attr(x, "label") %||% NA_character_, "")
-      }
-      l
-    })
+    # (the columns' labels are the data's own)
+    labs <- function() if (!is.null(d())) vapply(d(), function(x) attr(x, "label") %||% NA_character_, "")
     var_choices <- function() {
       dd <- d()
       if (is.null(dd)) return(NULL)
@@ -456,7 +450,6 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     # (drawn when st$ver says so, and at nothing else it reads)
     output$body <- shiny::renderUI({
       st$ver
-      if (!is.null(labels)) labs()
       shiny::isolate(draw_body())
     })
     draw_body <- function() {

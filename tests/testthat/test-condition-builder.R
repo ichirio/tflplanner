@@ -286,3 +286,36 @@ test_that("the form drawn again after its own change keeps its rows; another rep
     expect_identical(session$returned()$expr, 'SEX == "F"')
   })
 })
+
+test_that("a condition read from the file stays when its form is opened, and another value picked from the list stays", {
+  d <- data.frame(AESEV = c("MILD", "MODERATE", "SEVERE"), ASTDY = c(1, 5, 9), stringsAsFactors = FALSE)
+  other <- transform(d, AESER = "N")
+  now <- shiny::reactiveVal(d)
+  read <- shiny::reactiveVal(0L)
+  shiny::testServer(condition_builder_server, args = list(
+    data = shiny::reactive({
+      read()
+      now()
+    }), value = shiny::reactiveVal('ASTDY >= 5 & AESEV == "SEVERE"')), {
+    session$flushReact()
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "SEVERE"')
+    session$setInputs(var_1 = "ASTDY", op_1 = ">=", val_1 = "5", var_2 = "AESEV", op_2 = "==", val_2 = "SEVERE")
+    n <- st$ver
+    # the study's data asked for again (another field of the form changed)
+    read(1L)
+    session$flushReact()
+    expect_identical(st$ver, n)
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "SEVERE"')
+    session$setInputs(val_2 = "MODERATE")
+    read(2L)
+    session$flushReact()
+    expect_identical(st$ver, n)
+    expect_identical(session$returned()$expr, 'ASTDY >= 5 & AESEV == "MODERATE"')
+    # drawn for another data: the value picked, not the one first drawn
+    now(other)
+    session$flushReact()
+    expect_match(output$body$html, "AESER", fixed = TRUE)
+    expect_match(output$body$html, '<option value="MODERATE" selected>', fixed = TRUE)
+    expect_no_match(output$body$html, '<option value="SEVERE" selected>', fixed = TRUE)
+  })
+})
