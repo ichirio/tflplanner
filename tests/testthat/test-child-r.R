@@ -222,8 +222,8 @@ test_that("a personal profile with digits, OutDec and a locale does not part a p
   rtf <- function() list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
   same <- function(f) {
     x <- readLines(f, warn = FALSE, encoding = "UTF-8")
-    x <- gsub(normalizePath(s$path, "/"), "<study>", x, fixed = TRUE)
-    x <- gsub("<study>/runs/[^/]+/", "<study>/", x)
+    # (the program's path in the footer: the study's, or the run folder's copy; written with \\ on Windows)
+    x <- sub("^(.*[{]\\\\footer .*ri0 ).*(T-14-1-2[.]R)", "\\1<path>\\2", x)
     x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[A-Za-z]{3}[0-9]{4}|[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?", "<time>", x)
     x
   }

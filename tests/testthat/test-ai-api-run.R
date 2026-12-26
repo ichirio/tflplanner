@@ -315,7 +315,13 @@ test_that("the check process's environment drops the secrets' variables", {
   env <- c(ANTHROPIC_API_KEY = "a", AWS_SECRET_ACCESS_KEY = "b", CLAUDE_CODE_X = "c", FOO_API_KEY = "d",
            GITHUB_TOKEN = "e", MY_SECRET_THING = "f", R_KEYRING_BACKEND = "g", HOME = "/h", PATH = "/p")
   out <- .ai_api_child_env(env)
-  expect_identical(setdiff(names(out), "R_LIBS"), c("HOME", "PATH"))
+  # (the variables that keep the session's libraries under a site profile, and the guard's: paths, "false"/"say",
+  # the session's packages and the language; named, nothing looser)
+  mine <- c("R_PROFILE", "TFLPLANNER_LIBS", "TFLPLANNER_SITE_LIBS", "TFLPLANNER_SITE_PROFILE",
+            "TFLPLANNER_SESSION_PKGS", "TFLPLANNER_GUARD", "TFLPLANNER_GUARD_FILE", "TFLPLANNER_GUARD_LANG")
+  expect_setequal(names(out), c("R_LIBS", mine, "HOME", "PATH"))
+  expect_identical(unname(out[["TFLPLANNER_SITE_LIBS"]]), "false")
+  expect_identical(unname(out[["TFLPLANNER_GUARD"]]), "say")
 })
 
 test_that("6-6-6-4: decisions.md is merged: request 1's decision is in request 2's first message, both kept", {
