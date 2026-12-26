@@ -166,6 +166,45 @@ test_that("a study already registered whose copy does not read: the same offer i
   expect_true(dir.exists(file.path(x$path, "spec", ".backup")))
 })
 
+test_that("after the renewal the lines to change come first, then the dialog that the files do not read, without the overwrite", {
+  x <- old_copy_study(registered = TRUE)
+  shown <- list()
+  testthat::local_mocked_bindings(showModal = function(ui, session = NULL) shown[[length(shown) + 1L]] <<- as.character(ui), .package = "shiny")
+  pr <- data.frame(file = "spec/series/tflspec_v1/templates/f_forest_hr.yml", sheet = NA_character_,
+                   severity = "error", message = "`figure`: no longer read", stringsAsFactors = FALSE)
+  # (F-14-2-4 still writes `ref:`: read again, the files still do not read, of the old form too --
+  # as the browser shows; here the reading is made to say it)
+  testthat::local_mocked_bindings(
+    reload_from_spec = function(...) stop(.spec_invalid_condition(pr, old_form = TRUE)), .package = "tflplanner")
+  suppressWarnings(shiny::testServer(server_for("OLD-001"), {
+    session$userData$rv$spec <- list(status = "invalid", problems = pr, files = NULL, old_form = TRUE)
+    session$setInputs(spec_renew = 1L)
+    shown <<- list()
+    session$setInputs(renew_ok = 1L)
+    expect_identical(session$userData$rv$spec$status, "invalid")
+    expect_true(isTRUE(session$userData$rv$spec$old_form))
+    # one dialog: the lines to change (the one that says the files do not read waits for its close)
+    expect_length(shown, 1L)
+    expect_match(shown[[1L]], "Reports that still write something this version no longer reads", fixed = TRUE)
+    expect_match(shown[[1L]], "ref_group:", fixed = TRUE)
+    expect_match(shown[[1L]], "renew_lines_closed", fixed = TRUE)
+    session$setInputs(renew_lines_closed = 1L)
+    expect_length(shown, 2L)
+    expect_match(shown[[2L]], "The definition files do not read", fixed = TRUE)
+    # (the last save is of the old form too: no overwrite with it is offered)
+    expect_false(grepl("spec_writeback", shown[[2L]], fixed = TRUE))
+    expect_match(shown[[2L]], "spec_reload_m", fixed = TRUE)
+  }))
+})
+
+test_that("a refusal of the files carries whether they are of the old form, and a reading of them again keeps it", {
+  x <- old_copy_study(registered = TRUE)
+  e <- tryCatch(reload_from_spec("OLD-001"), error = function(e) e)
+  expect_s3_class(e, "tflplanner_spec_invalid")
+  expect_true(isTRUE(e$old_form))
+  expect_false(isTRUE(.spec_invalid_condition(data.frame(file = "a", message = "b"))$old_form))
+})
+
 # ------------------------------------------------ a report's own `figure:`
 
 test_that("the lines for an old `figure:` block are made from its own text and read back to the same values", {

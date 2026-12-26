@@ -534,7 +534,7 @@ reload_from_spec <- function(study, home = tflplanner_home()) {
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
   s <- .adopt_spec(st, home, full = TRUE)
-  if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems))
+  if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems, s$spec$old_form))
   .set_config("last_study", s$meta$study_id, home)
   s
 }
@@ -616,12 +616,14 @@ spec_status <- function(study, home = tflplanner_home()) {
   .error_templates[startsWith(.error_templates, "The study has old names of the bundled templates")][[1L]]
 }
 
-.spec_invalid_condition <- function(problems) {
+# (old_form: the files are of an older form of the SPEC -- the app then offers the renewal or the lines to
+# change, never the overwrite with the last save, which is of the old form too)
+.spec_invalid_condition <- function(problems, old_form = FALSE) {
   structure(class = c("tflplanner_spec_invalid", "error", "condition"),
     list(message = paste0(
       "The definition files do not read:\n",
       paste0("  ", problems$file, ": ", problems$message, collapse = "\n")),
-      call = NULL, problems = problems))
+      call = NULL, problems = problems, old_form = isTRUE(old_form)))
 }
 
 # ------------------------------------------------------- export / import

@@ -575,7 +575,9 @@
   shiny::observeEvent(input$merge_mine, merge_take("mine"))
   # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
-  do_reload <- function() {
+  # (`defer_modal`: the caller shows its own dialog first; the one that says the files do not read
+  # follows when that is closed, see `renew_lines_closed`)
+  do_reload <- function(defer_modal = FALSE) {
     shiny::removeModal()
     shiny::req(has_study())
     id <- rv$study$meta$study_id
@@ -589,8 +591,8 @@
       NULL
     }, tflplanner_spec_invalid = function(e) {
       rv$spec <- list(status = "invalid", problems = e$problems,
-                      files = spec_status(id))
-      spec_modal()
+                      files = spec_status(id), old_form = isTRUE(e$old_form))
+      if (!defer_modal) spec_modal()
       NULL
     }, error = function(e) {
       notify(.error_text(e, t), "error")
@@ -646,7 +648,8 @@
                   },
                   tflplanner_spec_invalid = function(e) {
                     rv$spec <- list(status = "invalid", problems = e$problems,
-                                    files = spec_status(rv$study$meta$study_id))
+                                    files = spec_status(rv$study$meta$study_id),
+                                    old_form = isTRUE(e$old_form))
                     spec_modal()
                     NULL
                   }, error = function(e) {
@@ -1478,15 +1481,22 @@
     if (is.null(r)) return()
     # (reports that still write a name this version no longer reads: the report, the line now, the line
     # tflspec says to write, each to copy -- all of them at once; changed by the person, never by the app)
+    # (one dialog at a time: these lines come first; when they are closed and the files still do not read,
+    # the dialog that says so follows, see `renew_lines_closed`)
     say_reports <- function() if (NROW(r$reports)) shiny::showModal(shiny::modalDialog(
       title = t("Reports that still write something this version no longer reads"),
       shiny::p(t("Change these lines in the report files (spec/outputs/), as this version says; the app changes nothing in them.")),
-      rename_table(r$reports), size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close"))))
+      rename_table(r$reports), size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close")),
+      shiny::span(`data-rp-lines` = "1", hidden = NA),
+      shiny::tags$script(shiny::HTML(paste0(
+        "(function(){ $(document).off('hidden.bs.modal.rpLines').on('hidden.bs.modal.rpLines', function(e){",
+        " if (!$(e.target).find('[data-rp-lines]').length) return; $(document).off('hidden.bs.modal.rpLines');",
+        " Shiny.setInputValue('renew_lines_closed', Date.now(), {priority: 'event'}); }); })();")))))
     back <- if (is.null(r$backup)) NULL else sub(paste0("^", o$path, "/?"), "", r$backup)
     if (isTRUE(o$reload)) {
       # (a study already open: its files are read again, as Reload does)
       shiny::removeModal()
-      do_reload()
+      do_reload(defer_modal = NROW(r$reports) > 0L)
       if (!is.null(back)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done), back))
       say_reports()
       return()
@@ -1509,6 +1519,10 @@
     if (!is.null(r$backup)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done),
                                            sub(paste0("^", o$path, "/?"), "", r$backup)))
     say_reports()
+  })
+  # the lines to change were closed and the definition files still do not read: that dialog now
+  shiny::observeEvent(input$renew_lines_closed, {
+    if (has_study() && identical(rv$spec$status, "invalid")) spec_modal()
   })
   to_unregister <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$unregister, {
