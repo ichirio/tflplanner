@@ -15,12 +15,19 @@
 # that one starts (a run's programs) inherits both.
 # No process reads the user's .Rprofile (--no-init-file, as an official run): a
 # preview shows what the run prints.
-.child_r_env <- function(libs = .libPaths(), site_libs = FALSE) {
+# The guard (R/child_guard.R) goes with it: the session's packages
+# (TFLPLANNER_SESSION_PKGS), `guard` "say" or "stop" (an official run ends,
+# before it writes anything), and the file the child writes the sentence in
+# (the session's own, or `guard_file`).  Nothing in them can hold a key.
+.child_r_env <- function(libs = .libPaths(), site_libs = FALSE, guard = "say",
+                         guard_file = .guard_file()) {
   ours <- system.file("child_r", "Rprofile.R", package = "tflplanner")
   libs <- paste(libs, collapse = .Platform$path.sep)
   env <- c("current", R_LIBS = libs)
   if (!nzchar(ours)) return(env)
-  c(env, R_PROFILE = ours, TFLPLANNER_LIBS = libs,
+  c(env, TFLPLANNER_SESSION_PKGS = .session_pkgs(), TFLPLANNER_GUARD = guard,
+    TFLPLANNER_GUARD_FILE = .guard_register(guard_file), TFLPLANNER_GUARD_LANG = tflplanner_language(),
+    R_PROFILE = ours, TFLPLANNER_LIBS = libs,
     TFLPLANNER_SITE_LIBS = if (site_libs) "true" else "false",
     TFLPLANNER_SITE_PROFILE = {
       # (this session was started that way itself: the one it was told)
