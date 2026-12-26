@@ -1,17 +1,21 @@
-# The site profile of an R process tflplanner starts (.child_r_env()): the
-# site's own profile, then the library paths of the session that started it
+# The profile of an R process tflplanner starts (.child_r_env()), read in the
+# place of the site's profile and, where the process reads one, of the user's:
+# that profile itself, then the library paths of the session that started it
 local({
-  site <- Sys.getenv("TFLPLANNER_SITE_PROFILE")
-  if (nzchar(site) && file.exists(site)) {
+  # (read a second time in a process: in the place of the user's)
+  user <- isTRUE(getOption("tflplanner.child_site_read"))
+  options(tflplanner.child_site_read = TRUE)
+  file <- Sys.getenv(if (user) "TFLPLANNER_USER_PROFILE" else "TFLPLANNER_SITE_PROFILE")
+  if (nzchar(file) && file.exists(file)) {
     # (one expression after the other, where R evaluates this file, as R reads
     # it; but an error is said and the process goes on: the session was started
     # with this profile, so what fails is only this way of reading it)
     env <- parent.env(environment())
     said <- function(e) {
-      message("The site's R profile ", site, ": ", conditionMessage(e))
+      message("The R profile ", file, ": ", conditionMessage(e))
       NULL
     }
-    con <- file(site, "r")
+    con <- file(file, "r")
     on.exit(close(con))
     while (length(e <- tryCatch(parse(con, n = 1L, keep.source = FALSE), error = said))) {
       v <- tryCatch(withVisible(eval(e, env)), error = said)

@@ -36,7 +36,7 @@
     if (!is.null(r)) return(r)
   }
   processx::run(file.path(R.home("bin"), "Rscript"), file,
-                wd = wd, env = .child_r_env(site_libs = TRUE), error_on_status = FALSE,
+                wd = wd, env = .child_r_env(site_libs = TRUE, wd = wd), error_on_status = FALSE,
                 timeout = timeout, stderr_to_stdout = TRUE)
 }
 
