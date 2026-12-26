@@ -48,11 +48,21 @@ test_that("write_spec() puts back every template report of the study as its file
   before <- spec_text_md5(root)
   toc0 <- readLines(file.path(root, "spec", "toc.yml"), encoding = "UTF-8")
   expect_gte(sum(grepl("/Z-", names(before))), length(w$templates))
+  raw0 <- lapply(file.path(root, names(before)), function(f) readBin(f, 'raw', file.size(f)))
   # the files changed outside: a template report's and a report written as items
   out <- c(file.path(root, "spec", "outputs", "Z-01.yml"), file.path(root, "spec", "outputs", "T-14-1-1.yml"))
   for (f in out) writeLines(c(readLines(f, encoding = "UTF-8"), "# changed outside"), f)
   suppressMessages(write_spec(w$s, home = w$home))
   after <- spec_text_md5(root)
+  raw1 <- lapply(file.path(root, names(before)), function(f) readBin(f, 'raw', file.size(f)))
+  txt <- function(r) strsplit(gsub("\r\n", "\n", rawToChar(r), fixed = TRUE, useBytes = TRUE), "\n", fixed = TRUE, useBytes = TRUE)[[1L]]
+  cr <- function(r) sum(r == as.raw(13L))
+  for (i in which(!mapply(identical, raw0, raw1))) {
+    x <- txt(raw0[[i]]); y <- txt(raw1[[i]])
+    fail(sprintf("PROOF %s: lines %d / %d, same text %s, CR before %d after %d, bytes %d / %d, bytes without CR %d / %d",
+      names(before)[i], length(x), length(y), identical(x, y), cr(raw0[[i]]), cr(raw1[[i]]), length(raw0[[i]]), length(raw1[[i]]),
+      length(raw0[[i]]) - cr(raw0[[i]]), length(raw1[[i]]) - cr(raw1[[i]])))
+  }
   # every file is what it was: the template, its arguments, the report's own label
   expect_identical(readLines(file.path(root, "spec", "toc.yml"), encoding = "UTF-8"), toc0)
   expect_identical(names(after), names(before))
