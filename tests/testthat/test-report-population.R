@@ -211,7 +211,7 @@ test_that("the Add dialog gives a new report its analysis set", {
     sty <- c("tflspec_v1/page_standard", "tflspec_v1/style_table")
     invisible(tfl_copy_templates(rv$study$path, sty))
     session$setInputs(add = 1, modal_type = "table", modal_first = FALSE,
-                      modal_id = "9", modal_desc = "x", modal_pop = "ITT",
+                      modal_id = "T-9", modal_desc = "x", modal_pop = "ITT",
                       modal_tpl_table = sty)
     # (the ID typed after the type's prefix: T-9)
     session$setInputs(add_ok = 1)

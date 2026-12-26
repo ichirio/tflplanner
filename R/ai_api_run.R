@@ -598,6 +598,20 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   tryCatch(getNamespaceInfo("tflplanner", "path"), error = function(e) NULL)
 }
 
+# What a check's error begins with when its R process broke off (the
+# screen has words for it: .ai_api_job_why())
+.ai_api_check_broke <- "the check's R process stopped:"
+
+# What the check's R process said last (at most `n` lines, no subject in
+# them) and the step it was in (.ai_step_said()), for one that broke off
+.ai_api_check_last <- function(stdout, study_dir, n = 20L) {
+  lines <- strsplit(paste(stdout, collapse = "\n"), "\r?\n")[[1L]]
+  lines <- lines[nzchar(trimws(lines))]
+  step <- utils::tail(lines[startsWith(lines, .ai_step_mark)], 1L)
+  list(step = if (length(step)) substring(step, nchar(.ai_step_mark) + 1L) else NA_character_,
+       lines = .ai_gate(study_dir)(utils::tail(lines, n)))
+}
+
 # tfl_ai_run() of one request, in a separate R process with no secret in
 # its environment (a draft's `!r` code runs in the build: it must not see
 # the key).  It reads neither .Rprofile nor .Renviron (a key may be set
@@ -615,6 +629,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # check's run does not make them again)
   opts$tflplanner.ai_kit_keep <- TRUE
   opts$tflplanner.ai_only <- only
+  opts$tflplanner.ai_steps <- TRUE
   inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
@@ -651,8 +666,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   why <- .first_error(run$stdout)
   why <- if (is.na(why)) paste0("exit status ", run$status) else .ai_gate(study_dir)(why)
-  list(res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
-                       list(message = paste("the check's R process stopped:", why), call = NULL)),
+  last <- .ai_api_check_last(run$stdout, study_dir)
+  if (!is.na(last$step)) why <- sprintf("%s (in the step: %s)", why, last$step)
+  list(last = last$lines, res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
+                       list(message = paste(.ai_api_check_broke, why), call = NULL)),
        warnings = character())
 }
 
@@ -868,6 +885,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   writeLines(enc2utf8(c(sprintf("# Check: %s", v$kind), "", lines, if (!is.null(v$why)) c("", v$why),
                         if (!is.null(note)) c("", note),
+                        if (length(chk$last)) c("", "## What the check's R said last", "", paste0("    ", chk$last)),
                         if (length(chk$warnings)) c("", "## Warnings", "", paste("-", chk$warnings)),
                         if (!is.null(sent_next)) c("", "## Sent next", "", sent_next))), f, useBytes = TRUE)
 }
@@ -1057,13 +1075,14 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                       })
       out[i, names(one)] <- one
       if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
-      # 6-6-1-13-1: the AWS keys expired: the rest is not tried, one failure after
-      # another -- it is sent again ("send the rest") once new keys are in
-      if (!is.null(runs$expired)) {
+      # 6-6-1-13, 6-6-1-13-1: the AWS keys expired, the key refused or no such
+      # model: the rest is not tried, one failure after another -- it is sent
+      # again ("send the rest") once that is put right
+      if (!is.null(runs$ends)) {
         left <- seq_len(nrow(q)) > i
         out$status[left] <- "stopped"
-        out$reason[left] <- runs$expired
-        if (any(left)) message("Stopped: the AWS keys have expired; ", sum(left), " request(s) not sent.")
+        out$reason[left] <- runs$ends$reason
+        if (any(left)) message("Stopped: ", runs$ends$words, "; ", sum(left), " request(s) not sent.")
         break
       }
     }
@@ -1129,6 +1148,20 @@ print.tfl_ai_api_run <- function(x, ...) {
   questions <- list()
   reviewed <- FALSE
   passed <- NULL
+  # (6-6-4-3: a review cut off -- an error, the length limit -- gives the
+  # drafts that had passed back, but not one a person changed since: `hand`,
+  # and what is not as this send wrote it, `own`)
+  hand <- character()
+  give_back <- function() {
+    b <- if (!is.null(passed)) .ai_api_restore(study_dir, passed, own, hand)
+    passed <<- NULL
+    b
+  }
+  back <- function(reason) {
+    if (length(give_back())) paste0(reason, "; the checked drafts kept") else reason
+  }
+  # (an R error or an interrupt: before the drafts are looked at, above)
+  on.exit(give_back(), add = TRUE, after = FALSE)
   chk <- NULL
   v <- NULL
   round <- 0L
@@ -1148,8 +1181,13 @@ print.tfl_ai_api_run <- function(x, ...) {
       cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
                           conditionMessage(sent))
       message("  ", cur$reason)
-      # (expired AWS keys: every request after this one would fail the same way)
-      if (identical(sent$stage, "expired")) runs$expired <- cur$reason
+      # (every request after this one would fail the same way.  Stage "model"
+      # is a 404, or a 400 that says the model ID is wrong, as Bedrock
+      # answers; any other 400 may be about this request alone)
+      words <- switch(sent$stage %||% "", expired = "the AWS keys have expired", auth = "the key was refused",
+                      model = "the model was not found")
+      if (!is.null(words)) runs$ends <- list(reason = cur$reason, words = words)
+      cur$reason <- back(cur$reason)
       .ai_api_run_row(log, runs, req, round, if (identical(sent$stage, "timeout")) "timeout" else "error",
                       conn$model, c(input = 0L, output = 0L, cache_write = 0L, cache_read = 0L), 0,
                       NA_character_, cur$reason)
@@ -1183,6 +1221,7 @@ print.tfl_ai_api_run <- function(x, ...) {
       } else sprintf("the reply reached the length limit (max_tokens %d)", as.integer(max_tokens))
       message("  stopped: ", cur$reason)
       .ai_api_run_row_set(log, runs, at, NA_character_, cur$reason)
+      cur$reason <- back(cur$reason)
       break
     }
     files <- .ai_api_files(text)
@@ -1191,8 +1230,16 @@ print.tfl_ai_api_run <- function(x, ...) {
       .ai_api_fix_decide(study_dir, fix)
     }
     k <- .ai_api_drafts_keep(study_dir, files, ids, req, own)
+    # (kept, but still the draft that passed: one this send never wrote --
+    # nobody changed it since)
+    if (!is.null(passed)) hand <- union(hand, setdiff(names(k), .ai_api_unchanged(passed)))
     kept <- c(kept, k[setdiff(names(k), names(kept))])
     wrote <- .ai_api_write_files(study_dir, files, ids)
+    # (what this send wrote, noted before the check, which takes long: a draft
+    # this reply did not write may be a person's by now, and is not `own`)
+    just <- ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote]
+    written <- union(written, just)
+    own[just] <- tools::md5sum(.ai_api_fix_draft(study_dir, just))
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
     for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
     wrote <- grep("^R CODE ", wrote, value = TRUE, invert = TRUE)
@@ -1207,8 +1254,6 @@ print.tfl_ai_api_run <- function(x, ...) {
     # the check, again only when the reply wrote something
     if (is.null(chk) || any(startsWith(wrote, "WROTE "))) chk <- .ai_api_check(study_dir, req, fix$id)
     v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
-    written <- union(written, ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote])
-    own <- stats::setNames(tools::md5sum(.ai_api_fix_draft(study_dir, ids)), ids)
     nxt <- NULL
     note <- NULL
     if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed <- NULL
@@ -1247,10 +1292,10 @@ print.tfl_ai_api_run <- function(x, ...) {
     }
     # the review's fixes failed and no round is left: the checked drafts back
     if (!identical(v$kind, "ok") && !is.null(passed)) {
-      .ai_api_restore(study_dir, passed)
+      n_back <- length(give_back())
       chk <- .ai_api_check(study_dir, req, fix$id)
       v <- .ai_api_verdict(chk, req, questions, study_dir, ids, only = fix$id)
-      cur$reason <- "the review's fixes did not pass; the checked drafts kept"
+      if (n_back) cur$reason <- "the review's fixes did not pass; the checked drafts kept"
     }
     plural <- function(n) sprintf("%d repair round%s", n, if (n == 1L) "" else "s")
     cur$status <- switch(v$kind, ok = "ok", warning = "warning", no_package = "stopped",
@@ -1281,8 +1326,25 @@ print.tfl_ai_api_run <- function(x, ...) {
   stats::setNames(lapply(f, function(x) readBin(x, "raw", file.info(x)$size)), f)
 }
 
-.ai_api_restore <- function(study_dir, snap) {
-  for (f in names(snap)) writeBin(snap[[f]], f)
+# The reports whose draft is still as `snap` holds it
+.ai_api_unchanged <- function(snap) {
+  same <- vapply(names(snap), function(f) file.exists(f) && identical(readBin(f, "raw", file.info(f)$size), snap[[f]]), NA)
+  sub("[.]yml$", "", basename(names(snap)[same]))
+}
+
+# The drafts `snap` holds back in their places: those a reply has replaced
+# since, as this send wrote them (`own`, md5 by report) and not changed by a
+# person in between (`hand`, report ids).  Gives the ids put back
+.ai_api_restore <- function(study_dir, snap, own, hand = character()) {
+  ids <- sub("[.]yml$", "", basename(names(snap)))
+  back <- vapply(seq_along(snap), function(i) {
+    f <- names(snap)[i]
+    if (ids[i] %in% hand || !file.exists(f) || !identical(unname(tools::md5sum(f)), unname(own[ids[i]])) ||
+        identical(readBin(f, "raw", file.info(f)$size), snap[[i]])) return(FALSE)
+    writeBin(snap[[i]], f)
+    TRUE
+  }, NA)
+  ids[back]
 }
 
 # One round's row of run.csv, the file written again whole; the row's

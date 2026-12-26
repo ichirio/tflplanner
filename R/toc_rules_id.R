@@ -110,7 +110,11 @@
   switch(rule,
     column = trimws(rows$output_id),
     normalised = {
+      # (a type the table gives, in its own column, is the type; the id's
+      # prefix is a source, and does not overrule it)
       ty <- .toc_type_prefix(rows$output_id)
+      given <- types$by$column
+      ty[!is.na(given)] <- given[!is.na(given)]
       ty[is.na(ty)] <- types$type[is.na(ty)]
       .toc_id_pattern(pat, ty, .toc_number_of(rows$output_id))
     },
