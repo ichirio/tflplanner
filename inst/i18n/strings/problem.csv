@@ -1,2 +1,2 @@
 "en","ja"
-"The R that runs a report's program does not read your personal settings file (.Rprofile). Write the library() calls and functions it needs in the study's code.","帳票のプログラムを動かす R は、個人の設定ファイル（.Rprofile）を読みません。必要な library() や関数は、試験のコードに書いてください。"
+"The R that runs a report's programs does not read your personal .Rprofile. Put the library() calls and functions it needs into the study's %s.","帳票のプログラムを動かす R は、個人の設定ファイル（.Rprofile）を読みません。必要な library() や関数は、試験の %s に書いてください。"
