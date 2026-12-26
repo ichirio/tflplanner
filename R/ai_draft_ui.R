@@ -355,7 +355,8 @@ ai_ui <- function(id, lang = "en") {
     Shiny.setInputValue(el.dataset.commit, {value: v, n: Date.now()}, {priority: 'event'});
   }
   $(document).on('keydown', '.ai-commit', function(e) {
-    if (e.key === 'Enter') { e.preventDefault(); commit(this); }
+    // (not the Enter that ends the conversion of a Japanese input)
+    if (e.key === 'Enter' && !e.originalEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); commit(this); }
   });
   $(document).on('focusout', '.ai-commit', function() { commit(this); });
   $(document).on('click', '.ai-open', function() {

@@ -864,15 +864,24 @@ test_that("the R rule: one table through .pick_r(), tflplanner.sh and tflplanner
                                stdout = TRUE, stderr = FALSE)))
     expect_true(endsWith(out, "R-9.9.10/bin/Rscript"))
     # none: the message of step 4 is in launcher.log, and it stops
+    # (the desktop's message by a stand-in: macOS's own waits for a click, and
+    # a run with nobody there never ended)
     dir <- withr_tempdir()
     .write_launcher(dir, "en", "9.9", t$nowhere)
+    desk <- withr_tempdir()
+    said <- file.path(desk, "said.txt")
+    writeLines(c("#!/bin/sh", sprintf("printf '%%s\\n' \"$@\" >> '%s'", said)), file.path(desk, "osascript"))
+    Sys.chmod(file.path(desk, "osascript"), "0755")
     st <- withr::with_envvar(
-      c(TFLPLANNER_R_SEARCH = file.path(base, "none", "*", "bin", "Rscript")),
+      c(TFLPLANNER_R_SEARCH = file.path(base, "none", "*", "bin", "Rscript"),
+        PATH = paste(c(desk, Sys.getenv("PATH")), collapse = ":")),
       suppressWarnings(system2("sh", shQuote(file.path(dir, "tflplanner.sh")),
                                stdout = FALSE, stderr = FALSE)))
     expect_identical(st, 1L)
     expect_match(paste(readLines(file.path(dir, "launcher.log")), collapse = "\n"),
                  .r_not_found_text("9.9", "en"), fixed = TRUE)
+    expect_match(paste(readLines(said), collapse = "\n"),
+                 paste0("display alert \"tflplanner\" message \"", .r_not_found_text("9.9", "en")), fixed = TRUE)
   }
   # the VBScript (Windows)
   if (identical(.Platform$OS.type, "windows")) {

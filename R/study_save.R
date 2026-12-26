@@ -159,7 +159,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   as_recorded <- function(rel) {
     f <- file.path(root, rel)
     !is.null(rec[[rel]]) && file.exists(f) &&
-      identical(unname(tools::md5sum(f)), as.character(rec[[rel]]$md5))
+      .md5_matches(f, as.character(rec[[rel]]$md5))
   }
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())

@@ -79,8 +79,8 @@ params:
     step: analysis
     tier: required
     missing: "give the control group, one of the values of {by}."
-    description: The control group of the hazard ratios, whatever the code list's order. No default - give it (Control ...); a group no record has stops the report, naming the groups the data have. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not.
-    help: {ja: "ハザード比の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Control など）。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。1 人の被験者が複数の群に入るクロスオーバー試験では、独立ではない。"}
+    description: The control group of the hazard ratios, whatever the code list's order. No default - give it (Control ...); a group no record has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report.
+    help: {ja: "ハザード比の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Control など）。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>

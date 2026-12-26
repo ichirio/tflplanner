@@ -322,6 +322,12 @@ test_that("an md5 worked out in memory is the md5 of the file the bytes or lines
 
 test_that("a cold record: the programs' states are worked out in an R process of its own, then read from the record (#1204)", {
   skip_on_cran()
+  # (testthat sorts as C does; the environment, which that R process gets,
+  # says another locale where there is one, as on macOS)
+  if (any(grepl("^en_US[.](utf8|UTF-8)$", suppressWarnings(tryCatch(system2("locale", "-a", stdout = TRUE, stderr = FALSE),
+                                                                    error = function(e) ""))))) {
+    withr::local_envvar(LC_COLLATE = "en_US.UTF-8")
+  }
   local_home()
   s <- hashes_new_copy()
   hashes_no_defs(s$path)

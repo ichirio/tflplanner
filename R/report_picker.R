@@ -317,6 +317,8 @@ $(document).on('shiny:value', function(e) {
 });
 $(document).on('keydown', '.rp-picker', function(e) {
   if (['ArrowDown', 'ArrowUp', 'Enter'].indexOf(e.key) < 0) return;
+  // (a key of the conversion of a Japanese, Chinese or Korean input: its own)
+  if (e.originalEvent.isComposing || e.keyCode === 229) return;
   var items = $(this).find('.rp-item:visible');
   if (!items.length) return;
   var i = items.index(items.filter('.rp-focus'));

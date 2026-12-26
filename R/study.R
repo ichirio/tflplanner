@@ -96,7 +96,7 @@ study_layout <- function() {
 }
 
 .study_yml_write <- function(lines, f) {
-  .save_write(f, writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE))
+  .save_write(f, .write_lf(lines, f))
   invisible(f)
 }
 

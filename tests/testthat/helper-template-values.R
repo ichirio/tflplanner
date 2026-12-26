@@ -54,6 +54,8 @@ template_value_cases <- function(path, dat) {
       if (!is.null(v)) args[[x$name]] <- v
     }
     args[names(extra_of[[short]])] <- extra_of[[short]]
+    # (the maximum severity table has no control group to compare: ref_group excludes worst_var)
+    if (short == "t_ae_sev_soc_pt") args$ref_group <- NULL
     list(id = paste0("X-", gsub("_", "-", short)), short = short, kind = tp$kind[i],
          name = n, args = args)
   })

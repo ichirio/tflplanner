@@ -272,8 +272,9 @@ test_that("every report template of the series has a report in the sample, but t
     function(f) sub("^.*/", "", unlist(yaml::read_yaml(f)$template$name)))))
   # the templates still without a report -- open, to come, no exceptions for good: a new template
   # of the series belongs into the sample, with a report of its own (and a report added for one
-  # of these takes it off this list).  None now.
-  gaps <- character()
+  # of these takes it off this list).
+  # (t_ae_sev_soc_pt, the maximum severity table, SR1512: no report of the sample yet)
+  gaps <- "t_ae_sev_soc_pt"
   # (one the installed series does not have yet is no gap)
   gaps <- intersect(gaps, shipped)
   none <- setdiff(shipped, used)

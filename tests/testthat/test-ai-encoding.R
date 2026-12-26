@@ -118,14 +118,14 @@ test_that("in a Shift-JIS session the files written are UTF-8 all the same", {
   writeLines(c(
     sprintf(".libPaths(c(%s, .libPaths()))", paste(deparse(.libPaths()), collapse = "")),
     "stopifnot(!l10n_info()[['UTF-8']])",
-    "suppressMessages(library(tflspec))",
+    "suppressMessages({library(tflspec); library(tflplanner)})",
     sprintf("d <- %s", deparse(d)),
     "dir.create(file.path(d, 'adam'))",
     "adsl <- tflspec::adsl; adsl[] <- lapply(adsl, function(v) if (is.factor(v)) as.character(v) else v)",
     "haven::write_xpt(adsl, file.path(d, 'adam', 'adsl.xpt'))",
     "haven::write_xpt(as.data.frame(lapply(tflspec::adae, function(v) if (is.factor(v)) as.character(v) else v)), file.path(d, 'adam', 'adae.xpt'))",
     "tfl_ai_study_init(d, study_id = '\\u8a66\\u9a13-01')",
-    "ex <- system.file('ai', 'example', package = 'tflspec')",
+    "ex <- system.file('ai', 'example', package = 'tflplanner')",
     "shell <- tfl_ai_read_shell(file.path(ex, 'onco_toc_shell.xlsx'), file = file.path(d, 'ai', 'toc_shell.md'))",
     "adam <- tfl_ai_adam_summary(file.path(d, 'adam'), file = file.path(d, 'ai', 'adam_summary.md'))",
     # (a request needs the schema, which R/schema.R reads in the session's

@@ -358,8 +358,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the summary's hazard ratios (hr, hr_ci) and p-values (pvalue): each compared group against it, from the records of that group and this one. Required for hr and hr_ci, no default; a group no record has stops the report, naming the groups the data have. With pvalue alone: written - one log-rank test of each group against it; not written - the one test of all the groups. The order of the groups in the legend does not change. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not."
-    help: {ja: "要約のハザード比（hr・hr_ci）と p 値（pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。pvalue だけの時は、書けば各群と対照群の log-rank 検定を 1 つずつ、書かなければ全部の群の検定を 1 つ。凡例の群の順は変えない。比較は、群を互いに独立とみなす。1 人の被験者が複数の群に入るクロスオーバー試験では、独立ではない。"}
+    description: "The control group of the summary's hazard ratios (hr, hr_ci) and p-values (pvalue): each compared group against it, from the records of that group and this one. Required for hr and hr_ci, no default; a group no record has stops the report, naming the groups the data have. With pvalue alone: written - one log-rank test of each group against it; not written - the one test of all the groups. The order of the groups in the legend does not change. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
+    help: {ja: "要約のハザード比（hr・hr_ci）と p 値（pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。pvalue だけの時は、書けば各群と対照群の log-rank 検定を 1 つずつ、書かなければ全部の群の検定を 1 つ。凡例の群の順は変えない。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     type: list<level>
     input: pick

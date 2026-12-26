@@ -23,10 +23,14 @@
   }
   f <- .spec_files(root)
   full <- file.path(root, f)
-  md5 <- unname(tools::md5sum(full))
+  md5 <- .md5_text(full)
   size <- file.size(full)
-  stats::setNames(lapply(seq_along(f), function(i)
+  out <- stats::setNames(lapply(seq_along(f), function(i)
     list(md5 = md5[[i]], size = size[[i]])), f)
+  # (where they are, for .spec_diff(): a record may hold the md5 of the
+  # bytes of a file with the other line ends)
+  attr(out, "root") <- root
+  out
 }
 
 # The record against the files now: one row a file, its status same /
@@ -39,7 +43,8 @@
   files <- union(names(rec), names(now))
   status <- vapply(files, function(f) {
     if (is.null(rec[[f]])) "added" else if (is.null(now[[f]])) "removed" else
-      if (identical(as.character(rec[[f]]$md5), as.character(now[[f]]$md5)))
+      if (identical(as.character(rec[[f]]$md5), as.character(now[[f]]$md5)) ||
+          .md5_matches(file.path(attr(now, "root") %||% "", f), rec[[f]]$md5))
         "same" else "changed"
   }, "", USE.NAMES = FALSE)
   size <- function(x, f) {
@@ -885,8 +890,8 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
         m <- yaml::read_yaml(file.path(stage, f))
         y <- readLines(file.path(conv, f), encoding = "UTF-8")
         keep <- m[intersect(c("created", "updated", "tflplanner"), names(m))]
-        writeLines(c(y, if (length(keep)) sub("\n$", "", yaml::as.yaml(keep))),
-                   file.path(stage, f), useBytes = TRUE)
+        .write_lf(c(y, if (length(keep)) sub("\n$", "", yaml::as.yaml(keep))),
+                   file.path(stage, f))
       } else {
         file.copy(file.path(conv, f), file.path(stage, f), overwrite = TRUE)
       }
