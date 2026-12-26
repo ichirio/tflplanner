@@ -295,8 +295,21 @@ ai_api_jobs_panel <- function(ns) {
   .ai_jobs_state(if (!is.na(d$waiting)) "waiting" else d$state, t, part)
 }
 
+# A stopped request's reason as the run stored it (job.json), on the screen:
+# what led it and what was added to it said too (the file keeps the English)
+.ai_jobs_reason <- function(reason, t) {
+  kept <- "; the checked drafts kept"
+  if (endsWith(reason, kept)) {
+    return(paste0(.ai_jobs_reason(substr(reason, 1L, nchar(reason) - nchar(kept)), t), t(kept)))
+  }
+  lead <- regmatches(reason, regexpr("^(API error|API time-out|error): ", reason))
+  if (length(lead)) return(paste(t(trimws(lead)), .error_view(substring(reason, nchar(lead) + 1L), t)))
+  .error_view(reason, t)
+}
+
 # Why it stopped, with what to do, in the app's language;
-# any other reason as the error file has it (NULL: it did not stop)
+# any other reason as the error file has it, said as an error is (NULL: it
+# did not stop)
 .ai_jobs_why <- function(d, t) {
   if (identical(d$why, "expired")) {
     t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
@@ -317,7 +330,7 @@ ai_api_jobs_panel <- function(ns) {
     # (with what R said, e.g. its exit status: for a report of the fault)
     sprintf(t("The check of the drafts broke off. Press \"Send the rest\" to go on. (%s)"),
             trimws(sub("^.*process stopped:", "", d$reason)))
-  } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) d$reason
+  } else if (!is.na(d$reason) && (d$stopped > 0L || d$state %in% "stopped")) .ai_jobs_reason(d$reason, t)
 }
 
 # The newest job in one line, for another card (6-6-6-6-1): the state, n of
