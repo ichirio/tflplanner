@@ -492,6 +492,13 @@
       }
       return(invisible(FALSE))
     }
+    # (a value a rule of the template refuses: the rule's words, as its card
+    # and a save say it; the run could only fail for want of the ARD)
+    refused <- if (is_report) .tpl_refused(rv$p, id)
+    if (!is.null(refused)) {
+      notify(.error_view(refused$text, t), "error", .tpl_args_note)
+      return(invisible(FALSE))
+    }
     if (has_an && !is.null(ard_valid())) {
       notify(t("Correct the ARD definition first."), "warning")
       return(invisible(FALSE))
