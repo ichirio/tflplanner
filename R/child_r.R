@@ -20,13 +20,13 @@
 # before it writes anything), and the file the child writes the sentence in
 # (the session's own, or `guard_file`).  Nothing in them can hold a key.
 .child_r_env <- function(libs = .libPaths(), site_libs = FALSE, guard = "say",
-                         guard_file = .guard_file()) {
+                         guard_file = .guard_file(), notify = TRUE) {
   ours <- system.file("child_r", "Rprofile.R", package = "tflplanner")
   libs <- paste(libs, collapse = .Platform$path.sep)
   env <- c("current", R_LIBS = libs)
   if (!nzchar(ours)) return(env)
   c(env, TFLPLANNER_SESSION_PKGS = .session_pkgs(), TFLPLANNER_GUARD = guard,
-    TFLPLANNER_GUARD_FILE = .guard_register(guard_file), TFLPLANNER_GUARD_LANG = tflplanner_language(),
+    TFLPLANNER_GUARD_FILE = .guard_register(guard_file, notify), TFLPLANNER_GUARD_LANG = tflplanner_language(),
     R_PROFILE = ours, TFLPLANNER_LIBS = libs,
     TFLPLANNER_SITE_LIBS = if (site_libs) "true" else "false",
     TFLPLANNER_SITE_PROFILE = {
