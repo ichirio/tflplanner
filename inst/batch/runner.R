@@ -1103,6 +1103,9 @@
           "program(s) without error"),
     paste("Errors   :", n_err),
     paste("Warnings :", n_warn),
+    # (which programs were written again before the run, or are edited by hand)
+    if (nzchar(said <- Sys.getenv("TFLPLANNER_RUN_PROGRAMS")))
+      paste("Programs :", strsplit(said, "\n", fixed = TRUE)[[1L]]),
     paste("Data root :", root),
     if (rerun) c(old_rerun, paste("Re-run   :", now)),
     if (!rerun && identical(.batch_kind, "run")) "Verified : yes"),

@@ -390,7 +390,7 @@ test_that("6-6-1-7: an interrupt during the check: the round's row is in run.csv
   d <- api_study()
   local_api_run_home()
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+  local_mocked_bindings(.ai_api_check = function(study_dir, request, ...) {
     stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
   })
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
@@ -474,7 +474,7 @@ test_that("a failure on the PC is not sent back as a repair: the request stops",
   d <- api_study()
   local_api_run_home()
   seen <- local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+  local_mocked_bindings(.ai_api_check = function(study_dir, request, ...) {
     list(res = simpleError("the study could not be read: study.yml: bad indentation"), warnings = character())
   })
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
