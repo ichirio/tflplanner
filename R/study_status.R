@@ -85,6 +85,8 @@ study_status <- function(study) {
   bad <- run$state %in% "error"
   if (any(bad)) said[bad] <- .latest_attempt(study, ids[bad])$note
   if (any(k)) said[k] <- .latest_attempt(study, ids[k], "ard")$note
+  a <- which(!is.na(run$failed_ard) & bad)
+  if (length(a)) said[a] <- .latest_attempt(study, run$failed_ard[a], "ard")$note
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]
