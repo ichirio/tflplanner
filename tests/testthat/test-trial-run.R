@@ -146,9 +146,20 @@ test_that("on a server a trial's folder is the user's", {
 
 test_that("the ARD given is the run's own file: output_id and population_id added", {
   ard <- tibble::tibble(analysis_id = "a", variable = "v", stat = list(1))
-  y <- .trial_ard_file(ard, "T-1")
+  y <- .trial_ard_file(ard, "T-1", c(a = "SAF"))
   expect_identical(names(y), c("output_id", "analysis_id", "population_id", "variable", "stat"))
   expect_identical(y$output_id, "T-1")
+  expect_identical(y$population_id, "SAF")
+})
+
+test_that("the population of each analysis is read from the ARD program's tag_ard() calls", {
+  code <- c("report_id <- 'T-1'",
+            "a <- x |> tag_ard(report_id, \"BIGN\", population = \"SAF\")",
+            "b <- x |> tag_ard(report_id, \"CAT\")",
+            "c <- x |> tag_ard(report_id, \"S\", population = \"FAS\", analyses = list(S1 = c(\"v\"), S2 = c(\"w\")))")
+  expect_identical(.trial_populations(code),
+                   c(BIGN = "SAF", CAT = NA, S = "FAS", S1 = "FAS", S2 = "FAS"))
+  expect_identical(.trial_populations(NULL), character())
 })
 
 test_that("the study's ZIP leaves trial/ out", {

@@ -198,13 +198,41 @@
   unique(r[!is.na(r)])
 }
 
+# The population each analysis of an ARD program is tagged with: its
+# tag_ard() calls read (the analysis id, `population =`, the ids of a stack's
+# `analyses =`), a named character vector; NA for one with no population
+.trial_populations <- function(code) {
+  ex <- tryCatch(parse(text = paste(code, collapse = "\n"), keep.source = FALSE),
+                 error = function(e) NULL)
+  out <- character()
+  walk <- function(e) {
+    if (!is.call(e)) return(invisible())
+    if (identical(e[[1L]], quote(tag_ard))) {
+      a <- as.list(e)[-1L]
+      nm <- names(a) %||% rep("", length(a))
+      lit <- Filter(is.character, a[!nzchar(nm)])
+      pop <- if ("population" %in% nm && is.character(a[["population"]])) a[["population"]] else NA_character_
+      own <- if ("analyses" %in% nm && is.call(a[["analyses"]])) names(as.list(a[["analyses"]])[-1L])
+      ids <- c(if (length(lit)) lit[[1L]], own)
+      for (i in ids[nzchar(ids)]) out[i] <<- pop
+    }
+    for (x in as.list(e)) walk(x)
+    invisible()
+  }
+  for (e in ex) walk(e)
+  out
+}
+
 # The ARD given by the preview as the run's own file has it: output_id first
 # and population_id after analysis_id (the preview's has neither; the report
-# program drops both)
-.trial_ard_file <- function(ard, id) {
+# program drops both).  `pops`: .trial_populations() of the report's ARD
+# program, the population each analysis's rows are tagged with
+.trial_ard_file <- function(ard, id, pops = character()) {
   ard$output_id <- NULL
   ard$population_id <- NULL
-  ard <- dplyr::mutate(ard, output_id = id, population_id = NA_character_, .before = 1L)
+  pop <- if ("analysis_id" %in% names(ard)) unname(pops[as.character(ard$analysis_id)]) else NULL
+  if (is.null(pop) || length(pop) != nrow(ard)) pop <- rep(NA_character_, nrow(ard))
+  ard <- dplyr::mutate(ard, output_id = id, population_id = pop, .before = 1L)
   if ("analysis_id" %in% names(ard)) ard <- dplyr::relocate(ard, "population_id", .after = "analysis_id")
   ard
 }
@@ -314,7 +342,9 @@
     reads <- .trial_reads(p, id)
     need <- if (is.null(ard)) reads else setdiff(reads, id)
     ards <- list()
-    a <- .save_ard(p, root, ids = need, look = function(code, f) {
+    # (an ARD given: its own program is made too, for the populations it
+    # tags with; it is not run)
+    a <- .save_ard(p, root, ids = union(need, intersect(reads, id)), look = function(code, f) {
       ards[[basename(f)]] <<- code
       invisible()
     })
@@ -324,6 +354,7 @@
     si <- .study_setup_inputs(p, spec = attr(a, "spec"))
     list(report = program_code(p, id),
          ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
+         pops = .trial_populations(ards[[.ard_prog_name(id)]]),
          setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
          helpers = study_helpers_code())
   })
@@ -370,7 +401,7 @@
              file.path(run, "run_paths.R"))
   if (!is.null(ard)) {
     dir.create(file.path(run, dirname(ard_rds)), recursive = TRUE, showWarnings = FALSE)
-    saveRDS(.trial_ard_file(ard, id), file.path(run, ard_rds))
+    saveRDS(.trial_ard_file(ard, id, made$pops), file.path(run, ard_rds))
   }
   writeLines(.trial_driver(c(prog_ards, prog), rtf), file.path(run, "go.R"))
   pr <- .trial_print(study, id)
