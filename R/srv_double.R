@@ -461,6 +461,8 @@
     if (!identical(lf_pv()$id, current())) lf_pv(NULL)
   })
   shiny::observeEvent(input$lf_preview, {
+    # (an edit made just before the press is in the preview too)
+    .waiting_take(session)
     id <- current()
     if (!identical(lf_type(), "listing")) {
       return(notify(t("Choose a Listing report"), "warning"))
