@@ -53,7 +53,7 @@
     file.path(R.home("bin"), "Rscript"),
     c("--no-init-file", "--no-environ", script, w$dir, as.character(Sys.getpid()),
       .ai_api_dev_path() %||% "-"),
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = NULL, stderr = file.path(w$dir, "stderr.txt"), cleanup = TRUE)
   invisible(w)
 }

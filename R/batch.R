@@ -520,7 +520,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   px <- processx::process$new(
     file.path(R.home("bin"), "Rscript"),
     # the run's R reads neither the user's .Rprofile nor .Renviron (B2, the
-    # user's decision 2026-11-24): its library paths are this R's (R_LIBS)
+    # user's decision 2026-11-24): its library paths are this R's
+    # (.child_r_env())
     c("--no-init-file", "--no-environ", prog,
       if (!code) "--no-code", if (isTRUE(data)) "--data", only,
       if (length(exclude)) paste0("--exclude=", .batch_exclude(study$planner, exclude)),
@@ -528,7 +529,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     wd = study$path,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = .child_r_env(),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)
