@@ -724,11 +724,13 @@
     say_save_notes(w$path)
     unsaved <- isTRUE(dirty())
     rv$study <- w
-    rv$saved <- .study_spec_keys(w$planner)
-    rv$saved_meta <- w$meta[.study_fields()]
+    # (unsaved changes were made on the study as it was opened: the last save
+    # may be another session's since, and the next save merges it by that
+    # base, .merge_saved() -- moved here, the base would hold the other's
+    # changes, and the save take them back)
     if (!unsaved) {
-      rv$p <- rv$saved
-      rv$meta <- rv$saved_meta
+      rv$p <- rv$saved <- .study_spec_keys(w$planner)
+      rv$meta <- rv$saved_meta <- w$meta[.study_fields()]
     }
     rv$spec <- list(status = "same")
     rv$status_ver <- rv$status_ver + 1L
