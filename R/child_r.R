@@ -10,8 +10,8 @@
 # So its site profile is inst/child_r/Rprofile.site: the site's own first, as
 # without it, then this session's libraries: only these, as the session has
 # them (the programs' record is kept by the libraries), or, `site_libs`, with
-# the others the process has by itself after them (an official run: a package
-# only the site's library has is still found).  A process that one starts (a
+# the others the process has by itself after them (an official run, a
+# preview: a package only the site's library has is still found).  A process that one starts (a
 # run's programs) inherits both.
 .child_r_env <- function(libs = .libPaths(), site_libs = FALSE) {
   ours <- system.file("child_r", "Rprofile.site", package = "tflplanner")

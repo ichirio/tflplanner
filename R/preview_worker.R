@@ -39,6 +39,7 @@
     "})"), boot)
   p <- tryCatch(processx::process$new(
     file.path(R.home("bin"), "Rscript"), boot, wd = wd, stdin = "|",
+    env = .child_r_env(site_libs = TRUE),
     stdout = out, stderr = "2>&1", cleanup = TRUE), error = function(e) NULL)
   if (is.null(p)) return(invisible(NULL))
   .pv_workers$w <- list(p = p, key = key, out = out, boot = boot)
@@ -89,6 +90,7 @@
   if (is.null(w)) {
     out <- tempfile("pv-out", fileext = ".txt")
     w <- list(p = processx::process$new(file.path(R.home("bin"), "Rscript"), file, wd = wd,
+                                        env = .child_r_env(site_libs = TRUE),
                                         stdout = out, stderr = "2>&1", cleanup = TRUE), out = out)
   }
   c(w, list(wd = wd, until = Sys.time() + timeout))
