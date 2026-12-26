@@ -194,15 +194,15 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     "for (p in progs) {",
     paste0("  log <- file.path(", encodeString(lay[["logs_preview"]], quote = "\""),
            ", sub(\"[.][Rr]$\", \".log\", p))"),
-    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-environ\", shQuote(file.path(",
+    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-init-file\", \"--no-environ\", shQuote(file.path(",
            encodeString(lay[["programs_tfl"]], quote = "\""), ", p))),"),
     "                stdout = log, stderr = log)",
     "  cat(if (identical(rc, 0L)) \"OK   \" else \"ERROR\", p, \"\\n\")",
     "  if (!identical(rc, 0L)) bad <- bad + 1L",
     "}",
     "quit(status = if (bad) 1L else 0L)"), f)
-  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-environ", f),
-                              wd = study$path, env = .child_r_env(site_libs = TRUE, wd = study$path), stdout = NULL,
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", f),
+                              wd = study$path, env = .child_r_env(site_libs = TRUE), stdout = NULL,
                               stderr = NULL, cleanup = TRUE)
   if (!wait) return(px)
   px$wait()
