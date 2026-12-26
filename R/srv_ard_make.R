@@ -587,7 +587,25 @@
       lab(v, t("analysis data"), an[v])))
     out
   }
+  # What the analysis form is made from, said again only when it is another
+  # thing: the report, its analyses, the data and the sets, the analysis data.
+  # The form hung on all of rv$p, so a change of the study that was none of
+  # these (another report's page, a token, a save) drew it again with new
+  # field ids, in the middle of an edit.
+  st_key <- .changed_only(function() {
+    tg <- ard_target()
+    p <- rv$p
+    list(tg, has_study(), st_rows(), p$ard$datasets, p$ard$populations,
+         if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
+         tg %in% p$outputs$output_id)
+  })
   output$ard_stat_ui <- shiny::renderUI({
+    st_key()
+    an_pick()
+    rv$ver
+    shiny::isolate(st_form())
+  })
+  st_form <- function() {
     a <- st_rows()
     # none chosen: nothing (the list above says a click opens one here)
     if (is.null(a) || !nrow(a) || is.null(an_pick()) || !an_pick() %in% a$analysis_id) {
@@ -596,7 +614,6 @@
       return(NULL)
     }
     r <- st_row()
-    rv$ver
     # (the form's own edit, applied: the form stays as it is drawn)
     if (isTRUE(st_env$hold)) return(shiny::HTML("<!--rp-keep-->"))
     # another analysis opened: what Undo goes back to; the same one drawn
@@ -717,7 +734,7 @@
         if (role == "single" && !identical(r$method, "custom"))
           .btn("ard_an_as_code", t("Write this analysis as code..."),
                class = "btn-sm btn-outline-secondary")))
-  })
+  }
   # (the R of the analyses: the right's Code tab only, not under the form too)
   output$ard_fn_now <- shiny::renderUI({
     st_drawn()
