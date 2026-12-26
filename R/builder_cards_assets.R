@@ -457,7 +457,8 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       var f = $(el);
       f.siblings('.rp-field-msg').remove();
       if (x.msg) {
-        if (typeof x.value === 'string' && el.type !== 'number') el.value = x.value;
+        // (not over a text typed there and not said yet, R/keep_typing.R)
+        if (typeof x.value === 'string' && el.type !== 'number' && !el.rpTyped) el.value = x.value;
         f.addClass('is-invalid');
         f.after($(document.createElement('div')).addClass('invalid-feedback d-block rp-field-msg').text(x.msg));
       } else {

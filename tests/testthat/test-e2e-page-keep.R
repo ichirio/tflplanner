@@ -15,22 +15,30 @@ test_that("text typed in a page field stays over a drawing of the form, and is w
   log <- file.path(base, "said.txt")
   writeLines(.page_form_js, file.path(base, "page.js"))
   writeLines(.keep_typing_js, file.path(base, "keep.js"))
+  writeLines(.builder_cards_js, file.path(base, "cards.js"))
   port <- httpuv::randomPort()
   # (a write takes a second, and the form comes back with the value as the
-  # server has it: upper case)
+  # server has it: upper case; a text with "no" is refused: kept, marked, and
+  # said again after each drawing, as the page step does)
   code <- sprintf(paste(
-    "library(shiny); v <- reactiveValues(a = 'A0', b = 'B0');",
+    "library(shiny); v <- reactiveValues(a = 'A0', b = 'B0'); no <- new.env();",
+    "say <- function(session, k) session$sendCustomMessage('rp-field-problem',",
+    "  list(id = paste0('f', k), msg = if (!is.null(no[[k]])) 'refused', value = no[[k]]));",
     "ui <- fluidPage(tags$script(HTML('function rpScrollY() { return 0; } function rpScrollTo(y) {}')),",
     "  tags$script(HTML(paste(readLines('%1$s/page.js'), collapse = '\\n'))),",
     "  tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))),",
+    "  tags$script(HTML(paste(readLines('%1$s/cards.js'), collapse = '\\n'))),",
     "  uiOutput('page_form'));",
     "server <- function(input, output, session) {",
     "  observeEvent(input$pg_edit, { e <- input$pg_edit; k <- e$name;",
     "    if (identical(e$value, isolate(v[[k]]))) return();",
-    "    cat(k, e$value, '\\n', file = '%2$s', append = TRUE); Sys.sleep(1); v[[k]] <- toupper(e$value) });",
-    "  output$page_form <- renderUI(tags$div(`data-pg-target` = 'r',",
+    "    cat(k, e$value, '\\n', file = '%2$s', append = TRUE); Sys.sleep(1);",
+    "    no[[k]] <- if (grepl('no', e$value)) e$value; say(session, k);",
+    "    if (is.null(no[[k]])) v[[k]] <- toupper(e$value) });",
+    "  output$page_form <- renderUI({ session$onFlushed(function() for (k in ls(no)) if (!is.null(no[[k]])) say(session, k));",
+    "    tags$div(`data-pg-target` = 'r',",
     "    tags$input(type = 'text', class = 'pg-in', id = 'fa', `data-key` = 'info:a', `data-kind` = 'info', `data-name` = 'a', value = v$a),",
-    "    tags$input(type = 'text', class = 'pg-in', `data-key` = 'info:b', `data-kind` = 'info', `data-name` = 'b', value = v$b))) };",
+    "    tags$input(type = 'text', class = 'pg-in', id = 'fb', `data-key` = 'info:b', `data-kind` = 'info', `data-name` = 'b', value = v$b)) }) };",
     "runApp(shinyApp(ui, server), port = %3$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), normalizePath(log, "/", mustWork = FALSE), port)
   code <- paste(.e2e_guard_code(), code)
@@ -79,4 +87,44 @@ test_that("text typed in a page field stays over a drawing of the form, and is w
   # (a second one would be written after the first is shown)
   Sys.sleep(2.5)
   expect_identical(trimws(readLines(log)), c("a one", "b half typed"))
+
+  # a refused text is the app's to show, not typed there: the next entry in
+  # its field, made while the form comes back, is what stays
+  enter("b")
+  type("no 1")
+  js("document.activeElement.blur()")
+  expect_true(wait_for("document.querySelector('#fb.is-invalid')"))
+  enter("a")
+  type("two")
+  enter("b")
+  type("good")
+  js("document.activeElement.blur(); document.activeElement === document.body")
+  expect_true(wait_for(sprintf("%s.value === 'GOOD'", field("b"))))
+  Sys.sleep(2.5)
+  expect_identical(c(val("a"), val("b")), c("TWO", "GOOD"))
+  expect_false(js("!!document.querySelector('#fb.is-invalid')"))
+  # ... and is not put over a text being typed
+  enter("b")
+  type("no 2")
+  js("document.activeElement.blur()")
+  expect_true(wait_for("document.querySelector('#fb.is-invalid')"))
+  enter("a")
+  type("three")
+  enter("b")
+  type("half ")
+  expect_true(wait_for(sprintf("%s.value === 'THREE'", field("a"))))
+  Sys.sleep(1)
+  expect_identical(c(val("b"), focus()), c("half ", "info:b"))
+  type("done")
+  js("document.activeElement.blur()")
+  expect_true(wait_for(sprintf("%s.value === 'HALF DONE'", field("b"))))
+  # a text refused after a drawing made before it: shown as typed, marked
+  enter("a")
+  type("four")
+  enter("b")
+  type("no 3")
+  js("document.activeElement.blur()")
+  expect_true(wait_for("document.querySelector('#fb.is-invalid')"))
+  Sys.sleep(1.5)
+  expect_identical(c(val("a"), val("b")), c("FOUR", "no 3"))
 })

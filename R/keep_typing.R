@@ -32,10 +32,15 @@
   // (a template card, the page's form; the rows of a condition, R/condition_builder.R)
   function card(out) { return CARDS.test(out.id || '') || !!$(out).closest('.tfl-cond').length; }
   function report() { return document.body.getAttribute('data-rp-id'); }
-  // (a page field, by its last `change`: left, or Enter)
-  $(document).on('change', '.pg-in', function() { this.rpSaid = this.value; });
+  // (a page field, by its last `change`: left, or Enter.  Only what a person
+  // typed is not said: a text the app put in it, a refused one shown again,
+  // is the server's own)
+  $(document).on('input', '.pg-in', function() { this.rpTyped = true; });
+  $(document).on('change', '.pg-in', function() { this.rpTyped = false; this.rpSaid = this.value; });
   function said(el) {
-    if (el.classList.contains('pg-in')) return el.value === (el.rpSaid === undefined ? el.defaultValue : el.rpSaid);
+    if (el.classList.contains('pg-in')) {
+      return !el.rpTyped || el.value === (el.rpSaid === undefined ? el.defaultValue : el.rpSaid);
+    }
     return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
   }
   // (a field is known by its id, a page field by its data-key)
@@ -87,6 +92,7 @@
         // The browser does so itself where the user typed on, so it goes
         // first, and what it said is not said again.  Taken off the page, or
         // the window left, is not the field left)
+        now.rpTyped = true;
         var send = function() {
           setTimeout(function() {
             if (now.isConnected && !said(now)) $(now).trigger('change');
