@@ -712,7 +712,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 .ai_noprog_cell <- function(x) {
   m <- regmatches(x, regexec("^(WARNING)\\s*(.*)$", x))[[1L]]
   if (length(m) != 3L) return(x)
-  list(m[[2L]], shiny::tags$br(), shiny::span(class = "text-nowrap", m[[3L]]))
+  list(m[[2L]], shiny::tags$br(), shiny::span(class = "text-break", m[[3L]]))
 }
 
 # The Check cell of step 4's list: the status, and under it the reason of a
@@ -723,7 +723,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   out <- htmltools::htmlEscape(status)
   # (a warning whose program cannot be made yet: the bracket on its own line, whole)
   np <- grepl("^WARNING\\s*\\S", status)
-  out[np] <- sub("^(WARNING)\\s*(.*)$", "\\1<br><span class=\"text-nowrap\">\\2</span>", out[np])
+  out[np] <- sub("^(WARNING)\\s*(.*)$", "\\1<br><span class=\"text-break\">\\2</span>", out[np])
   if (is.null(reason)) return(out)
   why <- .ai_reason_words(unname(reason[match(ids, names(reason))]), t)
   show <- as.character(raw) %in% c("warning", "error") & !is.na(why)

@@ -7,11 +7,11 @@ test_that("the cell of a warning whose program cannot be made yet: WARNING, then
     cell <- .ai_noprog_cell(x)
     html <- as.character(htmltools::tagList(cell))
     expect_match(html, "^WARNING\\s*<br\\s*/?>", info = x)
-    expect_match(html, "<span class=\"text-nowrap\">", fixed = TRUE, info = x)
+    expect_match(html, "<span class=\"text-break\">", fixed = TRUE, info = x)
     expect_match(html, sub("^WARNING\\s*", "", x), fixed = TRUE, info = x)
     # (step 4's HTML cell says the same)
     h4 <- .ai_status_cells(x, "warning", "T-1", NULL)
-    expect_match(h4, "^WARNING<br><span class=\"text-nowrap\">", info = x)
+    expect_match(h4, "^WARNING<br><span class=\"text-break\">", info = x)
   }
   # a plain WARNING, ERROR and OK are left as they are
   expect_identical(.ai_status_cells(c("WARNING", "ERROR", "OK"), c("warning", "error", "ok"), c("a", "b", "c"), NULL),
