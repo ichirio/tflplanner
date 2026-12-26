@@ -90,9 +90,59 @@
 # (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
-                error = function(e) NULL)
-  if (is.data.frame(d) && nrow(d)) d else NULL
+  each <- tryCatch(lapply(ids, function(id) tfl_ai_adopted_diff(dir, id)), error = function(e) NULL)
+  d <- if (!is.null(each)) do.call(rbind, each)
+  if (!is.data.frame(d) || !nrow(d)) return(NULL)
+  same <- tryCatch(do.call(rbind, lapply(ids, function(id) .ai_diff_same(dir, id))), error = function(e) NULL)
+  if (is.data.frame(same) && nrow(same)) attr(d, "same") <- same
+  d
+}
+
+# The entries of a map the draft and the report agree on, where others of it
+# differ (`cells`: only Mean (SD) differs, or rows were added or taken away):
+# a list of only the changed ones reads as if the draft had no others.  A
+# data frame (output_id, where = the map's path, names = its equal entries,
+# one a line); no row when there is none.  Not a difference: it is not one
+# of the table's rows.
+.ai_diff_same <- function(dir, id) {
+  d <- tfl_ai_adopted_diff(dir, id)
+  a <- .ai_area(dir)
+  out <- data.frame(output_id = character(), where = character(), names = character(),
+                    stringsAsFactors = FALSE)
+  if (!nrow(d) || is.null(a)) return(out)
+  old <- .ai_yaml_paths(file.path(tflspec::.spec_dir(dir), "outputs", paste0(id, ".yml")))
+  new <- .ai_yaml_paths(file.path(dir, a, paste0(id, ".yml")))
+  both <- intersect(names(old), names(new))
+  same <- both[old[both] == new[both]]
+  parent <- function(x) sub("[.][^.]+$", "", x)
+  par <- unique(parent(d$where[grepl("[.]", d$where)]))
+  for (p in par) {
+    k <- same[parent(same) == p & !grepl("[.]", substring(same, nchar(p) + 2L))]
+    if (length(k)) {
+      out[nrow(out) + 1L, ] <- list(id, p, paste(substring(k, nchar(p) + 2L), collapse = "\n"))
+    }
+  }
+  out
+}
+
+# What the copy will add to the drafts, as the lines under step 4's
+# differences (.ai_adopt_adds()); `t` the screen's translation
+.ai_adds_lines <- function(adds, t = tr) {
+  c(if (length(adds$widths)) sprintf(t("Column widths (the usual proportions, the draft has none): %s"), paste(adds$widths, collapse = ", ")),
+    if (length(adds$overall)) sprintf(t("over_variables = TRUE for the overall row, which needs it: %s"), paste(adds$overall, collapse = ", ")))
+}
+
+# The line under the differences for one map: The other 3 rows are the same:
+# "n", "Median", "Min, Max" (the names when they are up to five, else the
+# count; one row, the singular); `t` the screen's translation.  The names are
+# the map's own, a comma in one is part of it.
+.ai_same_line <- function(where, names_text, t = tr) {
+  k <- strsplit(names_text, "\n", fixed = TRUE)[[1L]]
+  q <- vapply(k, function(x) sprintf(t("\"%s\""), x), "")
+  say <- if (length(k) > 5L) sprintf(t("The other %d rows are the same"), length(k))
+         else if (length(k) == 1L) sprintf(t("The other row is the same: %s"), q)
+         else sprintf(t("The other %d rows are the same: %s"), length(k), paste(q, collapse = t(", ")))
+  paste0(where, ": ", say)
 }
 
 #' @noRd
@@ -212,7 +262,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   ticked <- shiny::reactiveVal(character())
   redraw <- shiny::reactiveVal(0L)
   # (the list read again: the ticks the person left kept, the drafts new
-  # to the list ticked as at first)
+  # to the list ticked as at first; 6-5-1-9: what the person unticked, `off`,
+  # only the person ticks again -- also a draft that was at ERROR in between)
   seen <- new.env()
   shiny::observeEvent(listed(), {
     d <- listed()
@@ -220,19 +271,29 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       seen$ids <- NULL
       return(ticked(character()))
     }
-    first <- .ai_ticked_first(d, copy_state())
+    first <- setdiff(.ai_ticked_first(d, copy_state()), seen$off)
     ticked(if (is.null(seen$ids)) first
            else union(intersect(ticked(), d$output_id[.ai_adoptable(d)]), setdiff(first, seen$ids)))
     # (a report with no draft yet -- "not answered" -- is not seen: its draft,
     # when it comes, is ticked)
     seen$ids <- d$output_id[.ai_adoptable(d)]
   }, ignoreNULL = FALSE)
-  shiny::observeEvent(path(), seen$ids <- NULL, ignoreInit = TRUE)
+  # (another study: its own ticks, before its list is read; the same one read
+  # again keeps them)
+  shiny::observeEvent(path(), {
+    if (!is.null(seen$path) && !identical(seen$path, path())) seen$ids <- seen$off <- NULL
+    seen$path <- path()
+  }, priority = 1)
   shiny::observeEvent(input$ck_toggle, {
     id <- input$ck_toggle$id
-    ticked(if (isTRUE(input$ck_toggle$on)) union(ticked(), id) else setdiff(ticked(), id))
+    on <- isTRUE(input$ck_toggle$on)
+    seen$off <- if (on) setdiff(seen$off, id) else union(seen$off, id)
+    ticked(if (on) union(ticked(), id) else setdiff(ticked(), id))
   })
+  # (a button: what it leaves out is unticked by the person, too)
   set_ticked <- function(ids) {
+    d <- listed()
+    seen$off <- setdiff(union(seen$off, if (!is.null(d)) d$output_id[.ai_adoptable(d)]), ids)
     ticked(ids)
     redraw(redraw() + 1L)
   }
@@ -269,7 +330,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     d <- listed()
     if (is.null(d) || !nrow(d)) {
       shiny::p(class = "small text-muted",
-               t("No report listed yet: write the requests (step 1), then check the agent's SPEC drafts (step 3)."))
+               t("No report listed yet: write the requests (step 1), then check the AI's SPEC drafts (step 3)."))
     }
   })
   output$list_table <- DT::renderDT({
@@ -380,6 +441,9 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     }
     diff <- .ai_adopt_diff(path(), s$over)
     if (!is.null(diff)) diff$change <- vapply(diff$change, t, "", USE.NAMES = FALSE)
+    # (6-4-1-7: the check writes nothing into a draft, the copy does: said here)
+    adds <- .ai_adopt_adds(path(), c(s$fresh, s$over))
+    adds <- .ai_adds_lines(adds, t)
     shiny::showModal(shiny::modalDialog(
       title = t("Adopt (copy) into the study"),
       if (length(s$fresh)) shiny::p(sprintf(t("Not in the study yet, copied to its Report list (%d): %s"),
@@ -391,7 +455,15 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
         if (!is.null(diff)) shiny::tags$details(
           open = NA, shiny::tags$summary(sprintf(t("What replacing changes (%d)"), nrow(diff))),
           table_of(diff, c("output_id", "where", "change", "adopted", "draft"),
-                   c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))))),
+                   c(t("Report ID (output_id)"), t("Where"), t("Change"), t("In the study"), t("Draft"))),
+          # (not differences: what is left as it is, under the table)
+          if (!is.null(attr(diff, "same"))) lapply(seq_len(nrow(attr(diff, "same"))), function(i) {
+            x <- attr(diff, "same")[i, ]
+            shiny::p(class = "small text-muted mb-0", paste0(x$output_id, " ", .ai_same_line(x$where, x$names, t)))
+          }))),
+      if (length(adds)) shiny::div(
+        class = "small", t("The copy also adds, to the draft and to the study's report:"),
+        shiny::tags$ul(class = "mb-0", lapply(adds, shiny::tags$li))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         if (length(s$over)) .btn(ns("adopt_over"), sprintf(t("Overwrite %d and copy"), length(s$over)),

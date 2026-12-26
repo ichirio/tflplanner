@@ -349,7 +349,8 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 # spec files).
 .ard_json <- "ard_definition.json"
 
-.save_ard <- function(p, root) {
+# (`ids`: these reports' programs only; `look`: .save_ard_programs()'s)
+.save_ard <- function(p, root, ids = .ard_report_ids(p), look = NULL) {
   a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
@@ -363,7 +364,8 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     NULL
   })
   if (!is.null(spec) && nrow(a$analyses)) {
-    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p), ids = .ard_report_ids(p))
+    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p),
+                                ids = intersect(.ard_report_ids(p), ids), look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
@@ -408,7 +410,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' \donttest{
 #' # (a few seconds: it runs in its own R process)
 #' s <- create_sample_study(run = FALSE)
-#' r <- run_ard(s, "T-14-1-2")
+#' r <- run_ard(s, "14.1.2")
 #' r$seconds
 #' head(ard_view(r$ard), 3)
 #' }
@@ -483,7 +485,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
 #' \donttest{
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)
-#' r <- run_ard(s, "T-14-1-2")
+#' r <- run_ard(s, "14.1.2")
 #' head(ard_view(r$ard), 3)  # the ARD as a plain table of text
 #' }
 #' options(old)

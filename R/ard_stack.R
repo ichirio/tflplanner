@@ -336,10 +336,10 @@ stack_remove <- function(x, output_id, parent, how = c("ungroup", "all"), keep_n
 #' \donttest{
 #' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
+#' a <- ard_rows(s$planner, "analyses", "14.1.1")$analysis_id
 #' # take the last analysis out
-#' x <- remove_analysis(s$planner, "T-14-1-1", a[length(a)])
-#' ard_rows(x, "analyses", "T-14-1-1")$analysis_id
+#' x <- remove_analysis(s$planner, "14.1.1", a[length(a)])
+#' ard_rows(x, "analyses", "14.1.1")$analysis_id
 #' }
 #' options(old)
 #' @export
@@ -371,9 +371,9 @@ remove_analysis <- function(x, output_id, id) {
 #' \donttest{
 #' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
+#' a <- ard_rows(s$planner, "analyses", "14.1.1")$analysis_id
 #' # a copy of the first analysis, right after it
-#' x <- copy_analysis(s$planner, "T-14-1-1", a[1])
+#' x <- copy_analysis(s$planner, "14.1.1", a[1])
 #' attr(x, "copied")
 #' }
 #' options(old)

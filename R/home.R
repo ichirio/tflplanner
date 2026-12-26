@@ -11,7 +11,8 @@
 #                                folder's definition files, with each file's
 #                                fingerprint (#274)
 #       history/<time>.json      each earlier saved state
-#       draft.json, ard/, facts/ unsaved changes; what input assistance and
+#       draft.json, ard/, facts/ unsaved changes (draft-base.json: the state they
+#                                were made from); what input assistance and
 #                                the review read
 #     studies/                   a new home's study folders (studies_root)
 #
@@ -115,9 +116,9 @@ tflplanner_home <- function() {
 #' @param standards A company standards workbook ([standards_template()])
 #'   to install, `"builtin"` to go back to the built-in draft, or `NULL` to
 #'   keep what is installed.
-#' @param sample `TRUE` adds the sample study (SAMPLE-01) to the studies
-#'   folder and makes its ARD and reports ([create_sample_study()]); a
-#'   sample already there is left as it is.
+#' @param sample `TRUE` adds the sample study (DMY-001-SAMPLE) to the studies
+#'   folder, with the results of its reports in place
+#'   ([create_sample_study()]); a sample already there is left as it is.
 #' @param port The port the app runs on when started from its shortcut or
 #'   [launch_app()] (default 7470); `NULL` keeps the setting.
 #' @param check_updates Whether the app looks for a newer version when it
@@ -412,7 +413,71 @@ studies_root <- function(home = tflplanner_home()) {
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  # (made from the study as it is now, not from an earlier state)
+  unlink(.draft_base_file(study$meta$study_id, home))
   invisible(f)
+}
+
+# The state a draft was made from, kept beside it when opening the study
+# reads the files anew and writes another state (.adopt_spec()): what the
+# draft changed is what differs from it.  The first one stays until the
+# draft is taken back, written anew or dropped, so that an app closed
+# before the question is answered asks the same again.
+.draft_base_file <- function(id, home = tflplanner_home()) {
+  file.path(.store_dir(id, home), "draft-base.json")
+}
+.keep_draft_base <- function(id, home = tflplanner_home()) {
+  f <- .draft_base_file(id, home)
+  if (file.exists(.draft_file(id, home)) && !file.exists(f)) file.copy(.state_file(id, home), f)
+  invisible(NULL)
+}
+
+# A draft `d` (.read_draft()) as it is on the study `s` as opened now:
+# list(study, conflicts) -- the parts both the files and the draft changed.
+#   the files changed since the draft: merged part by part (.merge_parts())
+#   only the packages changed: the draft's sheets are the other build's
+#     reading, so its edits are written into the files' text, as a save
+#     writes them, and that is read by this build: nothing to ask
+#   neither: the draft as it is
+.draft_on <- function(d, s, home = tflplanner_home()) {
+  as_is <- list(study = d, conflicts = character())
+  f <- .draft_base_file(s$meta$study_id, home)
+  if (!file.exists(f)) return(as_is)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  was <- .study_from_state(st)
+  files <- .spec_diff(st$files, .spec_fingerprints(s$path))
+  changed <- files$file[files$status != "same"]
+  edits <- d$planner[c("style_edits", "series_edits")]
+  if (!length(changed)) {
+    if (!isTRUE(attr(d, "other_build"))) return(as_is)
+    p <- d$planner
+    if (is.null(p$spec)) {
+      # (the edit is the view's alone: the spec is the folder's, as the view
+      # before the edit had it)
+      p$spec <- s$planner$spec
+      p$spec$base <- .planner_body(.study_spec_keys(was$planner))
+      p$spec$meta <- .spec_meta(was$meta)
+    }
+    sp <- .spec_sync(p, d$meta)$spec
+    p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
+    attr(p, "not_converted") <- NULL
+    p$spec <- sp
+    d$planner <- .spec_rebase(p, d$meta)
+    out <- list(study = d, conflicts = character())
+  } else {
+    # (the study before is its view alone: a report whose file nobody
+    # changed outside is as it was, the others' spec before is not known)
+    base <- s
+    base$planner <- was$planner
+    base$meta <- was$meta
+    base$planner$spec <- s$planner$spec
+    other <- names(s$planner$spec$where)[!s$planner$spec$where %in% changed]
+    base$planner$spec$outputs <- s$planner$spec$outputs[other]
+    out <- .merge_parts(base, d, s)
+  }
+  # (the unsaved page and series edits are no part and in no sheet)
+  for (k in names(edits)) if (length(edits[[k]])) out$study$planner[[k]] <- edits[[k]]
+  out
 }
 
 # A draft read back: the study with its sheets, and with its spec when
@@ -438,6 +503,7 @@ studies_root <- function(home = tflplanner_home()) {
   }
   d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d$planner$series_edits <- .draft_series_edits(st$series_edits)
+  attr(d, "other_build") <- .other_build(st)
   d
 }
 
@@ -540,6 +606,7 @@ studies_root <- function(home = tflplanner_home()) {
 .drop_draft <- function(id, home = tflplanner_home()) {
   f <- .draft_file(id, home)
   if (file.exists(f)) unlink(f)
+  unlink(.draft_base_file(id, home))
   invisible(NULL)
 }
 
@@ -560,9 +627,40 @@ studies_root <- function(home = tflplanner_home()) {
 
 .state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
 
+# Was a state (or a draft) made by other builds of the packages than this
+# session's (.made_by()), newer or older?  Its sheets are what those read in
+# the study's files: a tflspec that did not know a template of the study's
+# series read none of its reports' analyses, and the state kept that after
+# the update, as no file had changed.  The files are then read again
+# (open_study(), as for a state of an earlier form).  A state of before says
+# no builds: once.
+.other_build <- function(st) {
+  now <- .made_by()
+  !identical(as.character(unlist(st$made_by[names(now)])), as.character(unlist(now)))
+}
+
+# The packages that differ from those a state was made by, for people: a row
+# each, `was` and `now` the version and the time it was built (two builds may
+# have one version), `older` whether the one installed now was built before;
+# none for a state that names no packages
+.package_changes <- function(st) {
+  now <- .made_by()
+  built <- function(x) regmatches(x, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?", x))
+  say <- function(x) {
+    at <- substr(built(x), 1L, 16L)
+    paste0(sub(" .*$", "", x), if (length(at)) paste0(" (", at, ")"))
+  }
+  k <- Filter(function(p) length(st$made_by[[p]]) == 1L && !identical(st$made_by[[p]], now[[p]]), names(now))
+  data.frame(package = as.character(k), was = vapply(k, function(p) say(st$made_by[[p]]), "", USE.NAMES = FALSE),
+             now = vapply(k, function(p) say(now[[p]]), "", USE.NAMES = FALSE),
+             older = vapply(k, function(p) isTRUE(built(now[[p]]) < built(st$made_by[[p]])), NA, USE.NAMES = FALSE),
+             stringsAsFactors = FALSE)
+}
+
 .state_of <- function(study) {
   list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
+       made_by = .made_by(),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
        meta = lapply(study$meta[.study_fields()], function(v)
@@ -685,6 +783,7 @@ studies_root <- function(home = tflplanner_home()) {
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
+    x$made_by <- NULL
     x
   }
   # (the new state as JSON once, and as read back once)
@@ -695,7 +794,7 @@ studies_root <- function(home = tflplanner_home()) {
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
       if (is.null(save) && identical(old$files, back$files) &&
-          identical(old$format, new$format)) {
+          identical(old$format, new$format) && !.other_build(old)) {
         return(invisible(FALSE))
       }
       new$saved <- old$saved %||% new$saved

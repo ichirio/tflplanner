@@ -259,8 +259,10 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
                         !is.na(rec) && nzchar(rec)))
       "program",
     if (.setup_changed_since(root, id, att$path, att$finished, now)) "setup",
-    if (!is.na(ard_id) && .ard_changed_since(study, ard_id, att$path))
-      paste0("ard:", ard_id))
+    # (the first of its ARDs that changed names it)
+    utils::head(unlist(lapply(ard_id[!is.na(ard_id)], function(a) {
+      if (.ard_changed_since(study, a, att$path)) paste0("ard:", a)
+    })), 1L))
 }
 
 # A report's last preview failed: its log says so, and is newer than the
@@ -308,8 +310,10 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   for (k in seq_len(n)) {
     if (.attempt_failed(att[k, ], ok[k, ])) {
       log[k] <- att$log[k]
-      ard_id <- tryCatch(.fig_ard_need(p, ids[k]), error = function(e) NA_character_)
-      if (is.na(ard_id) && ids[k] %in% p$ard$analyses$output_id) ard_id <- ids[k]
+      # (the ARDs it prints: a figure's, the official run's decision -- a
+      # table's ARD it reads too; else its own)
+      ard_id <- tryCatch(.fig_ard_reads(p, ids[k]), error = function(e) character())
+      if (!length(ard_id) && ids[k] %in% p$ard$analyses$output_id) ard_id <- ids[k]
       w <- .changed_since_attempt(study, ids[k], att[k, ], ard_id, now)
       state[k] <- if (length(w)) "outdated" else "error"
       why[k] <- paste(w, collapse = " ")

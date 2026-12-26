@@ -1,0 +1,67 @@
+spec_version: 3
+id: 14.1.4
+kind: table
+label: Baseline Disease Characteristics
+template:
+  name: tflspec_v1/t_summary
+  from: ADSL
+  population: SAF
+  where: ~
+  by: TRT01A
+  page_by: ~
+  page_heading: ~
+  continuous:
+    - BSLD
+    - BMIBL
+  categorical:
+    - ECOGBL
+    - REGION1
+  total: true
+  total_label: Total
+  missing_row: true
+  missing_label: Missing
+  col_header_n_data: adsl_sub
+  denominator: ~
+  analysis_ids: ~
+  statistics: ~
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+    BSLD:mean: 1.0
+    BSLD:sd: 2.0
+    BMIBL:mean: 1.0
+    BMIBL:sd: 2.0
+  labels:
+    BSLD: Sum of lesion diameters at baseline
+    BMIBL: Body mass index (kg/m2)
+    ECOGBL: ECOG performance status at baseline, n (%)
+    REGION1: Region, n (%)
+  value_labels:
+    REGION1:
+      ASIA: Asia
+      EUROPE: Europe
+      NORTH AMERICA: North America
+  nest: ~
+  cells:
+    'n': '{N}'
+    Mean (SD): '{mean} ({sd})'
+    Median: '{median}'
+    Min, Max: '{min}, {max}'
+  count_cell: ~
+  col_header: ~
+  col_header_values: ~
+  max_rows: 26
+  empty_text: No observations meet the reporting criteria.
+content: []
+page:
+  footnotes:
+    '1':
+      left: Percentages are of the subjects of each treatment group.
+

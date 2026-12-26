@@ -60,7 +60,7 @@
 "chosen here","ここで選択"
 "Sources","取り込むファイル"
 "No TOC sheet: shells only. Their links are made from the TOC's file.","TOC のシートがありません：シェルだけです。シェルとの紐付けは TOC のファイルから作ります。"
-"Not a table this app can read by rules: take it in from a TOC workbook, or draft one from this document with an AI chat (Assist).","ルールで読める Table ではありません：TOC のブックから取り込むか、この文書から AI チャット（Assist）で下書きしてください。"
+"Not a table this app can read by rules: take it in from a TOC workbook.","ルールで読める Table ではありません：TOC のブックから取り込んでください。"
 "TOC: %s (header on row %d), %d rows","TOC：%s（見出しは %d 行目）、%d 行"
 "shells: %d sheets","シェル：%d シート"
 "Topline sheet: %s (a cross-check)","Topline シート：%s（照合用）"

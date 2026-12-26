@@ -22,7 +22,8 @@ Runs the output's saved ARD program (\verb{programs/ard/<output_id>.R}) on its
 own, from the study folder: it replaces the output's rows of the study's
 working ARD, so its table can be made, and keeps no log.  A program that
 fails leaves the ARD alone and records its error (\code{\link[=ard_status]{ard_status()}}).  The
-official run is \code{\link[=run_batch]{run_batch()}}.
+official run is \code{\link[=run_batch]{run_batch()}}.  A program that is not made from the SPEC
+as it is on file is written again first, as \code{\link[=run_study]{run_study()}} does.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -32,7 +33,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (about 10 seconds: it saves the sample study and runs one ARD program)
 s <- save_study(create_sample_study(run = FALSE))
-r <- update_study_ard(s, "T-14-1-1")
+r <- update_study_ard(s, "14.1.1")
 r$ok
 r$rows  # its rows in the study's working ARD
 }

@@ -45,6 +45,8 @@ test_that("a company's workbook changes what the app offers", {
     form = "", blank_as_missing = "")
   # (the catalog's min_n, tflspec#1248: none for this method)
   if ("min_n" %in% names(s$ard_methods)) m$min_n <- NA
+  # (and its makes: a company's own method says none)
+  if ("makes" %in% names(s$ard_methods)) m$makes <- NA
   s$ard_methods <- rbind(s$ard_methods, m)
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"

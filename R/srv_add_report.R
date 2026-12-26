@@ -706,11 +706,14 @@
     }
     # (the columns field shows its edit already, and a redraw takes the focus
     # from its table: the card is drawn again only when what it shows around
-    # the field changes -- the field given or not, the required ones missing.
+    # the field changes -- the field given or not, its value the template's
+    # or the report's own (its badge), the required ones missing.
     # A table field's is put off until the focus leaves the table
     # (tpl_tbl_left): the first value typed into it is never cut off)
     around <- is.null(tp$args[[a]]) != is.null(args[[a]]) ||
-      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study))
+      !identical(.tpl_missing(name, tp$args, rv$p$spec$study), .tpl_missing(name, args, rv$p$spec$study)) ||
+      (type %in% c("columns", "table") &&
+         (a %in% tpl_changed(tp)) != (a %in% tpl_changed(list(name = name, args = args))))
     redraw <- !type %in% c("columns", "table") || (around && !identical(type, "table"))
     # (the "(none)" button is outside the table: drawn again at once)
     if (identical(type, "table") && .is_unset(val)) redraw <- TRUE
@@ -887,7 +890,8 @@
     if (is.null(own)) return(NULL)
     # (the template's rows as it gives them to this report: tflspec's
     # resolution, its extends: folded, its params filled)
-    rows <- .dcard_rows(.dcard_tpl(o, p$spec$study, .tpl_data_def_rows(tp$name)), own)
+    rows <- .dcard_rows(.dcard_tpl(o, p$spec$study, .tpl_data_def_rows(tp$name),
+                                   params = names(.tpl_params(tp$name))), own)
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
   }
@@ -1254,6 +1258,15 @@
       g <- .tpl_card_groups(prm[nm], args, c(chg, refused$args))
       up <- g$up
       low <- g$low
+      # (a table's and a listing's analyses and content: a frame for each
+      # thing made, 3-1-2-4)
+      groups <- if (all(secs %in% c("ard", "content")) && kind %in% c("table", "listing")) {
+        .tpl_groups_of(tp$name, study$dir, nm, lang)
+      }
+      if (length(groups)) {
+        return(shiny::tagList(.tpl_groups_ui(
+          groups, up, row, open = function(k) shiny::isolate(input[[k]]), lang = lang)))
+      }
       key <- paste0("tpl_open_", secs[1L])
       shiny::tagList(
         if (!is.null(head)) shiny::h6(class = "mt-2 mb-1", head),

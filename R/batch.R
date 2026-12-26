@@ -358,12 +358,14 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 
 # the runner and the autoexec programs, written with the study
 .batch_cache <- new.env()
-.save_batch_programs <- function(p, root) {
+# (`look`: .save_ard_programs()'s)
+.save_batch_programs <- function(p, root, look = NULL) {
   lay <- study_layout()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
   put <- function(code, f) {
     f <- file.path(root, f)
+    if (!is.null(look)) return(look(code, f))
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
   # (the same reports, ARD and definition files: the same program -- a
@@ -380,7 +382,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   # study_setup.R's page section)
   put(.fig_setup_code(p), file.path(lay[["programs_tfl"]], .fig_setup_file))
   # a report_setup.R of before (tflspec#1038): no program sources it now
-  old <- .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
+  old <- if (is.null(look)) .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
   if (!is.null(old)) out[nrow(out) + 1L, ] <- old
   put(autoexec_all_code(), file.path("programs", .autoexec_all_file))
   put(autoexec_code(p), file.path(lay[["programs_tfl"]], .autoexec_report_file))
@@ -422,7 +424,9 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #' and time.  With the code and the logs, that is everything the run read:
 #' a run that can be made again.
 #'
-#' The programs are the saved ones: save the study first.
+#' The programs are the saved ones: save the study first.  A program that is
+#' not made from the SPEC as it is on file is written again before the run, as
+#' [run_study()] says.
 #'
 #' @param study An `rtfstudy`.
 #' @param parts `"ard"` (the ARD only) or `c("ard", "tfl")` (the ARD,
@@ -512,6 +516,15 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          "reports out, run a named batch or keep the data: save the study to ",
          "write it again.", call. = FALSE)
   }
+  # the programs made from the SPEC as it is on file, never from the one
+  # before: looked at once, here, before anything runs
+  step <- .programs_in_step(study, .batch_report_ids(study$planner, only, exclude, batch),
+                            tfl = "tfl" %in% parts, batch = TRUE)
+  if (!is.null(step$problem)) {
+    stop("Not run: the ARD definition does not hold, and the ARD programs there ",
+         "are of the one before:\n", step$problem, call. = FALSE)
+  }
+  exclude <- c(exclude, step$stopped)
   before <- list_batches(study)$batch
   out <- tempfile("batch", fileext = ".txt")
   # detached: the run goes on when the app (this R process) ends -- closing
@@ -528,7 +541,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     wd = study$path,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep),
+            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)
@@ -542,7 +556,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   list(ok = identical(px$get_exit_status(), 0L), batch = dir,
        result = if (!is.null(csv) && file.exists(csv))
          utils::read.csv(csv, colClasses = "character"),
-       output = txt)
+       output = c(step$said, txt))
 }
 
 # The ARD each report reads, by the rules of the code a figure's program runs
