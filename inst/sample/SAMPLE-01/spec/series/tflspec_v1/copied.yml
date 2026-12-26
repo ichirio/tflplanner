@@ -246,8 +246,8 @@ templates/t_listing_summary.yml:
     source: package
     version: 0.0.24.9238
     template: t_listing_summary
-  at: 2026-12-24 02:15:51
-  md5: f9d6d6ad5c9b8452f3758ea1efd4405c
+  at: 2026-12-27 06:56:48
+  md5: dacafa6ba24b946e1ab1719337de18b8
 templates/t_pk_conc.yml:
   from:
     source: package
