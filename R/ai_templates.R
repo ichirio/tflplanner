@@ -566,7 +566,7 @@
             "kaplan[- ]meier" = "km", "demograph[a-z]*" = "demog", "laborator[a-z]*" = "lab",
             "vital signs?" = "vs", "hazard ratios?" = "hr", "\\bexposure[- ]adjusted\\b" = "eair",
             "incidence rates?" = "eair", "(objective )?response( rate)?" = "orr",
-            "最大重症度" = "maximum grade", "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
+            "器官別大分類" = "soc", "基本語" = "pt", "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
             "number at risk" = "risk", "confidence interval|\\bci\\b" = "ci",
             "standard error|\\bse\\b" = "se", "change from baseline|changes?" = "change",
             "abnormal[a-z]*" = "abnormal", "shifts?" = "shift", "overview|summary of ae" = "overview")
@@ -592,11 +592,12 @@
          words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
   })
   score <- vapply(seq_len(nrow(tt)), function(i) sum(unique(c(tt$kind[i], own[[i]]$words)) %in% w), 0)
-  # (a template of the maximum severity (its label says "maximum") is for a title that says the
-  # maximum, or severity/grade beside a word of what is counted: not for any AE title)
-  sev <- c("maximum", "grade")
+  # (the maximum severity table (its label says "maximum", SR1512) is for a title that asks for the
+  # adverse events by SOC and PT and by severity (severity, intensity, the maximum): not for
+  # severity alone, nor for a toxicity grade, which needs worst_var changed)
+  sev_title <- grepl("severity|intensity|重症度", tolower(paste(titles, collapse = " ")))
   for (i in which(vapply(own, function(x) "maximum" %in% x$words, NA))) {
-    if (!("maximum" %in% w || ("grade" %in% w && any(setdiff(own[[i]]$words, sev) %in% w)))) score[i] <- 0
+    if (!(sev_title && all(c("soc", "pt") %in% w))) score[i] <- 0
   }
   by_name <- vapply(own, function(x) sum(x$name %in% w), 0)
   o <- order(-score, -by_name, tt$name)
