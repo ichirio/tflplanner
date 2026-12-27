@@ -42,8 +42,6 @@ content:
         - {line: "1", cols: .values, span: each, text: "{col}\n(N={n})\nn (%)"}
         - {line: "2", cols: row_label, text: ""}
         - {line: "2", cols: .values}
-tokens:
-  OUTPUT_POPULATION: Enrolled Set
 page:
   footnotes:
     '1':

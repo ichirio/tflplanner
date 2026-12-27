@@ -66,7 +66,6 @@ content:
       max_rows: 22
 tokens:
   OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   rtf_page:
     orientation: landscape
