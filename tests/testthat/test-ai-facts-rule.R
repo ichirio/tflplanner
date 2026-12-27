@@ -253,6 +253,13 @@ test_that("the data not there: the dialog and the send say what to do, and nothi
   unlink(list.files(file.path(d, "adam"), full.names = TRUE))
   e <- .ai_summary_ready(d)
   expect_match(paste(as.character(.ai_summary_said(e, function(x) x)), collapse = ""), "ADaM files back where they were, or prepare the study again", fixed = TRUE)
+  # no "Send" to press in the dialog, and no other word on what is sent
+  can <- list(n = 1L, pick = "a", conn = list(name = "c", model = "m"), before = FALSE)
+  off <- function(note) paste(as.character(.ai_jobs_modal(can, FALSE, identity, function(x) x, unread = "ADSL", summary = note)), collapse = "")
+  expect_match(off(e), "id=\"api_send_go\"[^>]*disabled")
+  expect_no_match(off(e), "could not be read: ADSL", fixed = TRUE)
+  expect_no_match(off(NULL), "id=\"api_send_go\"[^>]* disabled(=|>| )")
+  expect_match(off(NULL), "could not be read: ADSL", fixed = TRUE)
   for (f in c(tfl_ai_api_run, tfl_ai_api_start)) {
     x <- expect_error(suppressMessages(f(d, requests = "demographics-1", connection = "claude")), class = "error")
     expect_match(conditionMessage(x), "nothing was sent or built", fixed = TRUE)

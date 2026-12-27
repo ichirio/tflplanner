@@ -163,15 +163,15 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       shiny::div(class = "small text-danger mb-2", role = "alert", .ai_ask_error_words(x$error, conn, t))
     })
     output$go <- shiny::renderUI({
-      shiny::tagList(.ai_summary_said(summary(), t), .ai_unread_said(unread(), t), shiny::div(
+      shiny::tagList(.ai_summary_said(summary(), t), if (is.null(summary()$error)) .ai_unread_said(unread(), t), shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center",
         .btn(ns("explain"), t("Explain in more detail"), class = "btn-sm btn-outline-primary",
-             disabled = !is.null(st()$asking)),
+             disabled = !is.null(st()$asking) || !is.null(summary()$error)),
         shiny::span(class = "small text-muted",
                     if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else if (!is.null(est())) .error_view(est(), t))))
     })
     output$own <- shiny::renderUI({
-      .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = !is.null(st()$asking))
+      .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = !is.null(st()$asking) || !is.null(summary()$error))
     })
     list(stop = function() {
       for (o in obs) o$destroy()

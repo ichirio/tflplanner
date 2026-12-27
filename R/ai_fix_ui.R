@@ -88,11 +88,12 @@
       shiny::tags$li(sprintf(t("Sends about %s tokens. It costs once more. The AI may need more rounds until the check passes."),
                              format(signif(x$tokens, 2), big.mark = ",", scientific = FALSE)))),
     .ai_summary_said(summary, t),
-    .ai_unread_said(unread, t),
+    if (is.null(summary$error)) .ai_unread_said(unread, t),
     footer = shiny::tagList(
       shiny::modalButton(t("Cancel")),
       shiny::actionButton(ns("mend_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
+                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);",
+                          disabled = if (!is.null(summary$error)) NA)))
 }
 
 # The server part, in the AI module.  Gives list(why(): why the buttons are

@@ -218,7 +218,7 @@ ai_api_jobs_panel <- function(ns) {
       if (!is.null(study_dir)) .ai_again_said(study_dir, if (rest) can$rest else can$pick, t)),
     shiny::p(.ai_api_sends_said(t)),
     .ai_summary_said(summary, t),
-    .ai_unread_said(unread, t),
+    if (is.null(summary$error)) .ai_unread_said(unread, t),
     shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
     if (!rest && can$before) {
       shiny::div(class = "alert alert-warning py-2 mb-0",
@@ -228,7 +228,8 @@ ai_api_jobs_panel <- function(ns) {
     footer = shiny::tagList(
       shiny::modalButton(t("Cancel")),
       shiny::actionButton(ns("api_send_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
+                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);",
+                          disabled = if (!is.null(summary$error)) NA)))
 }
 
 # A state's word and colour.  A job that came to its end with requests
