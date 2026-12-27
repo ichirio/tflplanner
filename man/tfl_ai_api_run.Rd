@@ -11,7 +11,8 @@ tfl_ai_api_run(
   dry_run = FALSE,
   effort = NULL,
   count_tokens = FALSE,
-  max_tokens = 16000L
+  max_tokens = 16000L,
+  unread_ok = NULL
 )
 }
 \arguments{
@@ -35,6 +36,12 @@ from the characters and sends nothing for it.}
 
 \item{max_tokens}{The reply's length limit (the request does not stream:
 a larger limit risks the time-out).}
+
+\item{unread_ok}{The names of datasets of the study that cannot be read
+now and that the send goes without: the subjects' IDs in them are not
+looked for in what is sent.  With another unreadable dataset, or none
+readable, nothing is sent.  \code{"(no data)"}: the study's data give no
+subject's ID yet, and the send goes all the same.}
 }
 \value{
 A \code{tfl_ai_api_run} data frame, a row a request: \code{request},

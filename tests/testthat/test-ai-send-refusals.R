@@ -62,7 +62,7 @@ test_that("a send with no key, or stopped by the transport: the stored reason is
   expect_japanese(said(.ai_api_fail_no_key(conn)))
   fail <- function(res) {
     withr::local_options(tflplanner.ai_api_transport = function(connection, body) res)
-    said(.ai_api_send(conn, list()))
+    said(.ai_api_send(conn, list(), NULL))
   }
   for (res in list(list(error = "curl.err"), list(), list(timeout = TRUE, error = "curl.err"),
                    list(timeout = TRUE), list(status = 418L))) {

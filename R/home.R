@@ -412,7 +412,8 @@ studies_root <- function(home = tflplanner_home()) {
   # (the series card's unsaved values: they are in no sheet and no spec
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
-  .write_lf(.json(st), f)
+  # (whole or not at all: R ended while it writes leaves the draft before)
+  .write_lines_atomic(.json(st), f)
   # (made from the study as it is now, not from an earlier state)
   unlink(.draft_base_file(study$meta$study_id, home))
   invisible(f)
@@ -489,7 +490,7 @@ studies_root <- function(home = tflplanner_home()) {
   if (!file.exists(f)) return(NULL)
   st <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE),
                  error = function(e) NULL)
-  if (is.null(st)) return(NULL)
+  if (!is.list(st)) return(structure(list(), unread = "The file is not whole."))
   d <- .study_from_state(st)
   # (`[[`: the state's `spec_text` is no spec of the draft's, which `$`
   # takes for it when the draft has none)

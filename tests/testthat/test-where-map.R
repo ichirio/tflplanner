@@ -272,3 +272,29 @@ test_that("l_records with a map in its own where: another argument changed, the 
   p <- save_p(.spec_set_output(p, "L-T-1", .tpl_output(p, "L-T-1", a)))
   expect_match(txt(), "where: !r AGE > 65", fixed = TRUE)
 })
+
+test_that("a copy edited afterwards: one condition changed and saved, the other map stands (read from the copy's own text)", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-2.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  i <- grep("^data:", l)
+  j <- grep("^analysis:", l)
+  skip_if(!length(i) || !length(j))
+  writeLines(c(l[seq_len(i)], "  - id: adsl_saf", "    from: ADSL", "    where: {SAFFL: Y}",
+               "  - id: adtte_saf_ttskin", "    from: ADTTE", "    subjects_in: adsl_saf", "    where: {PARAMCD: TTSKIN}",
+               l[j:length(l)]), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  p <- save_p(copy_output(s$planner, "T-14-2-2", "T-14-2-9"))
+  txt <- function() paste(readLines(file.path(s$path, "spec", "outputs", "T-14-2-9.yml"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_match(txt(), "SAFFL: '?Y'?")
+  p <- save_p(set_analysis_data(p, "T-14-2-9", "adtte_saf_ttskin", from = "ADTTE", subjects_in = "adsl_saf",
+                                where = 'PARAMCD == "TTDEATH"', old = "adtte_saf_ttskin"))
+  expect_match(txt(), "SAFFL: '?Y'?")
+  expect_match(txt(), "PARAMCD: '?TTDEATH'?")
+  expect_false(grepl("!r SAFFL|!r PARAMCD", txt()))
+  # the original's file is as it was
+  expect_match(paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n"), "PARAMCD: '?TTSKIN'?")
+})

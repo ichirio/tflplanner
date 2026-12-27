@@ -1003,6 +1003,7 @@
   # card stays; the menu's Remove takes one away).  The form is drawn
   # again either way.
   card_switch <- function(it, on) {
+    .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
     added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
@@ -1031,6 +1032,10 @@
     }
     rv$bver <- rv$bver + 1L
   }
+  # (each of these draws the form again: an edit made just before it is taken
+  # in first, from the form it was made in -- and before the card itself goes)
+  shiny::observeEvent(list(input$b_add_pick, input$b_card_remove, input$b_card_revert, input$b_card_r,
+                           input$b_part_act), .waiting_take(session), ignoreInit = TRUE, priority = 200)
   # the changes discarded (the top bar): the cards added or switched off
   # since the save go with them -- the cards are the report's as saved
   # (#827; before the form is drawn again)
@@ -1167,6 +1172,7 @@
   # plan_filter()'s condition (the condition builder): written through the
   # bridge as the item's `where` (none: no condition), the card's other
   # values as they are now
+  filter_of <- new.env()
   filter_cond <- condition_builder_server(
     "b_filter_cond",
     data = shiny::reactive({
@@ -1177,14 +1183,24 @@
       bform_drawn()
       bform$filter_where %||% NA_character_
     }),
-    lang = lang, key = bform_drawn)
+    lang = lang, key = bform_drawn,
+    # (the same report's form drawn again, not another one opened)
+    keep = function() {
+      was <- filter_of$id
+      filter_of$id <- bform$id
+      !is.null(was) && identical(was, bform$id)
+    })
   # (taken in before a save and before another report is opened, as the
   # cards' other fields: R/waiting.R.  Read again with each drawing, whatever
-  # its condition: a report's first one may be the last one's)
+  # its condition: a report's first one may be the last one's.  The form
+  # drawn again with its fields kept is no new one: what was typed in it
+  # meanwhile is an edit, taken in by a save pressed at once)
+  filter_loads <- attr(filter_cond, "loads")
   .waiting(session, shiny::reactive({
     bform_drawn()
+    filter_loads()
     filter_cond()$expr
-  }), ms = 600, drawn = bform_drawn, apply = function(e) builder_guard({
+  }), ms = 600, drawn = function() list(bform$id, filter_loads()), apply = function(e) builder_guard({
     shiny::req(builder_case() %in% c("ok", "hierarchy"), identical(bform$id, bcur()))
     at <- which(vapply(bform$items, function(it) identical(it$path, "plan_filter"), NA))
     shiny::req(length(at) > 0L)

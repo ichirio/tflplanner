@@ -436,15 +436,21 @@ condition_builder_ui <- function(id, lang = "en") {
     shiny::uiOutput(ns("body")))
 }
 
+# Is an output not on the page, or not in view (a reactive read)
+.out_hidden <- function(session, id) isTRUE(session$clientData[[paste0("output_", id, "_hidden")]])
+
 # `data` a reactive of the data the values come from (NULL: no data, the
 # variables and values typed in); `value` a reactive of the condition now
-# (R, NA for none); `labels` a reactive of the variables' labels (named),
-# else the data's label attributes; `key` a reactive whose change reads
-# `value` again (the row chosen).  Returns a reactive:
+# (R, NA for none; the variables' labels are the data's own); `key` a
+# reactive whose change reads `value` again (the row chosen); `keep()`, asked
+# at each such change: TRUE where the form on the page is only drawn again,
+# not opened.  Returns a reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
-# changed only when the condition changes.
-condition_builder_server <- function(id, data, value, labels = NULL, lang = "en",
-                                     key = NULL) {
+# changed only when the condition changes; its attribute `loads` is a reactive
+# that changes each time a condition is read into the fields (not when they
+# are only drawn again).
+condition_builder_server <- function(id, data, value, lang = "en",
+                                     key = NULL, keep = function() FALSE) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     t <- function(x) tr(x, lang)
@@ -458,6 +464,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       seen$v <- v$expr
       if (!identical(shiny::isolate(out()), v)) out(v)
     }
+    loads <- shiny::reactiveVal(0L)
     redraw <- function() st$ver <- shiny::isolate(st$ver) + 1L
     # each row's fields are named by an id never used again (a field of a
     # row taken out keeps its value in the browser for a while)
@@ -471,6 +478,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     # read the condition again: from the definition, for another row
     load <- function(expr) {
       seen$v <- expr
+      loads(shiny::isolate(loads()) + 1L)
       r <- .cond_parse(expr)
       if (is.null(r)) {
         st$raw <- expr
@@ -492,17 +500,59 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       if (same(v, seen$v)) return()
       load(v)
     }, ignoreNULL = FALSE)
-    if (!is.null(key)) shiny::observeEvent(key(), load(value()), ignoreInit = TRUE)
-
-    d <- shiny::reactive(tryCatch(data(), error = function(e) NULL))
-    labs <- shiny::reactive({
-      l <- if (!is.null(labels)) tryCatch(labels(), error = function(e) NULL)
-      dd <- d()
-      if (is.null(l) && !is.null(dd)) {
-        l <- vapply(dd, function(x) attr(x, "label") %||% NA_character_, "")
+    # (the form drawn again after its own change was written: the rows are
+    # those on the screen, their fields with the same ids, so what is typed
+    # in one meanwhile stays.  Opened: fields of new ids, always)
+    # (the first time: the form as value() above has read it, and keep() told of it)
+    if (!is.null(key)) shiny::observeEvent(key(), {
+      if (is.null(seen$key)) {
+        seen$key <- TRUE
+        keep()
+        return()
       }
-      l
+      v <- value()
+      if (!keep()) return(load(v))
+      # (written as R: the text as it is on the page)
+      if (!is.null(st$raw) && !is.null(input$raw) && same(v, seen$v) && same(trimws(input$raw), v)) {
+        st$raw <- input$raw
+        return(redraw())
+      }
+      r <- if (is.null(st$raw)) rows_now()
+      own <- !is.null(r) && nrow(r) > 0L && same(v, seen$v) && all(vapply(seq_len(nrow(r)), function(i)
+        !is.na(.cond_write(r[i, , drop = FALSE])), NA)) && same(.cond_write(r), v)
+      if (!own) return(load(v))
+      st$rows <- r
+      redraw()
     })
+
+    # The fields taken off the page (the form closed, another way to make the
+    # column): the next drawing has fields of new ids, with the rows as they
+    # are now.  Shown again, the page first puts back what it last drew here
+    # and says those values: they are no edit, and with the ids in use they
+    # would be taken for one (>= 65 became == and nothing)
+    shiny::observeEvent(.out_hidden(session, ns("body")), {
+      if (!.out_hidden(session, ns("body"))) return()
+      if (is.null(st$raw)) st$rows <- with_ids(rows_now()) else st$raw <- input$raw %||% st$raw
+      redraw()
+    }, ignoreInit = TRUE, priority = 100)
+
+    # the data, changed only when it is another: read again and the same (each
+    # edit of the study asks for it again), it draws nothing -- the fields
+    # would come back with the values they were drawn with
+    d <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      dd <- tryCatch(data(), error = function(e) NULL)
+      shiny::isolate({
+        if (identical(dd, d())) return()
+        d(dd)
+        rm(list = ls(cache), envir = cache)
+        # (another: the choices are others, the rows as typed)
+        if (is.null(st$raw)) st$rows <- rows_now()
+        redraw()
+      })
+    }, priority = 100)
+    # (the columns' labels are the data's own)
+    labs <- function() if (!is.null(d())) vapply(d(), function(x) attr(x, "label") %||% NA_character_, "")
     var_choices <- function() {
       dd <- d()
       if (is.null(dd)) return(NULL)
@@ -515,7 +565,6 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     }
     # the values of a column, kept per data and column
     cache <- new.env()
-    shiny::observeEvent(d(), rm(list = ls(cache), envir = cache), ignoreNULL = FALSE)
     choices_of <- function(v) {
       dd <- d()
       if (is.null(dd) || !v %in% names(dd)) return(NULL)
@@ -526,10 +575,14 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     js <- function(name, value) sprintf("Shiny.setInputValue(%s, %s, {priority: 'event'});",
                                        .r_string(ns(name)), value)
 
+    # (drawn when st$ver says so, and at nothing else it reads)
     output$body <- shiny::renderUI({
       st$ver
-      raw <- shiny::isolate(st$raw)
-      rows <- shiny::isolate(st$rows)
+      shiny::isolate(draw_body())
+    })
+    draw_body <- function() {
+      raw <- st$raw
+      rows <- st$rows
       if (!is.null(raw)) {
         return(shiny::tagList(
           shiny::p(class = "small text-muted mb-1",
@@ -604,7 +657,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
                              onclick = js("add_or", "Math.random()"), t("+ or (another group)")),
           shiny::tags$button(type = "button", class = "btn btn-sm btn-link py-0 text-muted",
                              onclick = js("to_raw", "Math.random()"), t("Write the condition as R (inside filter())"))))
-    })
+    }
 
     # the rows as the fields have them now
     rows_now <- function() {
@@ -626,8 +679,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       }
       r
     }
-    # a field changed: the condition again; a variable or an operator
-    # changed: the row's fields again too
+    # a field changed: the condition again; a variable changed, or an
+    # operator that takes a value or takes none: the row's fields again too
+    # (any other operator leaves them: a value typed right after it stays)
     shiny::observe({
       rows <- st$rows
       n <- nrow(rows)
@@ -645,7 +699,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
         r$op[fl] <- "=="
         r$values[fl] <- list("Y")
         st$rows <- r
-        redraw()
+        fields <- function(x) paste(x$var, x$type, x$op %in% c("is.na", "!is.na"),
+                                    x$type == "chr" & x$op %in% c("==", "!="))
+        if (!identical(fields(r), fields(rows))) redraw()
       }
       expr <- .cond_write(r)
       set_out(list(expr = expr, ok = TRUE, n_rows = nrow(r)))
@@ -689,6 +745,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       st$rows <- with_ids(r)
       redraw()
     })
+    attr(out, "loads") <- loads
     out
   })
 }

@@ -140,7 +140,7 @@
       h <- input[[out_id]]
       if (is.null(h$changes$changes) &&
           !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-      if (!identical(h$params$planner_key, key())) return()
+      if (.grid_old(h, key(), notify, t)) return()
       d <- read_grid(h)
       if (is.null(d)) return()
       tg <- tg_of()
@@ -175,11 +175,13 @@
     h <- input$hot_adata_report
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, adata_grid_key())) return()
+    if (.grid_old(h, adata_grid_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p <- rv$p
-    guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d))
+    before <- .adata_rows(p, ard_target())
+    if (is.null(guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
+    adata_follow(before)
   })
   output$ard_methods <- DT::renderDT({
     d <- .std_ard_methods()[c("method", "call", "kind", "defaults", "formats", "note")]
@@ -587,7 +589,25 @@
       lab(v, t("analysis data"), an[v])))
     out
   }
+  # What the analysis form is made from, said again only when it is another
+  # thing: the report, its analyses, the data and the sets, the analysis data.
+  # The form hung on all of rv$p, so a change of the study that was none of
+  # these (another report's page, a token, a save) drew it again with new
+  # field ids, in the middle of an edit.
+  st_key <- .changed_only(function() {
+    tg <- ard_target()
+    p <- rv$p
+    list(tg, has_study(), st_rows(), p$ard$datasets, p$ard$populations,
+         if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
+         tg %in% p$outputs$output_id)
+  })
   output$ard_stat_ui <- shiny::renderUI({
+    st_key()
+    an_pick()
+    rv$ver
+    shiny::isolate(st_form())
+  })
+  st_form <- function() {
     a <- st_rows()
     # none chosen: nothing (the list above says a click opens one here)
     if (is.null(a) || !nrow(a) || is.null(an_pick()) || !an_pick() %in% a$analysis_id) {
@@ -596,7 +616,6 @@
       return(NULL)
     }
     r <- st_row()
-    rv$ver
     # (the form's own edit, applied: the form stays as it is drawn)
     if (isTRUE(st_env$hold)) return(shiny::HTML("<!--rp-keep-->"))
     # another analysis opened: what Undo goes back to; the same one drawn
@@ -717,7 +736,7 @@
         if (role == "single" && !identical(r$method, "custom"))
           .btn("ard_an_as_code", t("Write this analysis as code..."),
                class = "btn-sm btn-outline-secondary")))
-  })
+  }
   # (the R of the analyses: the right's Code tab only, not under the form too)
   output$ard_fn_now <- shiny::renderUI({
     st_drawn()
