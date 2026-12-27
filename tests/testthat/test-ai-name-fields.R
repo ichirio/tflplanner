@@ -113,3 +113,38 @@ test_that("the series' figure helpers are allowed by their exact names, their pr
   expect_identical(.ai_r_allow_rule("scale_fill_tfl", NA_character_), "allow")
   expect_false(identical(.ai_r_allow_rule("theme_not_a_function", NA_character_), "allow"))
 })
+
+test_that("a made-up company template: what a draft gives it is refused where it lands, and nothing runs", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  tp <- file.path(d, "spec", "series", "tflspec_v1", "templates")
+  dir.create(tp, recursive = TRUE, showWarnings = FALSE)
+  file.copy(testthat::test_path("fixtures", "trace-tpl", c("x_trace.yml", "x_outer.yml")), tp)
+  trace <- file.path(tempdir(), "TRACE_nf_company")
+  pl <- sprintf("'file.create(\"%s\")'", trace)
+  cases <- list(
+    list(tpl = "x_trace", arg = c(p_when = pl), refused = TRUE),                     # (a) yes/no
+    list(tpl = "x_trace", arg = c(p_derive = pl), refused = TRUE),                   # (b) derive of R, placed
+    list(tpl = "x_trace", arg = c(p_off = pl), refused = FALSE),                     # (c) card left out
+    list(tpl = "x_trace", arg = c(p_other = pl), refused = FALSE),                   # (d) other value not given
+    list(tpl = "x_trace", arg = c(p_other = pl, p_flag = "b"), refused = TRUE),      # (d) given
+    list(tpl = "x_outer", arg = c(q_in = pl), refused = FALSE),                      # (e) renamed, left out
+    list(tpl = "x_outer", arg = c(q_in = pl, p_when = "true"), refused = TRUE),      # (e) renamed, placed
+    list(tpl = "x_trace", arg = c(p_free = pl), refused = TRUE))                     # no declared kind
+  for (k in seq_along(cases)) {
+    cs <- cases[[k]]
+    unlink(trace)
+    f <- file.path(nf_dir(d), "T-9-9-8.yml")
+    writeLines(c("id: T-9-9-8", "kind: table", "label: Fictional", "template:",
+                 paste0("  name: tflspec_v1/", cs$tpl), "  from: ADSL", "  population: SAF", "  by: [TRT01A]", "  continuous: [AGE]",
+                 paste0("  ", names(cs$arg), ": ", unname(cs$arg))), f, useBytes = TRUE)
+    rows <- tfl_ai_check_r(nf_dir(d), study = d)
+    rows <- rows[rows$output_id == "T-9-9-8", ]
+    expect_identical(any(grepl("file.create|yes or no|TRUE or FALSE", rows$message)), cs$refused, info = k)
+    suppressMessages(suppressWarnings(tfl_ai_run(d, rtf = FALSE)))
+    suppressMessages(suppressWarnings(.ai_collect(d, build = TRUE)))
+    expect_false(file.exists(trace), info = k)
+  }
+})
