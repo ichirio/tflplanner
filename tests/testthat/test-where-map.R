@@ -351,6 +351,104 @@ test_that("Undo of a map in a card's argument and in data.yml: the files' text b
   expect_identical(files(), before)
 })
 
+test_that("a copy copies: a data row copied within a report, imported into another, a whole report copied keep each condition as it was written", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-2.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  i <- grep("^data:", l)
+  j <- grep("^analysis:", l)
+  skip_if(!length(i) || !length(j))
+  writeLines(c(l[seq_len(i)], "  # the safety set, by hand", "  - id: adsl_saf", "    from: ADSL", "    where: {SAFFL: Y}",
+               "  - id: adtte_saf_ttskin", "    from: ADTTE", "    subjects_in: adsl_saf", '    where: !r PARAMCD == "TTSKIN"',
+               "  - id: adtte_b", "    from: ADTTE", "    subjects_in: adsl_saf", "    where: {PARAMCD: TTSKIN, AVISIT: Week 1}",
+               l[j:length(l)]), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  wh <- function(id) { x <- where_report_text(s, id); i <- grep("^data:", x); j <- grep("^analysis:", x); x[(i + 1L):(j - 1L)] }
+  p <- save_p(s$planner)
+  before <- wh("T-14-2-2")
+  # a row copied within the report
+  p <- save_p(copy_analysis_data(p, "T-14-2-2", "adtte_saf_ttskin"))
+  p <- save_p(copy_analysis_data(p, "T-14-2-2", "adtte_b"))
+  now <- wh("T-14-2-2")
+  expect_identical(sum(now == '    where: !r PARAMCD == "TTSKIN"'), 2L)
+  expect_identical(sum(grepl("AVISIT: '?Week 1'?", now)), 2L)
+  expect_identical(sum(grepl("SAFFL: '?Y'?", now)), 1L)
+  # imported into another report
+  other <- setdiff(output_ids(p), "T-14-2-2")[1L]
+  p <- save_p(import_analysis_data(p, "T-14-2-2", other, c("adtte_saf_ttskin", "adtte_b")))
+  got <- where_report_text(s, other)
+  expect_true(any(grepl('where: !r PARAMCD == "TTSKIN"', got, fixed = TRUE)))
+  expect_true(any(grepl("AVISIT: '?Week 1'?", got)))
+  # a whole report copied
+  p <- save_p(copy_output(p, "T-14-2-2", "T-14-2-9"))
+  expect_identical(sub("T-14-2-9", "T-14-2-2", wh("T-14-2-9")), wh("T-14-2-2"))
+})
+
+test_that("Undo after another edit: a data row's map of two variables comes back as it was", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-2.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  i <- grep("^data:", l)
+  j <- grep("^analysis:", l)
+  skip_if(!length(i) || !length(j))
+  writeLines(c(l[seq_len(i)], "  # the safety set, by hand", "  - id: adsl_saf", "    from: ADSL", "    where: {SAFFL: Y, ITTFL: Y}",
+               "  - id: adtte_saf_ttskin", "    from: ADTTE", "    subjects_in: adsl_saf", "    where: {PARAMCD: TTSKIN}",
+               l[j:length(l)]), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  p <- s$planner
+  id <- "T-14-2-2"
+  first <- set_analysis_data(p, id, "adtte_saf_ttskin", from = "ADTTE", subjects_in = "adsl_saf", where = 'PARAMCD == "TTDEATH"', old = "adtte_saf_ttskin")
+  second <- set_analysis_data(first, id, "adsl_saf", from = "ADSL", where = 'SAFFL == "N" & ITTFL == "Y"', old = "adsl_saf")
+  # the second edit taken back, the first stays; then the first taken back: the file text is as it was
+  back <- .form_restore(second, first, second)
+  rows <- function(x) lapply(.o_data_items(x$spec$outputs[[id]]), `[[`, "where")
+  expect_identical(rows(back)[[1L]], rows(p)[[1L]])
+  expect_identical(rows(back)[[2L]], rows(first)[[2L]])
+  both <- .form_restore(back, p, first)
+  rel <- paste0("spec/outputs/", id, ".yml")
+  expect_identical(both$spec$text[[rel]], p$spec$text[[rel]])
+})
+
+test_that("conditions in the other places: records, groups and populations of data.yml, `blq`, a card other than plan_filter keep their form", {
+  r <- tflspec::tfl_r
+  map2 <- list(SAFFL = "Y", ITTFL = "Y")
+  old <- list(populations = list(list(id = "A", where = map2), list(id = "B", where = r('AGE > 1')), list(id = "C", where = list(AGE = -1L))),
+              records = list(list(record_id = "R1", where = list(AESER = "Y"))),
+              groups = list(list(group_id = "G1", where = map2)))
+  new <- old
+  for (k in names(new)) for (i in seq_along(new[[k]])) new[[k]][[i]]$where <- r(.where_value_r(old[[k]][[i]]$where))
+  got <- .where_part_rule(new, old)
+  expect_identical(got$populations[[1L]]$where, map2)
+  expect_identical(got$populations[[2L]]$where, r("AGE > 1"))
+  expect_identical(got$records[[1L]]$where, list(AESER = "Y"))
+  expect_identical(got$groups[[1L]]$where, map2)
+  # one population changed: only it is written new, the others are as they were
+  new$populations[[1L]]$where <- r('SAFFL == "N" & ITTFL == "Y"')
+  got <- .where_part_rule(new, old)
+  expect_identical(got$populations[[1L]]$where, list(SAFFL = "N", ITTFL = "Y"))
+  expect_identical(got$populations[[2L]]$where, r("AGE > 1"))
+  # a renamed one: the row in its place keeps what it kept
+  new2 <- old
+  new2$populations[[1L]]$id <- "A2"
+  new2$populations[[1L]]$where <- r(.where_value_r(map2))
+  expect_identical(.where_part_rule(new2, old)$populations[[1L]]$where, map2)
+  # `blq` and `subject_where` of a card's item, a card other than plan_filter
+  args <- list(blq = r('BLQFL == "Y"'), subject_where = r('SAFFL == "Y"'), where = r("AGE > 1"), by = "TRT01A")
+  was <- list(blq = list(BLQFL = "Y"), subject_where = r('SAFFL == "Y"'), where = r("AGE > 1"))
+  w <- .where_args_written(args, was)
+  expect_identical(w$blq, list(BLQFL = "Y"))
+  expect_identical(w$subject_where, r('SAFFL == "Y"'))
+  expect_identical(w$by, "TRT01A")
+  # the cells of a grid row: `subject_where` and `blq` go the same way as `where`
+  expect_identical(.cell_where(list(BLQFL = "Y"), r('BLQFL == "N"')), list(BLQFL = "N"))
+  expect_identical(.cell_where(list(BLQFL = "Y"), r('BLQFL != "N"')), r('BLQFL != "N"'))
+})
+
 test_that("a listing's condition: saved without a change the file is as it was; a changed one is a map; a copy and an undo keep the maps", {
   skip_on_cran()
   s <- where_sample()

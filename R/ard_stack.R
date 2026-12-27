@@ -404,6 +404,8 @@ copy_analysis <- function(x, output_id, id) {
   out <- rbind(a[seq_len(after), , drop = FALSE], new,
                a[seq_len(nrow(a)) > after, , drop = FALSE])
   x <- set_ard_rows(x, "analyses", output_id, out)
+  # (a copy copies: each analysis's condition as its source item holds it)
+  x <- .copy_where_forms(x, output_id, output_id, a$analysis_id[rows], ids, data = FALSE)
   attr(x, "copied") <- ids[1L]
   x
 }

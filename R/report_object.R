@@ -351,3 +351,36 @@
   }
   item
 }
+
+# A copy copies (SR1535): items made from the rows of a copy -- an analysis
+# or a data row copied within a report, imported into another -- hold the
+# condition of the item they are a copy of, form and all, where it says the
+# same records.  `x` the study with the copy's rows put, `from` / `to` the
+# reports (a copy within a report: the same), `from_ids` / `to_ids` the
+# items' names, one for one; `data`: data rows (else analyses).
+.copy_where_forms <- function(x, from, to, from_ids, to_ids, data = TRUE) {
+  src <- x$spec$outputs[[from]]
+  dst <- x$spec$outputs[[to]]
+  if (is.null(src) || is.null(dst)) return(x)
+  items <- function(o) if (data) .o_data_items(o) else o$ard$analyses
+  si <- items(src)
+  di <- items(dst)
+  sid <- vapply(si %||% list(), .item_id, "")
+  did <- vapply(di %||% list(), .item_id, "")
+  changed <- FALSE
+  for (k in seq_along(to_ids)) {
+    a <- match(from_ids[[k]], sid)
+    b <- match(to_ids[[k]], did)
+    if (is.na(a) || is.na(b)) next
+    for (key in intersect(.where_args, names(si[[a]]))) {
+      was <- si[[a]][[key]]
+      now <- di[[b]][[key]]
+      if (is.null(now) || identical(was, now) || !.cond_same(now, was)) next
+      di[[b]][key] <- list(was)
+      changed <- TRUE
+    }
+  }
+  if (!changed) return(x)
+  dst <- if (data) .o_put_data_items(dst, di) else { dst$ard$analyses <- di; dst }
+  .spec_set_output(x, to, dst)
+}
