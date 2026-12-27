@@ -269,7 +269,7 @@ test_that("the study's list of datasets: unreadable, nothing goes; no subject in
   writeLines("datasets: [a: {", f)
   expect_true(is.na(.ai_subject_ids(d)$n))
   old <- options(tflplanner.ai_unread_ok = .ai_no_data)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   expect_match(conditionMessage(gate_error(.ai_send_gate(d, body))), "(spec/data.yml) could not be read", fixed = TRUE)
   options(old)
   writeLines("datasets: []", f)
