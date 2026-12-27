@@ -248,3 +248,30 @@ test_that("a listing's condition: saved without a change the file is as it was; 
   p3 <- save_p(p0)
   expect_match(paste(where_report_text(s, "L-16-2-7"), collapse = "\n"), "AESEV: '?SEVERE'?")
 })
+
+test_that("l_records with a map in its own where: another argument changed, the map stands; the field's R is a map while it fits, a range is !r", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "L-T-1.yml")
+  writeLines(c("spec_version: 3", "id: L-T-1", "kind: listing", "label: Serious events", "template:",
+               "  name: tflspec_v1/l_records", "  from: ADAE", "  population: SAF", "  where: {AESER: Y}",
+               "  columns:", "    - vars: [USUBJID]", "      label: Subject"), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  txt <- function() paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  a <- .tpl_args_of(s$planner$spec$outputs[["L-T-1"]]$template)
+  prm <- .tpl_params("tflspec_v1/l_records")
+  expect_true(.is_where_map(a$where))
+  a$max_rows <- 30L
+  p <- save_p(.spec_set_output(s$planner, "L-T-1", .tpl_output(s$planner, "L-T-1", a)))
+  expect_match(txt(), "AESER: 'Y'", fixed = TRUE)
+  expect_match(txt(), "max_rows: 30", fixed = TRUE)
+  a$where <- .tpl_field_arg('AESER == "N" & AESEV == "SEVERE"', "r", prm$where, shown = a$where)
+  p <- save_p(.spec_set_output(p, "L-T-1", .tpl_output(p, "L-T-1", a)))
+  expect_match(txt(), "AESEV: SEVERE", fixed = TRUE)
+  expect_false(grepl("!r AESER", txt(), fixed = TRUE))
+  a$where <- .tpl_field_arg("AGE > 65", "r", prm$where, shown = a$where)
+  p <- save_p(.spec_set_output(p, "L-T-1", .tpl_output(p, "L-T-1", a)))
+  expect_match(txt(), "where: !r AGE > 65", fixed = TRUE)
+})
