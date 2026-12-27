@@ -46,7 +46,11 @@ too), and \code{series} is one of its series.}
 \item{planner}{An \code{tflplanner} to start from (e.g. an earlier study's
 \code{open_study(...)$planner}); \code{NULL} starts from the company standards:
 their study-default rows, analysis sets, data catalog and code lists
-(\code{spec/defaults.yml} \verb{codelists:}).}
+(\code{spec/defaults.yml} \verb{codelists:}).  A study copied from one with a
+folder takes that folder's own files too: the setup code
+(\code{programs/company_setup.R}, \code{programs/study_user.R}), the ARD functions
+and the R files those source, and what else its \verb{spec/} holds; not its
+data, imported ARDs, results and runs.}
 
 \item{root}{The folder the new study folder goes in; defaults to the
 one set up with \code{\link[=setup_tflplanner]{setup_tflplanner()}}.}

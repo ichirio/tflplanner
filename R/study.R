@@ -264,7 +264,11 @@ study_layout <- function() {
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
 #'   `open_study(...)$planner`); `NULL` starts from the company standards:
 #'   their study-default rows, analysis sets, data catalog and code lists
-#'   (`spec/defaults.yml` `codelists:`).
+#'   (`spec/defaults.yml` `codelists:`).  A study copied from one with a
+#'   folder takes that folder's own files too: the setup code
+#'   (`programs/company_setup.R`, `programs/study_user.R`), the ARD functions
+#'   and the R files those source, and what else its `spec/` holds; not its
+#'   data, imported ARDs, results and runs.
 #' @param root The folder the new study folder goes in; defaults to the
 #'   one set up with [setup_tflplanner()].
 #' @param study A registered study's id, or a study folder.
@@ -339,6 +343,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
   .study_series_copy(path, series, src_series$dir)
+  .study_own_files_copy(planner$spec$study$dir, path, study_id, p)
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
@@ -433,6 +438,62 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     return(invisible(NULL))
   }
   invisible(tfl_copy_templates(path, series = series))
+}
+
+# What a study copied from (`from`: its folder) has of its own beside its
+# definition, into the new study (`to`, its id `id`): the files its setup
+# reads -- the company's and the user's setup code, its ARD functions, the R
+# files those source -- and what its SPEC folder holds that no save writes
+# (the levels read from its define, its assumptions).  Not its data, its
+# imported ARDs, its programs, results and runs: the first save writes the
+# programs.
+.study_own_files_copy <- function(from, to, id, planner) {
+  if (!is.character(from) || length(from) != 1L || is.na(from) || !dir.exists(from) ||
+      .spec_is_view_dir(from)) return(invisible(character()))
+  under <- function(dir) {
+    f <- list.files(file.path(from, dir), recursive = TRUE, all.files = TRUE)
+    if (length(f)) file.path(dir, f) else character()
+  }
+  there <- function(f) f[file.exists(file.path(from, f))]
+  setup <- there(c(.company_setup_path(), .study_user_path()))
+  # (a study_setup.R of before the three files: the new study's first save
+  # splits it, as the source's own would)
+  old <- there(.study_setup_path())
+  if (length(old) && .is_old_setup(file.path(from, old))) setup <- c(setup, old)
+  fun <- under(.study_fun_dir)
+  st <- planner$ard$study
+  own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
+  code <- c(setup, fun[grepl("[.][Rr]$", fun)], there(own))
+  code <- unique(c(code, there(.sourced_files(from, file.path(from, code), code = planner$setup)$files)))
+  # (inside the study only: another folder's file is read where it is)
+  inside <- !grepl("^([/\\\\~]|[A-Za-z]:)", code) & !grepl("(^|[/\\\\])[.][.]([/\\\\]|$)", code)
+  generated <- c(.study_setup_path(), .study_helpers_path())
+  code <- setdiff(code[inside], setdiff(generated, setup))
+  spec <- study_layout()[["spec"]]
+  s <- under(spec)
+  part <- substring(s, nchar(spec) + 2L)
+  s <- s[!grepl(paste0("^(", tflspec::.study_file("outputs"), "|", tflspec::.study_file("series"), ")/"), part) &
+           !s %in% names(planner$spec$text)]
+  files <- unique(c(code, fun, s))
+  for (f in files) {
+    g <- file.path(to, f)
+    dir.create(dirname(g), recursive = TRUE, showWarnings = FALSE)
+    if (!isTRUE(file.copy(file.path(from, f), g, overwrite = TRUE, copy.date = TRUE))) {
+      stop("Could not copy the study's file ", f, ".", call. = FALSE)
+    }
+  }
+  # (the setup's banner names the study)
+  was <- planner$spec$study$study$study_id
+  for (f in intersect(setup, files)) {
+    g <- file.path(to, f)
+    x <- readLines(g, warn = FALSE, encoding = "UTF-8")
+    n <- which(!startsWith(x, "#"))[1L]
+    top <- seq_len(if (is.na(n)) length(x) else n - 1L)
+    y <- x
+    if (length(was)) y[top] <- gsub(was, id, x[top], fixed = TRUE)
+    if (!identical(x, y)) .write_bytes(.lines_text(y), g)
+  }
+  invisible(files)
 }
 
 # The form of the SPEC the installed tflspec reads and writes (study.yml's

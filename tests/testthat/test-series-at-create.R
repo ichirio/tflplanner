@@ -115,3 +115,45 @@ test_that("a copy that names its package but has no R/ takes R/ at the next copy
   expect_identical(sort(list.files(file.path(to, "R"), "[.][Rr]$")), sac_r_files())
   expect_true(all(r$status[startsWith(basename(r$file), "sample_")] == "copied"))
 })
+
+test_that("a study copied from one with files of its own has them all: its setup runs, and a report", {
+  skip_on_cran()
+  local_home()
+  a <- suppressMessages(.create_sample01(run = FALSE))
+  put <- function(lines, ...) {
+    f <- file.path(a$path, ...)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeLines(lines, f)
+  }
+  add <- function(lines, ...) put(c(readLines(file.path(a$path, ...)), lines), ...)
+  add("company_word <- \"changed in this study\"", "programs", "company_setup.R")
+  add("source(\"programs/shared/own.R\")", "programs", "study_user.R")
+  put(c("own_word <- 1", "source(\"programs/shared/more.R\")"), "programs", "shared", "own.R")
+  put("more_word <- 2", "programs", "shared", "more.R")
+  put("a note of the study's", "spec", "notes", "a.md")
+  put("- text: agreed with the team", "spec", "_assumptions.yml")
+  put("not the study's", "runs", "old", "x.txt")
+  src <- open_study("SAMPLE-01")
+  b <- suppressMessages(create_study("COPY-01", series = "tflspec_v1", planner = src$planner))
+  own <- c("programs/ard/functions/ard_cv_geomean.R", "programs/study_user.R", "programs/shared/own.R",
+           "programs/shared/more.R", "spec/notes/a.md", "spec/_assumptions.yml",
+           "spec/adam_meta/define_xml.yml", "spec/series/tflspec_v1/templates/compact.yml")
+  for (f in own) expect_identical(readLines(file.path(b$path, f)), readLines(file.path(a$path, f)), label = f)
+  expect_false(file.exists(file.path(b$path, "runs", "old", "x.txt")))
+  x <- readLines(file.path(b$path, "programs", "company_setup.R"))
+  expect_false(any(grepl("SAMPLE-01", x, fixed = TRUE)))
+  expect_true("company_word <- \"changed in this study\"" %in% x)
+  # every report's definition as it was, no other SPEC file
+  ls <- function(s) list.files(file.path(s$path, "spec"), recursive = TRUE)
+  expect_setequal(ls(b), ls(a))
+  # (the data are not a copy's: put there by hand)
+  d <- list.files(file.path(a$path, "data", "adam"), full.names = TRUE)
+  file.copy(d, file.path(b$path, "data", "adam"))
+  words <- .run_rscript(c("source(\"programs/study_setup.R\")", "cat(company_word, own_word + more_word)"),
+                        wd = b$path, timeout = 120)
+  expect_identical(words$status, 0L)
+  expect_match(words$stdout, "changed in this study 3", fixed = TRUE)
+  r <- suppressMessages(run_batch(open_study("COPY-01"), only = "T-14-1-1"))
+  expect_true(r$ok)
+  expect_length(list.files(b$path, "T-14-1-1[.]rtf$", recursive = TRUE), 1L)
+})
