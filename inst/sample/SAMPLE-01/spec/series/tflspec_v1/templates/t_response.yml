@@ -102,8 +102,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Responders", ja: "奏効とする区分"}
-    description: "The categories that count as a response; the heading of the rate names them. A value neither the code list nor the data have stops the report, naming the ones there are. A subject with no record is no responder."
-    help: {ja: "奏効とする区分。奏効率の見出しに、この値を示す。コードリストにもデータにもない値を書くと、ある値を示して止まる。レコードがない被験者は、奏効例に数えない。"}
+    description: "The categories that count as a response; the heading of the rate names them. A RECIST category (CR, PR, SD, PD, NE) that nobody has counts 0; any other value neither the code list nor the data have stops the report, naming the ones there are. A subject with no record is no responder."
+    help: {ja: "奏効とする区分。奏効率の見出しに、この値を示す。誰にもない RECIST の区分（CR、PR、SD、PD、NE）は、0 件として数える。ほかの値で、コードリストにもデータにもない物を書くと、ある値を示して止まる。レコードがない被験者は、奏効例に数えない。"}
   stats:
     type: list<enum[rate|diff|odds_ratio|pvalue|categories]>
     input: pick
@@ -478,7 +478,7 @@ data:
   - id: resp_sub
     from: adsl_sub
     join: {data: adrs_sub, vars: ["{value}"]}
-    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders")'
+    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders", zero = c("CR", "PR", "SD", "PD", "NE"))'
 analysis:
   - id: BIGN
     label: Subjects per group
