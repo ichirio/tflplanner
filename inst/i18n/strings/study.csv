@@ -301,3 +301,5 @@
 "Files of the old ID are still in the folder: %s. Delete them if you do not need them.","前の ID のファイルがフォルダに残っています: %s。いらなければ削除してください。"
 "Another report is open now: what you typed there is gone.","別の帳票が開いたので、この入力は消えました。"
 "Even if you save, what you typed there is gone when you go on.","保存しても、移るとこの入力は消えます。"
+"The files below hold something this version does not read. Nobody changed them: they are as they were when the study was last saved. The reason beside each file says where it is and what is wrong. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.","下のファイルには、この版では読み込めない記述があります。ファイルは変更されておらず、最後に保存した時のままです。各ファイルの理由に、場所と、読み込めない訳を示しています。ファイルはそのまま残してあり、試験は最後に保存した状態で開いています。解決するまで保存はできません。"
+"Change the files as each reason says, then press ""Read the files again"". If a reason is not clear, show this message to the person who looks after tflplanner.","各理由を見てファイルを直してから、「ファイルを読み直す」を押してください。理由が分かりにくい時は、この画面を tflplanner の担当者に見せてください。"
