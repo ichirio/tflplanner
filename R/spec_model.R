@@ -699,7 +699,8 @@
         output = {
           gone <- names(sp$where)[sp$where == r]
           kept <- .spec_output_parts(sp$outputs[gone], was, r, new$outputs[names(new$where)[new$where == r]],
-                                     study = sp$study)
+                                     study = sp$study, file_text = old_text,
+                                     copy_text = .copy_source_text(sp, names(new$where)[new$where == r]))
           sp$outputs[gone] <- NULL
           sp$where <- sp$where[!names(sp$where) %in% gone]
           for (id in names(kept$outputs)) {
@@ -707,6 +708,8 @@
             sp$where[[id]] <- r
           }
           if (!is.null(kept$text)) sp$text[[r]] <- kept$text
+          # (the comments of the file before stand where they stood)
+          sp$text[[r]] <- tryCatch(.keep_comment_lines(sp$text[[r]], old_text), error = function(e) sp$text[[r]])
         },
         study = {
           # study.yml as the writer writes it, with every key of the spec's
@@ -886,8 +889,12 @@
 # the bridge's.  The reports to put, and the file's text when it is not
 # the bridge's.  (A file of several reports, or a report new or gone, is
 # the bridge's.)
-.spec_output_parts <- function(spec, was, rel, now, study = NULL) {
+.spec_output_parts <- function(spec, was, rel, now, study = NULL, file_text = NULL, copy_text = NULL) {
   whole <- list(outputs = now, text = NULL)
+  # a report made as a copy of another: its conditions keep the form they have in the original's file
+  if (!is.null(copy_text) && length(now) == 1L && (is.null(was) || !rel %in% names(was$text))) {
+    return(.spec_copy_parts(now, copy_text))
+  }
   if (is.null(was) || !rel %in% names(was$text) || length(spec) != 1L || length(now) != 1L) {
     return(whole)
   }
@@ -909,18 +916,43 @@
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
-  # (a condition that was a map and says the same R now is that map again, an old `!r` stays: SR1535)
-  m <- tryCatch(tflspec::.where_keep_forms(m, spec[[1L]]), error = function(e) m)
-  # (the report's data rows: a condition the edit changed is a map when the old was one or there was none and the R fits one)
-  if (is.list(m$data) && is.null(names(m$data)) && length(m$data)) {
-    m$data <- tryCatch(.where_rows_forms(m$data, spec[[1L]]$data), error = function(e) m$data)
+  # (the report's data rows, the file's own text before: a condition that was a map and says the same
+  # R now is that map again, a changed one by the rule of one condition, an old `!r` stays: SR1535)
+  if (is.list(m$ard$analysis_data) && is.null(names(m$ard$analysis_data)) && length(m$ard$analysis_data)) {
+    old <- tryCatch(.where_old_rows(file_text %||% was$text[[rel]]), error = function(e) NULL)
+    m$ard$analysis_data <- tryCatch(.where_rows_forms(m$ard$analysis_data, old), error = function(e) m$ard$analysis_data)
   }
   if (identical(m, now[[1L]])) return(whole)
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_output(m, f)
+  txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  # (the comments of the file before stand where they stood)
+  txt <- tryCatch(.keep_comment_lines(txt, file_text), error = function(e) txt)
+  list(outputs = stats::setNames(list(m), m$id), text = txt)
+}
+
+# A report made as a copy (`now`: the bridge's, one report; `copy_text`: the
+# original's file text): its data rows' conditions put back as the original's
+# file had them, and the original's comments above the lines they stood above.
+.spec_copy_parts <- function(now, copy_text) {
+  whole <- list(outputs = now, text = NULL)
+  m <- now[[1L]]
+  old <- tryCatch(.where_old_rows(copy_text), error = function(e) NULL)
+  if (is.null(old)) return(whole)
+  if (is.list(m$ard$analysis_data) && is.null(names(m$ard$analysis_data)) && length(m$ard$analysis_data)) {
+    m$ard$analysis_data <- tryCatch(.where_rows_forms(m$ard$analysis_data, old), error = function(e) m$ard$analysis_data)
+  }
+  if (is.list(m$data) && is.null(names(m$data)) && length(m$data)) {
+    m$data <- tryCatch(.where_rows_forms(m$data, old), error = function(e) m$data)
+  }
+  if (identical(m, now[[1L]])) return(whole)
+  f <- tempfile("tflplanner-output", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(m, f)
+  txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
   list(outputs = stats::setNames(list(m), m$id),
-       text = readLines(f, encoding = "UTF-8", warn = FALSE))
+       text = tryCatch(.keep_comment_lines(txt, copy_text), error = function(e) txt))
 }
 
 # A template report's own items after an edit of its sheets: `was` and
@@ -1364,7 +1396,9 @@
     tflspec::tfl_write_output(output, f)
     sp$outputs[[output_id]] <- output
     sp$where[[output_id]] <- rel
-    sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    # (the comments of the file before stand where they stood)
+    sp$text[[rel]] <- tryCatch(.keep_comment_lines(txt, sp$text[[rel]]), error = function(e) txt)
   }
   p$spec <- sp
   .spec_view_output(p, output_id, content_only = content_only && !is.null(output),
@@ -1567,4 +1601,13 @@
     for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
   }
   if (length(ids)) unique(ids)
+}
+
+# The file text of the report the (one) report of a file was copied from, when the
+# planner knows it (copy_output() notes it); NULL otherwise.
+.copy_source_text <- function(sp, ids) {
+  if (length(ids) != 1L) return(NULL)
+  from <- sp$copied_from[[ids]]
+  if (is.null(from) || !from %in% names(sp$where)) return(NULL)
+  sp$text[[sp$where[[from]]]]
 }

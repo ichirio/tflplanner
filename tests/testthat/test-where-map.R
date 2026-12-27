@@ -184,3 +184,67 @@ test_that("a report's data rows written anew: the unchanged map stays, a changed
   new[[2L]]$where <- r("AGE > 65")
   expect_s3_class(.where_rows_forms(new, old)[[2L]]$where, "tfl_r")
 })
+
+where_report_text <- function(s, id) readLines(file.path(s$path, "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8", warn = FALSE)
+
+test_that("a report's data rows through the app's save: the other map and the comment stand, a changed one is a map, a range is !r, a new one a map", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-2.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  i <- grep("^data:", l)
+  j <- grep("^analysis:", l)
+  skip_if(!length(i) || !length(j))
+  writeLines(c(l[seq_len(i)], "  # the safety set, by hand", "  - id: adsl_saf", "    from: ADSL", "    where: {SAFFL: Y}",
+               "  - id: adtte_saf_ttskin", "    from: ADTTE", "    subjects_in: adsl_saf", "    where: {PARAMCD: TTSKIN}",
+               l[j:length(l)]), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  set_where <- function(p, w, id = "adtte_saf_ttskin", old = id, from = "ADTTE", subj = "adsl_saf")
+    set_analysis_data(p, "T-14-2-2", id, from = from, subjects_in = subj, where = w, old = old)
+  p <- save_p(set_where(s$planner, 'PARAMCD == "TTDEATH"'))
+  x <- paste(where_report_text(s, "T-14-2-2"), collapse = "\n")
+  expect_match(x, "# the safety set, by hand", fixed = TRUE)
+  expect_match(x, "SAFFL: '?Y'?")          # the other row: still its map
+  expect_match(x, "PARAMCD: '?TTDEATH'?")  # the changed one: a map
+  expect_false(grepl("!r", sub("^.*?data:", "", sub("analysis:.*$", "", x)), fixed = TRUE))
+  p <- save_p(set_where(p, "AVAL > 30"))
+  x <- paste(where_report_text(s, "T-14-2-2"), collapse = "\n")
+  expect_match(x, "where: !r AVAL > 30", fixed = TRUE)
+  expect_match(x, "SAFFL: '?Y'?")
+  expect_match(x, "# the safety set, by hand", fixed = TRUE)
+  p <- save_p(set_analysis_data(p, "T-14-2-2", "adnew", from = "ADTTE", subjects_in = "adsl_saf", where = 'PARAMCD == "TTX"'))
+  expect_match(paste(where_report_text(s, "T-14-2-2"), collapse = "\n"), "PARAMCD: '?TTX'?")
+})
+
+test_that("a listing's condition: saved without a change the file is as it was; a changed one is a map; a copy and an undo keep the maps", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "L-16-2-7.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  l <- sub('    where: !r AESEV == "SEVERE" & TRTEMFL == "Y"', "    where: {AESEV: SEVERE, TRTEMFL: Y}", l, fixed = TRUE)
+  l <- append(l, "  # the severe ones only, by hand", after = grep("^data:", l))
+  writeLines(l, f)
+  orig <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  p0 <- save_p(s$planner)
+  expect_identical(where_report_text(s, "L-16-2-7"), orig)
+  row <- lf_rows(p0, "listings", "L-16-2-7")
+  row$where <- 'AESEV == "MODERATE" & TRTEMFL == "Y"'
+  p1 <- save_p(set_lf_rows(p0, "listings", "L-16-2-7", row[setdiff(names(row), "output_id")]))
+  x <- paste(where_report_text(s, "L-16-2-7"), collapse = "\n")
+  expect_match(x, "AESEV: '?MODERATE'?")
+  expect_match(x, "TRTEMFL: '?Y'?")
+  expect_match(x, "# the severe ones only, by hand", fixed = TRUE)
+  # a copy: its condition is the map, not !r
+  p2 <- save_p(copy_output(p1, "L-16-2-7", "L-16-2-8"))
+  y <- paste(where_report_text(s, "L-16-2-8"), collapse = "\n")
+  expect_match(y, "AESEV: '?MODERATE'?")
+  expect_false(grepl("!r AESEV", y, fixed = TRUE))
+  # an undo: the planner as it was before the edit is the one saved again
+  p3 <- save_p(p0)
+  expect_match(paste(where_report_text(s, "L-16-2-7"), collapse = "\n"), "AESEV: '?SEVERE'?")
+})
