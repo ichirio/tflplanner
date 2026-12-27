@@ -568,6 +568,8 @@ copy_output <- function(x, from, to) {
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)
   if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
+  # (noted for the save: the copy's conditions keep the form the original's file has them in)
+  if (!is.null(x$spec)) x$spec$copied_from[[to]] <- from
   .spec_put_template_report(x, kept$output, to)
 }
 

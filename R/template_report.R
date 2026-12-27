@@ -446,6 +446,7 @@
 .tpl_r_text <- function(x) {
   if (is.null(x) || !length(x)) return("")
   if (inherits(x, "tfl_r") || is.character(x)) return(paste(as.character(unclass(x)), collapse = "\n"))
+  if (.is_where_map(x) || (is.list(x) && is.null(names(x)) && any(vapply(x, .is_where_map, NA)))) return(.where_value_r(x))
   paste(deparse(x, width.cutoff = 500L), collapse = " ")
 }
 
@@ -868,6 +869,9 @@
   if (identical(type, "table")) v <- .tbl_keep_entries(v, shown)
   if (type %in% c("list", "lines", "columns")) v <- .tpl_drop_empty(v)
   if (is.null(v)) return(NULL)
+  # (a condition keeps the form it was written in: a map stays a map while the
+  # R fits one, R/where_map.R)
+  if (identical(type, "r") && identical(prm$def$input, "condition")) v <- .where_keep_form(v, shown)
   if (echo && !is.null(shown) && identical(v, .tpl_untouched(shown, type, prm))) return(NULL)
   v
 }
