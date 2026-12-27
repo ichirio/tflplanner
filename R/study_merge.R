@@ -31,13 +31,23 @@
   s
 }
 
+# A planner with its spec's files in one order: opened, they are as the folder
+# lists them, saved as they were written
+.files_in_order <- function(p) {
+  for (k in c("text", "outputs", "where")) {
+    x <- p$spec[[k]]
+    if (!is.null(names(x))) p$spec[[k]] <- x[order(names(x), method = "radix")]
+  }
+  p
+}
+
 .merge_saved <- function(study, base, home) {
   # (nobody saved since this session did: the state on disk is the one it
   # wrote, from the planner it is based on -- nothing to merge, #417)
   f <- .state_file(study$meta$study_id, home)
   seen <- .state_seen[[f]]
   if (!is.null(seen) && file.exists(f) && identical(unname(tools::md5sum(f)), seen$md5) &&
-      identical(base$planner, seen$planner)) {
+      identical(.files_in_order(base$planner), .files_in_order(seen$planner))) {
     return(study)
   }
   st <- .read_state(study$meta$study_id, home)
@@ -95,8 +105,8 @@
   # (files that do not read: the save's own check of them stops it)
   there <- tryCatch(.spec_load(disk$path), error = function(e) NULL)
   if (is.null(there)) return(as_is)
-  here <- .spec_in_step(mine$planner)$spec
-  was <- .spec_in_step(base$planner)$spec
+  here <- .spec_now(mine$planner)
+  was <- .spec_now(base$planner)
   clash <- character()
 
   # the study's files but those the sheets write whole
