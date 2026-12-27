@@ -213,6 +213,22 @@
   list(text = intToUtf8(cp[keep]), at = which(keep))
 }
 
+# The same text with one plain sign for each character outside ASCII, the
+# places as they were: a search in a long text of such characters counts
+# from its start at each match (1 s for a kit's 190,000 characters, 0.03 s
+# so).  Signs of their own: those of "subject" and "patient" (1 to 4) and the
+# three that count people (5)
+.ai_quick_text <- function(x) {
+  cp <- utf8ToInt(x)
+  if (anyNA(cp)) return(x)
+  far <- which(cp > 126L)
+  if (!length(far)) return(x)
+  own <- match(cp[far], c(0x88abL, 0x9a13L, 0x8005L, 0x60a3L, 0x540dL, 0x4ebaL, 0x4f8bL))
+  cp[far] <- c(1L, 2L, 3L, 4L, 5L, 5L, 5L)[own]
+  cp[far][is.na(own)] <- 6L
+  intToUtf8(cp)
+}
+
 # Where a text (one string) names a subject of `ids` (.ai_subject_ids()'s
 # `subject`): a data frame of `start` and `len`, in the text's order, none
 # inside another.  The one rule of what is taken out of a message
@@ -232,14 +248,16 @@
   if (!length(ids) || (of$digit && !grepl("[0-9\uff10-\uff19]", text, perl = TRUE))) return(none)
   plain <- .ai_plain_text(text)
   text <- plain$text
+  quick <- .ai_quick_text(text)
   got <- none
-  take <- function(rx, keep = function(x) rep(TRUE, length(x))) {
-    m <- gregexpr(rx, text, perl = TRUE)[[1L]]
+  take <- function(rx, keep = NULL, x = quick) {
+    m <- gregexpr(rx, x, perl = TRUE)[[1L]]
     if (m[1L] < 0L) return(invisible())
     len <- attr(m, "match.length")
-    k <- keep(substring(text, m, m + len - 1L))
+    k <- if (is.null(keep)) rep(TRUE, length(m)) else keep(substring(x, m, m + len - 1L))
     got <<- rbind(got, data.frame(start = as.integer(m)[k], len = len[k]))
   }
+  of_text <- function(id) if (grepl("[^ -~]", id, perl = TRUE)) text else quick
   digits <- of$digits
   # the ids written out (only those in the text are looked for)
   here <- vapply(of$flat, grepl, NA, x = .ai_squash(text), fixed = TRUE, USE.NAMES = FALSE)
@@ -251,9 +269,9 @@
     } else if (nchar(of$flat[k]) >= 6L && grepl("[0-9]", ids[k])) {
       take(paste0("(?i)", if (grepl("^[^A-Za-z]", ids[k])) "(?<![0-9])(?<!(?<![0-9])0[.])",
                   paste(vapply(of$parts[[k]], .ai_literal, ""), collapse = "[ \t_./-]*(?:[_./-][ \t]*\n[ \t]*)?"),
-                  if (grepl("[0-9]$", ids[k])) "(?![0-9])" else "(?![A-Za-z0-9])"))
+                  if (grepl("[0-9]$", ids[k])) "(?![0-9])" else "(?![A-Za-z0-9])"), x = of_text(ids[k]))
     } else {
-      take(paste0(if (grepl("[0-9]", ids[k])) "(?i)", .ai_word(ids[k])))
+      take(paste0(if (grepl("[0-9]", ids[k])) "(?i)", .ai_word(ids[k])), x = of_text(ids[k]))
     }
   }
   # without the first parts
@@ -272,12 +290,12 @@
   }
   if (length(of$numbers)) {
     # (not the id of something else: "site ID 101")
-    take(paste0("(?i)(?:(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005",
+    take(paste0("(?i)(?:(?:subject|patient|participant|u?subjid|\001\002\003|\004\003",
                 "|(?<![A-Za-z0-9_])pts?|(?<![A-Za-z0-9_])(?<![A-Za-z] )id",
                 "|(?:randomi[sz]ation|screening) (?:id|no|number)(?![A-Za-z]))",
                 "[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?",
                 "|the first(?: is|:)[^A-Za-z0-9\n]{1,3})",
-                "\\K[0-9]++(?![A-Za-z0-9_%]| ?[\u540d\u4eba\u4f8b]|[.][0-9])"),
+                "\\K[0-9]++(?![A-Za-z0-9_%]| ?\005|[.][0-9])"),
          function(x) x %in% of$numbers)
   }
   if (!nrow(got)) return(none)
