@@ -3,7 +3,7 @@
 # there for the parts after it (.srv_keep()).
 .srv_first_table <- function() {
   shiny::observeEvent(input$copy, {
-    if (need_current()) ask_id(sprintf(t("Copy %s"), current()), "copy_ok",
+    if (need_current() && !leave_stop()) ask_id(sprintf(t("Copy %s"), current()), "copy_ok",
                                paste0(current(), "_2"))
   })
   shiny::observeEvent(input$copy_ok, {
@@ -14,16 +14,20 @@
     after_id_change(guarded(copy_output(rv$p, current(), id)), id)
   })
   shiny::observeEvent(input$rename, {
-    if (need_current()) ask_id(sprintf(t("Rename %s"), current()),
+    if (need_current() && !leave_stop()) ask_id(sprintf(t("Rename %s"), current()),
                                "rename_ok", current())
   })
   shiny::observeEvent(input$rename_ok, {
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
-    after_id_change(guarded(rename_output(rv$p, current(), id)), id)
+    was <- rv$p
+    from <- current()
+    p <- guarded(rename_output(was, from, id))
+    if (!is.null(p) && !identical(from, id)) renamed_note(was, from)
+    after_id_change(p, id)
   })
   shiny::observeEvent(input$remove, {
-    if (!need_current()) return()
+    if (!need_current() || leave_stop()) return()
     readers <- .figs_reading_table(rv$p, current())
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Delete %s"), current()),

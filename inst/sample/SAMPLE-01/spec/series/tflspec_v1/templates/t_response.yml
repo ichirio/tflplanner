@@ -478,7 +478,7 @@ data:
   - id: resp_sub
     from: adsl_sub
     join: {data: adrs_sub, vars: ["{value}"]}
-    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders", zero = c("CR", "PR", "SD", "PD", "NE"))'
+    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders", zero = c(CR = "Complete Response", PR = "Partial Response", SD = "Stable Disease", PD = "Progressive Disease", NE = "Not Evaluable"))'
 analysis:
   - id: BIGN
     label: Subjects per group
