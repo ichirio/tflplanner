@@ -225,11 +225,7 @@ ai_api_jobs_panel <- function(ns) {
                  if (part) t("A request that was sent before is sent once more. It costs once more.") else
                    t("Every request is sent once more. It costs once more."))
     },
-    footer = shiny::tagList(
-      shiny::modalButton(t("Cancel")),
-      shiny::actionButton(ns("api_send_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);",
-                          disabled = if (!is.null(summary$error)) NA)))
+    footer = .ai_send_footer(ns("api_send_go"), t, summary))
 }
 
 # A state's word and colour.  A job that came to its end with requests

@@ -317,11 +317,7 @@ ai_questions_panel <- function(ns, t) {
     .ai_summary_said(summary, t),
     if (is.null(summary$error)) .ai_unread_said(unread, t),
     shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
-    footer = shiny::tagList(
-      shiny::modalButton(t("Cancel")),
-      shiny::actionButton(ns("q_send_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);",
-                          disabled = if (!is.null(summary$error)) NA)))
+    footer = .ai_send_footer(ns("q_send_go"), t, summary))
 }
 
 # The server part, in the AI module: `path()` the study's folder, `jobs()`

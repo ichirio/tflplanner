@@ -222,12 +222,12 @@ test_that("a summary of an earlier version is made again before a send; the dial
   expect_match(paste(readLines(old_summary_kept(d)), collapse = "\n"), "words of one person", fixed = TRUE)
   expect_match(html(.ai_summary_said(note, t)), "was made again from the data", fixed = TRUE)
   expect_match(html(.ai_summary_said(note, t)), note$backup, fixed = TRUE)
-  expect_no_match(html(.ai_summary_said(note, t)), "changed by hand", fixed = TRUE)
+  expect_no_match(html(.ai_summary_said(note, t)), "may have been changed", fixed = TRUE)
   # edited after the study was prepared: said, with the word to look first
   d <- old_summary_study(edited = TRUE)
   note <- .ai_summary_ready(d)
   expect_true(note$edited)
-  expect_match(html(.ai_summary_said(note, t)), "changed by hand; the old one with the changes is in ai/.backup/", fixed = TRUE)
+  expect_match(html(.ai_summary_said(note, t)), "It may have been changed after the study was prepared; it is kept as it was in ai/.backup/", fixed = TRUE)
   expect_match(html(.ai_summary_said(note, t)), "Look at the new one before you send", fixed = TRUE)
   # (said again in the next dialog, until a send starts; made once: what a person then edits stays)
   cat("<!-- a value taken out -->\n", file = file.path(d, "ai", "adam_summary.md"), append = TRUE)
@@ -253,13 +253,38 @@ test_that("the data not there: the dialog and the send say what to do, and nothi
   unlink(list.files(file.path(d, "adam"), full.names = TRUE))
   e <- .ai_summary_ready(d)
   expect_match(paste(as.character(.ai_summary_said(e, function(x) x)), collapse = ""), "ADaM files back where they were, or prepare the study again", fixed = TRUE)
-  # no "Send" to press in the dialog, and no other word on what is sent
+  # each dialog before a send: why, the files, "Close"; no "Send", no other word on what is sent
+  t <- function(x) x
+  html <- function(x) paste(as.character(x), collapse = "")
   can <- list(n = 1L, pick = "a", conn = list(name = "c", model = "m"), before = FALSE)
-  off <- function(note) paste(as.character(.ai_jobs_modal(can, FALSE, identity, function(x) x, unread = "ADSL", summary = note)), collapse = "")
-  expect_match(off(e), "id=\"api_send_go\"[^>]*disabled")
-  expect_no_match(off(e), "could not be read: ADSL", fixed = TRUE)
-  expect_no_match(off(NULL), "id=\"api_send_go\"[^>]* disabled(=|>| )")
-  expect_match(off(NULL), "could not be read: ADSL", fixed = TRUE)
+  dialogs <- list(
+    function(note) .ai_jobs_modal(can, FALSE, identity, t, unread = "ADSL", summary = note),
+    function(note) .ai_jobs_modal(c(can, list(rest = "a")), TRUE, identity, t, unread = "ADSL", summary = note),
+    function(note) .ai_questions_modal("a", can$conn, identity, t, d, unread = "ADSL", summary = note),
+    function(note) .ai_fix_modal("T-1", list(request = "r", text = "x", tokens = 1), can$conn, FALSE, identity, t, unread = "ADSL", summary = note))
+  for (m in dialogs) {
+    x <- html(m(e))
+    expect_no_match(x, ">Send</button>|_go\"")
+    expect_match(x, ">Close</button>", fixed = TRUE)
+    expect_match(x, "Files that could not be read: ADAE", fixed = TRUE)
+    expect_no_match(x, "These datasets could not be read", fixed = TRUE)
+    x <- html(m(NULL))
+    expect_match(x, "_go\"")
+    expect_match(x, "These datasets could not be read: ADSL", fixed = TRUE)
+  }
+  # and the question to the AI, in its place on the page: nothing to press
+  ask <- function(...) {
+    out <- NULL
+    shiny::testServer(function(input, output, session) ai_ask_server("q", d, "demographics-1", "Q1", function(...) NULL, t = t, session = session), {
+      session$setInputs(`q-open` = 1)
+      out <<- list(go = html(output$`q-go`$html), own = html(output$`q-own`$html))
+    })
+    out
+  }
+  x <- testthat::with_mocked_bindings(ask(), .ai_api_ask_question = function(...) list(id = "Q1", request = "demographics-1", text = "?"),
+                                      tfl_ai_api_ask = function(...) list(tokens = 10))
+  expect_match(x$go, "ai-summary-renewed", fixed = TRUE)
+  expect_no_match(paste(x$go, x$own), "<button")
   for (f in c(tfl_ai_api_run, tfl_ai_api_start)) {
     x <- expect_error(suppressMessages(f(d, requests = "demographics-1", connection = "claude")), class = "error")
     expect_match(conditionMessage(x), "nothing was sent or built", fixed = TRUE)

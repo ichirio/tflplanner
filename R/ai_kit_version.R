@@ -430,8 +430,8 @@
   note$backup <- kept$backup
   .ai_summary_note(dir, note)
   if (look && note$edited && interactive() && is.null(shiny::getDefaultReactiveDomain())) {
-    stop(sprintf(paste0("%s: nothing was sent yet. ai/adam_summary.md was made again from the data; it had been changed after the study was ",
-                        "prepared, and the old one with the changes is in %s. Look at the new one, then send again."), fn, note$backup))
+    stop(sprintf(paste0("%s: nothing was sent yet. ai/adam_summary.md was made again from the data. The old one may have been changed after the ",
+                        "study was prepared; it is kept as it was in %s. Look at the new one, then send again."), fn, note$backup))
   }
   invisible(note)
 }
@@ -440,7 +440,18 @@
 # be said, or `error`, why it could not be made
 .ai_summary_ready <- function(dir) {
   got <- tryCatch(suppressMessages(.ai_summary_renew(dir, "tfl_ai_api_start()")), error = function(e) list(error = conditionMessage(e)))
-  if (!is.null(got$error)) got else .ai_summary_note(dir)
+  if (is.null(got$error)) return(.ai_summary_note(dir))
+  got$unread <- setdiff(tryCatch(.ai_subject_ids(dir)$unread, error = function(e) character()), .ai_no_data)
+  got
+}
+
+# The buttons of a dialog before a send: where nothing can go, none to send
+.ai_send_footer <- function(id, t, summary = NULL) {
+  if (!is.null(summary$error)) return(shiny::modalButton(t("Close")))
+  shiny::tagList(
+    shiny::modalButton(t("Cancel")),
+    shiny::actionButton(id, t("Send"), class = "btn-primary",
+                        onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);"))
 }
 
 # Said in the dialogs before a send
@@ -448,9 +459,10 @@
   if (is.null(note)) return(NULL)
   shiny::div(class = "alert alert-warning py-2 ai-summary-renewed", role = "alert",
              if (!is.null(note$error)) {
-               t("The data summary for the AI (ai/adam_summary.md) was written by an earlier version, which lists values of single subjects, and it could not be made again from the data. Put the study's ADaM files back where they were, or prepare the study again in step 1. Until then nothing is sent.")
+               shiny::tagList(t("The data summary for the AI (ai/adam_summary.md) was written by an earlier version, which lists values of single subjects, and it could not be made again from the data. Put the study's ADaM files back where they were, or prepare the study again in step 1. Until then nothing is sent."),
+                              if (length(note$unread)) shiny::div(sprintf(t("Files that could not be read: %s."), paste(note$unread, collapse = ", "))))
              } else if (isTRUE(note$edited)) {
-               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version listed values of single subjects. It had been changed by hand; the old one with the changes is in %s. Look at the new one before you send."),
+               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version listed values of single subjects. It may have been changed after the study was prepared; it is kept as it was in %s. Look at the new one before you send."),
                        note$backup)
              } else {
                sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version listed values of single subjects. The old one is in %s."),
