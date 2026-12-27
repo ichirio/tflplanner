@@ -235,7 +235,9 @@
     r <- of[[k]]
     text <- if (is.na(at[k])) r$question else new_text[at[k]]
     rec[[dec$id[k]]] <- c(list(request = request, id = .ai_api_sources(to[k], request)$id), if (length(text)) list(question = text),
-                          if (length(r$default)) list(default = r$default))
+                          if (length(r$default)) list(default = r$default),
+                          # (its question came back after another was asked: .ai_api_answers_newer())
+                          if (kind[k] == "answer" && (isTRUE(r$back) || src$kind[k] == "answered before")) list(back = TRUE))
   }
   changed <- which(own & to != dec$source)
   if (length(changed)) {
@@ -274,6 +276,23 @@
                     question = vapply(at, function(k) as.character(.ai_api_line_rec(rec, dec, src, k)$question %||% NA_character_)[1L], ""),
                     answer = dec$decision[at], when = src$when[at], decision = dec$id[at], stringsAsFactors = FALSE)
   rownames(out) <- NULL
+  out
+}
+
+# The answers whose question came back in its old words while a newer answer
+# of the request stands among those given before, which the AI goes by:
+# request, id, when (the newer one's)
+.ai_api_answers_newer <- function(study_dir, before = .ai_api_answers_before(study_dir)) {
+  dec <- tfl_ai_decisions_read(study_dir)
+  src <- .ai_api_sources(dec$source)
+  rec <- .ai_api_answers_read(study_dir)
+  out <- data.frame(request = character(), id = character(), when = character(), stringsAsFactors = FALSE)
+  for (k in which(src$kind %in% "answer")) {
+    if (!isTRUE(.ai_api_line_rec(rec, dec, src, k)$back)) next
+    w <- before$when[before$request %in% src$request[k] & !is.na(before$when)]
+    if (!is.na(src$when[k])) w <- w[w > src$when[k]]
+    if (length(w)) out[nrow(out) + 1L, ] <- list(src$request[k], src$id[k], max(w))
+  }
   out
 }
 
@@ -660,6 +679,7 @@ tfl_ai_api_answer <- function(study_dir, answers) {
         x <- dec[k, , drop = FALSE]
         x$source <- .ai_api_line_source("answer", id, r, .ai_api_answer_when())
         tfl_ai_decisions_write(study_dir, x)
+        for (d in dec$id[k]) rec[[d]]$back <- NULL
         dec <- tfl_ai_decisions_read(study_dir)
         src <- .ai_api_sources(dec$source, names(ids))
       }

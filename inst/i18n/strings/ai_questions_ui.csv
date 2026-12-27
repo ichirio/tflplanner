@@ -43,4 +43,5 @@
 "Not every answer is in ai/decisions.md after the write: %s. Look at the file, and answer again.","保存したあと ai/decisions.md を読み直すと、入っていない答えがありました: %s。ファイルを確かめて、もう一度答えてください。"
 "Answered on","答えた日時"
 "Take back","取り消す"
-"The drafts were made with these answers. After taking one back, send its request again to have them follow.","ドラフトは、これらの回答をもとに作られています。取り消したあとは、その依頼をもう一度送ると、ドラフトにも反映されます。"
+"The drafts were made with these answers. After taking one back, send its request again in step 2 to have them follow.","下書きは、これらの答えをもとに作られています。取り消したあとは、手順 2 でその依頼を送り直すと、下書きにも反映されます。"
+"A newer answer is under ""Answered before"" (%s).","より新しい答えが「前に答えたもの」にあります（%s）。"

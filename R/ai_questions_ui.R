@@ -302,7 +302,7 @@ ai_questions_panel <- function(ns, t) {
   shiny::tags$details(
     class = "aq-before",
     shiny::tags$summary(sprintf(t("Answered before: %d (kept in ai/decisions.md; the AI goes by them)"), nrow(b))),
-    shiny::div(class = "small text-muted", t("The drafts were made with these answers. After taking one back, send its request again to have them follow.")),
+    shiny::div(class = "small text-muted", t("The drafts were made with these answers. After taking one back, send its request again in step 2 to have them follow.")),
     shiny::tags$table(
       class = "table table-sm mb-0",
       shiny::tags$thead(shiny::tags$tr(lapply(c(t("Request"), t("No."), t("Question then"), t("Answer"), t("Answered on"), ""), shiny::tags$th))),
@@ -396,7 +396,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     if (is.null(p)) return(read(NULL))
     reads <<- reads + 1L
     read(tryCatch(list(p = p, q = tfl_ai_api_questions(p), send = .ai_api_answered(p)$send,
-                       before = .ai_api_answers_before(p), wrong = .ai_api_answers_misplaced(p)),
+                       before = .ai_api_answers_before(p), newer = .ai_api_answers_newer(p), wrong = .ai_api_answers_misplaced(p)),
                   error = function(e) list(p = p, q = NULL, send = character(), before = NULL)))
   })
 
@@ -423,6 +423,11 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       y <- .ai_questions_state(r, is_dirty(r), x$send %||% character(), t, !nzchar(field(r$n)))
       # (an answer's date beside what is said of it)
       if ("aq-answered" %in% y$cls && !is.na(r$when)) y$note <- paste0(y$note, " (", .ai_questions_when(r$when), ")")
+      # (its question came back: the AI goes by the newer answer)
+      w <- x$newer$when[x$newer$request %in% r$request & x$newer$id %in% r$id]
+      if ("aq-answered" %in% y$cls && length(w)) {
+        y$note <- paste(y$note, sprintf(t("A newer answer is under \"Answered before\" (%s)."), .ai_questions_when(w[1L])))
+      }
       y
     })
     n_dirty(sum(vapply(st, function(s) "aq-dirty" %in% s$cls, NA)))
@@ -614,6 +619,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
         rows[[names(ch)[i]]]$touched <<- NULL
       }
     }
+    # (what is read again may be the same as before: the marks then change here alone)
+    tell()
     again()
   })
   # a row of a question gone, its text thrown away

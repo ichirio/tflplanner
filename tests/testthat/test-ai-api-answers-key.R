@@ -457,22 +457,53 @@ test_that("the same text given again holds from now on, when another answer has 
   expect_identical(tfl_ai_api_questions(d)$answered_at, "2026-01-05 09:15:00")
   # on the screen: typed in, the same in the end, and Save
   now <- "2026-01-07 11:00:00"
+  told <- list()
+  said <- function() utils::tail(told, 1L)[[1L]]$rows[[1L]]$note
   shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) told[[length(told) + 1L]] <<- message
     session$userData$q <- ai_questions_server(input, output, session, path = shiny::reactiveVal(d), t = identity)
   }, {
     session$flushReact()
     qs <- session$userData$q
     session$setInputs(q_a_1 = "ALT")
     expect_identical(qs$unsaved(), 0L)
+    # (the AI goes by the newer one: the row says where it is)
+    expect_match(said(), "(2026-01-05 09:15) A newer answer is under \"Answered before\" (2026-01-06 10:00).", fixed = TRUE)
     session$setInputs(q_a_1 = "AL")
     session$setInputs(q_a_1 = "ALT")
     expect_identical(qs$unsaved(), 1L)
     session$setInputs(q_save = 1L)
     expect_identical(qs$unsaved(), 0L)
+    session$elapse(5000)
+    expect_match(said(), "(2026-01-07 11:00)", fixed = TRUE)
+    expect_no_match(said(), "newer answer", fixed = TRUE)
   })
   expect_identical(tfl_ai_api_questions(d)[c("answer", "answered_at")], data.frame(answer = "ALT", answered_at = now))
   expect_identical(key_lines(d), c("- D1 [T-14-3-5] which parameters?: ALT (answer, Q1, labs-1)",
                                    "- D2 [T-14-3-5] Which lab parameters go in?: AST (answered before, Q1, labs-1)"))
+})
+
+test_that("a letter taken off and put back, and Save: nothing changes in the file, and the row is saved", {
+  d <- api_study()
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which visits?")))
+  key_answer(d, `labs-1:Q1` = "Week 12")
+  file <- readLines(file.path(d, "ai", "decisions.md"))
+  told <- list()
+  shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) told[[length(told) + 1L]] <<- message
+    session$userData$q <- ai_questions_server(input, output, session, path = shiny::reactiveVal(d), t = identity)
+  }, {
+    session$flushReact()
+    qs <- session$userData$q
+    for (v in c("Week 12", "Week 1", "Week 12")) session$setInputs(q_a_1 = v)
+    expect_identical(qs$unsaved(), 1L)
+    expect_match(utils::tail(told, 1L)[[1L]]$rows[[1L]]$note, "Not saved yet", fixed = TRUE)
+    session$setInputs(q_save = 1L)
+    session$elapse(5000)
+    expect_identical(qs$unsaved(), 0L)
+    expect_match(utils::tail(told, 1L)[[1L]]$rows[[1L]]$note, "^Saved[.]")
+  })
+  expect_identical(readLines(file.path(d, "ai", "decisions.md")), file)
 })
 
 test_that("a report in brackets is the question's report, only the request's own name is dropped; the answer's scope is that report", {
@@ -513,7 +544,7 @@ test_that("AGENTS.md says which of two lines holds, one written by hand with no 
   expect_match(a, "Without one, a `person` or `chat, ...` line was written by hand and goes before the answers on the same matter", fixed = TRUE)
   h <- as.character(.ai_questions_before(data.frame(request = "labs-1", id = "Q1", question = "Q1 [labs-1] T-14-3-5: which unit?", answer = "SI",
                                                     when = NA_character_, decision = "D1"), identity, "q_back"))
-  expect_match(h, "send its request again to have them follow", fixed = TRUE)
+  expect_match(h, "send its request again in step 2 to have them follow", fixed = TRUE)
 })
 
 test_that("words before a colon are the question's, unless they are reports of its request", {
