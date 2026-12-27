@@ -328,6 +328,27 @@ test_that("a file with comments saved from the app: the one before is kept, and 
   expect_false(any(grepl("comments", list_spec_backups("SA-1")$name)))
 })
 
+test_that("a comment the app wrote itself, or that goes to another file, keeps no copy and says nothing", {
+  root <- withr::local_tempdir()
+  put <- function(rel, x) {
+    dir.create(dirname(file.path(root, rel)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(root, rel))
+  }
+  kept <- function() basename(list.files(file.path(root, "spec", ".backup"), recursive = TRUE))
+  put("spec/adam_meta/define_xml.yml", c("# md5: 0a", "# read from the define.xml", "codelists: {}"))
+  put("spec/defaults.yml", c("a: 1", "# read from the define.xml", "b: 2"))
+  put("spec/data.yml", c("# a person's", "datasets: []"))
+  new <- list("spec/adam_meta/define_xml.yml" = c("# md5: 1b", "# read from the define.xml", "codelists: {A: 1}"),
+              "spec/defaults.yml" = "a: 1", "spec/data.yml" = c("# a person's", "datasets: [ADSL]"))
+  .keep_commented(root, new)
+  expect_identical(kept(), character())
+  expect_length(.take_save_notes(root), 0L)
+  new[["spec/data.yml"]] <- "datasets: [ADSL]"
+  .keep_commented(root, new)
+  expect_identical(kept(), "data.yml")
+  expect_length(.take_save_notes(root), 1L)
+})
+
 test_that("a YAML file's comments, and what only looks like one", {
   expect_identical(.yaml_comments(c(
     "# one", "a: 1  # two", "b: \"x # no\"", "c: 'it''s # no'", "d: a#no", "code: |-", "  # R's own", "", "  x <- 1 # too",

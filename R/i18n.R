@@ -191,6 +191,17 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   # (the shortest, last: it would take the start of the longer ones above)
   "Could not write %s.")
 
+# Places in files as a message lists them ("ai/decisions.md line 18; ...",
+# .ai_send_found()) in the page's language
+.place_view <- function(x, t = identity) {
+  vapply(strsplit(x, "; ", fixed = TRUE), function(p) {
+    at <- regmatches(p, regexec("^(.+) line ([0-9]+)$", p))
+    paste(vapply(seq_along(p), function(i) {
+      if (length(at[[i]])) sprintf(t("%s line %s"), at[[i]][2L], at[[i]][3L]) else t(p[i])
+    }, ""), collapse = "; ")
+  }, "")
+}
+
 # `msg` said by the first of the `templates` it is, NULL when it is none
 .error_by_template <- function(msg, templates, t = identity) {
   for (tp in templates) {
@@ -204,6 +215,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
       n <- lengths(regmatches(tp, gregexpr("%s", tp, fixed = TRUE)))
       parts <- m[seq_len(n) + 1L]
       parts[parts == "the report"] <- t("the report")
+      if (startsWith(tp, "Nothing was sent: a subject's ID")) parts <- .place_view(parts, t)
       out <- do.call(sprintf, c(list(t(tp)), as.list(parts)))
       rest <- trimws(m[n + 2L])
       return(if (nzchar(rest)) paste(out, t(rest)) else out)
