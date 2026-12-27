@@ -481,7 +481,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   unique(v[!is.na(v) & nzchar(v)])
 }
 
-# ---- the analyses (A11-A13) ---------------------------------------------------
+# ---- the analyses (A11-A13, A18) ---------------------------------------------------
 
 .rules_ard_list <- function(p) {
   a <- p$ard$analyses
@@ -516,6 +516,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     tw <- tryCatch(stack_n_twice(ao), error = function(e) NULL)
     for (i in seq_len(NROW(tw))) {
       add("A13", id, "analyses", tw$analysis_id[i], "", args = tw$analysis_id[i])
+    }
+    # A18: an analysis inside another with a key the one call leaves out
+    for (i in which(ao$parent %in% ao$analysis_id[ao$method %in% .stack_wrappers])) {
+      for (k in setdiff(.stack_alone(ao[i, ]), "args")) {
+        add("A18", id, "analyses", ao$analysis_id[i], k, args = c(ao$analysis_id[i], ao$parent[i], k))
+      }
     }
   }
   .review_bind(out)
