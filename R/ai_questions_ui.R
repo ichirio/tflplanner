@@ -306,7 +306,7 @@ ai_questions_panel <- function(ns, t) {
 }
 
 # The dialog before the requests are sent again
-.ai_questions_modal <- function(send, conn, ns, t, study_dir) {
+.ai_questions_modal <- function(send, conn, ns, t, study_dir, unread = character()) {
   shiny::modalDialog(
     title = t("Send again the requests an answer changes"),
     shiny::tags$ul(
@@ -314,6 +314,7 @@ ai_questions_panel <- function(ns, t) {
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
       .ai_again_said(study_dir, send, t)),
     shiny::p(.ai_api_sends_said(t)),
+    .ai_unread_said(unread, t),
     shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
     footer = shiny::tagList(
       shiny::modalButton(t("Cancel")),
@@ -449,7 +450,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
           # holds something typed since)
           v <- field(r$n)
           if (!identical(v, saved) && (identical(v, r$saved) || identical(v, r$sent))) {
-            shiny::updateTextAreaInput(session, paste0("q_a_", r$n), value = saved)
+            .text_unless_typed(session, paste0("q_a_", r$n), saved)
             r$sent <- saved
           }
           r$saved <- saved
@@ -567,15 +568,15 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   shiny::observeEvent(input$q_send, {
     c0 <- can()
     if (!length(c0$send) || nzchar(c0$why) || n_dirty() || is.null(c0$conn)) return()
-    armed <<- list(p = path())
-    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path()))
+    armed <<- list(p = path(), unread = .ai_subject_ids(path())$unread)
+    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path(), armed$unread))
   })
   shiny::observeEvent(input$q_send_go, {
     a <- armed
     armed <<- NULL
     shiny::removeModal()
     if (is.null(a) || !identical(a$p, path())) return()
-    guarded(tfl_ai_api_start(a$p, answered = TRUE))
+    guarded(tfl_ai_api_start(a$p, answered = TRUE, unread_ok = a$unread))
     again()
   })
 
@@ -588,6 +589,6 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
          q <- read()$q
          if (is.null(q)) 0L else sum(q$blocker & !q$answered)
        }),
-       unsaved = function() shiny::isolate(n_dirty() + n_gone()),
+       unsaved = shiny::reactive(n_dirty() + n_gone()),
        rows = function() rows, reads = function() reads)
 }

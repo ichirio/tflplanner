@@ -160,6 +160,9 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
   rr_home()
   rr_study("T-RR", rr_ard())
   notes <- rr_notes()
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, paste(as.character(ui), collapse = "")),
+                        .package = "shiny")
   shiny::testServer(server_for("RR"), {
     rv <- session$userData$rv
     rr_open(session, "T-RR")
@@ -202,8 +205,11 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     # drawn for another form (a grid of before)
     data <- w$data
     data[[1L]][[2L]] <- "Age"
+    said <<- character()
     session$setInputs(b_vcl_hot = grid(data, key = "vcl|0"))
     expect_identical(rv$p, before)
+    # (not in silence: the person typed it)
+    expect_match(said, "your last change is not in it", fixed = TRUE)
     # variables the table does not have
     data[[1L]][[1L]] <- "NOT_A_VARIABLE"
     session$setInputs(b_vcl_hot = grid(data))
@@ -213,6 +219,20 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     session$setInputs(b_vcl_hot = grid(data))
     session$elapse(1000)
     expect_identical(session$userData$bform$st$variables$label[1L], "Age")
+    # a second edit, typed before the new drawing is on the page: it comes
+    # from the grid of before, with both in it, and is kept
+    said <<- character()
+    data[[2L]][[2L]] <- "Body mass index"
+    session$setInputs(b_vcl_hot = grid(data))
+    session$elapse(1000)
+    session$flushReact()
+    expect_identical(session$userData$bform$st$variables$label[1:2], c("Age", "Body mass index"))
+    expect_length(said, 0L)
+    # ... not when something else has changed since: said
+    rv$p$sheets$titles <- rbind(rv$p$sheets$titles, NA)
+    data[[2L]][[2L]] <- "BMI"
+    session$setInputs(b_vcl_hot = grid(data))
+    expect_match(said, "your last change is not in it", fixed = TRUE)
   })
 })
 
@@ -297,4 +317,23 @@ test_that("a row added and then discarded stays discarded: the form that added i
     # (the usual cards a new table's form shows are no change: saved)
     expect_no_match(as.character(output$save_state$html), "Unsaved changes")
   })
+})
+
+test_that("an edit on a drawing of a grid from before is not taken, and said when a person made it", {
+  said <- character()
+  notify <- function(text, type) said <<- c(said, text)
+  h <- function(changes) list(changes = list(event = "afterChange", changes = changes), params = list(planner_key = "a|1"))
+  typed <- list(list(0L, "label", "", "x"))
+  expect_false(.grid_old(h(typed), "a|1", notify, identity))
+  expect_length(said, 0L)
+  # the rows a grid sends back by itself: nothing to say
+  expect_true(.grid_old(h(NULL), "a|2", notify, identity))
+  expect_length(said, 0L)
+  expect_true(.grid_old(h(typed), "a|2", notify, identity))
+  expect_match(said, "Please put it in once more", fixed = TRUE)
+  # its empty spare row, said cell by cell when it is drawn
+  expect_true(.grid_old(h(list(list(1L, 2L, NULL, NULL), list(1L, 3L, "", NULL))), "a|2", notify, identity))
+  expect_length(said, 1L)
+  expect_true(.grid_old(h(list(list(1L, 2L, "x", NULL))), "a|2", notify, identity))
+  expect_length(said, 2L)
 })

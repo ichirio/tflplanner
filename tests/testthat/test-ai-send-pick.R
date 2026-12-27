@@ -124,7 +124,9 @@ test_that("6-6-1-17: the rest stays until it is sent: six, stopped after two, on
   # what a script sends is the same
   local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) list(get_pid = function() NA_integer_),
                         .record_run = function(...) NULL, .ai_api_first_bodies = function(...) list(), .ai_kit_remake = function(...) NULL,
-                        .ai_api_estimate = function(...) data.frame(tokens = 1L))
+                        .ai_api_estimate = function(...) data.frame(tokens = 1L),
+                        # (this study is its requests only)
+                        .ai_subject_ids = function(...) list(subject = character(), all = character(), n = 1L, unread = character()))
   j <- suppressMessages(tfl_ai_api_start(d, rest = TRUE))
   expect_identical(j$requests, c("r-3", "r-4", "r-6"))
 })
