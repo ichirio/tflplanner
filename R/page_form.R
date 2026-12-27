@@ -560,7 +560,6 @@ $(document).on('shiny:value', function(e) {
                               else sprintf(t("(blank: step %s's analysis set, none chosen)"), .step_no("data")),
           if (nzchar(d)) d else ""),
         `data-kind` = "info", `data-name` = k, `data-key` = paste0("info:", k)),
-      if (identical(k, "OUTPUT_POPULATION") && own) .pg_set_text_note(x, id, v, d, t),
       if (identical(k, "OUTPUT_POPULATION"))
         shiny::div(class = "pg-from", go("ard", sprintf(t("The analysis set: step %s"), .step_no("data")))))
   }
@@ -576,23 +575,6 @@ $(document).on('shiny:value', function(e) {
     field("OUTPUT_TITLE", t("Report title")),   # (t("Title") is the study's)
     field("OUTPUT_POPULATION", t("Analysis set text")),
     field("OUTPUT_SECTION", t("Section")))
-}
-
-# Under the field of the analysis set's text: the text written (`text`) is
-# not the label of the set the report's data carry (`label`, "" for none):
-# the header prints the text all the same, over other numbers.  Nothing for
-# data of several sets (no text is made for it: its own is the one it
-# needs), as the check says it (tflspec's .check_set_text_rows(), spec
-# 4-2-3-2)
-.pg_set_text_note <- function(x, id, text, label, t) {
-  sets <- .adata_rows(x, id)
-  sets <- unique(sets$population_id[!.is_blank_v(sets$population_id) & .is_blank_v(sets$subjects_in)])
-  if (length(sets) > 1L || identical(as.character(text), as.character(label))) return(NULL)
-  shiny::div(class = "pg-from text-warning-emphasis", if (nzchar(label)) {
-    sprintf(t("The data's analysis set is \"%s\". The header prints the text written here."), label)
-  } else {
-    t("The data has no analysis set. The header prints the text written here.")
-  })
 }
 
 # rtfreporter's tokens: read only, what each is (folded: ten rows to read)
