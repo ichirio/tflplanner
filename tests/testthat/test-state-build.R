@@ -204,9 +204,29 @@ test_that("8-4-8-1: a report whose template the packages installed now cannot re
     expect_match(h, "no argument `compare`", fixed = TRUE)
     # ... and which package it is
     expect_match(h, "tflspec: last opened with 9.9.9, now ", fixed = TRUE)
-    # (a package OLDER than the study was opened with: updating is the advice)
-    expect_match(h, "Update the packages", fixed = TRUE)
+    # (no package is older here: the reason says what is wrong, updating is not the advice)
+    expect_match(h, "hold something this version does not read", fixed = TRUE)
+    expect_no_match(h, "Update the packages", fixed = TRUE)
     expect_no_match(h, "spec_writeback", fixed = TRUE)
+  }))
+})
+
+test_that("8-4-8-1: files nobody changed, a package OLDER than the study was last opened with: updating is the advice", {
+  x <- .sb_study()
+  .sb_open(x)
+  f <- .state_file("SAMPLE-01", x$home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$made_by$tflspec <- "9.9.9 R 4.6.1; ; 2099-01-01 00:00:00 UTC; unix"
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  local_mocked_bindings(.planner_from_yaml = function(...) stop("a key of a newer tflspec"))
+  expect_message(s <- open_study("SAMPLE-01", home = x$home), "Update the packages")
+  expect_identical(s$spec$status, "invalid")
+  expect_true(any(s$spec$packages$older))
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    h <- as.character(output$spec_card$html)
+    expect_match(h, "Update the packages", fixed = TRUE)
+    expect_no_match(h, "hold something this version does not read", fixed = TRUE)
   }))
 })
 
