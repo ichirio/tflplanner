@@ -94,3 +94,16 @@ test_that("2-3-5: Undo puts the report's set back with its data's, a report rena
   expect_no_match(code, "Safety", fixed = TRUE)
   expect_no_match(code, "OUTPUT_POPULATION *= *\"?NA")
 })
+
+test_that("2-3-5: a report of no set copied or renamed has none, in its file as well", {
+  s <- sf_study()
+  p <- sf_change(s$planner, "T-14-1-1", NA)
+  p <- copy_output(p, "T-14-1-1", "T-14-1-9")
+  p <- rename_output(p, "T-14-1-1", "T-14-1-0")
+  q <- sf_again(s, p)
+  for (id in c("T-14-1-9", "T-14-1-0")) {
+    expect_identical(sf_own(p, id), NA_character_, label = id)
+    expect_identical(report_population(q, id), NA_character_, label = id)
+    expect_identical(sf_sets(q, id), c(adsl_saf = NA_character_), label = id)
+  }
+})
