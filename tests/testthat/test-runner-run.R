@@ -175,9 +175,9 @@ test_that("a path outside the batch folder is refused before any folder is made"
   # an absolute data path
   m <- rr_manifest()
   m$data[["programs/tfl/T.R"]] <- "C:/elsewhere/x.csv"
-  rr_refused(m, "C:/elsewhere/x.csv.*move the file under data/ or give it through the data root")
+  rr_refused(m, "C:/elsewhere/x.csv.*copy the file under data/ \\(ADaM: data/adam/\\) and give its path from there")
   m$data[["programs/tfl/T.R"]] <- "../x.csv"
-  rr_refused(m, "\\.\\./x\\.csv.*move the file under data/")
+  rr_refused(m, "\\.\\./x\\.csv.*copy the file under data/")
   # a path no data-folder variable maps
   m <- rr_manifest()
   m$data_vars <- c(`data/adam/x.csv` = "")

@@ -597,6 +597,8 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
   if (!is.list(y$ai)) y$ai <- list()
   if (identical(y$ai[[key]], value)) return(invisible(f))
   y$ai[[key]] <- value
+  # (a key taken out, `value` NULL: no empty `ai:` is left)
+  if (!length(y$ai)) y$ai <- NULL
   tflspec::.ai_write_text(sub("
 $", "", yaml::as.yaml(y, indent.mapping.sequence = TRUE, handlers = tflspec::.yaml_out_handlers())), f)
   invisible(f)

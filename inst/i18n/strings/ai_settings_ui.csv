@@ -68,3 +68,4 @@
 "A company proxy may have answered, not the service. Check the endpoint (endpoint) and the network.","会社のプロキシが返した可能性があります。エンドポイント (endpoint) とネットワークを確かめてください。"
 "There is no AI API connection named ""%s"". Your connections: tfl_ai_api_connections().","AI の API のつなぎ先「%s」はありません。つなぎ先の一覧は tfl_ai_api_connections() で確かめてください。"
 "This tflspec does not take study.yml's `ai: connection` yet: give the connection to tfl_ai_api_run(connection = ""%s"").","この tflspec は study.yml の `ai: connection` にまだ対応していません。tfl_ai_api_run(connection = ""%s"") でつなぎ先を指定してください。"
+"The study has no connection now (ai: connection taken out of study.yml): choose one before you send.","この試験のつなぎ先を外しました（study.yml の ai: connection を消しました）。送る前に選んでください。"
