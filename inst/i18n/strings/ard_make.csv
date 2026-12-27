@@ -59,3 +59,4 @@
 "Only for %s","%s だけの指定"
 "This function's own arguments. The data, groups, variables, strata, denominator and condition above are its arguments too: those every method has.","この関数だけの引数です。上のデータ・群・変数・層・分母・条件も引数ですが、どの手法にもある共通の指定です。"
 "Analysis sets (their subjects)","解析対象集団（その被験者）"
+"Report %s has its data and analyses from the template %s: they are not changed here. Change the template's settings in the report's steps, or convert the report to code.","帳票 %s のデータと解析は、テンプレート %s から来ています。ここでは変えられません。帳票の手順でテンプレートの設定を変えるか、帳票をコードに変換してください。"

@@ -254,7 +254,9 @@
 #' `ard_rows()` gives the rows of an ARD definition sheet the app shows for
 #' a report (`analyses`, `conditions`, `ards`: that report's; the other
 #' sheets are the study's);
-#' `set_ard_rows()` puts them back, edited.
+#' `set_ard_rows()` puts them back, edited.  The rows of a report made from a
+#' template are its template's and are not changed here: change the template's
+#' arguments, or convert the report ([tflspec::tfl_template_to_spec()]).
 #'
 #' @param x A `tflplanner`.
 #' @param sheet `analyses`, `conditions`, `ards`, `datasets`, `populations`
@@ -315,6 +317,39 @@ ard_rows <- function(x, sheet, output_id = "") {
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
+  .tpl_rows_stay(x, .put_ard_rows(x, sheet, output_id, rows))
+}
+
+# A template's report has its data and analyses from its template: the rows
+# of the sheets show them, and are not edited in place.  Written back they
+# would stand in the report's file beside the template's own, a step or an
+# analysis twice (tflplanner#1513).  `x`: as edited, `x0`: before
+.tpl_rows_stay <- function(x0, x) {
+  for (s in c("analysis_data", .ard_report_sheets)) {
+    if (identical(x0$ard[[s]], x$ard[[s]])) next
+    rows <- function(p, id) {
+      d <- p$ard[[s]]
+      if (!NROW(d)) return(NULL)
+      d <- .normalize_ard_sheet(d[!is.na(d$output_id) & d$output_id == id, , drop = FALSE], s)
+      # (a column no row of the report fills is none: the sheets of open columns)
+      as.list(d[sort(names(d)[colSums(!is.na(d)) > 0])])
+    }
+    ids <- unique(c(x0$ard[[s]]$output_id, x$ard[[s]]$output_id))
+    for (id in ids[!is.na(ids)]) {
+      tp <- .tpl_of(x0, id)
+      if (is.null(tp) || identical(rows(x0, id), rows(x, id))) next
+      stop(structure(class = c("tflplanner_tpl_rows", "error", "condition"), list(
+        message = sprintf(.tpl_rows_words, id, tp$name), call = NULL, output_id = id, template = tp$name)))
+    }
+  }
+  x
+}
+.tpl_rows_words <- paste(
+  "Report %s has its data and analyses from the template %s: they are not changed here.",
+  "Change the template's settings in the report's steps, or convert the report to code.")
+
+# (the app's own way: a report read anew from its SPEC, a template's too)
+.put_ard_rows <- function(x, sheet, output_id = "", rows) {
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   whole <- !sheet %in% c(.ard_report_sheets, "analysis_data") || identical(output_id, "") ||
     is.na(output_id)

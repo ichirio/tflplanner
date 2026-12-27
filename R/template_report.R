@@ -1366,6 +1366,7 @@
   # (a send with no key, 6-6-3-3: the button to press, not R's names)
   if (inherits(e, "tflplanner_ai_api_error") && identical(e$stage, "no_key")) return(.ai_settings_no_key_text(e, t))
   if (inherits(e, "tflspec_template_refused")) return(.error_view(.tpl_refused_of(e)$text, t))
+  if (inherits(e, "tflplanner_tpl_rows")) return(sprintf(t(.tpl_rows_words), e$output_id, e$template))
   .error_view(conditionMessage(e), t)
 }
 

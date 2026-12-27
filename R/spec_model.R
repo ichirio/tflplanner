@@ -1466,7 +1466,7 @@
     o <- p$ard[[s]]
     old <- if (!is.null(o)) o[!is.na(o$output_id) & o$output_id == output_id, , drop = FALSE]
     if (is.null(old) || !identical(`rownames<-`(no_id(old), NULL), `rownames<-`(no_id(new), NULL))) {
-      p <- set_ard_rows(p, s, output_id, no_id(new))
+      p <- .put_ard_rows(p, s, output_id, no_id(new))
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {

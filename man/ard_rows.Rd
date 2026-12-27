@@ -26,7 +26,9 @@ or \code{study}.}
 \code{ard_rows()} gives the rows of an ARD definition sheet the app shows for
 a report (\code{analyses}, \code{conditions}, \code{ards}: that report's; the other
 sheets are the study's);
-\code{set_ard_rows()} puts them back, edited.
+\code{set_ard_rows()} puts them back, edited.  The rows of a report made from a
+template are its template's and are not changed here: change the template's
+arguments, or convert the report (\code{\link[tflspec:tfl_template_to_spec]{tflspec::tfl_template_to_spec()}}).
 }
 \examples{
 x <- new_planner()

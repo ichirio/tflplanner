@@ -523,7 +523,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
-  .set_follows_data(x0, .adata_set_rows(x, output_id, ad), output_id)
+  .tpl_rows_stay(x0, .set_follows_data(x0, .adata_set_rows(x, output_id, ad), output_id))
 }
 
 #' @rdname set_analysis_data
@@ -538,7 +538,7 @@ remove_analysis_data <- function(x, output_id, data_id) {
     stop("'", data_id, "' is used: ",
          paste(c(u$analyses, u$data), collapse = ", "), call. = FALSE)
   }
-  .set_follows_data(x, .adata_set_rows(x, output_id, ad[ad$data_id != data_id, , drop = FALSE]), output_id)
+  .tpl_rows_stay(x, .set_follows_data(x, .adata_set_rows(x, output_id, ad[ad$data_id != data_id, , drop = FALSE]), output_id))
 }
 
 #' @rdname set_analysis_data

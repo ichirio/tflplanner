@@ -145,11 +145,14 @@
       if (is.null(d)) return()
       tg <- tg_of()
       was <- if (by_report) ard_rows(rv$p, sh, tg)$method
-      guarded({
+      done <- guarded({
         rv$p <- set_ard_rows(rv$p, sh, tg, d)
         # a function chosen whose package is not installed: kept, and said
         if (by_report) .need_ard_methods(setdiff(d$method, was))
+        TRUE
       })
+      # (refused: the grid shows the definition as it is)
+      if (is.null(done)) grids_drawn(grids_drawn() + 1L)
     })
   })
   # 1-1's sheet: the analysis data the report reads, edited in their place
