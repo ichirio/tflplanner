@@ -35,7 +35,6 @@ content: !r |-
   content <- plot
 tokens:
   OUTPUT_TITLE: Mean (SE) Change from Baseline in Systolic Blood Pressure over Time
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':

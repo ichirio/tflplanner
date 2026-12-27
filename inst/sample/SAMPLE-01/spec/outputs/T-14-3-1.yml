@@ -79,7 +79,6 @@ content:
 tokens:
   OUTPUT_TITLE: Treatment-Emergent Adverse Events by System Organ Class and Preferred
     Term
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':

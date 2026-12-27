@@ -53,6 +53,5 @@ content:
       max_rows: 26
 tokens:
   OUTPUT_TITLE: Age Group and Sex
-  OUTPUT_POPULATION: Safety Analysis Set
 note: 'Age group and sex: the ARD''s n, N and p, the table''s n (%)'
 

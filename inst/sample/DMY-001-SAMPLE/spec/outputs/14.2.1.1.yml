@@ -46,8 +46,6 @@ codelists:
     - value: Drug A 10 mg
     - value: Drug A 20 mg
 content: []
-tokens:
-  OUTPUT_POPULATION: Full Analysis Set
 page:
   footnotes:
     '1':

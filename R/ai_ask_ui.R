@@ -71,6 +71,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
     st <- shiny::reactiveVal(NULL)
     est <- shiny::reactiveVal(NULL)
     unread <- shiny::reactiveVal(character())
+    summary <- shiny::reactiveVal(NULL)
     on <- shiny::reactiveVal(FALSE)
     obs <- list()
     dir <- function() shiny::isolate(if (is.function(path)) path() else path)
@@ -81,6 +82,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       })
     }
     fresh <- function() {
+      summary(.ai_summary_ready(dir()))
       unread(tryCatch(.ai_subject_ids(dir())$unread, error = function(e) character()))
       est(tryCatch(tfl_ai_api_ask(dir(), key, dry_run = TRUE)$tokens, error = function(e) conditionMessage(e)))
     }
@@ -161,7 +163,9 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       shiny::div(class = "small text-danger mb-2", role = "alert", .ai_ask_error_words(x$error, conn, t))
     })
     output$go <- shiny::renderUI({
-      shiny::tagList(.ai_unread_said(unread(), t), shiny::div(
+      # (nothing can be sent: why, and nothing to press)
+      if (!is.null(summary()$error)) return(.ai_summary_said(summary(), t))
+      shiny::tagList(.ai_summary_said(summary(), t), .ai_unread_said(unread(), t), shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center",
         .btn(ns("explain"), t("Explain in more detail"), class = "btn-sm btn-outline-primary",
              disabled = !is.null(st()$asking)),
@@ -169,6 +173,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
                     if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else if (!is.null(est())) .error_view(est(), t))))
     })
     output$own <- shiny::renderUI({
+      if (!is.null(summary()$error)) return(NULL)
       .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = !is.null(st()$asking))
     })
     list(stop = function() {

@@ -205,9 +205,10 @@ ai_api_jobs_panel <- function(ns) {
 
 # The dialog before a send: how many requests, to which connection and
 # model, what is sent, that it goes on, that it costs again
-.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character()) {
+.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character(), summary = NULL) {
   # (some of the requests ticked: how many of how many, by name)
   part <- !rest && length(can$pick) > 0L && length(can$pick) < can$n
+  goes <- is.null(summary$error)
   shiny::modalDialog(
     title = t(if (rest) "Send the rest to the AI" else "Send the requests to the AI"),
     shiny::tags$ul(
@@ -216,18 +217,17 @@ ai_api_jobs_panel <- function(ns) {
           sprintf(t("Requests: %d"), can$n)),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-")),
       if (!is.null(study_dir)) .ai_again_said(study_dir, if (rest) can$rest else can$pick, t)),
-    shiny::p(.ai_api_sends_said(t)),
-    .ai_unread_said(unread, t),
-    shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
-    if (!rest && can$before) {
+    # (nothing can be sent: why, and no word on a send)
+    if (goes) shiny::p(.ai_api_sends_said(t)),
+    .ai_summary_said(summary, t),
+    if (goes) .ai_unread_said(unread, t),
+    if (goes) shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
+    if (goes && !rest && can$before) {
       shiny::div(class = "alert alert-warning py-2 mb-0",
                  if (part) t("A request that was sent before is sent once more. It costs once more.") else
                    t("Every request is sent once more. It costs once more."))
     },
-    footer = shiny::tagList(
-      shiny::modalButton(t("Cancel")),
-      shiny::actionButton(ns("api_send_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
+    footer = .ai_send_footer(ns("api_send_go"), t, summary))
 }
 
 # A state's word and colour.  A job that came to its end with requests
@@ -561,7 +561,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     # (what the dialog says is what goes)
     armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick,
                    unread = .ai_subject_ids(p)$unread)
-    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path(), armed$unread))
+    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path(), armed$unread, .ai_summary_ready(p)))
   }
   again <- function() kick(shiny::isolate(kick()) + 1L)
   shiny::observeEvent(input$api_send, ask(FALSE))

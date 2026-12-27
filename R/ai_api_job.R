@@ -255,6 +255,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   # calling session, before the bodies are made and the job starts (never
   # in the job)
   .ai_kit_remake(study_dir)
+  .ai_summary_renew(study_dir, "tfl_ai_api_start()", .ai_api_stop, look = TRUE)
   # 6-6-5-1: the input before sending (an estimate, nothing sent), no cost
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   docs <- .ai_api_docs(study_dir)
@@ -281,6 +282,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   # (the process writes its pid in job.json: one that never started, or
   # died, is "stopped" in the list)
   px <- .ai_api_job_spawn(log, study_dir)
+  # (said before this send: no more)
+  .ai_summary_note(study_dir, NULL)
   tryCatch(.record_run(px, list(meta = list(study_id = id), path = study_dir), basename(log), kind = "ai_api"),
            error = function(e) NULL)
   # (its end is told once, whenever the app sees it: ai_job_notice.R)
