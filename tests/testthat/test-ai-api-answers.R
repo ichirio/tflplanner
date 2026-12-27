@@ -77,3 +77,134 @@ test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only t
   suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
   expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, before))
 })
+
+test_that("6-6-6-4: the answer to a question goes to its own request's line, not to another request's default of that number", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  ask <- function(request, text, blocker = FALSE) {
+    .ai_api_questions_write(d, withr::local_tempdir(), request, list(list(id = "Q1", text = text, blocker = blocker)))
+  }
+  ask("demographics-1", "Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A")
+  ask("labs-1", "Q1 BLOCKER [labs-1] T-14-3-5: which parameters?", blocker = TRUE)
+  ask("ae-1", "Q1 [ae-1] T-14-3-1: which events? -- default taken: all of them")
+  mine <- data.frame(scope = "T-14-1-1", topic = "arm", decision = "TRT01A", source = "default, Q1")
+  tfl_ai_decisions_write(d, mine)
+  # the only default of the number is demographics-1's
+  suppressMessages(tfl_ai_api_answer(d, list(`labs-1:Q1` = "ALT and AST", `ae-1:Q1` = "treatment-emergent ones")))
+  x <- tfl_ai_decisions_read(d)
+  expect_identical(x$decision[x$source %in% "default, Q1"], "TRT01A")
+  expect_identical(x$scope[x$source %in% "answer, Q1, labs-1"], "T-14-3-5")
+  expect_identical(x$scope[x$source %in% "answer, Q1, ae-1"], "T-14-3-1")
+  suppressMessages(tfl_ai_api_answer(d, list(`demographics-1:Q1` = "TRT01P")))
+  q <- tfl_ai_api_questions(d)
+  expect_identical(stats::setNames(q$answer, q$request)[c("demographics-1", "ae-1", "labs-1")],
+                   c(`demographics-1` = "TRT01P", `ae-1` = "treatment-emergent ones", `labs-1` = "ALT and AST"))
+  # a default for a dataset or for every report is a request's as before
+  d <- api_study()
+  ask("ae-1", "Q1 [ae-1] T-14-3-1: which events? -- default taken: all of them")
+  tfl_ai_decisions_write(d, utils::modifyList(mine, list(scope = "ADAE", decision = "all of them")))
+  suppressMessages(tfl_ai_api_answer(d, list(Q1 = "treatment-emergent ones")))
+  expect_identical(tfl_ai_decisions_read(d)$decision, "treatment-emergent ones")
+})
+
+test_that("6-6-6-4: N answers over requests that all count from Q1: each kept once, at its own report, and sent so", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  ids <- c(`demographics-1` = "T-14-1-1", `ae-1` = "T-14-3-1", `labs-1` = "T-14-3-5", `efficacy-1` = "T-14-2-1", `figure-1` = "F-14-2-2")
+  # Q1 of each request, Q2 of three; some with a default the AI took, some without (NA)
+  asked <- list(`demographics-1` = c(Q1 = "TRT01A", Q2 = NA), `ae-1` = c(Q1 = "TRTEMFL"), `labs-1` = c(Q1 = NA, Q2 = "ALT"),
+                `efficacy-1` = c(Q1 = NA), `figure-1` = c(Q1 = "months", Q2 = NA))
+  all <- do.call(rbind, lapply(names(asked), function(r) data.frame(request = r, id = names(asked[[r]]), default = unname(asked[[r]]))))
+  all$answer <- paste("my words", seq_len(nrow(all)))
+  # `scope`: how the defaults' lines say what they are for; `named`: with the
+  # request in the source (a reply taken in now), or as earlier versions did
+  study <- function(scope, named) {
+    d <- api_study(parent.frame())
+    for (r in names(asked)) {
+      q <- asked[[r]]
+      .ai_api_questions_write(d, withr::local_tempdir(), r, lapply(names(q), function(n) {
+        list(id = n, blocker = is.na(q[[n]]), text = sprintf("%s %s[%s] %s: which of %s?%s", n, if (is.na(q[[n]])) "BLOCKER " else "", r, ids[[r]], n,
+                                                             if (is.na(q[[n]])) "" else paste(" -- default taken:", q[[n]])))
+      }))
+      for (n in names(q)[!is.na(q)]) {
+        line <- sprintf("- D1 [%s] %s.%s: %s (default, %s)", if (is.null(scope)) ids[[r]] else scope, r, n, q[[n]], n)
+        .ai_api_merge(d, "decisions.md", line, if (named) r)
+      }
+    }
+    d
+  }
+  check <- function(d, info) {
+    q <- tfl_ai_api_questions(d)
+    at <- match(paste(all$request, all$id), paste(q$request, q$id))
+    expect_identical(q$answer[at], all$answer, info = info)
+    dec <- tfl_ai_decisions_read(d)
+    dec <- dec[grepl("^answer,", dec$source), ]
+    expect_identical(sort(dec$source), sort(.ai_api_answer_source(all$id, all$request)), info = info)
+    k <- match(all$answer, dec$decision)
+    expect_identical(dec$source[k], .ai_api_answer_source(all$id, all$request), info = info)
+    expect_identical(anyDuplicated(dec$id), 0L, info = info)
+    k
+  }
+  at_own <- function(d, info) {
+    k <- check(d, info)
+    dec <- tfl_ai_decisions_read(d)
+    dec <- dec[grepl("^answer,", dec$source), ]
+    expect_identical(dec$scope[k], unname(ids[all$request]), info = info)
+    # and in the body of the next send
+    sent <- strsplit(.ai_api_user1(d, "labs-1"), "\n")[[1L]]
+    for (i in seq_len(nrow(all))) {
+      expect_length(grep(paste0("[", ids[[all$request[i]]], "] "), grep(paste0(": ", all$answer[i], " (answer, "), sent, value = TRUE, fixed = TRUE),
+                         fixed = TRUE), 1L)
+    }
+  }
+  one <- function(d, rows) expect_message(tfl_ai_api_answer(d, all[rows, ]), sprintf("Answered %d question", length(rows)), fixed = TRUE)
+  n <- seq_len(nrow(all))
+  for (named in c(TRUE, FALSE)) {
+    info <- if (named) "the request in the source" else "earlier lines"
+    d <- study(NULL, named)
+    one(d, n)
+    at_own(d, paste(info, "one press"))
+    d <- study(NULL, named)
+    for (i in n) one(d, i)
+    at_own(d, paste(info, "one by one"))
+    d <- study(NULL, named)
+    for (i in rev(n)) one(d, i)
+    at_own(d, paste(info, "one by one, from the last"))
+    # defaults for every report: each answer still once, under its question
+    d <- study("all", named)
+    for (i in rev(n)) one(d, i)
+    check(d, paste(info, "all reports"))
+  }
+  # an answer that is not in the file after the write: an error, not "Answered 1"
+  local_mocked_bindings(tfl_ai_decisions_write = function(study_dir, x) invisible(NULL))
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1", list(list(id = "Q1", text = "Q1 BLOCKER [labs-1] T-14-3-5: which?", blocker = TRUE)))
+  expect_error(tfl_ai_api_answer(d, list(Q1 = "ALT")), "Not every answer is in ai/decisions.md after the write: Q1 of labs-1", fixed = TRUE)
+})
+
+test_that("6-6-6-4: a request's own rounds: a question repeated is kept once, a number used again gets a free one, its default's line too", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  dec <- function(...) sprintf("<file path=\"decisions.md\">\n# Decisions\n\n%s\n</file>\n", paste(c(...), collapse = "\n"))
+  arm <- "Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A"
+  sort_q <- "Q1 [demographics-1] T-14-1-1: which order? -- default taken: as the shell"
+  seen <- local_api_mock(list(`demographics-1` = list(
+    api_reply(paste0(dec("- D1 [T-14-1-1] arm: TRT01A (default, Q1)"), draft_reply("T-14-1-1", bad_yml("T-14-1-1"), arm))),
+    api_reply(paste0(dec("- D2 [T-14-1-1] order: as the shell (default, Q1)"),
+                     draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]], paste(sub("^Q1", "Q2", arm), sort_q, sep = "\n")))))))
+  suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_length(seen$bodies, 2L)
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q$id, c("Q1", "Q2"))
+  expect_match(q$text, "TRT01A or TRT01P|^Q2 .*which order")
+  x <- tfl_ai_decisions_read(d)
+  expect_identical(stats::setNames(x$source, x$topic)[c("arm", "order")],
+                   c(arm = "default, Q1, demographics-1", order = "default, Q2, demographics-1"))
+  suppressMessages(tfl_ai_api_answer(d, list(Q2 = "by age", Q1 = "TRT01P")))
+  x <- tfl_ai_decisions_read(d)
+  expect_identical(stats::setNames(x$decision, x$topic)[c("arm", "order")], c(arm = "TRT01P", order = "by age"))
+})
+

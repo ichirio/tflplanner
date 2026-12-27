@@ -328,7 +328,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # code of the drafts written: R CODE).  decisions.md, questions-end.md
 # and defaults.md are merged, never overwritten (other requests write them
 # too): the lines there kept, the reply's new lines added.
-.ai_api_write_files <- function(study_dir, files, ids) {
+.ai_api_write_files <- function(study_dir, files, ids, request = NULL, to = NULL) {
   out <- character()
   for (i in seq_len(nrow(files))) {
     p <- .ai_api_path(files$path[i], ids)
@@ -339,7 +339,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     f <- file.path(study_dir, "ai", p[["path"]])
     text <- sub("\n+$", "", files$text[i])
     if (p[["path"]] %in% .ai_api_writable) {
-      n <- .ai_api_merge(study_dir, p[["path"]], text)
+      n <- .ai_api_merge(study_dir, p[["path"]], text, request, to)
       out <- c(out, sprintf("WROTE ai/%s (merged: %d line%s added or changed)", p[["path"]], n,
                             if (n == 1L) "" else "s"))
       next
@@ -360,8 +360,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # that stays); any other is added with the next free id (another request
 # may have used its D<n>); one on the scope and topic of a person's answer
 # is left out.  A line of another form is added as it is.  The
-# other files: the reply's lines not there, at the end.
-.ai_api_merge <- function(study_dir, rel, text) {
+# other files: the reply's lines not there, at the end.  A default's source
+# gets the reply's `request` ("default, Q1, <request>"): every request has a Q1;
+# `to`: the numbers its questions got (.ai_api_questions_number())
+.ai_api_merge <- function(study_dir, rel, text, request = NULL, to = NULL) {
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
   f <- file.path(study_dir, "ai", rel)
@@ -380,6 +382,11 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   on.exit(unlink(dirname(tmp), recursive = TRUE), add = TRUE)
   tflspec::.ai_write_text(new, file.path(tmp, "ai", "decisions.md"))
   theirs <- tfl_ai_decisions_read(tmp)
+  own <- "^default\\s*,\\s*(Q[0-9]+)$"
+  if (length(request)) for (i in grep(own, theirs$source)) {
+    id <- sub(own, "\\1", theirs$source[i])
+    theirs$source[i] <- .ai_api_default_source(if (id %in% names(to)) to[[id]] else id, request)
+  }
   ours <- tfl_ai_decisions_read(study_dir)
   key <- function(d) paste(d$scope, d$topic, d$decision, sep = "\r")
   theirs <- theirs[!key(theirs) %in% key(ours) & !trimws(new[theirs$line]) %in% trimws(have), , drop = FALSE]
@@ -449,6 +456,39 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     list(id = if (length(id)) id else NA_character_, text = e,
          blocker = grepl("^Q[0-9]+\\s+BLOCKER\\b", e))
   })
+}
+
+# A reply's questions (`new`) beside those the request has already (`have`):
+# each number once in a request.  One asked already is left out; one whose
+# number is taken by another question gets the next free one.  list(questions,
+# to): `to` the number each number of the reply stands for now, where another
+.ai_api_questions_number <- function(new, have = list()) {
+  to <- character()
+  keep <- list()
+  for (q in new) {
+    all <- c(have, keep)
+    ids <- vapply(all, function(h) as.character(h$id %||% NA_character_)[1L], "")
+    j <- match(.ai_api_question_key(q$text), .ai_api_question_key(vapply(all, function(h) as.character(h$text)[1L], "")))
+    if (!is.na(j)) {
+      if (!is.na(q$id) && !is.na(ids[j]) && !identical(q$id, ids[j])) to[[q$id]] <- ids[j]
+      next
+    }
+    if (!is.na(q$id) && q$id %in% ids) {
+      id <- paste0("Q", max(suppressWarnings(as.integer(sub("^Q", "", ids))), na.rm = TRUE) + 1L)
+      to[[q$id]] <- id
+      q$text <- sub("^Q[0-9]+", id, q$text)
+      q$id <- id
+    }
+    keep <- c(keep, list(q))
+  }
+  list(questions = keep, to = to)
+}
+
+# The questions kept of a request, as .ai_api_questions() gives them
+.ai_api_questions_of <- function(study_dir, request) {
+  q <- .ai_api_questions_read(study_dir)
+  q <- q[q$request == request, , drop = FALSE]
+  lapply(seq_len(nrow(q)), function(i) list(id = q$id[i], text = q$text[i], blocker = q$blocker[i]))
 }
 
 # ---- tokens and cost -------------------------------------------------------------------
@@ -1262,7 +1302,11 @@ print.tfl_ai_api_run <- function(x, ...) {
     # nobody changed it since)
     if (!is.null(passed)) hand <- union(hand, setdiff(names(k), .ai_api_unchanged(passed)))
     kept <- c(kept, k[setdiff(names(k), names(kept))])
-    wrote <- .ai_api_write_files(study_dir, files, ids)
+    # (the reply's questions before its files: a default's line in them names
+    # its question by the number the reply gave it)
+    new_q <- .ai_api_questions_number(.ai_api_questions(.ai_api_tag(text, "questions")),
+                                      c(questions, if (!is.null(fix)) .ai_api_questions_of(study_dir, req)))
+    wrote <- .ai_api_write_files(study_dir, files, ids, req, new_q$to)
     # (what this send wrote, noted before the check, which takes long: a draft
     # this reply did not write may be a person's by now, and is not `own`)
     just <- ids[paste0("WROTE ai/spec/outputs/", ids, ".yml") %in% wrote]
@@ -1273,10 +1317,7 @@ print.tfl_ai_api_run <- function(x, ...) {
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
     for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
     wrote <- grep("^R CODE ", wrote, value = TRUE, invert = TRUE)
-    new_q <- .ai_api_questions(.ai_api_tag(text, "questions"))
-    if (length(new_q)) {
-      questions <- c(questions, lapply(new_q, function(x) c(x, list(round = round))))
-    }
+    questions <- c(questions, lapply(new_q$questions, function(x) c(x, list(round = round))))
     .ai_api_questions_write(study_dir, log, req, questions, answers, add = !is.null(fix))
     cur$n_questions <- length(questions)
     runs$current <- cur
