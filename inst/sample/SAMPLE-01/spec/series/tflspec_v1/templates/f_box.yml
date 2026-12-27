@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_box.yml
 # Purpose: To draw the distribution of a value over an ordered x, a box a
 # group at each x (canon 12-11): a lab, a vital sign or an efficacy value

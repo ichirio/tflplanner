@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_rate_plot.yml
 # Purpose: To show, a row a term, each group's percentage of subjects as a point
 # and, beside it, the risk difference of each group compared against the control
