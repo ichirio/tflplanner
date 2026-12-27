@@ -55,6 +55,15 @@ report_info <- function(x, output_id) {
        file = if (is.na(out)) file else file.path(out, file))
 }
 
+# The files a report's programs and runs leave under its ID, relative to the
+# study folder: its program, its ARD program, its RTF, its ARD
+.report_files <- function(x, output_id) {
+  i <- report_info(x, output_id)
+  lay <- study_layout()
+  c(file.path(lay[["programs_tfl"]], i$program), file.path(lay[["programs_ard"]], .ard_prog_name(output_id)),
+    i$file, .report_ard_rel(output_id))
+}
+
 # The datasets a report reads, as the report list shows them: a table the
 # data of its ARD analyses (each analysis's dataset, and its population's;
 # an analysis data's: those it is made from),
