@@ -699,7 +699,7 @@
         output = {
           gone <- names(sp$where)[sp$where == r]
           kept <- .spec_output_parts(sp$outputs[gone], was, r, new$outputs[names(new$where)[new$where == r]],
-                                     study = sp$study)
+                                     study = sp$study, file_text = old_text)
           sp$outputs[gone] <- NULL
           sp$where <- sp$where[!names(sp$where) %in% gone]
           for (id in names(kept$outputs)) {
@@ -886,7 +886,7 @@
 # the bridge's.  The reports to put, and the file's text when it is not
 # the bridge's.  (A file of several reports, or a report new or gone, is
 # the bridge's.)
-.spec_output_parts <- function(spec, was, rel, now, study = NULL) {
+.spec_output_parts <- function(spec, was, rel, now, study = NULL, file_text = NULL) {
   whole <- list(outputs = now, text = NULL)
   if (is.null(was) || !rel %in% names(was$text) || length(spec) != 1L || length(now) != 1L) {
     return(whole)
@@ -909,6 +909,12 @@
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
+  # (the report's data rows, the file's own text before: a condition that was a map and says the same
+  # R now is that map again, a changed one by the rule of one condition, an old `!r` stays: SR1535)
+  if (is.list(m$ard$analysis_data) && is.null(names(m$ard$analysis_data)) && length(m$ard$analysis_data)) {
+    old <- tryCatch(.where_old_rows(file_text %||% was$text[[rel]]), error = function(e) NULL)
+    m$ard$analysis_data <- tryCatch(.where_rows_forms(m$ard$analysis_data, old), error = function(e) m$ard$analysis_data)
+  }
   if (identical(m, now[[1L]])) return(whole)
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
@@ -1311,6 +1317,8 @@
     below <- if (length(at) >= k) r$content[[at[k]]]$below
     args <- w$args %||% list()
     for (a in w$below_args %||% character()) args[a] <- list(below$args[[a]])
+    # (a condition keeps the form it was written in: a map, an !r, R/where_map.R)
+    args <- .where_keep_forms(args, if (length(at) >= k) r$content[[at[k]]]$args)
     args <- Filter(Negate(is.null), args)
     own <- if (isTRUE(w$drop_empty) && !length(args) && is.null(below)) NULL else
       tflspec::tfl_item_own(tflspec::tfl_item(fn, args), below)

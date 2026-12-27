@@ -178,7 +178,7 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
 # as it is typed
 .field_condition <- function(fid, value, default, choices = NULL) {
   dl <- if (length(choices)) paste0(fid, "__dl")
-  v <- if (inherits(value, "tfl_r")) as.character(unclass(value)) else if (!is.null(value)) .arg_to_r(value)
+  v <- .cond_field_text(value)
   shiny::tagList(
     shiny::tags$input(type = "text", id = fid, class = "form-control form-control-sm rp-mono rp-condition",
                       value = v, placeholder = if (!is.null(default)) .arg_to_r(default) else NULL,
@@ -280,7 +280,7 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
 }
 
 .field_r <- function(fid, value, default, placeholder = NULL) {
-  v <- if (inherits(value, "tfl_r")) as.character(unclass(value)) else if (!is.null(value)) .arg_to_r(value)
+  v <- .cond_field_text(value)
   if (is.null(placeholder) && !is.null(default)) placeholder <- .arg_to_r(default)
   shiny::tags$input(type = "text", id = fid, class = "form-control form-control-sm rp-mono",
                     value = v, placeholder = placeholder, spellcheck = "false")

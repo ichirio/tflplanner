@@ -43,6 +43,8 @@ args_to_r <- function(fn, args) {
 
 .only_r_value <- function(v) {
   if (is.object(v)) return(v)
+  # (a condition written as a map: its values are values, not R)
+  if (.is_where_map(v)) return(v)
   if (is.character(v) && length(v) == 1L) return(tflspec::tfl_r(v))
   if (is.list(v) || is.character(v)) return(lapply(v, .only_r_value))
   v

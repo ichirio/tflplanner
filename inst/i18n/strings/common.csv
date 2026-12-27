@@ -1590,7 +1590,7 @@
 "The row whose subjects are kept (inner join); blank: the report's subject-level row adsl_sub, when one is above; none keeps all.","被験者を絞る行（inner join）。空欄：上に帳票の症例レベルの行 adsl_sub があればその行。none ならすべて残す。"
 "The columns the subjects of subjects_in are kept by (default: USUBJID).","subjects_in の被験者と照合する列（被験者の照合キー。デフォルト：USUBJID）。"
 "Columns of the subjects' row added by USUBJID.","USUBJID で結合して足す、被験者の行の列。"
-"The records kept.","残すレコード。"
+"The records kept: R (`!r AESER == ""Y""`), or a map of variable and value (`{AESER: Y}`, `{AESEV: [MODERATE, SEVERE]}`, `~` a blank).","残すレコード：R（`!r AESER == ""Y""`）、または変数と値の対応（`{AESER: Y}`、`{AESEV: [MODERATE, SEVERE]}`、`~` は空欄）。"
 "Columns made: name = R.","作る列：名前 = R。"
 "The columns kept (USUBJID and add: always).","残す列（USUBJID と add の列は常に残る）。"
 "One row a set of these columns.","これらの列の値の組ごとに 1 行。"
