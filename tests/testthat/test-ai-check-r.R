@@ -393,8 +393,19 @@ test_that("functions named in a text, models with their formula as a text, and t
   # the study's own: described, where a function's name is taken; else in plain words
   expect_identical(said("  - stat_summary: {geom: point, fun: own_mean}"), none)
   expect_identical(said("  - scale_x_continuous: {labels: !r own_mean}"), none)
-  words <- "is this study's own function: a draft may use one as a card or as an analysis' method, not inside R"
-  expect_match(said("  - geom_hline: {yintercept: !r own_mean(3)}"), paste("`own_mean()`", words), fixed = TRUE)
-  expect_match(said("  - stat_summary: {geom: point, fun: own_fmt}"),
-               paste0("`own_fmt()` ", words, "; it needs its description in the series first"), fixed = TRUE)
+  # and in R by its bare name, its arguments judged as any other's
+  expect_identical(said("  - geom_hline: {yintercept: !r own_mean(3)}"), none)
+  expect_match(said("  - geom_hline: {yintercept: !r own_mean(zz_fn(3))}"), "`zz_fn()` is not a function an AI-written draft may call", fixed = TRUE)
+  # not another package's of that name, nor one the draft makes itself
+  expect_match(said("  - geom_hline: {yintercept: !r 'otherpkg::own_mean(3)'}"), "`otherpkg::own_mean()` is not a function", fixed = TRUE)
+  expect_true(any(grepl("gives a value to `own_mean`, the name of a function of the study's own: use another name",
+                        said("  - layer_code: {code: 'own_mean <- zz; p <- p + own_mean(3)'}"), fixed = TRUE)))
+  # one without a description: in plain words, in R, by its name, as a card
+  words <- "is a function of the study's own without a description: describe it, or adopt this part yourself"
+  # (one whose file in the series cannot be used: that file's own words)
+  expect_identical(.ai_r_own_words("own_two", structure(c(own_two = FALSE), wrong = c(own_two = "it defines 2 functions"))),
+                   "is a function of the study's own, and its file cannot be used: it defines 2 functions")
+  for (x in c("geom_hline: {yintercept: !r own_fmt(3)}", "stat_summary: {geom: point, fun: own_fmt}", "own_fmt: {x: 1}")) {
+    expect_true(any(grepl(paste("`own_fmt()`", words), said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
 })

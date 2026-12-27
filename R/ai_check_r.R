@@ -131,8 +131,9 @@
 #'
 #' A function named in a text (`fun: median`, `method = "coxph", package =
 #' "survival"`) is held against the same list, and so is a call in the braces
-#' of a text.  A function of the study's own series, described there, may be
-#' a card, an analysis' `method`, or named so in a text; not called inside R.
+#' of a text.  A function of the study's own series with a description there may
+#' be used as a listed one, its arguments judged as any other's; one without is
+#' refused.
 #'
 #' @param drafts The drafts: report files (`.yml`), a folder of them, a
 #'   report (`tflspec::tfl_output()`) or a list of reports.
@@ -304,6 +305,8 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
       say(if (is.na(package)) "call" else "pkg",
           sprintf("%s is a function of the function dictionary: name it as an analysis' `method:`; a call of it written in R is not allowed", fn_text(name, package)))
     } else if (identical(v, "none")) {
+      # (a described function of the study's series, by its bare name)
+      if (is.na(package) && name %in% names(own)[own]) return(invisible())
       mine <- .ai_r_own_words(name, own)
       say(if (is.na(package)) "call" else "pkg",
           if (length(mine)) paste(fn_text(name, package), mine) else
@@ -313,9 +316,9 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
   # a name given a value (an assignment's left, a formal): not one of the
   # allowed functions' names (6-4-5-11)
   given <- function(nm, how) {
-    if (nzchar(nm) && identical(.ai_r_allow_rule(nm), "allow")) {
-      say("assign", sprintf("%s gives a value to `%s`, the name of a function of the allowed list: use another name",
-                            how, nm))
+    if (nzchar(nm) && (nm %in% names(own) || identical(.ai_r_allow_rule(nm), "allow"))) {
+      say("assign", sprintf("%s gives a value to `%s`, the name of a function of %s: use another name", how, nm,
+                            if (nm %in% names(own)) "the study's own" else "the allowed list"))
     }
   }
   # a name written as a value (6-4-5-10, 6-4-5-13); `column`: where a bare
@@ -444,12 +447,15 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
   unique(data.frame(kind = kinds, message = out, stringsAsFactors = FALSE))
 }
 
-# What is said of a function of the study's own series in a draft's R (`own`:
-# its functions, described or not), or NULL when it is none of them
+# What is said of a function of the study's own series that has no description
+# (`own`: its functions, TRUE one that has it), or NULL.  A described one is
+# used as any listed function: its description is the person's word
 .ai_r_own_words <- function(name, own) {
-  if (!name %in% names(own)) return(NULL)
-  paste0("is this study's own function: a draft may use one as a card or as an analysis' method, not inside R",
-         if (!own[[name]]) "; it needs its description in the series first")
+  if (!name %in% names(own)[!own]) return(NULL)
+  # (its file in the series' R/ folder is wrong: the file's own words)
+  wrong <- attr(own, "wrong")
+  if (name %in% names(wrong)) return(paste("is a function of the study's own, and its file cannot be used:", wrong[[name]]))
+  "is a function of the study's own without a description: describe it, or adopt this part yourself"
 }
 
 # The problem of a field that names a function (`fn` as written; its
@@ -466,9 +472,8 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
                              .ai_r_allow_why(name, package)), kind = "denied"))
   }
   if (registered || v %in% c("allow", "method")) return(NULL)
-  if (name %in% names(own)[!own]) {
-    return(structure(sprintf("%s is this study's own function; it needs its description in the series first", shown), kind = "call"))
-  }
+  mine <- .ai_r_own_words(name, own)
+  if (length(mine)) return(structure(paste(shown, mine), kind = "call"))
   structure(sprintf("%s is not a function an AI-written draft may call: it is not in the function dictionary, the series' functions or the allowed list",
                     shown), kind = "unknown")
 }
@@ -515,8 +520,9 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     paste("The R of a draft -- `!r` values and the R fields (`where`, `derive`, `then`, `code`,",
           "`args`, `post`) -- may call only these functions; `name*` is every function whose",
           "name starts so. A function of a package may be called with its package",
-          "(`dplyr::filter`) or by its name alone. A card or a `method` may also name a",
-          "function of the series or of the templates' cards."),
+          "(`dplyr::filter`) or by its name alone. A described function of the study's",
+          "series may be used too, by its name; a card or a `method` may also name one of",
+          "the templates' cards."),
     "", lines, "",
     paste("Anything else -- reading or writing files, running commands, the environment",
           "(`Sys.*`), the network, `eval`, `get`, `do.call` -- makes the draft an error: it is",

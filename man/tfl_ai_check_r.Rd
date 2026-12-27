@@ -68,8 +68,9 @@ denies it.
 }
 
 A function named in a text (\verb{fun: median}, \verb{method = "coxph", package = "survival"}) is held against the same list, and so is a call in the braces
-of a text.  A function of the study's own series, described there, may be
-a card, an analysis' \code{method}, or named so in a text; not called inside R.
+of a text.  A function of the study's own series with a description there may
+be used as a listed one, its arguments judged as any other's; one without is
+refused.
 }
 \examples{
 d <- tempfile("drafts")
