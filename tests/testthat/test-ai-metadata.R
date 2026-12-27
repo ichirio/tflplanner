@@ -18,14 +18,15 @@ test_that("tfl_adam_metadata(): one row a variable from the define, with its cod
 })
 
 test_that("tfl_adam_metadata(): from the data, the column information and never a subject's values", {
-  adsl <- data.frame(USUBJID = c("01-001", "01-002", "01-003"),
-                     SITEID = c("701", "702", "701"),
-                     SEX = c("F", "M", "F"),
-                     ARM = factor(c("Placebo", "Active", "Placebo"),
+  # (four subjects: a level is listed when two of them have it)
+  adsl <- data.frame(USUBJID = c("01-001", "01-002", "01-003", "01-004"),
+                     SITEID = c("701", "702", "701", "702"),
+                     SEX = c("F", "M", "F", "M"),
+                     ARM = factor(c("Placebo", "Active", "Placebo", "Active"),
                                   levels = c("Placebo", "Active")),
-                     AGE = c(63, 71, 58),
-                     RANDDT = as.Date(c("2024-01-02", "2024-01-05", "2024-01-09")),
-                     COMMENT = c(strrep("a long free-text comment ", 3), "x", "y"))
+                     AGE = c(63, 71, 58, 60),
+                     RANDDT = as.Date(c("2024-01-02", "2024-01-05", "2024-01-09", "2024-01-10")),
+                     COMMENT = c(strrep("a long free-text comment ", 3), "x", "y", "z"))
   attr(adsl$SEX, "label") <- "Sex"
   md <- tfl_adam_metadata(datasets = list(adsl = adsl))
   expect_identical(attr(md, "source"), "datasets")

@@ -595,7 +595,7 @@ tfl_ai_api_connection_test <- function(name) {
   if (identical(where, "none")) .ai_api_fail_no_key(conn)
   body <- list(model = conn$model, max_tokens = 256L,
                messages = list(list(role = "user", content = "Reply with OK.")))
-  r <- .ai_api_send(conn, body)
+  r <- .ai_api_send(conn, body, NULL)
   res <- r$response
   text <- vapply(Filter(function(b) identical(b$type, "text"), res$content %||% list()),
                  function(b) as.character(b$text), "")

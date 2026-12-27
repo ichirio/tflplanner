@@ -32,3 +32,6 @@
 "Choose the two dates.","2 つの日付を選んでください。"
 "Write the R that makes the column.","列を作る R を書いてください。"
 "%s is made already: change that one, or give another name.","%s はもう作られています。そちらを直すか、別の名前にしてください。"
+"The column %s is not added yet.","列「%s」はまだ追加していません。"
+"The column being made is not added yet.","作りかけの列はまだ追加していません。"
+"The change of the column %s is not applied yet.","列「%s」の変更はまだ反映していません。"

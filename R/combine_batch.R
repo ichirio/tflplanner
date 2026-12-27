@@ -200,7 +200,8 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
 # but `exclude` and the files combined from it before (its batch.txt's
 # `Combined :` lines) and those of the reports whose
 # program failed in the run (run.csv: a report's status not OK) -- a failed
-# program may leave a file.  A list: `files`, `failed` (output ids).
+# program may leave a file -- or whose ARD did, one analysis of it included:
+# the report list says "error" of these too (.run_ard_failed()).  A list: `files`, `failed` (output ids).
 .combine_run_rtfs <- function(study, dir, exclude = character()) {
   files <- list.files(file.path(dir, "output"), pattern = "\\.rtf$", recursive = TRUE,
                       full.names = TRUE, ignore.case = TRUE)
@@ -216,6 +217,7 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   failed <- character()
   if (is.data.frame(run) && all(c("part", "output_id", "status") %in% names(run))) {
     failed <- unique(run$output_id[run$part %in% "tfl" & !run$status %in% "OK"])
+    failed <- union(failed, .run_ard_failed(study, dir, unique(run$output_id[run$part %in% "tfl"])))
     # (their RTFs by the name the report's program writes)
     x <- study$planner
     rtf <- vapply(failed, function(id) tryCatch(report_info(x, id)$file %||% NA_character_,

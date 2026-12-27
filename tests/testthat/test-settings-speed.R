@@ -55,6 +55,8 @@ speed_md5 <- function(root) {
   md5 <- stats::setNames(unname(tools::md5sum(file.path(root, f))), f)
   yml <- readLines(file.path(root, "study.yml"), encoding = "UTF-8", warn = FALSE)
   md5[["study.yml"]] <- paste(yml[!startsWith(yml, "updated:")], collapse = "\n")
+  # (a file kept for its comments is in a folder named by the time)
+  names(md5) <- sub("^spec/[.]backup/comments-[0-9-]+/", "spec/.backup/comments/", names(md5))
   md5[order(names(md5))]
 }
 

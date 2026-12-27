@@ -42,6 +42,7 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "a <- commandArgs(TRUE)",
     "options(tflplanner.home = a[1L], tflplanner.check_updates = FALSE)",
     "suppressMessages(library(tflplanner))",
+    "cat(\"PID\", Sys.getpid(), \"\\n\")",
     "hits <- 0L",
     "assignInNamespace(\".save_step\", function(name) {",
     "  if (name != a[4L]) return(invisible())",
@@ -67,6 +68,10 @@ journal_child <- function(home, id, what, step, n = 1L) {
   r <- processx::run(file.path(R.home("bin"), "Rscript"), c(script, home, id, what, step, n),
                      env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                      error_on_status = FALSE, stderr_to_stdout = TRUE)
+  # (Windows still has a process for a moment after it is ended: opened then,
+  # the study is rightly said to be being saved)
+  pid <- as.integer(sub("(?s)^.*PID ([0-9]+) .*$", "\\1", r$stdout, perl = TRUE))
+  for (i in 1:200) if (is.na(.proc_created(pid)) || .pid_zombie(pid)) break else Sys.sleep(0.05)
   r$stdout
 }
 

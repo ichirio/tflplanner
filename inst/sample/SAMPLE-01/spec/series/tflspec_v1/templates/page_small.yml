@@ -34,3 +34,5 @@ page:
     # the program that ran, by its absolute path (a long one wraps), and when
     last:
       - {left: "{PROGRAM_FULL}       Generated on: {DATETIME}"}
+      # the book's page number, as page_standard has it (rtfreporter's {BOOK_PAGE}; `book_page: false` takes it out)
+      - {center: "{BOOK_PAGE}"}
