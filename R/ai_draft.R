@@ -1292,6 +1292,8 @@
     agent_max_reads = if (is.null(one(x$agent_max_reads))) NULL else as.integer(one(x$agent_max_reads)),
     max_levels = if (is.null(one(x$max_levels))) NULL else as.integer(one(x$max_levels)),
     sheets = many(x$sheets),
+    # (only a choice: a file without it has all the ADaM's datasets)
+    datasets = if (length(x$datasets)) many(x$datasets),
     sheet_roles = if (length(roles)) as.list(stats::setNames(as.character(roles), names(roles))) else list())
   y <- y[!vapply(y, is.null, TRUE)]
   yaml::write_yaml(y, f)

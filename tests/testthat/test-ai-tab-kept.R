@@ -98,3 +98,59 @@ test_that("a document taken off the list is not sent, added to the earlier reque
   expect_no_match(tab_body(d), "QKZ|made-up[.]md")
   tab("DOC-1", function(ai) expect_length(ai$listed(), 0L))
 })
+
+test_that("the datasets ticked are kept over writing and opening; none ticked: said, and no request written", {
+  local_home()
+  all <- c("ADAE", "ADLB", "ADRS", "ADSL", "ADTTE")
+  d <- tab_study("DAT-1")
+  tab("DAT-1", function(ai) {
+    ai$press("read")
+    expect_setequal(ai$ticked(), all)
+    ai$set(`ai-datasets` = c("ADSL", "ADAE"), `ai-add` = FALSE)
+    ai$press("write", "write_ok")
+    expect_identical(tab_sets(d), c("ADAE", "ADSL"))
+    # one ticked after the write is in the next
+    ai$set(`ai-datasets` = c("ADSL", "ADAE", "ADLB"))
+    ai$press("write", "write_ok")
+    expect_identical(tab_sets(d), c("ADAE", "ADLB", "ADSL"))
+    ai$set(`ai-datasets` = c("ADSL", "ADAE"))
+    ai$press("write", "write_ok")
+  })
+  expect_identical(tab_sets(d), c("ADAE", "ADSL"))
+  # opened, read and closed; opened again
+  for (i in 1:3) tab("DAT-1", function(ai) {
+    ai$press("read")
+    expect_setequal(ai$ticked(), c("ADSL", "ADAE"))
+    # (read twice: the choice stays)
+    ai$press("read")
+    expect_setequal(ai$ticked(), c("ADSL", "ADAE"))
+  })
+  # none: nothing is written, the study stays as it was
+  state <- function() tools::md5sum(list.files(file.path(d, "ai", "requests"), full.names = TRUE))
+  before <- state()
+  tab("DAT-1", function(ai) {
+    ai$press("read")
+    ai$set(`ai-datasets` = c("ADSL", "ADAE"))
+    ai$set(`ai-datasets` = NULL)
+    for (add in c(TRUE, FALSE)) {
+      ai$set(`ai-add` = add)
+      ai$press("write", "write_ok")
+    }
+    expect_match(ai$said(), "No dataset is ticked", fixed = TRUE)
+    expect_no_match(ai$said(), "requests written", fixed = TRUE)
+  })
+  expect_identical(state(), before)
+  expect_identical(tab_sets(d), c("ADAE", "ADSL"))
+  # all ticked again: all are sent, and all after opening
+  tab("DAT-1", function(ai) {
+    ai$press("read")
+    ai$set(`ai-datasets` = c("ADSL", "ADAE"))
+    ai$set(`ai-datasets` = all, `ai-add` = TRUE)
+    ai$press("write", "write_overwrite")
+  })
+  expect_identical(tab_sets(d), all)
+  tab("DAT-1", function(ai) {
+    ai$press("read")
+    expect_setequal(ai$ticked(), all)
+  })
+})
