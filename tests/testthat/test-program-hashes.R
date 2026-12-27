@@ -72,6 +72,17 @@ hashes_no_defs <- function(path) {
   unlink(file.path(path, "programs", "tfl", ".definitions.csv"))
 }
 
+# Under covr each process with the package writes what it ran into the
+# library's folder when it ends, one an earlier test started too.  The library
+# has changed then, and the record rightly no longer stands for it: what is
+# left of the test asks for a record that stands.  `libs`: hashes_libs()
+# when the record was made.
+hashes_libs <- function() file.mtime(.libPaths())
+hashes_skip_new_library <- function(libs) {
+  skip_if(identical(Sys.getenv("R_COVR"), "true") && !identical(hashes_libs(), libs),
+          "covr wrote into the library meanwhile")
+}
+
 test_that("a new session's first save makes no program and writes the same files as without the record", {
   skip_on_cran()
   local_home()
@@ -84,6 +95,7 @@ test_that("a new session's first save makes no program and writes the same files
   hashes_fresh()
   unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
   n0 <- count()
+  libs <- hashes_libs()
   without <- hashes_title_save(s$meta$study_id)
   made <- count() - n0
   expect_gt(made[["report"]], 10L)
@@ -97,10 +109,12 @@ test_that("a new session's first save makes no program and writes the same files
   hashes_fresh()
   n0 <- count()
   with <- hashes_title_save(s$meta$study_id)
-  expect_identical(count() - n0, c(report = 0L, ard = 0L))
+  made <- count() - n0
   expect_identical(hashes_files(s$path), files_without)
   expect_identical(with$files$status, without$files$status)
   expect_identical(basename(with$files$file), basename(without$files$file))
+  hashes_skip_new_library(libs)
+  expect_identical(made, c(report = 0L, ard = 0L))
 })
 
 test_that("a figure's packages are recorded with its checksum; a record without them asks its program once", {
@@ -122,12 +136,14 @@ test_that("a figure's packages are recorded with its checksum; a record without 
     c(prog(p, output_id, ...), if (identical(output_id, id)) "p <- ggsurvfit(fit)")
   })
   hashes_fresh()
+  libs <- hashes_libs()
   .program_hash_last(p, id)
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   # a new session with the record: the same, no program made
   hashes_fresh()
   n <- 0L
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  hashes_skip_new_library(libs)
   expect_identical(n, 0L)
   # a record of an earlier version, the checksum with no packages: not known,
   # so each program is made once
@@ -272,14 +288,16 @@ test_that("a session that only shows the reports' state leaves the record: the n
     hashes_fresh()
   }
   n0 <- count()
+  libs <- hashes_libs()
   st1 <- study_status(open_study(s$meta$study_id))
   expect_gt((count() - n0)[["report"]], 10L)
   expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
   session_ends()
   n0 <- count()
   st2 <- study_status(open_study(s$meta$study_id))
-  expect_identical((count() - n0)[["report"]], 0L)
   expect_identical(st2, st1)
+  hashes_skip_new_library(libs)
+  expect_identical((count() - n0)[["report"]], 0L)
 })
 
 test_that("a program made on another platform is not one edited by hand", {
@@ -401,6 +419,7 @@ test_that("each ARD program from its report's own rows: the same text; one repor
                      .ard_program_or_stop(spec, id, s$path, lists))
   }
   hashes_fresh()
+  libs <- hashes_libs()
   .code_hash_pass(.save_ard_programs(spec, s$path, lists, ids))
   # another definition for one report, in this session and in a new one
   count <- hashes_counting()
@@ -411,14 +430,17 @@ test_that("each ARD program from its report's own rows: the same text; one repor
     .with_figures(.ard_spec(a), p)
   }
   .code_hash_pass(.save_ard_programs(edit("An edited label"), s$path, lists, ids))
-  expect_identical(count()[["ard"]], 1L)
+  made <- count()[["ard"]]
   hashes_fresh()
   .code_hash_pass(out <- .save_ard_programs(edit("Another label"), s$path, lists, ids))
-  if (!is.null(.code_hash_env())) expect_identical(count()[["ard"]], 2L)
+  made <- c(made, count()[["ard"]])
   written <- basename(out$file[out$status != "unchanged"])
   expect_identical(written, .ard_prog_name(ids[2L]))
   expect_true(any(grepl("Another label", readLines(file.path(s$path, study_layout()[["programs_ard"]], written)),
                         fixed = TRUE)))
+  hashes_skip_new_library(libs)
+  expect_identical(made[1L], 1L)
+  if (!is.null(.code_hash_env())) expect_identical(made[2L], 2L)
 })
 
 test_that("an own ARD function file edited: a save writes the ARD programs with the new fingerprint", {
