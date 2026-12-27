@@ -102,8 +102,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Responders", ja: "奏効とする区分"}
-    description: "The categories that count as a response; the heading of the rate names them. A value neither the code list nor the data have stops the report, naming the ones there are. A subject with no record is no responder."
-    help: {ja: "奏効とする区分。奏効率の見出しに、この値を示す。コードリストにもデータにもない値を書くと、ある値を示して止まる。レコードがない被験者は、奏効例に数えない。"}
+    description: "The categories that count as a response; the heading of the rate names them. A RECIST category (CR, PR, SD, PD, NE) that nobody has counts 0; any other value neither the code list nor the data have stops the report, naming the ones there are. A subject with no record is no responder."
+    help: {ja: "奏効とする区分。奏効率の見出しに、この値を示す。誰にもない RECIST の区分（CR、PR、SD、PD、NE）は、0 件として数える。ほかの値で、コードリストにもデータにもない物を書くと、ある値を示して止まる。レコードがない被験者は、奏効例に数えない。"}
   stats:
     type: list<enum[rate|diff|odds_ratio|pvalue|categories]>
     input: pick
@@ -284,6 +284,13 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when the parameter has no record; empty for the rows as they are without records.
 derive:
   # the blocks asked for (SR1435): a comparison only with its control group
   st_rate: {if: "{stats}", has: rate, then: true}
@@ -428,6 +435,9 @@ derive:
   col_header_must: {value: ""}
   col_header_off: {value: ""}
   tr_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no column
+  # header, only when no record is left at all (as t_summary's)
+  tr_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
 check:
   - fail: {value: "{diff_no_ref}"}
     marks: [stats, ref_group]
@@ -468,7 +478,7 @@ data:
   - id: resp_sub
     from: adsl_sub
     join: {data: adrs_sub, vars: ["{value}"]}
-    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders")'
+    then: !r 'tfl_check_values("{value}", c("{responders_text}"), arg = "responders", zero = c(CR = "Complete Response", PR = "Partial Response", SD = "Stable Disease", PD = "Progressive Disease", NE = "Not Evaluable"))'
 analysis:
   - id: BIGN
     label: Subjects per group
@@ -515,6 +525,13 @@ analysis:
     code: !r 'ard_by_pair({resp_data}, {pair_args}, fn = \(d) {test_call}) |> dplyr::filter(stat_name == "p.value")'
     post: !r 'in_group_column("{by}", "{ref_group}", "COMPARE") | dplyr::mutate(variable_level = list("pvalue"))'
     when: "{use_pvalue}"
+  # (resp_sub holds every subject: the subjects with a record are the records')
+  - id: ANY_RECORD
+    label: Subjects with a record
+    method: subjects
+    data: adrs_sub
+    by: ["{by}"]
+    statistics: [n, N, p]
 content:
   - table_plan: {cols: "{by}", rows: {group: variable}}
   - plan_levels: "{tr_levels}"
@@ -527,6 +544,8 @@ content:
     id: count_cells
   - plan_col_header: {header: "{tr_header}"}
     id: header
+  - plan_empty: "{tr_empty}"
+    id: empty
   - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
     id: paginate
 page:

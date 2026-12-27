@@ -75,13 +75,16 @@ test_that("a save bridges the edited reports alone and writes the same files as 
       first <- save_cut_files(s$path)
       n <- whole
       go(open_study(s$meta$study_id), again)
+      # (the study opened again: nobody saved since, whatever the order its
+      # files are listed in)
+      then <- whole - n
     },
     .spec_ahead_reports = function(p) if (cut) ahead(p),
     .spec_bridge = function(..., only = NULL) {
       if (is.null(only)) whole <<- whole + 1L
       real(..., only = only)
     })
-    list(first = first, whole = n, second = save_cut_files(s$path),
+    list(first = first, whole = n, then = then, second = save_cut_files(s$path),
          spec = open_study(s$meta$study_id)$planner$spec[c("study", "outputs", "text", "where")])
   }
   find_study_quiet <- function() {
@@ -107,6 +110,7 @@ test_that("a save bridges the edited reports alone and writes the same files as 
     expect_identical(a$spec, b$spec, label = paste(k, "opened again: the spec"))
     if (k %in% c("description", "page", "analysis", "two")) {
       expect_identical(a$whole, 0L, label = paste(k, ": bridges of the whole study"))
+      expect_identical(a$then, 0L, label = paste(k, "opened and saved again: bridges of the whole study"))
     }
   }
 })

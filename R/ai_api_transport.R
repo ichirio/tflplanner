@@ -14,7 +14,7 @@
 #  wait (its retry-after, else 2, 4, 8 seconds), 4 tries in all; then the
 #  request stops, saying why.  Every stop is an error of class
 #  `tflplanner_ai_api_error` with its `stage`: "no_key", "auth", "expired", "model",
-#  "network", "timeout" (no reply in time: it may have been made and
+#  "network", "subject" (a subject's ID in the body: not sent), "timeout" (no reply in time: it may have been made and
 #  billed), "busy", "not_service" (an OK status whose body is not the
 #  service's: a proxy's page) or "http"; a transport's list may say `timeout = TRUE`.
 #  No message holds a key: it names the variable or the keyring entry.
@@ -163,7 +163,11 @@
        body = res$body, error = res$error, timeout = isTRUE(res$timeout))
 }
 
-.ai_api_send <- function(connection, body) {
+# `study_dir`: the study the body was made of (NULL: of none, a test of the
+# connection) -- no default, so that every new sender says it: nothing goes
+# out that names a subject of its data (.ai_send_gate(), R/ai_subjects.R)
+.ai_api_send <- function(connection, body, study_dir) {
+  if (!is.null(study_dir)) .ai_send_gate(study_dir, body)
   conn <- if (is.character(connection)) .ai_api_connection_get(connection) else connection
   hook <- getOption("tflplanner.ai_api_transport")
   t0 <- Sys.time()
@@ -187,12 +191,12 @@
 # endpoint (<endpoint>/count_tokens; curl: POST /v1/messages/count_tokens),
 # through the same entry point: the hook sees the connection with that
 # endpoint and `call = "count_tokens"`.  The body: model, system, messages.
-.ai_api_count <- function(connection, body) {
+.ai_api_count <- function(connection, body, study_dir) {
   conn <- if (is.character(connection)) .ai_api_connection_get(connection) else connection
   conn$endpoint <- paste0(sub("/+$", "", conn$endpoint), "/count_tokens")
   conn$call <- "count_tokens"
   conn$beta <- NULL
-  r <- .ai_api_send(conn, body[intersect(c("model", "system", "messages"), names(body))])
+  r <- .ai_api_send(conn, body[intersect(c("model", "system", "messages"), names(body))], study_dir)
   n <- suppressWarnings(as.integer(r$response$input_tokens %||% NA_integer_))
   if (length(n) != 1L || is.na(n)) .ai_api_error("http", "count_tokens gave no input_tokens.")
   n

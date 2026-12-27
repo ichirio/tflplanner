@@ -410,6 +410,7 @@
   })
   lf_cols_key <- shiny::reactive(paste("lf_cols", input$target, rv$ver,
                                        sep = "|"))
+  lf_cols_rows <- .grid_same_rows()
   output$hot_lf_cols <- rhandsontable::renderRHandsontable({
     shiny::req(identical(lf_type(), "listing"))
     id <- current()
@@ -419,6 +420,7 @@
     l <- lf_rows(p, "listings", id)
     cols <- if (nrow(l)) dataset_columns(l$dataset[1L]) else character()
     grids_drawn()
+    lf_cols_rows$drew(lf_cols_key(), id, lf_rows(p, "listing_cols", id))
     .grid(d, "listing_cols", lf_cols_key(),
           list(vars = cols, collapse_repeats = .bool), read_only = "more")
   })
@@ -426,7 +428,8 @@
     h <- input$hot_lf_cols
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_cols_key())) return()
+    if (!lf_cols_rows$same(h, current(), lf_rows(rv$p, "listing_cols", current())) &&
+          .grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
@@ -443,16 +446,22 @@
           list(type = listing_types()$type, dataset = shiny::isolate(catalog())$dataset),
           read_only = "content_more")
   })
+  lf_edits <- .grid_own_edits()
   shiny::observeEvent(input$hot_lf_listings, {
     h <- input$hot_lf_listings
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_key())) return()
+    if (!lf_edits$next_of(h, rv$p, current()) && .grid_old(h, lf_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
     if (!is.null(p2)) {
-      rv$p <- .lf_follow_content(p2, current())
+      p2 <- .lf_follow_content(p2, current())
+      # (a grid drawn again says its spare row as an edit: written and drawn
+      # once more for it, it would never come to rest)
+      if (identical(p2, rv$p)) return()
+      rv$p <- p2
+      lf_edits$took(h, rv$p, current())
       bump()
     }
   })
@@ -484,10 +493,10 @@
     r$key <- lf_def_key(id)
     lf_pv(r)
   }
-  # what the preview was made from: the listing's definition (a template's
-  # arguments, or its rows and columns); the pane says when it has changed
+  # what the preview was made from: as a figure's, and the listing's rows and
+  # columns; the pane says when it has changed
   lf_def_key <- function(id) {
-    list(tryCatch(.code_spec(rv$p)$outputs[[id]], error = function(e) NULL),
+    list(tryCatch(.preview_print(current_study(), id), error = function(e) NULL),
          lf_rows(rv$p, "listings", id), lf_rows(rv$p, "listing_cols", id))
   }
   output$lf_preview_out <- shiny::renderUI({

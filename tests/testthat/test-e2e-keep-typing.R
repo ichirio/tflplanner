@@ -12,10 +12,11 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
   on.exit(unlink(base, recursive = TRUE), add = TRUE)
   log <- file.path(base, "said.txt")
   writeLines(.keep_typing_js, file.path(base, "keep.js"))
+  dump(".text_unless_typed", file.path(base, "fill.R"), envir = asNamespace("tflplanner"))
   port <- httpuv::randomPort()
   code <- sprintf(paste(
-    "library(shiny); v <- reactiveValues(a = 'A0', b = 'B0', z = 0);",
-    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('tpl_card'),",
+    "library(shiny); source('%1$s/fill.R'); v <- reactiveValues(a = 'A0', b = 'B0', z = 0);",
+    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('tpl_card'), textInput('name', 'N', 'x_1'),",
     "  tags$script(HTML(\"$(document).on('shiny:value', function(e) {",
     "    if (/rp-keep/.test(JSON.stringify(e.value))) e.preventDefault(); });\")));",
     "server <- function(input, output, session) {",
@@ -24,6 +25,8 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
     "    cat(n, input[[n]], '\\n', file = '%2$s', append = TRUE); Sys.sleep(1); v[[n]] <- toupper(input[[n]]) });",
     "  say('a'); say('b');",
     "  observeEvent(input$z, { if (!identical(input$z, 'Z0')) v$z <- isolate(v$z) + 1 });",
+    "  observeEvent(input$fill, { Sys.sleep(1.5); .text_unless_typed(session, 'name', 'x_2') });",
+    "  observeEvent(input$name, cat('name', input$name, '\\n', file = '%2$s', append = TRUE), ignoreInit = TRUE);",
     "  kept <- 0;",
     "  output$tpl_card <- renderUI(if (v$z > kept) { kept <<- v$z; v$a; v$b;",
     "    HTML(paste('<!--rp-keep-->', kept)) } else tagList(textInput('z', 'Z', 'Z0', updateOn = 'blur'), textInput('a', 'A', v$a, updateOn = 'blur'),",
@@ -96,4 +99,16 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
   js("document.activeElement.blur()")
   expect_true(wait_for("document.getElementById('b').value === 'AGAIN'"))
   expect_identical(js("document.activeElement === document.body"), TRUE)
+  # a name the app puts in by itself: over the text it knows, and said back;
+  # not over one typed while it was busy
+  unlink(log)
+  js("Shiny.setInputValue('fill', 1)")
+  expect_true(wait_for("document.getElementById('name').value === 'x_2'"))
+  Sys.sleep(1)
+  js("Shiny.setInputValue('fill', 2)")
+  enter("name")
+  type("mine")
+  Sys.sleep(4)
+  expect_identical(val("name"), "mine")
+  expect_identical(trimws(readLines(log)), c("name x_2", "name mine"))
 })

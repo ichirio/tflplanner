@@ -154,7 +154,9 @@
   x$tflspec <- now[["tflspec"]]
   # (among the checksums, not a key of its own: an older version reads the
   # file's keys, .ai_agent_inputs_read())
-  x$kit_md5 <- c(lapply(.ai_kit_snapshot(dir), .ai_kit_md5), list(made_by = .ai_kit_made_by(x)))
+  # (the checksums of the files made from the data are kept as they were: .ai_written_record())
+  kept <- x$kit_md5[intersect(c("written", "renewed"), names(x$kit_md5))]
+  x$kit_md5 <- c(lapply(.ai_kit_snapshot(dir), .ai_kit_md5), list(made_by = .ai_kit_made_by(x)), kept)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tryCatch(tflspec::.yaml_write(x, f), error = function(e) NULL)
   p <- .ai_prepare_file(dir)
@@ -255,4 +257,215 @@
   }
   .ai_instructions_spec(dir)
   out
+}
+
+# ---- the files tfl_ai_prepare() writes from the data and the workbooks, edited by hand ----
+#
+#  Some files of ai/ are what a send reads and are made from the data, the
+#  workbooks and the SPEC: the ADaM summary (a person may take out a value
+#  that should not go and save it), the study's facts, the templates and the
+#  sheets' texts, the documents' texts, the requests.  Making them again
+#  replaces an edited one.  So the file as it was is kept in
+#  ai/.backup/<stamp>/ at its path first, and named (the screen, in both
+#  languages), when it was edited: its checksum is not the one recorded when
+#  the app wrote it (agent_inputs.yml, kit_md5's `written`); a study with no
+#  record: any one that is changed.  A data file that changed leaves the
+#  summary as it was: tfl_ai_prepare() alone makes it again.
+
+# The files, from the study folder
+.ai_written_files <- function(dir) {
+  ai <- file.path(dir, "ai")
+  rel <- c("adam_summary.md", "study_facts.md", "templates.md", "general_sheets.md",
+           list.files(ai, "^toc_shell.*[.]md$"),
+           file.path("docs", list.files(file.path(ai, "docs"), "[.]md$")),
+           file.path("requests", list.files(file.path(ai, "requests"), "[.]md$")))
+  rel <- rel[file.exists(file.path(ai, rel))]
+  file.path("ai", unique(rel))
+}
+
+.ai_written_snapshot <- function(dir) {
+  rel <- .ai_written_files(dir)
+  x <- stats::setNames(lapply(rel, function(r) {
+    f <- file.path(dir, r)
+    readBin(f, "raw", file.size(f))
+  }), rel)
+  # (the checksums as they are now: tfl_ai_prepare() writes their file anew)
+  structure(x, mtime = stats::setNames(as.numeric(file.mtime(file.path(dir, rel))), rel),
+            written = .ai_written_recorded(dir))
+}
+
+.ai_written_recorded <- function(dir) {
+  f <- file.path(dir, "ai", "agent_inputs.yml")
+  x <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  x$kit_md5$written
+}
+
+# After they were made again: the files `snap` held that are changed (or
+# gone) and were edited, to ai/.backup/<stamp>/; named in a message.  Gives
+# list(files, backup) -- the paths from the study folder -- or NULL
+.ai_written_keep <- function(dir, snap, fn) {
+  rec <- attr(snap, "written")
+  rel <- Filter(function(r) {
+    f <- file.path(dir, r)
+    changed <- !file.exists(f) || !identical(readBin(f, "raw", file.size(f)), snap[[r]])
+    changed && (is.null(rec[[r]]) || !identical(as.character(rec[[r]]), .ai_kit_md5(snap[[r]])))
+  }, names(snap))
+  if (!length(rel)) return(NULL)
+  stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+  to <- file.path(dir, "ai", ".backup", stamp)
+  i <- 1L
+  while (dir.exists(to)) {
+    i <- i + 1L
+    to <- file.path(dir, "ai", ".backup", paste0(stamp, "-", i))
+  }
+  for (r in rel) {
+    f <- file.path(to, r)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeBin(snap[[r]], f)
+  }
+  at <- .ai_check_rel(to, dir) %||% to
+  message(sprintf(paste0("%s: made again from the data and the workbooks, %d file%s not as this version had written %s ",
+                         "(changed by hand, or by an earlier version); the old in %s/: %s."),
+                  fn, length(rel), if (length(rel) == 1L) "" else "s", if (length(rel) == 1L) "it" else "them", at,
+                  paste(rel, collapse = ", ")))
+  list(files = rel, backup = at)
+}
+
+# The checksums of those files as written, kept with the kit's: of the files
+# a step wrote (`snap` is how they were before: a new file, or another
+# time, even when the text did not change); the others' stay as they were -- a file edited and not made again is
+# still the edited one
+.ai_written_record <- function(dir, snap) {
+  a <- file.path(dir, "ai", "agent_inputs.yml")
+  if (!file.exists(a)) return(invisible(NULL))
+  x <- tryCatch(tflspec::.yaml_read(a), error = function(e) NULL)
+  if (!is.list(x)) return(invisible(NULL))
+  if (!is.list(x$kit_md5)) x$kit_md5 <- list()
+  was <- x$kit_md5$written %||% attr(snap, "written")
+  rel <- .ai_written_files(dir)
+  mt <- attr(snap, "mtime")
+  new <- Filter(function(r) !r %in% names(mt) || !isTRUE(as.numeric(file.mtime(file.path(dir, r))) == mt[[r]]), rel)
+  keep <- was[setdiff(names(was), new)]
+  keep <- keep[names(keep) %in% rel]
+  got <- lapply(stats::setNames(new, new), function(r) {
+    f <- file.path(dir, r)
+    .ai_kit_md5(readBin(f, "raw", file.size(f)))
+  })
+  x$kit_md5$written <- c(keep, got)
+  tryCatch(tflspec::.yaml_write(x, a), error = function(e) NULL)
+  invisible(NULL)
+}
+
+# `expr` (a step that makes some of those files again), the edited ones kept
+.ai_written_guard <- function(dir, expr, fn) {
+  snap <- .ai_written_snapshot(dir)
+  kept <- NULL
+  # (kept too when the step stops half-way)
+  tryCatch(force(expr), finally = {
+    kept <- .ai_written_keep(dir, snap, fn)
+    .ai_written_record(dir, snap)
+  })
+  invisible(kept)
+}
+
+# The ADaM summary of an earlier version may list the values of single subjects,
+# and every send has it.  One that no version since has written (no checksum
+# of it recorded) is made again from the data with the settings kept
+# (ai/prepare.yml), the old one kept in ai/.backup/ and named: with the
+# instruction files when the study is opened (tfl_ai_refresh_agents()), when a
+# send's dialog opens, else at the start of a send or a run by R.  Never in a
+# send under way: the person hears of it before anything goes out
+# (.ai_summary_said(), in each dialog before a send, until the next send starts)
+
+.ai_summary_rel <- "ai/adam_summary.md"
+
+.ai_summary_old <- function(dir) {
+  file.exists(file.path(dir, .ai_summary_rel)) && file.exists(.ai_prepare_file(dir)) &&
+    is.null(.ai_written_recorded(dir)[[.ai_summary_rel]])
+}
+
+# Was it changed after the study was prepared (by the times: no checksum of an
+# old one is kept)?  Not known: it may have been
+.ai_summary_edited <- function(dir) {
+  at <- tryCatch(as.POSIXct(attr(tfl_ai_prepare_settings(dir), "written")), error = function(e) NA)
+  is.na(at) || file.mtime(file.path(dir, .ai_summary_rel)) > at + 2
+}
+
+# Its text made anew; an error when the data or the settings cannot be read
+.ai_summary_again <- function(dir) {
+  x <- tfl_ai_prepare_settings(dir)
+  a <- list(path = x$adam %||% file.path(dir, "adam"))
+  for (k in intersect(c("datasets", "max_levels", "define", "adam_spec"), names(x))) if (length(x[[k]])) a[[k]] <- x[[k]]
+  format(suppressMessages(suppressWarnings(do.call(tfl_ai_adam_summary, a))))
+}
+
+# What is said of one made again until the next send starts, with the
+# checksums: list(edited, backup), NULL for none.  `note` writes it, NULL takes it out
+.ai_summary_note <- function(dir, note) {
+  f <- file.path(dir, "ai", "agent_inputs.yml")
+  x <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  if (missing(note)) return(x$kit_md5$renewed)
+  if (!is.list(x) || (is.null(note) && is.null(x$kit_md5$renewed))) return(invisible(NULL))
+  if (!is.list(x$kit_md5)) x$kit_md5 <- list()
+  x$kit_md5$renewed <- note
+  tryCatch(tflspec::.yaml_write(x, f), error = function(e) NULL)
+  invisible(NULL)
+}
+
+# Before a send or a run by R; where it cannot be made again, `stop` says what
+# to do.  An edited one replaced for a person at the console: the send waits
+# for them to look at the new one (`look`)
+.ai_summary_renew <- function(dir, fn, stop = tflspec::.ard_stop, look = FALSE) {
+  if (!.ai_summary_old(dir)) return(invisible(NULL))
+  text <- tryCatch(.ai_summary_again(dir), error = function(e) e)
+  if (inherits(text, "error")) {
+    stop(sprintf(paste0("%s: nothing was sent or built. ai/adam_summary.md was written by an earlier version, which may list values of ",
+                        "single subjects, and it could not be made again from the data (%s). Put the study's ADaM files back where they ",
+                        "were, or prepare the study again (tfl_ai_prepare(), step 1)."),
+                 fn, tflspec::.ai_one_line(conditionMessage(text))))
+  }
+  note <- list(edited = .ai_summary_edited(dir))
+  kept <- .ai_written_guard(dir, tflspec::.ai_write_text(text, file.path(dir, .ai_summary_rel)), fn)
+  if (is.null(kept)) return(invisible(NULL))
+  note$backup <- kept$backup
+  .ai_summary_note(dir, note)
+  if (look && note$edited && interactive() && is.null(shiny::getDefaultReactiveDomain())) {
+    stop(sprintf(paste0("%s: nothing was sent yet. ai/adam_summary.md was made again from the data. The old one may have been changed after the ",
+                        "study was prepared; it is kept as it was in %s. Look at the new one, then send again."), fn, note$backup))
+  }
+  invisible(note)
+}
+
+# When a dialog before a send opens: made again if it is an old one; what is to
+# be said, or `error`, why it could not be made
+.ai_summary_ready <- function(dir) {
+  got <- tryCatch(suppressMessages(.ai_summary_renew(dir, "tfl_ai_api_start()")), error = function(e) list(error = conditionMessage(e)))
+  if (is.null(got$error)) return(.ai_summary_note(dir))
+  got$unread <- setdiff(tryCatch(.ai_subject_ids(dir)$unread, error = function(e) character()), .ai_no_data)
+  got
+}
+
+# The buttons of a dialog before a send: where nothing can go, none to send
+.ai_send_footer <- function(id, t, summary = NULL) {
+  if (!is.null(summary$error)) return(shiny::modalButton(t("Close")))
+  shiny::tagList(
+    shiny::modalButton(t("Cancel")),
+    shiny::actionButton(id, t("Send"), class = "btn-primary",
+                        onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);"))
+}
+
+# Said in the dialogs before a send
+.ai_summary_said <- function(note, t) {
+  if (is.null(note)) return(NULL)
+  shiny::div(class = "alert alert-warning py-2 ai-summary-renewed", role = "alert",
+             if (!is.null(note$error)) {
+               shiny::tagList(t("The data summary for the AI (ai/adam_summary.md) was written by an earlier version, which may list values of single subjects, and it could not be made again from the data. Put the study's ADaM files back where they were, or prepare the study again in step 1. Until then nothing is sent."),
+                              if (length(note$unread)) shiny::div(sprintf(t("Files that could not be read: %s."), paste(note$unread, collapse = ", "))))
+             } else if (isTRUE(note$edited)) {
+               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. It may have been changed after the study was prepared; it is kept as it was in %s. Look at the new one before you send."),
+                       note$backup)
+             } else {
+               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. The old one is in %s."),
+                       note$backup)
+             })
 }

@@ -13,6 +13,7 @@
   step2_focus <- shiny::reactiveVal("analysis")
   output$adata_detail <- shiny::renderUI(adata_form_ui())
   adata_close <- function() {
+    adata_drv$drop()
     step2_focus("analysis")
     adata_form_ui(NULL)
     adata_edit(NULL)
@@ -66,6 +67,7 @@
       if (.is_blank(ds)) NULL else an_data(ds)
     }),
     lang = lang)
+  adata_unfinished <- function() if (!is.null(adata_form_ui())) adata_drv$unfinished()
   adata_derive_now <- function() {
     v <- adata_drv$text()
     if (is.na(v)) "" else v
@@ -93,7 +95,7 @@
       nm <- .adata_suggest(rv$p, ard_target(), root, adata_pop_name(), adata_where_now())
     }
     if (!is.na(nm) && !identical(nm, input$adata_id)) {
-      shiny::updateTextInput(session, "adata_id", value = nm)
+      .text_unless_typed(session, "adata_id", nm)
       e$suggested <- nm
       adata_edit(e)
     }
@@ -330,7 +332,7 @@
     subj <- subj %||% ""
     if (!nzchar(subj)) return(character())
     ad <- .adata_rows(rv$p, ard_target())
-    made <- trimws(sub("=.*$", "", .split_bar(ad$derive[match(subj, ad$data_id)])))
+    made <- trimws(sub("=.*$", "", tflspec::.split_bar(ad$derive[match(subj, ad$data_id)])))
     unique(c(adata_cols(adata_root(subj)), made))
   }
   adata_subj_value <- function() {
@@ -470,7 +472,8 @@
     suppressWarnings(.ard_spec(p$ard))
     p
   }
-  shiny::observeEvent(input$ard_adata_new, {
+  shiny::observeEvent(input$ard_adata_new, leave_ask(function() {
+    adata_take()
     tg <- ard_target()
     shiny::req(has_study(), tg)
     p <- rv$p
@@ -488,8 +491,9 @@
     if (is.na(nm) || nm %in% .adata_taken_names(p, ard_target())) nm <- .adata_suggest(p, ard_target(), from, NA)
     adata_edit(list(old = NULL, suggested = nm))
     adata_form(list(from = from, data_id = nm), t("New analysis data"))
-  })
-  shiny::observeEvent(input$ard_adata_pick, {
+  }))
+  shiny::observeEvent(input$ard_adata_pick, leave_ask(function() {
+    adata_take()
     id <- input$ard_adata_pick
     if (identical(shiny::isolate(adata_pick()), id)) return(adata_close())
     ad <- .adata_rows(rv$p, ard_target())
@@ -502,8 +506,9 @@
       t("A change makes these reports' ARD need making again."))
     adata_edit(list(old = id, note = note))
     adata_form(as.list(ad[match(id, ad$data_id), ]), t("Analysis data"))
-  })
-  shiny::observeEvent(input$ard_adata_name, {
+  }))
+  shiny::observeEvent(input$ard_adata_name, leave_ask(function() {
+    adata_take()
     v <- input$ard_adata_name
     # a second click closes it, as on a named data
     if (identical(shiny::isolate(adata_pick()), paste0("auto:", v))) return(adata_close())
@@ -537,7 +542,7 @@
     }
     adata_form(list(data_id = nm, from = from, population_id = sp$pop, where = common),
                sprintf(t("%s (no name yet: an edit names it)"), data_words(sp$dataset, sp$pop)))
-  })
+  }))
   shiny::observeEvent(input$adata_code_start, {
     shiny::req(!is.null(adata_edit()))
     e <- adata_edit()
@@ -625,7 +630,12 @@
   adata_apply <- function() {
     e <- adata_edit()
     # (no form open -- it was closed with the report it was for: nothing to write)
-    if (is.null(e) || !adata_live$ready()) return(invisible())
+    if (is.null(e)) return(invisible())
+    if (!adata_live$ready()) {
+      p <- if (!is.null(e$old)) tryCatch(adata_planner(), error = function(err) NULL)
+      if (!is.null(p) && .same_planner(p, rv$p)) adata_live$came()
+      return(invisible())
+    }
     # (the name, checked first: the definition's own message is English)
     id <- trimws(input$adata_id %||% "")
     bad <- .adata_name_problem(rv$p, ard_target(), id, e$old)
@@ -657,6 +667,10 @@
     adata_pick(id)
     bump()
   }
+  # the form is left (closed, another one opened, the study saved, another
+  # report): an edit made just after it was opened is written first
+  adata_take <- function() if (!is.null(adata_edit()) && adata_live$early()) adata_apply()
+  session$userData$waiting <- c(session$userData$waiting, adata_take)
   shiny::observe({
     # every field of the form, and the condition and the columns made as
     # their parts give them
@@ -704,15 +718,35 @@
     }
     if (is.null(e$old)) return(invisible())
     if (is.na(k)) return(adata_close())
-    adata_pick(e$old)
-    adata_edit(list(old = e$old, note = e$note))
+    adata_redraw(e, ad[k, ])
+  }
+  # the form open, drawn again from its row in the study
+  adata_redraw <- function(e, row) {
+    adata_pick(row$data_id)
+    adata_edit(list(old = row$data_id, note = e$note))
     adata_form_ui(NULL)
-    adata_form(as.list(ad[k, ]), t("Analysis data"))
+    adata_form(as.list(row), t("Analysis data"))
     invisible()
+  }
+  # the report's sheet edited (`before`: its rows as they were): the form
+  # open follows its row -- its next edit writes every field, and would put
+  # the old values back.  Its row renamed is the one in its place; gone, the
+  # form closes
+  adata_follow <- function(before) {
+    e <- adata_edit()
+    if (is.null(e$old)) return(invisible())
+    now <- .adata_rows(rv$p, ard_target())
+    i <- match(e$old, before$data_id)
+    k <- match(e$old, now$data_id)
+    if (is.na(k) && !is.na(i) && nrow(now) == nrow(before) && !now$data_id[i] %in% c(NA, before$data_id)) k <- i
+    if (is.na(k)) return(adata_close())
+    if (!is.na(i) && identical(as.list(before[i, ]), as.list(now[k, ]))) return(invisible())
+    adata_redraw(e, now[k, ])
   }
   # analysis data of another report copied into this one (the same names;
   # one the report has already gets _1 ...)
   shiny::observeEvent(input$ard_adata_import, {
+    if (leave_stop()) return()
     tg <- ard_target()
     shiny::req(has_study(), tg)
     ad <- .adata_rows(rv$p)
@@ -747,7 +781,8 @@
     bump()
     notify(sprintf(t("%s copied from %s (save to keep them)."), paste(made, collapse = ", "), input$adata_import_from))
   })
-  shiny::observeEvent(input$ard_adata_copy, {
+  shiny::observeEvent(input$ard_adata_copy, leave_ask(function() {
+    adata_take()
     id <- adata_pick()
     shiny::req(id)
     p2 <- guarded(copy_analysis_data(rv$p, ard_target(), id))
@@ -758,7 +793,7 @@
     adata_close()
     bump()
     notify(sprintf(t("%s is copied as %s."), id, cid))
-  })
+  }))
   shiny::observeEvent(input$ard_adata_del, {
     id <- adata_pick()
     shiny::req(id)
@@ -1318,7 +1353,12 @@
   })
   # another report is open: the analysis data form of the one before is
   # closed (what [Save] writes follows ard_target(), not the form's report)
-  shiny::observeEvent(ard_target(), adata_close(), ignoreNULL = FALSE, ignoreInit = TRUE)
+  # (the server's own choice -- a report added, copied, gone -- is not asked
+  # about: a column being made that goes with it is said)
+  shiny::observeEvent(ard_target(), {
+    if (length(leaving_loses())) notify(leaving_words(then = t("Another report is open now: what you typed there is gone.")), "warning")
+    adata_close()
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
   output$ard_code <- shiny::renderText({
     shiny::req(has_study())
     a <- rv$p$ard
@@ -1334,7 +1374,14 @@
   # SPEC | Code | Result of step 1 (R/result_tabs.R): SPEC the analyses
   # sheet (this report's, or every report's), Result this report's ARD
   shiny::observeEvent(an_pick(), {
-    if (!is.null(an_pick())) adata_close()
+    if (is.null(an_pick())) return()
+    if (length(leaving_loses())) {
+      v <- an_pick()
+      an_pick(NULL)
+      return(leave_ask(function() an_pick(v)))
+    }
+    adata_take()
+    adata_close()
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
   # (an analysis data's own SPEC and Result are the first step's: adata_right)
   output$ard_spec_pane <- shiny::renderUI({

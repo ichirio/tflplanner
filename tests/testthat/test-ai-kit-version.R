@@ -27,6 +27,8 @@ test_that("tfl_ai_refresh_agents() after a version change: all made again, the o
   expect_message(w <- tfl_ai_refresh_agents(d), "replaced \\(the old ones are in ai/[.]backup/")
   # made again from the installed version
   expect_false(identical(readLines(file.path(ai, "AGENTS.md")), "edited by hand"))
+  # (what is kept there is not for the agent: said in the new one)
+  expect_match(paste(readLines(file.path(ai, "AGENTS.md")), collapse = "\n"), "Open nothing under `.backup/`", fixed = TRUE)
   tb <- readLines(file.path(ai, "instructions-table.md"), encoding = "UTF-8")
   expect_true("## The skeleton (what a draft holds)" %in% tb)
   # the old ones in ai/.backup/<stamp>/, named

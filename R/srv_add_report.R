@@ -1462,9 +1462,8 @@
     res$key <- tpl_def_key(id)
     tpl_fig(res)
   }
-  # what a preview was made from: the report's definition; the pane says
-  # when it has changed since
-  tpl_def_key <- function(id) tryCatch(.code_spec(rv$p)$outputs[[id]], error = function(e) NULL)
+  # what a preview was made from; the pane says when it has changed since
+  tpl_def_key <- function(id) tryCatch(.preview_print(current_study(), id), error = function(e) NULL)
   # (Update preview refreshes what the tabs show: the tab shown stays --
   # only the user's click, or a step opened, changes it, #1234)
   # Update preview above the tabs (a figure's, a listing's; a table's is the ARD card's)

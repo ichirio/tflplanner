@@ -23,7 +23,10 @@ test_that("6-6-6-5, 6-6-6-5-1: a talk of two turns: what is sent, kept and bille
   expect_match(r$reply, "^Unclear: the variable")
   expect_no_match(r$reply, "<answer>")
   id <- as.character(haven::read_xpt(file.path(d, "adam", "adsl.xpt"))$USUBJID[1L])
-  r2 <- tfl_ai_api_ask(d, "demographics-1:Q1", paste("Does the SAP name", id, "?"), connection = "claude")
+  # (one with a subject's ID typed in it is refused: the words are the person's)
+  expect_error(tfl_ai_api_ask(d, "demographics-1:Q1", paste("Does the SAP name", id, "?"), connection = "claude"),
+               "in the text you typed", fixed = TRUE)
+  r2 <- tfl_ai_api_ask(d, "demographics-1:Q1", "Does the SAP name one?", connection = "claude")
   expect_identical(r2$answer, NA_character_)
   expect_identical(files(), before)
 
@@ -38,7 +41,7 @@ test_that("6-6-6-5, 6-6-6-5-1: a talk of two turns: what is sent, kept and bille
   two <- seen$bodies[[2L]]$messages
   expect_identical(vapply(two, `[[`, "", "role"), c("user", "assistant", "user"))
   expect_identical(said(two[[1L]]), said(one[[1L]]))
-  # no subject: none of the data's IDs, the one typed neither
+  # no subject: none of the data's IDs
   ids <- as.character(haven::read_xpt(file.path(d, "adam", "adsl.xpt"))$USUBJID)
   own <- paste(vapply(two, said, ""), collapse = "\n")
   expect_false(any(vapply(ids, grepl, NA, x = own, fixed = TRUE)))

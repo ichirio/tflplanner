@@ -610,3 +610,34 @@ test_that("a failed report's reason is its first error line, whole on hover; not
   expect_match(h[2], "second line", fixed = TRUE)
   expect_match(h[4], "^Rerun needed")
 })
+
+test_that("the run chosen stays the one chosen when a new run comes above it", {
+  skip_on_cran()
+  dr_home()
+  s <- dr_study("DRS")
+  dr_batch(s, "20260101_100000_all", status = "OK")
+  dr_batch(s, "20260102_100000_all", status = "OK")
+  opened <- character()
+  withr::local_options(tflplanner.open_folder = function(p) opened <<- c(opened, p))
+  testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
+  dr_notes()
+  shiny::testServer(server_for("DRS"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "results")
+    output$batches
+    session$setInputs(batches_rows_selected = 1L)
+    expect_identical(output$log_title, "Log: 20260102_100000_all")
+    dr_batch(s, "20260103_100000_all", status = "OK")
+    rv$status_ver <- (rv$status_ver %||% 0L) + 1L
+    session$flushReact()
+    # (before the page has said the row's new number, and after it)
+    expect_identical(output$log_title, "Log: 20260102_100000_all")
+    session$setInputs(batch_open = 1)
+    expect_identical(basename(opened), "20260102_100000_all")
+    expect_match(output$batches, "\"selected\":\\[?2\\]?")
+    session$setInputs(batches_rows_selected = 2L)
+    expect_identical(output$log_title, "Log: 20260102_100000_all")
+    session$setInputs(batches_rows_selected = NULL)
+    expect_identical(output$log_title, "Log")
+  })
+})

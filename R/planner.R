@@ -531,7 +531,7 @@ copy_output <- function(x, from, to) {
   to <- .check_id(to)
   if (!from %in% output_ids(x)) stop("No report '", from, "'.", call. = FALSE)
   .check_id_free(x, to)
-  kept <- .spec_template_report(x, from)
+  kept <- .spec_own_report(x, from)
   x <- kept$p
   for (s in names(x$sheets)) {
     d <- x$sheets[[s]]
@@ -541,8 +541,8 @@ copy_output <- function(x, from, to) {
     rownames(d) <- NULL
     x$sheets[[s]] <- d
   }
-  # its analyses and its analysis data (a report's own)
-  for (sh in c("analyses", "analysis_data")) {
+  # its analysis data and its rows of the ARD sheets (a report's own)
+  for (sh in c("analysis_data", .ard_report_sheets)) {
     an <- x$ard[[sh]]
     if (is.null(an) || !nrow(an)) next
     own <- an[!is.na(an$output_id) & an$output_id == from, , drop = FALSE]
@@ -568,7 +568,7 @@ copy_output <- function(x, from, to) {
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)
   if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
-  .spec_put_template_report(x, kept$output, to)
+  .spec_put_own_report(x, kept, to)
 }
 
 #' @rdname add_output
@@ -578,14 +578,14 @@ rename_output <- function(x, from, to) {
   if (identical(from, to)) return(x)
   # (the same report in other letters is allowed: its own case changed)
   .check_id_free(x, to, except = from)
-  kept <- .spec_template_report(x, from)
+  kept <- .spec_own_report(x, from)
   x <- kept$p
   for (s in names(x$sheets)) {
     i <- !is.na(x$sheets[[s]]$output_id) & x$sheets[[s]]$output_id == from
     x$sheets[[s]]$output_id[i] <- to
   }
   x$outputs$output_id[x$outputs$output_id == from] <- to
-  for (sh in c("analyses", "analysis_data")) {
+  for (sh in c("analysis_data", .ard_report_sheets)) {
     if (is.null(x$ard[[sh]]) || !nrow(x$ard[[sh]])) next
     i <- !is.na(x$ard[[sh]]$output_id) & x$ard[[sh]]$output_id == from
     x$ard[[sh]]$output_id[i] <- to
@@ -598,26 +598,58 @@ rename_output <- function(x, from, to) {
   x <- .set_fig_list(.set_fig_list(x, from, NULL), to, d)
   # a table renamed: the figures that read its ARD read it under the new id
   x <- .rename_fig_ard_refs(x, from, to)
-  .spec_put_template_report(x, kept$output, to)
+  .spec_put_own_report(x, kept, to)
 }
 
-# A template report copied or renamed keeps its file: the template and its
-# arguments, under the new id.  The view's rows hold the template's items
-# expanded, and a report made from them would be those items, its template
-# and arguments gone (and a call its ARD needs with them; #1203 G7).
-# .spec_template_report(): the planner with its view's edits in its spec,
-# and the report's SPEC (NULL: not a template report, or no spec);
-# .spec_put_template_report(): that SPEC written as the report `to`.
-.spec_template_report <- function(x, id) {
-  if (is.null(.tpl_of(x, id))) return(list(p = x, output = NULL))
+# A report copied or renamed keeps its file under the new id: the SPEC says
+# more than the sheets do.  A template report's rows hold its template's
+# items expanded, its template and arguments gone (#1203 G7); a code
+# report's say no `conditions:` of an analysis not theirs, no step of its
+# data the sheets have no column for, no comment.
+# .spec_own_report(): the planner with its view's edits in its spec, the
+# report's SPEC and its file's lines (both NULL: a planner without a spec, a
+# report it has none of, or one whose rows say all its file does);
+# .spec_put_own_report(): that written as `to`.
+.spec_own_report <- function(x, id) {
+  if (is.null(x$spec) || .rows_say_all(x, id)) return(list(p = x))
   x <- .spec_in_step(x)
-  list(p = x, output = x$spec$outputs[[id]])
+  rel <- if (id %in% names(x$spec$where)) x$spec$where[[id]]
+  list(p = x, output = x$spec$outputs[[id]], text = if (length(rel)) x$spec$text[[rel]])
 }
 
-.spec_put_template_report <- function(x, output, to) {
+# Do a report's rows alone give its file, line by line (one not in the spec yet
+# has nothing but its rows)?  Its copy then needs no more than the rows: only
+# this report is bridged, not the study twice
+.rows_say_all <- function(x, id) {
+  sp <- x$spec
+  if (!id %in% names(sp$where)) return(is.null(sp$outputs[[id]]))
+  if (!is.null(.tpl_of(x, id))) return(FALSE)
+  b <- tryCatch(.spec_bridge(.planner_body(x), sp$meta, sp$study$study$settings$style,
+                             .own_codelists(sp$study$codelists %||% list()), sp$study$options$tokens,
+                             .planner_series(x), only = id), error = function(e) NULL)
+  if (is.null(b)) return(FALSE)
+  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
+  rel <- sp$where[[id]]
+  identical(b$text[[rel]], sp$text[[rel]])
+}
+
+.spec_put_own_report <- function(x, kept, to) {
+  output <- kept$output
   if (is.null(output)) return(x)
   output$id <- to
-  .spec_set_output(x, to, output)
+  x <- .spec_set_output(x, to, output)
+  # (the file's own lines, with the new id: its comments and its layout too,
+  # where they read as the same report)
+  lines <- kept$text
+  at <- grep("^id:", lines)
+  if (length(at) != 1L) return(x)
+  lines[at] <- grep("^id:", x$spec$text[[x$spec$where[[to]]]], value = TRUE)[1L]
+  f <- tempfile("tflplanner-output", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+  if (identical(back, output)) x$spec$text[[x$spec$where[[to]]]] <- lines
+  x
 }
 
 #' @rdname add_output
@@ -631,7 +663,7 @@ remove_output <- function(x, output_id) {
   }
   x$outputs <- x$outputs[x$outputs$output_id != output_id, , drop = FALSE]
   rownames(x$outputs) <- NULL
-  for (sh in c("analyses", "analysis_data")) {
+  for (sh in c("analysis_data", .ard_report_sheets)) {
     an <- x$ard[[sh]]
     if (is.null(an) || !nrow(an)) next
     x$ard[[sh]] <- an[is.na(an$output_id) | an$output_id != output_id, , drop = FALSE]

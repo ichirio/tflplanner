@@ -33,7 +33,9 @@
 #'    coded character column (at most `max_levels` of them).  A subject's
 #'    values never are: identifiers (`...ID`), dates and times (`...DTC`,
 #'    `...DT`, `...DTM`, `...TM`) and free text (a value longer than 40
-#'    characters) are left without levels.
+#'    characters, or a label that says so) are left without levels, and a
+#'    value one subject alone has is counted, not listed, unless the column
+#'    has a code list (value labels, or its code beside it).
 #'
 #' Two sources that disagree (a variable renamed in the spec but not yet in
 #' the define) would leave the assistant to choose, which is why one is used.
@@ -88,7 +90,7 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
     datasets = .ai_md_data(datasets, max_levels, fn))
   # (whichever source: a define's code list of the sites, a metadata frame's
   # own values)
-  out$levels[.ai_identifies(out$variable, out$label)] <- NA_character_
+  out$levels[.ai_identifies(out$variable, out$label) | .ai_free_label(out$label)] <- NA_character_
   attr(out, "source") <- unique(out$source)
   out
 }
@@ -194,8 +196,9 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
   }
   base <- .ai_ctx_from_data(x)
   base$levels <- unlist(lapply(names(x), function(nm) {
-    vapply(x[[nm]], .ai_md_levels, "", max_levels = max_levels,
-           USE.NAMES = FALSE)
+    d <- x[[nm]]
+    vapply(names(d), function(v) .ai_md_levels(d[[v]], max_levels, key = d[[tflspec::.subject_key()]],
+                                              coded = .ai_has_twin(d, v)), "", USE.NAMES = FALSE)
   }), use.names = FALSE)
   # identifiers, dates and times carry a subject's values: never listed
   # (by name and label for every source: tfl_adam_metadata())
@@ -210,14 +213,13 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
   .ai_md_tidy(base)
 }
 
-.ai_md_levels <- function(v, max_levels) {
-  if (is.factor(v)) return(paste(levels(v), collapse = " | "))
-  if (!is.character(v)) return(NA_character_)
-  u <- unique(v[!is.na(v) & nzchar(v)])
-  if (!length(u) || length(u) > max_levels || any(nchar(u) > 40L)) {
-    return(NA_character_)
-  }
-  paste(sort(u), collapse = " | ")
+# The values of a column the AI may be told (R/ai_facts_rule.R): a text or a
+# factor, as many as `max_levels` of them, each of at least two subjects
+# (`key`: the records' subjects) unless the column has value labels
+.ai_md_levels <- function(v, max_levels, key = NULL, coded = FALSE) {
+  if (!is.factor(v) && !is.character(v)) return(NA_character_)
+  .ai_values_shown(v, key, coded = coded || length(attr(v, "labels", exact = TRUE)) > 0L,
+                   max = max_levels)$text
 }
 
 .ai_md_tidy <- function(d) {
