@@ -66,3 +66,4 @@
 "The other %d rows are the same","ほかの %d 行は同じです"
 """%s""","「%s」"
 ", "," "
+"Changed in the study (copying overwrites it)","試験側で変更あり（コピーすると上書きします）"

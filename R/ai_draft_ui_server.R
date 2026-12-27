@@ -722,6 +722,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            agent_max_reads = suppressWarnings(as.integer(input$agent_max_reads)),
            max_levels = suppressWarnings(as.integer(input$max_levels)),
            sheets = as.character(input$sheets %||% character()),
+           datasets = if (is.null(ds_box$all)) step1_pending$datasets else if (!setequal(ds_box$ticked, ds_box$all)) ds_box$ticked,
            sheet_roles = roles_set() %||% roles_saved())
     }
     # Written into the study's ai/step1.yml.  A study with no ai/ folder yet
@@ -746,12 +747,22 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         if (length(mr) && !is.na(mr) && mr >= 0L) list(agent_max_reads = mr),
         if (length(refs())) list(docs = refs()))
     }
+    # The datasets to send: `all` those the last read found (NULL: none read
+    # yet), `ticked` those ticked -- as the read ticked them until the page
+    # says otherwise
+    ds_box <- new.env()
+    shiny::observeEvent(input$datasets, {
+      if (!is.null(ds_box$all)) ds_box$ticked <- intersect(ds_box$all, input$datasets)
+    }, ignoreNULL = FALSE, priority = 1)
+    none_ticked <- function() {
+      if (is.null(ds_box$all) || length(ds_box$ticked)) return(FALSE)
+      notify(t("No dataset is ticked under \"Datasets to send\": tick at least one. No request was written."), "warning")
+      TRUE
+    }
     args_of <- function(p) {
-      all <- if (!is.null(p)) p$adam$datasets$dataset
-      ds <- input$datasets
       list(toc_sheet = nz(input$toc_sheet), sheets = as.character(input$sheets %||% character()),
            size = size_now(), language = nz(input$language),
-           datasets = if (!is.null(all) && length(ds) && !setequal(ds, all)) ds,
+           datasets = if (!is.null(p) && !is.null(ds_box$all) && !setequal(ds_box$ticked, ds_box$all)) ds_box$ticked,
            max_levels = as.integer(input$max_levels %||% 15L),
            templates = TRUE,  # (6-3-3-4-1: nothing can be made without them: no choice on the screen)
            add = isTRUE(input$add) && !is_new(),
@@ -865,14 +876,16 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # settings list, else all of them -- never the previous study's ticks)
       keep <- if (isTRUE(step1_pending$ds_fresh)) {
         intersect(step1_pending$datasets, ds)
-      } else intersect(input$datasets, ds)
+      } else intersect(ds_box$ticked, ds)
+      ds_box$all <- ds
+      ds_box$ticked <- if (length(keep)) keep else ds
       step1_pending$ds_fresh <- FALSE
       step1_pending$datasets <- NULL
       shiny::updateCheckboxGroupInput(
         session, "datasets", inline = TRUE,
         choiceNames = lapply(seq_along(ds), function(i) sprintf(
           "%s (%d)", ds[i], p$adam$datasets$variables[i])),
-        choiceValues = ds, selected = if (length(keep)) keep else ds)
+        choiceValues = ds, selected = ds_box$ticked)
       read_with(read_key())
       # (read again by an Apply: the tab it was on kept)
       tab <- tab_kept$tab
@@ -883,7 +896,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     write_now <- function(overwrite = FALSE) {
       p <- prepared()
       shiny::req(p)
-      if (!inputs_ok()) return()
+      if (!inputs_ok() || none_ticked()) return()
       if (!is_new()) kit_wait()
       # (a new study's, or one with no ai/ yet: kept once the requests are written)
       if (!is_new()) save_step1(path())
@@ -891,8 +904,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       shl <- shells_src()
       a <- args_of(p)
       if (isTRUE(overwrite)) a$overwrite <- TRUE
-      # the summary read is sent again unless its values' limit changed
-      if (identical(a$max_levels, used_levels())) a$adam_summary <- p$adam
+      # the summary read is sent again unless its values' limit changed, or a
+      # dataset ticked since is not in it
+      if (identical(a$max_levels, used_levels()) && all(ds_box$ticked %in% p$adam$datasets$dataset)) a$adam_summary <- p$adam
       out <- NULL
       # (tflspec writes a request at a time and says where it is)
       a$progress <- function(step, i, n) {
@@ -963,6 +977,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (isTRUE(dirty())) return(notify(t("Save first: the study has unsaved changes."), "warning"))
       shiny::req(prepared())
       if (isTRUE(stale())) return(notify(t(.ai_stale_msg), "warning"))
+      if (none_ticked()) return()
       if (is_new()) {
         msg <- .ai_new_study_problem(input$new_id, t = t)
         if (!is.null(msg)) return(notify(msg, "warning"))
@@ -974,6 +989,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         title = t("Write the requests again"), easyClose = TRUE,
         shiny::p(sprintf(t("ai/requests holds %d requests: they are written again (the answers are kept)."),
                          nrow(r))),
+        if (length(gone <- .ai_requests_gone(r, to_write()))) {
+          shiny::div(class = "alert alert-warning py-2", role = "alert",
+                     sprintf(t("%d of them ask for reports that are not in this workbook, and go: %s. To keep them, cancel and tick \"Add to the earlier requests\"."),
+                             length(gone), paste(gone, collapse = ", ")))
+        },
+        shiny::p(class = "small text-muted", t("The request files as they are now are kept in ai/.backup/.")),
         footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                                 .btn(ns("write_ok"), t("Write the requests"), class = "btn-primary"))))
     })
@@ -1419,6 +1440,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       roles_set(NULL)
       step1_pending$ds_fresh <- TRUE
       step1_pending$datasets <- NULL
+      ds_box$all <- ds_box$ticked <- NULL
       step1_gone$toc <- shiny::isolate(input$toc_file)$datapath
       step1_gone$shells <- shiny::isolate(input$shell_files)$datapath
       step1_gen(shiny::isolate(step1_gen()) + 1L)

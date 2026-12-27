@@ -1088,14 +1088,15 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 # The inputs tfl_ai_prepare() gave .ai_agent_files(), kept in
 # ai/agent_inputs.yml for tfl_ai_refresh_agents().  With `add`, merged into
 # the file there: docs (with their docs_from) the union, in order; the
-# other values from this call.
+# other values from this call.  From the screen, whose list is the whole one
+# (.ai_whole_lists()), the docs are this call's too: one taken off is not sent.
 .ai_agent_inputs_write <- function(dir, templates, adam, book, reads, docs, docs_from,
                                    max_reads, add = FALSE) {
   f <- file.path(dir, "ai", "agent_inputs.yml")
   docs <- as.character(docs %||% character())
   from <- as.character(docs_from %||% character())
   if (length(from) != length(docs)) from <- c(from, rep("", length(docs)))[seq_along(docs)]
-  old <- if (isTRUE(add) && file.exists(f)) .ai_agent_inputs_read(dir)
+  old <- if (isTRUE(add) && !.ai_whole_lists() && file.exists(f)) .ai_agent_inputs_read(dir)
   if (!is.null(old) && length(old$docs)) {
     fresh <- !old$docs %in% docs
     docs <- c(old$docs[fresh], docs)
