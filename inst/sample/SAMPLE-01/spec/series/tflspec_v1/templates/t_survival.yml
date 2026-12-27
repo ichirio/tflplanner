@@ -283,6 +283,20 @@ params:
     step: content
     tier: usual
     description: The sentence shown in place of the rows when the parameter has no record; empty for the rows as they are without records.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
 derive:
   # the rows asked for (SR1417): each block only when `stats` has it and what it needs is written
   use_events: {if: "{stats}", has: events, then: true}
@@ -587,7 +601,7 @@ content:
     id: header
   - plan_empty: "{sv_empty}"
     id: empty
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+  - plan_paginate_rows: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_safe}
     id: paginate
 page:
   titles: ~
