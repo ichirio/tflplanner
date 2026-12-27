@@ -1,0 +1,300 @@
+# A question is its request and its words; the number is only what is shown
+# (6-6-6-4, 6-6-6-4-2).  A request sent again counts its questions anew: no
+# answer goes to another question, none loses its question, none comes back
+# that was taken back.  No request leaves this PC: the replies are written.
+
+skip_on_cran()
+skip_if_not_installed("haven")
+
+key_ids <- c(`demographics-1` = "T-14-1-1", `ae-1` = "T-14-3-1", `labs-1` = "T-14-3-5", `efficacy-1` = "T-14-2-1")
+# a question as the AI writes it: `default` NA, a BLOCKER
+key_q <- function(request, id, text, default = NA, report = key_ids[[request]]) {
+  list(id = id, blocker = is.na(default),
+       text = sprintf("%s %s[%s] %s: %s%s", id, if (is.na(default)) "BLOCKER " else "", request, report, text,
+                      if (is.na(default)) "" else paste(" -- default taken:", default)))
+}
+# a reply taken in: its decisions, then its questions (as a send does it)
+key_reply <- function(d, request, decisions = character(), questions = list(), sent = .ai_api_answers_sent(d, request)) {
+  n <- if (length(decisions)) .ai_api_merge(d, "decisions.md", paste(c("# Decisions", "", decisions), collapse = "\n"), request)
+  .ai_api_questions_write(d, withr::local_tempdir(), request, questions, sent)
+  invisible(n)
+}
+key_answer <- function(d, ...) suppressMessages(tfl_ai_api_answer(d, list(...)))
+key_back <- function(d, ...) suppressMessages(tfl_ai_api_answer_withdraw(d, c(...)))
+key_file <- function(d, ...) cat(c(...), file = file.path(d, "ai", "decisions.md"), sep = "\n", append = TRUE)
+key_lines <- function(d) grep("^- (D[0-9]|[^D])", readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), value = TRUE)
+
+test_that("sent again with another question under the number: the answer goes to the new question, the old default keeps its line", {
+  d <- api_study()
+  key_reply(d, "labs-1", c("- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] params: ALT (default, Q2)"),
+            list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "which parameters?", "ALT")))
+  key_answer(d, `labs-1:Q2` = "ALT and AST")
+  key_reply(d, "labs-1", c("- D1 [T-14-3-5] visits: all visits (default, Q1, labs-1)", "- D2 [T-14-3-5] params: ALT and AST (answer, Q2, labs-1)",
+                           "- D3 [T-14-3-5] unit: SI (default, Q1)"), list(key_q("labs-1", "Q1", "which unit?", "SI")))
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default before, Q1, labs-1)",
+                                   "- D2 [T-14-3-5] params: ALT and AST (answered before, Q2, labs-1)",
+                                   "- D3 [T-14-3-5] unit: SI (default, Q1, labs-1)"))
+  key_answer(d, `labs-1:Q1` = "US conventional")
+  expect_identical(key_lines(d)[c(1, 3)], c("- D1 [T-14-3-5] visits: all visits (default before, Q1, labs-1)",
+                                            "- D3 [T-14-3-5] unit: US conventional (answer, Q1, labs-1)"))
+  expect_identical(key_back(d, "labs-1:Q1")$default, "SI")
+  expect_identical(key_lines(d)[c(1, 3)], c("- D1 [T-14-3-5] visits: all visits (default before, Q1, labs-1)",
+                                            "- D3 [T-14-3-5] unit: SI (default, Q1, labs-1)"))
+  # asked again later: its line is its again, under the number it has then
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q4", "which visits?", "all visits")))
+  key_answer(d, `labs-1:Q4` = "Week 12")
+  expect_identical(key_lines(d)[1L], "- D1 [T-14-3-5] visits: Week 12 (answer, Q4, labs-1)")
+  expect_match(key_lines(d)[3L], "unit: SI (default before, Q1, labs-1)", fixed = TRUE)
+})
+
+test_that("two questions that swap their numbers keep each its line, answered or not", {
+  for (first in c(FALSE, TRUE)) {
+    d <- api_study()
+    key_reply(d, "labs-1", c("- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] params: ALT (default, Q2)"),
+              list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "which parameters?", "ALT")))
+    if (first) key_answer(d, `labs-1:Q1` = "Week 12")
+    key_reply(d, "labs-1", c("- D1 [T-14-3-5] visits: all visits (default, Q2)", "- D2 [T-14-3-5] params: ALT (default, Q1)"),
+              list(key_q("labs-1", "Q1", "which parameters?", "ALT"), key_q("labs-1", "Q2", "which visits?", "all visits")))
+    key_answer(d, `labs-1:Q1` = "ALT and AST")
+    expect_identical(key_lines(d), c(if (first) "- D1 [T-14-3-5] visits: Week 12 (answer, Q2, labs-1)" else
+      "- D1 [T-14-3-5] visits: all visits (default, Q2, labs-1)", "- D2 [T-14-3-5] params: ALT and AST (answer, Q1, labs-1)"))
+  }
+})
+
+test_that("lines whose words were not kept yet are tied before a reply numbers anew, also when it brings nothing new", {
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1", list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "which parameters?", "ALT")))
+  lines <- c("- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] params: ALT (default, Q2)")
+  .ai_api_merge(d, "decisions.md", paste(lines, collapse = "\n"), "labs-1")
+  key_reply(d, "labs-1", sub("Q2", "Q0", lines), list(key_q("labs-1", "Q1", "which parameters?", "ALT"), key_q("labs-1", "Q2", "which visits?", "all visits")))
+  key_answer(d, `labs-1:Q1` = "ALT and AST")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default, Q2, labs-1)", "- D2 [T-14-3-5] params: ALT and AST (answer, Q1, labs-1)"))
+})
+
+test_that("an answer taken back after its question got another number: its default under the number it has now", {
+  d <- api_study()
+  key_reply(d, "labs-1", "- D1 [T-14-3-5] visits: all visits (default, Q1)", list(key_q("labs-1", "Q1", "which visits?", "all visits")))
+  key_answer(d, `labs-1:Q1` = "Week 12")
+  key_reply(d, "labs-1", "- D2 [T-14-3-5] unit: SI (default, Q1)",
+            list(key_q("labs-1", "Q1", "which unit?", "SI"), key_q("labs-1", "Q2", "which visits?", "Week 12")))
+  expect_identical(tfl_ai_api_questions(d)$answer, c(NA, "Week 12"))
+  expect_identical(key_back(d, "labs-1:Q2")$default, "all visits")
+  key_answer(d, `labs-1:Q1` = "US")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default, Q2, labs-1)", "- D2 [T-14-3-5] unit: US (answer, Q1, labs-1)"))
+})
+
+test_that("a default taken anew for the same question takes the older one's place; one question's lines for two reports are all answered", {
+  d <- api_study()
+  q <- list(key_q("labs-1", "Q1", "which visits?", "all visits"))
+  key_reply(d, "labs-1", "- D1 [T-14-3-5] visits: all visits (default, Q1)", q)
+  key_reply(d, "labs-1", "- D2 [T-14-3-5] timing: scheduled ones (default, Q3)", list(key_q("labs-1", "Q3", "which visits?", "scheduled ones")))
+  expect_identical(key_lines(d), "- D2 [T-14-3-5] timing: scheduled ones (default, Q3, labs-1)")
+  d <- api_study()
+  key_reply(d, "labs-1", c("- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-6] visits: all visits (default, Q1)"), q)
+  key_answer(d, `labs-1:Q1` = "Week 12")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: Week 12 (answer, Q1, labs-1)", "- D2 [T-14-3-6] visits: Week 12 (answer, Q1, labs-1)"))
+  key_back(d, "labs-1:Q1")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default, Q1, labs-1)", "- D2 [T-14-3-6] visits: all visits (default, Q1, labs-1)"))
+})
+
+test_that("a needed answer goes to the AI with its question in words, one of an earlier version too", {
+  d <- api_study()
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which zebra population?")))
+  key_answer(d, `labs-1:Q1` = "ITT")
+  sent <- function() .ai_api_user1(d, "labs-1")
+  expect_match(sent(), "- D1 [T-14-3-5] which zebra population?: ITT (answer, Q1, labs-1)", fixed = TRUE)
+  # sent again under another number: the words stay, no old number
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q3", "which zebra population?")))
+  expect_match(sent(), "- D1 [T-14-3-5] which zebra population?: ITT (answer, Q3, labs-1)", fixed = TRUE)
+  # a line an earlier version wrote: the words before the next send
+  tflspec::.ai_write_text(sub("which zebra population?", "labs-1 Q1", readLines(file.path(d, "ai", "decisions.md")), fixed = TRUE),
+                          file.path(d, "ai", "decisions.md"))
+  local_api_run_home()
+  seen <- local_api_mock(list(`labs-1` = list(api_reply("<questions></questions><summary>none</summary>"))))
+  suppressWarnings(suppressMessages(tfl_ai_api_run(d, requests = "labs-1", connection = "claude")))
+  expect_match(seen$bodies[[1L]]$messages[[1L]]$content[[1L]]$text, "which zebra population?: ITT", fixed = TRUE)
+})
+
+test_that("any words in the question: the answer's line reads back as it was written", {
+  d <- api_study()
+  odd <- c("which arm: TRT01A or TRT01P?", "is (answer, Q1, x) meant [T-14-1-1]?", "one\nline and\r\n  another?", "全角：どの解析対象集団？",
+           paste(rep("a long question", 60), collapse = " "), "- D9 [all] a: b (person)", "a b ``` c", "'quoted' and \"quoted\" | %s %d \\1", "(all)", ":")
+  key_reply(d, "labs-1", questions = lapply(seq_along(odd), function(i) key_q("labs-1", paste0("Q", i), odd[i])))
+  a <- paste("my answer", seq_along(odd))
+  suppressMessages(tfl_ai_api_answer(d, data.frame(request = "labs-1", id = paste0("Q", seq_along(odd)), answer = a)))
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q$answer, a)
+  dec <- tfl_ai_decisions_read(d)
+  expect_identical(dec$source, sprintf("answer, Q%d, labs-1", seq_along(odd)))
+  expect_identical(dec$decision, a)
+  expect_identical(unique(dec$scope), "T-14-3-5")
+  expect_true(all(nchar(dec$topic) <= 160L))
+  # and each is taken back
+  suppressMessages(tfl_ai_api_answer_withdraw(d, paste0("labs-1:Q", seq_along(odd))))
+  expect_identical(nrow(tfl_ai_decisions_read(d)), 0L)
+})
+
+test_that("the same words for two reports of one request are two questions, and say so to the AI", {
+  d <- api_study()
+  f <- file.path(d, "ai", "requests", "_contexts.rds")
+  x <- readRDS(f)
+  x$`labs-1`$ids <- c("T-14-3-5", "T-14-3-6")
+  saveRDS(x, f)
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which population?"), key_q("labs-1", "Q2", "which population?", report = "T-14-3-6")))
+  key_answer(d, `labs-1:Q1` = "SAF", `labs-1:Q2` = "ITT")
+  dec <- tfl_ai_decisions_read(d)
+  expect_identical(dec$topic, c("T-14-3-5, which population?", "T-14-3-6, which population?"))
+  # numbers swapped by the next reply
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which population?", report = "T-14-3-6"), key_q("labs-1", "Q2", "which population?")))
+  expect_identical(tfl_ai_api_questions(d)$answer, c("ITT", "SAF"))
+})
+
+test_that("a question the reply words otherwise is another: its answer is one given before, not the new question's", {
+  d <- api_study()
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "unit?")))
+  key_answer(d, `labs-1:Q1` = "SI")
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "units, which?")))
+  expect_identical(tfl_ai_api_questions(d)$answered, FALSE)
+  expect_identical(.ai_api_answers_before(d)$answer, "SI")
+  expect_identical(key_lines(d), "- D1 [T-14-3-5] unit?: SI (answered before, Q1, labs-1)")
+  key_answer(d, `labs-1:Q1` = "US")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] unit?: SI (answered before, Q1, labs-1)", "- D2 [T-14-3-5] units, which?: US (answer, Q1, labs-1)"))
+})
+
+test_that("an answer taken back while a request is out does not come back with its reply, and the log says it was left out", {
+  d <- api_study()
+  local_api_run_home()
+  local_mocked_bindings(.ai_api_repair_rounds = function(study_dir) 0L)
+  key_reply(d, "demographics-1", "- D1 [T-14-1-1] arm: TRT01A (default, Q1)", list(key_q("demographics-1", "Q1", "arm?", "TRT01A")))
+  key_reply(d, "efficacy-1", questions = list(key_q("efficacy-1", "Q1", "params?")))
+  key_answer(d, `demographics-1:Q1` = "TRT01P", `efficacy-1:Q1` = "PFS")
+  key_file(d, "- D7 [all] decimals: two (person)")
+  f <- file.path(d, "ai", "decisions.md")
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    was <- readLines(f)
+    key_back(d, "demographics-1:Q1", "efficacy-1:Q1")
+    tflspec::.ai_write_text(sub("two (person)", "one (person)", readLines(f), fixed = TRUE), f)
+    api_reply(paste0("<file path=\"decisions.md\">\n", paste(c(was, "- D8 [T-14-3-5] unit: SI (default, Q1)"), collapse = "\n"),
+                     "\n</file>\n<questions>\n", key_q("labs-1", "Q1", "unit?", "SI")$text, "\n</questions><summary>done</summary>"))
+  })
+  suppressWarnings(suppressMessages(tfl_ai_api_run(d, requests = "labs-1", connection = "claude")))
+  expect_identical(sub("^- D[0-9]+ ", "", key_lines(d)),
+                   c("[T-14-1-1] arm: TRT01A (default, Q1, demographics-1)", "[all] decimals: one (person)", "[T-14-3-5] unit: SI (default, Q1, labs-1)"))
+  log <- list.files(file.path(d, "ai", "api", "logs"), "-files[.]txt$", recursive = TRUE, full.names = TRUE)
+  said <- grep("^LEFT OUT", unlist(lapply(log, readLines, encoding = "UTF-8")), value = TRUE)
+  expect_length(said, 3L)
+  expect_match(said, "ai/decisions.md: not in the file any more", fixed = TRUE)
+  expect_true(any(grepl("params?: PFS", said, fixed = TRUE)))
+})
+
+test_that("a chat's decision the agent wrote on this PC stays: over a check, a rewrite and a reply's default", {
+  d <- api_study()
+  key_file(d, "- D1 [T-14-1-1] arm: TRT01P (chat, T-14-1-1)", "- D2 [T-14-3-1] teae: TRTEMFL (default, Q1)", "- my own rule")
+  was <- key_lines(d)
+  ai_drafts_from_fixtures(d, only = "demographics-1")
+  suppressWarnings(suppressMessages(tfl_ai_collect_answers(d)))
+  suppressMessages(tfl_ai_refresh_agents(d))
+  expect_identical(key_lines(d), was)
+  key_reply(d, "demographics-1", "- D1 [T-14-1-1] arm: TRT01A (default, Q1)")
+  expect_identical(key_lines(d), was)
+})
+
+test_that("a request the study does not have any more: its question is not asked, answering it stops and writes nothing", {
+  d <- api_study()
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "params?")))
+  key_reply(d, "ae-1", questions = list(key_q("ae-1", "Q1", "events?")))
+  book <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
+  suppressWarnings(suppressMessages(tfl_ai_prepare(d, book, adam = "adam", quiet = TRUE, size = 3L, unit = "toc", overwrite = TRUE,
+                                                   outputs = c("T-14-1-1", "T-14-3-1"))))
+  expect_false("labs-1" %in% tfl_ai_requests(d)$request)
+  was <- readLines(file.path(d, "ai", "decisions.md"))
+  expect_identical(tfl_ai_api_questions(d)$request, "ae-1")
+  expect_error(key_answer(d, `labs-1:Q1` = "ALT"), "The study has no request labs-1 any more", fixed = TRUE)
+  expect_error(key_back(d, "labs-1:Q1"), "The study has no request labs-1 any more", fixed = TRUE)
+  expect_identical(readLines(file.path(d, "ai", "decisions.md")), was)
+  key_answer(d, Q1 = "serious ones")
+  expect_match(key_lines(d), "[T-14-3-1] events?: serious ones (answer, Q1, ae-1)", fixed = TRUE)
+})
+
+test_that("the screen: a reply numbers the questions anew just before Save: the text goes to the question it was typed for", {
+  d <- api_study()
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "which parameters?", "ALT")))
+  server <- function(input, output, session) {
+    session$userData$q <- ai_questions_server(input, output, session, path = shiny::reactiveVal(d), t = identity, guarded = function(x) tryCatch(x, error = function(e) {
+      session$userData$err <- conditionMessage(e)
+      NULL
+    }))
+  }
+  put <- function(session, id, text) {
+    r <- Filter(function(r) r$id == id && !isTRUE(r$gone), session$userData$q$rows())[[1L]]
+    do.call(session$setInputs, stats::setNames(list(text), paste0("q_a_", r$n)))
+  }
+  shiny::testServer(server, {
+    session$flushReact()
+    put(session, "Q1", "Week 12 only")
+    key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which parameters?", "ALT"), key_q("labs-1", "Q2", "which visits?", "all visits")))
+    session$setInputs(q_save = 1L)
+    expect_identical(tfl_ai_api_questions(d)$answer, c(NA, "Week 12 only"))
+    # its question gone by then: nothing is saved, the text stays on the screen
+    session$elapse(.ai_questions_poll_ms + 10)
+    put(session, "Q1", "ALT and AST")
+    key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which unit?", "SI")))
+    session$setInputs(q_save = 2L)
+    expect_match(session$userData$err, "is not asked any more as it stood there", fixed = TRUE)
+    expect_false(any(grepl("ALT and AST", key_lines(d), fixed = TRUE)))
+    session$elapse(.ai_questions_poll_ms + 10)
+    expect_identical(session$userData$q$unsaved(), 1L)
+  })
+})
+
+test_that("files of earlier versions and an agent's own lines are read as before", {
+  # .5 and the version after it: no request in a default's source, no words kept for it
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1",
+                          list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "params?"), key_q("labs-1", "Q3", "unit?")))
+  key_file(d, "- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-1-1] arm: TRT01A (default, Q1)", "- D3 [T-14-3-5] labs-1 Q3: SI (answer, Q3, labs-1)")
+  .ai_api_answers_write(d, list(D3 = list(request = "labs-1", id = "Q3", question = key_q("labs-1", "Q3", "unit?")$text)))
+  expect_identical(tfl_ai_api_questions(d)$answer, c(NA, NA, "SI"))
+  # sent again: the lines follow their questions
+  key_reply(d, "labs-1", "- D9 [T-14-3-5] order: as the shell (default, Q1)",
+            list(key_q("labs-1", "Q1", "which order?", "as the shell"), key_q("labs-1", "Q2", "which visits?", "all visits"), key_q("labs-1", "Q3", "unit?")))
+  key_answer(d, `labs-1:Q2` = "Week 12", `labs-1:Q1` = "by name")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: Week 12 (answer, Q2, labs-1)", "- D2 [T-14-1-1] arm: TRT01A (default, Q1)",
+                                   "- D3 [T-14-3-5] labs-1 Q3: SI (answer, Q3, labs-1)", "- D4 [T-14-3-5] order: by name (answer, Q1, labs-1)"))
+  # two defaults of one number, as an earlier version left them after a request was sent again: the one the question names
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1", list(key_q("labs-1", "Q1", "which unit?", "SI")))
+  key_file(d, "- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] unit: SI (default, Q1)")
+  key_answer(d, `labs-1:Q1` = "US")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] unit: US (answer, Q1, labs-1)"))
+  # neither says it: no guess, a line of its own
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1", list(key_q("labs-1", "Q1", "which unit?", "SI units")))
+  key_file(d, "- D1 [T-14-3-5] visits: all visits (default, Q1)", "- D2 [T-14-3-5] unit: the lab's (default, Q1)")
+  key_answer(d, `labs-1:Q1` = "US")
+  expect_identical(key_lines(d)[3L], "- D3 [T-14-3-5] which unit?: US (answer, Q1, labs-1)")
+  # an agent's lines by hand: the forms of its instructions, spelled freely
+  d <- api_study()
+  .ai_api_questions_write(d, withr::local_tempdir(), "labs-1", list(key_q("labs-1", "Q1", "which unit?", "SI"), key_q("labs-1", "Q2", "params?")))
+  key_file(d, "- D1 [T-14-3-5]  unit:  SI  (Default,Q1)", "- D2 [T-14-3-5] params: ALT (answer,Q2, labs-1)", "- Q4 (T-14-3-1): serious ones", "- no footnotes",
+           "- D5 [ADAE] teae: TRTEMFL (chat, T-14-3-1)")
+  expect_identical(tfl_ai_api_questions(d)$answer, c(NA, "ALT"))
+  key_answer(d, `labs-1:Q1` = "US", `labs-1:Q2` = "AST")
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] unit: US (answer, Q1, labs-1)", "- D2 [T-14-3-5] params: AST (answer, Q2, labs-1)", "- Q4 (T-14-3-1): serious ones",
+                                   "- no footnotes", "- D5 [ADAE] teae: TRTEMFL (chat, T-14-3-1)"))
+})
+
+test_that("a line taken out by hand and its id given again, and one id on two lines: no other line's words are taken for it", {
+  d <- api_study()
+  key_reply(d, "demographics-1", "- D1 [T-14-1-1] arm: TRT01A (default, Q1)", list(key_q("demographics-1", "Q1", "arm?", "TRT01A")))
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "params?")))
+  key_answer(d, `demographics-1:Q1` = "TRT01P")
+  f <- file.path(d, "ai", "decisions.md")
+  tflspec::.ai_write_text(grep("^- D1 ", readLines(f), value = TRUE, invert = TRUE), f)
+  key_answer(d, `labs-1:Q1` = "ALT")
+  expect_true(is.na(key_back(d, "labs-1:Q1")$default))
+  expect_length(key_lines(d), 0L)
+  key_file(d, "- D1 [all] footnote: my own rule (person)", "- D1 [T-14-1-1] arm: TRT01A (default, Q1, demographics-1)")
+  key_answer(d, `demographics-1:Q1` = "TRT01P")
+  expect_identical(key_lines(d), c("- D1 [all] footnote: my own rule (person)", "- D1 [T-14-1-1] arm: TRT01P (answer, Q1, demographics-1)"))
+})

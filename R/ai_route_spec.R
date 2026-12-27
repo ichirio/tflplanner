@@ -244,7 +244,9 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     sc <- trimws(as.character(x$scope[i]))
     if (!nzchar(sc) || is.na(sc)) sc <- "all"
     # (a decision of the file: its line replaced, where it is)
-    at <- if (!is.na(x$id[i])) have$line[which(have$id == x$id[i])[1L]] else NA_integer_
+    # (`line`: the row as it was read, for a file that has an id twice)
+    at <- if (is.na(x$id[i])) NA_integer_ else if (length(x$line) && !is.na(x$line[i])) x$line[i] else
+      have$line[which(have$id == x$id[i])[1L]]
     id <- if (!is.na(at)) x$id[i] else sprintf("D%d", next_id)
     line <- sprintf("- %s [%s] %s: %s (%s)", id, sc, trimws(x$topic[i]),
                     trimws(x$decision[i]), trimws(x$source[i]))

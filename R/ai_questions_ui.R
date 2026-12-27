@@ -458,7 +458,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
         if (is.null(rows[[k]])) {
           count <<- count + 1L
           rows[[k]] <<- list(n = count, request = q$request[i], id = q$id[i], answered = q$answered[i],
-                             saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
+                             text = q$text[i], saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
                              late = q$late[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
           ask_on(count, x$p, q$request[i], q$id[i])
@@ -572,7 +572,9 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     ch <- Filter(function(r) !isTRUE(r$gone) && is_dirty(r), rows)
     if (!length(ch)) return()
     a <- data.frame(request = vapply(ch, function(r) r$request, ""), id = vapply(ch, function(r) r$id, ""),
-                    answer = vapply(ch, function(r) field(r$n), ""), stringsAsFactors = FALSE)
+                    answer = vapply(ch, function(r) field(r$n), ""),
+                    # (its words: a reply may have numbered the questions anew just now)
+                    question = vapply(ch, function(r) r$text, ""), stringsAsFactors = FALSE)
     # (an emptied answer is taken back)
     full <- nzchar(a$answer)
     for (part in Filter(any, list(full, !full))) {

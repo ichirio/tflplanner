@@ -38,3 +38,6 @@
 "Not saved yet: saving takes the answer back, and the default holds again.","まだ保存していません。保存すると回答を取り消し、デフォルトに戻ります。"
 "The answer to %s of %s stands at %s, a report of another request: an earlier version wrote it there. In ai/decisions.md, line %s, put %s into the square brackets.","%s（%s）の答えが、別の依頼の帳票 %s のところに書かれています。前のバージョンが書いたものです。ai/decisions.md の %s の行で、[ ] の中を %s に直してください。"
 "Then answer %s of %s again, also when its default is right: its line was written over.","そのあと、%s（%s）にもう一度答えてください。デフォルトのままでよいときも必要です（その行が上書きされています）。"
+"The question %s of %s is not asked any more as it stood there (a reply came in): nothing was saved.","%2$s の質問 %1$s は、AI の返信が届いて変わりました。何も保存していません。入力した文は残っています。今の質問を確かめてください。"
+"The study has no request %s any more (it was prepared again): %s is not asked now, nothing was written.","依頼 %s は、準備のやり直しでこの試験からなくなりました。質問 %s はもう聞かれていません。何も書いていません。"
+"Not every answer is in ai/decisions.md after the write: %s. Look at the file, and answer again.","保存したあと ai/decisions.md を読み直すと、入っていない答えがありました: %s。ファイルを確かめて、もう一度答えてください。"

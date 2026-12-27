@@ -50,7 +50,7 @@ test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only t
   expect_identical(res$differs, c(FALSE, TRUE, TRUE))
   answered <- c("- D1 [T-14-1-1] treatment_var.SAF: TRT01A (answer, Q1, demographics-1)",
                 "- D2 [T-14-3-1] teae.where: TRTEMFL == \"Y\" & AESER == \"Y\" (answer, Q2, ae-1)",
-                "- D3 [T-14-3-5] labs-1 Q3: ALT and AST (answer, Q3, labs-1)")
+                "- D3 [T-14-3-5] which parameters? ALT, AST or all: ALT and AST (answer, Q3, labs-1)")
   expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, answered))
   q <- tfl_ai_api_questions(d)
   expect_identical(q$answered, c(TRUE, TRUE, TRUE))

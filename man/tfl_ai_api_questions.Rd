@@ -57,7 +57,9 @@ Where the AI would have asked, it took a default and recorded it in
 \code{ai/decisions.md} as a decision from \verb{(default, Q<n>)}.  An answer
 replaces that line's decision, in its place, through
 \code{\link[=tfl_ai_decisions_write]{tfl_ai_decisions_write()}}; its source becomes \verb{(answer, Q<n>, <request>)}.  A question with no such line (a BLOCKER: there was no
-default) gets a new line, its scope the request's reports.  The file's
+default) gets a new line, its scope the request's reports and its topic
+the question's words.  An answer follows its question when its request is
+sent again and the questions get other numbers.  The file's
 other lines are kept.  Answering a question again replaces its answer,
 also when the AI asked it anew and the answer given before was kept.
 \code{tfl_ai_api_answer_withdraw()} takes answers back: the default the AI
