@@ -44,3 +44,39 @@
   }
   tflspec::tfl_r(e)
 }
+
+# The arguments of an item that hold a condition
+.where_args <- c("where", "subject_where", "blq")
+
+# A condition value as the field shows it: R text for a map or a list of
+# conditions, an R text as it is; any other value as .arg_to_r() writes it
+.cond_field_text <- function(v) {
+  if (is.null(v)) return(NULL)
+  if (inherits(v, "tfl_r")) return(as.character(unclass(v)))
+  if (.is_where_map(v) || (is.list(v) && is.null(names(v)) && length(v) && any(vapply(v, .is_where_map, NA)))) {
+    return(.where_value_r(v))
+  }
+  .arg_to_r(v)
+}
+
+# The condition a card's field gave back (`new`, a tfl_r of the typed R) in
+# the form it is written in (`old`, the value it had): the old value itself
+# where the R says the same (a map stays a map, an !r an !r, a list a list),
+# else .where_value_write()'s
+.where_keep_form <- function(new, old = NULL) {
+  if (!inherits(new, "tfl_r")) return(new)
+  txt <- as.character(unclass(new))
+  if (!is.null(old) && !inherits(old, "tfl_unset")) {
+    was <- tryCatch(.where_value_r(old), error = function(e) NULL)
+    if (!is.null(was) && .cond_same(txt, was)) return(old)
+  }
+  w <- .where_value_write(txt, if (inherits(old, "tfl_unset")) NULL else old)
+  if (is.null(w)) new else w
+}
+
+# An item's arguments with each condition in its form (see above): `old` the
+# item's arguments as they are now
+.where_keep_forms <- function(args, old = NULL) {
+  for (a in intersect(names(args), .where_args)) args[a] <- list(.where_keep_form(args[[a]], old[[a]]))
+  args
+}

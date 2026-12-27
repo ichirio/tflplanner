@@ -1266,6 +1266,8 @@
     below <- if (length(at) >= k) r$content[[at[k]]]$below
     args <- w$args %||% list()
     for (a in w$below_args %||% character()) args[a] <- list(below$args[[a]])
+    # (a condition keeps the form it was written in: a map, an !r, R/where_map.R)
+    args <- .where_keep_forms(args, if (length(at) >= k) r$content[[at[k]]]$args)
     args <- Filter(Negate(is.null), args)
     own <- if (isTRUE(w$drop_empty) && !length(args) && is.null(below)) NULL else
       tflspec::tfl_item_own(tflspec::tfl_item(fn, args), below)
