@@ -558,7 +558,7 @@ $(document).on('hidden.bs.modal', function() {
 
 .grid <- function(d, sheet, key, choices, closed = character(),
                   select = FALSE, read_only = character(), spare = 1L,
-                  read_only_rows = integer()) {
+                  read_only_rows = integer(), locked_rows = NULL) {
   d <- .na_blank(d)
   if (!nrow(d)) d[1L, ] <- ""
   h <- rhandsontable::rhandsontable(
@@ -587,6 +587,14 @@ $(document).on('hidden.bs.modal', function() {
   # allowed, takes one row at a time and counts the rows for the columns)
   for (r in rows) {
     for (cc in seq_along(d)) h <- rhandsontable::hot_cell(h, r, cc, readOnly = TRUE)
+  }
+  # (many rows shown only -- the template reports' among every report's: by one
+  # function of the page, not a setting a cell; given for no row too, as the
+  # grid drawn again keeps the last one)
+  if (!is.null(locked_rows)) {
+    h$x$cells <- DT::JS(sprintf(
+      "function(row) { return [%s].indexOf(row) < 0 ? {} : {readOnly: true}; }",
+      paste(locked_rows - 1L, collapse = ",")))
   }
   h
 }

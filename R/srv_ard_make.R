@@ -134,7 +134,8 @@
       if (by_report && !identical(tg, "") && !is.na(tg)) d$output_id <- NULL
       grids_drawn()
       .grid(d, sh, key(), shiny::isolate(ard_choices(sh)),
-            closed = .ard_closed_columns, select = by_report)
+            closed = .ard_closed_columns, select = by_report,
+            locked_rows = if (by_report) which(d$output_id %in% .tpl_report_ids(shiny::isolate(rv$p))))
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]

@@ -15,43 +15,77 @@
 
 # `f(x)`, a function of the rows alone, its change put into the reports'
 # SPEC at once: one write a report, however many steps `f` takes (inside it
-# set_ard_rows() and the others only set rows).
-.ard_edit <- function(x, f) {
+# set_ard_rows() and the others only set rows).  `first`: .ard_on_object()'s.
+.ard_edit <- function(x, f, first = FALSE) {
   if (.ard_held(x)) return(f(x))
   y <- x
   attr(y, "ard_held") <- TRUE
   y <- f(y)
   attr(y, "ard_held") <- NULL
-  .ard_on_object(x, y)
+  .ard_on_object(x, y, first)
 }
 .ard_held <- function(x) isTRUE(attr(x, "ard_held", exact = TRUE))
 
 # The planner `after`, its reports' rows changed since `before`, with those
-# changes in the reports' SPEC objects
-.ard_on_object <- function(before, after) {
+# changes in the reports' SPEC objects.  A report new to the study has its
+# object made from the rows it had before the change; with `first` (a TOC
+# taken in: many reports at once) from the rows with it, all in one go.
+.ard_on_object <- function(before, after, first = FALSE) {
   if (.ard_held(after) || is.null(before$spec) || is.null(after$spec)) return(after)
   sheets <- .ard_item_sheets()
   ids <- unique(unlist(lapply(sheets, function(s) .ard_changed_reports(before$ard[[s]], after$ard[[s]]))))
   if (!length(ids)) return(after)
   tpl <- ids[vapply(ids, function(id) !is.null(.tpl_of(before, id)), NA)]
   if (length(tpl)) {
-    stop("The analyses and data of ", paste(tpl, collapse = ", "), " are its template's: change its settings, ",
-         "or the fields of its data rows, on the report's own screen.", call. = FALSE)
+    stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
+      message = sprintf(.tpl_rows_words, paste(tpl, collapse = ", ")), call = NULL, output_id = tpl)))
   }
-  x <- after
-  x$ard[sheets] <- before$ard[sheets]
+  # (put into the study as it was before the change, which its SPEC is in step
+  # with: nothing of it is bridged for that)
+  x <- before
+  new <- if (first) setdiff(ids, names(before$spec$outputs))
+  for (id in new) x <- .ard_rows_from(x, after, id)
   x <- .spec_in_step(x)
-  # (a report new to the view has no file yet: its rows make it, whole)
-  own <- vapply(ids, function(id) .has_own_file(before, id) && .has_own_file(x, id), NA)
+  ids <- setdiff(ids, new)
+  own <- vapply(ids, function(id) .has_own_file(x, id), NA)
   for (id in ids[own]) {
     rows <- function(p) stats::setNames(lapply(sheets, function(s) .ard_rows_of(p$ard[[s]], id)), sheets)
     o <- .o_put_ard_rows(x$spec$outputs[[id]], rows(before), rows(after))
     x <- .spec_set_output(x, id, o)
   }
-  for (id in ids[!own]) {
-    for (s in sheets) x <- .put_ard_rows(x, s, id, .ard_rows_of(after$ard[[s]], id))
+  for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
+  .rest_of(x, before, after, sheets)
+}
+# `x` with what else changed from `before` to `after` (a report's line of the
+# list, the study's datasets), and the attributes `after` carries
+.rest_of <- function(x, before, after, sheets) {
+  for (n in setdiff(names(after), c("ard", "spec"))) {
+    if (!identical(before[[n]], after[[n]])) x[[n]] <- after[[n]]
+  }
+  for (n in setdiff(names(after$ard), sheets)) {
+    if (!identical(before$ard[[n]], after$ard[[n]])) x$ard[[n]] <- after$ard[[n]]
+  }
+  at <- attributes(after)
+  for (n in setdiff(names(at), c("names", "class", "changed", names(attributes(before))))) attr(x, n) <- at[[n]]
+  x
+}
+# the view's rows of a report as `y` has them
+.ard_rows_from <- function(x, y, id) {
+  for (s in .ard_item_sheets()) {
+    d <- .ard_rows_of(y$ard[[s]], id)
+    if (!is.null(d)) x <- .put_ard_rows(x, s, id, d)
   }
   x
+}
+
+# (the words of the refusal, and of the grid that shows such rows)
+.tpl_rows_words <- "%s: the analyses and their data are the template's. Change them in the report's settings."
+.tpl_rows_note <- "Rows in gray are a template's. Change them in the report's settings."
+
+# The reports made from a template
+.tpl_report_ids <- function(x) {
+  ids <- x$outputs$output_id
+  ids[vapply(ids, function(id) !is.null(.tpl_of(x, id)), NA)]
 }
 
 # Has a report a SPEC of its own, in a file of its own?

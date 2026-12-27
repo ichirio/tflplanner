@@ -1387,8 +1387,14 @@
   output$ard_spec_pane <- shiny::renderUI({
     shiny::tagList(
       shiny::checkboxInput("ard_all", t("Every report's analyses (with output_id)"), FALSE),
+      shiny::uiOutput("ard_all_note"),
       rhandsontable::rHandsontableOutput("hot_ard_analyses"),
       shiny::uiOutput("ard_item_sheets"))
+  })
+  # (the rows of every report: a template's are shown, not typed into)
+  output$ard_all_note <- shiny::renderUI({
+    if (!isTRUE(input$ard_all) || !any(rv$p$ard$analyses$output_id %in% .tpl_report_ids(rv$p))) return(NULL)
+    shiny::div(class = "small text-muted mb-1", t(.tpl_rows_note))
   })
   # (a template item's condition rows and calls, tflspec#827: shown where
   # the report has them, or an analysis takes params)

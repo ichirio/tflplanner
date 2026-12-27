@@ -148,7 +148,8 @@ test_that("every report's rows edited at once: each goes to its own file; a temp
   expect_identical(q$spec$text[q$spec$where[same]], p$spec$text[p$spec$where[same]])
   a <- ard_rows(p, "analyses")
   a$label[a$output_id == "F-14-2-4"] <- "Mine"
-  expect_error(set_ard_rows(p, "analyses", "", a), "F-14-2-4 are its template's")
+  expect_error(set_ard_rows(p, "analyses", "", a), "^F-14-2-4: the analyses and their data are the template's",
+               class = "tflplanner_template_rows")
 })
 
 test_that("a changed map of single values stays a map", {
@@ -158,4 +159,44 @@ test_that("a changed map of single values stays a map", {
   expect_identical(.same_form(list(A = r("B + 1")), r("A = B + 2")), list(A = r("B + 2")))
   expect_identical(.same_form(list(mean = 2L), list("mean")), list("mean"))
   expect_identical(.same_form("x", list("mean=3")), list("mean=3"))
+})
+
+# a study saved and opened anew
+ro_saved <- function(p) {
+  s <- open_study("SAMPLE-01")
+  s$planner <- p
+  suppressMessages(save_study(s))
+  .planner_from_yaml(s$path)
+}
+ro_none <- function(p, id) {
+  d <- .adata_rows(p, id)
+  d$population_id <- NA
+  set_ard_rows(p, "analysis_data", id, d)
+}
+
+test_that("a report just added, copied or taken from a TOC: its set taken off before the first save stays off", {
+  p <- ro_study()
+  # added, its data made, the set taken off
+  a <- set_report_population(add_output(p, "T-14-9-1", "New", population = "SAF"), "T-14-9-1", "SAF")
+  expect_identical(.adata_rows(a, "T-14-9-1")$population_id, "SAF")
+  # ... and copied, from a report with a set
+  a <- copy_output(ro_none(a, "T-14-9-1"), "T-14-1-1", "T-14-9-2")
+  a <- ro_none(a, "T-14-9-2")
+  # ... and from a TOC, with the data of its datasets
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("No.,Kind,Title,Data", "T-14-9-3,Table,From the TOC,\"ADSL, ADAE\""), f)
+  toc <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title", datasets = "Data"))
+  a <- toc_apply(a, toc, toc_changes(a, toc), populations = c("T-14-9-3" = "SAF"), make_data = TRUE)
+  expect_true("SAF" %in% .adata_rows(a, "T-14-9-3")$population_id)
+  a <- ro_none(a, "T-14-9-3")
+  b <- ro_saved(a)
+  for (id in paste0("T-14-9-", 1:3)) {
+    ro_holds(a, id)
+    expect_true(all(is.na(.adata_rows(a, id)$population_id)), label = id)
+    expect_identical(.adata_rows(b, id), .adata_rows(a, id), label = paste(id, "saved"), ignore_attr = TRUE)
+    expect_identical(report_population(b, id), NA_character_, label = paste(id, "set"))
+    expect_identical(b$outputs$population[b$outputs$output_id == id], NA_character_, label = paste(id, "list"))
+  }
+  # (the report copied keeps its own)
+  expect_identical(report_population(b, "T-14-1-1"), "SAF")
 })

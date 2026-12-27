@@ -374,12 +374,15 @@ set_report_population <- function(x, output_id, population) {
   if (is.null(output)) {
     if (is.null(pops)) pops <- rep(NA_character_, n)
     made <- left <- character()
-    for (k in seq_len(n)) {
-      # (the analyses moved and the data made: in the report's SPEC at once)
-      x <- .ard_edit(x, function(x) .report_set_view(x, output_id[k], pops[k]))
-      made <- c(made, attr(x, "made"))
-      left <- c(left, attr(x, "left"))
-    }
+    # (the analyses moved and the data made: in the reports' SPEC at once)
+    x <- .ard_edit(x, function(x) {
+      for (k in seq_len(n)) {
+        x <- .report_set_view(x, output_id[k], pops[k])
+        made <<- c(made, attr(x, "made"))
+        left <<- c(left, attr(x, "left"))
+      }
+      x
+    }, first = TRUE)
   }
   if (!is.null(x$spec)) {
     ids <- if (!is.null(output)) output_id else intersect(output_id, names(x$spec$outputs))
