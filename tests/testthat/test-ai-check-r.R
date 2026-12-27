@@ -442,6 +442,7 @@ test_that("the exports of base, which has no index, are asked for without a warn
   expect_no_warning(r <- .ai_r_exports("base"))
   expect_null(r)
   expect_no_warning(.ai_r_exports("stats"))
+})
 
 test_that("the functions the manual names as content cards and verbs pass", {
   skip_on_cran()
