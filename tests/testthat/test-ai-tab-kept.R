@@ -154,3 +154,79 @@ test_that("the datasets ticked are kept over writing and opening; none ticked: s
     expect_setequal(ai$ticked(), all)
   })
 })
+
+test_that("a report edited in the study says so and is not ticked; a draft written anew is", {
+  local_home()
+  d <- ai_study()
+  for (id in c("T-14-1-1", "T-14-3-1", "T-14-2-1")) ai_draft(d, id)
+  suppressMessages(tfl_ai_adopt(d))
+  of_study <- function(id) file.path(d, "spec", "outputs", paste0(id, ".yml"))
+  of_draft <- function(id) file.path(d, "ai", "spec", "outputs", paste0(id, ".yml"))
+  edit <- function(f, label) {
+    x <- readLines(f, encoding = "UTF-8")
+    x[grep("^label:", x)] <- paste("label:", label)
+    tflspec::.ai_write_text(x, f)
+  }
+  state <- function() {
+    l <- .ai_list(d)
+    st <- .ai_copy_state(l, .ai_adopt_plan(d, l$output_id))
+    # (without the plan the list's own word says the same)
+    expect_identical(.ai_copy_state(l, NULL), st)
+    stats::setNames(st, l$output_id)[c("T-14-1-1", "T-14-2-1", "T-14-3-1")]
+  }
+  ver <- shiny::reactiveVal(0L)
+  dialog <- table <- NULL
+  local_mocked_bindings(showModal = function(ui, ...) dialog <<- as.character(ui), .package = "shiny")
+  real <- DT::datatable
+  local_mocked_bindings(datatable = function(data, ...) {
+    table <<- data
+    real(data, ...)
+  }, .package = "DT")
+  list_app <- function(input, output, session) {
+    ai_list_server(input, output, session, function() d, ver, function(...) TRUE,
+                   notify = function(...) NULL, guarded = function(x) x, t = function(x) x)
+  }
+  n_ticked <- function(output) sub("^.*>([0-9]+) ticked.*$", "\\1", as.character(output$list_ticked$html))
+  shiny::testServer(list_app, {
+    n <- function() n_ticked(output)
+    expect_identical(unname(state()), rep("same", 3L))
+    # a draft of a report not in the study: ticked, copied, edited there
+    unlink(of_study("T-14-2-1"))
+    ver(1L)
+    session$flushReact()
+    expect_identical(n(), "1")
+    suppressMessages(tfl_ai_adopt(d, outputs = "T-14-2-1"))
+    edit(of_study("T-14-2-1"), "My own words")
+    edit(of_study("T-14-1-1"), "My own title")
+    edit(of_draft("T-14-3-1"), "The AI wrote anew")
+    expect_identical(unname(state()), c("changed", "changed", "replace"))
+    expect_identical(tfl_ai_outputs(d)$adopted[match(c("T-14-1-1", "T-14-3-1"), tfl_ai_outputs(d)$output_id)],
+                     c("yes, changed in the study", "yes, draft newer"))
+    # (its tick was for the draft: gone)
+    ver(2L)
+    session$flushReact()
+    expect_identical(n(), "0")
+  })
+  # opened anew: the draft written anew is ticked, the two reports edited are not
+  shiny::testServer(list_app, {
+    expect_identical(n_ticked(output), "1")
+    # their drafts written anew too: still the person's files
+    edit(of_draft("T-14-1-1"), "The AI wrote this anew")
+    expect_identical(unname(state()[1L]), "changed")
+    ver(3L)
+    session$flushReact()
+    expect_identical(n_ticked(output), "1")
+    output$list_table
+    expect_identical(sum(table[["Adopted (adopted)"]] == "Changed in the study (copying overwrites it)"), 2L)
+    # ticked by hand: the dialog names it among those overwritten
+    session$setInputs(ck_toggle = list(id = "T-14-1-1", on = TRUE))
+    session$setInputs(adopt = 1)
+    expect_match(dialog, "In the study already (2): ", fixed = TRUE)
+    expect_match(dialog, "My own title", fixed = TRUE)
+  })
+  expect_match(paste(readLines(of_study("T-14-1-1")), collapse = "\n"), "My own title", fixed = TRUE)
+  # a file of the study's own, never copied from a draft
+  log <- .ai_adopted_read(d)
+  tflspec::.csv_write(log[log$output_id != "T-14-1-1", ], .ai_adopted_file(d))
+  expect_identical(unname(.ai_copy_state(l <- .ai_list(d), .ai_adopt_plan(d, l$output_id))[l$output_id == "T-14-1-1"]), "changed")
+})
