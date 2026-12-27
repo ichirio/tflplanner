@@ -207,11 +207,21 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     return(if (is.null(m)) add(character(), character()) else
       add(attr(m, "kind"), sprintf("%s (%s)", m, where)))
   }
+  # (the name of a data row or an object: a function's would stand for it in the R after it)
+  if (identical(e$kind, "object")) {
+    mine <- e$text %in% names(own)
+    if (!mine && identical(.ai_r_allow_rule(e$text), "none")) return(add(character(), character()))
+    return(add("assign", sprintf("`%s` is the name of a function of %s: give this data row or object another name (%s)",
+                                 e$text, if (mine) "the study's own" else "the list", where)))
+  }
   # (a field that names columns, a data set or an analysis set holds names only)
   # (a template argument of text: judged where the template puts it into its R, by the resolved rows)
   if (identical(e$kind, "plain")) return(add(character(), character()))
   if (e$kind %in% c("column", "param") && is.null(e$expr[[1L]])) {
     return(add(e$kind, sprintf("%s (%s)", e$error, where)))
+  }
+  if (identical(e$kind, "text") && is.null(e$expr[[1L]])) {
+    return(add("parse", sprintf("`%s`: %s (%s)", tflspec::.ai_one_line(e$text), e$error, where)))
   }
   if (is.null(e$expr[[1L]])) {
     return(add("parse", sprintf("%s (%s)", .ai_r_bad_message(e$text, e$error, identical(e$kind, "r")), where)))

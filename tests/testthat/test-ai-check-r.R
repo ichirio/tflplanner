@@ -408,4 +408,20 @@ test_that("functions named in a text, models with their formula as a text, and t
   for (x in c("geom_hline: {yintercept: !r own_fmt(3)}", "stat_summary: {geom: point, fun: own_fmt}", "own_fmt: {x: 1}")) {
     expect_true(any(grepl(paste("`own_fmt()`", words), said(paste("  -", x)), fixed = TRUE)), info = x)
   }
+  # a function that reads a text as code is called with its formula, not given as a value
+  value <- "a function that reads a text as code is given as a value: write it as function(x) ... with the formula written out"
+  for (x in c("scale_y_continuous: {labels: !r stats::lm}", "stat_summary: {geom: point, fun: lm}",
+              "layer_code: {code: 'p <- p + geom_line(data = dplyr::mutate(adlb_sub, m = dplyr::across(AVAL, stats::lm)))'}")) {
+    expect_true(any(grepl(value, said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
+  # nor is a data row or an object named as a listed function, or the study's own
+  named <- function(id) {
+    writeLines(c("id: F-1", "kind: figure", "label: Fictional figure", "template: {name: demo_v1/demo_figure}",
+                 sprintf("data: [{id: %s, from: ADLB}]", id), "content:", "  - ggplot: {data: adlb_sub, mapping: {x: AVISITN, y: AVAL}}"),
+               file.path(d, "F-1.yml"))
+    tfl_ai_check_r(d)$message
+  }
+  expect_identical(named("adlb_sub"), none)
+  expect_match(named("mutate"), "`mutate` is the name of a function of the list: give this data row or object another name", fixed = TRUE, all = FALSE)
+  expect_match(named("own_mean"), "`own_mean` is the name of a function of the study's own", fixed = TRUE, all = FALSE)
 })
