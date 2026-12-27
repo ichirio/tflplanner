@@ -146,11 +146,9 @@
       if (is.null(d)) return()
       tg <- tg_of()
       was <- if (by_report) ard_rows(rv$p, sh, tg)$method
-      guarded({
-        rv$p <- set_ard_rows(rv$p, sh, tg, d)
-        # a function chosen whose package is not installed: kept, and said
-        if (by_report) .need_ard_methods(setdiff(d$method, was))
-      })
+      if (is.null(grid_write(rv$p <- set_ard_rows(rv$p, sh, tg, d)))) return()
+      # a function chosen whose package is not installed: kept, and said
+      if (by_report) guarded(.need_ard_methods(setdiff(d$method, was)))
     })
   })
   # 1-1's sheet: the analysis data the report reads, edited in their place
@@ -181,7 +179,7 @@
     if (is.null(d)) return()
     p <- rv$p
     before <- .adata_rows(p, ard_target())
-    if (is.null(guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
+    if (is.null(grid_write(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
     adata_follow(before)
   })
   output$ard_methods <- DT::renderDT({

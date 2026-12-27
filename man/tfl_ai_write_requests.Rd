@@ -61,7 +61,8 @@ text looks cut, never another sheet.}
 
 \item{overwrite}{\code{TRUE} to write over the requests already there; with
 \code{add}, to ask again for a report asked for already (its request is
-written anew).}
+written anew).  The files written over or taken away are copied to
+\verb{ai/.backup/<stamp>/} first.}
 
 \item{add}{\code{TRUE} to keep the requests already there and add these: the
 new ones named after them (\code{ae-2} when \code{ae-1} is there, \code{figure-3}

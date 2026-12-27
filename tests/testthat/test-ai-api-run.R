@@ -418,7 +418,7 @@ test_that("6-6-1-13: an error that is not the API's stops that request only; the
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]]))),
                       `ae-1` = list(api_reply(draft_reply("T-14-3-1", api_study_cache$good[["T-14-3-1"]])))))
   real <- .ai_api_write_files
-  local_mocked_bindings(.ai_api_write_files = function(study_dir, files, ids) {
+  local_mocked_bindings(.ai_api_write_files = function(study_dir, files, ids, ...) {
     if ("T-14-1-1" %in% ids) stop("cannot open file 'x.yml': Permission denied")
     real(study_dir, files, ids)
   })

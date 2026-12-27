@@ -670,7 +670,8 @@
     # (the reports already there whose analysis set the TOC moved: a line each)
     set_lines <- .toc_set_lines(attr(p, "set_moved"), t)
     of_tpl <- attr(p, "of_template")
-    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- NULL
+    left <- attr(p, "left")
+    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- attr(p, "left") <- NULL
     if (is.null(p)) return(toc_btn_ver(toc_btn_ver() + 1L))
     res <- toc_result()
     # the Topline batch into the report list's batches
@@ -698,6 +699,8 @@
     }
     toc_done(TRUE)
     bump()
+    if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
+                                     paste(left, collapse = ", ")), "warning", duration = Inf)
     new_ids <- r$output_id[r$status == "new"]
     n_ask <- length(ask) - length(use)
     output[[toc_id("result")]] <- shiny::renderUI(shiny::div(

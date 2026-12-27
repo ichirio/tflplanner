@@ -51,7 +51,8 @@ analysis set (\verb{adsl_<set>}), found or made.}
 \value{
 The \code{tflplanner}, with attributes \code{made} (the analysis data
 made), \code{set_moved} and \code{of_template} (the reports made from a template,
-whose analysis data stay the template's).
+whose analysis data stay the template's), and \code{left} (\verb{<report>: <data>},
+data of all subjects the report's set was not put on).
 }
 \description{
 Adds the TOC's new reports (their type, program, file, note, titles and

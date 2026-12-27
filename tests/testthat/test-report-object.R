@@ -367,3 +367,184 @@ test_that("a row typed before its output_id is one row, also when its report is 
     expect_identical(NROW(.ard_rows_of(g$ard[[s]], id)), NROW(.ard_rows_of(d, id)) + 1L, label = s)
   }
 })
+
+test_that("a changed set or label is one value of toc.yml: planned reports, keys and comments by hand stay", {
+  ro_study()
+  s <- open_study("SAMPLE-01")
+  f <- file.path(s$path, "spec", "toc.yml")
+  x <- readLines(f)
+  at <- function(id) grep(paste0("id: ", id, "$"), x)
+  x <- append(x, c("    # agreed on 12-01", "    programmer: A"), at("T-14-1-2"))
+  x <- append(x, c("  # planned", "  - id: T-14-8-1", "    kind: table", "    label: 'A planned one'"), at("T-14-1-4") - 1L)
+  x <- c("# the TOC of the study", x)
+  x[at("T-14-1-1") + 3L] <- "    population: SAF   # as in the SAP"
+  writeLines(x, f)
+  s <- open_study("SAMPLE-01")
+  toc <- function(p) .spec_sync(p, p$spec$meta)$spec$text[["spec/toc.yml"]]
+  only <- function(p, new, gone, info) {
+    expect_identical(setdiff(toc(p), x), new, label = paste(info, "new"))
+    expect_identical(setdiff(x, toc(p)), gone, label = paste(info, "gone"))
+    s <- open_study("SAMPLE-01")
+    s$planner <- p
+    suppressMessages(save_study(s))
+    expect_identical(readLines(f), toc(p), label = paste(info, "saved"))
+    writeLines(x, f)
+  }
+  p <- s$planner
+  id <- "T-14-1-1"
+  d <- .adata_rows(p, id)
+  d$population_id[1L] <- "SCRF"
+  was <- "    population: SAF   # as in the SAP"
+  new <- "    population: SCRF   # as in the SAP"
+  only(set_ard_rows(p, "analysis_data", id, d), new, was, "data")
+  only(set_report_population(p, id, "SCRF"), new, was, "list")
+  only(set_report_population(p, id, NA), character(), was, "none")
+  # a label in the list, then an analysis: the list's one line
+  a <- ard_rows(p, "analyses", id)
+  a$label[1L] <- "Another"
+  q <- set_ard_rows(.set_report_label(p, "T-14-1-2", "Changed"), "analyses", id, a)
+  only(q, "    label: Changed", "    label: Subject disposition", "label")
+  # a report added, one gone, the order
+  q <- remove_output(add_output(p, "T-14-9-9", "New", type = "table"), "T-14-1-3")
+  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  expect_true(all(c("T-14-8-1", "T-14-9-9") %in% ids))
+  expect_false("T-14-1-3" %in% ids)
+  expect_true(all(c("# the TOC of the study", "  # planned", "    programmer: A", "    # agreed on 12-01") %in% toc(q)))
+  q <- p
+  q$outputs <- q$outputs[rev(seq_len(nrow(q$outputs))), ]
+  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  expect_identical(setdiff(ids, "T-14-8-1"), q$outputs$output_id)
+  expect_true("T-14-8-1" %in% ids)
+})
+
+test_that(".toc_text_kept(): another indent, a key added and one gone; a text of another build is the writer's", {
+  old <- c("outputs:", "- id: A", "  kind: table", "  # why", "  population: SAF", "", "- id: B", "  kind: table", "", "note: x")
+  toc <- .toc_parse(old)
+  w <- function(toc) strsplit(yaml::as.yaml(toc, indent.mapping.sequence = TRUE), "\n")[[1L]]
+  expect_identical(.toc_text_kept(w(toc), old), old)
+  toc$outputs[[1L]]$population <- NULL
+  toc$outputs[[2L]]$label <- "b"
+  expect_identical(.toc_text_kept(w(toc), old),
+                   c("outputs:", "- id: A", "  kind: table", "", "- id: B", "  kind: table", "  label: b", "", "note: x"))
+  flow <- c("outputs:", "  - {id: A, kind: table}")
+  toc <- list(outputs = list(list(id = "A", kind = "figure")))
+  expect_identical(.toc_text_kept(w(toc), flow), w(toc))
+})
+
+test_that("a set taken to none and back: the program and the counts are those of before", {
+  p <- ro_study()
+  prog <- function(p, id) paste(program_code(p, id), collapse = "\n")
+  # own reports: every one with a set, from the list, the data form's write and the grid's
+  own <- p$outputs$output_id[!is.na(p$outputs$population)]
+  own <- own[vapply(own, function(i) is.null(.tpl_of(p, i)) && report_info(p, i)$type != "listing", NA)]
+  expect_gt(length(own), 8L)
+  for (id in own) {
+    set <- report_population(p, id)
+    q <- set_report_population(p, id, NA)
+    expect_identical(report_population(q, id), NA_character_, label = id)
+    b <- set_report_population(q, id, set)
+    expect_length(attr(b, "made"), 0L)
+    expect_identical(.adata_rows(b, id), .adata_rows(p, id), ignore_attr = TRUE, label = id)
+    expect_identical(ro_file(b, id), ro_file(p, id), label = id)
+    expect_identical(prog(b, id), prog(p, id), label = id)
+    expect_identical(ro_toc_set(b, id), set, label = id)
+  }
+  id <- "T-14-1-1"
+  d <- .adata_rows(p, id)
+  b <- set_ard_rows(ro_none(p, id), "analysis_data", id, d)
+  expect_identical(prog(b, id), prog(p, id))
+  # taken off in the data, put back in the list, and the other way round
+  b <- set_report_population(ro_none(p, id), id, "SAF")
+  expect_identical(prog(b, id), prog(p, id))
+  b <- set_ard_rows(set_report_population(p, id, NA), "analysis_data", id, d)
+  expect_identical(prog(b, id), prog(p, id))
+  # its records of all subjects are named, not kept to the set in silence
+  d2 <- rbind(.adata_rows(p, id), .adata_rows(p, id))
+  d2$data_id[2L] <- "adae_all"
+  d2$from[2L] <- "ADAE"
+  q <- set_ard_rows(p, "analysis_data", id, d2)
+  b <- set_report_population(set_report_population(q, id, NA), id, "SAF")
+  expect_identical(attr(b, "left"), "adae_all")
+})
+
+test_that("a template's report and a listing, their set to none and back", {
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  p <- s$planner
+  prog <- function(p, id) paste(program_code(p, id), collapse = "\n")
+  for (id in c("14.1.2", "14.3.1.2", "16.2.1")) {
+    set <- report_population(p, id)
+    expect_false(is.na(set), label = id)
+    b <- set_report_population(set_report_population(p, id, NA), id, set)
+    expect_identical(prog(b, id), prog(p, id), label = id)
+    expect_identical(report_population(b, id), set, label = id)
+  }
+  x <- suppressMessages(.create_sample01(run = FALSE))$planner
+  id <- "L-16-2-7"
+  set <- report_population(x, id)
+  b <- set_report_population(set_report_population(x, id, NA), id, set)
+  expect_identical(prog(b, id), prog(x, id))
+})
+
+test_that("a set to none and back in the list: the ARD's counts are the set's", {
+  skip_on_cran()
+  p <- ro_study()
+  s <- open_study("SAMPLE-01")
+  id <- "T-14-1-5"
+  # (the safety set leaves out the screen failures the table has a column for)
+  p <- set_report_population(p, id, "SAF")
+  n <- function(p) {
+    s$planner <- p
+    r <- run_ard(suppressMessages(save_study(s)), id)
+    expect_null(r$error)
+    v <- r$ard[r$ard$stat_name %in% c("n", "N"), c("analysis_id", "variable", "stat_name", "stat")]
+    lapply(v, function(z) unname(vapply(z, function(e) format(e[[1L]]), "")))
+  }
+  set <- report_population(p, id)
+  was <- n(p)
+  none <- set_report_population(p, id, NA)
+  expect_false(identical(n(none), was))
+  expect_identical(n(set_report_population(none, id, set)), was)
+})
+
+test_that("none and back with two subjects' data: the set goes on BIGN's alone, another's set is never changed", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  two <- function(set) {
+    d <- .adata_rows(p, id)
+    d <- rbind(d, d[1L, ])
+    d$data_id[nrow(d)] <- "adsl_all"
+    d$population_id[nrow(d)] <- set
+    set_ard_rows(p, "analysis_data", id, d)
+  }
+  sets <- function(q) {
+    d <- .adata_rows(q, id)
+    stats::setNames(d$population_id, d$data_id)
+  }
+  # one left without a set on purpose: it stays so, and is named
+  q <- two(NA)
+  b <- set_report_population(set_report_population(q, id, NA), id, "SAF")
+  expect_identical(sets(b), sets(q))
+  expect_identical(attr(b, "left"), "adsl_all")
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("No.,Kind,Title", paste0(id, ",Table,Demographics")), f)
+  toc <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title"))
+  none <- set_report_population(q, id, NA)
+  b <- toc_apply(none, toc, toc_changes(none, toc), populations = stats::setNames("SAF", id))
+  expect_identical(attr(b, "left"), paste0(id, ": adsl_all"))
+  expect_identical(ro_file(b, id), ro_file(q, id))
+  # one of another set: "none" is refused, nothing changed; another set moves the report's alone
+  q <- two("ENR")
+  e <- expect_error(set_report_population(q, id, NA), "adsl_all: ENR", class = "tflplanner_said")
+  ja <- .error_text(e, function(x) tr(x, "ja"))
+  expect_match(ja, "adsl_all: ENR", fixed = TRUE)
+  expect_false(grepl("another analysis set", ja, fixed = TRUE))
+  b <- set_report_population(q, id, "SCRF")
+  expect_identical(sets(b)[["adsl_all"]], "ENR")
+  expect_identical(report_population(b, id), "SCRF")
+  # no BIGN to say which: asked for, not guessed
+  q <- ro_none(two(NA), id)
+  a <- ard_rows(q, "analyses", id)
+  q <- set_ard_rows(q, "analyses", id, a[a$analysis_id != "BIGN", ])
+  expect_error(set_report_population(q, id, "SAF"), "several data of all subjects", class = "tflplanner_said")
+})
