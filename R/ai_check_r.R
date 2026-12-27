@@ -465,7 +465,7 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     return(structure(sprintf("%s may not be used in an AI-written draft (%s)", shown,
                              .ai_r_allow_why(name, package)), kind = "denied"))
   }
-  if (registered || identical(v, "allow")) return(NULL)
+  if (registered || v %in% c("allow", "method")) return(NULL)
   if (name %in% names(own)[!own]) {
     return(structure(sprintf("%s is this study's own function; it needs its description in the series first", shown), kind = "call"))
   }
