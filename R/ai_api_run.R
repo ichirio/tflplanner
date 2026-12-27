@@ -98,6 +98,7 @@
 # through study.yml's writer of the `ai:` keys (the others kept; the block
 # and the inline form alike).  Only when tflspec takes the key.
 .ai_api_study_connection_set <- function(study_dir, name) {
+  if (is.null(name)) return(invisible(.ai_study_yml_set(study_dir, "connection", NULL)))
   .ai_api_connection_get(name)
   if (!.ai_api_takes_connection()) {
     .ai_api_stop("This tflspec does not take study.yml's `ai: connection` yet: ",
@@ -112,10 +113,11 @@
 #' connection` (spec 6-6-2-5), the file's other settings kept;
 #' [tfl_ai_api_run()] then uses it when no `connection` is given.  The
 #' connection must be one of yours ([tfl_ai_api_connections()]); its key is
-#' not written.
+#' not written.  `NULL` takes the study's connection out again: a send then
+#' asks for one.
 #'
 #' @param study_dir The study folder.
-#' @param name The connection's name.
+#' @param name The connection's name; `NULL` for none.
 #' @return The path of `study.yml`, invisibly.
 #' @seealso [tfl_ai_api_study_connection()], [tfl_ai_api_connection_save()].
 #' @examples
@@ -128,8 +130,8 @@
 #' options(old)
 #' @export
 tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_length_linter.
-  if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) {
-    .ai_api_stop("`name` is a connection's name (tfl_ai_api_connections()).")
+  if (!is.null(name) && (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name))) {
+    .ai_api_stop("`name` is a connection's name (tfl_ai_api_connections()), or NULL for none.")
   }
   .ai_api_study_connection_set(study_dir, name)
 }

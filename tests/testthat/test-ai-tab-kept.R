@@ -276,3 +276,53 @@ test_that("requests of another workbook: the dialog says how many go, and all ar
     expect_no_match(dialog, "not in this workbook", fixed = TRUE)
   })
 })
+
+test_that("the study's connection is cleared by \"(choose)\"; what a send uses is what the select shows", {
+  local_home()
+  local_api_run_home()
+  setup_tflplanner(studies_root = file.path(tflplanner_home(), "ws"), report_params = "minimal")
+  d <- ai_study()
+  tfl_ai_api_connection_save("made-up", "anthropic")
+  file <- function() yaml::read_yaml(file.path(d, "study.yml"))
+  uses <- function() tryCatch(tfl_ai_api_study_connection(d)$name, error = function(e) "none")
+  was <- file()
+  shown <- NULL
+  local_mocked_bindings(updateSelectInput = function(session, inputId, ..., selected = NULL) {
+    if (identical(inputId, "conn_study")) shown <<- selected
+  }, .package = "shiny")
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  open <- function(code) shiny::testServer(server_for("XYZ-1"), {
+    # (the page's own first value, before the study's is shown)
+    session$setInputs(`ai-conn_study` = "")
+    code(function(v) session$setInputs(`ai-conn_study` = v), session)
+  })
+  open(function(choose, session) {
+    choose("claude")
+    expect_identical(c(shown, uses()), c("claude", "claude"))
+  })
+  # opened anew: the empty select of a new page takes nothing away
+  open(function(choose, session) {
+    expect_identical(c(shown, uses()), c("claude", "claude"))
+    choose("claude")
+    choose("made-up")
+    expect_identical(c(shown, uses()), c("made-up", "made-up"))
+    choose("")
+    expect_identical(c(shown, uses()), c("", "none"))
+  })
+  expect_identical(file(), was)
+  open(function(choose, session) expect_identical(c(shown, uses()), c("", "none")))
+  # a connection that is not among the person's: kept, as the note says
+  tfl_ai_api_study_connection_set(d, "made-up")
+  open(function(choose, session) {
+    choose("made-up")
+    # (deleted on the tab: the select goes empty by itself)
+    session$setInputs(`ai-conn_pick` = "made-up")
+    session$setInputs(`ai-conn_delete_ok` = 1)
+    expect_identical(shown, "")
+    choose("")
+    expect_identical(file()$ai$connection, "made-up")
+  })
+  tfl_ai_api_study_connection_set(d, NULL)
+  expect_identical(file(), was)
+  expect_error(tfl_ai_api_study_connection_set(d, ""), "or NULL for none", fixed = TRUE)
+})
