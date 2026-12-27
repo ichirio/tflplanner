@@ -145,6 +145,7 @@
     tpl_fig_made(NULL)
     lf_pv(NULL)
     adata_close()
+    renamed$was <- list()
     batch_list_reset()
   }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
@@ -171,7 +172,47 @@
   # them (written once the edits pause) until they are saved or discarded
   # (the answers typed in the AI tab's questions and not saved are asked
   # about too: they are in no draft)
-  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty()) || ai_unsaved() > 0L))
+  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty()) || ai_unsaved() > 0L ||
+                                             length(leaving_loses()) > 0L))
+  # What is typed on the screen, in no part of the study yet, and gone when its
+  # form is left: a sentence each (none: nothing).  dirty() is not told of it:
+  # only the questions asked before somebody leaves, and the save's notice, are
+  leaving_loses <- shiny::reactive(as.character(tryCatch(adata_unfinished(), error = function(e) NULL)))
+  leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
+    if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
+  }
+  # (beside a Save button: that the save does not take it along)
+  leaving_note <- function(saves = TRUE) {
+    if (length(shiny::isolate(leaving_loses()))) shiny::div(
+      class = "alert alert-warning py-2 small mt-2 mb-0",
+      if (saves) leaving_words(then = t("Even if you save, what you typed there is gone when you go on.")) else leaving_words())
+  }
+  # `go()` once it may go: at once with nothing unfinished, else asked
+  leaving <- new.env(parent = emptyenv())
+  leave_ask <- function(go) {
+    if (!length(shiny::isolate(leaving_loses()))) return(go())
+    leaving$go <- go
+    leave_modal(.btn("leave_go", t("Open without saving"), class = "btn-outline-danger"))
+  }
+  leave_modal <- function(..., cancel = shiny::modalButton(t("Cancel"))) {
+    shiny::showModal(shiny::modalDialog(
+      title = sprintf(t("%s has changes that are not saved"), shiny::isolate(rv$study$meta$study_id)),
+      leaving_words(), footer = shiny::tagList(cancel, ...), easyClose = FALSE))
+  }
+  shiny::observeEvent(input$leave_go, {
+    shiny::removeModal()
+    go <- leaving$go
+    leaving$go <- NULL
+    adata_drv$drop()
+    if (is.function(go)) go()
+  })
+  # (where another study, language or import would take the screen: said, and
+  # nothing done)
+  leave_stop <- function() {
+    if (!length(shiny::isolate(leaving_loses()))) return(FALSE)
+    notify(leaving_words(then = t("Finish it or cancel it first.")), "warning")
+    TRUE
+  }
   # the answers to the AI's questions typed and not saved (0: none, no AI
   # tab); `ai_unsaved_stop()` says so where a study would take the place of
   # the open one
@@ -796,6 +837,24 @@
   # (`stops`: "save" once the user has said to save programs that stop;
   # closing$on: that answer was asked of "Save and close")
   closing <- new.env(parent = emptyenv())
+  # A report renamed: the files made under its old ID stay in the folder, and
+  # the save that writes the rename says which (the ones still there, that no
+  # report of the study writes now)
+  renamed <- new.env(parent = emptyenv())
+  renamed$was <- list()
+  renamed_note <- function(p, from) {
+    renamed$was[[length(renamed$was) + 1L]] <- list(from = from, files = .report_files(p, from))
+  }
+  renamed_left <- function() {
+    was <- renamed$was
+    renamed$was <- list()
+    p <- shiny::isolate(rv$saved)
+    now <- output_ids(p)
+    was <- Filter(function(x) !tolower(x$from) %in% tolower(now), was)
+    if (!length(was)) return(character())
+    f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
+    f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
+  }
   do_save <- function(stops = "ask") {
     if (identical(stops, "ask")) closing$on <- FALSE
     .waiting_take(session)
@@ -885,6 +944,12 @@
     n <- sum(s$files$status %in% c("written", "rewritten"))
     re <- sum(s$files$status == "rewritten")
     notify(sprintf(t("Saved (%d files written)"), n))
+    if (length(shiny::isolate(leaving_loses()))) {
+      notify(leaving_words(then = t("It is not in what was saved.")), "warning")
+    }
+    if (length(old <- renamed_left())) notify(sprintf(
+      t("Files of the old ID are still in the folder: %s. Delete them if you do not need them."),
+      paste(old, collapse = if (identical(lang, "ja")) "\u3001" else ", ")), "warning")
     # an old study_setup.R: split into the three files, or kept as it was
     if (any(s$files$status == "split")) notify(t(
       "programs/study_setup.R was split: the company's code is now in programs/company_setup.R and yours in programs/study_user.R; tflplanner writes study_setup.R. The old file is in programs/.edited/."))
@@ -1051,6 +1116,7 @@
     rv$meta <- rv$saved_meta
     # (the screens that keep a field of their own draw it again: #742)
     rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
+    renamed$was <- list()
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase(discarded = TRUE)
     guarded(.drop_draft(rv$study$meta$study_id))
@@ -1080,6 +1146,7 @@
       title = t("Close tflplanner"), easyClose = TRUE,
       if (nq) shiny::div(class = "alert alert-warning py-2 small", sprintf(
         t("%d answers typed in the AI tab (step 3) are not saved. Closing throws them away: Cancel, then save them there."), nq)),
+      leaving_note(saves = unsaved),
       # an official run goes on by itself (its batch folder, when the study
       # is opened again); a preview stops with tflplanner
       if (!is.null(rv$job)) shiny::div(
@@ -1382,6 +1449,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
     guarded(suppressMessages(setup_tflplanner(language = input$language)))
     shiny::showNotification(
       shiny::tagList(t("The language is changed: the page reloads to show it."), " ",
@@ -1417,6 +1485,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
     if (ai_unsaved_stop()) return()
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
     path <- trimws(input$reg_path)
@@ -1593,7 +1662,7 @@
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
     if (has_study() && identical(rv$study$meta$study_id, id)) {
-      if (ai_unsaved_stop()) return()
+      if (ai_unsaved_stop() || leave_stop()) return()
       # (the draft, offered when the study is registered again, holds the
       # last edits too: written now, not at the pause)
       .waiting_take(session)
@@ -1626,13 +1695,14 @@
                         rv$study$meta$study_id),
         sprintf(t("Save them and open %s, or open it without saving them (they are kept as a draft: opening %s again offers them back)."),
                 d$study_id, rv$study$meta$study_id),
+        leaving_note(),
         footer = shiny::tagList(
           shiny::modalButton(t("Cancel")),
           .btn("open_discard", t("Open without saving"),
                class = "btn-outline-secondary"),
           .btn("open_save", t("Save and open"), class = "btn-primary")))))
     }
-    open_now(d)
+    leave_ask(function() open_now(d))
   }
   to_open <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$open_answers_go, {
@@ -1794,7 +1864,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
-    if (ai_unsaved_stop()) return()
+    if (ai_unsaved_stop() || leave_stop()) return()
     # the AI sample: the study made at once from its materials
     # (tfl_ai_study_init) and opened; the AI tab's step 1 filled with them
     if (identical(input$ns_from, "ai_sample")) {
@@ -2204,6 +2274,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first, then choose the file again."), "warning"))
     }
+    if (leave_stop()) return()
     # (the import from Excel is off: a workbook stops here, in one sentence)
     if (!.xlsx_import && any(.is_workbook(f$name))) {
       return(notify(t("The import from Excel is not available: edit the YAML files or the app."), "warning"))
@@ -2256,6 +2327,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
     shiny::removeModal()
     s <- guarded(try_study(if (!is.null(im$backup)) {
       restore_spec_backup(rv$study$meta$study_id, im$backup, parts = parts)

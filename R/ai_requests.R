@@ -162,9 +162,6 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                              "pass `types` or `families` that pick them."), fn, nrow(shell$toc),
                       paste(types, collapse = " or ")))
   }
-  # 6-2-7-3 (3): instruction files of another version made again before
-  # the requests are made or added (one line names the backup)
-  .ai_kit_remake(study_dir)
   out_dir <- file.path(study_dir, dir)
   cf <- file.path(out_dir, "_contexts.rds")
   # add = TRUE: the requests there are kept, these added beside them
@@ -174,6 +171,7 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
     tflspec::.ard_stop(sprintf("%s: %s already holds requests; pass `overwrite = TRUE`, or `add = TRUE` to add these.",
                       fn, sQuote(dir, FALSE)))
   }
+  again <- character()
   if (length(old)) {
     # a report asked for already: stopped, or (overwrite) its request asked anew
     had <- unlist(lapply(old, `[[`, "ids"))
@@ -196,6 +194,14 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                "ask for them again."), fn, paste(again, collapse = ", "),
                         paste(in_req, collapse = ", ")))
     }
+  }
+  # (tfl_ai_prepare() asks for the stops above alone, first, so that nothing
+  # it writes is replaced before it is certain the requests can be written)
+  if (isTRUE(getOption("tflplanner.ai_requests_check"))) return(invisible(NULL))
+  # 6-2-7-3 (3): instruction files of another version made again before
+  # the requests are made or added (one line names the backup)
+  .ai_kit_remake(study_dir)
+  if (length(old)) {
     if (length(again)) {
       drop <- names(old)[vapply(old, function(o) any(o$ids %in% again), NA)]
       left <- setdiff(unlist(lapply(old[drop], `[[`, "ids")), again)

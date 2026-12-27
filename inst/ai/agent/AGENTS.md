@@ -54,6 +54,7 @@ Do not look for other files: do not list or search the folders, and do not
 open a file not listed here (programs, other studies, anything else). The
 request has what you need: the shell's text and the variables
 (`ai/adam_summary.md`).
+Open nothing under `ai/.backup/`: old copies, for the person only.
 
 ## Every open point: three steps
 

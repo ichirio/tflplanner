@@ -333,7 +333,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
-  .ai_study_facts_write(study_dir, if_older = TRUE)
+  .ai_written_guard(study_dir, .ai_study_facts_write(study_dir, if_older = TRUE), "tfl_ai_run()")
+  # (not in the check of a send under way: the send made it, or the person is asked first)
+  if (!isTRUE(getOption("tflplanner.ai_kit_keep"))) .ai_summary_renew(study_dir, "tfl_ai_run()")
   # the run's messages (the template notes, the ARD's unused rows) go to
   # ai/build.log, appended per run; warnings and errors stay on the console
   log_lines <- character()
@@ -355,6 +357,21 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   subject_ids <- function() {
     if (is.null(subjects)) subjects <<- .ai_subject_ids(here)
     subjects
+  }
+  # (what one subject alone has, and the words the AI has: R/ai_facts_rule.R)
+  alone <- NULL
+  alone_words <- function() {
+    if (is.null(alone)) alone <<- .ai_alone_words(here)
+    alone
+  }
+  # (what an analysis of a draft's own code holds is seen in its ARD)
+  own_by_subject <- function(o, id, ard = NULL) {
+    if (!.ai_has_custom(o)) return(FALSE)
+    if (is.list(ard) && !is.data.frame(ard)) ard <- ard$ard
+    tryCatch({
+      if (is.null(ard)) ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
+      .ai_ard_by_subject(ard, subject_ids(), .ai_study_facts_of(here)$subjects)
+    }, error = function(e) TRUE)
   }
   .ai_step_said("read the drafts")
   res <- withCallingHandlers(tfl_ai_collect_answers(study_dir), message = log_message,
@@ -393,6 +410,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
     r$repair_warn[ask] <- r$repair_warn[ask] |
       r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    # (what the agent reads has the check's values as the AI may have them)
+    if (is.data.frame(p) && nrow(p)) p$message <- .ai_values_said(p$message, study_dir)
     res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
@@ -490,7 +509,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
             tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids(),
-                                         .ai_fig_summary_only(o, .ai_study_datasets(st))),
+                                         .ai_fig_summary_only(o, .ai_study_datasets(st), by_subject = own_by_subject(o, id)),
+                                         known = .ai_known_words(here), alone = alone_words()),
                      error = function(e) NULL)
             .ai_review_write(o, st, id, f)
             if (isTRUE(rtf)) {
@@ -508,7 +528,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               doc
             }
             # its program and what it came out as, for the agent's review
-            .ai_review_write(o, st, id, f, doc, subject_ids())
+            .ai_review_write(o, st, id, f, doc, subject_ids(), alone = alone_words())
             list(rtf = if (isTRUE(rtf)) f)
           } else {
             # (a table with parts -- a listing with its summary, pk_conc --
@@ -542,7 +562,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # (more than the ARD read -- records: a table's own content
             # code, its parts)
             .ai_review_write(o, st, id, f, doc, subject_ids(),
-                             records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L)
+                             records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L,
+                             alone = alone_words(), by_subject = own_by_subject(o, id, ard))
             list(rtf = if (isTRUE(rtf)) f)
           }
         }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
@@ -862,7 +883,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     "| request | report | answer | RTF | the first problem |",
     "|---|---|---|---|---|",
     sprintf("| %s | %s | %s | %s | %s |", r$request, r$output_id, r$status,
-            rtf, cell(ifelse(is.na(r$rtf_problem), r$first,
+            rtf, cell(ifelse(is.na(r$rtf_problem), .ai_values_said(r$first, study_dir),
                                                               r$rtf_problem))),
     "",
     "## Next, each request",
@@ -1146,6 +1167,12 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 tfl_ai_refresh_agents <- function(study_dir = ".") {
   fn <- "tfl_ai_refresh_agents()"
   snap <- .ai_kit_snapshot(study_dir)
+  # (an earlier version's ADaM summary goes with them; one that cannot be
+  # made again now is said at the send, .ai_summary_renew())
+  summary <- if (.ai_summary_old(study_dir)) tryCatch(.ai_summary_again(study_dir), error = function(e) NULL)
+  summary_edited <- !is.null(summary) && .ai_summary_edited(study_dir)
+  before <- .ai_written_snapshot(study_dir)
+  if (!is.null(summary)) snap[[.ai_summary_rel]] <- before[[.ai_summary_rel]]
   x <- .ai_agent_inputs_read(study_dir)
   if (is.null(x)) {
     message(fn, ": no ai/agent_inputs.yml (prepared before it was recorded): ",
@@ -1167,9 +1194,14 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
     # the shared instructions of each task, from the study's settings
     out <- c(out, .ai_instructions_remake(study_dir))
   }
+  if (!is.null(summary)) tflspec::.ai_write_text(summary, file.path(study_dir, .ai_summary_rel))
   rep <- .ai_kit_backup(study_dir, snap, fn)
   edited <- intersect(rep, .ai_kit_edited(study_dir, snap))
   .ai_kit_record(study_dir)
+  if (!is.null(summary)) {
+    .ai_written_record(study_dir, before)
+    if (.ai_summary_rel %in% rep) .ai_summary_note(study_dir, list(edited = summary_edited, backup = attr(rep, "backup")))
+  }
   invisible(structure(unique(out), replaced = as.character(rep), edited = edited, backup = attr(rep, "backup")))
 }
 

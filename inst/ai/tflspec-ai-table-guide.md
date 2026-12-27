@@ -195,7 +195,7 @@ ai:
 
 | Reads | Never |
 |---|---|
-| the request it is given and the files it names: `ai/instructions-*.md`, `ai/templates.md`, `ai/adam_summary.md`, `spec/data.yml`, `spec/defaults.yml`, `ai/decisions.md`, `ai/reference/` (the company's conventions and hints, when there are any) | the **XPT files**, or any data with records: subject ids, dates, results; other folders, other files |
+| the request it is given and the files it names: `ai/instructions-*.md`, `ai/templates.md`, `ai/adam_summary.md`, `spec/data.yml`, `spec/defaults.yml`, `ai/decisions.md`, `ai/reference/` (the company's conventions and hints, when there are any) | the **XPT files**, or any data with records: subject ids, dates, results; `ai/.backup/` (old copies, for you only); other folders, other files |
 
 Use the AI your company approves for the study's data: the agent is sent
 the ADaM's summary, not the data. `AGENTS.md` says what it may open; with

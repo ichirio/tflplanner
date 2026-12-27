@@ -946,6 +946,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         reload_now()
       }
       prepared(out$prepared)
+      # (files the person had edited: kept in ai/.backup/, and said until it is closed)
+      if (length(out$prepared$written_kept$files)) {
+        notify(sprintf(t("These files were not as this version had written them (changed by hand, or by an earlier version): %s. They were made again from the data; the old ones are kept in %s."),
+                       paste(out$prepared$written_kept$files, collapse = ", "), out$prepared$written_kept$backup),
+               "warning", duration = Inf)
+      }
       collected(NULL)
       ver(ver() + 1L)
       r <- out$prepared$requests

@@ -22,8 +22,10 @@
 # study's.  The one rule of a figure's picture: what reads a data row, a
 # dataset or a fitted model, what takes the records without saying so, what
 # shows no use of the ARD and what cannot be told: FALSE, no picture.
-.ai_fig_summary_only <- function(o, datasets = character()) {
-  tryCatch(.ai_fig_from_ard(o, datasets), error = function(e) FALSE)
+# `by_subject`: of a report with an analysis of its own code, whether its ARD
+# is a row a subject (.ai_ard_by_subject()); not known: it is
+.ai_fig_summary_only <- function(o, datasets = character(), by_subject = TRUE) {
+  tryCatch(.ai_fig_from_ard(o, datasets) && !(.ai_has_custom(o) && by_subject), error = function(e) FALSE)
 }
 
 # Calls that can reach any data by a name, or read a file
@@ -41,6 +43,8 @@
   # (a figure function: only tflspec's forest_hr, which takes the ARD alone)
   if (!is.null(o$figure) && (!identical(as.character(o$figure), "forest_hr") ||
                              "forest_hr" %in% names(attr(o, "series_fns")))) return(FALSE)
+  # (an analysis by subject draws a line or a bar a subject: no summary)
+  if (.ai_by_subject(o)) return(FALSE)
   analyses <- o$ard$analyses %||% list()
   field <- function(x, k) vapply(x, function(a) as.character(a[[k]] %||% "")[1L], "")
   type <- field(analyses, "type")
@@ -93,12 +97,25 @@
 }
 
 # The facts' lines of a ggplot (or of each plot of a patchwork)
-.ai_fig_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
+.ai_fig_facts <- function(p, ids = .ai_no_ids, summary = FALSE, known = NULL, alone = character()) {
   plots <- .ai_plots(p)
-  out <- if (!summary) c(.ai_no_picture, "")
+  # (a subject's id on an axis, in a legend, a strip or a title: the picture
+  # shows single subjects, whatever its ARD said)
+  why <- NULL
+  if (summary && (.ai_titles_hold_id(.ai_patchwork_titles(p), ids) ||
+                  any(vapply(plots, .ai_plot_shows_ids, NA, ids = ids)))) {
+    summary <- FALSE
+    why <- "A subject's ID is drawn in it."
+  }
+  # (so does the name of a category one subject has)
+  if (summary && any(vapply(plots, .ai_plot_shows_alone, NA, alone = alone, titles = .ai_patchwork_titles(p)))) {
+    summary <- FALSE
+    why <- "A value that one subject has is drawn in it (a label of an axis, a legend, a panel or a title)."
+  }
+  out <- if (!summary) c(.ai_no_picture, why, "")
   for (k in seq_along(plots)) {
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
-    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary), error = function(e) {
+    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary, known), error = function(e) {
       sprintf("(not read: %s)",
               .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
     }), "")
@@ -106,17 +123,90 @@
   out
 }
 
-# A scale's labels without the subjects' ids, and how many were left out
-.ai_labels_kept <- function(v, ids, summary = TRUE) {
-  v <- as.character(v)
-  out <- .ai_ids_among(v, ids$subject)
-  # (with no picture, a number may be a subject's value: the words only)
-  kept <- v[!out]
-  if (!summary) kept <- kept[!grepl("^[^[:alpha:]]*$", kept)]
-  list(kept = kept, left = if (any(out)) sprintf("%d subjects' ids not shown", sum(out)))
+# The words a plot draws: its titles, each panel's axes, its panels' strips,
+# its legends (whatever they are of) and the text of its layers
+.ai_plot_words <- function(p) {
+  b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
+  labels <- function(s) tryCatch(as.character(stats::na.omit(s$get_labels())), error = function(e) character())
+  axes <- lapply(b$layout$panel_params, function(pp) lapply(c("x", "y", "x.sec", "y.sec"), function(a) {
+    if (!is.null(pp[[a]])) labels(pp[[a]])
+  }))
+  strips <- b$layout$layout
+  strips <- strips[setdiff(names(strips), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y", "COORD"))]
+  drawn <- lapply(b$data, function(d) if (is.data.frame(d) && "label" %in% names(d)) as.character(d$label))
+  title <- as.character(unlist(lapply(b$plot$labels, function(x) if (is.character(x) || is.factor(x)) as.character(x))))
+  list(title = title,
+       lists = lapply(c(unlist(axes, recursive = FALSE), lapply(strips, as.character),
+                        lapply(b$plot$scales$scales, labels), drawn), function(v) unique(v[!is.na(v) & nzchar(v)])))
 }
 
-.ai_one_plot_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
+# Does a plot show a subject's id?  One that cannot be looked at: it does
+.ai_plot_shows_ids <- function(p, ids = .ai_no_ids) {
+  if (!length(ids$subject)) return(FALSE)
+  if (!inherits(p, "ggplot")) return(TRUE)
+  tryCatch({
+    w <- .ai_plot_words(p)
+    .ai_titles_hold_id(w$title, ids) ||
+      any(vapply(w$lists, function(v) length(v) > 0L && (.ai_holds_id(v, ids$subject) || any(.ai_ids_among(v, ids$subject))), NA))
+  }, error = function(e) TRUE)
+}
+
+# Does a plot show a word one subject alone has (`alone`: .ai_alone_words())?  A
+# label as a whole, or a word of a title
+.ai_plot_shows_alone <- function(p, alone = character(), titles = character()) {
+  if (!length(alone)) return(FALSE)
+  tryCatch({
+    w <- .ai_plot_words(p)
+    said <- unlist(strsplit(as.character(unlist(w$lists)), "\n", fixed = TRUE))
+    any(tolower(.ai_label(said)) %in% tolower(alone)) ||
+      !identical(.ai_alone_out(c(titles, w$title), alone, within = TRUE), c(titles, w$title))
+  }, error = function(e) TRUE)
+}
+
+# Does a title name a subject?  "Subject: 1001" too, a plain number after the
+# word: as the send would find it (.ai_id_places())
+.ai_titles_hold_id <- function(x, ids) {
+  x <- as.character(x)
+  x <- x[!is.na(x) & nzchar(x)]
+  length(x) > 0L && length(ids$subject) > 0L &&
+    (.ai_holds_id(x, ids$subject) || length(.ai_id_lines(x, ids$subject)) > 0L)
+}
+
+# The titles a patchwork has of its own
+.ai_patchwork_titles <- function(p) {
+  a <- if (inherits(p, "patchwork")) p$patches$annotation
+  as.character(unlist(a[c("title", "subtitle", "caption")], use.names = FALSE))
+}
+
+# A scale's labels without the subjects' ids, and how many were left out.
+# With no picture the words go only when the AI has them already (`known`:
+# .ai_known_words(), the draft, the shell, the ADaM summary): a label made
+# from the data (a subject's description) is only counted
+.ai_labels_kept <- function(v, ids, summary = TRUE, known = NULL) {
+  v <- as.character(v)
+  out <- .ai_ids_among(v, ids$subject)
+  kept <- v[!out]
+  other <- 0L
+  if (!summary) {
+    # (a number may be a subject's value: the words only)
+    kept <- kept[!grepl("^[^[:alpha:]]*$", kept)]
+    ok <- .ai_known_label(kept, known)
+    other <- sum(!ok)
+    kept <- kept[ok]
+  }
+  left <- c(if (any(out)) sprintf("%d subjects' ids not shown", sum(out)),
+            if (other) sprintf("%d labels of the data not shown", other))
+  list(kept = kept, left = if (length(left)) paste(left, collapse = "; "))
+}
+
+# Which of the labels the AI has been given already (`known`: one text)
+.ai_known_label <- function(v, known = NULL) {
+  if (!length(v)) return(logical())
+  if (is.null(known) || !nzchar(known)) return(rep(FALSE, length(v)))
+  vapply(v, function(x) nzchar(x) && .ai_has_word(known, x), NA, USE.NAMES = FALSE)
+}
+
+.ai_one_plot_facts <- function(p, ids = .ai_no_ids, summary = FALSE, known = NULL) {
   if (!inherits(p, "ggplot")) return("(not a ggplot)")
   b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
   lab <- b$plot$labels
@@ -125,7 +215,10 @@
   labels <- unlist(lapply(c("title", "subtitle", "x", "y", "colour", "fill", "linetype", "shape",
                             "caption"), function(k) {
     v <- one(lab[[k]])
-    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
+    if (is.na(v) || !nzchar(v)) return(NULL)
+    # (with no picture, a title or a label made from the data is not told)
+    if (!summary && !.ai_known_label(v, known)) return(sprintf("- %s: (made from the data, not shown)", k))
+    sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
   }))
   pp <- b$layout$panel_params[[1L]]
   axis <- function(a) {
@@ -133,7 +226,7 @@
     if (is.null(s)) return(NULL)
     rng <- tryCatch(s$continuous_range %||% s$dimension(), error = function(e) NULL)
     got <- .ai_labels_kept(tryCatch(stats::na.omit(s$get_labels()), error = function(e) character()),
-                           ids, summary)
+                           ids, summary, known)
     tl <- got$kept
     # (many ticks: the first and the last few, and how many)
     if (length(tl) > 15L) {
@@ -151,7 +244,7 @@
     if (is.null(s)) return(NULL)
     v <- tryCatch(stats::na.omit(s$get_labels()), error = function(e) character())
     if (!length(v)) return(NULL)
-    got <- .ai_labels_kept(v, ids, summary)
+    got <- .ai_labels_kept(v, ids, summary, known)
     sprintf("- %s: %s", a, paste(c(if (length(got$kept)) paste(got$kept, collapse = ", "), got$left),
                                  collapse = "; "))
   }))
@@ -171,12 +264,12 @@
 
 # Writes the facts beside the PNG (<id>-facts.txt); the file's path, or
 # NULL when there is no plot
-.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids, summary = FALSE) {
+.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids, summary = FALSE, known = NULL, alone = character()) {
   if (is.null(p) || is.null(png) || is.na(png)) return(NULL)
   f <- sub("[.]png$", "-facts.txt", png)
   # (none of an earlier build stays to speak for this one)
   unlink(f)
   tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
-                   .ai_fig_facts(p, ids, summary)), f)
+                   .ai_fig_facts(p, ids, summary, known, alone)), f)
   f
 }
