@@ -118,7 +118,7 @@
         n <- cn[[l]][k]
         if (!n) return(NULL)
         shiny::tags$a(
-          href = "#", class = paste("small", .review_level_class[[l]]),
+          href = "#", class = paste("small", .review_level_text_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
           .review_count(n, l, t))
