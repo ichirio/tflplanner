@@ -224,7 +224,9 @@
 }
 
 # Its server.  `cols()` the columns a column may be made of; `data()` the data
-# (the condition builder's values).  Returns list(load(derive), text()).
+# (the condition builder's values).  Returns list(load(derive), text(),
+# unfinished(): what is typed and not added, in one sentence (NULL: nothing),
+# drop(): the column being made closed).
 .derive_editor_server <- function(input, output, session, t, notify, cols, data,
                                   lang = "en") {
   items <- shiny::reactiveVal(list())
@@ -310,6 +312,30 @@
     session$userData$drv_x <- x
     open(i)
   }
+  # what the open column's fields say now, as .drv_write() takes it (a field
+  # just drawn, that has not said its value yet: the column's as it was opened)
+  column_now <- function() {
+    was <- session$userData$drv_x
+    kind <- input[[fid("kind")]] %||% was$kind %||% "cond"
+    old <- if (identical(kind, was$kind)) was
+    says <- function(id, is = id) input[[fid(id)]] %||% old[[is]]
+    x <- list(name = input[[fid("name")]] %||% was$name %||% "", kind = kind)
+    switch(kind,
+      cond = c(x, list(branches = values_now(br()), otherwise = says("else", "otherwise") %||% "")),
+      cut = c(x, list(var = says("var"), breaks = says("breaks"), labels = says("labels"))),
+      days = c(x, list(end = says("end"), start = says("start"), plus1 = isTRUE(says("plus1")))),
+      r = c(x, list(expr = says("expr"))))
+  }
+  # typed and not added: against the column as it was opened (a new one: blank)
+  unfinished <- function() {
+    o <- open()
+    if (is.null(o)) return(NULL)
+    was <- .drv_typed(session$userData$drv_x)
+    if (identical(.drv_typed(column_now()), was)) return(NULL)
+    nm <- trimws(column_now()$name)
+    if (o > 0L) return(sprintf(t("The change of the column %s is not applied yet."), items()[[o]]$name))
+    if (nzchar(nm)) sprintf(t("The column %s is not added yet."), nm) else t("The column being made is not added yet.")
+  }
   shiny::observeEvent(input$drv_new, start(0L))
   shiny::observeEvent(input$drv_edit, start(as.integer(input$drv_edit)))
   shiny::observeEvent(input$drv_del, {
@@ -344,9 +370,10 @@
   output$drv_kind_ui <- shiny::renderUI({
     shiny::req(!is.null(open()))
     kind <- input[[fid("kind")]] %||% shiny::isolate(session$userData$drv_x)$kind
-    x <- shiny::isolate(session$userData$drv_x)
-    if (!identical(x$kind, kind)) x <- list(kind = kind)
     cc <- cols()
+    # (drawn again at a change of the data around it, its name for one: with
+    # what the fields say now, not with the column as it was opened)
+    x <- shiny::isolate(column_now())
     pick <- function(id, label, sel) shiny::selectizeInput(
       fid(id), label, unique(c(stats::setNames("", t("Variable")), sel[nzchar(sel %||% "")], cc)),
       selected = sel %||% "", width = "100%", options = list(create = TRUE))
@@ -480,15 +507,7 @@
   shiny::observeEvent(input$drv_ok, {
     o <- open()
     if (is.null(o)) return()
-    kind <- input[[fid("kind")]] %||% "cond"
-    x <- list(name = input[[fid("name")]] %||% "", kind = kind)
-    x <- switch(kind,
-      cond = c(x, list(branches = values_now(br()), otherwise = input[[fid("else")]] %||% "")),
-      cut = c(x, list(var = input[[fid("var")]], breaks = input[[fid("breaks")]],
-                      labels = input[[fid("labels")]])),
-      days = c(x, list(end = input[[fid("end")]], start = input[[fid("start")]],
-                       plus1 = isTRUE(input[[fid("plus1")]]))),
-      r = c(x, list(expr = input[[fid("expr")]])))
+    x <- column_now()
     text <- tryCatch(.drv_write(x), error = function(e) {
       notify(t(conditionMessage(e)), "warning")
       NULL
@@ -512,5 +531,17 @@
       seen$v <- as_text(.drv_text(v))
       open(NULL)
     },
-    text = function() .drv_text(items()))
+    text = function() .drv_text(items()),
+    unfinished = unfinished,
+    drop = function() open(NULL))
+}
+
+# What a column's fields hold, to compare: every text of it that is not blank,
+# by its place (its kind alone, chosen and nothing typed, is no text)
+.drv_typed <- function(x) {
+  v <- unlist(x[setdiff(names(x), c("kind", "text"))])
+  if (is.null(v)) return(character())
+  v <- stats::setNames(trimws(as.character(v)), names(v))
+  v <- v[!is.na(v) & nzchar(v) & v != "FALSE"]
+  v[order(names(v), method = "radix")]
 }
