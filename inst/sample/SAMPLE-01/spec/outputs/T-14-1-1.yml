@@ -99,7 +99,6 @@ content:
       split: group_safe
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':

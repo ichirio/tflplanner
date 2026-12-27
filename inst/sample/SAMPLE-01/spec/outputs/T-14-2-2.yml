@@ -101,7 +101,6 @@ content:
           text: (N={n})
 tokens:
   OUTPUT_TITLE: 'Time to First Treatment-Emergent Skin Disorder: Kaplan-Meier Estimates'
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
