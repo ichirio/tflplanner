@@ -13,12 +13,17 @@
 # cell by cell.
 .resolve_row <- function(x, sheet, output_id) {
   d <- x$sheets[[sheet]]
-  row <- d[is.na(d$output_id), , drop = FALSE][1L, , drop = FALSE]
-  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
-  if (nrow(own)) {
-    for (cn in names(own)) if (!is.na(own[[cn]][1L])) row[[cn]] <- own[[cn]][1L]
+  # (column by column: asked several times for every report at each drawing
+  # of the report list, and taking rows of a data frame is most of the time)
+  base <- which(is.na(d$output_id))[1L]
+  own <- which(d$output_id == output_id)[1L]
+  row <- lapply(unclass(d), `[`, base)
+  if (!is.na(own)) for (cn in names(row)) {
+    v <- d[[cn]][own]
+    if (!is.na(v)) row[[cn]] <- v
   }
-  as.list(row)
+  attributes(row) <- list(names = names(row))
+  row
 }
 
 .fill_id <- function(x, id) gsub("{output_id}", id, x, fixed = TRUE)
