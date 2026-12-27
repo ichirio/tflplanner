@@ -322,6 +322,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
   empty_text:
     type: string
     input: text
@@ -435,7 +449,7 @@ content:
     id: header
   - plan_empty: "{pk_empty}"
     id: empty
-  - plan_paginate_rows: {page_by: "{pk_pages}", max_rows: "{max_rows}", heading: "{pk_title}",
+  - plan_paginate_rows: {page_by: "{pk_pages}", max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", heading: "{pk_title}",
                          heading_at: title}
     id: paginate
   - plan_columns: "{pk_columns}"

@@ -306,6 +306,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
   empty_text:
     type: string
     input: text
@@ -333,8 +347,8 @@ derive:
   evt_hide: {if: "{page_by}", then: {cols: [page]}}
   evt_paginate:
     if: "{page_by}"
-    then: {max_rows: "{max_rows}", split: group_safe, page_by: page, heading: "{evt_page_title}", heading_at: title}
-    else: {max_rows: "{max_rows}", split: group_safe}
+    then: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_safe, page_by: page, heading: "{evt_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_safe}
   # (event_count: a second column a group, the number of events: the group
   # MEASURE the study helper ard_event_count() adds, a level each)
   event_cols: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}

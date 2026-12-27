@@ -198,6 +198,8 @@
   widths = "Column widths",
   type = "Listing type",
   max_rows = "Rows per page",
+  cont_label = "Text after a heading that goes on",
+  min_group_rows = "Least rows kept with a heading",
   blanks = "Blank rows",
   blanks_first = "Blank row before the first block",
   blanks_last = "Blank row after the last block",
