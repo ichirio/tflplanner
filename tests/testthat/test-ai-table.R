@@ -456,3 +456,16 @@ test_that("a code list under `page:` is a problem naming the key and where it be
   expect_match(p$problem[hit][1L], "put it under `codelists:`", fixed = TRUE)
   expect_identical(p$severity[hit][1L], "error")
 })
+
+test_that("a condition written as a map names its variables by its keys, not its values", {
+  expect_identical(.ai_r_names(list(AESER = "Y")), "AESER")
+  expect_identical(.ai_r_names(list(AESEV = c("MODERATE", "SEVERE"), TRTEMFL = "Y")), c("AESEV", "TRTEMFL"))
+  # a list of conditions: a map, an R text (each read by itself)
+  expect_identical(.ai_r_names(list(list(AESER = "Y"), tflspec::tfl_r("AESTDY > 1"))), c("AESER", "AESTDY"))
+  expect_identical(.ai_r_names("AESER == 'Y'"), "AESER")
+  expect_identical(.ai_r_names(NULL), character())
+  # the words a condition says: a map's keys (PARAMCD is a parameter condition), R text as it is
+  expect_true(any(grepl("\\bPARAMCD\\b", .ai_cond_words(list(PARAMCD = "ALT")))))
+  expect_false(any(grepl("\\bPARAMCD\\b", .ai_cond_words(list(AVALC = "PARAMCD")))))
+  expect_true(any(grepl("\\bPARAMCD\\b", .ai_cond_words('PARAMCD == "ALT"'))))
+})

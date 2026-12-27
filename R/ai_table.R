@@ -315,7 +315,7 @@
       "- `column`: a column of the normalized ARD (a by or analysis variable, `variable`, `.label` ...) or of the table (`row_label`, `.values`, an arm's name).",
       "- `stat`: a statistic's name (`n`, `N`, `p`, `mean`, `sd`, `median`, `min`, `max`, `estimate`, `conf.low`, `conf.high`, `p.value` ...).",
       "- `template`: cell text with statistics in braces and their format: `\"{n} ({p:.1f%})\"`, `\"{mean:.1f} ({sd:.2f})\"`. Always quoted.",
-      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`.",
+      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`. A condition that says \"is\" or \"is one of\" is written `where: {VAR: value}` or `{VAR: [v1, v2]}` (two variables mean both, `~` is blank); anything else is `!r 'R condition'`.",
       "- `list<T>`: a YAML list; `vec<K, V>` and `map<K, V>`: a YAML mapping; `call<fn>`: `{fn: <fn>, args: {...}}`; `T|U`: either.",
       "")
   }
@@ -620,7 +620,9 @@
   # (what keeps a BDS dataset to its parameters, and who names an analysis
   # set: a report that says neither is no report -- the shell always does)
   par_rx <- "\\bPARAM(CD|N)?\\b"
-  says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
+  says_par <- function(x) any(grepl(par_rx, .ai_cond_words(x)))
+  # (a set of arguments -- by, the rows, a card's args: what any of them says, as written)
+  says_in <- function(x) says_par(x) || any(grepl(par_rx, unlist(lapply(x, as.character))))
   ad_par <- list()
   has_pop <- !is.na(tflspec::.report_set(o))
   bds <- if (!is.null(vars)) unique(vars$dataset[vars$variable %in% "PARAMCD"]) else character()
@@ -734,7 +736,7 @@
     # where, its named records) or by them (PARAM in by, strata, variables)
     if (ds %in% bds && is.null(a[["parent"]]) && !identical(m, "custom") && is.null(a[["records"]]) &&
         !says_par(a[["where"]]) && !isTRUE(ad_par[[tolower(data_id %||% "")]]) &&
-        !says_par(a[c("by", "strata", "variables")])) {
+        !says_in(a[c("by", "strata", "variables")])) {
       unkept[w] <- ds
     }
   }
@@ -761,7 +763,7 @@
   }
   fns <- vapply(o[["content"]], `[[`, "", "fn")
   # (a table with PARAM in its rows lists every parameter: kept by them)
-  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_par(it$args), NA))
+  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_in(it$args), NA))
   for (w in if (!rows_par) names(unkept)) {
     add(paste(w, "where"), sprintf(paste(
       "reads %s, a dataset of parameters (PARAMCD), but keeps no parameter: write the shell's",
@@ -906,11 +908,36 @@
 # out).
 .ai_r_names <- function(x) {
   if (is.null(x)) return(character())
+  # (a condition written as a map -- {AESER: Y} -- names its variables by its keys, never by its values;
+  # a list of conditions: each by itself)
+  if (is.list(x) && !inherits(x, "tfl_r")) {
+    if (.ai_is_map(x)) {
+      v <- names(x)
+      return(v[grepl("^[A-Z][A-Z0-9_]*$", v)])
+    }
+    return(unique(unlist(lapply(x, .ai_r_names))))
+  }
   code <- paste(as.character(unlist(x)), collapse = "\n")
   e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
   if (is.null(e)) return(character())
   v <- all.vars(e)
   v[grepl("^[A-Z][A-Z0-9_]*$", v)]
+}
+
+# A mapping read from the YAML: a list with every entry named
+.ai_is_map <- function(x) {
+  is.list(x) && length(x) > 0L && !is.null(names(x)) && all(nzchar(names(x)))
+}
+
+# What a condition (or code) says, as the words to look in: an R text as it
+# is, a map's variables (its keys), a list of them each by itself
+.ai_cond_words <- function(x) {
+  if (is.null(x)) return(character())
+  if (is.list(x) && !inherits(x, "tfl_r")) {
+    if (.ai_is_map(x)) return(names(x))
+    return(unlist(lapply(x, .ai_cond_words)))
+  }
+  as.character(x)
 }
 
 # Variables that are not in the dataset (nor made or added on the way).
