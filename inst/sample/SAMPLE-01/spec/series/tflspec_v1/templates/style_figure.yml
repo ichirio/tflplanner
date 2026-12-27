@@ -1,6 +1,6 @@
 # tflspec_v1/templates/style_figure.yml: the look of a figure, its
 # figure style only (no page, no extends; canon 12-07): `figure_style:`,
-# spec/defaults.yml's form (settings, colors, markers, a record a row) --
+# spec/defaults.yml's form (settings, colours, markers, a record a row) --
 # tflspec's own catalog (tfl_fig_style()).  The figure layouts (km_simple,
 # f_km, forest_hr ...) extend it beside a page style
 # (`extends: [page_standard, style_figure]`); their programs set
@@ -82,7 +82,7 @@ figure_style:
     - {type: "swimmer", key: "legend_label_size", value: "2.2", note: "(mm)"}
     - {type: "swimmer", key: "width", value: "7.71", note: ""}
     - {type: "swimmer", key: "height", value: "4.17", note: ""}
-  colors:
+  colours:
     - {palette: "treatment", colour: "#0072B2", note: "the arms in order: the first arm's colour"}
     - {palette: "treatment", colour: "#D55E00", note: ""}
     - {palette: "treatment", colour: "#009E73", note: ""}
