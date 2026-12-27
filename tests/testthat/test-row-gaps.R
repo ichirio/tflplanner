@@ -28,9 +28,9 @@ test_that("1-6-4-1: {OUTPUT_POPULATION} is a field of the Page step's report inf
   # in Japanese the card is "帳票の情報と差し込む値"
   hj <- as.character(.page_form_ui(p, "T-14-1-1C", function(x) tr(x, "ja")))
   expect_match(hj, "帳票の情報と差し込む値", fixed = TRUE)
-  # a report with a value of its own (T-14-1-1): the value is in the field
-  h1 <- as.character(.page_form_ui(p, "T-14-1-1", identity))
-  expect_match(h1, 'value="Safety Analysis Set"', fixed = TRUE)
+  # a report with a value of its own (T-14-1-4): the value is in the field
+  h1 <- as.character(.page_form_ui(p, "T-14-1-4", identity))
+  expect_match(h1, 'value="All Screen Failures"', fixed = TRUE)
 })
 
 test_that("1-4-4-1: the font and size for all reports go to the rtf_style of the series' page style", {
