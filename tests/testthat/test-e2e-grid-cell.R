@@ -2,7 +2,7 @@
 # in a card that comes back after each edit, in headless Chrome.  Only when
 # asked: TFLPLANNER_E2E=true.
 
-test_that("a cell typed in stays open over a drawing of its grid, and the old drawing says nothing more", {
+test_that("a grid is not drawn again while a cell of it is typed in, and the old drawing says nothing more", {
   skip_on_cran()
   skip_if_not(identical(Sys.getenv("TFLPLANNER_E2E"), "true"), "TFLPLANNER_E2E is not true")
   skip_if_not_installed("chromote")
@@ -17,14 +17,15 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   code <- sprintf(paste(
     "library(shiny); library(rhandsontable);",
     "v <- reactiveVal(data.frame(value = c('A', 'B', 'C'), label = c('a', 'b', 'c'), order = c('1', '2', '3')));",
-    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('card'), tags$p(id = 'away', 'x'), rHandsontableOutput('flat'));",
+    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('card'), tags$p(id = 'away', 'x'), textOutput('sum'), rHandsontableOutput('flat'));",
     "server <- function(input, output, session) {",
+    "  output$sum <- renderText(paste(v()$label, collapse = ' '));",
     "  output$card <- renderUI({ v(); rHandsontableOutput('grid') });",
     "  draw <- function() renderRHandsontable(hot_col(rhandsontable(v(), useTypes = FALSE), 'value', readOnly = TRUE));",
     "  output$grid <- draw(); output$flat <- draw();",
     "  for (id in c('grid', 'flat')) local({ me <- id; observeEvent(input[[me]], { ch <- input[[me]]$changes$changes; if (is.null(ch)) return();",
     "    for (x in ch) cat(x[[1]], x[[2]], x[[4]], '\\n', file = '%2$s', append = TRUE);",
-    "    d <- v(); d[ch[[1]][[1]] + 1, ch[[1]][[2]] + 1] <- ch[[1]][[4]];",
+    "    d <- hot_to_r(input[[me]]);",
     "    d <- d[order(as.numeric(d$order)), ]; d$order <- as.character(1:3); rownames(d) <- NULL; Sys.sleep(1.5); v(d) }) }) };",
     "runApp(shinyApp(ui, server), port = %3$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), normalizePath(log, "/", mustWork = FALSE), port)
@@ -71,10 +72,12 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   open_text <- function() js("document.activeElement.value")
   clear <- function() js("document.activeElement.select()")
 
+  held <- function() js("document.getElementById('sum').textContent")
   invisible(b$Page$navigate(url, timeout_ = 60))
   expect_true(row_of(c("0, 1", "a")))
   Sys.sleep(1)
-  # a cell entered, half of the next one typed: the grid comes back under it
+  # a cell entered, half of the next one typed, then a pause: the drawing with
+  # the first edit waits, the rest of the page doesn't
   click(paste0(hot, ".getCell(0, 1)"))
   enter()
   clear()
@@ -83,18 +86,23 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   enter()
   clear()
   type("ha")
-  expect_true(row_of(c("0, 1", "one")))
-  Sys.sleep(1)
+  js(sprintf("window.old = %s; 1", hot))
+  expect_true(wait_for("document.getElementById('sum').textContent === 'one b c'"))
+  Sys.sleep(3)
+  expect_true(js(sprintf("window.old === %s", hot)))
   expect_identical(open_text(), "ha")
-  type("lf")
+  # typed on key by key while it waits: no key is lost
+  for (k in strsplit("lf of it", "")[[1L]]) type(k)
   enter()
-  expect_true(row_of(c("1, 1", "half")))
+  expect_true(wait_for("document.getElementById('sum').textContent === 'one half of it c'"))
+  expect_true(wait_for(sprintf("window.old !== %s", hot)))
+  expect_true(row_of(c("1, 1", "half of it")))
   # the drawings before are gone: a click says nothing of theirs
   click("document.getElementById('away')")
   Sys.sleep(3)
-  expect_identical(cell(1L, 1L), "half")
-  expect_identical(trimws(readLines(log)), c("0 1 one", "1 1 half"))
-  # rows put in another order: the cell goes with its row
+  expect_identical(cell(1L, 1L), "half of it")
+  expect_identical(trimws(readLines(log)), c("0 1 one", "1 1 half of it"))
+  # rows put in another order: the text stays with its row
   click(paste0(hot, ".getCell(0, 2)"))
   enter()
   clear()
@@ -104,16 +112,45 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   enter()
   clear()
   type("mo")
-  expect_true(row_of(c("2, 0", "A")))
-  Sys.sleep(1)
+  expect_true(wait_for("document.getElementById('sum').textContent === 'half of it c one'"))
+  Sys.sleep(1.5)
   expect_identical(open_text(), "mo")
   type("ved")
   enter()
   expect_true(row_of(c("0, 1", "moved")))
   expect_identical(cell(0L, 0L), "B")
+  # Esc, and a click elsewhere, let the drawing through too
+  for (leave in list(function() key("Escape", 27L), function() click("document.getElementById('away')"))) {
+    Sys.sleep(3)
+    text <- paste0("e", nchar(held()))
+    click(paste0(hot, ".getCell(0, 1)"))
+    enter()
+    clear()
+    type(text)
+    enter()
+    enter()
+    js(sprintf("window.old = %s; 1", hot))
+    expect_true(wait_for(sprintf("document.getElementById('sum').textContent.startsWith('%s ')", text)))
+    Sys.sleep(1.5)
+    expect_true(js(sprintf("window.old === %s", hot)))
+    leave()
+    expect_true(wait_for(sprintf("window.old !== %s", hot)))
+    expect_true(row_of(c("0, 1", text)))
+  }
+  # another report opened while the cell is open: its drawing doesn't wait
+  Sys.sleep(3)
+  click(paste0(hot, ".getCell(0, 1)"))
+  enter()
+  clear()
+  type("last")
+  enter()
+  enter()
+  js(sprintf("window.old = %s; document.body.setAttribute('data-rp-id', 'other'); 1", hot))
+  expect_true(wait_for(sprintf("window.old !== %s", hot)))
+  expect_true(row_of(c("0, 1", "last")))
   # a grid drawn again in its own place, not with a card
   hot <- "HTMLWidgets.getInstance(document.getElementById('flat')).hot"
-  Sys.sleep(1)
+  Sys.sleep(3)
   click(paste0(hot, ".getCell(0, 1)"))
   enter()
   clear()
@@ -122,10 +159,11 @@ test_that("a cell typed in stays open over a drawing of its grid, and the old dr
   enter()
   clear()
   type("ha")
-  expect_true(wait_for(paste0(hot, ".getDataAtCell(0, 1) === 'two'")))
-  Sys.sleep(1)
+  expect_true(wait_for("document.getElementById('sum').textContent.startsWith('two ')"))
+  Sys.sleep(1.5)
   expect_identical(open_text(), "ha")
   type("lf 2")
   enter()
   expect_true(wait_for(paste0(hot, ".getDataAtCell(1, 1) === 'half 2'")))
+  expect_true(wait_for(paste0(hot, ".getDataAtCell(0, 1) === 'two'")))
 })

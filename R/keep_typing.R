@@ -177,6 +177,20 @@
     })
 }
 
+# A grid drawn again by what was done beside it, its rows the same: an edit of
+# the drawing before is of these rows too.  `drew(key, id, d)` as it is drawn;
+# `same(h, id, d)`: were the rows of the drawing `h` comes from these ones?
+.grid_same_rows <- function() {
+  shown <- list()
+  list(
+    drew = function(key, id, d) shown <<- utils::head(c(list(list(key = key, id = id, d = d)), shown), 5L),
+    same = function(h, id, d) {
+      any(vapply(shown, function(x) {
+        identical(h$params$planner_key, x$key) && identical(x$id, id) && identical(x$d, d)
+      }, NA))
+    })
+}
+
 # An edit that says something: a grid drawn again says its spare row's cells
 # too, each from nothing to nothing (a change is row, column, before, after)
 .grid_changed <- function(h) {
