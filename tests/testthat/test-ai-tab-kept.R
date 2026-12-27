@@ -230,3 +230,49 @@ test_that("a report edited in the study says so and is not ticked; a draft writt
   tflspec::.csv_write(log[log$output_id != "T-14-1-1", ], .ai_adopted_file(d))
   expect_identical(unname(.ai_copy_state(l <- .ai_list(d), .ai_adopt_plan(d, l$output_id))[l$output_id == "T-14-1-1"]), "changed")
 })
+
+test_that("requests of another workbook: the dialog says how many go, and all are kept in ai/.backup/ first", {
+  local_home()
+  local_api_run_home()
+  setup_tflplanner(studies_root = file.path(tflplanner_home(), "ws"), report_params = "minimal")
+  d <- tab_study("REQ-1")
+  # (another workbook's request, added before; a person's word in one of this one's)
+  rq <- function(...) file.path(d, "ai", "requests", ...)
+  cx <- readRDS(rq("_contexts.rds"))
+  first <- names(cx)[1L]
+  cx$`other-1` <- cx[[1L]]
+  cx$`other-1`$ids <- "T-99-1"
+  saveRDS(cx, rq("_contexts.rds"))
+  writeLines("# another workbook's QKZOTHER", rq("other-1.md"))
+  cat("QKZMINE\n", file = rq(paste0(first, ".md")), append = TRUE)
+  before <- lapply(stats::setNames(nm = list.files(rq(), "[.]md$")), function(f) readLines(rq(f)))
+  expect_true("other-1" %in% tfl_ai_requests(d)$request)
+  dialog <- NULL
+  local_mocked_bindings(showModal = function(ui, ...) dialog <<- as.character(ui), .package = "shiny")
+  tab("REQ-1", function(ai) {
+    ai$press("read")
+    ai$set(`ai-add` = FALSE)
+    ai$press("write")
+    expect_match(dialog, "1 of them ask for reports that are not in this workbook, and go: other-1", fixed = TRUE)
+    expect_match(dialog, "kept in ai/.backup/", fixed = TRUE)
+    expect_true(file.exists(rq("other-1.md")))
+    ai$press("write_ok")
+  })
+  expect_false("other-1" %in% tfl_ai_requests(d)$request)
+  expect_false(file.exists(rq("other-1.md")))
+  # (all of them in one folder; a file a person edited has a copy of its own besides)
+  kept <- dirname(list.files(file.path(d, "ai", ".backup"), "^index[.]md$", recursive = TRUE, full.names = TRUE))
+  expect_length(kept, 1L)
+  expect_identical(lapply(stats::setNames(nm = list.files(kept)), function(f) readLines(file.path(kept, f))), before)
+  # neither sent nor named to an agent
+  expect_no_match(tab_body(d), "QKZOTHER|QKZMINE|other-1")
+  now <- list.files(file.path(d, "ai"), "[.]md$", recursive = TRUE, full.names = TRUE)
+  expect_false(any(grepl("QKZ|other-1", unlist(lapply(now, readLines, warn = FALSE)))))
+  # none of another workbook: the dialog has no such line
+  tab("REQ-1", function(ai) {
+    ai$press("read")
+    ai$set(`ai-add` = FALSE)
+    ai$press("write")
+    expect_no_match(dialog, "not in this workbook", fixed = TRUE)
+  })
+})

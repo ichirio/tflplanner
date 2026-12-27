@@ -989,6 +989,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         title = t("Write the requests again"), easyClose = TRUE,
         shiny::p(sprintf(t("ai/requests holds %d requests: they are written again (the answers are kept)."),
                          nrow(r))),
+        if (length(gone <- .ai_requests_gone(r, to_write()))) {
+          shiny::div(class = "alert alert-warning py-2", role = "alert",
+                     sprintf(t("%d of them ask for reports that are not in this workbook, and go: %s. To keep them, cancel and tick \"Add to the earlier requests\"."),
+                             length(gone), paste(gone, collapse = ", ")))
+        },
+        shiny::p(class = "small text-muted", t("The request files as they are now are kept in ai/.backup/.")),
         footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                                 .btn(ns("write_ok"), t("Write the requests"), class = "btn-primary"))))
     })

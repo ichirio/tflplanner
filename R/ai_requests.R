@@ -41,7 +41,8 @@
 #'   text looks cut, never another sheet.
 #' @param overwrite `TRUE` to write over the requests already there; with
 #'   `add`, to ask again for a report asked for already (its request is
-#'   written anew).
+#'   written anew).  The files written over or taken away are copied to
+#'   `ai/.backup/<stamp>/` first.
 #' @param add `TRUE` to keep the requests already there and add these: the
 #'   new ones named after them (`ae-2` when `ae-1` is there, `figure-3`
 #'   ...), the index listing all of them, each request's `book` the
@@ -209,12 +210,17 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
         message(sprintf("%s: %s no longer asked for (their request %s is written anew).", fn,
                         paste(left, collapse = ", "), paste(drop, collapse = ", ")))
       }
+      .ai_requests_backup(study_dir, file.path(out_dir, paste0(drop, ".md")), fn)
       unlink(file.path(out_dir, paste0(drop, ".md")))
       old <- old[setdiff(names(old), drop)]
     }
   }
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  if (!isTRUE(add)) unlink(list.files(out_dir, "[.]md$", full.names = TRUE))
+  if (!isTRUE(add)) {
+    gone <- list.files(out_dir, "[.]md$", full.names = TRUE)
+    .ai_requests_backup(study_dir, gone, fn)
+    unlink(gone)
+  }
   # the new requests named after those kept: ae-2 when ae-1 is there
   next_name <- function(family, taken) {
     k <- 1L
@@ -1230,4 +1236,37 @@ print.tfl_ai_collected <- function(x, ...) {
     cat("\nAfter each fix, run tfl_ai_collect_answers() again: it reads every draft anew.\n")
   }
   invisible(obj)
+}
+
+# The request files a call writes over or takes away (`files`), as they are
+# now, copied to ai/.backup/<stamp>/ai/requests/ first: a person's own words in
+# them, and the requests of another workbook.  Never sent, nor named to an
+# agent.  A message names the folder
+.ai_requests_backup <- function(study_dir, files, fn) {
+  files <- files[file.exists(files)]
+  if (!length(files)) return(invisible(NULL))
+  stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+  to <- file.path(study_dir, "ai", ".backup", stamp)
+  i <- 1L
+  while (dir.exists(to)) {
+    i <- i + 1L
+    to <- file.path(study_dir, "ai", ".backup", paste0(stamp, "-", i))
+  }
+  dir <- file.path(to, "ai", "requests")
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  if (!all(file.copy(files, dir, copy.date = TRUE))) {
+    tflspec::.ard_stop(sprintf("%s: the requests there could not be kept in %s, so none was written over.", fn, dir))
+  }
+  message(sprintf("%s: the requests as they were are kept in %s/.", fn, .ai_check_rel(dir, study_dir) %||% dir))
+  invisible(to)
+}
+
+# The requests of a study (`r`: tfl_ai_requests()) that writing `new` (a dry
+# run's requests) in their place would take away: those with a report `new`
+# does not ask for
+.ai_requests_gone <- function(r, new) {
+  ids <- function(x) strsplit(x, ", *")
+  if (is.null(r) || !nrow(r)) return(character())
+  asked <- unlist(ids(new$outputs))
+  r$request[!vapply(ids(r$outputs), function(x) all(x %in% asked), NA)]
 }
