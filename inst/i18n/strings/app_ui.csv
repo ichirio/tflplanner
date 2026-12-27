@@ -74,7 +74,7 @@
 "Puts the whole list in the order of the numbers in the ids (T-14-1-2 before T-14-1-10)","リスト全体を、ID の数字の順に並べます（T-14-1-2 が T-14-1-10 より前）"
 "AI drafts","AI 連携"
 "A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds).","行のファイルは、試験フォルダの外にフルパスで置くこともできます（C:/adam/adsl.rds）。"
-"A full path is read by the preview; the official run needs the file under data/ (data/adam/adsl.rds).","フルパスのファイルはプレビューでは読めますが、正式実行ではファイルが data/ の下（data/adam/adsl.rds）にある必要があります。"
+"A full path is read by the preview; the official run needs the file under data/ (data/adam/adsl.rds).","フルパスのファイルは、プレビューでは読めますが、正式実行では読めません。正式実行には、ファイルを data/ の下（data/adam/adsl.rds など）に置いてください。"
 "This report's step %s is its own R program: it is on the analysis tab.","この帳票の手順 %s は自前の R プログラムです。analysis のタブにあります。"
 "This listing is its own R program: it reads its data in the content step.","この Listing は自前の R プログラムです。データは content の手順で読みます。"
 "The listing's row","Listing の行"

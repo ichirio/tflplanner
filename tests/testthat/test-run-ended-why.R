@@ -130,15 +130,26 @@ test_that("data paths outside the study folder: each file once, with the reports
   # (the output holds the block twice: the runner prints it and messages it)
   w <- why(c("Batch folder: x", one, one))
   expect_identical(w$kind, "paths")
-  expect_identical(w$detail[1:2], c("D:/share/adrs.xpt is an absolute path (read by T-1)",
-                                    "D:/share/adsl.xpt is an absolute path (read by T-1, F-2)"))
+  expect_identical(w$detail[1:2], c("D:/share/adrs.xpt lies outside the study folder (full path). Read by: T-1",
+                                    "D:/share/adsl.xpt lies outside the study folder (full path). Read by: T-1, F-2"))
   expect_length(w$detail, 3L)
   expect_match(w$detail[[3L]], "Study source file '../x.R'", fixed = TRUE)
   expect_match(w$hint, "data/adam/<file name>", fixed = TRUE)
   expect_false(grepl("data root", w$hint))
   wj <- why(c(one, one), "ja")
   expect_match(wj$hint, "data/adam/<", fixed = TRUE)
-  expect_match(wj$detail[[1L]], "\u8aad\u3080", fixed = FALSE)
+  expect_identical(wj$detail[1:2], c("D:/share/adrs.xpt \u306f\u8a66\u9a13\u30d5\u30a9\u30eb\u30c0\u306e\u5916\u306b\u3042\u308a\u307e\u3059\uff08\u30d5\u30eb\u30d1\u30b9\uff09\u3002\u8aad\u3080\u5e33\u7968: T-1",
+                                     "D:/share/adsl.xpt \u306f\u8a66\u9a13\u30d5\u30a9\u30eb\u30c0\u306e\u5916\u306b\u3042\u308a\u307e\u3059\uff08\u30d5\u30eb\u30d1\u30b9\uff09\u3002\u8aad\u3080\u5e33\u7968: T-1, F-2"))
+  # each reason has its own sentence: .., an empty path, a path no data folder holds
+  more <- c("The run was not started: it would read or write outside its batch folder.",
+            "  Data path '../a.xpt' (programs/ard/T-3.R) has a .. segment, outside the study folder: copy ...",
+            "  Data path '' (programs/ard/T-3.R) is empty, outside the study folder: copy ...",
+            "  Data path 'data/x/b.xpt' (programs/tfl/T-3.R) is not mapped to a data-folder variable: add its folder ...")
+  m <- why(more)$detail
+  expect_match(m[[1L]], "../a.xpt lies outside the study folder (a path with .. in it). Read by: T-3", fixed = TRUE)
+  expect_identical(m[[2L]], "A data path is empty (). Read by: T-3")
+  expect_match(m[[3L]], "data/x/b.xpt is not in a data folder of the study (data/adam, data/sdtm, data/other). Read by: T-3", fixed = TRUE)
+  expect_false(identical(why(more, "ja")$detail[[3L]], m[[3L]]))
   expect_false(any(grepl("give it through the data root", readLines(system.file("batch", "runner.R", package = "tflplanner")), fixed = TRUE)))
 })
 
