@@ -273,6 +273,8 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
 
 .is_blank_v <- function(x) is.na(x) | !nzchar(trimws(x))
 .same_v <- function(x, y) {
+  # (a sheet without the column: blank in every row)
+  if (is.null(x)) x <- NA_character_
   y <- if (.is_blank(y)) NA_character_ else y
   ifelse(.is_blank_v(x), is.na(y), !is.na(y) & x == y)
 }
