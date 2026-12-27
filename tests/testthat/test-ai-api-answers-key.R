@@ -468,7 +468,7 @@ test_that("the same text given again holds from now on, when another answer has 
     session$setInputs(q_a_1 = "ALT")
     expect_identical(qs$unsaved(), 0L)
     # (the AI goes by the newer one: the row says where it is)
-    expect_match(said(), "(2026-01-05 09:15) A newer answer is under \"Answered before\" (2026-01-06 10:00).", fixed = TRUE)
+    expect_match(said(), "(2026-01-05 09:15) A newer answer of this request is under \"Answered before\" (2026-01-06 10:00): if it is on the same matter, the AI goes by it.", fixed = TRUE)
     session$setInputs(q_a_1 = "AL")
     session$setInputs(q_a_1 = "ALT")
     expect_identical(qs$unsaved(), 1L)

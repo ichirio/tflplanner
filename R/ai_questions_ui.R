@@ -423,10 +423,10 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       y <- .ai_questions_state(r, is_dirty(r), x$send %||% character(), t, !nzchar(field(r$n)))
       # (an answer's date beside what is said of it)
       if ("aq-answered" %in% y$cls && !is.na(r$when)) y$note <- paste0(y$note, " (", .ai_questions_when(r$when), ")")
-      # (its question came back: the AI goes by the newer answer)
+      # (its question came back: a newer answer may be on the same matter, or not)
       w <- x$newer$when[x$newer$request %in% r$request & x$newer$id %in% r$id]
       if ("aq-answered" %in% y$cls && length(w)) {
-        y$note <- paste(y$note, sprintf(t("A newer answer is under \"Answered before\" (%s)."), .ai_questions_when(w[1L])))
+        y$note <- paste(y$note, sprintf(t("A newer answer of this request is under \"Answered before\" (%s): if it is on the same matter, the AI goes by it."), .ai_questions_when(w[1L])))
       }
       y
     })

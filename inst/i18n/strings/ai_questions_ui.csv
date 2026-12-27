@@ -44,4 +44,4 @@
 "Answered on","答えた日時"
 "Take back","取り消す"
 "The drafts were made with these answers. After taking one back, send its request again in step 2 to have them follow.","下書きは、これらの答えをもとに作られています。取り消したあとは、手順 2 でその依頼を送り直すと、下書きにも反映されます。"
-"A newer answer is under ""Answered before"" (%s).","より新しい答えが「前に答えたもの」にあります（%s）。"
+"A newer answer of this request is under ""Answered before"" (%s): if it is on the same matter, the AI goes by it.","この依頼のより新しい答えが「前に答えたもの」にあります（%s）。同じことについての答えなら、AI は新しい方に従います。"
