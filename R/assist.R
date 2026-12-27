@@ -473,6 +473,26 @@ fetch_ard <- function(study, output_id, timeout = 300,
   .md5_lines(txt)
 }
 
+# What a figure's or a listing's preview is made from, to say when it has
+# changed since (a table's: .ard_print()): the report's definition and its
+# line of the report list, the study's (the analysis sets, the options and
+# styles, the code lists), its setup, templates and copies of series, the data files, and the analyses of the
+# table whose ARD the figure reads.  Not the time the study was saved, nor
+# the levels noted from the data files (those are looked at themselves)
+.preview_print <- function(study, id) {
+  p <- study$planner
+  sp <- .code_spec(p)
+  st <- unclass(sp$study)
+  toc <- Filter(function(o) identical(as.character(o$id %||% ""), id), st$toc$outputs %||% list())
+  st <- st[setdiff(names(st), c("dir", "toc", "adam_meta"))]
+  st$study <- st$study[setdiff(names(st$study), c("updated", "created"))]
+  ds <- p$ard$datasets$path
+  info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
+  src <- .fig_ard_source(p, id)
+  list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
+       if (identical(src$kind, "table")) .ard_print(study, src$id))
+}
+
 # What the source data know and the ARD does not: a variable's label, and
 # the order of its values.  The ARD lists values as it met them.
 .with_source <- function(m, labels, orders) {

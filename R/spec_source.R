@@ -493,6 +493,8 @@
       ifelse(kind == "lf", sprintf(tr("%s (listings and figures)"), name),
         ifelse(kind == "fig", sprintf(tr("figure %s"), name),
           ifelse(kind == "meta", name, parts)))))
+  out[kind == "report"] <- sprintf(tr("report %s"), name[kind == "report"])
+  out[kind == "file"] <- name[kind == "file"]
   out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
   out
 }

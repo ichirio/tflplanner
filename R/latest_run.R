@@ -286,6 +286,32 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   }, NA, USE.NAMES = FALSE)
 }
 
+# The reports whose ARD the report `id` prints: its own, and the one a
+# figure's ARD source names (.batch_reads_one(), the official run's decision)
+.report_ard_ids <- function(p, id) {
+  r <- if (id %in% p$outputs$output_id) tryCatch(.batch_reads_one(p, id), error = function(e) NULL)
+  unique(c(id, r$reads[!is.na(r$reads)]))
+}
+
+# Which of `ids` print an ARD that failed as the run in the folder `dir` had
+# it: its own run.csv's `ard` rows (an analysis that failed is an ERROR there,
+# though the report's program ended well), else -- a run of the reports
+# alone -- the last run of that ARD before it
+.run_ard_failed <- function(study, dir, ids) {
+  run <- .read_run_csv(dir, "run.csv", c("part", "output_id", "status"))
+  here <- if (!is.null(run)) run[run$part %in% "ard", , drop = FALSE]
+  idx <- .run_index(study)
+  same <- normalizePath(idx$path, "/", mustWork = FALSE) %in% normalizePath(dir, "/", mustWork = FALSE)
+  end <- suppressWarnings(max(idx$finished[same]))
+  before <- idx[idx$part %in% "ard" & !same & idx$finished <= end, , drop = FALSE]
+  bad <- function(a) {
+    st <- here$status[match(a, here$output_id)]
+    if (!length(st) || is.na(st)) st <- before$status[match(a, before$output_id)]
+    length(st) == 1L && !is.na(st) && !identical(as.character(st), "OK")
+  }
+  ids[vapply(ids, function(id) any(vapply(.report_ard_ids(study$planner, id), bad, NA)), NA)]
+}
+
 # Each report's state from the latest official run, for study_status() and
 # the report list alike (one reader, so the two cannot drift): a data frame,
 # one row per id, with
@@ -297,6 +323,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 #             it sources is newer than the run), "setup" (the study setup
 #             is not the run's), "ard:<id>" (the ARD it prints is not the
 #             one it was made from)
+#   `failed_ard` for "error": the report whose ARD failed, when it is that
+#             (a figure that reads another report's)
 #   `finished` the OK run's end; `run_path` its batch folder (NA: none)
 #   `log`     the failed attempt's log; else the OK run's (NA: none)
 .report_run_state <- function(study, ids = study$planner$outputs$output_id) {
@@ -339,7 +367,26 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       why[k] <- paste(w, collapse = " ")
     }
   }
-  data.frame(output_id = ids, state = state, why = why,
+  # (an analysis failed in the ARD of another report that this one, a figure,
+  # reads: its own program ended well, as the figure's numbers are not.  Its
+  # own ARD's state is the callers' to add.  "Outdated" by nothing but that
+  # ARD is said as what it is too: running it again as it is mends nothing)
+  other <- lapply(seq_len(n), function(k) {
+    o <- if (state[k] %in% c("ok", "outdated")) setdiff(.report_ard_ids(p, ids[k]), ids[k])
+    if (state[k] == "ok" || why[k] %in% paste0("ard:", o)) o
+  })
+  ard_of <- rep(NA_character_, n)
+  if (length(unlist(other))) {
+    a <- tryCatch(.ard_status(study, "run", only = unique(unlist(other))), error = function(e) NULL)
+    failed <- a$output_id[a$state %in% "error"]
+    for (k in which(vapply(other, function(o) any(o %in% failed), NA))) {
+      ard_of[k] <- intersect(other[[k]], failed)[1L]
+      state[k] <- "error"
+      why[k] <- paste0("ard:", ard_of[k])
+      log[k] <- .latest_attempt(study, ard_of[k], "ard", idx)$log
+    }
+  }
+  data.frame(output_id = ids, state = state, why = why, failed_ard = ard_of,
              finished = ok$finished, run_path = ok$path, log = log,
              stringsAsFactors = FALSE)
 }

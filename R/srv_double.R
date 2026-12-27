@@ -490,10 +490,10 @@
     r$key <- lf_def_key(id)
     lf_pv(r)
   }
-  # what the preview was made from: the listing's definition (a template's
-  # arguments, or its rows and columns); the pane says when it has changed
+  # what the preview was made from: as a figure's, and the listing's rows and
+  # columns; the pane says when it has changed
   lf_def_key <- function(id) {
-    list(tryCatch(.code_spec(rv$p)$outputs[[id]], error = function(e) NULL),
+    list(tryCatch(.preview_print(current_study(), id), error = function(e) NULL),
          lf_rows(rv$p, "listings", id), lf_rows(rv$p, "listing_cols", id))
   }
   output$lf_preview_out <- shiny::renderUI({
