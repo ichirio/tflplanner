@@ -654,7 +654,11 @@ app_ui <- function(lang = "en") {
                    shiny::uiOutput("lf_cols_box"))),
       shiny::conditionalPanel(
         "output.report_kind == 'figure'",
-        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))))
+        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))),
+      # a figure whose content is items: its cards (R/fig_cards.R)
+      shiny::conditionalPanel(
+        "output.report_kind == 'figure' && output.fig_cards == 'yes' && output.content_is_code != 'yes'",
+        shiny::div(class = "rp-code-only", shiny::uiOutput("fig_cards_form"))))
 
   step_page <- shiny::div(
     class = "mt-2 rp-fold-scope", `data-fold-stage` = "page",
@@ -793,6 +797,12 @@ app_ui <- function(lang = "en") {
               result = shiny::tagList(
                 .tpl_step_tabs("_fig", lang)$result,
                 shiny::div(class = "rp-at-content", shiny::uiOutput("tpl_fig_out"))))))),
+      shiny::conditionalPanel(
+        "input.step != 'page' && output.report_kind == 'figure' && output.fig_cards == 'yes'",
+        shiny::div(
+          class = "rp-code-only rp-fig-right",
+          shiny::uiOutput("fig_cards_bar"),
+          shiny::uiOutput("fig_cards_out"))),
       shiny::conditionalPanel(
         "input.step == 'page'",
         shiny::div(

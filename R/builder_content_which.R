@@ -23,7 +23,7 @@
   hit <- .plan_tier_cache[[fn]]
   if (!is.null(hit)) return(hit)
   tr <- tryCatch(tflspec::tfl_schema(fn)$tier, error = function(e) NULL)
-  if (!(length(tr) == 1L && tr %in% c("required", "usual", "other"))) {
+  if (!(length(tr) == 1L && tr %in% c("required", "key", "usual", "other"))) {
     tr <- if (fn %in% .plan_required) "required" else
       if (fn %in% c(.plan_usual(), .plan_study_cards)) "usual" else "other"
   }
@@ -294,8 +294,11 @@
 # comes from (builder_read()'s), said on plan_levels()' card.
 .table_cards <- function(items, bodies = list(), id = function(path) path,
                          switches = character(), lang = "en", new = NULL,
-                         level_from = NULL) {
+                         level_from = NULL, kind = "table") {
   t <- function(x) tr(x, lang)
+  # (the group lines and heads of the report's kind: a figure's own words)
+  sec_labels <- if (identical(kind, "figure")) .fig_section_labels else .plan_section_labels
+  sec_notes <- if (identical(kind, "figure")) .fig_section_notes else .plan_section_notes
   started <- character()
   out <- list()
   for (it in items) {
@@ -322,14 +325,14 @@
     sec <- .plan_section(it$fn)
     if (!sec %in% started) {
       started <- c(started, sec)
-      if (sec %in% names(.plan_section_notes)) {
+      if (sec %in% names(sec_notes)) {
         out[[length(out) + 1L]] <- shiny::div(
           class = "rp-card-sep", `data-section` = sec,
-          shiny::tags$span(class = "rp-card-sep-label", t(.plan_section_labels[[sec]])),
-          shiny::tags$span(class = "rp-card-sep-note", t(.plan_section_notes[[sec]])))
+          shiny::tags$span(class = "rp-card-sep-label", t(sec_labels[[sec]])),
+          shiny::tags$span(class = "rp-card-sep-note", t(sec_notes[[sec]])))
       }
     }
-    rare <- it$fn %in% .plan_rare
+    rare <- identical(kind, "table") && it$fn %in% .plan_rare
     note <- .plan_card_note(it$fn, r = "r" %in% tools, lang = lang, level_from = level_from)
     from <- .card_from(it)
     out[[length(out) + 1L]] <- builder_card(
@@ -348,7 +351,7 @@
       path = it$path, lang = lang,
       own_label = if (isTRUE(it$present) && identical(from, "own")) it$own_word %||% "This table",
       absent = absent, rare = rare, section = sec,
-      tag = .plan_section_labels[[sec]], when = it$when,
+      tag = sec_labels[[sec]], when = it$when,
       new = identical(it$path, new),
       also = if (identical(it$fn, "plan_digits")) "plan_cells")
   }

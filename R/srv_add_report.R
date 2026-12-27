@@ -1418,8 +1418,9 @@
   tpl_fig_draw <- function() {
     id <- current()
     p <- rv$p
-    if (is.null(id) || is.null(.tpl_of(p, id))) return()
-    miss <- .tpl_missing(.tpl_of(p, id)$name, .tpl_of(p, id)$args, p$spec$study)
+    # (a template figure, or a figure edited as cards: R/fig_cards.R)
+    if (is.null(id) || (is.null(.tpl_of(p, id)) && !.fig_cards_on(p, id))) return()
+    miss <- if (!is.null(.tpl_of(p, id))) .tpl_missing(.tpl_of(p, id)$name, .tpl_of(p, id)$args, p$spec$study)
     if (length(miss)) {
       tpl_fig(list(id = id, key = tpl_def_key(id), error = sprintf(
         t("Required arguments are empty: %s. The preview waits for them."), paste(miss, collapse = ", "))))
@@ -1490,10 +1491,11 @@
     lf_show_preview(id)
   })
   shiny::observeEvent(input$tpl_fig_preview, tpl_fig_draw())
-  output$tpl_fig_out <- shiny::renderUI({
+  tpl_fig_pane <- function() {
     if (!identical(report_kind(), "figure")) return(NULL)
     id <- current()
-    if (is.null(id) || is.null(.tpl_of(shiny::isolate(rv$p), id))) return(NULL)
+    if (is.null(id) || (is.null(.tpl_of(shiny::isolate(rv$p), id)) &&
+                        !.fig_cards_on(shiny::isolate(rv$p), id))) return(NULL)
     r <- tpl_fig()
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
@@ -1517,7 +1519,9 @@
     # (not a card: it sits in the Result tab; the expanded code is in
     # R code)
     body
-  })
+  }
+  output$tpl_fig_out <- shiny::renderUI(tpl_fig_pane())
+  output$fig_cards_out <- shiny::renderUI(tpl_fig_pane())
   output$tpl_card <- shiny::renderUI({
     if (!identical(report_kind(), "table")) return(NULL)
     tpl_card_ui()

@@ -50,28 +50,35 @@ builder_items <- function(x, output_id, meta = NULL) {
   # (a part, not found in the spec: none -- never the sheets' bridge)
   items <- if (is.null(sp) && !is.null(.part_of(output_id))) list() else
     if (is.null(sp)) .builder_items_sheets(x, output_id, meta) else {
-    own_fn <- vapply(sp$own, function(it) it$fn, "")
-    # (the report's template: a card's when: names its params by heading)
-    tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
-    seen <- character()
-    lapply(sp$items, function(it) {
-      fn <- it$fn
-      seen <<- c(seen, fn)
-      k <- sum(seen == fn)
-      at <- which(own_fn == fn)
-      from <- if (identical(fn, "table_plan")) "own" else it$from %||% "own"
-      own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
-      list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
-           own_args = own_args,
-           # (the report's own card's `when:`, plan 18.2)
-           when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
-           from = from, arg_from = it$arg_from, below = it$below,
-           path = if (k > 1L) paste0(fn, "#", k) else fn,
-           revert = identical(from, "own") && !is.null(it$below),
-           present = TRUE)
-    })
+    .spec_items_view(sp, x, output_id)
   }
   .builder_items_ard_first(items)
+}
+
+# The items of a report as cards read them (any kind of report): each of
+# `sp` (.spec_items()) with its arguments, where it comes from, its
+# path.  One reading for a table's builder and a figure's cards.
+.spec_items_view <- function(sp, x, output_id) {
+  own_fn <- vapply(sp$own, function(it) it$fn, "")
+  # (the report's template: a card's when: names its params by heading)
+  tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
+  seen <- character()
+  lapply(sp$items, function(it) {
+    fn <- it$fn
+    seen <<- c(seen, fn)
+    k <- sum(seen == fn)
+    at <- which(own_fn == fn)
+    from <- if (identical(fn, "table_plan")) "own" else it$from %||% "own"
+    own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
+    list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
+         own_args = own_args,
+         # (the report's own card's `when:`, plan 18.2)
+         when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
+         from = from, arg_from = it$arg_from, below = it$below,
+         path = if (k > 1L) paste0(fn, "#", k) else fn,
+         revert = identical(from, "own") && !is.null(it$below),
+         present = TRUE)
+  })
 }
 
 # The plan's arguments with the report's own `!unset` ones among them: the
