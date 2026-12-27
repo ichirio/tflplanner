@@ -181,8 +181,11 @@
   leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
     if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
   }
-  leaving_note <- function() {
-    if (length(shiny::isolate(leaving_loses()))) shiny::div(class = "alert alert-warning py-2 small mt-2 mb-0", leaving_words())
+  # (beside a Save button: that the save does not take it along)
+  leaving_note <- function(saves = TRUE) {
+    if (length(shiny::isolate(leaving_loses()))) shiny::div(
+      class = "alert alert-warning py-2 small mt-2 mb-0",
+      if (saves) leaving_words(then = t("Even if you save, what you typed there is gone when you go on.")) else leaving_words())
   }
   # `go()` once it may go: at once with nothing unfinished, else asked
   leaving <- new.env(parent = emptyenv())
@@ -1143,7 +1146,7 @@
       title = t("Close tflplanner"), easyClose = TRUE,
       if (nq) shiny::div(class = "alert alert-warning py-2 small", sprintf(
         t("%d answers typed in the AI tab (step 3) are not saved. Closing throws them away: Cancel, then save them there."), nq)),
-      if (length(shiny::isolate(leaving_loses()))) shiny::div(class = "alert alert-warning py-2 small", leaving_words()),
+      leaving_note(saves = unsaved),
       # an official run goes on by itself (its batch folder, when the study
       # is opened again); a preview stops with tflplanner
       if (!is.null(rv$job)) shiny::div(

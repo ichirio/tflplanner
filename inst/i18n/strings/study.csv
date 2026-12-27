@@ -300,3 +300,4 @@
 "Finish it or cancel it first.","先に追加するか、取り消してください。"
 "Files of the old ID are still in the folder: %s. Delete them if you do not need them.","前の ID のファイルがフォルダに残っています: %s。いらなければ削除してください。"
 "Another report is open now: what you typed there is gone.","別の帳票が開いたので、この入力は消えました。"
+"Even if you save, what you typed there is gone when you go on.","保存しても、移るとこの入力は消えます。"

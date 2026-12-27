@@ -45,7 +45,7 @@ uw_study <- function(id) {
 }
 line <- "The column ZQ is not added yet. If you go on, what you typed there is gone."
 
-test_that("a column being made is asked about before another report or another data: Cancel keeps it, going on drops it", {
+test_that("8-4-2-1: a column being made is asked about before another report or another data: Cancel keeps it, going on drops it", {
   local_home()
   uw_study("UW1")
   shown <- watch_screen()
@@ -126,7 +126,7 @@ test_that("a column being made is asked about before another report or another d
   })
 })
 
-test_that("a column being made and unsaved changes: one question says both; a save says the column is not in it", {
+test_that("8-4-2-1: a column being made and unsaved changes: one question says both; a save says the column is not in it", {
   local_home()
   s <- uw_study("UW2")
   shown <- watch_screen()
@@ -162,7 +162,7 @@ test_that("a column being made and unsaved changes: one question says both; a sa
     n <- length(shown$modals)
     session$setInputs(target = "AE")
     expect_length(shown$modals, n + 1L)
-    for (x in c(line, "Save them before opening AE", "switch_save", "switch_discard")) {
+    for (x in c("The column ZQ is not added yet. Even if you save, what you typed there is gone when you go on.", "Save them before opening AE", "switch_save", "switch_discard")) {
       expect_match(last_modal(shown), x, fixed = TRUE)
     }
     session$setInputs(switch_save = 1)
@@ -176,7 +176,7 @@ test_that("a column being made and unsaved changes: one question says both; a sa
                                              readLines, warn = FALSE)))))
 })
 
-test_that("a made column opened to change it: asked only when something of it is changed", {
+test_that("8-4-2-1: a made column opened to change it: asked only when something of it is changed", {
   local_home()
   uw_study("UW3")
   shown <- watch_screen()
@@ -213,7 +213,7 @@ test_that("a made column opened to change it: asked only when something of it is
   })
 })
 
-test_that("a report renamed: the save names the files left under the old ID, once, and only those there", {
+test_that("2-2-2-7: a report renamed: the save names the files left under the old ID, once, and only those there", {
   local_home()
   s <- uw_study("UW4")
   put <- function(f) {
