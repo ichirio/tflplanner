@@ -9,7 +9,7 @@
 # headings with their N and the look are style_table's (SR1415 to SR1430).
 # What the data row adds to adtte_sub: the time in `time_unit` (tte_time()),
 # the status text of each record (tfl_status, Events or Censored: only the
-# ones `stats` asks for), and, for a comparison, the checks of the groups.
+# ones `rows` asks for), and, for a comparison, the checks of the groups.
 # The result of a comparison is put on the group's column (the group it is
 # against the control group), the control group's own cell left empty: the ARD's
 # regression and log-rank rows are renamed by the analyses' `post:`.
@@ -131,8 +131,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the comparison rows (hr, pvalue): each group compared with it, from the records of that group and this one. Written - the comparison rows appear (hr is in the default stats); not written - none. Needed for pvalue; a group no record has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
-    help: {ja: "比較の行（hr・pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。書くと比較の行が出る（hr は stats のデフォルトにある）。書かない時は比較の行は出ない。pvalue には必須。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
+    description: "The control group of the comparison rows (hr, pvalue): each group compared with it, from the records of that group and this one. Written - the comparison rows appear (hr is in the default rows); not written - none. Needed for pvalue; a group no record has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
+    help: {ja: "比較の行（hr・pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。書くと比較の行が出る（hr は rows のデフォルトにある）。書かない時は比較の行は出ない。pvalue には必須。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     type: list<level>
     input: pick
@@ -163,7 +163,7 @@ params:
     label: {en: "Stratification variables", ja: "層別の変数"}
     description: "The variables of adtte_sub that stratify the comparisons: the hazard ratios of a stratified Cox model, the p-value of a stratified log-rank test; none - not stratified. The medians and rates do not change."
     help: {ja: "比較を層別する変数（`adtte_sub` の変数）。ハザード比は層別 Cox モデル、p 値は層別 log-rank 検定で求める。指定しない時は層別しない。中央値と割合は変わらない。"}
-  stats:
+  rows:
     type: list<enum[events|censored|median|quartiles|range|rate|hr|pvalue]>
     input: pick
     choices: fixed
@@ -181,8 +181,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Times of the rates", ja: "割合を出す時点"}
-    description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows. A time after a group's last follow-up shows NE (NE, NE) when that last time was a censoring (nobody is at risk, the curve says nothing there); after a last event the rate stays 0. Some programs print NE after a last event as well. The ARD keeps the numbers cardx gives, the last estimate carried forward with 0 at risk (n.risk), so the table and the ARD differ there."
-    help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。群の最後の観察時点より後の時点は、その最後が打ち切りなら NE (NE, NE) を出す（リスクにいる人がなく、曲線はそこで何も言えない）。最後がイベントなら割合は 0 のまま。最後がイベントでも NE を出すプログラムもある。ARD は cardx の値のまま（最後の推定値をそのまま延ばし、リスクにいる人 n.risk は 0）で、その時点では表と ARD が違う。"}
+    description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in rows (6, 12). Not written - no rate rows. A time after a group's last follow-up shows NE (NE, NE) when that last time was a censoring (nobody is at risk, the curve says nothing there); after a last event the rate stays 0. Some programs print NE after a last event as well. The ARD keeps the numbers cardx gives, the last estimate carried forward with 0 at risk (n.risk), so the table and the ARD differ there."
+    help: {ja: "割合の行を出す時点（`time_unit` の単位）。rows に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。群の最後の観察時点より後の時点は、その最後が打ち切りなら NE (NE, NE) を出す（リスクにいる人がなく、曲線はそこで何も言えない）。最後がイベントなら割合は 0 のまま。最後がイベントでも NE を出すプログラムもある。ARD は cardx の値のまま（最後の推定値をそのまま延ばし、リスクにいる人 n.risk は 0）で、その時点では表と ARD が違う。"}
   param_label:
     type: string
     input: text
@@ -291,26 +291,26 @@ params:
     tier: other
     description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
 derive:
-  # the rows asked for (SR1417): each block only when `stats` has it and what it needs is written
-  use_events: {if: "{stats}", has: events, then: true}
-  use_censored: {if: "{stats}", has: censored, then: true}
+  # the rows asked for (SR1417): each block only when `rows` has it and what it needs is written
+  use_events: {if: "{rows}", has: events, then: true}
+  use_censored: {if: "{rows}", has: censored, then: true}
   use_status: {first: ["{use_events}", "{use_censored}"]}
-  use_median: {if: "{stats}", has: median, then: true}
-  use_quartiles: {if: "{stats}", has: quartiles, then: true}
+  use_median: {if: "{rows}", has: median, then: true}
+  use_quartiles: {if: "{rows}", has: quartiles, then: true}
   use_time: {first: ["{use_median}", "{use_quartiles}"]}
-  use_rate_stat: {if: "{stats}", has: rate, then: true}
+  use_rate_stat: {if: "{rows}", has: rate, then: true}
   use_rate: {if: "{times}", then: "{use_rate_stat}"}
-  use_hr_stat: {if: "{stats}", has: hr, then: true}
+  use_hr_stat: {if: "{rows}", has: hr, then: true}
   use_hr: {if: "{ref_group}", then: "{use_hr_stat}"}
-  use_pvalue_stat: {if: "{stats}", has: pvalue, then: true}
+  use_pvalue_stat: {if: "{rows}", has: pvalue, then: true}
   use_pvalue: {if: "{ref_group}", then: "{use_pvalue_stat}"}
   use_compare: {first: ["{use_hr}", "{use_pvalue}"]}
-  use_range: {if: "{stats}", has: range, then: true}
+  use_range: {if: "{rows}", has: range, then: true}
   # adtte_sub's steps: the time in the unit, the status text, and, for a comparison, the checks of the groups
   compare_text: {join: "{compare}", sep: "\", \""}
   compare_arg: {if: "{compare}", then: ', compare = c("{compare_text}")', else: ""}
   rec_ref: {if: "{use_compare}", then: ' |> tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"{compare_arg})', else: ""}
-  rec_groups: {if: "{use_compare}", then: ' |> tfl_check_groups("{by}", why = "The hazard ratio and the p-value compare the groups: take hr and pvalue out of stats.")', else: ""}
+  rec_groups: {if: "{use_compare}", then: ' |> tfl_check_groups("{by}", why = "The hazard ratio and the p-value compare the groups: take hr and pvalue out of rows.")', else: ""}
   st_ev: {if: "{use_events}", then: '{censor} == 0 ~ "Events"'}
   st_ce: {if: "{use_censored}", then: '{censor} != 0 ~ "Censored"'}
   st_cases_list: {value: ["{st_ev}", "{st_ce}"]}
@@ -322,11 +322,11 @@ derive:
   rec_status: {if: "{use_status}", then: ' |> dplyr::mutate(tfl_status = factor(dplyr::case_when({st_cases}), levels = c({st_levels})))', else: ""}
   rec_then: {value: 'tte_time("{time_unit}"){rec_groups}{rec_ref}{rec_status}'}
   # (checks: the p-value without its control group, a compare without it, and a rate or an hr the report
-  # itself chose (`stats` written) with no times or no control group; the default stats leave them out)
-  stats_given: {given: [stats]}
-  hr_chosen: {if: "{stats_given}", then: "{use_hr_stat}"}
+  # itself chose (`rows` written) with no times or no control group; the default rows leave them out)
+  rows_given: {given: [rows]}
+  hr_chosen: {if: "{rows_given}", then: "{use_hr_stat}"}
   hr_no_ref: {if: "{ref_group}", then: "", else: "{hr_chosen}"}
-  rate_chosen: {if: "{stats_given}", then: "{use_rate_stat}"}
+  rate_chosen: {if: "{rows_given}", then: "{use_rate_stat}"}
   rate_no_times: {if: "{times}", then: "", else: "{rate_chosen}"}
   pvalue_no_ref: {if: "{ref_group}", then: "", else: "{use_pvalue_stat}"}
   compare_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
@@ -402,9 +402,9 @@ derive:
   v_hr: {if: "{use_hr}", then: HR, else: ""}
   v_pvalue: {if: "{use_pvalue}", then: PVALUE, else: ""}
   v_range: {if: "{use_range}", then: RANGE, else: ""}
-  # the variables of the rows in the order of `stats` (a variable once; one the table does not make is "")
+  # the variables of the rows in the order of `rows` (a variable once; one the table does not make is "")
   sv_var_map: {value: {events: "{v_status}", censored: "{v_status}", median: "{v_time}", quartiles: "{v_time}", rate: "{v_rate}", hr: "{v_hr}", pvalue: "{v_pvalue}", range: "{v_range}"}}
-  sv_var_each: {pick: "{stats}", from: "{sv_var_map}"}
+  sv_var_each: {pick: "{rows}", from: "{sv_var_map}"}
   sv_variables: {unique: "{sv_var_each}"}
   sv_labels:
     value:
@@ -494,20 +494,20 @@ derive:
   sv_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 check:
   - fail: {value: "{pvalue_no_ref}"}
-    marks: [stats, ref_group]
+    marks: [rows, ref_group]
     args: [ref_group]
     message: "needs ref_group for pvalue: give the control group, one of the values of {by}."
   - fail: {value: "{compare_no_ref}"}
     marks: [compare, ref_group]
     message: "compare needs ref_group: give the control group, one of the values of {by}."
   - fail: {value: "{hr_no_ref}"}
-    marks: [stats, ref_group]
+    marks: [rows, ref_group]
     args: [ref_group]
-    message: "hr needs ref_group: give the control group, one of the values of {by}, or take hr out of stats."
+    message: "hr needs ref_group: give the control group, one of the values of {by}, or take hr out of rows."
   - fail: {value: "{rate_no_times}"}
-    marks: [stats, times]
+    marks: [rows, times]
     args: [times]
-    message: "rate needs times: give the times, such as [6, 12], or take rate out of stats."
+    message: "rate needs times: give the times, such as [6, 12], or take rate out of rows."
 data:
   - id: adsl_sub
     from: "{subject_from}"
