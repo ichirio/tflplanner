@@ -136,7 +136,7 @@
     h <- input$hot_ard_datasets
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, ds_key())) return()
+    if (.grid_old(h, ds_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     d$size_kb <- d$where <- NULL

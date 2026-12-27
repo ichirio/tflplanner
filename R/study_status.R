@@ -137,7 +137,9 @@ study_status <- function(study) {
 #' `logs/preview/` until the next preview, and no log of record is made.
 #' A table's rows of the study ARD, and those a figure prints numbers of,
 #' are made first when they are not made from the definition as it is now
-#' ([update_study_ard()]).  The official run is [run_batch()].
+#' ([update_study_ard()]); where that stops with an error, the reports that
+#' print them are not made, and a message says so with the error.  The
+#' official run is [run_batch()].
 #'
 #' A program that is not made from the SPEC as it is on file (a definition
 #' file changed outside tflplanner and taken in by [open_study()], say) is
@@ -192,12 +194,17 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   .need_report_pkgs(p, ids, study = study)
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
+    failed <- list()
     for (tb in need) {
       # (or from data or packages that are others now: R/ard_fresh.R)
       ok <- identical(st$state[match(tb, st$output_id)], "built") &&
         isTRUE(tryCatch(.work_ard_same(study, tb), error = function(e) FALSE))
-      if (!ok) .update_study_ard(study, tb)
+      made <- if (!ok) .update_study_ard(study, tb)
+      if (!ok && !isTRUE(made$ok)) failed[[tb]] <- made$error %||% ""
     }
+    # (an ARD that could not be made again is the one of the definition
+    # before: no report is made from it, as in the official run)
+    ids <- .without_failed_ards(study, ids, failed)
   }
   progs <- vapply(ids, function(id) report_info(p, id)$program, "")
   lay <- study_layout()
@@ -226,6 +233,25 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   if (!wait) return(px)
   px$wait()
   study_status(study)
+}
+
+# Of `ids`, those that print no ARD of `failed` (its error, by the ARD's
+# report): the others are not run -- a message names them, and their preview
+# log says why (.preview_failed() reads it)
+.without_failed_ards <- function(study, ids, failed) {
+  if (!length(failed)) return(ids)
+  lay <- study_layout()
+  bad <- vapply(ids, function(id) intersect(.report_ard_ids(study$planner, id), names(failed))[1L], "")
+  for (k in which(!is.na(bad))) {
+    said <- sprintf("%s was not made: its analysis (ARD)%s stopped with an error.", ids[k],
+                    if (identical(bad[[k]], ids[k])) "" else paste(" of", bad[[k]]))
+    message(said, "\n", failed[[bad[[k]]]])
+    log <- file.path(study$path, lay[["logs_preview"]],
+                     sub("[.][Rr]$", ".log", report_info(study$planner, ids[k])$program))
+    dir.create(dirname(log), recursive = TRUE, showWarnings = FALSE)
+    .write_lf(c(said, failed[[bad[[k]]]], "Execution halted"), log)
+  }
+  ids[is.na(bad)]
 }
 
 # The newer of a report's logs that exist (the last preview's, the OK

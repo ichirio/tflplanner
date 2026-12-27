@@ -283,3 +283,75 @@ test_that("Restore from a backup: listed, shown, the study as it is now kept fir
     expect_identical(nrow(list_spec_backups("SA-1")), 2L)
   })
 })
+
+test_that("a file with comments saved from the app: the one before is kept, and said once; a file without them says nothing", {
+  local_home()
+  s <- spec_app_study()
+  f <- t1_file(s$path)
+  x <- c("# checked with the statistician", readLines(f, encoding = "UTF-8"))
+  writeLines(x, f)
+  notes <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) notes <<- c(notes, paste(as.character(ui), collapse = " ")),
+                        .package = "shiny")
+  kept <- function() list.files(file.path(s$path, "spec", ".backup"), recursive = TRUE, pattern = "yml$")
+  said <- function() sum(grepl("comments (# ...) in spec/outputs/T-1.yml", notes, fixed = TRUE))
+  title <- function(p, id, value) {
+    row <- sheet_rows(p, "titles", id)
+    row$output_id <- NULL
+    if (!nrow(row)) row <- data.frame(line = "1", center = NA_character_)
+    row$center <- value
+    set_sheet_rows(p, "titles", id, row)
+  }
+  shiny::testServer(server_for("SA-1"), {
+    rv <- session$userData$rv
+    # another report's edit: the file stays as it is
+    rv$p <- title(rv$p, "T-2", "two")
+    session$setInputs(save = 1)
+    expect_identical(readLines(f, encoding = "UTF-8"), x)
+    expect_identical(said(), 0L)
+    n <- length(kept())
+    rv$p <- title(rv$p, "T-1", "mine")
+    session$setInputs(save = 2)
+    expect_false(session$userData$dirty())
+    expect_false(any(grepl("#", readLines(f, encoding = "UTF-8"), fixed = TRUE)))
+    expect_identical(said(), 1L)
+    k <- grep("^comments-.*/outputs/T-1[.]yml$", kept(), value = TRUE)
+    expect_length(k, 1L)
+    expect_identical(readLines(file.path(s$path, "spec", ".backup", k), encoding = "UTF-8"), x)
+    # no comments any more: nothing kept, nothing said
+    rv$p <- title(rv$p, "T-1", "mine again")
+    session$setInputs(save = 3)
+    expect_identical(said(), 1L)
+    expect_length(kept(), n + 1L)
+  })
+  # (one file is no backup of the study)
+  expect_false(any(grepl("comments", list_spec_backups("SA-1")$name)))
+})
+
+test_that("a comment the app wrote itself, or that goes to another file, keeps no copy and says nothing", {
+  root <- withr::local_tempdir()
+  put <- function(rel, x) {
+    dir.create(dirname(file.path(root, rel)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(root, rel))
+  }
+  kept <- function() basename(list.files(file.path(root, "spec", ".backup"), recursive = TRUE))
+  put("spec/adam_meta/define_xml.yml", c("# md5: 0a", "# read from the define.xml", "codelists: {}"))
+  put("spec/defaults.yml", c("a: 1", "# read from the define.xml", "b: 2"))
+  put("spec/data.yml", c("# a person's", "datasets: []"))
+  new <- list("spec/adam_meta/define_xml.yml" = c("# md5: 1b", "# read from the define.xml", "codelists: {A: 1}"),
+              "spec/defaults.yml" = "a: 1", "spec/data.yml" = c("# a person's", "datasets: [ADSL]"))
+  .keep_commented(root, new)
+  expect_identical(kept(), character())
+  expect_length(.take_save_notes(root), 0L)
+  new[["spec/data.yml"]] <- "datasets: [ADSL]"
+  .keep_commented(root, new)
+  expect_identical(kept(), "data.yml")
+  expect_length(.take_save_notes(root), 1L)
+})
+
+test_that("a YAML file's comments, and what only looks like one", {
+  expect_identical(.yaml_comments(c(
+    "# one", "a: 1  # two", "b: \"x # no\"", "c: 'it''s # no'", "d: a#no", "code: |-", "  # R's own", "", "  x <- 1 # too",
+    "  # three", "e: >", "    text # no", "list:", "  - !r |", "      # no", "  - 1 # four", "f: don't # five")),
+    c("# one", "# two", "# four", "# five"))
+})
