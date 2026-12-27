@@ -1061,6 +1061,8 @@
 "Fine when the report mixes sets on purpose.","帳票が意図して解析対象集団を混ぜているなら問題ありません。"
 "%s counts the subjects per group twice.","%s が群ごとの被験者数を 2 回数えています。"
 "Keep one count of the subjects per group.","群ごとの被験者数の集計は 1 つにしてください。"
+"%s runs together with others in %s, and its setting `%s` is not in the program: the numbers are made without it.","%s は %s の中でまとめて計算され、設定 `%s` がプログラムに入っていません。結果の数値はこの設定なしのものです。"
+"Take the analysis out of the stack, or remove the setting.","この解析をスタックから出すか、設定を消してください。"
 "%s is named %s, a name the ARD program or the ARD uses itself.","%1$s の名前 %2$s は、ARD プログラムか ARD 自身が使う名前です。"
 "Rename it.","名前を変えてください。"
 "The derived column %s replaces the column of %s of the same name.","作る列 %1$s が、%2$s の同じ名前の列を置き換えます。"

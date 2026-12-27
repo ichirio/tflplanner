@@ -150,7 +150,7 @@ test_that("every key of an analysis has its answer in a stack", {
   expect_true(all(.stack_key_rule %in% c("parent", "same", "own", "alone")))
 })
 
-test_that("no key of an analysis is lost in a stack: the parent's, inside, or it stays out", {
+test_that("3-7-3-2: no key of an analysis is lost in a stack: the parent's, inside, or it stays out", {
   code <- function(x) paste(tflspec::tfl_ard_code(.ard_spec(x$ard), part = "body"), collapse = "\n")
   given <- function(cn, v, ids = c("CONT", "CAT")) {
     x <- stack_planner()
@@ -201,6 +201,22 @@ test_that("no key of an analysis is lost in a stack: the parent's, inside, or it
     expect_error(stack_group(x, "T1", c("CONT", "CAT")), cn, fixed = TRUE)
     expect_error(stack_group(x, "T1", c("CAT", "CONT")), cn, fixed = TRUE)
   }
+  # ... and in a study that has them together already, the check says it (A18)
+  y <- stack_group(plain, "T1", c("CONT", "CAT"))
+  y <- add_output(y, "T1", "One", type = "table", population = "SAF")
+  a18 <- function(x) {
+    r <- review_problems(x, lang = "en")
+    r[r$rule == "A18", ]
+  }
+  expect_identical(nrow(a18(y)), 0L)
+  a <- ard_rows(y, "analyses", "T1")
+  a$output_id <- NULL
+  a$post[a$analysis_id == "CAT"] <- "dplyr::mutate(stat = 1)"
+  a$derive[a$analysis_id == "CONT"] <- "X = 1"
+  r <- a18(set_ard_rows(y, "analyses", "T1", a))
+  expect_setequal(paste(r$output_id, r$row, r$field), c("T1 CAT post", "T1 CONT derive"))
+  expect_identical(unique(r$level), "check")
+  expect_match(r$message[r$row == "CAT"], "CAT runs together with others in STACK, and its setting `post`", fixed = TRUE)
   expect_identical(.stack_alone(data.frame(args = "denominator = data")), "args")
 })
 
