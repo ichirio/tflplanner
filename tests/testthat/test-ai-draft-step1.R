@@ -215,6 +215,7 @@ ai_catch_updates <- function(env = parent.frame()) {
       keep(inputId, choices = choices, selected = selected)
     },
     .package = "shiny", .env = env)
+  testthat::local_mocked_bindings(.text_unless_typed = function(session, id, value) keep(id, value = value), .env = env)
   sent
 }
 

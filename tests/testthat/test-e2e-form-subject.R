@@ -272,18 +272,61 @@ test_that("the old form changes no report, a text typed just before the choice r
   js("$('.bslib-sidebar-layout:has(.rp-picker) > .collapse-toggle').click(); true")
   expect_true(wait_for("$('.rp-compact .selectize-input').is(':visible')"))
   idle()
+  press <- function(key, code) {
+    for (ty in c("keyDown", "keyUp")) b$Input$dispatchKeyEvent(type = ty, key = key, code = key, windowsVirtualKeyCode = code)
+  }
+  # (the list just opened is drawn once more, by a timer of selectize's own, and
+  # that puts the arrow's place back: the arrow comes after that timer)
   js("$('.rp-compact select')[0].selectize.focus(); true")
   expect_true(wait_for("$('.rp-compact .selectize-dropdown .active').is(':visible')"))
-  for (k in c(ArrowDown = 40, Enter = 13)) {
-    for (ty in c("keyDown", "keyUp")) {
-      b$Input$dispatchKeyEvent(type = ty, key = if (k == 40) "ArrowDown" else "Enter",
-                               code = if (k == 40) "ArrowDown" else "Enter", windowsVirtualKeyCode = k)
-    }
-    Sys.sleep(0.3)
-  }
+  js("new Promise(r => setTimeout(() => r(true), 300))")
+  press("ArrowDown", 40)
+  expect_true(wait_for("$('.rp-compact .selectize-dropdown .active:visible').filter((i, e) => e.getAttribute('data-value') !== 'F-14-2-3').length"))
+  press("Enter", 13)
   expect_true(wait_for("$('.rp-compact select').val() && rpForm.subject().report.endsWith('|' + $('.rp-compact select').val()) &&
     !rpForm.subject().report.endsWith('|F-14-2-3')"))
   expect_true(wait_for(uncovered))
+  idle()
+
+  # two choices there, one by a click and the next by the keys, while the server
+  # does nothing (a slow one): the last one is open, no report again after
+  # it, and a text not saved is asked about once and kept
+  js("(() => { window.went = []; setInterval(() => { const v = rpForm.subject().report.split('|')[1];
+    if (v !== window.went.at(-1)) window.went.push(v); }, 10); return true; })()")
+  for (unsaved in c(FALSE, TRUE)) {
+    from <- js("rpForm.subject().report.split('|')[1]")
+    if (unsaved) {
+      js("document.getElementById('description').focus(); true")
+      b$Input$insertText(text = " kept words")
+      js("document.activeElement.blur(); true")
+      idle()
+    }
+    js("window.went = []; true")
+    app$suspend()
+    js(sprintf("(async () => { const s = $('.rp-compact select')[0].selectize; s.focus(); await new Promise(r => setTimeout(r, 300));
+      $('.rp-compact .selectize-dropdown .option[data-value=\"%s\"]').trigger('click'); s.blur(); return true; })()",
+               if (unsaved) "T-14-1-3" else "T-14-1-1"))
+    js("$('.rp-compact select')[0].selectize.focus(); new Promise(r => setTimeout(() => r(true), 300))")
+    press("ArrowDown", 40)
+    press("Enter", 13)
+    Sys.sleep(1.5)
+    to <- js("$('.rp-compact select').val()")
+    expect_false(to %in% c(from, "T-14-1-1", "T-14-1-3"))
+    app$resume()
+    if (unsaved) {
+      expect_true(wait_for(sprintf("$('.modal.show #switch_save').length && $('.modal.show').text().includes('%s')", to)))
+      idle()
+      js("$('#switch_save').click(); true")
+    }
+    expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", to)))
+    idle(3000)
+    went <- unlist(js("window.went"))
+    expect_identical(which(went %in% to), length(went), info = paste(went, collapse = " "))
+    expect_identical(js("$('.rp-compact select').val()"), to)
+    expect_identical(js("$('.modal.show').length"), 0L)
+    expect_true(js(uncovered))
+    if (unsaved) expect_match(label(from), "kept words", fixed = TRUE)
+  }
   js("$('.bslib-sidebar-layout:has(.rp-picker) > .collapse-toggle').click(); true")
   idle()
 
@@ -332,8 +375,8 @@ fs_page <- function(refused, taken, port) {
   options(tflplanner.form_refused_file = refused)
   ns <- asNamespace("tflplanner")
   ui <- shiny::fluidPage(
-    shiny::tags$script(shiny::HTML(ns$.form_subject_js)),
-    shiny::actionButton("b", "B"), shiny::actionButton("z", "Z"), shiny::actionButton("i", "I"),
+    shiny::tags$script(shiny::HTML(ns$.form_subject_js)), shiny::tags$script(shiny::HTML(ns$.keep_typing_js)),
+    shiny::actionButton("b", "B"), shiny::actionButton("c", "C"), shiny::actionButton("z", "Z"), shiny::actionButton("i", "I"),
     shiny::actionButton("e", "E"), shiny::checkboxInput("p", "P", FALSE),
     shiny::selectInput("target", "T", c("A", "W"), selectize = FALSE),
     shiny::tags$button(id = "rp_choosing_show", "Show"),
@@ -342,6 +385,7 @@ fs_page <- function(refused, taken, port) {
   server <- function(input, output, session) {
     now <- shiny::reactiveVal("S|A")
     shiny::observeEvent(input$b, now("S|B"))
+    shiny::observeEvent(input$c, now("S|C"))
     shiny::observeEvent(input$e, now("S|E"))
     shiny::observeEvent(input$target, {
       now("S|W")
@@ -456,6 +500,15 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_true(wait_for("$('#late').text() === 'S|B'"))
   Sys.sleep(1)
   expect_true("x fresh " %in% lines(taken))
+  expect_identical(said(), 1L)
+  # a text the app fills by itself (.text_unless_typed()) is no one's typing:
+  # taken also then, before the page has asked (the AI tab's folder at a start)
+  js("(async () => { const e = document.getElementById('x'); document.getElementById('c').click();
+    while (rpForm.subject().report !== 'S|C') await new Promise(r => setTimeout(r, 1));
+    Shiny.shinyapp.dispatchMessage(JSON.stringify({custom: {'tfl-text-unless-typed': {id: 'x', was: e.value, value: 'filled'}}}));
+    return true; })()")
+  Sys.sleep(2)
+  expect_true("x filled " %in% lines(taken))
   expect_identical(said(), 1L)
   # the cover comes off when a part ends with an error; while the server works
   # long it says so; without an answer it offers the way out

@@ -363,13 +363,11 @@ report_picker_compact_ui <- function(id, lang = "en") {
 # `rows` a reactive of .report_rows(), `now` the value chosen (an output id,
 # or the study defaults / every report's rows), `pick` called with the
 # value the user chose; `fixed` the two rows always first (value = label);
-# `folded` whether the list is folded away (its small chooser shown);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
 # list again; `again` a reactive that changes when the chooser is to show
 # `now` again (a choice that was refused)
 report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
-                                 folded = shiny::reactive(FALSE),
                                  counts = shiny::reactive(NULL),
                                  marks = shiny::reactive(NULL),
                                  again = shiny::reactive(NULL)) {
@@ -507,11 +505,11 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     # answered Cancel): `now()` did not change, the chooser shows the server's
     # value again when `again()` changes
     shiny::observeEvent(again(), set_compact(selected = now()), ignoreInit = TRUE, ignoreNULL = TRUE)
+    # Always taken, as a click in the list: that the list is folded, and which
+    # report is open, reach the server later than the choice may.
     shiny::observeEvent(input$compact_pick, {
       v <- input$compact_pick$value
-      # chosen there only while it is shown
-      if (!isTRUE(shiny::isolate(folded()))) return()
-      if (nzchar(v %||% "") && !identical(v, now())) pick(v)
+      if (nzchar(v %||% "")) pick(v)
     }, ignoreInit = TRUE)
   })
 }
