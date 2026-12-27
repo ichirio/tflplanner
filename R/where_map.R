@@ -84,7 +84,7 @@
   for (a in intersect(names(args), .where_args)) {
     v <- args[[a]]
     if (!inherits(v, "tfl_r")) next
-    args[a] <- list(.where_value_write(as.character(unclass(v)), old[[a]]))
+    args[a] <- list(.where_keep_form(v, old[[a]]))
   }
   args
 }
@@ -108,14 +108,52 @@
       id <- key(r)
       was <- NULL
       for (o in before %||% list()) if (is.list(o) && identical(key(o), id)) { was <- o; break }
+      # (a row renamed meanwhile: the row in its place, when the rows are as many)
+      if (is.null(was) && length(before) == length(rows) && is.list(before[[i]])) was <- before[[i]]
+      # (a condition that keeps the records it kept is the value it was, whatever form: R/where_map.R)
       for (a in intersect(.where_args, names(r))) {
         v <- r[[a]]
         if (!inherits(v, "tfl_r")) next
-        r[a] <- list(.where_value_write(as.character(unclass(v)), was[[a]]))
+        r[a] <- list(.where_keep_form(v, was[[a]]))
       }
       rows[[i]] <- r
     }
     new[[k]] <- rows
   }
   new
+}
+
+# A condition as the records it keeps, as text to compare (any form: a map, an
+# R text, a list of conditions; NULL, NA, blank: none).  A condition that fits
+# a map is its map, the names and the values of a list in order (the order of
+# the terms and of the values keeps the same records), a blank apart from "";
+# any other the parsed R as it is written, so that what keeps other records
+# -- `!=` against `!(x %in% )`, `== ""` against a blank beside it, `c("Y", NA)`
+# against `c("Y", NA, "")` -- is never taken for the same.
+.cond_key <- function(x) {
+  txt <- tryCatch(.where_value_r(x), error = function(e) NULL)
+  if (is.null(txt) || is.na(txt) || !nzchar(trimws(txt))) return("")
+  txt <- trimws(txt)
+  m <- tryCatch(tflspec::.where_to_map(txt), error = function(e) NULL)
+  if (.is_where_map(m)) {
+    val <- function(v) {
+      v <- if (is.list(v)) v else as.list(v)
+      one <- vapply(v, function(z) if (is.null(z)) "\001blank" else paste0("v:", as.character(z)), "")
+      paste(sort(unique(one)), collapse = "\002")
+    }
+    nm <- names(m)
+    o <- order(nm)
+    return(paste0("map:", paste(nm[o], vapply(m[o], val, ""), sep = "=", collapse = "\003")))
+  }
+  e <- tryCatch(parse(text = txt, keep.source = FALSE), error = function(e) NULL)
+  if (length(e) != 1L) return(paste0("text:", txt))
+  paste0("r:", paste(deparse(e[[1L]]), collapse = " "))
+}
+
+# Do two conditions keep the same records?  Any doubt: no
+.cond_same <- function(a, b) {
+  if (length(a) == 1L && is.atomic(a) && is.na(a)) a <- NULL
+  if (length(b) == 1L && is.atomic(b) && is.na(b)) b <- NULL
+  if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+  identical(.cond_key(a), .cond_key(b))
 }

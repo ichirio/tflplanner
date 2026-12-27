@@ -5,7 +5,7 @@ test_that("a condition's value is R text: a map by tflspec, a list of conditions
   expect_identical(.where_value_r(list(AESER = "Y")), 'AESER == "Y"')
   expect_identical(.where_value_r(list(AESEV = c("MODERATE", "SEVERE"), TRTEMFL = "Y")),
                    'AESEV %in% c("MODERATE", "SEVERE") & TRTEMFL == "Y"')
-  expect_identical(.where_value_r(list(AESER = list("Y", NULL))), 'AESER == "Y" | is.na(AESER) | AESER == ""')
+  expect_identical(.where_value_r(list(AESER = list("Y", NULL))), 'AESER %in% c("Y", NA, "")')
   expect_identical(.where_value_r(tflspec::tfl_r("AGE >= 65")), "AGE >= 65")
   expect_identical(.where_value_r(list(list(AESER = "Y"), tflspec::tfl_r("AESTDY > 1"))),
                    '(AESER == "Y") & (AESTDY > 1)')
@@ -42,6 +42,54 @@ test_that("what is written back: a map stays a map while the rows fit, a new con
   expect_null(w("  ", NULL))
   # zero-padded codes stay text
   expect_identical(w('SITEID == "007"', NULL), list(SITEID = "007"))
+})
+
+test_that("two conditions are the same by the records they keep: names, blanks, not the text", {
+  r <- tflspec::tfl_r
+  same <- .cond_same
+  # a map and its R; the order of the terms and of the values keeps the same records
+  expect_true(same(list(AESER = "Y", AESEV = list("MILD", "MODERATE")), 'AESER == "Y" & AESEV %in% c("MILD", "MODERATE")'))
+  expect_true(same('AESEV %in% c("B", "A") & AESER == "Y"', 'AESER == "Y" & AESEV %in% c("A", "B")'))
+  # another variable with the same value is another condition (a map's values without its names are no key)
+  expect_false(same(list(TRTEMFL = "Y"), r('AESER == "Y"')))
+  expect_false(same(list(TRTEMFL = "Y"), list(AESER = "Y")))
+  expect_false(same(list(AESER = "Y"), list(AESER = "N")))
+  # what keeps other records is never the same: blanks
+  expect_false(same('AESER != "Y"', '!(AESER %in% "Y")'))
+  expect_false(same('AESER == ""', 'is.na(AESER) | AESER == ""'))
+  expect_false(same('AESER %in% c("Y", NA)', 'AESER %in% c("Y", NA, "")'))
+  expect_true(same('AESER %in% c("Y", NA, "")', list(AESER = list("Y", NULL))))
+  expect_false(same('AESER %in% c("Y", NA, "")', list(AESER = "Y")))
+  expect_true(same(NULL, NA_character_))
+  expect_false(same(NULL, 'AESER == "Y"'))
+  # a form that keeps other records than the one written is not kept
+  map <- list(AESER = "Y")
+  expect_identical(.where_keep_form(r('AESER != "Y"'), r('AESER == "Y"')), r('AESER != "Y"'))
+  expect_identical(.where_keep_form(r('!(AESER %in% "Y")'), r('AESER != "Y"')), r('!(AESER %in% "Y")'))
+  expect_identical(.where_keep_form(r('AESER %in% c("Y", NA, "")'), r('AESER %in% c("Y", NA)')), r('AESER %in% c("Y", NA, "")'))
+  expect_identical(.where_keep_form(r('AESER == "Y"'), list(TRTEMFL = "Y")), map)
+  expect_identical(.where_keep_form(r('TRTEMFL == "Y"'), list(TRTEMFL = "Y")), list(TRTEMFL = "Y"))
+})
+
+test_that("a rows table of conditions: a map is shown as the field shows it, a row nobody changed is written back as it stood", {
+  r <- tflspec::tfl_r
+  spec <- list(shape = "rows", cols = c("label", "where"), kinds = c("text", "r"))
+  m <- list(AESER = "Y", AESEV = list("MILD", "MODERATE"))
+  value <- list(list(label = "Mild or moderate", where = m), list(label = "Any", where = r("!is.na(AEDECOD)")))
+  rows <- .tbl_rows(spec, value)
+  expect_identical(rows[[1L]][[2L]], 'AESER == "Y" & AESEV %in% c("MILD", "MODERATE")')
+  expect_identical(rows[[2L]][[2L]], "!is.na(AEDECOD)")
+  # the field sends the cells back; another row's label changed
+  typed <- list(list(label = "Mild or moderate", where = r(rows[[1L]][[2L]])), list(label = "All", where = r("!is.na(AEDECOD)")))
+  got <- .tbl_keep_entries(typed, value)
+  expect_identical(got[[1L]]$where, m)
+  expect_identical(got[[2L]]$label, "All")
+  expect_true(inherits(got[[2L]]$where, "tfl_r"))
+  # the condition of a row changed: its form by the rule of one condition
+  typed[[1L]]$where <- r('AESER == "N"')
+  expect_identical(.tbl_keep_entries(typed, value)[[1L]]$where, list(AESER = "N"))
+  typed[[1L]]$where <- r("AGE > 65")
+  expect_identical(.tbl_keep_entries(typed, value)[[1L]]$where, r("AGE > 65"))
 })
 
 test_that("a condition field's value: the old value where the R says the same, a map while it fits, !r stays !r", {

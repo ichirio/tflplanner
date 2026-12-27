@@ -114,8 +114,8 @@
 
 # The R of the rows: NA for none.  Not equal is written !(x %in% ...), so a
 # blank value counts as "not Y" (x != "Y" would drop it).  A blank among the
-# values of "is" is written is.na(x) | x == "" (the form tflspec writes a
-# blank in), in brackets where it is one of several conditions
+# values of "is" is written x %in% c("Y", NA, "") (the form tflspec writes a
+# blank in)
 .cond_write <- function(rows) {
   if (is.null(rows) || !nrow(rows)) return(NA_character_)
   one <- function(i) {
@@ -131,10 +131,10 @@
     vals <- setdiff(vals, .cond_blank)
     q <- vapply(vals, .cond_value, "", type = rows$type[i], USE.NAMES = FALSE)
     if (op == "==") {
-      pick <- if (length(q) == 1L) sprintf("%s == %s", nm, q) else if (length(q))
-        sprintf("%s %%in%% c(%s)", nm, paste(q, collapse = ", "))
-      bl <- if (blank) c(sprintf("is.na(%s)", nm), sprintf('%s == ""', nm))
-      return(c(paste(c(pick, bl), collapse = " | "), if (length(c(pick, bl)) > 1L) "or" else "1"))
+      # (a blank is `NA` and `""` in one %in%: it runs on text, a factor, a number, a Date and a date-time)
+      if (blank) return(c(sprintf("%s %%in%% c(%s)", nm, paste(c(q, "NA", '""'), collapse = ", ")), "1"))
+      pick <- if (length(q) == 1L) sprintf("%s == %s", nm, q) else sprintf("%s %%in%% c(%s)", nm, paste(q, collapse = ", "))
+      return(c(pick, "1"))
     }
     q <- c(q, if (blank) c("NA", '""'))
     set <- if (length(q) == 1L) q else sprintf("c(%s)", paste(q, collapse = ", "))
@@ -332,9 +332,11 @@
   out
 }
 
-# Do two conditions' R say the same, as the field reads them (NA: none)?  The
-# same text, or the same rows (a blank written either way), or the same tidied
-.cond_same <- function(a, b) {
+# Does the builder's field read two conditions' R as the same rows (NA:
+# none)?  For its own echo only (the rows it shows are the tidied text, and
+# `!=` and `!(x %in% )` are one row there): is a condition kept as it was
+# written is .cond_same()'s (R/where_map.R), by the records kept
+.cond_echo_same <- function(a, b) {
   if (is.null(a) || is.null(b) || length(a) != 1L || length(b) != 1L) return(FALSE)
   if (is.na(a) || is.na(b)) return(is.na(a) && is.na(b))
   if (identical(a, b)) return(TRUE)

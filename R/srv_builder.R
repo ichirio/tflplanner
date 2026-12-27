@@ -1210,7 +1210,7 @@
     # (the condition as the builder writes it: the same one read back,
     # written another way, is no change)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (.cond_same(e, old)) return()
+    if (.cond_echo_same(e, old)) return()
     args <- it$args %||% list()
     # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
     args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)

@@ -293,7 +293,7 @@
   if (is.null(made) || inherits(made, "tfl_unset") || !is.null(attr(made, "tfl_where_items"))) return(made)
   txt <- tryCatch(.where_value_r(made), error = function(e) NULL)
   if (is.null(txt)) return(made)
-  w <- .where_value_write(txt, old)
+  w <- .where_keep_form(if (inherits(made, "tfl_r")) made else tflspec::tfl_r(txt), old)
   if (is.null(w)) return(made)
   if (data_row && .is_where_map(w)) w <- tflspec::.where_in(w)
   w
