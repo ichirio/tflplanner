@@ -40,8 +40,9 @@ test_that("2-3-1-3, 3-3-9 add_output() makes a template report in the form asked
   res <- function(x) tflspec::tfl_resolve_output(x$spec$outputs[["T-ZZ-1"]], x$spec$study)
   expect_identical(res(a)$content, res(b)$content)
   expect_error(set_report_params(a, "T-NONE"), "No report")
-  # a full report with its set cleared is still one
-  expect_true(.report_is_full(set_report_population(a, "T-ZZ-1", NA), "T-ZZ-1"))
+  # a full report of another set is still one; its template needs a set
+  expect_true(.report_is_full(set_report_population(a, "T-ZZ-1", "ENR"), "T-ZZ-1"))
+  expect_error(set_report_population(a, "T-ZZ-1", NA), "needs an analysis set")
   expect_error(add_output(p, "T-ZZ-2", template = tpl, process_code = "data"), "process_code")
 })
 
@@ -188,8 +189,8 @@ test_that("a template report's set written from the report list or step 1 stays 
   own <- Filter(function(id) is.null(.tpl_of(c2, id)) && !is.na(report_population(c2, id)),
                 intersect(c2$outputs$output_id, names(c2$spec$outputs)))
   skip_if(!length(own), "no report of its own rows in the sample")
-  d <- .write_report_population(c2, c("T-ZZ-1", own[1L]), c(NA, "ENR"))
-  expect_true(is.na(report_population(d, "T-ZZ-1")))
+  d <- .write_report_population(c2, c("T-ZZ-1", own[1L]), c("ENR", "ENR"))
+  expect_identical(report_population(d, "T-ZZ-1"), "ENR")
   expect_null(d$spec$outputs[["T-ZZ-1"]]$analysis)
   expect_identical(report_population(d, own[1L]), "ENR")
 })
