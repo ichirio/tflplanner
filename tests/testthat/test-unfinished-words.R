@@ -157,6 +157,16 @@ test_that("8-4-2-1: a column being made and unsaved changes: one question says b
     n <- length(shown$modals)
     session$setInputs(copy = 1, rename = 1, remove = 1)
     expect_length(shown$modals, n)
+    # the data changed around it draws the rule's fields again: with what is
+    # typed in them
+    put("expr", "AGE * 3")
+    session$setInputs(adata_add = "SEX")
+    expect_match(output$drv_kind_ui$html, 'value="AGE * 3"', fixed = TRUE)
+    put("kind", "cut")
+    put("breaks", "65, 70")
+    session$setInputs(adata_add = "RACE")
+    expect_match(output$drv_kind_ui$html, 'value="65, 70"', fixed = TRUE)
+    session$setInputs(adata_add = NULL)
     # with an unsaved change: the usual question, its three answers, one line more
     session$setInputs(adata_keep = "USUBJID")
     n <- length(shown$modals)

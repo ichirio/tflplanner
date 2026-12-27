@@ -370,9 +370,10 @@
   output$drv_kind_ui <- shiny::renderUI({
     shiny::req(!is.null(open()))
     kind <- input[[fid("kind")]] %||% shiny::isolate(session$userData$drv_x)$kind
-    x <- shiny::isolate(session$userData$drv_x)
-    if (!identical(x$kind, kind)) x <- list(kind = kind)
     cc <- cols()
+    # (drawn again at a change of the data around it, its name for one: with
+    # what the fields say now, not with the column as it was opened)
+    x <- shiny::isolate(column_now())
     pick <- function(id, label, sel) shiny::selectizeInput(
       fid(id), label, unique(c(stats::setNames("", t("Variable")), sel[nzchar(sel %||% "")], cc)),
       selected = sel %||% "", width = "100%", options = list(create = TRUE))

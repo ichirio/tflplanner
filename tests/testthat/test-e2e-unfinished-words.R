@@ -94,6 +94,8 @@ test_that("8-4-2-1: a column typed and not added is asked about; Cancel keeps it
   expect_match(typed(), "ZQ", fixed = TRUE)
   # another report: asked; going on opens it, and the column is nowhere
   put("#adata_id", "adzq")
+  # (the data's new name draws the rule's field again: the rule is still there)
+  expect_identical(js("$('#drv_kind_ui input[type=text]:visible')[0].value"), "AGE * 2")
   pick("T-14-1-3")
   expect_identical(now(), "T-14-1-1")
   expect_match(modal(), "Even if you save, what you typed there is gone when you go on.", fixed = TRUE)
