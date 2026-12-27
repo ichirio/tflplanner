@@ -147,6 +147,7 @@
 # The answers checked: tfl_ai_collect_answers()'s list (reports,
 # next_steps, assumptions, stray, requests), with the time of the check
 .ai_collect <- function(path, build = FALSE) {
+  .ai_step3_stop()
   .ai_ensure_area(path)
   x <- tfl_ai_collect_answers(path)
   x$time <- Sys.time()

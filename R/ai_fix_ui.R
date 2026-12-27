@@ -6,11 +6,14 @@
 #  The button opens a dialog with what tfl_ai_api_start(fix = , dry_run =
 #  TRUE) gives; its "Send" calls the same function.  Nothing is sent before.
 
+# This trial version: step 3's check, "Mend it", a draft put back and a talk's
+# proposal for a draft are under construction (greyed; their events do nothing)
+.ai_step3_later <- "Under construction: comes with the next version. See the drafts in step 4."
+.ai_step3_stop <- function() .ai_api_stop(.ai_step3_later)
+
 # Why the button is off ("" when it is on): `d` the jobs card's list
 .ai_fix_why <- function(study_dir, d, t) {
-  if (is.null(study_dir)) return("")
-  why <- .ai_jobs_can(study_dir, d, t, step2 = FALSE)$why
-  if (nzchar(why)) sprintf(t("\"Mend it through the AI\" cannot be pressed: %s"), why) else ""
+  if (is.null(study_dir)) "" else t(.ai_step3_later)
 }
 
 # The button (its press: input$act with the kind "mend", as its neighbours')
@@ -18,7 +21,7 @@
   b <- shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary py-0 ai-act",
                           `data-ns` = ns(""), `data-kind` = "mend", `data-what` = "fix", `data-id` = id,
                           t("Mend it through the AI..."))
-  if (off) shiny::tagAppendAttributes(b, disabled = NA) else b
+  shiny::tagAppendAttributes(b, disabled = NA, title = t(.ai_step3_later))
 }
 
 # 6-6-1-2-6: what a send writes anew, for its dialog
@@ -38,8 +41,8 @@
 .ai_rewritten_note <- function(d, ns, t) {
   id <- d$output_id[1L]
   ch <- c(added = t("added"), removed = t("removed"), changed = t("changed"))
-  btn <- function(kind, label, cls) {
-    shiny::tags$button(type = "button", class = paste("btn btn-sm ai-act", cls), `data-ns` = ns(""), `data-kind` = kind,
+  btn <- function(kind, label, cls, off = NULL) {
+    shiny::tags$button(disabled = off, type = "button", class = paste("btn btn-sm ai-act", cls), `data-ns` = ns(""), `data-kind` = kind,
                        `data-what` = "rewritten", `data-id` = id, label)
   }
   shiny::div(
@@ -51,9 +54,9 @@
       shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) shiny::tags$tr(lapply(
         list(d$where[i], ch[[d$change[i]]], if (is.na(d$mine[i])) "" else d$mine[i], if (is.na(d$now[i])) "" else d$now[i]),
         shiny::tags$td, style = "overflow-wrap: anywhere;"))))),
-    btn("back", t("Put the draft before back"), "btn-primary"), " ",
+    btn("back", t("Put the draft before back"), "btn-primary", off = NA), " ",
     btn("keepnew", t("The new draft is right as it is"), "btn-outline-secondary"),
-    shiny::span(class = "small text-muted ms-2", t("The draft before does not have the new answers.")))
+    shiny::span(class = "small text-muted ms-2", t(.ai_step3_later)))
 }
 
 # What step 3 leaves open, in one sentence ("" when nothing): `need` the
@@ -115,6 +118,7 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
     if (is.null(path())) NULL else tryCatch(tfl_ai_api_rewritten(path()), error = function(e) NULL)
   })
   back <- function(id, back) {
+    if (!identical(back, FALSE)) return(invisible())
     r <- shiny::withProgress(message = t("Checking..."), value = 0.4,
                              guarded(suppressMessages(tfl_ai_api_draft_back(path(), id, back = back))))
     tick(shiny::isolate(tick()) + 1L)
@@ -125,6 +129,7 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
   shiny::observe(why(.ai_fix_why(path(), jobs(), t)))
   armed <- NULL
   open <- function(id) {
+    return(invisible())
     p <- path()
     if (is.null(p) || nzchar(.ai_fix_why(p, shiny::isolate(jobs()), t))) return(invisible())
     x <- guarded(suppressMessages(tfl_ai_api_start(p, fix = id, dry_run = TRUE)))
@@ -139,6 +144,7 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
     a <- armed
     armed <<- NULL
     shiny::removeModal()
+    return()
     if (is.null(a) || !identical(a$p, path())) return()
     say <- trimws(input$mend_say %||% "")
     guarded(suppressMessages(tfl_ai_api_start(a$p, fix = a$id, instruction = if (nzchar(say)) say)))

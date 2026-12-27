@@ -191,7 +191,7 @@ ai_talk_panel <- function(ns, t) {
   shiny::div(
     class = "tk-offer border rounded p-2 mt-2",
     shiny::tags$label(
-      shiny::tags$input(type = "checkbox", class = "form-check-input tk-take me-1", `data-what` = id),
+      shiny::tags$input(type = "checkbox", disabled = NA, class = "form-check-input tk-take me-1", `data-what` = id),
       shiny::strong(sprintf(t("Proposal for %s: %d changes in the draft, for %d findings (nothing is written yet)"),
                             id, nrow(d), length(p$mends)))),
     shiny::tags$table(
@@ -202,7 +202,9 @@ ai_talk_panel <- function(ns, t) {
       shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) {
         shiny::tags$tr(shiny::tags$td(d$where[i]), shiny::tags$td(ch[[d$change[i]]]), cell(d$now[i], "tk-now"), cell(d$new[i], "tk-new"))
       }))),
-    .ai_talk_button(ns, "adopt", t("Mend it with this proposal and check"), "btn-primary", what = id))
+    shiny::tagAppendAttributes(
+      .ai_talk_button(ns, "adopt", t("Mend it with this proposal and check"), "btn-primary", what = id), disabled = NA),
+    shiny::span(class = "small text-muted ms-2", t(.ai_step3_later)))
 }
 
 # One turn: the person's words, a part an item, the proposals, the cost
@@ -387,7 +389,8 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
       if (!identical(st, "now")) shiny::span(
         class = "small text-warning-emphasis",
         if (identical(st, "old")) t("The drafts have changed since this check: check again.") else t("The drafts are not checked yet."), " ",
-        .ai_talk_button(ns, "check", t("Check"), "btn-outline-primary"))))
+        shiny::tagAppendAttributes(.ai_talk_button(ns, "check", t("Check"), "btn-outline-primary"), disabled = NA), " ",
+        t(.ai_step3_later))))
   })
   output$talk_list <- shiny::renderUI({
     d <- items()
@@ -422,7 +425,7 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
       shiny::span(class = "me-auto", t("Your message is about:"), " ", shiny::strong(
         if (nrow(k)) paste(sprintf("%s %s", k$output_id, lab[k$kind]), collapse = ", ") else
           sprintf(t("everything that is left (%d items)"), sum(!d$done)))),
-      shiny::tags$button(type = "button", class = "btn btn-sm btn-primary tk-takeall", style = "display: none;", `data-ns` = ns(""),
+      shiny::tags$button(type = "button", disabled = NA, class = "btn btn-sm btn-primary tk-takeall", style = "display: none;", `data-ns` = ns(""),
                          `data-label` = t("Take the %d proposals ticked, and check")))
   })
   output$talk_est <- shiny::renderUI({
@@ -511,6 +514,9 @@ ai_talk_server <- function(input, output, session, path, t, guarded = identity, 
       again = ask(d$item[d$output_id == w & .ai_talk_is_finding(d$item) & !d$done],
                   t("Please look at the draft as it is now, and propose the change again.")),
       adopt = {
+        # (a proposal for a draft: under construction; an answer, "request:Q1", is taken)
+        w <- w[grepl(":", w, fixed = TRUE)]
+        if (!length(w)) return()
         r <- shiny::withProgress(message = t("Writing and checking..."), value = 0.4, guarded(suppressMessages(tfl_ai_talk_adopt(p, w))))
         if (!is.null(r)) said(r)
         if (any(r$kind == "draft")) on_check()

@@ -14,6 +14,7 @@
 # What is to be mended: `fix` a report's id.  list(id, request, text -- what
 # the copy button gives --, instruction)
 .ai_api_fix <- function(study_dir, fix, instruction = NULL, findings = NULL) {
+  .ai_step3_stop()
   if (!is.character(fix) || length(fix) != 1L || is.na(fix) || !nzchar(fix)) {
     .ai_api_stop("`fix` is one report's id (\"14.3.4.2\").")
   }

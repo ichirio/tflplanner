@@ -233,6 +233,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
     unlink(f)
     return(invisible(NA_character_))
   }
+  .ai_step3_stop()
   j <- tfl_ai_api_jobs(study_dir)
   if (any(j$state == "running")) .ai_api_stop("A send is going on: put the draft back when it has ended.")
   old <- file.path(study_dir, x$kept)
@@ -253,6 +254,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
 # One report checked and built again, and the kept check brought up to it
 # (step 3 shows the same); the report's row of it
 .ai_check_again <- function(study_dir, id) {
+  .ai_step3_stop()
   f <- .ai_check_keep_file(study_dir)
   co <- if (file.exists(f)) tryCatch(readRDS(f)$collected, error = function(e) NULL)
   if (!is.list(co)) co <- list(checks = list())

@@ -313,6 +313,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
 
     check_all <- function() {
+      return(invisible())
       shiny::req(path())
       if (isTRUE(dirty())) {
         notify(t("Save first: the study has unsaved changes."), "warning")
@@ -1265,10 +1266,11 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         shiny::tags$pre(class = "small mb-0 ai-prompt", agent_prompt()))
     })
     output$check_note_agent <- shiny::renderUI({
-      if (isTRUE(dirty())) shiny::span(class = "small text-warning", t("Save first"))
+      shiny::span(class = "small text-warning", t(.ai_step3_later))
     })
     shiny::observe({
-      session$sendCustomMessage("ai-disable", list(id = ns("status_reread"), on = isTRUE(dirty())))
+      dirty()
+      session$sendCustomMessage("ai-disable", list(id = ns("status_reread"), on = TRUE))
     })
     # Check: the drafts read and checked again (the reports taken in)
     shiny::observeEvent(input$status_reread, check_all())
@@ -1296,7 +1298,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       })
       if (is.null(co)) {
         return(shiny::tagList(gone_at(gone$output_id), shiny::p(
-          class = "small text-muted mt-2", t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4."))))
+          class = "small text-muted mt-2", t(.ai_step3_later))))
       }
       r <- co$reports
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",

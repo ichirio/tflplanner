@@ -569,6 +569,7 @@ tfl_ai_talk_get <- function(study_dir) {
 }
 
 .ai_talk_take <- function(study_dir, id, p) {
+  .ai_step3_stop()
   if (!identical(p$base, .ai_talk_md5(study_dir, id))) {
     .ai_api_stop("The draft of ", id, " has changed since this proposal was made: nothing was written. Ask again.")
   }
