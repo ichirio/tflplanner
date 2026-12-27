@@ -189,7 +189,7 @@
       head, .ai_rows_hidden,
       sprintf("Empty cells, by column: %s", count(function(v) !nzchar(v))),
       sprintf("Missing values printed (NA, NaN, Inf), by column: %s",
-              count(function(v) grepl("\\bNA\\b|NaN|Inf", v)))), ids$all))
+              count(function(v) grepl("\\bNA\\b|NaN|Inf", v)))), ids))
   }
   c(head,
     if (nrow(d) <= 40L) "Rows:" else "Rows (the first 20 and the last 20):",
@@ -260,7 +260,7 @@
   differs <- if (hidden) vapply(names(texts[[1L]]), function(k) length(unique(lapply(texts, `[[`, k))) > 1L, NA)
   said <- function(k, x) {
     if (isTRUE(differs[k])) return(sprintf("  %s: differs from page to page (not shown)", k))
-    if (length(x)) paste0("  ", k, ": ", paste(.ai_no_subjects(x, ids$all), collapse = " / "))
+    if (length(x)) paste0("  ", k, ": ", paste(.ai_no_subjects(x, ids), collapse = " / "))
   }
   one <- function(s) {
     tb <- s$content
@@ -316,7 +316,7 @@
     facts <- tryCatch(.ai_table_facts(doc, id, ids, records = records || .ai_reads_records(o)),
                       error = function(e) {
       sprintf("# %s: the facts could not be read: %s", id,
-              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
+              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
     })
     writeLines(facts, paste0(base, "-facts.txt"), useBytes = TRUE)
   }

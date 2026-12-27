@@ -87,6 +87,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
 # Errors said whole in the app's language: their English form (sprintf's,
 # each %s a name), and after it an English sentence the app also knows
 .error_templates <- c(
+  "The file is not whole.",
   "Report '%s' is already on the list (%s): an ID is used once, whatever its kind and its case.",
   "Report '%s' is already on the list as '%s' (%s): an ID is used once, whatever its kind and its case.",
   "A study folder cannot go in %s: the home %s is inside it.",
@@ -159,6 +160,12 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   "A send is going on: put the draft back when it has ended.",
   "The draft before is not there any more: %s.",
   "ai/decisions.md is being written by another R: nothing was changed. Try again.",
+  "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
+  "Nothing was sent: none of the study's datasets could be read, so it is not known whether a subject's ID is in what would go to the AI. Put the data files right and send again.",
+  "Nothing was sent: the study's list of its datasets (spec/data.yml) could not be read, so it is not known whether a subject's ID is in what would go to the AI. Put it right and send again.",
+  "Nothing was sent: the study's data give no subject's ID yet, so none could be looked for in what would go to the AI. Send again knowing this, or give the study its data first.",
+  "Nothing was sent: these datasets could not be read, so the subjects' IDs in them were not looked for: %s. Put the data files right, or send again knowing this.",
+  "Nothing was sent: a subject's ID of the study's data is in the text you typed. Take it out and send again.",
   # (the transport's stops that a screen shows in their words,
   # R/ai_api_transport.R; the other stages have words of their own)
   paste0("The connection \"%s\" stopped at: no key. Put its key in the keyring entry \"%s\" / \"%s\" ",

@@ -143,19 +143,31 @@
     log_from("status")
     DT::selectRows(DT::dataTableProxy("batches"), NULL)
   })
+  # the run chosen in the list, by its name: a row's number is another run's
+  # once a new one is there (`runs_drawn`: the runs as the table has them)
+  runs_drawn <- NULL
+  run_chosen <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$batches_rows_selected, {
+    i <- input$batches_rows_selected
+    run_chosen(if (length(i)) (runs_drawn %||% batches()$batch)[i[1L]])
+  }, ignoreNULL = FALSE, ignoreInit = TRUE, priority = 1000)
+  run_row <- function() {
+    i <- match(run_chosen() %||% NA, batches()$batch)
+    i[!is.na(i)]
+  }
   shiny::observeEvent(input$batches_rows_selected, {
     log_from("batches")
     DT::selectRows(DT::dataTableProxy("status"), NULL)
   })
   # (whose log it is: the run folder's, or the report's)
   output$log_title <- shiny::renderText({
-    bi <- input$batches_rows_selected
+    bi <- run_row()
     of <- if (length(bi) && log_from() == "batches") batches()$batch[bi] else
       utils::tail(selected_status()$output_id, 1L)
     if (length(of)) sprintf(t("Log: %s"), of[1L]) else t("Log")
   })
   output$log <- shiny::renderText({
-    bi <- input$batches_rows_selected
+    bi <- run_row()
     if (length(bi) && log_from() == "batches") {
       b <- batches()[bi, , drop = FALSE]
       info <- file.path(b$path, "batch.txt")
@@ -606,9 +618,10 @@
     names(v) <- t(c("Run folder", "Started", "Runs", "State",
                     "Code", "Data", "Left out", "Report set", "Download (ZIP)"))
     # the row chosen stays chosen while a running one's time is drawn again
-    sel <- shiny::isolate(input$batches_rows_selected)
+    sel <- shiny::isolate(run_row())
+    runs_drawn <<- d$batch
     DT::datatable(v, rownames = FALSE, escape = FALSE,
-                  selection = list(mode = "single", selected = sel),
+                  selection = list(mode = "single", selected = if (length(sel)) sel),
                   options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                  scrollX = TRUE,
                                  language = list(emptyTable = t("No official run yet."))))
@@ -724,7 +737,7 @@
   shiny::observeEvent(input$batch_combine, {
     d <- batches()
     ok <- d$what %in% c("report", "all") & d$kind %in% "run" & d$state %in% c("done", "failed")
-    i <- input$batches_rows_selected
+    i <- run_row()
     b <- if (length(i)) d$batch[i[1L]] else d$batch[ok][1L]
     if (is.na(b)) return(notify(t("No official run that made reports yet: make one, then combine its reports."),
                                 "warning"))
@@ -875,7 +888,7 @@
   shiny::observeEvent(input$batch_compare, {
     d <- batches()
     if (nrow(d) < 2L) return(notify(t("Two official runs are needed to compare."), "warning"))
-    i <- input$batches_rows_selected
+    i <- run_row()
     # the run chosen; else the newest that ended
     ended <- which(d$state %in% c("done", "failed"))
     b <- d$batch[if (length(i)) i[1L] else if (length(ended)) ended[1L] else 1L]
@@ -958,7 +971,7 @@
   shiny::observeEvent(input$batch_open, {
     if (!isTRUE(app_local())) return()
     d <- batches()
-    i <- input$batches_rows_selected
+    i <- run_row()
     if (!length(i)) {
       .open_folder(file.path(rv$study$path, study_layout()[["runs"]]))
     } else .open_folder(d$path[i])

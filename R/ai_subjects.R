@@ -17,7 +17,7 @@
 .ai_plain_number <- function(x) grepl("^-?(0|[1-9][0-9]*)([.][0-9]+)?$", x)
 
 # No ids: none read, or none given
-.ai_no_ids <- list(subject = character(), all = character())
+.ai_no_ids <- list(subject = character(), all = character(), unread = character(), n = 0L)
 
 # Does a column's name (or label) say it identifies a subject?  Not a
 # site's, an investigator's, a date's or a time's, though .ai_identifies()
@@ -71,18 +71,27 @@
   list(subject = unique(as.character(unlist(subject))), all = unique(as.character(unlist(all))))
 }
 
+# In `unread`, for a study whose data name no subject (none yet)
+.ai_no_data <- "(no data)"
+
 # The values that identify, in the study's datasets (spec/data.yml); none
-# when none can be read
+# when none can be read.  `unread`: the datasets that could not be read now
+# (their ids are not known), of `n` (NA: the list of them could not be read);
+# .ai_no_data when no dataset is there, or none of them names a subject
 .ai_subject_ids <- function(study_dir) {
   st <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_study_spec(study_dir))),
                  error = function(e) NULL)
-  got <- lapply(st$data$datasets %||% list(), function(z) {
+  sets <- st$data$datasets %||% list()
+  got <- lapply(sets, function(z) {
     p <- z$path
     if (!is.character(p) || length(p) != 1L || is.na(p)) return(NULL)
     if (!grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) p <- file.path(study_dir, p)
     if (!file.exists(p)) return(NULL)
     fi <- file.info(p)
-    k <- paste(normalizePath(p, winslash = "/"), fi$size, as.numeric(fi$mtime))
+    # (one put there with the size and the time of the last one is another:
+    # a large file, slow to read whole, by its times)
+    k <- paste(normalizePath(p, winslash = "/"), fi$size, as.numeric(fi$mtime), as.numeric(fi$ctime),
+               if (fi$size <= 2e7) tools::md5sum(p))
     if (is.null(.ai_ids_memo[[k]])) {
       ids <- tryCatch(suppressMessages(suppressWarnings(
         .ai_ids_of(tflspec::.ai_read_adam(p, z$dataset, st)))), error = function(e) NULL)
@@ -92,7 +101,12 @@
     .ai_ids_memo[[k]]
   })
   one <- function(k) unique(as.character(unlist(lapply(got, `[[`, k), use.names = FALSE)))
-  list(subject = one("subject"), all = one("all"))
+  not <- vapply(got, is.null, NA)
+  if (is.null(st)) return(utils::modifyList(.ai_no_ids, list(n = NA_integer_)))
+  name <- vapply(seq_along(sets), function(i) as.character(sets[[i]]$dataset %||% names(sets)[i] %||% i)[1L], "")
+  subject <- one("subject")
+  list(subject = subject, all = one("all"), n = length(sets),
+       unread = c(unique(name[not]), if (!length(subject) && !any(not)) .ai_no_data))
 }
 
 # Which of a column's or a scale's labels are subjects' ids (`ids`).  A
@@ -160,14 +174,283 @@
   FALSE
 }
 
+# How a text is compared: a letter or a digit of full width is the plain one,
+# any dash is "-", any space is " ", an accented letter is the letter alone;
+# accents written apart, soft hyphens, zero-width signs and \r are not there.
+# list(text, at): the text so, and the place of each of its characters in `x`
+# (base R has no Unicode normal forms; a study's IDs are Latin)
+.ai_accented <- c(
+  192L, 193L, 194L, 195L, 196L, 197L, 256L, 258L, 260L, 461L, 478L, 480L, 506L, 512L, 514L, 550L, 199L,
+  262L, 264L, 266L, 268L, 270L, 200L, 201L, 202L, 203L, 274L, 276L, 278L, 280L, 282L, 516L, 518L, 552L,
+  284L, 286L, 288L, 290L, 486L, 500L, 292L, 542L, 204L, 205L, 206L, 207L, 296L, 298L, 300L, 302L, 304L,
+  463L, 520L, 522L, 308L, 310L, 488L, 313L, 315L, 317L, 209L, 323L, 325L, 327L, 504L, 210L, 211L, 212L,
+  213L, 214L, 332L, 334L, 336L, 416L, 465L, 490L, 492L, 524L, 526L, 554L, 556L, 558L, 560L, 340L, 342L,
+  344L, 528L, 530L, 346L, 348L, 350L, 352L, 536L, 354L, 356L, 538L, 217L, 218L, 219L, 220L, 360L, 362L,
+  364L, 366L, 368L, 370L, 431L, 467L, 469L, 471L, 473L, 475L, 532L, 534L, 372L, 221L, 374L, 376L, 562L,
+  377L, 379L, 381L, 224L, 225L, 226L, 227L, 228L, 229L, 257L, 259L, 261L, 462L, 479L, 481L, 507L, 513L,
+  515L, 551L, 231L, 263L, 265L, 267L, 269L, 271L, 232L, 233L, 234L, 235L, 275L, 277L, 279L, 281L, 283L,
+  517L, 519L, 553L, 285L, 287L, 289L, 291L, 487L, 501L, 293L, 543L, 236L, 237L, 238L, 239L, 297L, 299L,
+  301L, 303L, 464L, 521L, 523L, 309L, 496L, 311L, 489L, 314L, 316L, 318L, 241L, 324L, 326L, 328L, 505L,
+  242L, 243L, 244L, 245L, 246L, 333L, 335L, 337L, 417L, 466L, 491L, 493L, 525L, 527L, 555L, 557L, 559L,
+  561L, 341L, 343L, 345L, 529L, 531L, 347L, 349L, 351L, 353L, 537L, 355L, 357L, 539L, 249L, 250L, 251L,
+  252L, 361L, 363L, 365L, 367L, 369L, 371L, 432L, 468L, 470L, 472L, 474L, 476L, 533L, 535L, 373L, 253L,
+  255L, 375L, 563L, 378L, 380L, 382L)
+.ai_accented_base <- utf8ToInt(paste0(
+  "AAAAAAAAAAAAAAAACCCCCDEEEEEEEEEEEEGGGGGGHHIIIIIIIIIIIIJKKLLLNNNNNOOOOOOOOOOOOOOOOOORRRRRSSSSSTTTUUUUUUUUUUUUUUUUUUWYYYYZZZ",
+  "aaaaaaaaaaaaaaaacccccdeeeeeeeeeeeegggggghhiiiiiiiiiiijjkklllnnnnnoooooooooooooooooorrrrrssssstttuuuuuuuuuuuuuuuuuuwyyyyzzz"))
+.ai_plain_text <- function(x) {
+  x <- enc2utf8(x)
+  if (!grepl("[^ -~\t\n]", x, perl = TRUE)) return(list(text = x, at = NULL))
+  cp <- utf8ToInt(x)
+  if (anyNA(cp)) return(list(text = x, at = NULL))
+  wide <- cp >= 0xFF01L & cp <= 0xFF5EL
+  cp[wide] <- cp[wide] - 0xFEE0L
+  cp[(cp >= 0x2010L & cp <= 0x2015L) | cp %in% c(0x2043L, 0x2212L, 0x2E3AL, 0x2E3BL, 0x30FCL, 0xFE58L, 0xFE63L, 0xFF70L)] <- 45L
+  cp[(cp >= 0x2000L & cp <= 0x200AL) | cp %in% c(0xA0L, 0x202FL, 0x205FL, 0x3000L)] <- 32L
+  m <- match(cp, .ai_accented)
+  cp[!is.na(m)] <- .ai_accented_base[m[!is.na(m)]]
+  keep <- !((cp >= 0x300L & cp <= 0x36FL) | cp %in% c(0xADL, 0x200BL, 0x200CL, 0x200DL, 0x2060L, 0xFEFFL, 13L))
+  list(text = intToUtf8(cp[keep]), at = which(keep))
+}
+
+# Where a text (one string) names a subject of `ids` (.ai_subject_ids()'s
+# `subject`): a data frame of `start` and `len`, in the text's order, none
+# inside another.  The one rule of what is taken out of a message
+# (.ai_no_subjects()) and of what stops a send (.ai_send_gate()).  An id is
+# seen in any case, however it is typed (.ai_plain_text()), with any or no
+# sign between its parts ("zz 77 1003" of ZZ-77-1003), broken by a line's
+# end after a sign, and inside a name ("plot_ZZ-77-1003.png"); without its
+# first parts too ("77-1003"); its last part alone, when that is letters and
+# digits.  An id, or a last part, of digits only ("1003") may be any number,
+# or a part of another name (the 001 of the study DMY-001): a plain one is
+# seen after the word subject or patient (or pt, id), or "the first:" alone.
+.ai_id_places <- function(text, ids) {
+  none <- data.frame(start = integer(), len = integer())
+  if (is.na(text) || !nzchar(text) || !length(ids)) return(none)
+  of <- .ai_ids_parts(ids)
+  ids <- of$ids
+  if (!length(ids) || (of$digit && !grepl("[0-9\uff10-\uff19]", text, perl = TRUE))) return(none)
+  plain <- .ai_plain_text(text)
+  text <- plain$text
+  got <- none
+  take <- function(rx, keep = function(x) rep(TRUE, length(x))) {
+    m <- gregexpr(rx, text, perl = TRUE)[[1L]]
+    if (m[1L] < 0L) return(invisible())
+    len <- attr(m, "match.length")
+    k <- keep(substring(text, m, m + len - 1L))
+    got <<- rbind(got, data.frame(start = as.integer(m)[k], len = len[k]))
+  }
+  digits <- of$digits
+  # the ids written out (only those in the text are looked for)
+  here <- vapply(of$flat, grepl, NA, x = .ai_squash(text), fixed = TRUE, USE.NAMES = FALSE)
+  for (k in which(here & !of$number)) {
+    if (digits[k]) {
+      long <- nchar(ids[k]) >= 6L
+      take(paste0(if (long) "(?<![A-Za-z0-9./:-])" else "(?<![A-Za-z0-9_./:-])", ids[k],
+                  if (long) "(?![A-Za-z0-9/:-]|[.][0-9])" else "(?![A-Za-z0-9_/:-]|[.][0-9])"))
+    } else if (nchar(of$flat[k]) >= 6L && grepl("[0-9]", ids[k])) {
+      take(paste0("(?i)", if (grepl("^[^A-Za-z]", ids[k])) "(?<![0-9])(?<!(?<![0-9])0[.])",
+                  paste(vapply(of$parts[[k]], .ai_literal, ""), collapse = "[ \t_./-]*(?:[_./-][ \t]*\n[ \t]*)?"),
+                  if (grepl("[0-9]$", ids[k])) "(?![0-9])" else "(?![A-Za-z0-9])"))
+    } else {
+      take(paste0(if (grepl("[0-9]", ids[k])) "(?i)", .ai_word(ids[k])))
+    }
+  }
+  # without the first parts
+  tails <- of$tails
+  if (length(tails)) {
+    take("(?<![A-Za-z0-9_./:-])[A-Za-z0-9]+(?:[_/-][A-Za-z0-9]+)+(?![A-Za-z0-9_/:-])",
+         function(x) {
+           x <- tolower(x)
+           gsub("[_/]", "-", x) %in% tails |
+             vapply(strsplit(x, "[_/]"), function(y) any(y %in% tails), NA)
+         })
+  }
+  word <- of$word
+  if (length(word)) {
+    take("(?<![A-Za-z0-9])[A-Za-z0-9]{4,}(?![A-Za-z0-9])", function(x) tolower(x) %in% word)
+  }
+  if (length(of$numbers)) {
+    # (not the id of something else: "site ID 101")
+    take(paste0("(?i)(?:(?:subject|patient|participant|u?subjid|\u88ab\u9a13\u8005|\u60a3\u8005",
+                "|(?<![A-Za-z0-9_])pts?|(?<![A-Za-z0-9_])(?<![A-Za-z] )id",
+                "|(?:randomi[sz]ation|screening) (?:id|no|number)(?![A-Za-z]))",
+                "[^A-Za-z0-9\n]{0,6}(?:(?:id|no|number)[^A-Za-z0-9\n]{1,4})?",
+                "|the first(?: is|:)[^A-Za-z0-9\n]{1,3})",
+                "\\K[0-9]++(?![A-Za-z0-9_%]| ?[\u540d\u4eba\u4f8b]|[.][0-9])"),
+         function(x) x %in% of$numbers)
+  }
+  if (!nrow(got)) return(none)
+  got <- got[order(got$start, -got$len), , drop = FALSE]
+  end <- got$start + got$len
+  got <- got[c(TRUE, got$start[-1L] >= cummax(end)[-nrow(got)]), , drop = FALSE]
+  rownames(got) <- NULL
+  # (the places in the text as it came)
+  if (!is.null(plain$at)) {
+    end <- plain$at[got$start + got$len - 1L]
+    got$start <- plain$at[got$start]
+    got$len <- end - got$start + 1L
+  }
+  got
+}
+
+# What .ai_id_places() looks for, worked out once for a study's ids: `ids`
+# (as compared), `flat` (no signs), `parts`, `digits` (digits only), `number`
+# (a plain number), `tails` (without the first parts), `word` and `numbers`
+# (last parts), `digit` (no id without a digit)
+.ai_squash <- function(x) gsub("[ \t\n_./-]+", "", tolower(x))
+.ai_ids_parts_memo <- new.env(parent = emptyenv())
+.ai_ids_parts <- function(ids) {
+  if (identical(.ai_ids_parts_memo$of, ids)) return(.ai_ids_parts_memo$got)
+  of <- ids
+  ids <- unique(vapply(ids[!is.na(ids)], function(x) .ai_plain_text(x)$text, "", USE.NAMES = FALSE))
+  ids <- ids[nchar(ids) >= 3L]
+  digits <- grepl("^[0-9]+$", ids)
+  parts <- lapply(strsplit(tolower(ids), "[ \t_./-]+"), function(x) x[nzchar(x)])
+  tails <- unique(unlist(lapply(parts[lengths(parts) > 2L], function(x) {
+    vapply(2:(length(x) - 1L), function(a) paste(x[a:length(x)], collapse = "-"), "")
+  })))
+  tails <- tails[nchar(gsub("-", "", tails, fixed = TRUE)) >= 6L & grepl("[0-9]", tails)]
+  last <- unique(vapply(parts[lengths(parts) > 1L], function(x) x[length(x)], ""))
+  # (one last part for all: no subject's)
+  if (length(last) < 2L) last <- character()
+  word <- last[nchar(last) >= 4L & grepl("[0-9]", last) & grepl("[a-z]", last)]
+  got <- list(ids = ids, flat = .ai_squash(ids), parts = parts, digits = digits, number = digits & .ai_plain_number(ids),
+              tails = tails, word = word, digit = all(grepl("[0-9]", ids)),
+              numbers = c(ids[digits], last[nchar(last) >= 3L & grepl("^[0-9]+$", last)]))
+  .ai_ids_parts_memo$of <- of
+  .ai_ids_parts_memo$got <- got
+  got
+}
+
+# The numbers of a text's lines that name a subject
+.ai_id_lines <- function(text, ids) {
+  text <- enc2utf8(paste(text, collapse = "\n"))
+  at <- .ai_id_places(text, ids)$start
+  if (!length(at)) return(integer())
+  ends <- gregexpr("\n", text, fixed = TRUE)[[1L]]
+  unique(findInterval(at, if (ends[1L] > 0L) ends else integer()) + 1L)
+}
+
+# A text with <subject> for each of them
+.ai_ids_out <- function(text, ids) {
+  p <- .ai_id_places(text, ids)
+  for (k in rev(seq_len(nrow(p)))) {
+    text <- paste0(substr(text, 1L, p$start[k] - 1L), "<subject>",
+                   substr(text, p$start[k] + p$len[k], nchar(text)))
+  }
+  text
+}
+
+# 6-6-4-3-2, at the send itself: every text of the body (a Messages API
+# body: its system blocks, every turn, whatever part of the app put it
+# there) is looked at for the subjects' ids of the study's data; with one in
+# it nothing is sent, and the error says which file and line hold it (the id
+# itself is not in the message, which is kept in ai/api/).  Nothing is taken
+# out of the text without a word.  A dataset that cannot be read has ids that
+# are not known: nothing is sent, unless the person said to send without it
+# (`unread_ok` of the senders, .ai_unread_said())
+.ai_send_gate <- function(study_dir, body) {
+  data <- .ai_subject_ids(study_dir)
+  ids <- data$subject
+  if (is.na(data$n)) {
+    .ai_api_error("subject", "Nothing was sent: the study's list of its datasets (spec/data.yml) could not be read, so it is not known whether a subject's ID is in what would go to the AI. Put it right and send again.")
+  }
+  if (data$n && length(data$unread) && !length(data$all)) {
+    .ai_api_error("subject", "Nothing was sent: none of the study's datasets could be read, so it is not known whether a subject's ID is in what would go to the AI. Put the data files right and send again.")
+  }
+  # (everything but a picture's bytes and what the model signed of its own
+  # thinking; a document's plain text under its title)
+  texts <- function(x) {
+    if (is.list(x)) {
+      if (identical(x$type, "base64")) x$data <- NULL
+      if (isTRUE(x$type %in% c("thinking", "redacted_thinking"))) x[c("signature", "data")] <- NULL
+      if (identical(x$type, "document") && identical(x$source$type, "text") && is.character(x$source$data)) {
+        return(paste0("=== ", x$title %||% "a document", " ===\n", paste(x$source$data, collapse = "\n")))
+      }
+      return(unlist(lapply(x, texts), use.names = FALSE))
+    }
+    if (is.character(x)) x
+  }
+  found <- if (length(ids)) unique(unlist(lapply(texts(body), .ai_send_found, ids = ids)))
+  if (!length(found)) {
+    left <- setdiff(data$unread, getOption("tflplanner.ai_unread_ok"))
+    if (.ai_no_data %in% left) {
+      .ai_api_error("subject", "Nothing was sent: the study's data give no subject's ID yet, so none could be looked for in what would go to the AI. Send again knowing this, or give the study its data first.")
+    }
+    if (length(left)) {
+      .ai_api_error("subject", sprintf(
+        "Nothing was sent: these datasets could not be read, so the subjects' IDs in them were not looked for: %s. Put the data files right, or send again knowing this.",
+        paste(left, collapse = ", ")))
+    }
+    return(invisible(TRUE))
+  }
+  .ai_api_error("subject", sprintf(
+    "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.",
+    paste(found, collapse = "; ")))
+}
+
+# What the person typed for the AI, as it is: with a subject's id in it
+# nothing goes on (the words are the person's to change)
+.ai_typed <- function(study_dir, text) {
+  if (length(.ai_id_lines(text, .ai_subject_ids(study_dir)$subject))) {
+    .ai_api_error("subject", "Nothing was sent: a subject's ID of the study's data is in the text you typed. Take it out and send again.")
+  }
+  text
+}
+
+# The senders' `unread_ok`, for this send and the processes it starts
+# (.ai_api_spawn_options()): gives options() to put back
+.ai_unread_agreed <- function(unread_ok) {
+  options(tflplanner.ai_unread_ok = union(getOption("tflplanner.ai_unread_ok"), as.character(unread_ok)))
+}
+
+# Said in the dialogs before a send: the datasets (`unread`) whose ids were
+# not looked for
+.ai_unread_said <- function(unread, t) {
+  if (!length(unread)) return(NULL)
+  shiny::div(class = "alert alert-warning py-2", role = "alert",
+             if (.ai_no_data %in% unread) {
+               t("The study's data give no subject's ID yet, so none was looked for in what is sent.")
+             } else {
+               sprintf(t("These datasets could not be read: %s. The subjects' IDs in them were not looked for in what is sent."),
+                       paste(unread, collapse = ", "))
+             })
+}
+
+# Where one text of a body holds an id: "ai/decisions.md line 12", by the
+# "=== FILE: ===" line above it; a part of no file by its first words (none
+# of the id's line itself)
+.ai_send_found <- function(text, ids) {
+  at <- .ai_id_lines(text, ids)
+  if (!length(at)) return(NULL)
+  lines <- strsplit(enc2utf8(text), "\n", fixed = TRUE)[[1L]]
+  heads <- grep("^=== .* ===$", lines)
+  vapply(at, function(i) {
+    h <- heads[heads < i]
+    if (!length(h)) return("the text of this message")
+    h <- max(h)
+    f <- sub("^=== FILE: (.*) ===$", "\\1", lines[h])
+    if (!identical(f, lines[h])) return(sprintf("%s%s line %d", if (grepl("^(/|[A-Za-z]:)", f)) "" else "ai/", f, i - h))
+    if (any(at == h)) "the text of this message" else gsub("^=== | ===$", "", lines[h])
+  }, "")
+}
+
 # Texts without the subjects: an id as a whole word is <subject>; a value
 # in quotes that is not in `known` is "<value>".  Backticked and unquoted
 # names stay (what the draft needs fixing), and a number alone.  `known`
-# NULL: the ids only (titles, headers, labels).
+# NULL: the ids only (titles, headers, labels).  `ids`: .ai_subject_ids()'s
+# list: the subjects' ids as .ai_id_places() finds them -- what the send
+# would be stopped for is out --, the other identifying values as they are.
 .ai_no_subjects <- function(text, ids, known = NULL) {
   if (!length(text)) return(text)
   text <- enc2utf8(as.character(text))
   todo <- which(!is.na(text) & nzchar(text))
+  if (!is.list(ids)) ids <- list(all = ids)
+  text[todo] <- vapply(text[todo], .ai_ids_out, "", ids = ids$subject, USE.NAMES = FALSE)
+  # (the others only: a subject's own were looked for by the one rule, which
+  # leaves the 001 of the study DMY-001)
+  ids <- setdiff(ids$all, ids$subject)
   quoted <- "\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019"
   # (the texts pasted once: most ids are in none of them -- and only those
   # in them are then sorted)
@@ -176,7 +459,8 @@
   for (i in todo) {
     s <- text[i]
     for (id in ids[vapply(ids, grepl, NA, x = s, fixed = TRUE)]) {
-      s <- gsub(.ai_word(id), "<subject>", s, perl = TRUE)
+      # (digits after a name and a hyphen are the name's)
+      s <- gsub(paste0(if (grepl("^[0-9]+$", id)) "(?<![A-Za-z]-)", .ai_word(id)), "<subject>", s, perl = TRUE)
     }
     if (!is.null(known)) {
       m <- gregexpr(quoted, s, perl = TRUE)[[1L]]
@@ -213,7 +497,7 @@
     if (!length(x) || !any(!is.na(x) & nzchar(x))) return(x)
     if (is.null(ids)) ids <<- .ai_subject_ids(study_dir)
     if (quoted && is.null(known)) known <<- .ai_known_words(study_dir)
-    .ai_no_subjects(x, ids$all, if (quoted) known)
+    .ai_no_subjects(x, ids, if (quoted) known)
   }
 }
 
@@ -235,5 +519,6 @@
 # What goes to the AI, said before the first send or hand-over
 .ai_sends_api <- paste(
   "The API is sent: the prompt files, each report's program, the numbers in its tables, and the",
-  "pictures of its figures (not of a figure that shows single subjects). Never sent: rows of",
-  "single subjects and their IDs.")
+  "pictures of its figures (not of a figure that shows single subjects; the words in a picture are not",
+  "looked at). The rows of the data are never sent. A subject's ID in a text you wrote stops the send.",
+  "An ID that is only a number may not be found: do not write one in an answer or a draft.")

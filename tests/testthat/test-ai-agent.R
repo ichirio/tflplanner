@@ -277,6 +277,24 @@ test_that("tfl_ai_run(): a report built again only when it changed; one request'
   dm <- r3$reports$request == "demographics-1"
   expect_true(all(r3$reports$built[dm] == "built"))
   expect_true(all(r3$reports$built[!dm] == "kept"))
+  # what every report is made with changed: the page standard of the study's
+  # copy of its series, then the study's rounding -- all made again, once
+  f <- list.files(file.path(d, "spec", "series"), "^page_standard[.]yml$", recursive = TRUE, full.names = TRUE)[1L]
+  lines <- readLines(f, encoding = "UTF-8")
+  at <- grep("^ *margin[a-z_]*:", lines)[1L]
+  expect_false(is.na(at))
+  writeLines(append(lines, "# changed by the test", at), f, useBytes = TRUE)
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "built"))
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "kept"))
+  o <- file.path(d, "spec", "options.yml")
+  was <- tflspec::tfl_read_study_spec(d)$options$rounding
+  lines <- readLines(o, encoding = "UTF-8")
+  at <- grep("^ *rounding:", lines)[1L]
+  expect_false(is.na(at))
+  lines[at] <- sub("rounding:.*", if (identical(was, "sas")) "rounding: r" else "rounding: sas", lines[at])
+  writeLines(lines, o, useBytes = TRUE)
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "built"))
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "kept"))
   # one request asked for: its reports, the others as the last run left them
   r4 <- suppressMessages(tfl_ai_run(d, requests = "ae-1", rebuild = TRUE))
   ae <- r4$reports$request == "ae-1"
