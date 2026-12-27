@@ -50,10 +50,11 @@
 
 # A condition value as the field shows it: R text for a map or a list of
 # conditions, an R text as it is; any other value as .arg_to_r() writes it
-.cond_field_text <- function(v) {
+.cond_field_text <- function(v, cond = TRUE) {
   if (is.null(v)) return(NULL)
   if (inherits(v, "tfl_r")) return(as.character(unclass(v)))
-  if (.is_where_map(v) || (is.list(v) && is.null(names(v)) && length(v) && any(vapply(v, .is_where_map, NA)))) {
+  # (only an argument that is a condition: any other named list is a value, a call's list, say)
+  if (cond && (.is_where_map(v) || (is.list(v) && is.null(names(v)) && length(v) && any(vapply(v, .is_where_map, NA))))) {
     return(.where_value_r(v))
   }
   .arg_to_r(v)
@@ -93,7 +94,7 @@
   f <- tempfile(fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeLines(old_lines, f, useBytes = TRUE)
-  old <- tryCatch(tflspec::.yaml_read_file(f), error = function(e) NULL)
+  old <- tryCatch(tflspec::.yaml_read_file(f, handlers = tflspec::.yaml_handlers()), error = function(e) NULL)
   if (!is.list(old)) return(new)
   for (k in intersect(c("populations", "records", "groups"), names(new))) {
     new[[k]] <- .where_rows_forms(new[[k]], old[[k]])
@@ -137,6 +138,6 @@
   f <- tempfile(fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeLines(lines, f, useBytes = TRUE)
-  y <- tflspec::.yaml_read_file(f)
+  y <- tflspec::.yaml_read_file(f, handlers = tflspec::.yaml_handlers())
   if (is.list(y$data) && is.null(names(y$data))) y$data
 }

@@ -66,7 +66,7 @@ test_that("a map is shown to the fields as its R, and an untouched field sends n
   expect_identical(.tpl_r_text(list(AESER = "Y")), 'AESER == "Y"')
   expect_identical(.cond_field_text(list(AESER = "Y")), 'AESER == "Y"')
   expect_identical(.cond_field_text(tflspec::tfl_r("AGE >= 65")), "AGE >= 65")
-  expect_identical(.only_r_value(list(AESER = "Y")), list(AESER = "Y"))
+  expect_identical(.only_r_value(list(AESER = "Y"), cond = TRUE), list(AESER = "Y"))
   expect_s3_class(.only_r_value("AESER"), "tfl_r")
   prm <- list(def = list(input = "condition"))
   shown <- list(AESER = "Y", TRTEMFL = "Y")
@@ -297,4 +297,131 @@ test_that("a copy edited afterwards: one condition changed and saved, the other 
   expect_false(grepl("!r SAFFL|!r PARAMCD", txt()))
   # the original's file is as it was
   expect_match(paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n"), "PARAMCD: '?TTSKIN'?")
+})
+
+test_that("save, change, save in one session: a map written by the first save is the old form of the second (data row, one value to two)", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  txt <- function() paste(where_report_text(s, "T-14-3-1"), collapse = "\n")
+  p <- save_p(set_analysis_data(s$planner, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = 'AESEV == "MILD"'))
+  expect_match(txt(), "AESEV: '?MILD'?")
+  p <- save_p(set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = 'AESEV %in% c("MILD", "MODERATE")', old = "adae_z"))
+  expect_match(txt(), "AESEV:\\s*\\n\\s*- '?MILD")
+  expect_false(grepl("!r AESEV", txt(), fixed = TRUE))
+  # a range after it is R; back to one value, the old R stays
+  p <- save_p(set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = 'AVAL > 3', old = "adae_z"))
+  expect_match(txt(), "where: !r AVAL > 3", fixed = TRUE)
+})
+
+test_that("save, change, save where the second edit goes on the planner as it was before the first save (the page keeps its own)", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  txt <- function() paste(where_report_text(s, "T-14-3-1"), collapse = "\n")
+  set <- function(p, w, ...)
+    set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = w, ...)
+  p1 <- set(s$planner, 'AESEV == "MILD"')
+  save_p(p1)
+  expect_match(txt(), "AESEV: '?MILD'?")
+  p2 <- set(p1, 'AESEV %in% c("MILD", "MODERATE")', old = "adae_z")
+  save_p(p2)
+  expect_false(grepl("!r AESEV", txt(), fixed = TRUE))
+  expect_match(txt(), "AESEV:\\s*\\n\\s*- '?MILD")
+})
+
+test_that("save, change, save as the page saves (the base is what the session saved last): the map stands for one value to two", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  saved <- s$planner
+  base_study <- s
+  save_page <- function(p) {
+    cur <- s
+    cur$planner <- p
+    base <- s
+    base$planner <- saved
+    s <<- suppressMessages(.save_study(cur, home, base, fill_widths = TRUE))
+    saved <<- s$planner
+    p <- s$planner
+    p
+  }
+  txt <- function() paste(where_report_text(s, "T-14-3-1"), collapse = "\n")
+  set <- function(p, w, ...)
+    set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = w, ...)
+  p <- save_page(set(s$planner, 'AESEV == "MILD"'))
+  expect_match(txt(), "AESEV: '?MILD'?")
+  p <- save_page(set(p, 'AESEV %in% c("MILD", "MODERATE")', old = "adae_z"))
+  expect_false(grepl("!r AESEV", txt(), fixed = TRUE))
+  expect_match(txt(), "AESEV:\\s*\\n\\s*- '?MILD")
+})
+
+test_that("save, then the same condition applied again, then only the value, with the spec synced in between: the map stands", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  sync <- function(p) suppressMessages(.spec_sync(p, p$spec$meta))
+  txt <- function() paste(where_report_text(s, "T-14-3-1"), collapse = "\n")
+  set <- function(p, w, ...)
+    set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = w, ...)
+  p <- save_p(set(s$planner, 'AESEV == "MILD"'))
+  p <- sync(set(p, 'AESEV == "MILD"', old = "adae_z"))
+  p <- sync(set(p, 'AESEV %in% c("MILD", "MODERATE")', old = "adae_z"))
+  p <- sync(set(p, 'AESEV %in% c("MILD", "MODERATE")', old = "adae_z"))
+  save_p(p)
+  expect_false(grepl("!r AESEV", txt(), fixed = TRUE))
+  expect_match(txt(), "AESEV:\\s*\\n\\s*- '?MILD")
+})
+
+# The page's own save: the study as saved last is the base, the report's widths filled (the files read back)
+where_page_save <- function(env) {
+  env$saved <- env$s$planner
+  function(p) {
+    cur <- env$s
+    cur$planner <- p
+    base <- env$s
+    base$planner <- env$saved
+    env$s <- suppressMessages(.save_study(cur, getOption("tflplanner.home"), base, fill_widths = TRUE))
+    env$saved <- env$s$planner
+    env$s$planner
+  }
+}
+
+test_that("page save twice in a session: plan_filter's list of values and a template argument's keep their maps", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "L-T-1.yml")
+  writeLines(c("spec_version: 3", "id: L-T-1", "kind: listing", "label: Serious events", "template:",
+               "  name: tflspec_v1/l_records", "  from: ADAE", "  population: SAF", "  where: {AESER: 'Y'}",
+               "  columns:", "    - vars: [USUBJID]", "      label: Subject"), f)
+  env <- new.env()
+  env$s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_page <- where_page_save(env)
+  txt <- function(file = "L-T-1") paste(readLines(file.path(env$s$path, "spec", "outputs", paste0(file, ".yml")),
+                                                  encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  # a template argument: another argument first, then only the value of the condition (one value to two)
+  a <- .tpl_args_of(env$s$planner$spec$outputs[["L-T-1"]]$template)
+  prm <- .tpl_params("tflspec_v1/l_records")
+  a$max_rows <- 30L
+  p <- save_page(.spec_set_output(env$s$planner, "L-T-1", .tpl_output(env$s$planner, "L-T-1", a)))
+  expect_match(txt(), "AESER: 'Y'", fixed = TRUE)
+  a$where <- .tpl_field_arg('AESER %in% c("Y", "N")', "r", prm$where, shown = a$where)
+  p <- save_page(.spec_set_output(p, "L-T-1", .tpl_output(p, "L-T-1", a)))
+  expect_false(grepl("!r AESER", txt(), fixed = TRUE))
+  expect_match(txt(), "AESER:\\s*\\n\\s*- '?Y'?\\s*\\n\\s*- '?N'?|AESER: \\[Y, N\\]")
+  # plan_filter: one value, saved, then two values
+  id <- "T-14-1-1"
+  p <- save_page(.builder_item_write(p, id, "plan_filter", list(where = tflspec::tfl_r('variable == "AGE"'))))
+  expect_match(txt(id), "variable: AGE", fixed = TRUE)
+  p <- save_page(.builder_item_write(p, id, "plan_filter", list(where = tflspec::tfl_r('variable %in% c("AGE", "SEX")'))))
+  expect_false(grepl("!r variable", txt(id), fixed = TRUE))
+  expect_match(txt(id), "variable:\\s*\\n\\s*- '?AGE'?\\s*\\n\\s*- '?SEX'?|variable: \\[AGE, SEX\\]")
 })
