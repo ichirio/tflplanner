@@ -266,6 +266,43 @@ test_that("Undo of a data row's condition: the report's file is byte for byte as
   expect_identical(back$spec$text[[paste0("spec/outputs/", id, ".yml")]], p$spec$text[[paste0("spec/outputs/", id, ".yml")]])
 })
 
+test_that("Undo of a map in a card's argument and in data.yml: the files' text byte for byte as before, also after a save in between", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  id <- "T-14-1-1"
+  fd <- file.path(s$path, "spec", "data.yml")
+  skip_if_not(file.exists(fd))
+  save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
+  # a population whose condition is written as a map (a new one that fits is a map)
+  pr0 <- ard_rows(s$planner, "populations")
+  skip_if(!NROW(pr0) || !"where" %in% names(pr0))
+  pr0 <- rbind(pr0, pr0[1L, , drop = FALSE])
+  pr0[[names(pr0)[1L]]][NROW(pr0)] <- "SAFX"
+  pr0$where[NROW(pr0)] <- 'SAFFL == "Y"'
+  s$planner <- set_ard_rows(s$planner, "populations", "", pr0)
+  # a card's argument that is a map
+  p0 <- save_p(.builder_item_write(s$planner, id, "plan_filter", list(where = tflspec::tfl_r('variable == "AGE"'))))
+  files <- function() list(rep = where_report_text(s, id), dat = readLines(fd, warn = FALSE, encoding = "UTF-8"))
+  before <- files()
+  expect_true(any(grepl("variable: AGE", before$rep, fixed = TRUE)))
+  expect_true(any(grepl("SAFFL: '?Y'?", before$dat)))
+  expect_true(any(grepl("SAFFL: '?Y'?", before$dat)))
+  # edit both (a card's map changed, a population changed), without a save: Undo, then save
+  q <- .builder_item_write(p0, id, "plan_filter", list(where = tflspec::tfl_r('variable == "SEX"')))
+  pr <- ard_rows(q, "populations")
+  pr$where[NROW(pr)] <- 'SAFFL == "N"'
+  q <- set_ard_rows(q, "populations", "", pr)
+  expect_false(identical(q$spec$outputs[[id]], p0$spec$outputs[[id]]))
+  save_p(.form_restore(q, p0, q))
+  expect_identical(files(), before)
+  # Undo after a save in between: the edit saved, then taken back
+  saved <- save_p(q)
+  expect_false(identical(files(), before))
+  save_p(.form_restore(saved, p0, q))
+  expect_identical(files(), before)
+})
+
 test_that("a listing's condition: saved without a change the file is as it was; a changed one is a map; a copy and an undo keep the maps", {
   skip_on_cran()
   s <- where_sample()
