@@ -343,6 +343,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 
 # The lines a request carries: the decisions that apply to its reports and
 # those to ask about (a request's "Decisions that may apply")
+# (not the answers and defaults of the API's questions: they change with every
+# answer, and ai/decisions.md, which is read first, has them)
 .ai_decisions_block <- function(study_dir, ids, datasets = character(), section = NA_character_) {
   s <- tflspec::.ai_spec_settings(study_dir)
   rows <- do.call(rbind, lapply(ids, function(id) {
@@ -350,12 +352,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     if (nrow(d)) d$report <- id
     d
   }))
+  if (!is.null(rows)) rows <- rows[is.na(.ai_api_sources(rows$source)$kind), , drop = FALSE]
   if (is.null(rows) || !nrow(rows)) return(character())
-  # (a line of the person's own, with no id: as it was written)
-  line_of <- function(r) {
-    if (is.na(r$id)) return(paste("-", r$decision))
-    sprintf("- %s [%s] %s%s", r$id, r$scope, if (is.na(r$topic)) "" else paste0(r$topic, ": "), r$decision)
-  }
   apply_ <- rows[rows$how == "apply", , drop = FALSE]
   ask <- rows[rows$how == "ask", , drop = FALSE]
   apply_ <- apply_[!duplicated(apply_$line), , drop = FALSE]
@@ -363,10 +361,17 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   c("## Decisions that may apply", "",
     if (nrow(apply_)) c(paste0("Judge each one for these reports: apply it (`from: D<n>`) only when it clearly ",
                                "holds for this report; else ask, as AGENTS.md *Decisions* says:"), "",
-                        vapply(seq_len(nrow(apply_)), function(i) line_of(apply_[i, ]), "")),
+                        .ai_decision_lines(apply_)),
     if (nrow(ask)) c("", "These were decided for other reports; ask whether they hold here too:", "",
-                     vapply(seq_len(nrow(ask)), function(i) line_of(ask[i, ]), "")),
+                     .ai_decision_lines(ask)),
     "")
+}
+
+# Decisions as a request's part shows them, without their sources (a line of the
+# person's own, with no id: as it was written)
+.ai_decision_lines <- function(d) {
+  ifelse(is.na(d$id), paste("-", d$decision),
+         sprintf("- %s [%s] %s%s", d$id, d$scope, ifelse(is.na(d$topic), "", paste0(d$topic, ": ")), d$decision))
 }
 
 # ---- the drafts as answers: the person's check --------------------------------

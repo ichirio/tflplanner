@@ -225,10 +225,26 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   paste(c(.ai_api_file_block(ai, "agent_prompt.md"),
           sprintf(paste0("This run's batch is this one request: %s. Work it as AGENTS.md's ",
                          "*A batch* says, and reply as the API notes at the start say.\n"), request),
-          .ai_api_file_block(ai, "decisions.md"), .ai_api_file_block(ai, "questions-end.md"),
+          .ai_api_decisions_block(ai), .ai_api_file_block(ai, "questions-end.md"),
           .ai_api_file_block(ai, "defaults.md"), .ai_api_file_block(ai, "progress.md"),
-          .ai_api_file_block(ai, file.path("requests", paste0(request, ".md")), must = TRUE)),
+          .ai_api_request_block(study_dir, request)),
         collapse = "\n")
+}
+
+# The request's file as it is sent.  Its "Decisions that may apply" were copied
+# into it when it was prepared: those that ai/decisions.md (sent beside it)
+# does not have any more, or has otherwise, are left out
+.ai_api_request_block <- function(study_dir, request) {
+  text <- .ai_api_file_block(file.path(study_dir, "ai"), file.path("requests", paste0(request, ".md")), must = TRUE)
+  l <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  from <- match("## Decisions that may apply", l)
+  if (is.na(from)) return(text)
+  to <- c(from + which(grepl("^#", l[-seq_len(from)])), length(l) + 1L)[1L] - 1L
+  part <- seq(from, to)
+  now <- .ai_decision_lines(tfl_ai_decisions_read(study_dir))
+  gone <- part[grepl("^- ", l[part]) & !l[part] %in% c(now, tflspec::.ai_paths_from_ai(now))]
+  if (length(gone) == sum(grepl("^- ", l[part]))) gone <- part
+  paste0(paste(if (length(gone)) l[-gone] else l, collapse = "\n"), "\n")
 }
 
 # The anthropic kind's server-side fallbacks (curl/examples.md; none for
@@ -391,21 +407,39 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   if (length(request)) {
     was <- .ai_api_answers_read(study_dir)
     rec <- .ai_api_lines_tie(study_dir, request, was)
-    # (kept also when the reply has nothing new for the file)
-    if (!identical(rec, was)) .ai_api_answers_write(study_dir, rec)
   }
   own <- "^default\\s*,\\s*(Q[0-9]+)$"
+  said_own <- grepl(own, theirs$source)
   if (length(request)) for (i in grep(own, theirs$source)) {
     id <- sub(own, "\\1", theirs$source[i])
     theirs$source[i] <- .ai_api_default_source(if (id %in% names(to)) to[[id]] else id, request)
   }
   ours <- tfl_ai_decisions_read(study_dir)
   key <- function(d) paste(d$scope, d$topic, d$decision, sep = "\r")
+  # (a default or an answer of the file the reply says again as its default:
+  # under which number.  Its own
+  # word where it names no request -- the file it was sent does -- or another
+  # number; else, a line as an earlier version wrote it, perhaps an echo)
+  if (length(request)) {
+    s <- .ai_api_sources(theirs$source, request)
+    o <- .ai_api_sources(ours$source, request)
+    for (i in which(s$kind %in% "default" & s$request %in% request)) {
+      for (k in which(key(ours) == key(theirs)[i] & o$kind %in% c("default", "answer") & (is.na(o$request) | o$request %in% request))) {
+        r <- .ai_api_line_rec(rec, ours, o, k)
+        same <- identical(s$id[i], o$id[k])
+        # (an echo of the file it was sent)
+        if (is.null(r) || (same && !said_own[i]) || isTRUE(r$says$sure)) next
+        r$says <- list(id = s$id[i], sure = !same || !is.na(o$request[k]))
+        rec[[ours$id[k]]] <- r
+      }
+    }
+    if (!identical(rec, was)) .ai_api_answers_write(study_dir, rec)
+  }
   theirs <- theirs[!key(theirs) %in% key(ours) & !trimws(new[theirs$line]) %in% trimws(have), , drop = FALSE]
   # (a reply through the API takes defaults; an answer, a person's or a chat's
   # decision in it is of the file it was sent: one not there any more was
   # taken back or changed since.  Left out, and said in the log)
-  echo <- !is.na(theirs$topic) & (.ai_api_sources(theirs$source)$kind %in% c("answer", "answered before", "default before") |
+  echo <- !is.na(theirs$topic) & (.ai_api_sources(theirs$source)$kind %in% c("answer", "answered before", "replaced", "default before") |
                                     grepl("^(person|chat)\\b", theirs$source))
   left <- trimws(new[theirs$line[echo]])
   theirs <- theirs[!echo, , drop = FALSE]
