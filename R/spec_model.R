@@ -1114,9 +1114,8 @@
   out
 }
 
-# The line end a spec file is written with: a style file of a series copy
-# (spec/series/<series>/templates/) that the folder has with CRLF keeps it
-# (the series' files are CRLF in some studies); every other file LF
+# The line end a spec file is written with: the one the folder's file has
+# (CRLF where it has any CR; a new file LF)
 .spec_line_end <- function(to, rel) {
   if (!file.exists(to)) return("\n")
   if (any(readBin(to, "raw", file.size(to)) == as.raw(13L))) "\r\n" else "\n"
