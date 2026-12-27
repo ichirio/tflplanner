@@ -188,3 +188,12 @@ test_that("the scales functions are on the list by their exact names; a refused 
   r <- .ai_check_r_row(row)
   expect_true(any(grepl("the text \"by {f()}\" runs code", r$message, fixed = TRUE)))
 })
+
+test_that("a scales label function that works out a text is not on the list; the number and date formats are", {
+  for (f in c("label_percent", "label_number", "label_comma", "label_date_short", "label_pvalue")) {
+    expect_identical(.ai_r_allow_rule(f, NA_character_), "allow", info = f)
+  }
+  for (f in c("label_glue", "label_parse", "label_math", "label_bquote", "label_other")) {
+    expect_false(identical(.ai_r_allow_rule(f, NA_character_), "allow"), info = f)
+  }
+})
