@@ -304,7 +304,7 @@ test_that("an emptied answer is taken back: the default holds again, in its word
     session$setInputs(q_save = 1L)
     expect_identical(qs$counts()$open, 0L)
     expect_setequal(.ai_api_answered(d)$send, c("demographics-1", "labs-1"))
-    expect_match(sent(), "arm: TRT01P (answer, Q1", fixed = TRUE)
+    expect_match(sent(), "arm -- TRT01A or TRT01P?: TRT01P (answer, Q1", fixed = TRUE)
     # changed once more: the default is still known
     put("demographics-1", "TRT01P, as randomised")
     session$setInputs(q_save = 2L)
@@ -319,8 +319,9 @@ test_that("an emptied answer is taken back: the default holds again, in its word
     expect_identical(qs$counts(), list(n = 2L, open = 2L))
     expect_identical(note("demographics-1"), "")
   })
-  # the file as before the answers, the person's line in it
-  expect_identical(readLines(f), first)
+  # the file as before the answers, the person's line in it, beside the answer changed on the way
+  expect_length(grep("TRT01P (replaced, Q1", readLines(f), fixed = TRUE), 1L)
+  expect_setequal(sub("^- D[0-9]+ ", "- ", grep("(replaced, ", readLines(f), value = TRUE, fixed = TRUE, invert = TRUE)), sub("^- D[0-9]+ ", "- ", first))
   q <- tfl_ai_api_questions(d)
   expect_false(any(q$answered))
   expect_length(.ai_api_answered(d)$send, 0L)

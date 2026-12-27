@@ -617,16 +617,14 @@ a line.  In a batch the question is not asked: take "yes" and note it in
 A decision is never applied to other reports at the moment it is made.
 Each report judges it when it is processed.
 
-What the sources of the questions' lines say, the strongest first; where two
-lines speak of one matter, the stronger one holds and the other is not used:
-
-- `answer, ...`, `person`, `chat, ...`: the person decided it.
-- `answered before, ...`: the person's answer to a question that is not
-  asked in these words any more.  It holds, unless a line above says otherwise.
-- `replaced, ...`: an older answer the person has given anew.  Do not use it.
-- `default, ...`: what was taken without an answer.
-- `default before, ...`: a default of a question not asked any more.  The
-  drafts so far were made with it; any other line on the matter goes first.
+Where two lines speak of one matter, one holds: **a person's decision goes
+before a default, and of the person's the newest.**  A person's are
+`person`, `chat, ...`, `answer, ...` and `answered before, ...` (an answer to
+a question not asked in these words any more); the date at the end of the
+source says when -- a line without one is older than one that has it.
+Defaults are `default, ...` and, last of all, `default before, ...` (its
+question is not asked any more; the drafts so far were made with it).
+`replaced, ...` is an answer the person has changed since: do not use it.
 
 ## When you are stuck
 

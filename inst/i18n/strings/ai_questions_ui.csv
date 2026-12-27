@@ -41,3 +41,5 @@
 "The question %s of %s is not asked any more as it stood there (a reply came in): nothing was saved.","%2$s の質問 %1$s は、AI の返信が届いて変わりました。何も保存していません。入力した文は残っています。今の質問を確かめてください。"
 "The study has no request %s any more (it was prepared again): %s is not asked now, nothing was written.","依頼 %s は、準備のやり直しでこの試験からなくなりました。質問 %s はもう聞かれていません。何も書いていません。"
 "Not every answer is in ai/decisions.md after the write: %s. Look at the file, and answer again.","保存したあと ai/decisions.md を読み直すと、入っていない答えがありました: %s。ファイルを確かめて、もう一度答えてください。"
+"Answered on","答えた日時"
+"Take back","取り消す"

@@ -13,48 +13,58 @@
 #  (6-6-6-6); tfl_ai_api_resend_answered() sends, when called, the requests
 #  with an answer that differs from the default taken (6-6-6-7).  A
 #  request sent again writes its questions anew, so its answered questions
-#  leave the list.  A question is its request and its words
-#  (.ai_api_question_key()); its number is only what is shown: every request
-#  counts its own from Q1, and a request sent again counts anew.  So
+#  leave the list.
+#
+#  A question is its request, its words and its reports (.ai_api_question_id());
+#  its number is only what is shown: a request sent again counts from Q1 anew.
+#  Nothing is taken for the same question because it is alike.  So
 #  ai/api/answers.yml keeps, by the id of each line of decisions.md that
-#  answers a question or holds its default, the question's words; the lines
-#  follow their question to its new number when a reply comes in
-#  (.ai_api_answers_rebind()).  The defaults' sources get the request then:
-#  `(default, Q<n>, <request>)`.
+#  answers a question or holds its default, the question; the lines follow it
+#  to its new number when a reply comes in (.ai_api_answers_rebind()).
+#  Which line holds where two speak of one matter is said once, in AGENTS.md:
+#  a person's before a default, of the answers the newest -- each has its date.
 
-# The source of an answer's line
-.ai_api_answer_source <- function(id, request) sprintf("answer, %s, %s", id, request)
+# The sources of the lines: an answer; one whose question is not asked any more
+# (6-6-6-4-2: still a decision of the file); one the person has changed since
+# (it stays in the file for the person and is not sent); a default; one whose
+# question is not asked any more.  `when`: when the answer was given
+.ai_api_line_source <- function(kind, id, request, when = NA_character_) {
+  paste0(kind, ", ", id, ", ", request, ifelse(is.na(when), "", paste0(", ", when)))
+}
+.ai_api_answer_when <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%S")
 
-# An answer whose question is no longer asked (6-6-6-4-2): its line stays a
-# decision of the file, its source says it was given before
-.ai_api_before_source <- function(id, request) sprintf("answered before, %s, %s", id, request)
-
-# An answer the person has given anew, in another line: it stays in the file
-# for the person and goes to nobody (6-6-6-4-2: the newest answer to a
-# question is the one that counts)
-.ai_api_replaced_source <- function(id, request) sprintf("replaced, %s, %s", id, request)
-
-# A question's text for "is it the same question": its number, BLOCKER and
-# the default it took aside, blanks and case aside.  Of a question in the
-# form of api-preamble.md the question alone, with its reports: the AI may
-# word the places and the choices otherwise when it is sent again
-.ai_api_question_key <- function(text) {
+# A question's words: its number, BLOCKER, its request, the places, the choices
+# and the default it took aside
+.ai_api_question_words <- function(text) {
   x <- sub("(?is)\\n\\s*(?:--\\s*)?(?:where|choices?|default taken|no default)\\s*[:\uff1a].*$", "", as.character(text),
            perl = TRUE)
   x <- sub("--\\s*default taken:.*$", "", x, ignore.case = TRUE)
-  x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?", "", x)
-  tolower(trimws(gsub("\\s+", " ", x)))
+  trimws(gsub("[\\s\u2028\u2029]+", " ", sub("^\\s*(-\\s*)?Q[0-9]+[:.]?\\s+(BLOCKER[:.]?\\s+)?", "", x), perl = TRUE))
 }
 
-# Which of the texts `new` asks what `text` did (NA: none): the same key, else
-# the one with the same words where only one of the two names its reports
-.ai_api_question_match <- function(text, new) {
-  j <- match(.ai_api_question_key(text), .ai_api_question_key(new))
-  if (!is.na(j) || !length(new)) return(j)
-  bare <- function(x) sub("^(\\[[^]]*\\]\\s*)?([a-z0-9._, -]*[0-9][a-z0-9._, -]*[:\uff1a]\\s*)?", "", .ai_api_question_key(x))
-  named <- function(x) grepl("^(\\[[^]]*\\]\\s*)?[a-z0-9._, -]*[0-9][a-z0-9._, -]*[:\uff1a]\\s*", .ai_api_question_key(x))
-  at <- which(bare(new) == bare(text))
-  if (length(at) == 1L && nzchar(bare(text)) && !identical(named(new[at]), named(text))) at else NA_integer_
+# The same for "is it the same question" as it is typed: blanks and case aside.
+# The AI may word the places and the choices otherwise when it is sent again
+.ai_api_question_key <- function(text) tolower(.ai_api_question_words(text))
+
+# What a question asks of what, within its request: list(reports, words).  The
+# reports are those before the first colon, when only reports of the request
+# stand there (`ids`); none named: all of them
+.ai_api_question_split <- function(text, ids = character()) {
+  x <- sub("^\\[[^]]*\\]\\s*", "", .ai_api_question_words(text))
+  at <- regexpr("[:\uff1a]", x)
+  of <- if (at > 0L) strsplit(substr(x, 1L, at - 1L), "\\s*(?:,|\u3001|\u30fb|/|&|\\band\\b)\\s*", perl = TRUE)[[1L]]
+  of <- match(tolower(of[nzchar(of)]), tolower(ids))
+  if (!length(of) || anyNA(of)) return(list(reports = ids, words = x))
+  list(reports = ids[sort(unique(of))], words = trimws(substring(x, at + 1L)))
+}
+
+# A question, within its request, as one text to compare: its reports and its
+# words
+.ai_api_question_id <- function(text, ids = character()) {
+  vapply(as.character(text), function(x) {
+    q <- .ai_api_question_split(x, ids)
+    paste0(paste(sort(tolower(q$reports)), collapse = ","), "|", tolower(q$words))
+  }, "", USE.NAMES = FALSE)
 }
 
 # What each answer was the answer to (ai/api/answers.yml; by the id of its
@@ -72,13 +82,13 @@
 }
 
 # The answers a request is sent with: the lines of decisions.md that are a
-# person's answer to one of its questions (id, decision), read just before
-# its message is made
+# person's answer to one of its questions (id, decision; q: its number), read
+# just before its message is made
 .ai_api_answers_sent <- function(study_dir, request) {
   dec <- tfl_ai_decisions_read(study_dir)
-  rx <- "^answer,\\s*(Q[0-9]+),\\s*(.*)$"
-  src <- ifelse(is.na(dec$source), "", dec$source)
-  dec[grepl(rx, src) & trimws(sub(rx, "\\2", src)) == request, c("id", "decision"), drop = FALSE]
+  src <- .ai_api_sources(dec$source)
+  at <- which(src$kind %in% "answer" & src$request %in% request)
+  data.frame(dec[at, c("id", "decision"), drop = FALSE], q = src$id[at])
 }
 
 # The questions a new reply does not ask, whose answer was saved (or
@@ -91,13 +101,11 @@
   now <- .ai_api_answers_sent(study_dir, request)
   now <- now[!paste(now$id, now$decision) %in% paste(sent$id, sent$decision), , drop = FALSE]
   if (!nrow(now)) return(list())
-  dec <- tfl_ai_decisions_read(study_dir)
   old <- .ai_api_questions_read(study_dir)
-  old <- old[old$request == request & !is.na(old$id), , drop = FALSE]
-  src <- dec$source[match(now$id, dec$id)]
-  old <- old[.ai_api_answer_source(old$id, request) %in% src, , drop = FALSE]
+  old <- old[old$request == request & old$id %in% now$q, , drop = FALSE]
   text <- vapply(questions, function(q) as.character(q$text %||% "")[1L], "")
-  old <- old[!.ai_api_question_key(old$text) %in% .ai_api_question_key(text), , drop = FALSE]
+  ids <- .ai_api_request_ids(study_dir)[[request]]
+  old <- old[!.ai_api_question_id(old$text, ids) %in% .ai_api_question_id(text, ids), , drop = FALSE]
   used <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
   lapply(seq_len(nrow(old)), function(i) {
     id <- old$id[i]
@@ -112,18 +120,22 @@
 }
 
 # The sources of decisions.md's lines taken apart: `kind` ("answer", "answered
-# before", "replaced", "default", "default before"; NA another source), `id` the question's
-# number, `request`.  Read as a person or an agent may write them, too: any
-# case, blanks aside.  A default's request is NA in a line of before it was
-# written (or of an agent on this PC), as is what is no request of `requests`
+# before", "replaced", "default", "default before"; NA another source), `id`
+# the question's number, `request`, `when`.  Read as a person or an agent may
+# write them, too: any case, blanks aside.  A default's request is NA in a line
+# of before it was written (or of an agent on this PC), as is what is no
+# request of `requests`
 .ai_api_sources <- function(source, requests = character()) {
-  rx <- "(?i)^\\s*(answered before|answer|replaced|default before|default)\\s*,\\s*(Q[0-9]+)\\b\\s*,?\\s*(.*?)\\s*$"
+  rx <- paste0("(?i)^\\s*(answered before|answer|replaced|default before|default)\\s*,\\s*(Q[0-9]+)\\b\\s*,?\\s*(.*?)\\s*",
+               "(?:,\\s*([0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9:]{5,8})?))?\\s*$")
   src <- ifelse(is.na(source), "", source)
   hit <- grepl(rx, src, perl = TRUE)
-  get <- function(k) ifelse(hit, sub(rx, k, src, perl = TRUE), NA_character_)
-  out <- data.frame(kind = tolower(get("\\1")), id = toupper(get("\\2")), request = get("\\3"), stringsAsFactors = FALSE)
+  get <- function(k) {
+    x <- ifelse(hit, sub(rx, k, src, perl = TRUE), NA_character_)
+    ifelse(nzchar(x), x, NA_character_)
+  }
+  out <- data.frame(kind = tolower(get("\\1")), id = toupper(get("\\2")), request = get("\\3"), when = get("\\4"), stringsAsFactors = FALSE)
   out$request[out$kind %in% "default" & !out$request %in% requests] <- NA_character_
-  out$request[!nzchar(out$request)] <- NA_character_
   out
 }
 
@@ -136,12 +148,12 @@
   r
 }
 
-# The words each line of `dec` answers or takes a default for, as their key; NA
-# where they are not known
-.ai_api_line_keys <- function(rec, dec, src) {
+# The question each line of `dec` is for (.ai_api_question_id()); NA where it
+# is not kept
+.ai_api_line_questions <- function(rec, dec, src, ids) {
   vapply(seq_len(nrow(dec)), function(k) {
     r <- .ai_api_line_rec(rec, dec, src, k)
-    if (length(r$question)) .ai_api_question_key(r$question)[1L] else NA_character_
+    if (length(r$question)) .ai_api_question_id(r$question, ids[[r$request]])[1L] else NA_character_
   }, "")
 }
 
@@ -163,142 +175,97 @@
 }
 
 # A request's questions are written anew (a reply came): each of its lines in
-# decisions.md follows its question.  An answer or a default whose question
-# the new reply asks too gets the question's new number; else it is one
-# "given before" (6-6-6-4-2), or a "default before": still a decision, as
-# the drafts were made with it, but no number's.  A default the reply just
-# wrote (`new` in ai/api/answers.yml, .ai_api_merge()) is the new question's
-# of its number, and takes the place of the older one of that question.  So
-# does one the reply says again under a number of its own (`says`): the AI
-# worded the question otherwise, and its default is the same.  An answer
-# stays in force over a default the reply took for its question again, and one
-# "given before" is the question's again when it comes back in the same words.
+# decisions.md follows its question.  An answer or a default whose question is
+# asked now gets its number; else it is "answered before", or a "default
+# before": still a decision, as the drafts were made with it, but no
+# number's.  A default the reply just wrote (`new` in ai/api/answers.yml,
+# .ai_api_merge()) is its own question's; so is a line of the file it says
+# again under a number of its own (`says`), when the line's question is not
+# asked.  Of one question: an answer takes the place of a default (which is
+# kept with it, for when it is taken back), a new default that of the older.
 # `questions`: the new ones (list(id, text)).  Called under the lock, before
 # the questions file is written (the old file is read).
 .ai_api_answers_rebind <- function(study_dir, request, questions) {
   rec <- .ai_api_lines_tie(study_dir, request, fresh = FALSE)
   dec <- tfl_ai_decisions_read(study_dir)
-  src <- .ai_api_sources(dec$source, names(.ai_api_request_ids(study_dir)))
-  is_new <- vapply(seq_len(nrow(dec)), function(k) isTRUE(.ai_api_line_rec(rec, dec, src, k)$new), NA)
-  text_of <- function(q) as.character(q$text %||% "")[1L]
-  new_id <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
-  new_text <- vapply(questions, text_of, "")
+  ids <- .ai_api_request_ids(study_dir)
+  src <- .ai_api_sources(dec$source, names(ids))
+  of <- lapply(seq_len(nrow(dec)), function(k) .ai_api_line_rec(rec, dec, src, k))
   own <- vapply(seq_len(nrow(dec)), function(k) {
-    r <- .ai_api_line_rec(rec, dec, src, k)
-    grepl("^D[0-9]+$", dec$id[k]) && src$kind[k] %in% c("answer", "answered before", "default", "default before") &&
-      identical(as.character(if (is.na(src$request[k])) r$request %||% NA else src$request[k])[1L], request)
+    from <- if (is.na(src$request[k])) of[[k]]$request else src$request[k]
+    grepl("^D[0-9]+$", dec$id[k]) && identical(as.character(from), request) && !src$kind[k] %in% c(NA, "replaced")
   }, NA)
   if (!any(own)) return(invisible(0L))
+  new_id <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
+  new_text <- vapply(questions, function(q) as.character(q$text %||% "")[1L], "")
+  is_new <- vapply(of, function(r) isTRUE(r$new), NA)
   is_answer <- src$kind %in% c("answer", "answered before")
   # (the question each line is for now, by its place in `questions`)
-  at <- rep(NA_integer_, nrow(dec))
+  at <- match(.ai_api_line_questions(rec, dec, src, ids), .ai_api_question_id(new_text, ids[[request]]))
+  at[is_new] <- match(src$id[is_new], new_id)
+  at[!own | is.na(new_id[at])] <- NA_integer_
+  for (k in which(own & !is_answer & is.na(at))) {
+    j <- match(of[[k]]$says %||% NA_character_, new_id)
+    if (!is.na(j) && !j %in% at) at[k] <- j
+  }
+  kind <- ifelse(is_answer, ifelse(is.na(at), "answered before", "answer"), ifelse(is.na(at), "default before", "default"))
+  gone <- rep(FALSE, nrow(dec))
+  for (j in unique(at[!is.na(at)])) {
+    a <- which(at %in% j & is_answer)
+    d <- which(at %in% j & !is_answer)
+    if (length(a)) {
+      # (an answer that comes back beside a newer one of the same question)
+      last <- a[order(src$when[a], a, na.last = FALSE)][length(a)]
+      kind[a[dec$decision[a] != dec$decision[last]]] <- "replaced"
+      if (length(d) && !length(of[[last]]$default)) of[[last]]$default <- .ai_api_default_kept(dec[d[length(d)], ])
+      gone[d] <- TRUE
+    } else gone[d[!is_new[d] & dec$scope[d] %in% dec$scope[d[is_new[d]]]]] <- TRUE
+  }
+  to <- .ai_api_line_source(kind, ifelse(is.na(at), src$id, new_id[at]), request, src$when)
   for (k in which(own)) {
-    r <- .ai_api_line_rec(rec, dec, src, k)
-    at[k] <- if (is_new[k]) match(src$id[k], new_id) else if (length(r$question)) .ai_api_question_match(r$question, new_text) else NA_integer_
+    r <- of[[k]]
+    text <- if (is.na(at[k])) r$question else new_text[at[k]]
+    rec[[dec$id[k]]] <- c(list(request = request, id = .ai_api_sources(to[k], request)$id), if (length(text)) list(question = text),
+                          if (length(r$default)) list(default = r$default))
   }
-  at[!is.na(at) & is.na(new_id[at])] <- NA_integer_
-  # (a default the reply said again: the question's of the number it gave, when
-  # no other line is)
-  for (k in which(own & is.na(at) & src$kind %in% c("default", "default before"))) {
-    says <- .ai_api_line_rec(rec, dec, src, k)$says
-    j <- if (length(says)) match(says$id, new_id) else NA_integer_
-    if (is.na(j) || j %in% at) next
-    if (isTRUE(says$sure) || isTRUE(.ai_api_same(dec$decision[k], .ai_api_default_taken(new_text[j])))) at[k] <- j
+  changed <- which(own & to != dec$source)
+  if (length(changed)) {
+    dec$source[changed] <- to[changed]
+    tfl_ai_decisions_write(study_dir, dec[changed, , drop = FALSE])
   }
-  # (an answer the reply says again as its own default for a question in other
-  # words: not that question's answer, but the one a new answer replaces)
-  link <- lapply(seq_len(nrow(dec)), function(k) {
-    r <- if (own[k] && is_answer[k] && is.na(at[k])) .ai_api_line_rec(rec, dec, src, k)
-    j <- if (length(r$says)) match(r$says$id, new_id) else NA_integer_
-    if (!is.na(j) && (isTRUE(r$says$sure) || isTRUE(.ai_api_same(dec$decision[k], .ai_api_default_taken(new_text[j]))))) new_text[j] else r$link
-  })
-  # (one answer in force: one given before comes back only where there is none)
-  back <- own & src$kind %in% "answered before" & !is.na(at)
-  at[back & (at %in% at[own & src$kind %in% "answer"] | duplicated(ifelse(back, at, -seq_along(at)), fromLast = TRUE))] <- NA_integer_
-  changed <- list()
-  for (k in which(own)) {
-    r <- .ai_api_line_rec(rec, dec, src, k)
-    j <- at[k]
-    text <- if (is.na(j)) r$question else new_text[j]
-    id <- if (is.na(j)) src$id[k] else new_id[j]
-    to <- (if (is_answer[k]) { if (is.na(j)) .ai_api_before_source else .ai_api_answer_source } else
-      if (is.na(j)) .ai_api_default_before else .ai_api_default_source)(id, request)
-    # (a default the reply took again for a question the person has answered:
-    # kept with the answer, for when it is taken back)
-    default <- r$default
-    if (is_answer[k] && !is.na(j) && !length(default)) {
-      d <- which(own & is_new & !is_answer & at %in% j)[1L]
-      if (!is.na(d)) default <- list(decision = dec$decision[d], source = .ai_api_default_source(id, request))
-    }
-    rec[[dec$id[k]]] <- c(list(request = request, id = id), if (length(text)) list(question = text),
-                          if (length(default)) list(default = default), if (length(link[[k]])) list(link = link[[k]]))
-    if (!identical(to, dec$source[k])) {
-      changed[[length(changed) + 1L]] <- data.frame(id = dec$id[k], line = dec$line[k], scope = dec$scope[k], topic = dec$topic[k],
-                                                    decision = dec$decision[k], source = to, stringsAsFactors = FALSE)
-    }
-  }
-  if (length(changed)) tfl_ai_decisions_write(study_dir, do.call(rbind, changed))
-  # (lines that say something else on the same matter: an older default where the
-  # reply took one for the question, or on the same topic, again; any default
-  # where the question has its answer)
-  fresh <- own & is_new & !is_answer
-  old <- own & !is_answer & (
-    (!is_new & !is.na(at) & paste(at, dec$scope) %in% paste(at, dec$scope)[fresh]) |
-      (!is_new & is.na(at) & paste(dec$scope, dec$topic) %in% paste(dec$scope, dec$topic)[fresh]) |
-      (!is.na(at) & at %in% at[own & is_answer]))
-  if (any(old)) {
-    f <- file.path(study_dir, "ai", "decisions.md")
-    .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-dec$line[old]], f)
-    rec <- rec[setdiff(names(rec), dec$id[old])]
+  if (any(gone)) {
+    .ai_api_lines_drop(study_dir, dec$line[gone])
+    rec <- rec[setdiff(names(rec), dec$id[gone])]
   }
   .ai_api_answers_write(study_dir, rec)
   invisible(length(changed))
 }
 
+# A default's line as it is kept with the answer that takes its place
+.ai_api_default_kept <- function(d) list(decision = d$decision, source = d$source, topic = d$topic)
+
+# Lines of decisions.md taken out (`line`: their places)
+.ai_api_lines_drop <- function(study_dir, line) {
+  f <- file.path(study_dir, "ai", "decisions.md")
+  .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-line], f)
+}
+
 # The answers given before (6-6-6-4-2): the lines of decisions.md that are a
 # person's answer to a question no longer asked -- request, id (the number
 # it had), topic, question (NA for a line of before this was kept), answer,
-# decision (the line's id).  They are still decisions of the file.
+# when (NA: not known), decision (the line's id).  They are still decisions
+# of the file.
 .ai_api_answers_before <- function(study_dir) {
   dec <- tfl_ai_decisions_read(study_dir)
-  src <- ifelse(is.na(dec$source), "", dec$source)
-  rx <- "^(answered before|answer),\\s*(Q[0-9]+),\\s*(.*)$"
-  at <- which(grepl(rx, src))
+  src <- .ai_api_sources(dec$source)
   q <- .ai_api_questions_read(study_dir)
-  asked <- paste(q$request, q$id)
-  req <- trimws(sub(rx, "\\3", src[at]))
-  qid <- sub(rx, "\\2", src[at])
-  keep <- grepl("^answered before", src[at]) | !paste(req, qid) %in% asked
   rec <- .ai_api_answers_read(study_dir)
-  at <- at[keep]
-  out <- data.frame(request = req[keep], id = qid[keep], topic = dec$topic[at],
-                    question = vapply(dec$id[at], function(d) as.character(rec[[d]]$question %||% NA_character_)[1L], ""),
-                    answer = dec$decision[at], decision = dec$id[at], stringsAsFactors = FALSE)
+  at <- which(src$kind %in% "answered before" | (src$kind %in% "answer" & !paste(src$request, src$id) %in% paste(q$request, q$id)))
+  out <- data.frame(request = src$request[at], id = src$id[at], topic = dec$topic[at],
+                    question = vapply(at, function(k) as.character(.ai_api_line_rec(rec, dec, src, k)$question %||% NA_character_)[1L], ""),
+                    answer = dec$decision[at], when = src$when[at], decision = dec$id[at], stringsAsFactors = FALSE)
   rownames(out) <- NULL
   out
-}
-
-# Questions just answered (`q`: request, text) that were answered before: the
-# older answers' lines are marked as replaced, and not sent any more.  A
-# line's question is known by its words, or by the reply that said the old
-# answer again as its default for the question (`link`,
-# .ai_api_answers_rebind()).  `back`: the answers were taken back, and the
-# older ones hold again.  Gives `rec`.  Called under the lock
-.ai_api_older_answers <- function(study_dir, rec, q, back = FALSE) {
-  dec <- tfl_ai_decisions_read(study_dir)
-  src <- .ai_api_sources(dec$source)
-  key <- function(request, text) paste(request, .ai_api_question_key(text))
-  mine <- key(q$request, q$text)
-  at <- which(src$kind %in% (if (back) "replaced" else "answered before"))
-  at <- at[vapply(at, function(k) {
-    r <- .ai_api_line_rec(rec, dec, src, k)
-    any(vapply(c(r$question, r$link), function(x) key(src$request[k], x) %in% mine, NA))
-  }, NA)]
-  if (!length(at)) return(rec)
-  x <- dec[at, , drop = FALSE]
-  x$source <- (if (back) .ai_api_before_source else .ai_api_replaced_source)(src$id[at], src$request[at])
-  tfl_ai_decisions_write(study_dir, x)
-  rec
 }
 
 # ai/decisions.md as it is sent: without the answers a newer one has replaced
@@ -330,7 +297,7 @@
 # it by half: each part is taken when it is there, five choices stay five,
 # and the default need not be among them.  The old one-line form (neither
 # `where:` nor `choices:`): NA and no rows, the text is shown as it stands.
-.ai_api_question_parts <- function(text, default = .ai_api_default_taken(text)) {
+.ai_api_question_parts <- function(text, default = .ai_api_default_taken(text), ids = NULL) {
   none <- list(question = NA_character_, where = NA_character_, no_default = NA_character_,
                choices = data.frame(text = character(), effect = character(), default = logical(),
                                     stringsAsFactors = FALSE))
@@ -352,8 +319,9 @@
   }
   head <- paste(trimws(lines[part == 0L]), collapse = " ")
   head <- sub("^Q[0-9]+(\\s+BLOCKER)?\\s*(\\[[^]]*\\])?\\s*", "", head)
-  # (the reports before the question: ids alone, then a colon)
-  head <- sub("^[A-Za-z0-9._, -]+(:\\s+|\uff1a\\s*)", "", head)
+  # (the reports before the question, then a colon: the request's (`ids`), or
+  # what reads like some where they are not known)
+  head <- if (is.null(ids)) sub("^[A-Za-z0-9._, -]+(:\\s+|\uff1a\\s*)", "", head) else .ai_api_question_split(head, ids)$words
   out <- none
   out$question <- if (nzchar(trimws(head))) trimws(head) else NA_character_
   out$where <- of("where")
@@ -433,109 +401,87 @@
                   r$request)
 }
 
-# The source of a default's line: its question and, since it is written so, its
-# request
-.ai_api_default_source <- function(id, request) sprintf("default, %s, %s", id, request)
-
-# A default whose question the request does not ask any more
-.ai_api_default_before <- function(id, request) sprintf("default before, %s, %s", id, request)
-
 # The lines of decisions.md (`dec`, tfl_ai_decisions_read()) of question `i` of
 # `q` (.ai_api_questions_read()'s): list(kind, at) -- its answer's, else its
-# default's (several: one a report), else none.  A line is the question's by
-# its words, which ai/api/answers.yml (`rec`) keeps for it; one whose words
-# are not kept (an earlier version's, an agent's on this PC, a person's own)
-# by the request and the number in its source.  A default's line without a
-# request ("default, Q1") is the question's when its scope has one of the
-# request's reports (`ids`: every request's) -- or, on no report by name (a
-# dataset, "all"), when no other request has a question of that number that
-# took a default.  Of several such lines those that say the default the
-# question names; none does: none is taken.  A BLOCKER took none
+# default's (several: one a report), else none.  A line is the question's when
+# ai/api/answers.yml (`rec`) says so (.ai_api_question_id()).  One of which it
+# says nothing (an earlier version's, an agent's on this PC, a person's own) is
+# the question's by the request and the number in its source.  A default's
+# without a request ("default, Q1"): when its scope has one of the request's
+# reports (`ids`: every request's) -- or, on no report by name (a dataset,
+# "all"), when no other request has a question of that number that took a
+# default.  Several such lines that say different things: none is taken.
+# A BLOCKER took none
 .ai_api_lines_of <- function(dec, q, i, ids, rec, fresh = TRUE) {
   request <- q$request[i]
   src <- .ai_api_sources(dec$source, names(ids))
-  key <- .ai_api_line_keys(rec, dec, src)
-  mine <- .ai_api_question_key(q$text[i])
+  of <- .ai_api_line_questions(rec, dec, src, ids)
+  mine <- .ai_api_question_id(q$text[i], ids[[request]])
   # (one a reply just wrote, whose questions are not written yet, only where
   # the question has no other)
   is_new <- vapply(seq_len(nrow(dec)), function(k) isTRUE(.ai_api_line_rec(rec, dec, src, k)$new), NA)
   named <- function(kind) {
     at <- which(src$kind %in% kind & src$request %in% request)
-    by_words <- at[key[at] %in% mine]
-    if (length(by_words)) return(by_words)
-    at <- at[is.na(key[at]) & src$id[at] == q$id[i]]
+    if (any(of[at] %in% mine)) return(at[of[at] %in% mine])
+    at <- at[is.na(of[at]) & src$id[at] == q$id[i]]
     if (any(!is_new[at])) at[!is_new[at]] else if (fresh) at else integer()
   }
   at <- named("answer")
   if (length(at)) return(list(kind = "answer", at = at))
   none <- list(kind = "none", at = integer())
   if (isTRUE(q$blocker[i])) return(none)
-  one <- function(at) {
-    if (length(at) < 2L || all(key[at] %in% mine)) return(at)
-    at[.ai_api_same(dec$decision[at], .ai_api_default_taken(q$text[i]))]
-  }
+  one <- function(at) if (length(unique(paste(dec$topic[at], dec$decision[at]))) > 1L) integer() else at
   at <- one(named("default"))
   if (!length(at)) {
     open <- which(grepl("^D[0-9]+$", dec$id) & src$kind %in% "default" & is.na(src$request) &
-                    ((is.na(key) & src$id == q$id[i]) | key %in% mine))
+                    ((is.na(of) & src$id == q$id[i]) | of %in% mine))
     scope <- lapply(strsplit(dec$scope[open], ",", fixed = TRUE), trimws)
     has <- function(x) vapply(scope, function(s) any(s %in% x), NA)
-    at <- one(open[has(ids[[request]])])
     others <- any(q$request != request & q$id %in% q$id[i] & !q$blocker)
-    if (!length(at) && !others) {
-      wide <- open[!has(unlist(ids, use.names = FALSE))]
-      if (length(wide) == 1L) at <- wide
-    }
+    at <- if (any(has(ids[[request]]))) one(open[has(ids[[request]])]) else if (!others) one(open[!has(unlist(ids, use.names = FALSE))])
   }
   if (length(at)) list(kind = "default", at = at) else none
 }
 
 # A question in the words of a decision's topic: an answer's line says what it
-# answers, to the AI too (6-6-6-4).  Without its number, choices and default;
-# with the reports it names when the request has more (`ids`); one line, and
-# no colon in it (it ends the topic)
+# answers, to the AI too (6-6-6-4).  With its reports where they are not all of
+# the request's (`ids`); one line, and no colon in it (it ends the topic)
 .ai_api_question_topic <- function(text, request, id, ids = character()) {
-  x <- .ai_api_question_parts(text)$question
-  if (is.na(x)) {
-    x <- sub("(?is)(\\s*(--\\s*)?default taken|\\n\\s*(--\\s*)?no default)\\s*[:\uff1a].*$", "", text, perl = TRUE)
-    x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?(\\[[^]]*\\]\\s*)?", "", x)
-    x <- sub("^[A-Za-z0-9._, -]*[0-9][A-Za-z0-9._, -]*(:\\s+|\uff1a\\s*)", "", x)
-  }
-  if (length(ids) > 1L) {
-    of <- ids[vapply(ids, function(r) grepl(paste0("(?<![A-Za-z0-9.-])", .ai_literal(r), "(?![A-Za-z0-9-])"), sub("(?s)[:\uff1a].*$", "", text, perl = TRUE),
-                                            perl = TRUE), NA)]
-    if (length(of) && length(of) < length(ids)) x <- paste0(paste(of, collapse = " and "), ", ", x)
-  }
-  x <- trimws(gsub("[\\s\u2028\u2029]+", " ", gsub(":", ",", x, fixed = TRUE), perl = TRUE))
+  q <- .ai_api_question_split(text, ids)
+  x <- if (length(q$reports) < length(ids)) paste0(paste(q$reports, collapse = " and "), ", ", q$words) else q$words
+  x <- trimws(gsub(":", ",", x, fixed = TRUE))
   # (a very long one: its beginning and its end, where the point often is)
   if (nchar(x) > 600L) x <- paste(substr(x, 1L, 350L), "...", substring(x, nchar(x) - 243L))
   if (nzchar(x)) x else paste(request, id)
 }
 
-# The answers' lines of before that name only the number ("labs-1 Q1") given
-# their question's words, before a request is sent: the AI is sent the file
+# The topic of an answer's line: the AI's own, where it had a default for the
+# question, and the question's words (`words`) -- two questions may have one topic
+.ai_api_answer_topic <- function(topic, words) {
+  if (is.na(topic) || grepl("^\\S+ Q[0-9]+$", topic) || identical(topic, words)) return(words)
+  if (grepl(" -- ", topic, fixed = TRUE)) topic else paste(topic, "--", words)
+}
+
+# The answers' lines of before, without their question's words, given them
+# before a request is sent: the AI is sent the file
 .ai_api_topics_in_words <- function(study_dir) {
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
   dec <- tfl_ai_decisions_read(study_dir)
   src <- .ai_api_sources(dec$source)
-  at <- which(src$kind %in% c("answer", "answered before") & grepl("^\\S+ Q[0-9]+$", dec$topic) & dec$topic == paste(src$request, sub("^.* ", "", dec$topic)))
-  if (!length(at)) return(invisible(0L))
   rec <- .ai_api_answers_read(study_dir)
   q <- .ai_api_questions_read(study_dir)
   ids <- .ai_api_request_ids(study_dir)
-  topic <- vapply(at, function(k) {
+  topic <- dec$topic
+  for (k in which(src$kind %in% c("answer", "answered before"))) {
     text <- .ai_api_line_rec(rec, dec, src, k)$question
     if (!length(text) && src$kind[k] == "answer") text <- q$text[q$request %in% src$request[k] & q$id %in% src$id[k]]
-    if (length(text) == 1L) .ai_api_question_topic(text, src$request[k], src$id[k], ids[[src$request[k]]]) else dec$topic[k]
-  }, "")
-  new <- topic != dec$topic[at]
-  if (any(new)) {
-    x <- dec[at[new], , drop = FALSE]
-    x$topic <- topic[new]
-    tfl_ai_decisions_write(study_dir, x)
+    if (length(text) == 1L) topic[k] <- .ai_api_answer_topic(topic[k], .ai_api_question_topic(text, src$request[k], src$id[k], ids[[src$request[k]]]))
   }
-  invisible(sum(new))
+  new <- which(topic != dec$topic)
+  dec$topic <- topic
+  if (length(new)) tfl_ai_decisions_write(study_dir, dec[new, , drop = FALSE])
+  invisible(length(new))
 }
 
 #' The questions of a study's AI API requests, and their answers
@@ -554,10 +500,14 @@
 #' [tfl_ai_decisions_write()]; its source becomes `(answer, Q<n>,
 #' <request>)`.  A question with no such line (a BLOCKER: there was no
 #' default) gets a new line, its scope the request's reports and its topic
-#' the question's words.  An answer follows its question when its request is
-#' sent again and the questions get other numbers.  The file's
+#' the question's words.  A question is its request, its words and its
+#' reports: its answer follows it when the request is sent again and the
+#' questions get other numbers.  The file's
 #' other lines are kept.  Answering a question again replaces its answer,
-#' also when the AI asked it anew and the answer given before was kept.
+#' also when the AI asked it anew and the answer given before was kept: the
+#' older one stays in the file, marked `replaced`, and is not sent.  Each
+#' answer's line has its date; of two answers on one matter the AI goes by
+#' the newest.
 #' `tfl_ai_api_answer_withdraw()` takes answers back: the default the AI
 #' took is the decision again, in its words; the line of a question with no
 #' default goes.  It sends nothing either: a draft the AI has written with
@@ -570,10 +520,13 @@
 #'   `"<request>:Q2"`).
 #' @param questions The questions whose answers are taken back: `"Q2"` or
 #'   `"<request>:Q2"`, several in a vector, or a data frame with `id` and
-#'   `request`.  One with no answer is left as it is.
+#'   `request`.  One with no answer is left as it is.  An answer to a
+#'   question not asked any more: the id of its line in `ai/decisions.md`
+#'   (`"D3"`).
 #' @return `tfl_ai_api_questions()`: a data frame, a row a question:
 #'   `request`, `id`, `text`, `blocker`, `default_taken` (the default the
-#'   AI took; `NA` for a BLOCKER), `answered`, `answer`; `late`: answered
+#'   AI took; `NA` for a BLOCKER), `answered`, `answer`, `answered_at` (when;
+#'   `NA`, not known: an earlier version's); `late`: answered
 #'   after its request was sent, so the drafts are written without the
 #'   answer; the question taken
 #'   apart: `question` (alone), `where` (the places in the documents),
@@ -612,6 +565,7 @@ tfl_ai_api_questions <- function(study_dir) {
   q$default_taken[q$blocker] <- NA_character_
   q$answered <- rep(FALSE, nrow(q))
   q$answer <- rep(NA_character_, nrow(q))
+  q$answered_at <- rep(NA_character_, nrow(q))
   for (i in seq_len(nrow(q))) {
     if (is.na(q$id[i])) next
     l <- .ai_api_lines_of(dec, q, i, ids, rec)
@@ -620,11 +574,12 @@ tfl_ai_api_questions <- function(study_dir) {
     if (identical(l$kind, "answer")) {
       q$answered[i] <- TRUE
       q$answer[i] <- dec$decision[at]
+      q$answered_at[i] <- .ai_api_sources(dec$source[at])$when
     } else if (is.na(q$default_taken[i]) && !q$blocker[i]) {
       q$default_taken[i] <- dec$decision[at]
     }
   }
-  p <- lapply(seq_len(nrow(q)), function(i) .ai_api_question_parts(q$text[i], q$default_taken[i]))
+  p <- lapply(seq_len(nrow(q)), function(i) .ai_api_question_parts(q$text[i], q$default_taken[i], as.character(ids[[q$request[i]]])))
   # (the default given by its letter, "(a)" or "(a) TRT01A": the choice's text)
   for (i in seq_along(p)) {
     d <- p[[i]]$choices
@@ -679,39 +634,43 @@ tfl_ai_api_answer <- function(study_dir, answers) {
   ids <- .ai_api_request_ids(study_dir)
   rec <- .ai_api_answers_read(study_dir)
   src <- .ai_api_sources(dec$source, names(ids))
+  none <- unique(q$request[at][lengths(ids[q$request[at]]) == 0L])
+  if (length(none)) .ai_api_stop("The study has no request ", paste(none, collapse = ", "), " with reports: nothing was written.")
   # (a question given twice in one call: the last answer)
-  last <- which(!duplicated(at, fromLast = TRUE))
-  for (i in last) {
+  for (i in which(!duplicated(at, fromLast = TRUE))) {
     r <- q$request[at[i]]
     id <- q$id[at[i]]
-    k <- .ai_api_lines_of(dec, q, at[i], ids, rec)$at
-    if (!length(k) && !length(ids[[r]])) {
-      .ai_api_stop("The study has no request ", r, " with reports: ", id, " was not answered, nothing was written.")
-    }
+    l <- .ai_api_lines_of(dec, q, at[i], ids, rec)
+    k <- l$at
+    if (l$kind == "answer" && all(dec$decision[k] == a$answer[i])) next
     words <- .ai_api_question_topic(q$text[at[i]], r, id, ids[[r]])
-    tell <- function(topic) ifelse(is.na(topic) | grepl(paste0("^", gsub("([.])", "\\\\\\1", r), " Q[0-9]+$"), topic), words, topic)
-    x <- if (length(k)) dec[k, c("id", "line", "scope", "topic"), drop = FALSE] else
-      data.frame(id = NA_character_, line = NA_integer_, scope = paste(ids[[r]], collapse = ", "), topic = NA_character_, stringsAsFactors = FALSE)
-    x$topic <- tell(x$topic)
-    x$decision <- rep(a$answer[i], nrow(x))
-    x$source <- rep(.ai_api_answer_source(id, r), nrow(x))
-    # 6-6-6-4: into decisions.md, the defaults' lines replaced
+    kept <- lapply(k, function(k) if (l$kind == "default") .ai_api_default_kept(dec[k, ]) else .ai_api_line_rec(rec, dec, src, k)$default)
+    x <- if (length(k)) dec[k, , drop = FALSE] else
+      data.frame(id = NA_character_, scope = paste(ids[[r]], collapse = ", "), topic = NA_character_, decision = NA_character_, source = NA_character_, line = NA_integer_)
+    x$topic <- vapply(x$topic, .ai_api_answer_topic, "", words = words)
+    x$decision <- a$answer[i]
+    x$source <- .ai_api_line_source("answer", id, r, .ai_api_answer_when())
+    # 6-6-6-4: into decisions.md: in a default's place; an answer changed gets a
+    # line of its own, the older one stays for the person
+    if (l$kind == "answer") {
+      old <- dec[k, , drop = FALSE]
+      old$source <- .ai_api_line_source("replaced", src$id[k], r, src$when[k])
+      x$id <- NA_character_
+      x$line <- NA_integer_
+      x <- rbind(old, x)
+    }
     was <- dec
     tfl_ai_decisions_write(study_dir, x)
     dec <- tfl_ai_decisions_read(study_dir)
-    # (what each line answers, kept with it: 6-6-6-4-2; and the default's words
-    # as the AI wrote them, for an answer taken back)
-    # (a line that is not there: said below)
-    at_now <- if (length(k)) match(was$line[k], dec$line) else if (nrow(dec) > nrow(was)) nrow(dec)
-    for (n in at_now[!is.na(at_now)]) {
-      m <- if (length(k)) match(dec$line[n], was$line) else NA_integer_
-      kept <- if (is.na(m)) NULL else if (src$kind[m] %in% "default") list(decision = was$decision[m], source = was$source[m]) else
-        .ai_api_line_rec(rec, was, src, m)$default
-      rec[[dec$id[n]]] <- c(list(request = r, id = id, question = q$text[at[i]]), if (length(kept)) list(default = kept))
-    }
     src <- .ai_api_sources(dec$source, names(ids))
+    # (what each line answers, kept with it: 6-6-6-4-2)
+    now <- if (l$kind == "default") k else setdiff(seq_len(nrow(dec)), seq_len(nrow(was)))
+    for (n in seq_along(now)) {
+      rec[[dec$id[now[n]]]] <- c(list(request = r, id = id, question = q$text[at[i]]),
+                                 if (length(kept) >= n && length(kept[[n]])) list(default = kept[[n]]))
+    }
   }
-  .ai_api_answers_write(study_dir, .ai_api_older_answers(study_dir, rec, q[at, , drop = FALSE]))
+  .ai_api_answers_write(study_dir, rec)
   # 6-6-6-7: the same as the default taken, or not (a BLOCKER had none)
   differs <- q$blocker[at] | q$late[at] | !.ai_api_same(a$answer, q$default_taken[at])
   reqs <- unique(q$request[at])
@@ -747,17 +706,16 @@ tfl_ai_api_answer <- function(study_dir, answers) {
 .ai_api_answers_misplaced <- function(study_dir) {
   dec <- tfl_ai_decisions_read(study_dir)
   ids <- .ai_api_request_ids(study_dir)
-  rx <- "^(?:answered before|answer),\\s*(Q[0-9]+),\\s*(.*)$"
-  src <- ifelse(is.na(dec$source), "", dec$source)
-  at <- which(grepl(rx, src, perl = TRUE))
-  request <- trimws(sub(rx, "\\2", src[at], perl = TRUE))
+  src <- .ai_api_sources(dec$source)
+  at <- which(src$kind %in% c("answer", "answered before"))
+  request <- src$request[at]
   scope <- lapply(strsplit(dec$scope[at], ",", fixed = TRUE), trimws)
   bad <- vapply(seq_along(at), function(i) {
     own <- ids[[request[i]]]
     length(own) > 0L && length(scope[[i]]) > 0L && !any(scope[[i]] %in% own) && all(scope[[i]] %in% unlist(ids, use.names = FALSE))
   }, NA)
   at <- at[bad]
-  id <- sub(rx, "\\1", src[at], perl = TRUE)
+  id <- src$id[at]
   q <- if (length(at)) tfl_ai_api_questions(study_dir)
   other <- vapply(seq_along(at), function(i) {
     r <- names(ids)[vapply(ids, function(x) any(scope[[which(bad)[i]]] %in% x), NA)]
@@ -809,41 +767,47 @@ tfl_ai_api_answer_withdraw <- function(study_dir, questions) {
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
   q <- tfl_ai_api_questions(study_dir)
-  a$question <- if (is.data.frame(questions) && "question" %in% names(questions)) as.character(questions$question) else a$question
-  at <- unique(.ai_api_question_at(q, a, study_dir))
-  at <- at[q$answered[at]]
   dec <- tfl_ai_decisions_read(study_dir)
   ids <- .ai_api_request_ids(study_dir)
   rec <- .ai_api_answers_read(study_dir)
   src <- .ai_api_sources(dec$source, names(ids))
-  out <- data.frame(request = q$request[at], id = q$id[at], default = rep(NA_character_, length(at)), stringsAsFactors = FALSE)
-  back <- list()
+  # (one given before, by its line's id)
+  by_line <- grepl("^D[0-9]+$", a$id)
+  before <- which(dec$id %in% a$id[by_line] & src$kind %in% "answered before")
+  if (!all(a$id[by_line] %in% dec$id[before])) {
+    .ai_api_stop("No answer given before in the line ", paste(setdiff(a$id[by_line], dec$id[before]), collapse = ", "), " of ai/decisions.md: nothing was written.")
+  }
+  at <- unique(.ai_api_question_at(q, a[!by_line, , drop = FALSE], study_dir))
+  at <- at[q$answered[at]]
+  lines <- c(lapply(at, function(i) .ai_api_lines_of(dec, q, i, ids, rec)$at), as.list(before))
+  out <- data.frame(request = c(q$request[at], src$request[before]), id = c(q$id[at], src$id[before]),
+                    default = c(q$default_taken[at], rep(NA_character_, length(before))), stringsAsFactors = FALSE)
   gone <- integer()
-  for (i in seq_along(at)) {
-    for (k in .ai_api_lines_of(dec, q, at[i], ids, rec)$at) {
-      was <- .ai_api_line_rec(rec, dec, src, k)$default
-      default <- if (length(was$decision)) as.character(was$decision)[1L] else q$default_taken[at[i]]
+  for (i in seq_along(lines)) {
+    kind <- if (i > length(at)) "default before" else "default"
+    for (k in lines[[i]]) {
+      was <- .ai_api_line_rec(rec, dec, src, k)
+      default <- as.character(was$default$decision %||% out$default[i])[1L]
       rec[[dec$id[k]]] <- NULL
-      if (is.na(default) || !nzchar(default)) {
-        gone <- c(gone, dec$line[k])
+      out$default[i] <- if (nzchar(default)) default else NA_character_
+      if (is.na(out$default[i])) {
+        gone <- c(gone, k)
         next
       }
-      out$default[i] <- default
+      dec$decision[k] <- default
+      dec$topic[k] <- was$default$topic %||% sub(" -- .*$", "", dec$topic[k])
       # (its source as it was, unless the question has another number by now)
-      of <- .ai_api_sources(as.character(was$source %||% NA)[1L], names(ids))
-      source <- if (of$id %in% out$id[i]) as.character(was$source)[1L] else .ai_api_default_source(out$id[i], out$request[i])
-      back[[length(back) + 1L]] <- data.frame(dec[k, c("id", "line", "scope", "topic"), drop = FALSE], decision = default, source = source,
-                                              stringsAsFactors = FALSE)
-      rec[[dec$id[k]]] <- list(request = out$request[i], id = out$id[i], question = q$text[at[i]])
+      of <- .ai_api_sources(as.character(was$default$source %||% NA)[1L], names(ids))
+      dec$source[k] <- if (kind == "default" && of$id %in% out$id[i]) was$default$source else .ai_api_line_source(kind, out$id[i], out$request[i])
+      text <- if (i > length(at)) was$question else q$text[at[i]]
+      rec[[dec$id[k]]] <- c(list(request = out$request[i], id = out$id[i]), if (length(text)) list(question = text))
     }
   }
   # (the default's line again, where it was; a question with none: no line)
-  if (length(back)) tfl_ai_decisions_write(study_dir, do.call(rbind, back))
-  if (length(gone)) {
-    f <- file.path(study_dir, "ai", "decisions.md")
-    .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-gone], f)
-  }
-  if (length(at)) .ai_api_answers_write(study_dir, .ai_api_older_answers(study_dir, rec, q[at, , drop = FALSE], back = TRUE))
+  back <- setdiff(unlist(lines), gone)
+  if (length(back)) tfl_ai_decisions_write(study_dir, dec[back, , drop = FALSE])
+  if (length(gone)) .ai_api_lines_drop(study_dir, dec$line[gone])
+  if (nrow(out)) .ai_api_answers_write(study_dir, rec)
   message(sprintf("Took back %d answer%s in ai/decisions.md. Nothing was sent.", nrow(out), if (nrow(out) == 1L) "" else "s"))
   invisible(out)
 }

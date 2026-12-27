@@ -5,6 +5,8 @@
 api_body_request <- function(b) {
   sub("^.*This run's batch is this one request: ([^ ]+)[.] .*$", "\\1", b$messages[[1L]]$content[[1L]]$text)
 }
+# an answer's date aside
+no_date <- function(x) sub(", 20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9:]{8}(\\)?)$", "\\1", x)
 api_file <- function(path, lines) sprintf("<file path=\"%s\">\n%s\n</file>\n", path, paste(lines, collapse = "\n"))
 
 test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only the changed requests sent again", {
@@ -48,10 +50,10 @@ test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only t
   expect_true(any(grepl("Nothing was sent", msgs, fixed = TRUE)))
   expect_identical(res$request, c("demographics-1", "ae-1", "labs-1"))
   expect_identical(res$differs, c(FALSE, TRUE, TRUE))
-  answered <- c("- D1 [T-14-1-1] treatment_var.SAF: TRT01A (answer, Q1, demographics-1)",
-                "- D2 [T-14-3-1] teae.where: TRTEMFL == \"Y\" & AESER == \"Y\" (answer, Q2, ae-1)",
+  answered <- c("- D1 [T-14-1-1] treatment_var.SAF -- TRT01A or TRT01P?: TRT01A (answer, Q1, demographics-1)",
+                "- D2 [T-14-3-1] teae.where -- which events are treatment-emergent?: TRTEMFL == \"Y\" & AESER == \"Y\" (answer, Q2, ae-1)",
                 "- D3 [T-14-3-5] which parameters? ALT, AST or all: ALT and AST (answer, Q3, labs-1)")
-  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, answered))
+  expect_identical(no_date(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8")), c(head, answered))
   q <- tfl_ai_api_questions(d)
   expect_identical(q$answered, c(TRUE, TRUE, TRUE))
   expect_identical(q$answer[2L], "TRTEMFL == \"Y\" & AESER == \"Y\"")
@@ -64,18 +66,18 @@ test_that("6-6-6-3, 6-6-6-4, 6-6-6-6, 6-6-6-7: answers into decisions.md; only t
   expect_identical(attr(res, "skipped"),
                    data.frame(request = "demographics-1", reason = "every answer is the default it took",
                               stringsAsFactors = FALSE))
-  expect_match(seen$bodies[[4L]]$messages[[1L]]$content[[1L]]$text, answered[2L], fixed = TRUE)
+  expect_match(seen$bodies[[4L]]$messages[[1L]]$content[[1L]]$text, sub("[)]$", ", 20", answered[2L]), fixed = TRUE)
   # (sent again, their questions are written anew)
   expect_identical(tfl_ai_api_questions(d)$request, "demographics-1")
   # 6-6-6-4-2: the new replies ask nothing: their answers are "given before", still lines of the file
   before <- sub("(answer,", "(answered before,", answered, fixed = TRUE)
-  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"),
+  expect_identical(no_date(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8")),
                    c(head, answered[1L], before[2:3]))
   expect_identical(.ai_api_answers_before(d)$answer, c("TRTEMFL == \"Y\" & AESER == \"Y\"", "ALT and AST"))
 
   # 6-6-6-3: a reply whose decisions.md is older than the answers keeps them
   suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
-  expect_identical(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8"), c(head, before))
+  expect_identical(no_date(readLines(file.path(d, "ai", "decisions.md"), encoding = "UTF-8")), c(head, before))
 })
 
 test_that("6-6-6-4: the answer to a question goes to its own request's line, not to another request's default of that number", {
@@ -94,8 +96,8 @@ test_that("6-6-6-4: the answer to a question goes to its own request's line, not
   suppressMessages(tfl_ai_api_answer(d, list(`labs-1:Q1` = "ALT and AST", `ae-1:Q1` = "treatment-emergent ones")))
   x <- tfl_ai_decisions_read(d)
   expect_identical(x$decision[x$source %in% "default, Q1"], "TRT01A")
-  expect_identical(x$scope[x$source %in% "answer, Q1, labs-1"], "T-14-3-5")
-  expect_identical(x$scope[x$source %in% "answer, Q1, ae-1"], "T-14-3-1")
+  expect_identical(x$scope[no_date(x$source) %in% "answer, Q1, labs-1"], "T-14-3-5")
+  expect_identical(x$scope[no_date(x$source) %in% "answer, Q1, ae-1"], "T-14-3-1")
   suppressMessages(tfl_ai_api_answer(d, list(`demographics-1:Q1` = "TRT01P")))
   q <- tfl_ai_api_questions(d)
   expect_identical(stats::setNames(q$answer, q$request)[c("demographics-1", "ae-1", "labs-1")],
@@ -140,9 +142,9 @@ test_that("6-6-6-4: N answers over requests that all count from Q1: each kept on
     expect_identical(q$answer[at], all$answer, info = info)
     dec <- tfl_ai_decisions_read(d)
     dec <- dec[grepl("^answer,", dec$source), ]
-    expect_identical(sort(dec$source), sort(.ai_api_answer_source(all$id, all$request)), info = info)
+    expect_identical(sort(no_date(dec$source)), sort(.ai_api_line_source("answer", all$id, all$request)), info = info)
     k <- match(all$answer, dec$decision)
-    expect_identical(dec$source[k], .ai_api_answer_source(all$id, all$request), info = info)
+    expect_identical(no_date(dec$source[k]), .ai_api_line_source("answer", all$id, all$request), info = info)
     expect_identical(anyDuplicated(dec$id), 0L, info = info)
     k
   }
@@ -181,7 +183,7 @@ test_that("6-6-6-4: N answers over requests that all count from Q1: each kept on
     expect_false(any(grepl("^answer", dec$source)), info = info)
     if (named) {
       has <- !is.na(all$default)
-      expect_identical(dec$decision[match(.ai_api_default_source(all$id[has], all$request[has]), dec$source)], all$default[has])
+      expect_identical(dec$decision[match(.ai_api_line_source("default", all$id[has], all$request[has]), dec$source)], all$default[has])
     }
   }
   # an answer that is not in the file after the write: an error, not "Answered 1"
@@ -213,7 +215,7 @@ test_that("6-6-6-4: a request's own rounds: a question repeated is kept once, a 
                    c(arm = "default, Q1, demographics-1", order = "default, Q2, demographics-1"))
   suppressMessages(tfl_ai_api_answer(d, list(Q2 = "by age", Q1 = "TRT01P")))
   x <- tfl_ai_decisions_read(d)
-  expect_identical(stats::setNames(x$decision, x$topic)[c("arm", "order")], c(arm = "TRT01P", order = "by age"))
+  expect_identical(stats::setNames(x$decision, sub(" -- .*$", "", x$topic))[c("arm", "order")], c(arm = "TRT01P", order = "by age"))
 })
 
 test_that("6-6-6-4: an answer an earlier version wrote at another request's report is named, with what to do; nothing is changed", {
