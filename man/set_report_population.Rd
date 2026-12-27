@@ -21,17 +21,22 @@ added) and \code{left}.
 The one value the report list, the TOC and step 1 share: \code{set_report_population()}
 writes it on the report's own analysis data, as step 1's form does: the
 data that carry the set it had take the new one (data of another set, a
-denominator, keep theirs), and the analyses that read them follow.  A
+denominator, keep theirs), and the analyses that read them, or name that
+set themselves, follow.  A
 report of no set gets it on its subjects' data -- of several, the one
-\code{BIGN} counts; its other data of all subjects are named in attribute
-\code{left}.  A report with no analysis data yet has the set's made
+\code{BIGN} counts; its other data of all subjects, and the analyses with
+another set of their own, are named in attribute \code{left}.  A report with no analysis data yet has the set's made
 (\verb{adsl_<set>}, attribute \code{made}), and so has a report that is in no SPEC
-file yet, whose analyses move to it.  Taking the set off (\code{NA}) stops when
-the report has data of another set too.  The set is written where the report's data keeps it:
+file yet, whose analyses move to it.  The set is written where the report's data keeps it:
 a listing's row (its \code{population_id}); in the study's YAML spec, a
 figure's and a listing's data (\code{data: population}), a table's subjects
 rows or its template's set argument (never \verb{common:}), and the report's
 TOC line with it.
+
+Taking the set off (\code{NA}) stops, with nothing changed, when it could not be
+put back as it was -- more than one data or analysis of the report carry it, or the
+report has data of another set too: change the set of each data instead --
+and when the report's template needs a set.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

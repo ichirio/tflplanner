@@ -606,7 +606,7 @@
     rv$p <- p
     bump()
     if (length(made)) notify(sprintf(t("%s made (save to keep it)."), paste(made, collapse = ", ")))
-    if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
+    if (length(left)) notify(sprintf(t("%s left as it is: change it in its analysis data or analysis if it should follow the population."),
                                      paste(left, collapse = ", ")), "warning", duration = Inf)
   }
   shiny::observeEvent(input$ard_report_pop_pick_by, report_pop_pick(input$ard_report_pop_pick_by),

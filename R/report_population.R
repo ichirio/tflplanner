@@ -276,17 +276,22 @@ report_population <- function(x, output_id) {
 #' The one value the report list, the TOC and step 1 share: `set_report_population()`
 #' writes it on the report's own analysis data, as step 1's form does: the
 #' data that carry the set it had take the new one (data of another set, a
-#' denominator, keep theirs), and the analyses that read them follow.  A
+#' denominator, keep theirs), and the analyses that read them, or name that
+#' set themselves, follow.  A
 #' report of no set gets it on its subjects' data -- of several, the one
-#' `BIGN` counts; its other data of all subjects are named in attribute
-#' `left`.  A report with no analysis data yet has the set's made
+#' `BIGN` counts; its other data of all subjects, and the analyses with
+#' another set of their own, are named in attribute `left`.  A report with no analysis data yet has the set's made
 #' (`adsl_<set>`, attribute `made`), and so has a report that is in no SPEC
-#' file yet, whose analyses move to it.  Taking the set off (`NA`) stops when
-#' the report has data of another set too.  The set is written where the report's data keeps it:
+#' file yet, whose analyses move to it.  The set is written where the report's data keeps it:
 #' a listing's row (its `population_id`); in the study's YAML spec, a
 #' figure's and a listing's data (`data: population`), a table's subjects
 #' rows or its template's set argument (never `common:`), and the report's
 #' TOC line with it.
+#'
+#' Taking the set off (`NA`) stops, with nothing changed, when it could not be
+#' put back as it was -- more than one data or analysis of the report carry it, or the
+#' report has data of another set too: change the set of each data instead --
+#' and when the report's template needs a set.
 #'
 #' @param x A `tflplanner`.
 #' @param output_id The report.
@@ -359,6 +364,7 @@ set_report_population <- function(x, output_id, population) {
   # template card writes it.  Through the view, the template's expanded
   # data and analyses became the report's own on the save, #1203 G7)
   if (is.null(output) && !is.null(x$spec) && n) {
+    for (k in which(is.na(pops))) if (length(pops)) .none_check(x, output_id[k])
     tpl <- vapply(output_id, function(id) !is.null(.tpl_of(x, id)), NA)
     if (any(tpl)) {
       for (k in which(tpl)) {
@@ -416,7 +422,6 @@ set_report_population <- function(x, output_id, population) {
       # row beside the new one's, tflspec#997)
       if (!is.null(pops)) {
         o <- .o_write_set(o, pops[match(id, output_id)], x$spec$study)
-        if (is.null(output) && is.na(pops[match(id, output_id)])) .set_all_off(o, id, x$spec$study)
       } else {
         # (the set kept: its argument made the same -- the set where the
         # data keeps it, else, an older file's, the argument's)
@@ -519,11 +524,12 @@ set_report_population <- function(x, output_id, population) {
 # put on its subjects' rows; what reads them follows.  Attribute `left`: a
 # report's of none, its data of all subjects that take theirs from no row.
 .report_set_on_rows <- function(x, output_id, population) {
-  if (is.null(x$spec) || !population %in% x$ard$populations$population_id ||
-        !NROW(.adata_rows(x, output_id))) return(NULL)
+  if (is.null(x$spec) || !population %in% x$ard$populations$population_id) return(NULL)
   x <- .spec_in_step(x)
   if (!.has_own_file(x, output_id)) return(NULL)
   was <- x$spec$outputs[[output_id]]
+  # (a listing's data are in its file, not among the view's analysis data)
+  if (!length(.o_data_sets(was))) return(NULL)
   old <- .o_population(was, x$spec$study)
   o <- .o_write_set(was, population, x$spec$study)
   if (!identical(.o_population(o, x$spec$study), population)) return(NULL)
@@ -532,7 +538,7 @@ set_report_population <- function(x, output_id, population) {
   if (is.na(old)) o <- .set_on_one(was, o, output_id)
   # (an analysis of a dataset and the old set: the new one)
   if (!is.na(old)) {
-    o$ard$analyses <- lapply(o$ard$analyses, function(a) {
+    o <- .o_analyses_map(o, function(a) {
       for (k in intersect(c("population", "denominator"), names(a))) if (identical(a[[k]], old)) a[[k]] <- population
       a
     })
@@ -549,8 +555,32 @@ set_report_population <- function(x, output_id, population) {
   x <- .spec_set_report(x, output_id, o)
   d <- .adata_rows(x, output_id)
   all <- .is_blank_v(d$population_id) & .is_blank_v(d$subjects_in) & !d$from %in% d$data_id
-  attr(x, "left") <- if (is.na(old)) d$data_id[all]
+  sets <- .o_analysis_sets(o, x$ard$populations$population_id)
+  attr(x, "left") <- if (is.na(old)) c(d$data_id[all], unique(names(sets)[sets != population]))
   x
+}
+
+# A report's analyses, one inside another too, each as `f` gives it
+.o_analyses_map <- function(o, f) {
+  go <- function(items) lapply(items, function(a) {
+    a <- f(a)
+    if (length(a[["analyses"]])) a[["analyses"]] <- go(a[["analyses"]])
+    a
+  })
+  if (length(o$ard$analyses)) o$ard$analyses <- go(o$ard$analyses)
+  o
+}
+# The sets a report's analyses name themselves (`population:`, or a
+# `denominator:` that is one of the study's sets, `ids`), named by analysis
+.o_analysis_sets <- function(o, ids) {
+  v <- character()
+  .o_analyses_map(o, function(a) {
+    s <- c(a[["population"]], if (any(a[["denominator"]] %in% ids)) a[["denominator"]])
+    s <- as.character(unlist(s))
+    v <<- c(v, stats::setNames(s, rep(as.character(a$id %||% ""), length(s))))
+    a
+  })
+  v[!is.na(v)]
 }
 
 # A report's own data rows (`data:`, `ard: analysis_data:`), each as `f` gives it
@@ -585,12 +615,42 @@ set_report_population <- function(x, output_id, population) {
   })
 }
 
-# A report's set taken off (`o`): data of another set left would be read as
-# the report's
-.set_all_off <- function(o, id, study) {
-  if (is.na(.o_population(o, study))) return(invisible())
+# May report `id`'s set be taken off?  Not where "none" loses what the
+# report says -- more than one of its data and analyses carry the set, and
+# which would not be known at the way back; data of another set, left, would be read as the
+# report's --, nor where its template needs one: a stop with the reason, the
+# report as it was.
+.none_check <- function(x, id) {
+  x <- .spec_in_step(x)
+  o <- x$spec$outputs[[id]]
+  study <- x$spec$study
+  old <- .o_population(o, study)
+  # (none, or its template's default: nothing to take off)
+  if (is.null(o) || is.na(old)) return(invisible())
+  a <- .o_set_arg(o)
+  if (!is.null(a)) {
+    if (.o_set_by_template(o)) return(invisible())
+    if (isTRUE(.tpl_params(as.character(o$template$name)[1L])[[a]]$required)) {
+      .stop_said("The template of report %s needs an analysis set: it cannot be none. Choose another set.", id)
+    }
+    # (without one of its own: the template's default, if the study has it)
+    d <- .o_population(.o_write_set(o, NA, study), study)
+    if (!is.na(d) && !d %in% x$ard$populations$population_id) {
+      .stop_said(paste0("With none, the template of report %s takes the analysis set %s, which the study does not have. ",
+                        "Choose a set of the study."), id, d)
+    }
+    return(invisible())
+  }
   v <- .o_data_sets(o)
   v <- v[!is.na(v)]
+  an <- .o_analysis_sets(o, x$ard$populations$population_id)
+  mine <- unique(c(names(v)[v == old], names(an)[an == old]))
+  if (length(mine) > 1L) {
+    .stop_said(paste0("Report %s has its analysis set in more than one place (%s). Taken off here, where it belongs ",
+                      "would not be known when it is put back. Change the set of each in its analysis data or analysis."),
+               id, paste(mine, collapse = ", "))
+  }
+  v <- v[v != old]
   if (!length(v)) return(invisible())
   .stop_said(paste0("Report %s has data of another analysis set too (%s): its set cannot be taken off here. ",
                     "Change the set of each in the analysis data."), id, paste0(names(v), ": ", v, collapse = ", "))
@@ -614,6 +674,12 @@ set_report_population <- function(x, output_id, population) {
     stop("No population '", new, "' in the study.", call. = FALSE)
   }
   old <- report_population(x, output_id)
+  # (no data of its own and every analysis of one set: that is the set it has)
+  if (is.na(old) && !NROW(.adata_rows(x, output_id))) {
+    a <- .ard_rows_of(x$ard$analyses, output_id)
+    v <- unique(a$population_id[.is_blank_v(a$parent)])
+    if (length(v) == 1L && !.is_blank(v)) old <- v
+  }
   if (is.null(o$population)) o$population <- rep(NA_character_, nrow(o))
   o$population[i] <- new
   x$outputs <- o
