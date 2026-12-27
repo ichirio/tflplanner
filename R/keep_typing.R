@@ -23,8 +23,10 @@
     Shiny.addCustomMessageHandler('tfl-text-unless-typed', function(x) {
       var el = document.getElementById(x.id);
       if (!el || el.value !== x.was) return;
+      // (as Shiny's own update of an input: said to be the server's, no one's
+      // typing -- R/form_subject.R refused it, as typed too early)
+      $(el).trigger($.Event('shiny:updateinput', {message: {value: x.value}}));
       el.value = x.value;
-      el.dispatchEvent(new Event('input', {bubbles: true}));
       $(el).trigger('change');
     });
   });
