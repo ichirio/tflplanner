@@ -216,6 +216,14 @@ test_that("a request the study does not have any more: its question is not asked
   expect_match(key_lines(d), "[T-14-3-1] events?: serious ones (answer, Q1, ae-1)", fixed = TRUE)
 })
 
+test_that("an empty answer or NA from R stops, and nothing of the call is written", {
+  d <- api_study()
+  key_reply(d, "labs-1", "- D1 [T-14-3-5] unit: SI (default, Q1)", list(key_q("labs-1", "Q1", "unit?", "SI"), key_q("labs-1", "Q2", "params?")))
+  was <- key_lines(d)
+  for (x in list("", NA, " \n ")) expect_error(tfl_ai_api_answer(d, list(Q2 = "ALT", Q1 = x)), "No text for Q1: nothing was written", fixed = TRUE)
+  expect_identical(key_lines(d), was)
+})
+
 test_that("the screen: a reply numbers the questions anew just before Save: the text goes to the question it was typed for", {
   d <- api_study()
   key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which visits?", "all visits"), key_q("labs-1", "Q2", "which parameters?", "ALT")))

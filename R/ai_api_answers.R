@@ -597,6 +597,8 @@ tfl_ai_api_questions <- function(study_dir) {
 #' @export
 tfl_ai_api_answer <- function(study_dir, answers) {
   a <- .ai_api_answers_frame(answers)
+  no <- is.na(a$answer) | !nzchar(a$answer)
+  if (any(no)) .ai_api_stop("No text for ", paste(a$id[no], collapse = ", "), ": nothing was written. tfl_ai_api_answer_withdraw() takes an answer back.")
   # (no default of a send comes between the read and the write)
   unlock <- .ai_decisions_lock(study_dir)
   on.exit(unlock(), add = TRUE)
