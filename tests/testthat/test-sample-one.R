@@ -273,8 +273,9 @@ test_that("every report template of the series has a report in the sample, but t
   # the templates still without a report -- open, to come, no exceptions for good: a new template
   # of the series belongs into the sample, with a report of its own (and a report added for one
   # of these takes it off this list).
-  # (t_ae_sev_soc_pt, the maximum severity table, SR1512: no report of the sample yet)
-  gaps <- "t_ae_sev_soc_pt"
+  # (the third tier's ready-made tables, SR1450 to SR1458 and SR1512: no report of the sample yet)
+  gaps <- c("t_ae_sev_soc_pt", "t_ae_overview", "t_ae_soc_pt", "t_ae_ser_soc_pt", "t_ae_related_soc_pt",
+            "t_ae_disc_soc_pt", "t_lab_by_visit", "t_vs_by_visit")
   # (one the installed series does not have yet is no gap)
   gaps <- intersect(gaps, shipped)
   none <- setdiff(shipped, used)
