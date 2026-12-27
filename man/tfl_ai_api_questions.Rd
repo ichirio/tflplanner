@@ -60,7 +60,7 @@ Where the AI would have asked, it took a default and recorded it in
 \code{ai/decisions.md} as a decision from \verb{(default, Q<n>)}.  An answer
 replaces that line's decision, in its place, through
 \code{\link[=tfl_ai_decisions_write]{tfl_ai_decisions_write()}}; its source becomes \verb{(answer, Q<n>, <request>)}.  A question with no such line (a BLOCKER: there was no
-default) gets a new line, its scope the request's reports and its topic
+default) gets a new line, its scope the question's reports and its topic
 the question's words.  A question is its request, its words and its
 reports: its answer follows it when the request is sent again and the
 questions get other numbers.  The file's
@@ -68,7 +68,8 @@ other lines are kept.  Answering a question again replaces its answer,
 also when the AI asked it anew and the answer given before was kept: the
 older one stays in the file, marked \code{replaced}, and is not sent.  Each
 answer's line has its date; of two answers on one matter the AI goes by
-the newest.
+the newest.  The same text given again gets a new date where another
+answer of the request has been given since: it holds from now on.
 \code{tfl_ai_api_answer_withdraw()} takes answers back: the default the AI
 took is the decision again, in its words; the line of a question with no
 default goes.  It sends nothing either: a draft the AI has written with
