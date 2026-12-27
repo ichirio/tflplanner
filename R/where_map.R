@@ -38,6 +38,8 @@
 .where_value_write <- function(e, old = NULL) {
   if (length(e) != 1L || is.na(e) || !nzchar(trimws(e))) return(NULL)
   e <- trimws(e)
+  # (a data row's condition holds the form it was read in beside its R: tflspec's .where_in())
+  if (!is.null(attr(old, "tfl_where_form"))) old <- attr(old, "tfl_where_form")$form
   if (is.null(old) || .is_where_map(old)) {
     m <- tflspec::.where_to_map(e)
     if (!is.null(m)) return(m)
@@ -75,69 +77,45 @@
   if (is.null(w)) new else w
 }
 
-# An item's arguments with each condition in its form (see above): `old` the
-# item's arguments as they are now
-.where_keep_forms <- function(args, old = NULL) {
-  for (a in intersect(names(args), .where_args)) args[a] <- list(.where_keep_form(args[[a]], old[[a]]))
+# An item's arguments with each condition the card gave as typed R written by
+# the rule of one condition (.where_value_write(), `old` the value the item
+# had); a value that is not typed R (a map, a list, `!unset`) as it is
+.where_args_written <- function(args, old = NULL) {
+  for (a in intersect(names(args), .where_args)) {
+    v <- args[[a]]
+    if (!inherits(v, "tfl_r")) next
+    args[a] <- list(.where_value_write(as.character(unclass(v)), old[[a]]))
+  }
   args
 }
 
-# A whole part written anew (data.yml: populations, records, groups): the
-# conditions as the file held them before (tflspec::.where_keep_forms(): an
-# unchanged one keeps its form, an old `!r` stays), and a condition that is R
-# text now by the rule of one condition (.where_value_write()): the old map
-# when the R still fits one, a new condition that fits one as a map, anything
-# else `!r`.  `new`: the study's part as a list, `old_lines`: the file's text
-# before (NULL: nothing to keep).
-.where_part_forms <- function(new, old_lines) {
-  if (is.null(new) || !length(old_lines)) return(new)
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(old_lines, f, useBytes = TRUE)
-  old <- tryCatch(tflspec::.yaml_read_file(f, handlers = tflspec::.yaml_handlers()), error = function(e) NULL)
-  if (!is.list(old)) return(new)
+# data.yml's populations, records and groups the sheets give back, each
+# condition that is R text written by the rule of one condition against the
+# row of the same id the study had (`old`: the study's part): a map where it
+# was one or is new and fits, an old `!r` stays; rows of other ids and
+# conditions that are no typed R as they are
+.where_part_rule <- function(new, old) {
+  if (!is.list(new) || !is.list(old)) return(new)
+  ids <- c("id", "population_id", "record_id", "group_id")
+  key <- function(r) as.character(unlist(r[intersect(ids, names(r))], use.names = FALSE)[1L])
   for (k in intersect(c("populations", "records", "groups"), names(new))) {
-    new[[k]] <- .where_rows_forms(new[[k]], old[[k]])
+    rows <- new[[k]]
+    if (!is.list(rows) || !is.null(names(rows))) next
+    before <- old[[k]]
+    for (i in seq_along(rows)) {
+      r <- rows[[i]]
+      if (!is.list(r)) next
+      id <- key(r)
+      was <- NULL
+      for (o in before %||% list()) if (is.list(o) && identical(key(o), id)) { was <- o; break }
+      for (a in intersect(.where_args, names(r))) {
+        v <- r[[a]]
+        if (!inherits(v, "tfl_r")) next
+        r[a] <- list(.where_value_write(as.character(unclass(v)), was[[a]]))
+      }
+      rows[[i]] <- r
+    }
+    new[[k]] <- rows
   }
   new
-}
-
-# A list of rows with conditions (populations, records, groups, a report's
-# data rows) written anew: `new` against the rows `old` held (matched by
-# `id`, else by place when the lists are as long): .where_keep_forms(), then
-# a condition that is R text by .where_value_write().
-.where_rows_forms <- function(new, old) {
-  ids <- c("id", "population_id", "record_id", "group_id")
-  rows <- tryCatch(tflspec::.where_keep_forms(new, old), error = function(e) new)
-  if (!is.list(rows) || !is.null(names(rows))) return(rows)
-  for (i in seq_along(rows)) {
-    r <- rows[[i]]
-    if (!is.list(r)) next
-    id <- unlist(r[intersect(ids, names(r))], use.names = FALSE)[1L]
-    before <- NULL
-    if (!is.null(id)) {
-      for (o in old %||% list()) {
-        oid <- unlist(o[intersect(ids, names(o))], use.names = FALSE)[1L]
-        if (!is.null(oid) && identical(as.character(oid), as.character(id))) { before <- o; break }
-      }
-    } else if (length(old) == length(rows)) before <- old[[i]]
-    for (a in intersect(.where_args, names(r))) {
-      v <- r[[a]]
-      if (!inherits(v, "tfl_r")) next
-      r[[a]] <- .where_value_write(as.character(unclass(v)), before[[a]])
-    }
-    rows[[i]] <- r
-  }
-  rows
-}
-
-# The data rows of a report's file as it was (the file's text, as
-# .yaml_read_file() reads it: a map is a map); NULL when it has none.
-.where_old_rows <- function(lines) {
-  if (!length(lines)) return(NULL)
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(lines, f, useBytes = TRUE)
-  y <- tflspec::.yaml_read_file(f, handlers = tflspec::.yaml_handlers())
-  if (is.list(y$data) && is.null(names(y$data))) y$data
 }

@@ -769,8 +769,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 .study_part_lines <- function(study, part, old = NULL) {
   f <- tempfile("tflplanner-part", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
-  # (the conditions as the file held them: an unchanged map stays a map, SR1535)
-  if (identical(part, "data") && length(old)) study$data <- .where_part_forms(study$data, old)
   tflspec::tfl_write_study_part(study, part, f)
   lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
   if (identical(part, "defaults") && length(old)) {

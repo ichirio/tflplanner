@@ -109,11 +109,6 @@
   # the planner in step with the files: each report changed here read back
   for (id in ids) {
     o <- tryCatch(tflspec::tfl_read_output(path_of(id)), error = function(e) NULL)
-    # (the file read back has its conditions as R: the planner keeps the forms the file has -- the report as
-    # the save wrote it -- or the next save would take them for `!r`, 3-6-3-3)
-    if (inherits(o, "tfl_output") && inherits(p$spec$outputs[[id]], "tfl_output")) {
-      o <- tryCatch(tflspec::.where_keep_forms(o, p$spec$outputs[[id]]), error = function(e) o)
-    }
     if (!inherits(o, "tfl_output") || identical(o, p$spec$outputs[[id]])) next
     # (a listing's columns are in the lf sheets, which only the whole bridge reads)
     p <- .spec_set_output(p, id, o, content_only = !identical(o$kind, "listing"))
