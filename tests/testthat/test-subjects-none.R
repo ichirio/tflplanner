@@ -66,6 +66,13 @@ test_that("a rename or a copy keeps each data to the subjects it had, also where
   new <- attr(q, "copied")
   expect_length(new, 2L)
   expect_identical(own(q, "T-14-1-1C")[[grep("adae", new, value = TRUE)]], grep("adsl", new, value = TRUE))
+  # one of every subject, into a report whose adsl_sub would take it
+  q <- .adata_set_rows(sn_planner(p, subj = "adsl_saf"), "T-14-1-1C",
+                       transform(sn_rows()[1L, ], output_id = "T-14-1-1C"))
+  q <- import_analysis_data(q, "T-14-1-1", "T-14-1-1C", "adae_sub")
+  expect_identical(attr(q, "copied"), "adae_sub")
+  expect_identical(own(q, "T-14-1-1C")[["adae_sub"]], NA_character_)
+  expect_identical(.adata_rows(q, "T-14-1-1C")$subjects_in, c(NA, "none"))
   # a new subjects data takes those that say nothing, not one that says none
   q <- sn_planner(p, "none", subj = "adsl_saf")
   expect_length(attr(.adata_keep_to(q, "T-14-1-1", "adsl_saf", "adae_sub"), "kept"), 0L)

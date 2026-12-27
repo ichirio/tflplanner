@@ -617,6 +617,7 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
   if (!is.null(rows[["join"]])) rows$join <- .adata_join_rename(rows$join, rows$data_id, unname(new_id))
   rows$data_id <- unname(new_id)
   # (each row keeps the subjects it had there, also where it says nothing)
+  rows$output_id <- output_id
   have <- .adata_rows(x, output_id)
   ad <- rbind(have, rows)
   x <- .adata_set_rows(x, output_id, .adata_put_subjects(ad, c(.adata_subjects(ad)[seq_len(nrow(have))], subj)))
