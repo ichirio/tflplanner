@@ -160,6 +160,9 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
   rr_home()
   rr_study("T-RR", rr_ard())
   notes <- rr_notes()
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, paste(as.character(ui), collapse = "")),
+                        .package = "shiny")
   shiny::testServer(server_for("RR"), {
     rv <- session$userData$rv
     rr_open(session, "T-RR")
@@ -202,9 +205,7 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     # drawn for another form (a grid of before)
     data <- w$data
     data[[1L]][[2L]] <- "Age"
-    said <- character()
-    local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, paste(as.character(ui), collapse = "")),
-                          .package = "shiny")
+    said <<- character()
     session$setInputs(b_vcl_hot = grid(data, key = "vcl|0"))
     expect_identical(rv$p, before)
     # (not in silence: the person typed it)
@@ -220,7 +221,7 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     expect_identical(session$userData$bform$st$variables$label[1L], "Age")
     # a second edit, typed before the new drawing is on the page: it comes
     # from the grid of before, with both in it, and is kept
-    said <- character()
+    said <<- character()
     data[[2L]][[2L]] <- "Body mass index"
     session$setInputs(b_vcl_hot = grid(data))
     session$elapse(1000)
