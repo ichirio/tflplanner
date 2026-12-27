@@ -379,3 +379,49 @@ test_that("save, then the same condition applied again, then only the value, wit
   expect_false(grepl("!r AESEV", txt(), fixed = TRUE))
   expect_match(txt(), "AESEV:\\s*\\n\\s*- '?MILD")
 })
+
+# The page's own save: the study as saved last is the base, the report's widths filled (the files read back)
+where_page_save <- function(env) {
+  env$saved <- env$s$planner
+  function(p) {
+    cur <- env$s
+    cur$planner <- p
+    base <- env$s
+    base$planner <- env$saved
+    env$s <- suppressMessages(.save_study(cur, getOption("tflplanner.home"), base, fill_widths = TRUE))
+    env$saved <- env$s$planner
+    env$s$planner
+  }
+}
+
+test_that("page save twice in a session: plan_filter's list of values and a template argument's keep their maps", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "L-T-1.yml")
+  writeLines(c("spec_version: 3", "id: L-T-1", "kind: listing", "label: Serious events", "template:",
+               "  name: tflspec_v1/l_records", "  from: ADAE", "  population: SAF", "  where: {AESER: 'Y'}",
+               "  columns:", "    - vars: [USUBJID]", "      label: Subject"), f)
+  env <- new.env()
+  env$s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  save_page <- where_page_save(env)
+  txt <- function(file = "L-T-1") paste(readLines(file.path(env$s$path, "spec", "outputs", paste0(file, ".yml")),
+                                                  encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  # a template argument: another argument first, then only the value of the condition (one value to two)
+  a <- .tpl_args_of(env$s$planner$spec$outputs[["L-T-1"]]$template)
+  prm <- .tpl_params("tflspec_v1/l_records")
+  a$max_rows <- 30L
+  p <- save_page(.spec_set_output(env$s$planner, "L-T-1", .tpl_output(env$s$planner, "L-T-1", a)))
+  expect_match(txt(), "AESER: 'Y'", fixed = TRUE)
+  a$where <- .tpl_field_arg('AESER %in% c("Y", "N")', "r", prm$where, shown = a$where)
+  p <- save_page(.spec_set_output(p, "L-T-1", .tpl_output(p, "L-T-1", a)))
+  expect_false(grepl("!r AESER", txt(), fixed = TRUE))
+  expect_match(txt(), "AESER:\\s*\\n\\s*- '?Y'?\\s*\\n\\s*- '?N'?|AESER: \\[Y, N\\]")
+  # plan_filter: one value, saved, then two values
+  id <- "T-14-1-1"
+  p <- save_page(.builder_item_write(p, id, "plan_filter", list(where = tflspec::tfl_r('variable == "AGE"'))))
+  expect_match(txt(id), "variable: AGE", fixed = TRUE)
+  p <- save_page(.builder_item_write(p, id, "plan_filter", list(where = tflspec::tfl_r('variable %in% c("AGE", "SEX")'))))
+  expect_false(grepl("!r variable", txt(id), fixed = TRUE))
+  expect_match(txt(id), "variable:\\s*\\n\\s*- '?AGE'?\\s*\\n\\s*- '?SEX'?|variable: \\[AGE, SEX\\]")
+})
