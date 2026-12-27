@@ -185,6 +185,34 @@ templates/style_table.yml:
     template: style_table
   at: 2026-12-17 21:01:46
   md5: 3b906b22ee3ea41bef912193a34fa46b
+templates/t_ae_disc_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_disc_soc_pt
+  at: 2026-12-27 01:41:51
+  md5: 2ff72dc8bf859466c82c5a3ba3973595
+templates/t_ae_overview.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_overview
+  at: 2026-12-27 01:41:51
+  md5: 7f317722aee07723f0f1cff3ae9b5100
+templates/t_ae_related_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_related_soc_pt
+  at: 2026-12-27 01:41:51
+  md5: b37b8988747500c4062d140cae5158bc
+templates/t_ae_ser_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_ser_soc_pt
+  at: 2026-12-27 01:41:51
+  md5: 08bc143249064f01b62357e6f725ac50
 templates/t_ae_sev_soc_pt.yml:
   from:
     source: package
@@ -192,6 +220,13 @@ templates/t_ae_sev_soc_pt.yml:
     template: t_ae_sev_soc_pt
   at: 2026-12-26 13:41:20
   md5: 51d972646f98a65cc9d6a10d67f3c5d6
+templates/t_ae_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_soc_pt
+  at: 2026-12-27 01:41:51
+  md5: 9ddc09abb07cb2da23577cf3c6f32755
 templates/t_by_visit.yml:
   from:
     source: package
@@ -227,6 +262,13 @@ templates/t_hierarchy.yml:
     template: t_hierarchy
   at: 2026-12-26 17:06:37
   md5: e19653f801b9f97b23aef21bd9708982
+templates/t_lab_by_visit.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_lab_by_visit
+  at: 2026-12-27 01:41:51
+  md5: 32f9631acf4158ad1578476dc4dc7433
 templates/t_lab_shift.yml:
   from:
     source: package
@@ -283,3 +325,10 @@ templates/t_survival.yml:
     template: t_survival
   at: 2026-12-26 17:06:37
   md5: 2aa4993edf4e36a9c668682ef8265755
+templates/t_vs_by_visit.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_vs_by_visit
+  at: 2026-12-27 01:41:51
+  md5: 2727c21f12e42e922bff543685a9e8f7
