@@ -408,7 +408,8 @@
 .copied_backup <- function(from, to, spec_dir) {
   if (!file.exists(to) || identical(.copy_md5(to), .copy_md5(from))) return(NULL)
   rel <- substr(to, nchar(spec_dir) + 2L, nchar(to))
-  base <- file.path(spec_dir, ".backup", format(Sys.time(), "%Y%m%d-%H%M%S"))
+  # (one stamp for a whole renewal: .series_renew() sets it)
+  base <- file.path(spec_dir, ".backup", getOption("tflplanner.backup_stamp") %||% format(Sys.time(), "%Y%m%d-%H%M%S"))
   dir <- base
   n <- 1L
   while (file.exists(file.path(dir, rel))) {
