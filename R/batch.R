@@ -222,7 +222,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   ctx <- .setup_context_args()
   libs <- .fig_setup_libs(p)
   tflspec::tfl_setup_program(
-    "fig_setup", standards = s[c("figure_settings", "figure_colors", "figure_markers")],
+    "fig_setup", standards = s[c("figure_settings", "figure_colours", "figure_markers")],
     attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
     layout = study_layout())
 }
