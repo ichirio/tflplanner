@@ -229,9 +229,9 @@ test_that("rows that fit a map are a map: one group, is / is one of / blank, a r
   expect_identical(.cond_map(r('AESER == "Y"')), list(AESER = "Y"))
   expect_identical(.cond_map(r('AESEV %in% c("MODERATE", "SEVERE") & TRTEMFL == "Y"')),
                    list(AESEV = c("MODERATE", "SEVERE"), TRTEMFL = "Y"))
-  expect_identical(.cond_map(r("AVISITN %in% c(1, 2)")), list(AVISITN = c(1, 2)))
+  expect_identical(.cond_map(r("AVISITN %in% c(1, 2)")), list(AVISITN = 1:2))
   expect_identical(.cond_map(r('AESER == "Y" | is.na(AESER) | AESER == ""')), list(AESER = list("Y", NULL)))
-  expect_identical(.cond_map(r("is.na(AESER)")), list(AESER = list(NULL)))
+  expect_identical(.cond_map(r("is.na(AESER)")), list(AESER = NULL))
   expect_identical(.cond_map(r('SITEID == "007"')), list(SITEID = "007"))
   # R: a range, not equal, an "or" of groups, a variable twice, a date, nothing
   expect_null(.cond_map(r("AGE >= 65")))
@@ -241,4 +241,16 @@ test_that("rows that fit a map are a map: one group, is / is one of / blank, a r
   expect_null(.cond_map(r('AESTDT == as.Date("2024-01-02")')))
   expect_null(.cond_map(r('!is.na(AESER)')))
   expect_null(.cond_map(.cond_empty()))
+  # tflspec reads R into the same maps
+  for (x in c('AESER == "Y"', 'AESEV %in% c("A", "B") & TRTEMFL == "Y"', 'AVISITN %in% c(1, 2)',
+              'AESER == "Y" | is.na(AESER) | AESER == ""', 'SITEID == "007"')) {
+    expect_identical(.cond_map(.cond_parse(x)), tflspec::.where_to_map(x), info = x)
+  }
+})
+
+test_that("two conditions' R that the field reads as the same rows are the same (no false change)", {
+  expect_true(.cond_same('SAFFL %in% c("N", NA, "")', 'SAFFL == "N" | is.na(SAFFL) | SAFFL == ""'))
+  expect_true(.cond_same(NA_character_, NA_character_))
+  expect_false(.cond_same(NA_character_, 'AESER == "Y"'))
+  expect_false(.cond_same('AESER == "Y"', 'AESER == "N"'))
 })

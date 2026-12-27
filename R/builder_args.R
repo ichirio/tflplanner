@@ -36,6 +36,14 @@ args_to_r <- function(fn, args) {
 # tflspec's check refuses (between(AGE, 1, 2)) is shown as written, to be fixed
 .args_only_r_text <- function(fn, args) {
   for (a in names(args)) {
+    # (a condition written as a map stays one -- alone or in a list of conditions:
+    # its values are values, not R)
+    if (identical(a, "where") && .is_where_map(args[[a]])) next
+    if (identical(a, "where") && is.list(args[[a]]) && is.null(names(args[[a]])) &&
+        any(vapply(args[[a]], .is_where_map, NA))) {
+      args[[a]] <- lapply(args[[a]], function(x) if (.is_where_map(x)) x else .only_r_value(x))
+      next
+    }
     if (nzchar(a) && .type_only_r(.arg_schema_type(fn, a))) args[[a]] <- .only_r_value(args[[a]])
   }
   args

@@ -302,27 +302,50 @@
 # The rows as a condition written as a map (`{AESER: Y, AESEV: [A, B]}`), or
 # NULL when they do not fit one: every row "is / is one of / is blank" (an
 # operator, "is not", a range or a date is R), all of ONE group (no "or"),
-# one row to a variable.  A value is a text or a number as the row's type
-# says; a blank is a NULL entry (`~`), after the others.  A list element a
-# vector (a text or a number) when it has no blank, else a list.
+# one row to a variable.  The map as the YAML reader gives it (tflspec's
+# .where_to_map() reads R into the same): a text or a number as the row's type
+# says, a vector for several, a blank NULL (`~`) after the values, a blank
+# alone NULL
 .cond_map <- function(rows) {
   if (is.null(rows) || !nrow(rows)) return(NULL)
   if (length(unique(rows$group)) != 1L || anyDuplicated(rows$var) ||
         !all(rows$op %in% c("==", "is.na")) || !all(rows$type %in% c("chr", "num"))) {
     return(NULL)
   }
-  out <- lapply(seq_len(nrow(rows)), function(i) {
-    if (rows$op[i] == "is.na") return(list(NULL))
+  out <- list()
+  for (i in seq_len(nrow(rows))) {
+    if (rows$op[i] == "is.na") {
+      out[rows$var[i]] <- list(NULL)
+      next
+    }
     v <- unique(rows$values[[i]])
     v <- v[!is.na(v) & nzchar(v)]
     blank <- .cond_blank %in% v
     v <- setdiff(v, .cond_blank)
-    if (!length(v) && !blank) return(NA)
-    v <- if (identical(rows$type[i], "num")) as.numeric(v) else as.character(v)
-    if (blank) c(as.list(v), list(NULL)) else v
-  })
-  if (any(vapply(out, function(x) identical(x, NA), NA))) return(NULL)
-  stats::setNames(out, rows$var)
+    if (!length(v) && !blank) return(NULL)
+    v <- if (identical(rows$type[i], "num")) {
+      n <- as.numeric(v)
+      if (all(n == round(n) & abs(n) < 2^31)) as.integer(n) else n
+    } else as.character(v)
+    out[rows$var[i]] <- list(if (blank && !length(v)) NULL else if (blank) c(as.list(v), list(NULL)) else v)
+  }
+  out
+}
+
+# Do two conditions' R say the same, as the field reads them (NA: none)?  The
+# same text, or the same rows (a blank written either way), or the same tidied
+.cond_same <- function(a, b) {
+  if (is.null(a) || is.null(b) || length(a) != 1L || length(b) != 1L) return(FALSE)
+  if (is.na(a) || is.na(b)) return(is.na(a) && is.na(b))
+  if (identical(a, b)) return(TRUE)
+  ra <- .cond_parse(a)
+  rb <- .cond_parse(b)
+  if (!is.null(ra) && !is.null(rb)) {
+    ra$id <- rb$id <- NULL
+    rownames(ra) <- rownames(rb) <- NULL
+    if (identical(ra, rb)) return(TRUE)
+  }
+  identical(a, .cond_tidy(b))
 }
 
 # a condition's R, tidied: the same condition written the same way

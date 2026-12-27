@@ -269,20 +269,9 @@
 }
 
 # plan_filter()'s `where` as one condition's R (several joined by &, as
-# the sheet keeps them); NULL for none
-.filter_where_text <- function(where) {
-  if (is.null(where) || !length(where)) return(NULL)
-  one <- function(w) {
-    if (inherits(w, "tfl_r") || is.character(w)) as.character(unclass(w)) else .arg_to_r(w)
-  }
-  if (inherits(where, "tfl_r")) return(one(where))
-  if (is.list(where)) {
-    parts <- vapply(where, one, "")
-    return(if (length(parts) == 1L) parts else paste0("(", parts, ")", collapse = " & "))
-  }
-  if (is.character(where)) return(paste(where, collapse = " & "))
-  NULL
-}
+# the sheet keeps them; a condition written as a map, its R by tflspec); NULL
+# for none
+.filter_where_text <- function(where) .where_value_r(where, place = "plan_filter where")
 
 # The columns a row filter's condition reads, for the condition builder:
 # the ARD's keys with their values, the variables and their values, and
