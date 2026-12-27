@@ -51,10 +51,19 @@
   for (id in ids[own]) {
     rows <- function(p) stats::setNames(lapply(sheets, function(s) .ard_rows_of(p$ard[[s]], id)), sheets)
     o <- .o_put_ard_rows(x$spec$outputs[[id]], rows(before), rows(after))
-    x <- .spec_set_output(x, id, o)
+    x <- .spec_set_output(x, id, .o_as_read(o))
   }
   for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
   .rest_of(x, before, after, sheets)
+}
+# A report as its file gives it: the object in the study and the one of the
+# study opened again are the same (what is made from it -- a program's record
+# -- too)
+.o_as_read <- function(o) {
+  f <- tempfile("tflplanner-report", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  tflspec::tfl_read_output(f)
 }
 # `x` with what else changed from `before` to `after` (a report's line of the
 # list, the study's datasets), and the attributes `after` carries

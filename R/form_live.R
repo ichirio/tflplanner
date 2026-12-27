@@ -95,7 +95,10 @@
 .form_restore <- function(now, p0, mine) {
   if (is.null(mine) || is.null(p0)) return(now)
   is_list <- function(x) is.list(x) && !is.data.frame(x)
-  for (a in union(names(p0), names(mine))) {
+  was <- now
+  # (the reports' SPEC objects: report by report, below)
+  spec <- !is.null(p0$spec) && !is.null(mine$spec) && !is.null(now$spec) && !identical(p0$spec, mine$spec)
+  for (a in setdiff(union(names(p0), names(mine)), if (spec) "spec")) {
     x0 <- p0[[a]]
     x1 <- mine[[a]]
     if (identical(x0, x1)) next
@@ -110,7 +113,22 @@
       now[[a]] <- x0
     }
   }
-  now
+  if (spec) .form_spec_back(was, now, p0$spec$outputs, mine$spec$outputs) else now
+}
+
+# ... with the reports' SPEC objects: a report nobody changed since the form
+# wrote it is again the object it was (`o0`, before the form; `o1`, as the
+# form wrote it); in one changed elsewhere meanwhile, only the rows' changed
+# keys go back.  `was`: the study before the Undo, `back`: with its rows back.
+.form_spec_back <- function(was, back, o0, o1) {
+  x <- was
+  for (id in intersect(names(o0), names(o1))) {
+    if (identical(o0[[id]], o1[[id]]) || !identical(was$spec$outputs[[id]], o1[[id]])) next
+    if (.has_own_file(x, id)) x <- .spec_set_output(x, id, o0[[id]])
+  }
+  back$spec <- x$spec
+  same <- unlist(lapply(.ard_item_sheets(), function(s) .ard_changed_reports(x$ard[[s]], back$ard[[s]])))
+  if (length(same)) .ard_on_object(x, back) else .rest_of(x, was, back, .ard_item_sheets())
 }
 
 # A sheet `now` with the rows the form changed (from `x0` to `x1`) put back

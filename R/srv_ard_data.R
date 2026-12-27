@@ -965,7 +965,9 @@
     m <- input$ard_ol_move
     tg <- ard_target()
     shiny::req(tg, m$id)
-    rv$p <- stack_move(rv$p, tg, m$id, as.integer(m$by))
+    p2 <- guarded(stack_move(rv$p, tg, m$id, as.integer(m$by)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     an_pick(m$id)
     bump()
   })
@@ -1091,7 +1093,9 @@
     fl <- .stack_flags_of(a$args[i])
     fl$flags[[".by_stats"]] <- FALSE
     a$args[i] <- .stack_args(fl$flags, fl$other)
-    rv$p <- set_ard_rows(rv$p, "analyses", tg, a)
+    p2 <- guarded(set_ard_rows(rv$p, "analyses", tg, a))
+    if (is.null(p2)) return()
+    rv$p <- p2
     bump()
     notify(sprintf(t("%s no longer counts the subjects per group: %s does."),
                    r$analysis_id, paste(groupn, collapse = ", ")))
@@ -1137,7 +1141,9 @@
     shiny::req(tg, st_role(r) == "inside")
     a <- st_rows()
     if (length(.stack_kids(a, r$parent)) > 1L) {
-      rv$p <- stack_take_out(rv$p, tg, r$analysis_id)
+      p2 <- guarded(stack_take_out(rv$p, tg, r$analysis_id))
+      if (is.null(p2)) return()
+      rv$p <- p2
       bump()
       return(notify(sprintf(t("%s is an analysis of its own again, on %s's data and groups."),
                             r$analysis_id, r$parent)))
@@ -1149,7 +1155,9 @@
     r <- st_row()
     tg <- ard_target()
     shiny::req(tg)
-    rv$p <- stack_take_out(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_take_out(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     bump()
   })
@@ -1188,7 +1196,9 @@
     shiny::req(tg)
     a <- st_rows()
     first <- a$analysis_id[.stack_kids(a, r$analysis_id)][1L]
-    rv$p <- stack_ungroup(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_ungroup(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     an_pick(first)
     bump()
@@ -1231,8 +1241,10 @@
     r <- st_row()
     tg <- ard_target()
     shiny::req(tg)
-    rv$p <- stack_remove(rv$p, tg, r$analysis_id, how = input$ard_stack_delete_how %||% "ungroup",
-                         keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_remove(rv$p, tg, r$analysis_id, how = input$ard_stack_delete_how %||% "ungroup",
+                               keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     an_pick(NULL)
     bump()

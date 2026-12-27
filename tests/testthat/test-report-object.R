@@ -26,6 +26,7 @@ ro_holds <- function(p, id, info = id) {
   q <- .spec_sync(p, p$spec$meta)
   expect_identical(ro_file(q, id), ro_file(p, id), label = paste(info, "file after the sync"))
   a <- ro_again(p, id)
+  expect_identical(a$spec$outputs[[id]], p$spec$outputs[[id]], label = paste(info, "object"))
   for (s in .ard_item_sheets()) expect_identical(ro_rows(a, s, id), ro_rows(p, s, id), label = paste(info, s))
   invisible(p)
 }
@@ -150,6 +151,47 @@ test_that("every report's rows edited at once: each goes to its own file; a temp
   a$label[a$output_id == "F-14-2-4"] <- "Mine"
   expect_error(set_ard_rows(p, "analyses", "", a), "^F-14-2-4: the analyses and their data are the template's",
                class = "tflplanner_template_rows")
+})
+
+test_that("Undo puts the report's object back as it was, and leaves what was changed meanwhile", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  o <- p$spec$outputs[[id]]
+  o$ard$analyses[[2]]$note <- "agreed"
+  p <- .spec_set_output(p, id, o)
+  # an analysis deleted: back with the note the tables cannot say
+  q <- remove_analysis(p, id, "CONT")
+  back <- .form_restore(q, p, q)
+  expect_identical(back$spec$outputs[[id]], p$spec$outputs[[id]])
+  expect_true(.same_planner(back, p))
+  ro_holds(back, id)
+  # another report changed meanwhile, and this one's page: both stay
+  mine <- set_analysis_data(p, id, "adsl_x", from = "ADSL", population_id = "SCRF", old = "adsl_saf")
+  now <- set_analysis_data(mine, "T-14-1-2", "adae_x", from = "ADAE")
+  pg <- now$spec$outputs[[id]]
+  pg$note <- "changed meanwhile"
+  now <- .spec_set_output(now, id, pg)
+  back <- ro_holds(.form_restore(now, p, mine), id)
+  expect_identical(.adata_rows(back, id), .adata_rows(p, id), ignore_attr = TRUE)
+  expect_identical(ro_rows(back, "analyses", id), ro_rows(p, "analyses", id))
+  expect_true("adae_x" %in% .adata_rows(back, "T-14-1-2")$data_id)
+  expect_true(any(grepl("changed meanwhile", ro_file(back, id))))
+  expect_identical(report_population(back, id), "SAF")
+})
+
+test_that("analysis data imported from another report go into the report's own object", {
+  p <- ro_study()
+  q <- import_analysis_data(p, "T-14-3-1", "T-14-1-1")
+  ro_holds(q, "T-14-1-1")
+  new <- attr(q, "copied")
+  expect_true(length(new) > 0L)
+  # ... into a report just added as well, its set taken off before the save
+  a <- import_analysis_data(add_output(p, "T-14-9-1", "New"), "T-14-1-1", "T-14-9-1")
+  expect_identical(.adata_rows(a, "T-14-9-1")$population_id, "SAF")
+  a <- ro_holds(ro_none(a, "T-14-9-1"), "T-14-9-1")
+  b <- ro_saved(a)
+  expect_identical(report_population(b, "T-14-9-1"), NA_character_)
+  expect_identical(.adata_rows(b, "T-14-9-1")$population_id, NA_character_)
 })
 
 test_that("a changed map of single values stays a map", {
