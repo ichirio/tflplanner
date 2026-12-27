@@ -375,7 +375,8 @@ set_report_population <- function(x, output_id, population) {
     if (is.null(pops)) pops <- rep(NA_character_, n)
     made <- left <- character()
     for (k in seq_len(n)) {
-      x <- .report_set_view(x, output_id[k], pops[k])
+      # (the analyses moved and the data made: in the report's SPEC at once)
+      x <- .ard_edit(x, function(x) .report_set_view(x, output_id[k], pops[k]))
       made <- c(made, attr(x, "made"))
       left <- c(left, attr(x, "left"))
     }

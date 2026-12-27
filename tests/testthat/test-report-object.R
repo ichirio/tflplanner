@@ -1,0 +1,161 @@
+# An edit of a report's data or analyses changes the report's own SPEC
+# object: the changed key alone, the file from the object, the screen's rows
+# from it (tflplanner#1513).
+
+ro_study <- function(env = parent.frame()) {
+  local_home(env = env)
+  suppressMessages(.create_sample01(run = FALSE))
+  open_study("SAMPLE-01")$planner
+}
+ro_file <- function(p, id) p$spec$text[[p$spec$where[[id]]]]
+ro_rows <- function(p, sheet, id) {
+  d <- .ard_rows_of(p$ard[[sheet]], id)
+  d$output_id <- NULL
+  d[vapply(d, function(v) any(!is.na(v)), NA)]
+}
+# the report's file as another session reads it
+ro_again <- function(p, id) {
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f))
+  writeLines(ro_file(p, id), f, useBytes = TRUE)
+  .spec_set_output(p, id, tflspec::tfl_read_output(f))
+}
+# what every edit owes: the save has nothing left to convert, and the file
+# read anew gives the rows on the screen
+ro_holds <- function(p, id, info = id) {
+  q <- .spec_sync(p, p$spec$meta)
+  expect_identical(ro_file(q, id), ro_file(p, id), label = paste(info, "file after the sync"))
+  a <- ro_again(p, id)
+  for (s in .ard_item_sheets()) expect_identical(ro_rows(a, s, id), ro_rows(p, s, id), label = paste(info, s))
+  invisible(p)
+}
+ro_diff <- function(p, q, id) {
+  a <- ro_file(p, id)
+  b <- ro_file(q, id)
+  list(out = trimws(setdiff(a, b)), new = trimws(setdiff(b, a)))
+}
+
+test_that("one cell changed is one line of the file, and what the tables cannot say stays", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  o <- p$spec$outputs[[id]]
+  o$ard$analyses[[2]]$note <- "agreed with the statistician"
+  o$ard$analysis_data[[1]]$note <- "the safety set"
+  p <- .spec_set_output(p, id, o)
+  a <- ard_rows(p, "analyses", id)
+  a$label[a$analysis_id == "CONT"] <- "Continuous variables"
+  q <- ro_holds(set_ard_rows(p, "analyses", id, a), id)
+  expect_identical(ro_diff(p, q, id), list(out = "label: Continuous", new = "label: Continuous variables"))
+  d <- .adata_rows(q, id)
+  q2 <- ro_holds(set_analysis_data(q, id, "adsl_x", from = "ADSL", population_id = "SAF", where = "AGE >= 18",
+                                   old = d$data_id), id)
+  f <- ro_file(q2, id)
+  expect_true(any(grepl("note: agreed with the statistician", f)))
+  expect_true(any(grepl("note: the safety set", f)))
+  # (the name followed by the analyses that read it)
+  expect_identical(unique(ro_rows(q2, "analyses", id)$data), "adsl_x")
+  expect_false(any(grepl("adsl_saf", f)))
+})
+
+test_that("the report's set taken off its data: the file, the report list and the rows say none", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  for (pop in c(NA, "SCRF", "SAF")) {
+    d <- .adata_rows(p, id)
+    d$population_id <- pop
+    q <- ro_holds(set_ard_rows(p, "analysis_data", id, d), id, paste(id, pop))
+    expect_identical(q$outputs$population[q$outputs$output_id == id], as.character(pop))
+    expect_identical(report_population(ro_again(q, id), id), as.character(pop))
+    expect_identical(any(grepl("population:", ro_file(q, id))), !is.na(pop))
+  }
+  q <- set_report_population(p, id, "SCRF")
+  ro_holds(q, id)
+  expect_identical(report_population(q, id), "SCRF")
+})
+
+test_that("an analysis's condition rows and calls are its item's own, changed row by row", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  r <- tflspec::tfl_r
+  o <- p$spec$outputs[[id]]
+  o$ard$analyses[[2]][c("params", "conditions", "ards")] <- list(
+    list("sub", "where"),
+    list(list(sub = "Young", where = r("AGE < 65")), list(sub = "Old", where = r("AGE >= 65"))),
+    list(list(variables = list("AGE")), list(variables = list("AGE", "WEIGHTBL"))))
+  p <- ro_holds(.spec_set_output(p, id, o), id)
+  cd <- ard_rows(p, "conditions", id)
+  expect_identical(cd$sub, c("Young", "Old"))
+  cd$sub[2] <- "65 or more"
+  q <- ro_holds(set_ard_rows(p, "conditions", id, cd), id)
+  expect_identical(ro_diff(p, q, id), list(out = "- sub: Old", new = "- sub: 65 or more"))
+  ar <- ard_rows(q, "ards", id)
+  q2 <- ro_holds(set_ard_rows(q, "ards", id, ar[2, ]), id)
+  expect_identical(ro_rows(q2, "ards", id)$variables, "AGE | WEIGHTBL")
+  # the analysis renamed: its condition rows go with it
+  a <- ard_rows(q2, "analyses", id)
+  a$analysis_id[2] <- "CONT2"
+  q3 <- ro_holds(set_ard_rows(q2, "analyses", id, a), id)
+  expect_identical(ro_rows(q3, "conditions", id)$analysis_id, c("CONT2", "CONT2"))
+  # ... and out with it
+  q4 <- ro_holds(remove_analysis(q3, id, "CONT2"), id)
+  expect_identical(nrow(ard_rows(q4, "conditions", id)), 0L)
+})
+
+test_that("a listing's data stays when an analysis data is added; a figure's own data is its data:", {
+  p <- ro_study()
+  id <- "L-16-2-7"
+  q <- set_analysis_data(p, id, "adsl_saf", from = "ADSL", population_id = "SAF")
+  expect_true(any(grepl("id: adae_sub", ro_file(q, id))))
+  expect_true(any(grepl("id: adsl_saf", ro_file(q, id))))
+  id <- "F-14-2-1"
+  d <- .adata_rows(p, id)
+  d$where <- "AGE >= 18"
+  q <- ro_holds(set_ard_rows(p, "analysis_data", id, d), id)
+  expect_identical(ro_diff(p, q, id), list(out = character(), new = "where: !r AGE >= 18"))
+  q <- ro_holds(set_analysis_data(q, id, "advs_sub", from = "ADVS", subjects_in = "adsl_sub"), id)
+  expect_identical(.adata_rows(q, id)$data_id, c("adsl_sub", "advs_sub"))
+})
+
+test_that("analyses run together, taken out, moved, copied: the file has them in the screen's order", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  q <- ro_holds(stack_group(p, id, c("CONT", "CAT")), id, "grouped")
+  st <- ro_rows(q, "analyses", id)
+  expect_identical(st$parent[st$analysis_id %in% c("CONT", "CAT")], rep("STACK", 2L))
+  a <- ard_rows(q, "analyses", id)
+  a$analysis_id[a$analysis_id == "STACK"] <- "ALL"
+  a$parent[a$parent %in% "STACK"] <- "ALL"
+  q2 <- ro_holds(set_ard_rows(q, "analyses", id, a), id, "renamed")
+  expect_true(all(ro_rows(q2, "analyses", id)$parent[-(1:2)] == "ALL"))
+  q3 <- ro_holds(stack_move(q2, id, "CAT", -1L), id, "moved")
+  expect_identical(utils::tail(ro_rows(q3, "analyses", id)$analysis_id, 2L), c("CAT", "CONT"))
+  q4 <- ro_holds(stack_ungroup(q3, id, "ALL"), id, "ungrouped")
+  expect_false("parent" %in% names(ro_rows(q4, "analyses", id)))
+  q5 <- ro_holds(copy_analysis(p, id, "CONT"), id, "copied")
+  expect_identical(nrow(ro_rows(q5, "analyses", id)), 4L)
+})
+
+test_that("every report's rows edited at once: each goes to its own file; a template's are refused, the study as it was", {
+  p <- ro_study()
+  a <- ard_rows(p, "analyses")
+  for (id in c("T-14-1-1", "T-14-1-2")) a$label[which(a$output_id == id)[2L]] <- paste("New", id)
+  q <- set_ard_rows(p, "analyses", "", a)
+  for (id in c("T-14-1-1", "T-14-1-2")) {
+    ro_holds(q, id)
+    expect_identical(ro_diff(p, q, id)$new, paste("label: New", id))
+  }
+  same <- setdiff(names(p$spec$where), c("T-14-1-1", "T-14-1-2"))
+  expect_identical(q$spec$text[q$spec$where[same]], p$spec$text[p$spec$where[same]])
+  a <- ard_rows(p, "analyses")
+  a$label[a$output_id == "F-14-2-4"] <- "Mine"
+  expect_error(set_ard_rows(p, "analyses", "", a), "F-14-2-4 are its template's")
+})
+
+test_that("a changed map of single values stays a map", {
+  r <- tflspec::tfl_r
+  expect_identical(.same_form(list(mean = 2L, sd = "xx.x"), list("mean=3", "sd=xx.x", "p=1")),
+                   list(mean = 3L, sd = "xx.x", p = 1L))
+  expect_identical(.same_form(list(A = r("B + 1")), r("A = B + 2")), list(A = r("B + 2")))
+  expect_identical(.same_form(list(mean = 2L), list("mean")), list("mean"))
+  expect_identical(.same_form("x", list("mean=3")), list("mean=3"))
+})

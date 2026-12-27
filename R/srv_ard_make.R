@@ -232,6 +232,14 @@
     st_msg(if (!is.null(text)) list(text = text, blocks = blocks, fields = fields))
     invisible()
   }
+  # the planner with the form's rows in the report's SPEC (`f(p)`: the rows);
+  # NULL when they cannot be written, said in the form
+  st_put <- function(f) {
+    tryCatch(.ard_edit(rv$p, f), error = function(e) {
+      st_say(.error_text(e, t))
+      NULL
+    })
+  }
   st_write <- function(p, new_id, redraw = FALSE) {
     if (.same_planner(p, rv$p)) return(FALSE)
     if (!redraw) {
