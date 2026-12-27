@@ -197,3 +197,74 @@ test_that("a scales label function that works out a text is not on the list; the
     expect_false(identical(.ai_r_allow_rule(f, NA_character_), "allow"), info = f)
   }
 })
+
+test_that("a draft's text that names the study's code lists beside a function off the list is refused, and nothing runs", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  trace <- file.path(tempdir(), "TRACE_nf_codelists")
+  unlink(trace)
+  f <- file.path(d, "ai", "spec", "outputs", "T-9-9-9.yml")
+  writeLines(c("id: T-9-9-9", "kind: table", "label: Fictional summary", "template:",
+               "  name: tflspec_v1/t_summary", "  from: ADSL", "  population: SAF",
+               sprintf("  where: !r 'toupper(names(study$codelists$SEX)) %%in%% \"M\" | file.create(\"%s\")'", trace),
+               "  by: TRT01A", "  continuous: AGE"), f, useBytes = TRUE)
+  rows <- tfl_ai_check_r(nf_dir(d), study = d)
+  expect_gt(nrow(rows[rows$output_id == "T-9-9-9" & grepl("file.create", rows$message), ]), 0L)
+  suppressMessages(suppressWarnings(tfl_ai_run(d, rtf = FALSE)))
+  suppressMessages(suppressWarnings(tfl_ai_collect_answers(d)))
+  suppressMessages(suppressWarnings(.ai_collect(d, build = TRUE)))
+  expect_false(file.exists(trace))
+})
+
+test_that("every helper tflspec ships is decided on the list; a name of one cannot be given a value by a draft", {
+  f <- system.file("helpers", "study_helpers.R", package = "tflspec")
+  skip_if(!nzchar(f))
+  txt <- readLines(f, encoding = "UTF-8")
+  shipped <- sub(" <- function.*$", "", grep("^[A-Za-z][A-Za-z0-9_.]* <- function", txt, value = TRUE))
+  expect_gt(length(shipped), 50L)
+  rule <- vapply(shipped, function(n) .ai_r_allow_rule(n, "study"), "")
+  # (a helper a later version ships is none of the two until somebody decides)
+  expect_identical(names(rule)[!rule %in% c("allow", "deny", "method")], character(), info = "decide these on the list")
+  for (n in c("range_levels", "tfl_check_values", "one_record_each", "tfl_check_ref")) expect_identical(rule[[n]], "allow", info = n)
+  for (n in c("read_ard", "save_ard", "read_csv_data")) expect_identical(rule[[n]], "deny", info = n)
+  for (n in c("ard_adjusted_means", "tfl_min_n", "ard_odds_ratio")) expect_identical(rule[[n]], "method", info = n)
+  # (the name stands for the shipped function: a draft cannot define it, bind it, or take it as a formal)
+  for (code in list(quote(range_levels <- function(d, ...) d), quote(assign("range_levels", function(d) d)),
+                    quote(f <- function(range_levels) range_levels(1)), quote(tfl_check_values <- 1))) {
+    row <- tflspec:::.r_exprs_rows("T-1", "content", "content$then", "r", paste(deparse(code), collapse = " "), expr = list(code))
+    r <- .ai_check_r_row(row)
+    expect_gt(nrow(r), 0L, label = paste(deparse(code), collapse = " "))
+  }
+})
+
+test_that("every method of the function dictionary is accepted by its name, a hostile text in its arguments is refused", {
+  skip_on_cran()
+  skip_if_not_installed("yaml")
+  f <- system.file("series", "tflspec_v1", "ard_methods.yml", package = "tflspec")
+  skip_if(!nzchar(f))
+  m <- yaml::read_yaml(f)$methods
+  methods <- unique(c(vapply(m, function(x) x$method, ""),
+                      unlist(lapply(m, function(x) sub("^.*::", "", x$call %||% NA_character_)))))
+  methods <- methods[!is.na(methods)]
+  # (the shipped helpers that are methods: ard_odds_ratio, ard_hierarchical_worst, ard_adjusted_means ...)
+  methods <- unique(c(methods, "ard_odds_ratio", "ard_hierarchical_worst", "ard_adjusted_means"))
+  expect_gt(length(methods), 10L)
+  trace <- file.path(tempdir(), "TRACE_method_args")
+  unlink(trace)
+  for (me in methods) {
+    d <- withr::local_tempdir()
+    writeLines(c("id: T-8", "kind: table", "template: {name: tflspec_v1/t_summary}", "label: Fictional",
+                 "analysis:", sprintf("  - {id: A1, method: %s, variables: [AGE]}", me)), file.path(d, "T-8.yml"))
+    r <- tfl_ai_check_r(d)
+    expect_false(any(grepl("method", r$item) & r$kind %in% c("unknown", "call", "pkg", "denied", "method")),
+                 info = paste("method", me))
+    writeLines(c("id: T-8", "kind: table", "template: {name: tflspec_v1/t_summary}", "label: Fictional",
+                 "analysis:", sprintf("  - {id: A1, method: %s, variables: [AGE], args: !r 'file.create(\"%s\")'}", me, trace)),
+               file.path(d, "T-8.yml"))
+    r <- tfl_ai_check_r(d)
+    expect_true(any(grepl("file.create", r$message, fixed = TRUE)), info = paste("args of", me))
+  }
+  expect_false(file.exists(trace))
+})

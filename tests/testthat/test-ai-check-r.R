@@ -181,7 +181,7 @@ test_that("6-4-5, 6-4-5-1, 6-4-5-3: a draft that uses allowed functions passes; 
   expect_named(r, c("output_id", "part", "item", "level", "message", "kind"))
   a <- .ai_r_allow_table()
   expect_named(a, c("package", "name", "match", "rule", "use", "note"))
-  expect_true(all(a$rule %in% c("allow", "deny")))
+  expect_true(all(a$rule %in% c("allow", "deny", "method")))
 })
 
 test_that("6-4-5-5, 6-4-5-7 ... 6-4-5-12: each kind of problem is an error row with the function and the place", {

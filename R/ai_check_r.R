@@ -75,12 +75,13 @@
   get(pkg, envir = .ai_r_exports_memo, inherits = FALSE)
 }
 
-# The table's verdict on one function: "deny", "allow" or "none" (no row)
+# The table's verdict on one function: "deny", "allow", "method" (a method's name
+# only, never a call in R) or "none" (no row)
 # (6-4-5-5: a deny row wins)
 .ai_r_allow_rule <- function(name, package = NA_character_) {
   t <- .ai_r_allow_table()
   hit <- .ai_r_allow_hit(t, name, package)
-  if (any(t$rule[hit] == "deny")) "deny" else if (any(t$rule[hit] == "allow")) "allow" else "none"
+  if (any(t$rule[hit] == "deny")) "deny" else if (any(t$rule[hit] == "allow")) "allow" else if (any(t$rule[hit] == "method")) "method" else "none"
 }
 
 # the deny row's note for a function (why it may not be used)
@@ -299,6 +300,9 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     if (identical(v, "deny")) {
       say("denied", sprintf("%s may not be used in an AI-written draft (%s)", fn_text(name, package),
                             .ai_r_allow_why(name, package)))
+    } else if (identical(v, "method")) {
+      say(if (is.na(package)) "call" else "pkg",
+          sprintf("%s is a function of the function dictionary: name it as an analysis' `method:`; a call of it written in R is not allowed", fn_text(name, package)))
     } else if (identical(v, "none")) {
       mine <- .ai_r_own_words(name, own)
       say(if (is.na(package)) "call" else "pkg",
