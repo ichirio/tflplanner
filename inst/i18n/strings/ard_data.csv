@@ -144,5 +144,5 @@
 "Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Update preview (it makes the working ARD to look at), or start an official run (Runs).","この帳票の ARD を作った後で、元になるもの（この帳票の解析、その解析対象集団やデータセット、試験の設定、試験独自の ARD 関数、コードリスト）のどれかが変わりました。「プレビューを更新」を押す（見るための作業用 ARD を作ります）か、正式実行（実行タブ）をしてください。"
 "This report's ARD has not been made yet. Press Update preview (it makes the working ARD to look at), or start an official run (Runs).","この帳票の ARD はまだ作っていません。「プレビューを更新」を押す（見るための作業用 ARD を作ります）か、正式実行（実行タブ）をしてください。"
 "Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Update preview or start an official run (Runs).","ARD プログラムが失敗しました。出力（データ > 試験 ARD）を見て直してから、「プレビューを更新」を押すか、正式実行（実行タブ）をしてください。"
-"%s: the analyses and their data are the template's. Change them in the report's settings.","%s: 解析とそのデータはテンプレートのものです。帳票の設定で変えてください。"
-"Rows in gray are a template's. Change them in the report's settings.","灰色の行はテンプレートのものです。帳票の設定で変えてください。"
+"%s: the analyses and their data are the template's. Change them in the report's template arguments.","%s: 解析とそのデータはテンプレートのものです。その帳票の「テンプレートの引数」で変えてください。"
+"Rows in gray are a template's. Change them in the report's template arguments.","灰色の行はテンプレートのものです。その帳票の「テンプレートの引数」で変えてください。"

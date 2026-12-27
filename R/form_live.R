@@ -94,6 +94,8 @@
 # the rows the form changed (.form_rows_back()).
 .form_restore <- function(now, p0, mine) {
   if (is.null(mine) || is.null(p0)) return(now)
+  # (nothing changed since: the study as it was, so it is unsaved no more)
+  if (identical(now, mine)) return(p0)
   is_list <- function(x) is.list(x) && !is.data.frame(x)
   was <- now
   # (the reports' SPEC objects: report by report, below)

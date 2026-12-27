@@ -742,6 +742,46 @@ test_that("one Save: the analysis form applies its edits at once and has Undo", 
   })
 })
 
+test_that("Undo in the analysis form takes back its own edit alone, whichever was made first", {
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  id <- "T-14-1-1"
+  b <- "T-14-1-3"
+  for (first in c("form", "elsewhere")) {
+    shiny::testServer(server_for("SAMPLE-01"), {
+      rv <- session$userData$rv
+      dirty <- function() shiny::isolate(session$userData$dirty())
+      session$setInputs(nav = "make", step = "ard", target = id)
+      session$setInputs(ard_ol_pick = "CONT")
+      label_of <- function() {
+        a <- ard_rows(rv$p, "analyses", id)
+        a$label[a$analysis_id == "CONT"]
+      }
+      mine <- function() {
+        do.call(session$setInputs, stats::setNames(list("Mine"), paste0("st", session$userData$st_env$n, "_label")))
+      }
+      # (B: another report's data, not this form's)
+      other <- function() {
+        rv$p <- set_analysis_data(rv$p, b, "adsl_b", from = "ADSL")
+        session$flushReact()
+      }
+      was <- label_of()
+      expect_false(dirty(), label = first)
+      if (first == "form") mine() else other()
+      if (first == "form") other() else mine()
+      expect_identical(label_of(), "Mine", label = first)
+      session$setInputs(ard_an_revert = 1)
+      expect_identical(label_of(), was, label = first)
+      expect_true("adsl_b" %in% .adata_rows(rv$p, b)$data_id, label = first)
+      # B is still unsaved; without it nothing is
+      expect_true(dirty(), label = first)
+      rv$p <- remove_analysis_data(rv$p, b, "adsl_b")
+      session$flushReact()
+      expect_false(dirty(), label = first)
+    })
+  }
+})
+
 test_that("one Save: behind the question about unsaved changes the page stays on its report, and Cancel keeps Undo", {
   local_home()
   s <- new_study("OC", planner = add_output(adata_planner(), "AE"))

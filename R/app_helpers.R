@@ -577,6 +577,11 @@ $(document).on('hidden.bs.modal', function() {
         strict = shut, allowInvalid = !shut))
     }
   }
+  # (a report's ID on one line)
+  if ("output_id" %in% names(d)) {
+    n <- max(9L, nchar(as.character(d$output_id)), na.rm = TRUE)
+    h <- suppressWarnings(rhandsontable::hot_col(h, "output_id", width = 28L + 8L * n))
+  }
   # (columns kept as they are: shown, not typed into)
   for (cn in intersect(read_only, names(d))) {
     h <- suppressWarnings(rhandsontable::hot_col(h, cn, readOnly = TRUE))

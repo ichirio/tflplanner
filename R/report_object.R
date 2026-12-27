@@ -79,8 +79,8 @@
 }
 
 # (the words of the refusal, and of the grid that shows such rows)
-.tpl_rows_words <- "%s: the analyses and their data are the template's. Change them in the report's settings."
-.tpl_rows_note <- "Rows in gray are a template's. Change them in the report's settings."
+.tpl_rows_words <- "%s: the analyses and their data are the template's. Change them in the report's template arguments."
+.tpl_rows_note <- "Rows in gray are a template's. Change them in the report's template arguments."
 
 # The reports made from a template
 .tpl_report_ids <- function(x) {
