@@ -426,7 +426,7 @@
     h <- input$hot_lf_cols
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_cols_key())) return()
+    if (.grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
@@ -443,16 +443,22 @@
           list(type = listing_types()$type, dataset = shiny::isolate(catalog())$dataset),
           read_only = "content_more")
   })
+  lf_edits <- .grid_own_edits()
   shiny::observeEvent(input$hot_lf_listings, {
     h <- input$hot_lf_listings
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, lf_key())) return()
+    if (!lf_edits$next_of(h, rv$p, current()) && .grid_old(h, lf_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
     if (!is.null(p2)) {
-      rv$p <- .lf_follow_content(p2, current())
+      p2 <- .lf_follow_content(p2, current())
+      # (a grid drawn again says its spare row as an edit: written and drawn
+      # once more for it, it would never come to rest)
+      if (identical(p2, rv$p)) return()
+      rv$p <- p2
+      lf_edits$took(h, rv$p, current())
       bump()
     }
   })

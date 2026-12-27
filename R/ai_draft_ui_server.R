@@ -422,7 +422,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         now <- trimws(input$adam_dir %||% "")
         if (identical(d, adam_auto)) return()
         if (!nzchar(now) || identical(now, adam_auto)) {
-          shiny::updateTextInput(session, "adam_dir", value = d)
+          .text_unless_typed(session, "adam_dir", d)
           adam_auto <<- d
         }
       })
