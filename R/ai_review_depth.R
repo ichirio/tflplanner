@@ -17,7 +17,8 @@
 # part's own)?  What its own content code reads is seen at the build
 .ai_reads_records <- function(o) {
   dataset <- function(d) identical(as.character(d$source %||% "")[1L], "dataset")
-  identical(o$kind, "listing") || dataset(o$data) ||
+  # (an analysis by subject, or one not known, is records too: .ai_by_subject())
+  identical(o$kind, "listing") || dataset(o$data) || .ai_by_subject(o) ||
     (!inherits(o$content, "tfl_r") &&
        any(vapply(o$content, function(it) tflspec::.is_part(it), NA)) &&
        any(vapply(tflspec::.content_parts(o$content), function(p) dataset(p$data), NA)))
@@ -72,7 +73,9 @@
   }
   if (!length(segs)) return(sprintf("# %s: no table was laid out.", id))
   first <- segs[[1L]]$content
-  hidden <- records || any(vapply(segs, function(s) {
+  # (a subject in a page's title is a table of single subjects, whatever its cells)
+  titles <- as.character(unlist(c(doc$sections, lapply(segs, function(s) s$section)), use.names = FALSE))
+  hidden <- records || .ai_holds_id(titles, ids$subject) || any(vapply(segs, function(s) {
     d <- .ai_cells(s$content)
     # (a row's label that is a number can be a subject's id too)
     .ai_holds_id(unlist(d, use.names = FALSE), ids$subject) ||

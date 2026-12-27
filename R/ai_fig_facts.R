@@ -41,6 +41,8 @@
   # (a figure function: only tflspec's forest_hr, which takes the ARD alone)
   if (!is.null(o$figure) && (!identical(as.character(o$figure), "forest_hr") ||
                              "forest_hr" %in% names(attr(o, "series_fns")))) return(FALSE)
+  # (an analysis by subject draws a line or a bar a subject: no summary)
+  if (.ai_by_subject(o)) return(FALSE)
   analyses <- o$ard$analyses %||% list()
   field <- function(x, k) vapply(x, function(a) as.character(a[[k]] %||% "")[1L], "")
   type <- field(analyses, "type")

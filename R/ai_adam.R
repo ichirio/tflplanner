@@ -173,7 +173,8 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
   key <- grepl(.ai_adam_key_vars, meta$variable)
   for (i in which(key & is.na(meta$levels))) {
     v <- x[[meta$dataset[i]]][[meta$variable[i]]]
-    meta$levels[i] <- .ai_md_levels(v, 4L * max_levels)
+    meta$levels[i] <- .ai_md_levels(v, 4L * max_levels, key = x[[meta$dataset[i]]][[tflspec::.subject_key()]],
+                                    coded = .ai_has_twin(x[[meta$dataset[i]]], meta$variable[i]))
   }
   vars <- meta[c("dataset", "dataset_label", "variable", "label", "kind", "levels")]
   vars$missing <- vapply(seq_len(nrow(vars)), function(i) {
@@ -296,7 +297,7 @@ print.tfl_ai_adam <- function(x, ...) {
     role <- def$variables$role[match(paste(toupper(vars$dataset), toupper(vars$variable)),
                                      paste(toupper(def$variables$dataset), toupper(def$variables$variable)))]
   }
-  hide <- .ai_identifies(vars$variable, vars$label, role)
+  hide <- .ai_identifies(vars$variable, vars$label, role) | .ai_free_label(vars$label)
   shown <- which(!hide & (!is.na(vars$levels) | !is.na(vars$codes)))
   for (i in shown) {
     d <- x[[vars$dataset[i]]]
