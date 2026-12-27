@@ -300,3 +300,33 @@ test_that("every text of a body is looked at, a document's under its title; a da
   expect_identical(file.size(f), size)
   expect_s3_class(gate_error(.ai_send_gate(d, body(list(type = "text", text = "QQTEST-77-1003")))), "tflplanner_ai_api_error")
 })
+
+test_that("a text that named nobody is not looked through again, until the ids or the text are others", {
+  local_api_run_home()
+  d <- gate_study()
+  body <- function(...) list(system = "The guide", messages = list(list(role = "user", content = c(...))))
+  looked <- character()
+  real <- .ai_send_found
+  testthat::local_mocked_bindings(.ai_send_found = function(text, ids) {
+    looked <<- c(looked, text)
+    real(text, ids)
+  })
+  expect_true(.ai_send_gate(d, body("About ZZTEST-78-2003")))
+  expect_setequal(looked, c("The guide", "About ZZTEST-78-2003"))
+  looked <- character()
+  expect_true(.ai_send_gate(d, body("About ZZTEST-78-2003")))
+  expect_identical(looked, character())
+  # a round more: the new text only; one with an ID is refused each time
+  expect_true(.ai_send_gate(d, body("About ZZTEST-78-2003", "A new round")))
+  expect_identical(looked, "A new round")
+  for (i in 1:2) {
+    expect_identical(gate_error(.ai_send_gate(d, body("A new round", paste("About", gate_id))))$stage, "subject")
+  }
+  # the data are others: what was clear is looked at with the ids of now
+  f <- file.path(d, "adam", "adsl.xpt")
+  a <- as.data.frame(haven::read_xpt(f))
+  a$USUBJID <- sub("ZZTEST-77-1", "ZZTEST-78-2", a$USUBJID, fixed = TRUE)
+  a$SUBJID <- sub("^1", "2", a$SUBJID)
+  haven::write_xpt(a, f)
+  expect_identical(gate_error(.ai_send_gate(d, body("About ZZTEST-78-2003")))$stage, "subject")
+})
