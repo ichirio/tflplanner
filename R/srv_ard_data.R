@@ -1242,7 +1242,9 @@
   stack_reason_words <- c(
     inside = "inside another already", method = "this kind cannot run inside one",
     data = "other data or population", where = "another condition",
-    by = "other groups", strata = "other strata", denominator = "another denominator",
+    by = "other groups", strata = "other strata", overall = "another Total column setting",
+    denominator = "another denominator",
+    alone = "it has a setting only an analysis of its own can have",
     variable = "a variable it has already",
     group_n = "the stack can count the subjects per group itself (this analysis counts them now)",
     total_n = "the stack can count the subjects in all itself (this analysis counts them now)")
@@ -1263,8 +1265,9 @@
         class = "small text-body-tertiary",
         shiny::div(t("Cannot be inside:")),
         lapply(seq_len(nrow(no)), function(i) shiny::div(
-          class = "ms-2", sprintf("%s \u2014 %s", no$analysis_id[i],
-                                  t(stack_reason_words[[no$reason[i]]]))))),
+          class = "ms-2", sprintf("%s \u2014 %s%s", no$analysis_id[i],
+                                  t(stack_reason_words[[no$reason[i]]]),
+                                  if (no$reason[i] == "alone") sprintf(" (%s)", no$keys[i]) else "")))),
       shiny::textInput("ard_stack_label", t("Label"),
                        if (.is_blank(desc)) "" else desc, width = "100%"),
       shiny::p(class = "small text-muted mt-n2",
