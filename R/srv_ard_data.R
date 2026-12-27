@@ -690,9 +690,12 @@
     }
     adata_pick(o$pick)
     adata_edit(o$edit)
-    # (drawn anew: the fields say the values they had)
+    # (drawn anew: the fields say the values they had; a column being typed
+    # is none of them and stays)
+    typed <- adata_drv$held()
     adata_form_ui(NULL)
     adata_form(o$r, o$title)
+    adata_drv$put_back(typed)
   })
   # The study saved, or its unsaved changes discarded: the forms' Undo goes
   # back to it from now on (what they wrote before is not theirs to undo

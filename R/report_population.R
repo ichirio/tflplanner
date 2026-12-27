@@ -24,6 +24,41 @@ report_population <- function(x, output_id) {
   v <- lr[["population_id"]][match(output_id, lr[["output_id"]])]
   if (length(v) != 1L || .is_blank(v)) NA_character_ else as.character(v)
 }
+# The report's own set after a change of its analysis data (`x0` the
+# planner before, `x` after): the set lives on the data (canon 11-15), so
+# when a row that carried the report's set carries it no more -- another
+# set, none, or the row removed -- the report's set is what its rows say
+# now, by tflspec's own rule (.report_set(): the one set they carry,
+# else the one of BIGN's data, else none).  Kept as it was, the save wrote
+# the old set back onto the emptied row (a table's subjects row with no set
+# takes the report's).  A table of no set takes the one its rows carry.  A
+# template's report is not touched: its set is its template's argument;
+# neither is a listing that has its set on its own row
+.set_follows_data <- function(x0, x, output_id) {
+  i <- match(output_id, x$outputs$output_id)
+  if (is.na(i) || !is.null(.tpl_of(x, output_id)) || !is.na(.listing_row_set(x, output_id))) return(x)
+  own <- if (is.null(x$outputs$population)) NA_character_ else .blank_na(x$outputs$population[i])
+  rows <- function(p) {
+    d <- .adata_rows(p, output_id)
+    lapply(seq_len(nrow(d)), function(k) {
+      list(id = d$data_id[k], from = d$from[k], population = .blank_na(d$population_id[k]),
+           subjects_in = if (!.is_blank(d$subjects_in[k])) d$subjects_in[k])
+    })
+  }
+  carry <- function(r) sum(vapply(r, function(a) is.null(a$subjects_in) && identical(a$population, own), NA))
+  now <- rows(x)
+  if (is.na(own)) {
+    if (output_id %in% c(names(x$fig_designs), x$lf$listings$output_id) || identical(rows(x0), now)) return(x)
+  } else if (carry(now) >= carry(rows(x0))) return(x)
+  a <- x$ard$analyses
+  a <- a[!is.na(a$output_id) & a$output_id == output_id, , drop = FALSE]
+  an <- lapply(seq_len(nrow(a)), function(k) {
+    list(id = a$analysis_id[k], data = a[["data"]][k], population = a$population_id[k])
+  })
+  if (is.null(x$outputs$population)) x$outputs$population <- rep(NA_character_, nrow(x$outputs))
+  x$outputs$population[i] <- .blank_na(tflspec::.report_set(list(ard = list(analysis_data = now, analyses = an))))
+  x
+}
 # The listing sheets with a listing's set as report_population() reads it
 # (its own, else the report's) on its row: what its program is written
 # from, as tflspec writes the saved listing's (review S5: the planner's

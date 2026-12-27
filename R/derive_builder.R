@@ -300,8 +300,8 @@
       if (is.null(o)) .btn("drv_new", t("+ Make a column"), class = "btn-sm btn-outline-secondary py-0 mt-1"))
   })
 
-  start <- function(i) {
-    x <- if (i > 0L) items()[[i]] else
+  start <- function(i, x = NULL) {
+    if (is.null(x)) x <- if (i > 0L) items()[[i]] else
       list(name = "", kind = "cond", branches = list(list(cond = NA_character_, value = "")),
            otherwise = "")
     gen(gen() + 1L)
@@ -309,7 +309,7 @@
     br(b)
     br_sel(1L)
     load_cond(1L)
-    session$userData$drv_x <- x
+    session$userData$drv_x <- session$userData$drv_from <- x
     open(i)
   }
   # what the open column's fields say now, as .drv_write() takes it (a field
@@ -327,10 +327,25 @@
       r = c(x, list(expr = says("expr"))))
   }
   # typed and not added: against the column as it was opened (a new one: blank)
+  # what is typed in the open column and not applied, to put back when the
+  # form is drawn anew around it (its Undo): the column's place follows its
+  # item, a column that is gone is a new one
+  held <- function() {
+    if (is.null(unfinished())) return(NULL)
+    o <- open()
+    list(x = column_now(), from = session$userData$drv_from, item = if (o > 0L) items()[[o]])
+  }
+  put_back <- function(h) {
+    if (is.null(h)) return(invisible())
+    at <- if (!is.null(h$item)) which(vapply(items(), function(i) identical(i$name, h$item$name), NA))
+    start(if (length(at)) at[1L] else 0L, h$x)
+    session$userData$drv_from <- h$from
+    invisible()
+  }
   unfinished <- function() {
     o <- open()
     if (is.null(o)) return(NULL)
-    was <- .drv_typed(session$userData$drv_x)
+    was <- .drv_typed(session$userData$drv_from)
     if (identical(.drv_typed(column_now()), was)) return(NULL)
     nm <- trimws(column_now()$name)
     if (o > 0L) return(sprintf(t("The change of the column %s is not applied yet."), items()[[o]]$name))
@@ -533,6 +548,8 @@
     },
     text = function() .drv_text(items()),
     unfinished = unfinished,
+    held = held,
+    put_back = put_back,
     drop = function() open(NULL))
 }
 

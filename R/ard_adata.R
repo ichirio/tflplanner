@@ -485,6 +485,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
                               distinct = NA, old = NULL,
                               subjects_in = NA, keep = NA, code = NA) {
   if (.is_blank(output_id)) stop("An analysis data is a report's: give the report.", call. = FALSE)
+  x0 <- x
   ad <- .adata_rows(x, output_id)
   row <- .normalize_ard_sheet(data.frame(
     output_id = output_id, data_id = data_id, from = from,
@@ -522,7 +523,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
-  .adata_set_rows(x, output_id, ad)
+  .set_follows_data(x0, .adata_set_rows(x, output_id, ad), output_id)
 }
 
 #' @rdname set_analysis_data
@@ -537,7 +538,7 @@ remove_analysis_data <- function(x, output_id, data_id) {
     stop("'", data_id, "' is used: ",
          paste(c(u$analyses, u$data), collapse = ", "), call. = FALSE)
   }
-  .adata_set_rows(x, output_id, ad[ad$data_id != data_id, , drop = FALSE])
+  .set_follows_data(x, .adata_set_rows(x, output_id, ad[ad$data_id != data_id, , drop = FALSE]), output_id)
 }
 
 #' @rdname set_analysis_data

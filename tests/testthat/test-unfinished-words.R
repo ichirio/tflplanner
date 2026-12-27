@@ -264,3 +264,36 @@ test_that("2-2-2-7: a report renamed: the save names the files left under the ol
     expect_length(left(), 1L)
   })
 })
+
+test_that("8-4-2-1: the data form's Undo takes back what was applied; a column being typed stays, and is still unfinished", {
+  local_home()
+  uw_study("UW9")
+  shown <- watch_screen()
+  shiny::testServer(server_for("UW9"), {
+    rv <- session$userData$rv
+    fid <- function(x) shiny::isolate(session$userData$drv$fid(x))
+    put <- function(x, v) do.call(session$setInputs, stats::setNames(list(v), fid(x)))
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_adata_pick = "adsl_old")
+    session$setInputs(adata_id = "adsl_old", adata_from = "ADSL", adata_subj = "", adata_add = NULL,
+                      adata_keep = NULL, adata_distinct = NULL, adata_code = "")
+    session$setInputs(drv_new = 1)
+    put("name", "ZQ")
+    put("kind", "r")
+    put("expr", "AGE * 2")
+    session$setInputs(adata_keep = c("USUBJID", "AGE"))
+    session$setInputs(adata_revert = 1)
+    expect_true(is.na(.adata_rows(rv$p, "DM")$keep[1L]))
+    expect_match(output$drv_editor$html, 'value="ZQ"', fixed = TRUE)
+    expect_match(output$drv_kind_ui$html, "AGE * 2", fixed = TRUE)
+    session$setInputs(ard_adata_pick = "adsl_two")
+    expect_match(last_modal(shown), line, fixed = TRUE)
+    session$setInputs(leave_cancel = 1)
+    # opened and nothing typed: Undo closes it, as before
+    session$setInputs(drv_cancel = 1)
+    session$setInputs(drv_new = 2)
+    session$setInputs(adata_id = "adsl_old", adata_keep = "USUBJID")
+    session$setInputs(adata_revert = 2)
+    expect_null(output$drv_editor)
+  })
+})

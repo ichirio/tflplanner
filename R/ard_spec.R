@@ -340,8 +340,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
              rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
                   drop = FALSE])
   rownames(d) <- NULL
+  x0 <- x
   x$ard[[sheet]] <- d
-  x
+  if (identical(sheet, "analysis_data")) .set_follows_data(x0, x, output_id) else x
 }
 
 # The ARD definition lives in the app (the study's state); saving writes the
