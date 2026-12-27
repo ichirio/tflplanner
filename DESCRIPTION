@@ -1,7 +1,7 @@
 Package: tflplanner
 Type: Package
 Title: Study Manager for Clinical Tables, Listings and Figures
-Version: 0.0.2.9285
+Version: 0.0.2.9286
 Authors@R: c(
     person(given  = "Yoichi",
            family = "Masui",
@@ -26,50 +26,64 @@ BugReports: https://github.com/ichirio/tflplanner/issues
 Encoding: UTF-8
 Language: en-GB
 Depends:
-    R (>= 4.1)
+    R (>= 4.3)
 Imports:
-    jsonlite,
-    later,
-    openxlsx,
-    processx,
-    ps,
-    readxl,
-    rhandsontable,
-    rtfreporter (>= 0.8.2.9100),
-    tflspec (>= 0.0.24.9238),
-    shiny (>= 1.8.1),
-    sortable,
-    bslib,
-    DT,
-    htmltools,
+    cards (>= 0.8.0),
+    cardx (>= 0.3.4),
+    compiler,
+    ggplot2 (>= 3.5.2),
+    jsonlite (>= 2.0.0),
+    openxlsx (>= 4.2.5),
+    processx (>= 3.8.2),
+    ps (>= 1.7.5),
+    readxl (>= 1.2.0),
+    rlang,
+    rtfreporter (>= 0.9.0.9000),
+    tflspec (>= 0.0.24.9239),
     stats,
     tools,
     utils,
-    writexl,
-    yaml,
-    zip
+    writexl (>= 1.1),
+    yaml (>= 2.3.8),
+    zip (>= 2.1.0)
 Suggests:
+    askpass,
     arrow,
     broom (>= 1.0.8),
     broom.helpers (>= 1.17.0),
-    cards,
-    cardx,
+    bslib (>= 0.6.0),
     chromote,
+    curl (>= 6.4.0),
     dplyr,
-    ggplot2,
+    DT (>= 0.27),
     ggsurvfit,
     haven,
+    htmltools (>= 0.5.7),
     httpuv,
+    httr2,
+    keyring,
+    later (>= 1.0.0),
     logrx,
+    officer,
+    openssl (>= 2.0.0),
     patchwork,
+    pdftools,
+    purrr (>= 1.0.1),
+    rhandsontable (>= 0.3.6),
+    shiny (>= 1.11.0),
+    sortable (>= 0.5.0),
     survival,
     tcltk,
-    testthat (>= 3.0.0),
-    withr,
+    testthat (>= 3.2.1),
+    withr (>= 2.5.0),
     xml2
 Remotes:
-    ichirio/rtfreporter,
-    ichirio/tflspec
+    ichirio/rtfreporter@next,
+    ichirio/tflspec@dev/weekly-2026-12-26
 Config/testthat/edition: 3
+Config/testthat/parallel: true
+Config/testthat/start-first: srv-add-report-gaps, ard-adata-ui, spec-model,
+    card-unset, ai-draft, app-robust, spec-source, template-report,
+    srv-first-table-gaps, page-sheets, first-table, spec-source-app, sample
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.1

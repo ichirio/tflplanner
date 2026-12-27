@@ -26,16 +26,24 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       session$sendCustomMessage("ai-browse-done", TRUE)
       x
     }
-    # step 4: the list and the copying (R/ai_list_ui.R)
-    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty)
+    # step 4: the list and the copying (R/ai_list_ui.R), read once step 4 is opened
+    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty,
+                   levels = function() collected()$reports, shown = .ai_list_opened(input))
     # the look of past reports (R/ai_style_ui.R)
     ai_style_server(input, output, session, notify, guarded, t)
-    # another study opened: its own check, none yet
+    # step 0: the API connections and the study's (R/ai_settings_ui.R)
+    ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
+    # step 2's API sends, read only (R/ai_api_jobs_ui.R)
+    api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
+    # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
+    api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
+    # another study opened (the app opened too): its own check, the one kept
+    # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
     shiny::observe({
       p <- path()
       if (!identical(p, was)) {
-        collected(NULL)
+        collected(.ai_check_kept(p))
         unbuilt(NULL)
       }
       was <<- p
@@ -82,7 +90,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (identical(what, "rerun")) return(paste("Rscript run.R", id))
       if (identical(what, "build")) {
         .ai_check_request_name(id)
-        return(.ai_read_text(file.path(p, .ai_repairs_dir, paste0(id, "-build.md"))))
+        return(.aitab_read_text(file.path(p, .ai_repairs_dir, paste0(id, "-build.md"))))
       }
       kept <- attr(shiny::isolate(unbuilt()), "texts")
       if (identical(what, "unbuilt")) {
@@ -129,12 +137,85 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
-        paste(sprintf("%s %d", t(names(n$status)), n$status), collapse = ", ")
+        paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", ")
+      # (6-1-5-1: the questions waiting, when the AI asked any)
+      nq <- api_questions$counts()
       shiny::tagList(
         shiny::tags$b(sid),
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
-                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st),
+                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
+                if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
               collapse = "  |  "))
+    })
+
+    # -- 6-2-7-3: instruction files of another version -----------------------
+    # a strip above the status line, with "Update" (tfl_ai_refresh_agents()),
+    # shown until the files are the installed version's
+    kit_ver <- shiny::reactiveVal(0L)
+    kit <- shiny::reactive({
+      ver()
+      kit_ver()
+      p <- path()
+      if (is.null(p)) return(NULL)
+      # (being made again in the background: no strip meanwhile)
+      if (identical(.ai_kit_bg_state(p), "running")) return(NULL)
+      tryCatch(.ai_kit_versions(p), error = function(e) NULL)
+    })
+    # 6-2-7-3 (1), (2): made again in the background (R/ai_kit_bg.R) when the
+    # study is opened (set_study()) and when this tab is opened; looked at
+    # each second while it runs, its notice when it has ended
+    kit_done <- function(res) {
+      if (is.null(res)) return(invisible())
+      line <- .ai_kit_bg_line(res, t)
+      # (files edited by hand were replaced: it stays until it is closed)
+      if (!is.null(line)) notify(line, "message", duration = if (length(res$edited)) Inf else 6)
+      kit_ver(kit_ver() + 1L)
+      if (isTRUE(res$remade)) ver(ver() + 1L)
+      invisible()
+    }
+    kit_bg_ver <- shiny::reactiveVal(0L)
+    shiny::observe({
+      kit_bg_ver()
+      p <- path()
+      st <- .ai_kit_bg_state(p)
+      if (identical(st, "running")) shiny::invalidateLater(1000) else
+        if (identical(st, "done")) shiny::isolate(kit_done(.ai_kit_bg_collect(p)))
+    })
+    tab <- shiny::reactive(tryCatch(session$rootScope()$input$nav, error = function(e) NULL))
+    shiny::observeEvent(tab(), {
+      if (!identical(tab(), "ai")) return()
+      # (one that ended since the last look: its notice first, or the next
+      # start would drop it; one started by set_study(): looked at from here)
+      kit_done(.ai_kit_bg_collect(path()))
+      .ai_kit_refresh_bg(path())
+      kit_bg_ver(kit_bg_ver() + 1L)
+    })
+    # the operations that use the files wait for it (the ring in the middle
+    # shows only then: the click's wait, 8-7-7)
+    kit_wait <- function() {
+      p <- path()
+      if (!is.null(.ai_kit_bg_state(p))) kit_done(.ai_kit_bg_wait(p))
+      invisible()
+    }
+    output$kit_notice <- shiny::renderUI({
+      v <- kit()
+      if (is.null(v) || !isTRUE(v$differ)) return(NULL)
+      shiny::div(
+        class = "alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-2 ai-kit-notice",
+        role = "status",
+        shiny::span(class = "flex-grow-1", .ai_kit_text(v, t)),
+        shiny::actionButton(ns("kit_update"), paste0(t("Update"), " (tfl_ai_refresh_agents)"),
+                            class = "btn-sm btn-warning"))
+    })
+    shiny::observeEvent(input$kit_update, {
+      p <- path()
+      shiny::req(p)
+      kit_wait()
+      out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
+      kit_ver(kit_ver() + 1L)
+      if (is.null(out)) return(invisible())
+      kit_done(list(remade = TRUE, replaced = attr(out, "replaced"), edited = attr(out, "edited"),
+                    backup = attr(out, "backup")))
     })
 
     # -- step 2: the requests ------------------------------------------------
@@ -215,6 +296,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         notify(t("Save first: the study has unsaved changes."), "warning")
         return()
       }
+      kit_wait()
       keep_unbuilt()
       # (each draft built too: a few seconds a report)
       co <- shiny::withProgress(message = t("Checking and building each draft..."),
@@ -222,6 +304,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                 guarded(.ai_collect(path(), build = TRUE)))
       if (is.null(co)) return()
       collected(co)
+      .ai_check_keep(path(), co)
       ver(ver() + 1L)
       # the reports written: the study read from its files at once (no save
       # between, which would see them as made outside the app)
@@ -238,7 +321,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     # the last check's reports, said on the page until the next check: how
     # many were taken in, and that step 4 adopts (copies) them into the study
     taken <- shiny::reactiveVal(NULL)
-    shiny::observeEvent(path(), taken(NULL), ignoreNULL = FALSE)
+    # (cleared when the study's folder really changes, not when a check
+    # reloads the study and path() recomputes the same value)
+    taken_for <- NULL
+    shiny::observeEvent(path(), {
+      p <- path()
+      if (!identical(p, taken_for)) taken(NULL)
+      taken_for <<- p
+    }, ignoreNULL = FALSE)
     output$taken_note <- shiny::renderUI({
       k <- taken()
       if (is.null(k)) return(NULL)
@@ -468,8 +558,16 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     shiny::observeEvent(input$toc_path, {
       if (nzchar(trimws(input$toc_path %||% ""))) toc_from("path")
     })
+    # (an upload from before a study change is the other study's: ignored
+    # -- its temp path, kept in step1_gone -- until another is given)
+    step1_gone <- new.env()
+    step1_gen <- shiny::reactiveVal(0L)
+    fresh_upload <- function(f, key) {
+      step1_gen()
+      if (is.null(f) || !nrow(f) || identical(f$datapath, step1_gone[[key]])) NULL else f
+    }
     toc_src <- function() {
-      f <- input$toc_file
+      f <- fresh_upload(input$toc_file, "toc")
       p <- gsub('^"|"$', "", trimws(input$toc_path %||% ""))
       up <- if (!is.null(f) && nrow(f)) list(path = f$datapath[1L], name = f$name[1L], upload = TRUE)
       typed <- if (nzchar(p)) list(path = p, name = basename(p), upload = FALSE)
@@ -477,7 +575,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     }
     # the shell workbooks: those uploaded and those whose paths are typed
     shells_src <- function() {
-      f <- input$shell_files
+      f <- fresh_upload(input$shell_files, "shells")
       up <- if (!is.null(f) && nrow(f)) lapply(seq_len(nrow(f)), function(i)
         list(path = f$datapath[i], name = f$name[i], upload = TRUE))
       lines <- trimws(strsplit(input$shell_paths %||% "", "\n", fixed = TRUE)[[1L]])
@@ -511,7 +609,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # (set when the study or the choice of a new one changes, not at each save)
       if (identical(add_for, list(p, new))) return()
       add_for <<- list(p, new)
-      r <- if (!new && !is.null(p)) tryCatch(tflspec::tfl_ai_requests(p), error = function(e) NULL)
+      r <- if (!new && !is.null(p)) tryCatch(tfl_ai_requests(p), error = function(e) NULL)
       shiny::updateCheckboxInput(session, "add", value = !new && !is.null(r) && nrow(r) > 0L)
     })
     output$toc_check <- shiny::renderUI({
@@ -603,6 +701,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            templates = !isFALSE(input$templates),
            agent_reads = as.character(input$agent_reads %||% character()),
            agent_max_reads = suppressWarnings(as.integer(input$agent_max_reads)),
+           max_levels = suppressWarnings(as.integer(input$max_levels)),
            sheets = as.character(input$sheets %||% character()),
            sheet_roles = roles_set() %||% roles_saved())
     }
@@ -737,7 +836,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       in_toc <- if (is.null(bk)) TRUE else bk == bk[1L]
       update_sheets(sh, bk, in_toc)
       ds <- p$adam$datasets$dataset
-      keep <- intersect(input$datasets, ds)
+      # (the first read of a study just opened: the datasets its own saved
+      # settings list, else all of them -- never the previous study's ticks)
+      keep <- if (isTRUE(step1_pending$ds_fresh)) {
+        intersect(step1_pending$datasets, ds)
+      } else intersect(input$datasets, ds)
+      step1_pending$ds_fresh <- FALSE
+      step1_pending$datasets <- NULL
       shiny::updateCheckboxGroupInput(
         session, "datasets", inline = TRUE,
         choiceNames = lapply(seq_along(ds), function(i) sprintf(
@@ -754,6 +859,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       p <- prepared()
       shiny::req(p)
       if (!inputs_ok()) return()
+      if (!is_new()) kit_wait()
       # (a new study's, or one with no ai/ yet: kept once the requests are written)
       if (!is_new()) save_step1(path())
       src <- toc_src()
@@ -772,7 +878,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       shiny::withProgress(message = t("Writing the requests"), {
         out <- tryCatch(if (is_new()) {
           .ai_new_study(input$new_id, src$path, src$name, input$adam_dir, a,
-                        title = nz(trimws(input$new_title %||% "")), shells = shl)
+                        title = nz(trimws(input$new_title %||% "")), shells = shl,
+                        series = input$new_series)
         } else {
           list(study = NULL, prepared = .ai_write_requests(path(), src$path, src$name,
                                                            input$adam_dir, a, shells = shl))
@@ -864,6 +971,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (isTRUE(stale())) return(shiny::div(class = "small mt-2 text-warning", t(.ai_stale_msg)))
       r <- to_write()
       had <- if (!is_new()) requests() else NULL
+      said <- shiny::div(
+        class = "text-muted ai-sends",
+        shiny::div(.ai_agent_reads_said(input$agent_reads, t)),
+        shiny::div(.ai_api_sends_said(t)))
       shiny::div(
         class = "small mt-2",
         if (isTRUE(p$dry_run)) {
@@ -884,7 +995,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                     paste(sprintf("%s (%s)", again$output_id, again$request), collapse = ", ")))
           else shiny::span(class = "text-muted ms-1",
                            sprintf(t("Added to the %d requests there (their answers kept)."), nrow(had)))
-        })
+        },
+        said)
     })
 
     # spec/data.yml against the ADaM given (tflspec's data_paths, #515): the
@@ -973,12 +1085,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                       ifelse(tc$shell_found, paste("\u2713", col(tc$shell)), "\u2014"),
                       col(tc$request), col(tc$book), col(tc$info),
                       stringsAsFactors = FALSE)
-      names(d) <- c(t("TOC item"), t("title"), t("type"), "shell", t("request"), t("Workbook"),
+      names(d) <- c(t("TOC item"), t("title"), t("type"), t("shell"), t("request"), t("Workbook"),
                     t("Other information"))
       dt <- DT::datatable(d, rownames = FALSE, selection = "none",
                           options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = TRUE))
       # (a TOC item with no shell: its shell cell in red)
-      DT::formatStyle(dt, "shell", backgroundColor = DT::styleEqual("\u2014", "#f8d7da"),
+      DT::formatStyle(dt, t("shell"), backgroundColor = DT::styleEqual("\u2014", "#f8d7da"),
                       color = DT::styleEqual("\u2014", "#842029"))
     }, server = FALSE)
     # (the heading drawn also while its tab is hidden: an Apply on another
@@ -1018,7 +1130,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         class = "small text-muted mb-1",
         sprintf(t("%d datasets, %d variables; no records are sent."), nrow(ds), sum(ds$variables)),
         " ",
-        sprintf(t("A variable's values are shown up to %d (max_levels); the data itself is never sent, and the data files go by their names only."),
+        sprintf(t("A variable's values are shown up to %d (max_levels); the data files go by their names only."),
                 used_levels() %||% 15L))
     })
     output$adam_table <- DT::renderDT({
@@ -1027,8 +1139,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       v <- p$adam$variables
       keep <- input$datasets
       if (length(keep)) v <- v[v$dataset %in% keep, , drop = FALSE] else v <- v[0, , drop = FALSE]
-      d <- v[intersect(c("dataset", "variable", "label", "kind", "levels"), names(v))]
+      d <- v[intersect(c("dataset", "variable", "label", "kind", "levels", "codes"), names(v))]
       d[is.na(d)] <- ""
+      # (the headers and a variable's kind in the app's words; a kind not
+      # listed stays as it is)
+      if ("kind" %in% names(d)) d$kind <- vapply(d$kind, t, "", USE.NAMES = FALSE)
+      names(d) <- vapply(names(d), t, "", USE.NAMES = FALSE)
       DT::datatable(d, rownames = FALSE, selection = "none",
                     options = list(dom = "tp", pageLength = 50, ordering = FALSE, scrollX = TRUE))
     }, server = FALSE)
@@ -1074,7 +1190,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     output$sheets_table <- DT::renderDT({
       p <- prepared()
       shiny::req(p)
-      DT::datatable(p$sheets, rownames = FALSE, selection = "none",
+      d <- p$sheets
+      # (the roles and the hidden mark in the app's words, the headers too)
+      if ("role" %in% names(d)) d$role <- vapply(as.character(d$role), t, "", USE.NAMES = FALSE)
+      if ("hidden" %in% names(d)) d$hidden <- ifelse(d$hidden %in% TRUE, t("hidden"), "")
+      names(d) <- vapply(names(d), t, "", USE.NAMES = FALSE)
+      DT::datatable(d, rownames = FALSE, selection = "none",
                     options = list(dom = "t", paging = FALSE, ordering = FALSE))
     }, server = FALSE)
 
@@ -1091,7 +1212,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       pr <- shiny::isolate(prepared())
       if (!is.null(pr) && !isTRUE(pr$dry_run) && length(pr$agent_prompt) &&
           !is.na(pr$agent_prompt)) return(pr$agent_prompt)
-      .ai_agent_prompt(path())
+      .aitab_agent_prompt(path())
     }
     # the one prompt for the agent: it works through the requests in the
     # folder's order, asks in its chat, stops and goes on there ("go on")
@@ -1107,6 +1228,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
             t("The prompt"),
             t("One prompt for the whole study: paste it into the agent's chat. The agent does the requests below in their order and asks there; to stop and go on, say so in the chat."))),
           shiny::HTML(act("agent", "agent", c(copy = t("Copy the prompt"), view = t("View as text"))))),
+        # (what the agent reads, before the prompt is handed over)
+        shiny::div(class = "small text-muted ai-sends px-3 pt-2",
+                   .ai_agent_reads_said(input$agent_reads, t)),
         shiny::tags$pre(class = "small mb-0 ai-prompt", agent_prompt()))
     })
     output$check_note_agent <- shiny::renderUI({
@@ -1129,7 +1253,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       asm <- y$assumptions %||% list()
       # (copied into the study: its own spec/outputs/<id>.yml -- the check
       # reads the draft, ai/spec/outputs, either way)
-      adopted <- file.exists(file.path(path(), "spec", "outputs", paste0(id, ".yml")))
+      adopted <- file.exists(file.path(tflspec::.study_path("outputs", path()), paste0(id, ".yml")))
       .ai_notes_block(asm, cf, id, adopted, ns(""), t)
     }
     output$result_all <- shiny::renderUI({
@@ -1147,15 +1271,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                   `no draft` = "text-muted")
       # an ERROR or WARNING row's fix text, for the agent's chat (its
       # request's: one report a request)
-      # each report's level and its fix text, tflspec's check of the drafts
-      # (tfl_check_reports(), tfl_check_fix_text()); the collect's status
-      # where the check said nothing of a report
-      ck <- co$checks$reports
+      # each report's level: r$status, the one the status line and step 4
+      # have too (the collect's, raised by the check -- the build -- where it
+      # finds worse: .ai_merge_levels()); its fix text, tflspec's
+      # (tfl_check_fix_text())
       fixes <- co$checks$fix
-      level_of <- function(i) {
-        k <- if (is.null(ck)) NA else match(r$output_id[i], ck$output_id)
-        if (!is.na(k)) ck$level[k] else .ai_check_level(r$status[i])
-      }
+      level_of <- function(i) .ai_check_level(r$status[i])
       fix_btn <- function(i) {
         id <- r$output_id[i]
         if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
@@ -1166,10 +1287,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       shiny::tagList(
         if (!is.null(co$time)) shiny::div(class = "small text-muted mt-2",
-                                          sprintf(t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
+                                          sprintf(if (isTRUE(co$kept)) {
+                                            t("Checked %s (kept from before the app was closed; the drafts have not changed since)")
+                                          } else t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
         shiny::tags$table(
           class = "table table-sm small mt-2 ai-result-all",
-          shiny::tags$thead(shiny::tags$tr(lapply(c("output_id", t("Check"), t("To confirm"),
+          shiny::tags$thead(shiny::tags$tr(lapply(c(t("Report ID (output_id)"), t("Check"), t("To confirm"),
                                                     t("first problem"), ""), shiny::tags$th))),
           shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) {
             k <- n_cf(r$output_id[i])
@@ -1179,7 +1302,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                 shiny::tags$td(class = { lc <- unname(lv_cls[level_of(i)]); if (is.na(lc)) "" else lc },
                                t(level_of(i))),
                 shiny::tags$td(if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
-                shiny::tags$td(if (is.na(r$first[i])) "" else r$first[i]),
+                shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
                 shiny::tags$td(fix_btn(i))),
               # (opened: what the draft's ai: block says)
               if (!r$status[i] %in% "no answer") shiny::tags$tr(shiny::tags$td(
@@ -1203,6 +1326,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         shiny::updateTextInput(session, "new_title", value = x$title %||% "")
       }
       keep_refs <<- x$path
+      kept_for <<- x$path
       shiny::updateTextInput(session, "toc_path", value = x$toc %||% "")
       shiny::updateTextAreaInput(session, "shell_paths",
                                  value = paste(x$shells %||% character(), collapse = "\n"))
@@ -1227,7 +1351,68 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     # those of sheets that are gone are listed (step1_note).
     step1_from <- shiny::reactiveVal(NULL)
     step1_error <- shiny::reactiveVal(NULL)
+    # Step 1 back to empty (and the defaults): every input, the read and
+    # what hangs on it -- another study's step 1 never shows the last one's
+    reset_step1 <- function(p) {
+      prepared(NULL)
+      prep_for(NULL)
+      prep_error(NULL)
+      used_levels(NULL)
+      read_with(NULL)
+      read_size(NULL)
+      refs(character())
+      roles_set(NULL)
+      step1_pending$ds_fresh <- TRUE
+      step1_pending$datasets <- NULL
+      step1_gone$toc <- shiny::isolate(input$toc_file)$datapath
+      step1_gone$shells <- shiny::isolate(input$shell_files)$datapath
+      step1_gen(shiny::isolate(step1_gen()) + 1L)
+      session$sendCustomMessage("ai-clear-uploads", list(ids = c(ns("toc_file"), ns("shell_files"))))
+      # (an update only for a field that is not at its default: a study
+      # opened on a fresh screen sends nothing)
+      off <- function(id, default) {
+        v <- shiny::isolate(input[[id]])
+        !is.null(v) && !identical(as.character(v), as.character(default))
+      }
+      if (off("toc_path", "")) shiny::updateTextInput(session, "toc_path", value = "")
+      if (off("shell_paths", "")) shiny::updateTextAreaInput(session, "shell_paths", value = "")
+      # (the ADaM folder: the study's own follows the study, above; one
+      # typed or chosen for the other study goes to this study's)
+      now <- trimws(shiny::isolate(input$adam_dir) %||% "")
+      if (nzchar(now) && !identical(now, adam_auto)) {
+        adam_auto <<- .ai_adam_auto(if (!is.null(p)) shiny::isolate(rv$study), new_id = "", root = studies_root())
+        shiny::updateTextInput(session, "adam_dir", value = adam_auto)
+      }
+      if (off("adam_spec", "")) shiny::updateTextInput(session, "adam_spec", value = "")
+      lang_now <- if (identical(lang, "ja")) "Japanese" else "English"
+      if (off("language", lang_now)) shiny::updateSelectInput(session, "language", selected = lang_now)
+      if (off("templates", TRUE)) shiny::updateCheckboxInput(session, "templates", value = TRUE)
+      if (off("agent_reads", character())) {
+        shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
+      }
+      if (off("agent_max_reads", 3L)) shiny::updateNumericInput(session, "agent_max_reads", value = 3L)
+      if (off("ref_path", "")) shiny::updateTextInput(session, "ref_path", value = "")
+      if (off("max_levels", 15L)) shiny::updateNumericInput(session, "max_levels", value = 15L)
+      if (off("datasets", character())) {
+        shiny::updateCheckboxGroupInput(session, "datasets", choices = character(), selected = character())
+      }
+      if (off("toc_sheet", "")) {
+        shiny::updateSelectInput(session, "toc_sheet", choices = stats::setNames("", t("guess")), selected = "")
+      }
+      if (off("sheets", character())) {
+        shiny::updateSelectizeInput(session, "sheets", choices = character(), selected = character())
+      }
+      toc_from("upload")
+      invisible(TRUE)
+    }
+    # (not for the study the requests were just written for, or just made
+    # with step 1 filled from outside: its fields are those)
+    kept_for <- NULL
     restore_step1 <- function(p) {
+      np <- function(x) if (is.null(x)) "" else normalizePath(x, "/", mustWork = FALSE)
+      same <- identical(np(kept_for), np(p)) || identical(np(shiny::isolate(prep_for())), np(p))
+      if (is.null(p) || !same) reset_step1(p)
+      kept_for <<- NULL
       pr <- if (!is.null(p)) .ai_step1_prepared(p)
       from <- "ai/prepare.yml"
       x <- pr$x
@@ -1255,11 +1440,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(x$templates)) shiny::updateCheckboxInput(session, "templates", value = x$templates)
       if (!is.null(x$agent_reads)) shiny::updateCheckboxGroupInput(session, "agent_reads", selected = x$agent_reads)
       if (!is.null(x$agent_max_reads)) shiny::updateNumericInput(session, "agent_max_reads", value = x$agent_max_reads)
+      if (!is.null(x$max_levels)) shiny::updateNumericInput(session, "max_levels", value = x$max_levels)
       refs(x$docs %||% character())
       # (the sheets: chosen once the workbooks' sheet names are known; until
       # then, and when the workbook is gone, the names kept are the choices)
       step1_pending$toc_sheet <- x$toc_sheet
       step1_pending$sheets <- x$sheets
+      step1_pending$datasets <- x$datasets
       if (length(x$toc_sheet) && nzchar(x$toc_sheet)) {
         shiny::updateSelectInput(session, "toc_sheet",
                                  choices = c(stats::setNames("", t("guess")), stats::setNames(x$toc_sheet, x$toc_sheet)),
@@ -1270,7 +1457,15 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       invisible(TRUE)
     }
-    shiny::observeEvent(path(), restore_step1(path()), ignoreNULL = FALSE)
+    # (the study read again -- a connection chosen, a save -- is the same study:
+    # what is typed in step 1 stays)
+    step1_of <- NULL
+    shiny::observeEvent(path(), {
+      p <- path()
+      if (!is.null(p) && identical(p, step1_of)) return()
+      step1_of <<- p
+      restore_step1(p)
+    }, ignoreNULL = FALSE)
     output$step1_note <- shiny::renderUI({
       from <- step1_from()
       err <- step1_error()
@@ -1295,8 +1490,21 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
     })
 
-    list(requests = requests, collected = collected, prepared = prepared,
-         mode = mode_now, prefill = prefill,
+    list(requests = requests, collected = collected, prepared = prepared, kit = kit,
+         mode = mode_now, prefill = prefill, api_jobs = api_jobs, api_questions = api_questions,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
+}
+
+# What an agent reads on this PC, in a line (6-6-4-3-1); `reads`: the files
+# it may open besides ai/ (agent_reads): the ADaM's hold the subjects' rows
+.ai_agent_reads_said <- function(reads, t) {
+  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
+          if ("adam" %in% reads) t("You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.")),
+        collapse = " ")
+}
+
+# What the API is sent, in a line (6-6-4-3-1)
+.ai_api_sends_said <- function(t) {
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.")
 }

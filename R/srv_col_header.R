@@ -5,57 +5,35 @@
   # ---- the column header (Q14): one form a header line, in two parts --
   hdr_ver <- shiny::reactiveVal(0L)
   hid <- function(u, part) bid(sprintf("h%d_%s", u, part))
-  # the values of the first column variable, in the Columns card's order:
-  # the header grid's value columns
-  hdr_levels <- function() {
-    keys <- shiny::isolate(input[[bid("key")]]) %||% bform$st$key
-    k <- keys[1L]
-    if (is.null(k) || is.na(k)) return(character())
-    as.character(shiny::isolate(input[[arms_id(k)]]) %||% key_levels(k))
+  # the table's columns: the page's of the preview, when it is made (an edit
+  # that changes none of them draws nothing again)
+  hdr_page <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    bform_drawn()
+    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    if (!length(pv$pages)) return()
+    now <- list(id = pv$id, cols = names(pv$pages[[1L]]$data))
+    if (identical(now, shiny::isolate(hdr_page()))) return()
+    bform$hdr <- shiny::isolate(header_guard(bform$hdr, hdr_now(), hdr_keys()))
+    hdr_page(now)
+  })
+  hdr_keys <- function() shiny::isolate(input[[bid("key")]]) %||% bform$st$key
+  hdr_tab <- function(lines) {
+    keys <- hdr_keys()
+    lev <- stats::setNames(lapply(keys, function(k)
+      as.character(shiny::isolate(input[[arms_id(k)]]) %||% key_levels(k))), keys)
+    pg <- shiny::isolate(hdr_page())
+    used <- unlist(lapply(lines, function(l) lapply(l$cells, `[[`, "at")))
+    header_columns(lev, if (identical(pg$id, bform$id)) pg$cols,
+                   Filter(function(x) is.null(.header_kv(x, keys)), unique(used)))
   }
-  # every line gets a number of its own once, kept when lines move; a
-  # cell-by-cell line's cells cover the values in their order
-  hdr_uid <- function(lines) {
-    if (is.null(lines)) return(NULL)
-    lv <- hdr_levels()
-    for (i in seq_along(lines)) {
-      if (is.null(lines[[i]]$uid)) {
-        bform$uid <- (bform$uid %||% 0L) + 1L
-        lines[[i]]$uid <- bform$uid
-      }
-      if (identical(lines[[i]]$mode, "cells")) {
-        lines[[i]]$segments <- header_segments(lines[[i]]$segments, lv)
-      }
-    }
-    lines
-  }
+  hdr_num <- function() bform$uid <- (bform$uid %||% 0L) + 1L
+  hdr_uid <- function(lines) header_number(lines, hdr_tab(lines), hdr_num)
   # the lines as the inputs have them now
   hdr_now <- function() {
     lines <- bform$hdr
     if (is.null(lines)) return(NULL)
-    for (i in seq_along(lines)) {
-      l <- lines[[i]]
-      st <- l$stub
-      for (k in seq_along(st)) {
-        v <- input[[hid(l$uid, paste0("stub", k))]]
-        if (!is.null(v)) st[[k]] <- v
-      }
-      l$stub <- st
-      for (part in c("mode", "key", "text", "align")) {
-        v <- input[[hid(l$uid, part)]]
-        if (!is.null(v)) l[[part]] <- v
-      }
-      for (j in seq_along(l$segments)) {
-        v <- input[[hid(l$uid, paste0("seg", j))]]
-        if (!is.null(v)) l$segments[[j]]$text <- v
-      }
-      b <- input[[hid(l$uid, "bold")]]
-      if (!is.null(b)) l$bold <- if (isTRUE(b)) "TRUE" else NA_character_
-      u <- input[[hid(l$uid, "ul")]]
-      if (!is.null(u)) l$border_bottom <- if (isTRUE(u)) "single" else NA_character_
-      lines[[i]] <- l
-    }
-    lines
+    header_inputs(lines, hdr_tab(lines), function(x) input[[bid(x)]])
   }
   shiny::observe(builder_guard({
     hdr_ver()
@@ -74,108 +52,15 @@
           .btn(bid("hdr_load"), t("Load a standard column header..."),
                class = "btn-sm btn-outline-primary"),
           .btn(bid("hdr_add"), t("Add a line above"), class = "btn-sm btn-outline-primary")))
-      if (is.null(lines)) {
+      tab <- hdr_tab(lines)
+      lays <- lapply(lines, header_layout, tab)
+      if (is.null(lines) || any(vapply(lays, is.null, NA))) {
         return(shiny::tagList(head, shiny::div(
           class = "small text-muted",
-          t("This report's column header is more than the form shows (positions, KEY = value, styled row-header cells): edit it as R on this card (plan_col_header())."))))
+          t("This report's column header is more than the form shows (columns by position, one cell over columns apart): edit it as R on this card (plan_col_header())."))))
       }
-      act <- function(i, what, label, j = 0L, title = NULL) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-link py-0 px-1", label, title = title,
-        onclick = sprintf("Shiny.setInputValue('%s', {i: %d, act: '%s', j: %d, t: Date.now()}, {priority: 'event'})",
-                          bid("hdr_act"), i, what, j))
-      # the grid's columns: the row-header columns, then the values of the
-      # first column variable, as the table on the right has them
-      lv <- hdr_levels()
-      stub_cols <- unique(unlist(lapply(lines, function(l)
-        trimws(unlist(strsplit(names(l$stub), "|", fixed = TRUE))))))
-      if (!length(stub_cols)) stub_cols <- "row_label"
-      ns <- length(stub_cols)
-      nv <- max(1L, length(lv))
-      span <- function(k) sprintf("grid-column: span %d;", k)
-      modes <- stats::setNames(c("each", "key", "all", "cells", "none"),
-                               c(t("the same on each column"), t("one cell per value of a key"),
-                                 t("one cell over them all"), t("cell by cell (merge with \u21e5)"),
-                                 t("nothing")))
-      cap <- function(l) switch(l$mode,
-        each = t("the same on each column"),
-        all = t("one cell over them all"),
-        key = sprintf(t("one cell per value of %s"), l$key %||% ""),
-        "")
-      header_line <- function(i) {
-        l <- lines[[i]]
-        st <- l$stub
-        # the row-header cells, each under its column (one over them all
-        # when merged)
-        # (text areas, as the line's text: a cell's text may have line
-        # breaks (a hierarchy's "System Organ Class", a line break, "Preferred
-        # Term"), which a one-line field drops, and the header read back would differ
-        # from the sheet's though nothing was changed)
-        stub_ui <- if (isTRUE(l$merge)) {
-          list(shiny::div(style = span(ns), shiny::textAreaInput(
-            hid(l$uid, "stub1"), NULL, if (is.na(st[[1L]])) "" else st[[1L]],
-            width = "100%", rows = 1, placeholder = t("e.g. Characteristic"))))
-        } else lapply(stub_cols, function(cn) {
-          k <- match(cn, names(st))
-          if (is.na(k)) return(shiny::div())
-          shiny::textAreaInput(hid(l$uid, paste0("stub", k)), NULL,
-                               if (is.na(st[[k]])) "" else st[[k]], width = "100%",
-                               rows = 1, placeholder = t("e.g. Characteristic"))
-        })
-        val_ui <- switch(
-          l$mode,
-          none = list(shiny::div(style = span(nv), class = "rp-hdr-none", "\u2014")),
-          cells = lapply(seq_along(l$segments), function(j) {
-            sg <- l$segments[[j]]
-            shiny::div(
-              style = span(length(sg$levels)), class = "rp-hdr-cell",
-              shiny::textAreaInput(hid(l$uid, paste0("seg", j)), NULL,
-                                   if (is.na(sg$text %||% NA)) "" else sg$text,
-                                   width = "100%", rows = 1),
-              shiny::div(
-                class = "rp-hdr-cell-tools",
-                if (length(sg$levels) > 1L)
-                  act(i, "split", "\u00d7", j, t("One cell a column again")),
-                if (j < length(l$segments))
-                  act(i, "merge", "\u21e5", j, t("One cell with the next column"))))
-          }),
-          list(shiny::div(
-            style = span(nv), class = "rp-hdr-cell",
-            shiny::textAreaInput(hid(l$uid, "text"), NULL,
-                                 if (is.na(l$text)) "" else l$text, rows = 1, width = "100%"),
-            shiny::div(class = "rp-hdr-cap", cap(l)))))
-        tools <- shiny::div(
-          class = "rp-hdr-tools",
-          shiny::strong(sprintf(t("Line %d"), i)),
-          shiny::tags$select(
-            class = "form-select form-select-sm", style = "width: auto;",
-            onchange = sprintf("Shiny.setInputValue('%s', {i: %d, act: 'mode', v: this.value, t: Date.now()}, {priority: 'event'})",
-                               bid("hdr_act"), i),
-            lapply(seq_along(modes), function(k) shiny::tags$option(
-              value = modes[[k]], selected = if (identical(modes[[k]], l$mode)) NA,
-              names(modes)[k]))),
-          if (identical(l$mode, "key"))
-            shiny::selectInput(hid(l$uid, "key"), NULL, keys, width = "8rem",
-                               selected = if (!is.na(l$key)) l$key),
-          shiny::span(t("Align")),
-          shiny::selectInput(hid(l$uid, "align"), NULL, width = "9rem",
-                             stats::setNames(c("", "left", "center", "right"),
-                                             c(t("default (center)"), t("left"), t("center"), t("right"))),
-                             selected = if (is.na(l$align)) "" else l$align),
-          shiny::checkboxInput(hid(l$uid, "bold"), t("bold"), isTRUE(as.logical(l$bold))),
-          shiny::checkboxInput(hid(l$uid, "ul"), t("underline"),
-                               !is.na(l$border_bottom) && l$border_bottom != "none"),
-          shiny::span(class = "ms-auto",
-                      act(i, "up", "\u2191"), act(i, "down", "\u2193"), act(i, "del", "\u00d7")))
-        c(list(tools), stub_ui, val_ui)
-      }
-      grid <- shiny::div(
-        class = "rp-b-hdr rp-hgrid",
-        style = sprintf("grid-template-columns: repeat(%d, minmax(7rem, 1.3fr)) repeat(%d, minmax(4.5rem, 1fr));",
-                        ns, nv),
-        lapply(stub_cols, function(cn) shiny::div(class = "rp-hcol", cn)),
-        if (length(lv)) lapply(lv, function(v) shiny::div(class = "rp-hcol", v)) else
-          shiny::div(class = "rp-hcol", t("the value columns")),
-        unlist(lapply(seq_along(lines), header_line), recursive = FALSE))
+      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t, blur = TRUE,
+                             needs = header_line_needs(length(lines), header_names(lines, keys)))
       shiny::tagList(
         head,
         shiny::div(class = "rp-hgrid-wrap", grid),
@@ -185,21 +70,33 @@
           shiny::div(class = "rp-hdr-box-title",
                      builder_label("What the header's {n} counts", "values", "arg", lang)),
           shiny::uiOutput(bid("hdr_n_ui"))),
-        shiny::tags$script(shiny::HTML(paste0(
-          "if (!window.tflHdrInsert) {",
-          " document.addEventListener('focusin', function(e) {",
-          "  if (e.target.closest && e.target.closest('.rp-b-hdr') &&",
-          "      /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'radio' &&",
-          "      e.target.type !== 'checkbox') {",
-          "   if (window.tflHdrField) window.tflHdrField.classList.remove('border-primary');",
-          "   window.tflHdrField = e.target; e.target.classList.add('border-primary'); } });",
-          " window.tflHdrInsert = function(tk) {",
-          "  var f = window.tflHdrField; if (!f) return;",
-          "  var a = f.selectionStart || 0, b = f.selectionEnd || 0;",
-          "  f.value = f.value.slice(0, a) + tk + f.value.slice(b);",
-          "  f.focus(); f.selectionStart = f.selectionEnd = a + tk.length;",
-          "  $(f).trigger('change'); f.dispatchEvent(new Event('input', {bubbles: true})); };",
-          "}"))))
+        shiny::tags$script(shiny::HTML(.header_js)))
+    })
+  }))
+  # under a line with {tokens}: what each value column prints, as the preview
+  # has it (drawn on its own, as the chips)
+  # (the outputs of the lines shown now; another report's go, as
+  # R/srv_header_arg.R's)
+  hdr_say <- character()
+  shiny::observe(builder_guard({
+    hdr_ver()
+    hdr_page()
+    now <- vapply(bform$hdr, function(l) hid(l$uid, "say"), "")
+    for (nm in setdiff(hdr_say, now)) output[[nm]] <- NULL
+    hdr_say <<- as.character(now)
+    lapply(bform$hdr, function(l) {
+      output[[hid(l$uid, "say")]] <- shiny::renderUI({
+        pv <- tryCatch(preview_now(), error = function(e) NULL)
+        lines <- shiny::isolate(hdr_now())
+        i <- match(l$uid, vapply(lines, `[[`, 1L, "uid"))
+        hd <- if (length(pv$pages) && identical(pv$id, bform$id)) pv$pages[[1L]]$col_header
+        if (is.na(i) || length(hd) != length(lines) ||
+            !any(grepl("{", unlist(lapply(lines[[i]]$cells, `[[`, "text")), fixed = TRUE))) return(NULL)
+        tab <- hdr_tab(lines)
+        header_printed(hd[[i]], tab)
+      })
+      # (empty until drawn: hidden, it would never be asked for)
+      shiny::outputOptions(output, hid(l$uid, "say"), suspendWhenHidden = FALSE)
     })
   }))
   # the insert chips, with what each token holds in the preview (drawn on
@@ -212,12 +109,7 @@
       toks <- header_token_choices(keys, input[[bid("hdr_n")]] %||% bform$hdr_n)
       pv <- tryCatch(preview_now(), error = function(e) NULL)
       toks <- header_token_labels(toks, attr(pv$pages, "header_tokens"))
-      chip <- function(k) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-outline-secondary py-0 me-1 mb-1",
-        names(toks)[k], onclick = sprintf("tflHdrInsert('%s')", toks[[k]]))
-      shiny::div(class = "rp-hdr-box",
-                 shiny::div(class = "rp-hdr-box-title", t("Insert (into the field last clicked)")),
-                 shiny::div(class = "small", lapply(seq_along(toks), chip)))
+      header_chips_ui(toks, t)
     })
     # what {n} counts: the populations the ARD states (the preview's), each
     # with its values; the choice kept while the preview is made again
@@ -226,7 +118,7 @@
       pv <- tryCatch(preview_now(), error = function(e) NULL)
       cur <- shiny::isolate(input[[bid("hdr_n")]])
       now <- if (is.null(cur)) bform$hdr_n else if (nzchar(cur)) cur else NA_character_
-      ch <- header_n_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
+      ch <- col_header_values_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
       shiny::tagList(
         shiny::radioButtons(bid("hdr_n"), NULL, choiceNames = unname(as.list(names(ch$choices))),
                             choiceValues = unname(as.list(ch$choices)),
@@ -240,55 +132,18 @@
     bform_drawn()
     input[[bid("hdr_act")]]
   }, {
-    a <- input[[bid("hdr_act")]]
-    lines <- hdr_now()
-    i <- as.integer(a$i)
-    shiny::req(!is.null(lines), i >= 1L, i <= length(lines))
-    j <- switch(a$act, up = i - 1L, down = i + 1L, NA_integer_)
-    no_text <- function(x) is.null(x) || !length(x) || is.na(x[1L]) || !nzchar(x[1L])
-    l <- lines[[i]]
-    lv <- hdr_levels()
-    if (identical(a$act, "del")) {
-      lines <- lines[-i]
-    } else if (identical(a$act, "mode")) {
-      to <- a$v
-      if (identical(to, "cells") && !identical(l$mode, "cells")) {
-        # cell by cell from what the line said
-        l$segments <- switch(l$mode,
-          each = lapply(lv, function(v) list(levels = v, text = l$text)),
-          all = list(list(levels = lv, text = l$text)),
-          lapply(lv, function(v) list(levels = v, text = NA_character_)))
-        l$key <- (input[[bid("key")]] %||% bform$st$key)[1L]
-      } else if (identical(l$mode, "cells") && !identical(to, "cells")) {
-        txt <- Filter(function(x) !no_text(x), lapply(l$segments, `[[`, "text"))
-        l$text <- if (length(txt)) txt[[1L]] else NA_character_
-        l$segments <- NULL
-      }
-      if (identical(to, "key") && no_text(l$key)) {
-        l$key <- (input[[bid("key")]] %||% bform$st$key)[1L]
-      }
-      l$mode <- to
-      lines[[i]] <- l
-    } else if (identical(a$act, "merge")) {
-      k <- as.integer(a$j)
-      sg <- l$segments
-      shiny::req(k >= 1L, k < length(sg))
-      sg[[k]]$levels <- c(sg[[k]]$levels, sg[[k + 1L]]$levels)
-      if (no_text(sg[[k]]$text)) sg[[k]]$text <- sg[[k + 1L]]$text
-      l$segments <- sg[-(k + 1L)]
-      lines[[i]] <- l
-    } else if (identical(a$act, "split")) {
-      k <- as.integer(a$j)
-      sg <- l$segments
-      shiny::req(k >= 1L, k <= length(sg))
-      one <- lapply(seq_along(sg[[k]]$levels), function(m)
-        list(levels = sg[[k]]$levels[m], text = if (m == 1L) sg[[k]]$text else NA_character_))
-      l$segments <- c(sg[seq_len(k - 1L)], one, sg[-seq_len(k)])
-      lines[[i]] <- l
-    } else if (!is.na(j) && j >= 1L && j <= length(lines)) {
-      lines[c(i, j)] <- lines[c(j, i)]
+    lines <- header_guard(bform$hdr, hdr_now(), hdr_keys())
+    r <- header_act(lines, input[[bid("hdr_act")]], hdr_tab(lines), hdr_num)
+    shiny::req(!is.null(r))
+    # (the line of a column variable stays: said, and drawn as it was)
+    lost <- header_lost(lines, r$lines, hdr_keys())
+    if (length(lost)) {
+      notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+      r <- list(lines = lines, sel = bform$hdr_sel)
     }
-    bform$hdr <- hdr_uid(lines)
+    if (length(r$left)) notify(header_left_say(r$left, t))
+    bform$hdr <- r$lines
+    bform$hdr_sel <- r$sel
     hdr_ver(hdr_ver() + 1L)
   })
   shiny::observeEvent({
@@ -296,13 +151,7 @@
     input[[bid("hdr_add")]]
   }, {
     lines <- hdr_now() %||% list()
-    st <- if (length(lines)) lines[[1L]]$stub else c(row_label = NA_character_)
-    st[] <- NA_character_
-    new <- list(line = 0L, stub = st, merge = FALSE, mode = "key",
-                key = (input[[bid("key")]] %||% bform$st$key)[1L],
-                text = NA_character_, align = NA_character_,
-                bold = NA_character_, border_bottom = "single")
-    bform$hdr <- hdr_uid(c(list(new), lines))
+    bform$hdr <- hdr_uid(c(list(header_new_line(lines, hdr_tab(lines), hdr_keys()[1L])), lines))
     hdr_ver(hdr_ver() + 1L)
   })
   shiny::observeEvent({
@@ -332,6 +181,12 @@
   }, {
     shiny::removeModal()
   })
+  shiny::observeEvent(input[[bid("hdr_preset_ok")]], {
+    pr <- input[[bid("hdr_preset")]]
+    if (!(length(pr) == 1L && nzchar(pr))) {
+      dlg_require(stats::setNames(t("Load a standard column header"), bid("hdr_preset")))
+    }
+  })
   shiny::observeEvent({
     bform_drawn()
     input[[bid("hdr_preset_ok")]]
@@ -340,7 +195,13 @@
     shiny::req(length(pr) == 1L, nzchar(pr), pr %in% names(header_presets()))
     shiny::removeModal()
     keys <- input[[bid("key")]] %||% bform$st$key
-    bform$hdr <- hdr_uid(header_read(header_presets()[[pr]], keys))
+    new <- header_read(header_presets()[[pr]], keys)
+    lost <- header_lost(bform$hdr, new, keys)
+    if (length(lost)) {
+      notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+      return()
+    }
+    bform$hdr <- hdr_uid(new)
     hdr_ver(hdr_ver() + 1L)
     # named as the list showed it (the key's name for "Arm")
     hp <- .header_preset_choices(length(bform$meta$hierarchy) > 0L,
@@ -348,6 +209,24 @@
     shown <- names(hp)[match(pr, hp)]
     notify(sprintf(t("The header is the preset %s now."), if (is.na(shown)) pr else shown))
   })
+  # (a text typed over that took a column variable's line away: not written
+  # (header_guard()), said once, and drawn as it was)
+  hdr_refused <- NULL
+  shiny::observe(builder_guard({
+    bform_drawn()
+    l <- hdr_now()
+    lost <- if (length(l)) header_lost(bform$hdr, l, hdr_keys())
+    if (!length(lost)) {
+      hdr_refused <<- NULL
+      return()
+    }
+    now <- header_write(l)
+    if (identical(now, hdr_refused)) return()
+    hdr_refused <<- now
+    notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+    bform$hdr <- shiny::isolate(hdr_uid(header_guard(bform$hdr, l, hdr_keys())))
+    shiny::isolate(hdr_ver(hdr_ver() + 1L))
+  }))
   bstate <- shiny::reactive(builder_guard({
     bform_drawn()
     shiny::req(builder_case() %in% c("ok", "hierarchy"),
@@ -420,9 +299,9 @@
          header = {
            hdr_ver()
            l <- hdr_now()
-           if (is.null(l)) "keep" else header_write(l)
+           if (is.null(l)) "keep" else header_write(header_guard(bform$hdr, l, ks))
          },
-         header_n = if (!is.null(get("hdr_n"))) {
+         col_header_values = if (!is.null(get("hdr_n"))) {
            v <- get("hdr_n")
            if (nzchar(v)) v else NA_character_
          },
@@ -476,7 +355,6 @@
            }
          })
   }))
-  bstate_d <- shiny::debounce(bstate, 250)
   # the keys plan_sort() gets from the order chosen (under its fields)
   output$b_sort_code <- shiny::renderText({
     st <- bstate()
@@ -485,8 +363,7 @@
                hier = st$row_keys %in% st$hierarchy,
                nocol = attr(st$sort, "nocol") %||% character())
   })
-  shiny::observeEvent(bstate_d(), {
-    st <- bstate_d()
+  .waiting(session, bstate, ms = 250, drawn = bform_drawn, apply = function(st) {
     id <- bform$id
     # (a hierarchy's rows changed, or its pages: drawn again -- the
     # plan_paginate_group() card's fields say what was written)
@@ -532,11 +409,8 @@
     st <- bstate()
     m <- bform$meta
     n <- bform$n
-    # the statistics the table prints: a continuous variable's rows, a
-    # categorical one's template -- each only when the table has one
-    kinds <- st$variables$kind
-    tpl <- c(if (any(kinds %in% "continuous")) unlist(st$templates),
-             if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
+    # the statistics the table prints
+    tpl <- .kind_templates(st, shiny::isolate(.rows_for(rv$p, "cells", current() %||% "")$variable))
     miss <- if (!is.null(m) && length(tpl)) .missing_stats(tpl, m$stats) else character()
     # the decimals' fields: drawn again only when the statistics change (a
     # number typed is not drawn over), the variables' own when they change
@@ -567,28 +441,14 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    card <- ard_card_summary(m, page_by = pb, tr = t)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
     btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
                       preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
                       help_tip(t(.preview_tip)))
-    if (is.null(card$rows)) {
-      return(shiny::tagList(btn, shiny::div(class = "rp-ard-card text-muted", card$line)))
-    }
-    r <- card$rows
-    shiny::tagList(btn, shiny::tags$details(
-      class = "rp-ard-card",
-      shiny::tags$summary(card$line),
-      shiny::tags$table(
-        shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
-          shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
-          shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
-          shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
-      .btn("ard_card_all", t("Show the whole normalized ARD"),
-           class = "btn-sm btn-outline-secondary mb-1")))
+    # (a template report's: in its analysis step's result, #1290)
+    if (!is.null(.tpl_of(rv$p, id))) return(btn)
+    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
   })
   shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
@@ -620,17 +480,21 @@
   })
 
   # The table as it will print.  Made again only when what it is made from
-  # changes -- the report's rows of the table sheets, the study's rounding,
-  # its ARD rows -- so going back to a report, or a change elsewhere in the
-  # definition, does not make it again (it took about half a second).
+  # changes -- the report resolved (a planner with a spec,
+  # .preview_spec_output(), #964), else its rows of the table sheets and the
+  # study's rounding; its ARD rows -- so going back to a report, or a change
+  # elsewhere in the definition, does not make it again (it took about half
+  # a second).
   pv_cache <- new.env(parent = emptyenv())
   preview_cached <- function(p, id, d) {
-    from <- list(lapply(p$sheets[table_sheets()], function(s)
-      s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
-      p$study["rounding"], d)
+    r <- .preview_spec_output(p, id)
+    from <- if (!is.null(r)) list(r, d) else
+      list(lapply(p$sheets[table_sheets()], function(s)
+        s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
+        p$study["rounding"], d)
     hit <- pv_cache[[id]]
     if (!is.null(hit) && identical(hit$from, from)) return(hit$pages)
-    pages <- preview_pages(p, id, d)
+    pages <- if (!is.null(r)) .preview_spec_pages(r, d) else preview_pages(p, id, d)
     pv_cache[[id]] <- list(from = from, pages = pages)
     pages
   }
@@ -654,10 +518,26 @@
   # (the last table made for each template report: shown dimmed while its
   # ARD is outdated)
   last_pv <- new.env(parent = emptyenv())
+  # A report just opened: its card is drawn first, and its table once that
+  # card is on the page (the page step's picture is the table: no wait there)
+  pv_wait <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(current(), {
+    id <- current()
+    if (on_page() || !tpl_late()) return()
+    pv_wait(id)
+    session$onFlushed(function() if (!session$isClosed()) pv_wait(NULL), once = TRUE)
+    # (before the preview's debounce, 100, asks for the table)
+  }, priority = 101)
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
+    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
     rv$ard_ver
+    # (a template report with a required value empty: said, not tried)
+    miss <- .tpl_missing_report(rv$p, id)
+    if (length(miss)) {
+      return(list(id = id, error = .tpl_missing_say(miss, t)))
+    }
     # a template report whose ARD is outdated (the badge's idea of it,
     # preview_state()): no new table from the old ARD -- an edit that needs a
     # new ARD would only draw an error; Update preview makes it
@@ -686,11 +566,11 @@
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
         keep(list(id = id, pages = pages, note = .dropped_parts_note(pages, t)))
-      }, error = function(e) list(id = id, error = conditionMessage(e))))
+      }, error = function(e) list(id = id, error = .error_text(e, t))))
     }
     d <- tryCatch(preview_data(rv$p, id), error = function(e) e)
     if (inherits(d, "error")) {
-      return(list(id = id, error = paste(t("normalize_ard() stopped:"), conditionMessage(d))))
+      return(list(id = id, error = paste(t("normalize_ard() stopped:"), .error_text(d, t))))
     }
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
@@ -698,7 +578,7 @@
                     t("No data to show yet: Update preview makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
-             error = function(e) list(id = id, error = conditionMessage(e)))
+             error = function(e) list(id = id, error = .error_text(e, t)))
   })
   # a change typed in the builder: drawn once the typing stops; another
   # report: drawn at once (the waiting is for the typing, and a debounced
@@ -707,15 +587,24 @@
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id)) pv <- preview()
+    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
     pv
   })
+  # the page step's picture reads it here: a table made again with nothing
+  # changed (a title typed: the table comes 0.1 s after it) does not draw the
+  # picture a second time.  Kept while the page step is open only: elsewhere
+  # nothing asks for it
+  page_table <- shiny::reactiveVal(NULL)
+  on_page <- function() identical(input$step, "page")
+  shiny::observe({
+    page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
+  }, priority = 1)
   # the first page as the report's rows and the study defaults make it:
   # header, titles, the body's start, footnotes, footer
   shiny::observeEvent(input$page_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("First page (sample)"), size = "xl", easyClose = TRUE,
-      shiny::div(class = "rp-page-full", shiny::uiOutput("page_sample_full")),
+      shiny::div(class = "rp-full rp-page-full", shiny::uiOutput("page_sample_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
@@ -750,17 +639,17 @@
       }
       return(shiny::tagList(
         shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
-                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The pattern it extends and the study defaults fill what it leaves out."))),
+                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
         if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page."))))
+          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
     }
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out."),
-                       id, file.path(study_layout()[["spec"]], .report_file))),
+               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out."),
+                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
       if (length(out)) out else
-        shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
+        shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
   page_sample_ui <- function() {
@@ -772,17 +661,31 @@
     rv$ver
     p <- rv$p
     info <- report_info(p, id)
+    # a page value the report's program would stop on: said in place of the
+    # sample, which would look as if it were made with it
+    bad <- .pgs_problems(.pgs_spec(p), id, info$type, pg_typed_of(id))
+    if (length(bad)) {
+      return(shiny::div(
+        class = "alert alert-danger py-2 small",
+        shiny::strong(t("The page cannot be made from: ")),
+        paste(vapply(bad, function(x) paste0(t(x$field$label), " (", x$field$arg, ")"), ""),
+              collapse = ", ")))
+    }
     body <- if (identical(info$type, "table")) {
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
-      if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L) else
-        shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
+      pv <- page_table()
+      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
+      if (isTRUE(pv$stale)) {
+        shiny::tagList(.stale_ui(last, t),
+                       if (is.null(last)) shiny::div(class = "text-muted small", t("(the table)")))
+      } else last %||% shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
     } else if (identical(info$type, "figure")) {
       page_sample_figure(p, id)
     } else {
       shiny::div(class = "text-muted small text-center py-4", sprintf(t("(the listing: see step %s)"), .step_no("content")))
     }
-    .page_sample_html(p, id, rv$meta$study_id %||% "", body,
-                      program = info$program)
+    .pgs_keep_layers(.page_sample_html(p, id, rv$meta$study_id %||% "", body,
+                                       program = info$program, root = rv$study$path))
   }
   .srv_keep(environment())
 }

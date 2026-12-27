@@ -10,6 +10,7 @@
 \usage{
 create_study(
   study_id,
+  series,
   title = NA,
   compound = NA,
   phase = NA,
@@ -31,12 +32,21 @@ list_studies(home = tflplanner_home())
 \arguments{
 \item{study_id}{The study's id, which is also its folder name.}
 
+\item{series}{The template series the study starts from, one of
+\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}'s names (such as \code{"tflspec_v1"}): the
+whole series is copied into the study, which reads its reports'
+templates and styles from that copy only.  There is no default: a
+study's series is chosen when it is made.  With \code{planner} from a study
+that has its own copy, that copy is taken as it is (its \code{copied.yml}
+too), and \code{series} is one of its series.}
+
 \item{title, short_title, compound, phase, description}{What the study is
 (\code{short_title}: the title for a header or footer, \code{{STUDY_SHORT_TITLE}}).}
 
 \item{planner}{An \code{tflplanner} to start from (e.g. an earlier study's
 \code{open_study(...)$planner}); \code{NULL} starts from the company standards:
-their study-default rows, analysis sets and data catalog.}
+their study-default rows, analysis sets, data catalog and code lists
+(\code{spec/defaults.yml} \verb{codelists:}).}
 
 \item{root}{The folder the new study folder goes in; defaults to the
 one set up with \code{\link[=setup_tflplanner]{setup_tflplanner()}}.}
@@ -60,19 +70,24 @@ deliverables.
 \details{
 \itemize{
 \item \code{create_study()} makes the study folder -- layout, \code{study.yml}, an
-RStudio project -- and saves the study, which registers it.
+RStudio project, its copy of the template series it starts from
+(\verb{spec/series/<series>/}, \code{\link[=tfl_copy_templates]{tfl_copy_templates()}}) -- and saves the
+study, which registers it.
 \item \code{open_study()} returns a study as it was last saved, its definition
 files compared with what tflplanner last wrote or read: one changed
-outside tflplanner (edited in Excel, copied in) is read and taken in
+outside tflplanner (edited by hand, copied in) is read and taken in
 (\verb{$spec} says what changed; see \code{\link[=reload_from_spec]{reload_from_spec()}}).  Given the
 folder of a study tflplanner does not know yet, it registers it first.
-\item \code{register_study()} adds an existing study folder: its \code{study.yml}, and
-its definition workbooks when \verb{spec/} has them.  A folder unregistered
+A save that did not finish is put back first; one that may still be
+going on stops the open (see \code{\link[=save_study]{save_study()}}).
+\item \code{register_study()} adds an existing study folder: its \code{study.yml} and
+its YAML spec in \verb{spec/}.  A folder unregistered
 before comes back as it was (its saved state, history and unsaved
 changes).  A folder with no RStudio project (\code{.Rproj}) gets one.
 \item \code{unregister_study()} takes a study off the list.  Its folder is not
 deleted: what tflplanner kept about it goes into the folder
-(\verb{.tflplanner/}), for \code{register_study()} to take back.  tflplanner
+(\verb{.tflplanner/}; into tflplanner's home when the folder cannot be
+reached), for \code{register_study()} to take back.  tflplanner
 never deletes a study folder; to delete one, delete it yourself (in the
 file manager it goes to the recycle bin).
 \item \code{list_studies()} lists the registered studies.
@@ -84,8 +99,8 @@ file manager it goes to the recycle bin).
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
-s <- create_study("ABC-101", title = "A phase 2 study")
+# (a few seconds: it writes the study's spec files)
+s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 list_studies()
 s <- open_study("ABC-101")
 }

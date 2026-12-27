@@ -1,0 +1,33 @@
+datasets:
+  - dataset: ADSL
+    level: ADaM
+    path: data/adam/adsl.xpt
+  - dataset: ADAE
+    level: ADaM
+    path: data/adam/adae.xpt
+  - dataset: ADLB
+    level: ADaM
+    path: data/adam/adlb.xpt
+  - dataset: ADVS
+    level: ADaM
+    path: data/adam/advs.xpt
+  - dataset: ADTTE
+    level: ADaM
+    path: data/adam/adtte.xpt
+  - dataset: ADRS
+    level: ADaM
+    path: data/adam/adrs.xpt
+populations:
+  - id: SAF
+    dataset: ADSL
+    where: !r SAFFL == "Y"
+    label: Safety Analysis Set
+  - id: FAS
+    dataset: ADSL
+    where: !r FASFL == "Y"
+    label: Full Analysis Set
+  - id: ENRL
+    dataset: ADSL
+    where: !r ENRLFL == "Y"
+    label: Enrolled Set
+

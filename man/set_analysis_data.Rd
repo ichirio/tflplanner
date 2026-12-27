@@ -16,9 +16,8 @@ set_analysis_data(
   add = NA,
   derive = NA,
   distinct = NA,
-  label = NA,
   old = NULL,
-  subjects = NA,
+  subjects_in = NA,
   keep = NA,
   code = NA
 )
@@ -37,12 +36,13 @@ program).}
 
 \item{from}{A dataset, or an analysis data above.}
 
-\item{population_id, subjects, where, add, derive, keep, distinct, label}{The
-other columns (\code{subjects}: an analysis data above whose subjects it
+\item{population_id, subjects_in, where, add, derive, keep, distinct}{The
+other columns (\code{subjects_in}: an analysis data above whose subjects it
 keeps, instead of \code{population_id}; \code{add}, \code{keep}, \code{distinct}: several
 columns with \code{" | "} between them).}
 
-\item{old}{The name of the one to replace; \code{NULL}: a new one.}
+\item{old}{The name of the one to replace; \code{NULL}: a new one.  Its
+other columns (\code{arrange}, \code{then}, \code{join}, \code{levels}) stay as they are.}
 
 \item{code}{R that makes the data itself (its value is the data); with
 it the other columns but \code{from} stay blank.}
@@ -80,11 +80,11 @@ gets \verb{_1}, \verb{_2} ...); attribute \code{copied} names the rows added.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # the subjects aged 50 or more: a new analysis data made from ADSL
-x <- set_analysis_data(s$planner, "T-14-1-1", "adsl_old", from = "adsl", where = "AGE >= 50")
-ard_rows(x, "analysis_data", "T-14-1-1")[, c("data_id", "from", "where")]
+x <- set_analysis_data(s$planner, "14.1.1", "adsl_old", from = "adsl", where = "AGE >= 50")
+ard_rows(x, "analysis_data", "14.1.1")[, c("data_id", "from", "where")]
 }
 options(old)
 }

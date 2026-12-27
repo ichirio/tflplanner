@@ -6,6 +6,7 @@
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 # what rhandsontable sends when one cell of a grid drawn by the app is
 # changed: the grid's own rows (as the browser has them), one cell new
@@ -48,19 +49,21 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   for (sh in names(text_sheets)) {
     p <- set_sheet_rows(p, sh, "T1", text_sheets[[sh]](3L))
     p <- set_sheet_rows(p, sh, "T2", text_sheets[[sh]](2L))
-    # (a code list is a report's: no study defaults)
-    if (sh != "codelists") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
+    # (a code list is a report's: no study defaults; the sheets of the look
+    # hold reports only, tflspec#1078 -- the study's look is its copy of its
+    # series --: the tokens alone have study rows, study.yml's)
+    if (sh == "tokens") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
   }
   # the page and the report: settings the app draws no field for
   p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "landscape",
                                                   margin_top_in = "1.25", markup = "TRUE"))
   p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
                                                     page_header = "FALSE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
-    session$setInputs(target = "T1", nav = "make", step = "page")
+    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     for (sh in c(names(text_sheets), "page", "report")) {
       before <- rv$p
@@ -68,7 +71,10 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
       d <- sheet_rows(before, sh, "T1")
       # one cell changed: the last column of the first row (the page and
       # the report: a setting of the right type)
-      col <- setdiff(names(d), c("output_id", "note"))
+      # (a code list's `list` cell names one of the study's lists, which the
+      # grid does not set: one row's cell alone would not agree with the
+      # variable's other rows either -- test-codelist-refs.R tests it)
+      col <- setdiff(names(d), c("output_id", "note", "list"))
       col <- col[length(col)]
       new <- "changed"
       # (a band's row height, tflspec#568: a whole number, or the save refuses it)
@@ -98,7 +104,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
 # a table study with an ARD read for the builder: AGE (continuous), SEX
 # (categorical) by TRT01A
 builder_study <- function(id, p) {
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))
@@ -135,7 +141,6 @@ builder_show <- function(session, bform) {
 
 test_that("step 2, the table builder: what it cannot show stays as written", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
   p <- set_sheet_rows(p, "tables", "T-DM", data.frame(
@@ -198,7 +203,12 @@ test_that("step 2, the table builder: what it cannot show stays as written", {
     expect_identical(pc$continuous$args$Median, pc0$continuous$args$Median)
     expect_match(as.character(unclass(pc$continuous$args$Median[[1L]])), "!is.na(median)", fixed = TRUE)
     expect_identical(pc$categorical, pc0$categorical)
-    expect_identical(pc$na, pc0$na)
+    # (the missing text as the program has it: the report's own "-" is the
+    # study's copy of its series' (style_table's plan_cells), so the
+    # report's own layer, which holds what differs, may leave it out)
+    eff <- function(x) .builder_args(builder_items(x, "T-DM"), "plan_cells")$na
+    expect_identical(eff(rv$p), "-")
+    expect_identical(eff(rv$p), eff(p0))
     expect_identical(item(rv$p, "table_plan"), item(p0, "table_plan"))
     edited <- rv$p
     session$setInputs(save = 1)
@@ -218,7 +228,7 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(
     vars = "USUBJID | AGE", label = "Subject\nAge", width = "12",
     collapse_repeats = "TRUE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     env <- session$userData$lf_env
@@ -226,7 +236,7 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
     session$setInputs(target = "L1", nav = "make", step = "content",
                       content_nav = "content", lf_right = "result")
     expect_match(output$lf_data_form$html, "ADXX", fixed = TRUE)
-    # the dataset and the condition are the Analysis data step's; the rest
+    # the dataset and the condition are the data step's; the rest
     # (type, rows per page, order) the Content step's: each drawn once
     expect_match(output$lf_data_form$html, "Condition (R)", fixed = TRUE)
     expect_false(grepl("_dataset", output$lf_form$html, fixed = TRUE))
@@ -257,74 +267,26 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
   })
 })
 
-test_that("step 2, the figure designer: what it cannot show stays as written", {
-  local_home()
-  p <- add_output(new_planner(), "F1", type = "figure")
-  d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP")
-  # a number as the design has it (written as text), a setting the
-  # designer has no field for
-  d$plot$y_max <- "180"
-  d$plot$my_setting <- "kept"
-  p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
-  shiny::testServer(server_for("S1"), {
-    rv <- session$userData$rv
-    pd <- session$userData$pd
-    d0 <- fig_design(rv$p, "F1")
-    session$setInputs(target = "F1", nav = "make", step = "content",
-                      content_nav = "content")
-    expect_match(output$pd_form$html, "Visit", fixed = TRUE)
-    id <- function(x) paste0("pd", pd$n, "_", x)
-    # shown: the fields as the browser sends them once drawn
-    v <- list()
-    v[[id("x_label")]] <- "Visit"
-    v[[id("y_max")]] <- 180
-    v[[id("palette")]] <- "treatment"
-    v[[id("legend")]] <- "bottom"
-    do.call(session$setInputs, v)
-    session$elapse(1000)
-    expect_identical(fig_design(rv$p, "F1"), d0)
-    # one field changed: that one
-    v <- list()
-    v[[id("x_label")]] <- "Week"
-    do.call(session$setInputs, v)
-    session$elapse(1000)
-    d1 <- fig_design(rv$p, "F1")
-    expect_identical(d1$plot$x_label, "Week")
-    d1$plot$x_label <- d0$plot$x_label
-    expect_identical(d1, d0)
-    edited <- rv$p
-    session$setInputs(save = 1)
-    expect_identical(fig_design(open_study("S1")$planner, "F1"),
-                     fig_design(edited, "F1"))
-  })
-})
-
-# Spaces at the start or end of a text (tflspec's rule: kept only inside
-# quotes, so a pasted cell's stray spaces do not print)
 test_that("a form keeps the spaces typed: quoted in the sheet, shown without", {
   expect_identical(.text_to_cell("  Total"), "\"  Total\"")
   expect_identical(.text_to_cell("Total "), "\"Total \"")
   expect_identical(.text_to_cell("Total"), "Total")
+  expect_identical(.text_to_cell(" "), "\" \"")
   expect_identical(.text_to_cell("\"  Total\""), "\"  Total\"")
   expect_identical(.text_from_cell(c("\"  Total\"", "Total", NA)),
                    c("  Total", "Total", NA))
-  l <- list(list(line = 1L, stub = c(row_label = "  Characteristic"), merge = FALSE,
-                 mode = "each", key = NA_character_, text = "  {col}",
-                 align = NA_character_, bold = NA_character_,
-                 border_bottom = NA_character_))
+  l <- list(list(line = 1L, cells = list(
+    .header_cell("row_label", "  Characteristic"), .header_cell(".values", "  {col}", "each"))))
   rows <- header_write(l)
   expect_identical(rows$text, c("\"  Characteristic\"", "\"  {col}\""))
   back <- header_read(rows)
-  expect_identical(back[[1L]]$text, "  {col}")
-  expect_identical(unname(back[[1L]]$stub), "  Characteristic")
+  expect_identical(vapply(back[[1L]]$cells, `[[`, "", "text"), c("  Characteristic", "  {col}"))
 })
 
 test_that("the builder's header form: spaces typed are saved, quoted, and reach the program", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   local_home()
-  p <- add_output(new_planner(), "T-DM", type = "table")
+  p <- with_sample_tokens(add_output(new_planner(), "T-DM", type = "table"))
   p <- set_sheet_rows(p, "col_header", "T-DM", data.frame(
     line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
     text = c("Characteristic", "{col}")))
@@ -336,15 +298,14 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
                       content_nav = "content", table_right = "result")
     builder_show(session, bform)
     l <- bform$hdr[[1L]]
-    id <- function(part) paste0("b", bform$n, "_h", l$uid, "_", part)
     v <- list()
-    v[[id("stub1")]] <- "Characteristic"
-    v[[id("mode")]] <- "each"
-    v[[id("key")]] <- "TRT01A"
-    v[[id("text")]] <- "  {col}"
-    v[[id("align")]] <- ""
-    v[[id("bold")]] <- FALSE
-    v[[id("ul")]] <- FALSE
+    for (k in 1:2) {
+      id <- function(part) paste0("b", bform$n, "_h", l$cells[[k]]$uid, "_", part)
+      v[[id("text")]] <- c("Characteristic", "  {col}")[k]
+      v[[id("align")]] <- ""
+      v[[id("bold")]] <- FALSE
+      v[[id("ul")]] <- FALSE
+    }
     do.call(session$setInputs, v)
     session$elapse(1000)
     # (the report's plan_col_header(), #417: the text as typed)
@@ -356,18 +317,18 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
     expect_identical(texts(hdr(q))[2L], "  {col}")
     expect_true(any(grepl("  {col}", program_code(q, "T-DM"), fixed = TRUE)))
     # the form shows it without the quotes
-    expect_identical(header_read(.header_df(hdr(q)))[[1L]]$text, "  {col}")
+    expect_identical(header_read(.header_df(hdr(q)))[[1L]]$cells[[2L]]$text, "  {col}")
   })
 })
 
 test_that("a grid's quoted title keeps its spaces through the save and the program", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table")
+  p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    session$setInputs(target = "T1", nav = "make", step = "page")
+    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
     grid_edit(session, output, "hot_titles", 1L, "left", "\"  Indented title\"")
     session$setInputs(save = 1)
     q <- open_study("S1")$planner

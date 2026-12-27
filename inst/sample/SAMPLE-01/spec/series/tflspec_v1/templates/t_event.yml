@@ -1,0 +1,567 @@
+# tflspec_v1/templates/t_event.yml
+# Purpose: To count, for each condition (a row), the subjects who meet it
+# and show their number and percentage for each group: an overview of
+# adverse events (any TEAE, serious, leading to discontinuation, related,
+# fatal, grade 3 or higher ...), the analysis sets (SAFFL, ITTFL ...), a
+# summary of deaths (canon 11-18, 12-11).  A row is a condition on the
+# records of a dataset (`from`, the data row rec_sub: the subjects with at
+# least one record meeting it) or on the subjects themselves (adsl_sub: the
+# subjects meeting it), its `data`; rec_sub by default.  Not AE-specific:
+# the rows (events), the dataset (from) and the analysis set (population)
+# are arguments; the rows have no default, nor have from and where
+# (canon 12-11: the 70% rule; an AE overview's six rows are a later
+# report template's).  from is needed only when a row reads rec_sub.
+# Fixed by its purpose: subjects counted (the ARD method `subjects`), one
+# row a condition in the order written, each row's analysis_id its id
+# (BIGN for the header's N), the rows flat, a row kept with 0.  Not in
+# this version (canon 11-18 E4): the worst severity.  A risk difference column
+# per group compared with the control group (ref_group; SR1484).
+# The number of events is the argument event_count (a column beside each
+# group's n (%): the records the row's condition keeps; a row on the
+# subjects has none: its cell stays empty).  Its content, in
+# order: table_plan, plan_levels, plan_labels, plan_cells,
+# (event_count: plan_cells), plan_total, plan_col_header, plan_empty,
+# plan_paginate_rows (each after table_plan has an `id:`: order, labels,
+# count_cells, event_cells, total, header, empty, paginate).  Its derive: names (not
+# arguments) are worked out from the arguments when the template is
+# resolved; plan_total is left out when total is off, plan_empty when
+# empty_text is empty.
+name: t_event
+label: Subjects by condition
+extends: [page_standard, style_table]
+params:
+  population:
+    role: population
+    free: false
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_safety
+    step: data
+    tier: key
+    description: The analysis set adsl_sub keeps (data.yml's populations); !unset keeps every subject.
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: key
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    role: records
+    free: false
+    type: string
+    input: pick
+    choices: study_data
+    sample: ADAE
+    step: data
+    tier: usual
+    description: The dataset of the records (the data row rec_sub's from); needed when a row reads rec_sub.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: key
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (TRTEMFL == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 TRTEMFL == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  by:
+    role: group
+    free: false
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.
+  page_by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A subject variable (SEX, AGEGR1); the table makes a page for each
+      of its values, in its code list's order, and the headings' N, the
+      percentages, the counts and the Total column of a page are of that value's
+      subjects alone.  Empty for one table.  Subjects with no value are a last
+      page, Missing.
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The heading of a page of page_by ({value} its value), as
+      written; empty for the variable's label, a colon and the value.
+  missing_label:
+    type: string
+    input: text
+    default: !series missing_label
+    step: analysis
+    tier: other
+    description: The heading of the last page of the subjects with no value of
+      page_by.
+  events:
+    type: rows<id, label, where, data, indent>
+    input: table
+    columns:
+      id:
+        label: {en: "ID", ja: "ID"}
+        type: string
+        input: text
+        item_id: true
+        description: The row's id, its analysis_id (ANY, SER ...).
+      label:
+        label: {en: "Label", ja: "ラベル"}
+        type: string
+        input: text
+        description: The text the row prints.
+      where:
+        label: {en: "Condition", ja: "条件"}
+        type: r
+        input: condition
+        description: "The condition, as R (AESER == \"Y\"); none - every record (or subject)."
+      data:
+        label: {en: "Data", ja: "データ"}
+        type: "enum[rec_sub|adsl_sub]"
+        input: pick
+        description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+      indent:
+        label: {en: "Indent", ja: "字下げ"}
+        type: number
+        input: text
+        description: "How many levels the label is indented, a whole number: 0 (default), 1 for a row under the one above it (a breakdown)."
+    sample:
+      - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
+      - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
+    required: true
+    step: analysis
+    tier: required
+    description: "The rows, one a condition, in order: id, label, where (R), data (rec_sub, the
+      records, by default; adsl_sub, the subjects) and indent (0 by default; 1 for a
+      breakdown of the row above)."
+  event_count:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: analysis
+    tier: other
+    label: {en: "Number of events", ja: "イベントの件数"}
+    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with ref_group."
+    help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。"}
+  ref_group:
+    label: {en: "Control group", ja: "対照群"}
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    default: ~
+    step: analysis
+    tier: other
+    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with event_count. The comparison treats the groups as independent; in a crossover study, where a subject is in several groups, they are not.
+  compare:
+    label: {en: "Groups compared", ja: "比べる群"}
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: with two groups, the other one; with more, the groups of the report's own code list of the by variable, in its order; with no such list the program stops and names the groups to write here. Five or more groups do not fit one line each: compare fewer, or give your own widths in a `plan_columns:` line under `content:` (every difference column named). Needs ref_group."
+  risk_diff_method:
+    type: enum[newcombe]
+    input: pick
+    choices: fixed
+    default: newcombe
+    step: analysis
+    tier: other
+    description: The method of the risk difference's interval; newcombe,
+      Newcombe's hybrid score interval (MOVER-Wilson).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the risk difference's confidence interval (0.95 is 95%).
+  total:
+    type: logical
+    input: pick
+    choices: fixed
+    default: !series total
+    step: analysis
+    tier: usual
+    description: A Total column, all the groups' subjects together.
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
+  col_header_n_data:
+    type: string
+    input: pick
+    choices: objects(data)
+    default: adsl_sub
+    step: analysis
+    tier: other
+    description: The data row whose subjects are the column headers' N and the
+      percentages' denominator (the BIGN item counts it; one row a subject in each group).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: usual
+    description: The decimals (or the format) of each statistic.
+      A report's names go over the series' formats; `!unset` removes one.
+  risk_diff_cell:
+    type: string
+    input: text
+    default: "{estimate:.1f%} ({conf.low:.1f%}, {conf.high:.1f%})"
+    step: content
+    tier: other
+    description: "The cell template of the risk difference ({estimate},
+      {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
+  count_cell:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: key
+    description: The cell template of a count; empty for the series'
+      style_table cells card (n (%), 0 for no count).
+  col_header:
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
+    step: content
+    tier: key
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names with their N over n (%); with event_count a column of events for each group). Given, it replaces that header whole."
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows_t_event
+    step: content
+    tier: other
+    description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.
+derive:
+  # the condition rows: each row's id its analysis_id, its condition and
+  # its data (a blank data: the item's, rec_sub; SR0944)
+  # (events_from: the row's data, read by the number of events)
+  event_conditions: {each: "{events}", to: {analysis_id: "{id}", where: "{where}", data: "{data}", events_from: "{data}"}}
+  # the rows' order and their labels (the labels are the table's, not the
+  # ARD's: canon 1.42)
+  event_ids: {each: "{events}", to: "{id}"}
+  event_labels: {pairs: "{events}", key: id, value: label, indent: indent}
+  # page_by: the page variable one more group of every analysis (the item's
+  # by stays the groups, its Total column kept per page), a page key of the
+  # rows, each page its own N (the study helper bign_values(page = ))
+  evt_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
+  evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {row_label: variable}}
+  evt_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
+  evt_page_label: {label: "{page_by}"}
+  evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {{value}}"}
+  evt_hide: {if: "{page_by}", then: {cols: [page]}}
+  evt_paginate:
+    if: "{page_by}"
+    then: {max_rows: "{max_rows}", split: group_safe, page_by: page, heading: "{evt_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", split: group_safe}
+  # (event_count: a second column a group, the number of events: the group
+  # MEASURE the study helper ard_event_count() adds, a level each)
+  event_cols: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
+  event_post: {if: "{event_count}", then: "ard_event_count(data, events_from, \"Events\") | ", else: ""}
+  # the risk difference (ref_group, SR1484): the RD analysis's rows,
+  # the counts' rows of the subjects (the same form as t_hierarchy's), a comparison column after
+  # the groups' (plan_compare(), its name risk_diff) and its heading.
+  # Nothing when ref_group is not written: the table as without it.
+  event_rd_on: {if: "{ref_group}", then: true}
+  # the groups compared: compare, else (not written) the report's code list of
+  # the by variable without the control group; no code list: none (the
+  # program's helper takes the other group of two, or stops naming the groups)
+  # (the heading says the level of the limits: conf_level as a percent)
+  event_rd_pct: {percent: "{conf_level}"}
+  event_rd_by1: {first: "{by}"}
+  event_rd_others: {codelist: "{event_rd_by1}", without: "{ref_group}"}
+  event_rd_groups: {if: "{compare}", then: "{compare}", else: "{event_rd_others}"}
+  event_rd_compare: {join: "{event_rd_groups}", sep: "\", \""}
+  event_rd_butlast: {but_last: "{event_rd_groups}"}
+  event_rd_butlast_on: {if: "{event_rd_on}", then: "{event_rd_butlast}"}
+  event_rd_compare_one: {if: "{compare}", then: ", compare = \"{event_rd_compare}\"", else: ""}
+  event_rd_compare_many: {value: ", compare = c(\"{event_rd_compare}\")"}
+  # (compare not written and not several groups from the code list: the helper
+  # takes the other group of two and stops naming the groups when there are more)
+  event_rd_one_other_arg: {if: "{compare}", then: "", else: ", one_other = TRUE"}
+  event_rd_one_other: {if: "{event_rd_butlast_on}", then: "", else: "{event_rd_one_other_arg}"}
+  event_rd_compare_arg: {if: "{event_rd_butlast_on}", then: "{event_rd_compare_many}", else: "{event_rd_compare_one}"}
+  # several groups compared (compare of two or more): a column each, named by
+  # its pair ("Drug A vs Placebo", the ARD's COMPARISON), its heading the
+  # pair's names over the same two lines, its width 24.  One comparison (or
+  # compare not written): the one column risk_diff, as ever.
+  event_rd_multi: {if: "{event_rd_butlast_on}", then: true}
+  event_rd_single: {if: "{event_rd_multi}", then: false, else: "{event_rd_on}"}
+  # the heading's first line names the pair, "Drug X vs Placebo" (a code list's labels), also with one comparison
+  event_rd_group_rows: {codelabel: "{event_rd_groups}", of: "{event_rd_by1}", rows: true}
+  event_rd_ref_label: {codelabel: "{ref_group}", of: "{event_rd_by1}"}
+  event_rd_pair_head: {each: "{event_rd_group_rows}", to: {line: "1", cols: "{item} vs {ref_group}", text: "{item_label} vs {event_rd_ref_label}\nRisk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one_pair: {each: "{event_rd_group_rows}", to: {line: "1", cols: risk_diff, text: "{item_label} vs {event_rd_ref_label}\nRisk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one_plain: {value: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({event_rd_pct}% CI)"}}
+  event_rd_head_one: {if: "{event_rd_groups}", then: "{event_rd_head_one_pair}", else: "{event_rd_head_one_plain}"}
+  event_rd_head_pairs: {if: "{event_rd_multi}", then: "{event_rd_pair_head}"}
+  event_rd_head: {if: "{event_rd_single}", then: "{event_rd_head_one}"}
+  # (three differences or more: narrower row-title and group columns, so that "17.4 (-10.8, 21.1)" stays on one line)
+  event_rd_g2: {rest: "{event_rd_groups}"}
+  event_rd_g3: {rest: "{event_rd_g2}"}
+  event_rd_w_label: {if: "{event_rd_g3}", then: 26, else: 40}
+  event_rd_w_values: {if: "{event_rd_g3}", then: 16, else: 18}
+  event_rd_w_pair: {if: "{event_rd_g3}", then: 28, else: 24}
+  event_rd_pair_rows: {each: "{event_rd_groups}", to: {name: "{item} vs {ref_group}", width: "{event_rd_w_pair}"}}
+  event_rd_rows: {value: [{name: row_label, width: "{event_rd_w_label}"}, {name: .values, width: "{event_rd_w_values}"}, "{event_rd_pair_rows}"]}
+  event_rd_widths_many: {pairs: "{event_rd_rows}", key: name, value: width}
+  event_header_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}\n(N={{n}})\nn (%)"}
+      - {line: "2", cols: row_label, text: ""}
+      - {line: "2", cols: .values}
+      - "{event_rd_head}"
+      - "{event_rd_head_pairs}"
+  # (several by columns: a spanner line a by column, the first with its
+  # name and N, each other with its own value, then the heading and n (%);
+  # as t_shift's, SR0918, SR1319)
+  event_by_first: {first: "{by}"}
+  event_by_rest: {rest: "{by}"}
+  event_by_init: {but_last: "{by}"}
+  event_by_end: {last: "{event_by_rest}"}
+  # (the N of each group's cell, the last by column's value under the ones
+  # before it: the second BIGN call, the leaf heading's N)
+  bign_cells_call: {if: "{event_by_rest}", then: {by: ["{event_by_init}", "{page_by}"], variables: ["{event_by_end}"]}}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  event_by_second: {first: "{event_by_rest}"}
+  event_by_third: {rest: "{event_by_rest}"}
+  bign_mid_call: {if: "{event_by_third}", then: {by: ["{event_by_first}", "{page_by}"], variables: ["{event_by_second}"]}}
+  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
+  event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (a Total over one column and two by columns: the cell under it empty and the N on the
+  # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
+  # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
+  # the values only, as two cells over the same columns overlap)
+  event_wide0: {if: "{event_count}", then: "{event_by_rest}", else: "{event_by_third}"}
+  event_plain: {if: "{total}", then: "{event_wide0}"}
+  event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
+  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
+  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
+  event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
+  event_lines: {each: "{by}", from: 2, to: "{index}"}
+  event_last: {last: "{event_lines}"}
+  event_head_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner}"
+      - "{event_total_cell}"
+      - {line: "{event_last}", cols: row_label, text: ""}
+  event_header_by:
+    value:
+      - "{event_head_by}"
+      - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
+  # (event_count: the leaf line is the group MEASURE's level, "n (%)" and
+  # the events' heading)
+  event_header_by_events:
+    value:
+      - "{event_head_by}"
+      - {line: "{event_last}", cols: .values, span: each, text: "{{col}}"}
+  event_header_events_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "2", cols: row_label, text: ""}
+      - {line: "2", cols: .values, span: each, text: "{{col}}"}
+  event_header_plain: {if: "{event_by_rest}", then: "{event_header_by}", else: "{event_header_one}"}
+  event_header_events: {if: "{event_by_rest}", then: "{event_header_by_events}", else: "{event_header_events_one}"}
+  event_header_auto: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_plain}"}
+  # the header the table's own arguments make (SR1400), the column variables it must name
+  # (SR1402) and the columns not on the page
+  col_header_auto: {value: "{event_header_auto}"}
+  col_header_keys: {value: "{event_cols}"}
+  event_rd_pair_names: {each: "{event_rd_groups}", to: "{item} vs {ref_group}"}
+  event_rd_must_one: {if: "{event_rd_single}", then: risk_diff}
+  col_header_must: {if: "{event_rd_multi}", then: "{event_rd_pair_names}", else: "{event_rd_must_one}"}
+  event_off_total: {if: "{total}", then: "", else: "{total_label}"}
+  event_off_rd: {if: "{event_rd_on}", then: "", else: risk_diff}
+  col_header_off: {value: ["{event_off_total}", "{event_off_rd}"]}
+  event_args_page: {if: "{page_by}", then: ", page = \"{page_by}\"", else: ""}
+  event_rd_conditions: {each: "{events}", to: {analysis_id: "RD_{id}", where: "{where}", data: "{data}", events_from: "{data}"}}
+  event_rd_by_many: {if: "{event_rd_on}", then: "{event_by_rest}"}
+  event_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  event_events_rd: {if: "{event_count}", then: "{event_rd_on}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no column
+  # header, only when no record is left at all (records meeting no row stay rows of 0)
+  event_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
+  event_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
+check:
+  - fail: {value: "{event_rd_by_many}"}
+    args: [ref_group, by]
+    message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
+  - fail: {value: "{event_rd_no_ref}"}
+    args: [compare]
+    message: "compare needs ref_group, the control group the difference is taken from."
+  - fail: {value: "{event_events_rd}"}
+    args: [event_count, ref_group]
+    message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
+data:
+  - id: adsl_sub
+    from: "{subject_from}"
+    population: "{population}"
+    where: "{subject_where}"
+    then: "{evt_page_then}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}", "{page_by}"]
+    where: "{where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: "{col_header_n_data}"
+    by: ["{page_by}"]
+    variables: ["{by}"]
+    ards: "{bign_ards}"
+    formats: "{formats}"
+  - id: EVT
+    label: Subjects meeting each condition
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{total}"
+    denominator: "{col_header_n_data}"
+    params: [where, events_from]
+    conditions: "{event_conditions}"
+    ards: "{evt_ards}"
+    # (the row's id as the ARD's variable: one row of the table a condition)
+    post: !r "{event_post}dplyr::mutate(variable = .env$analysis_id)"
+    formats: "{formats}"
+  # the risk difference of each row (ref_group): the same subjects counted, the
+  # rows' ids RD_<id>, then the difference's (study helper ard_risk_diff(),
+  # ratesci); the variable is the row's id, as the counts' rows have it
+  - id: RD
+    when: "{event_rd_on}"
+    label: Risk difference between two groups
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    denominator: "{col_header_n_data}"
+    params: [where, events_from]
+    conditions: "{event_rd_conditions}"
+    ards: "{evt_ards}"
+    post: !r 'dplyr::mutate(variable = sub("^RD_", "", .env$analysis_id)) | ard_risk_diff(ref_group = "{ref_group}"{event_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{event_args_page}{event_rd_one_other})'
+content:
+  - table_plan: {cols: "{event_cols}", rows: "{evt_rows}", label: !r NA}
+  - plan_levels: {variable: "{event_ids}"}
+    id: order
+  - plan_labels: {variable: "{event_labels}"}
+    id: labels
+  - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
+  - plan_cells: {hierarchical_count: "{{events}}", na: ""}
+    id: event_cells
+    when: "{event_count}"
+  - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
+    id: total
+    when: "{total}"
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"]}
+    id: risk_diff
+    when: "{event_rd_single}"
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"], by: COMPARISON}
+    id: risk_diff_pairs
+    when: "{event_rd_multi}"
+  # (the widths with the difference's column; a later plan_columns() replaces
+  # the widths whole)
+  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}, cell_format: !r rtfreporter::fmt_value_paren}
+    id: risk_diff_columns
+    when: "{event_rd_single}"
+  - plan_columns: {widths: "{event_rd_widths_many}", cell_format: !r rtfreporter::fmt_value_paren}
+    id: risk_diff_pairs_columns
+    when: "{event_rd_multi}"
+  - plan_col_header: {header: "{event_header}"}
+    id: header
+  - plan_empty: "{event_empty}"
+    id: empty
+  - plan_hide: "{evt_hide}"
+    id: page_hide
+  - plan_paginate_rows: "{evt_paginate}"
+    id: paginate
+page:
+  titles: ~
+  footnotes: ~

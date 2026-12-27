@@ -81,17 +81,16 @@
                sprintf(t("This is the same file as %s (%s), taken in before."),
                        log$import_id[i], log$original[i]))
   }
-  # Take it in: off while the TOC cannot be read; once pressed it says so
-  # and cannot be pressed again (taking in saves and rewrites the programs)
+  # Take it in: never greyed out (3-2-10); pressed with no readable TOC it
+  # says so.  Once pressed it says so and cannot be pressed again (taking in
+  # saves and rewrites the programs)
   toc_do_btn <- function() {
     toc_btn_ver()
     if (toc_done()) return(NULL)
-    ok <- tryCatch(!inherits(toc_ch(), "error"), error = function(e) FALSE)
     busy <- sprintf(
       "var b = this; setTimeout(function () { b.disabled = true; b.textContent = %s; }, 0);",
       jsonlite::toJSON(t("Taking it in..."), auto_unbox = TRUE))
     args <- list(toc_id("do"), t("Take it in"), class = "btn-primary", onclick = busy)
-    if (!ok) args$disabled <- TRUE
     do.call(.btn, args)
   }
   # the files under the names they were chosen by (the record keeps those
@@ -148,7 +147,7 @@
     if (!.is_blank(rs) && !identical(rs, fd$rule_set$name)) ch$rule_set <- rs
     ir <- input[[toc_id("id_rule")]]
     if (!.is_blank(ir) && !identical(ir, fd$id_rule)) ch$id_rule <- ir
-    items <- c(.toc_items, .toc_extra_items)
+    items <- c(tflspec::.toc_fields, .toc_extra_items)
     m <- lapply(stats::setNames(items, items), function(it) input[[toc_id(paste0("map_", it))]])
     m <- m[!vapply(m, is.null, NA)]
     if (length(m)) ch$map <- lapply(m, function(v) v[!is.na(v) & nzchar(v)])
@@ -183,7 +182,7 @@
     fd <- toc_found()
     if (inherits(fd, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The file cannot be read: %s"), conditionMessage(fd))))
+                        sprintf(t("The file cannot be read: %s"), .error_text(fd, t))))
     }
     det <- fd$detection
     shiny::tagList(
@@ -277,7 +276,7 @@
               phase = t("Phase"), topline = t("Topline flag"), sap_no = t("SAP number"),
               std_shell = t("Standard shell"), reference = t("Reference"),
               shell = t("Shell sheet"), number = t("Number"))
-    items <- c(.toc_items, intersect(.toc_extra_items, res$rule_set$map$item))
+    items <- c(tflspec::.toc_fields, intersect(.toc_extra_items, res$rule_set$map$item))
     choices <- c(stats::setNames("", t("(none)")), stats::setNames(h, h))
     miss <- attr(res$map, "missing") %||% character()
     miss <- intersect(miss, c("phase", "topline", "sap_no"))
@@ -354,7 +353,7 @@
       shiny::tags$table(
         class = "table table-sm small",
         shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("output_id", "Phase", "Label", "Titles", "Shell", "Report sets")), shiny::tags$th))),
+          t(c("Report ID (output_id)", "Phase", "Label", "Titles", "Shell", "Report sets")), shiny::tags$th))),
         shiny::tags$tbody(lapply(show, function(i) shiny::tags$tr(
           shiny::tags$td(r$output_id[i]),
           shiny::tags$td(if (is.na(r$phase[i])) "\u2014" else r$phase[i]),
@@ -391,11 +390,10 @@
     }
     tryCatch(toc_import_spec(res), error = function(e) e)
   })
-  # the TOC as the study takes it: a header that says {OUTPUT_TITLE} has
-  # the title and analysis set, not the title lines
+  # the TOC as the study takes it: without what its reports print already
   toc_spec <- shiny::reactive({
     sp <- toc_read()
-    if (inherits(sp, "error")) sp else .toc_titles_in_header(rv$p, sp)
+    if (inherits(sp, "error")) sp else .toc_as_taken(rv$p, sp)
   })
   toc_offset <- shiny::reactive(toc_title_offset(rv$p))
   # the TOC's analysis sets: each text it uses, the study's set it is
@@ -404,7 +402,7 @@
     res <- toc_result()
     if (inherits(res, "error") || !.toc_has_item(res, "population") || !nrow(res$reports)) return(NULL)
     po <- rv$p$ard$populations
-    adsl <- tryCatch(an_data(po$dataset[1L] %||% "ADSL"), error = function(e) NULL)
+    adsl <- tryCatch(an_data(po$dataset[1L] %||% tflspec::.subject_data()), error = function(e) NULL)
     tryCatch(toc_populations(rv$p, res$reports, data = adsl), error = function(e) NULL)
   })
   toc_pop_ui <- function() {
@@ -413,7 +411,8 @@
     if (is.null(tp) || !nrow(tp)) return(NULL)
     u <- unique(tp$text)
     ch <- pop_choices()
-    names(ch)[1L] <- t("(not taken)")
+    # (a study that registers no set: its "none" item says so, as everywhere)
+    names(ch)[1L] <- .study_sets_none_label(.study_set_rows(rv$p), t, t("(not taken)"))
     shiny::div(
       class = "mb-2",
       shiny::h6(with_tip(t("Populations"), t("The TOC's population column, as the study's populations: matched by id, label or a usual word (Safety Population: SAF); change it here. Taken in, it is the report's population (the report list's, step 1's): its data is made, and a report whose set changes has its analyses moved."))),
@@ -484,7 +483,7 @@
     ch <- toc_ch()
     if (inherits(ch, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The TOC cannot be read: %s"), conditionMessage(ch))))
+                        sprintf(t("The TOC cannot be read: %s"), .error_text(ch, t))))
     }
     sp <- toc_spec()
     r <- ch$reports
@@ -498,7 +497,8 @@
                  remove = t("will be taken out (the TOC dropped it)"),
                  ask = t("edited here, and changed in the TOC"),
                  keep = t("edited here; the TOC's is the same as the last time"),
-                 move = t("added here: moves after the TOC's lines"))
+                 move = t("added here: moves after the TOC's lines"),
+                 unset = t("left out of the report (a template line the TOC does not have)"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
                   OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
@@ -623,7 +623,7 @@
       shiny::tags$table(
         class = "table table-sm align-middle",
         shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("output_id", "State", "Type", "Titles and footnotes")), shiny::tags$th))),
+          t(c("Report ID (output_id)", "State", "Type", "Titles and footnotes")), shiny::tags$th))),
         shiny::tags$tbody(lapply(shown, toc_row))),
       if (any(r$guessed[shown] & r$status[shown] == "new")) shiny::p(
         class = "small text-muted",
@@ -633,12 +633,12 @@
     shiny::req(!toc_done())
     refuse <- function(msg, level = "warning") {
       toc_btn_ver(toc_btn_ver() + 1L)
-      notify(msg, level)
+      if (!is.null(msg)) notify(msg, level)
     }
-    if (is.null(input[[toc_id("file")]])) return(refuse(t("Choose the TOC file.")))
+    if (!dlg_require(stats::setNames(t("TOC file"), toc_id("file")))) return(refuse(NULL))
     sp <- toc_spec()
     ch <- toc_ch()
-    if (inherits(ch, "error")) return(refuse(conditionMessage(ch), "error"))
+    if (inherits(ch, "error")) return(refuse(.error_text(ch, t), "error"))
     r <- ch$reports
     l <- ch$lines
     types <- vapply(which(r$status == "new"), function(i)
@@ -666,7 +666,9 @@
                            make_data = isTRUE(input[[toc_id("make_data")]]),
                            again = isTRUE(input[[toc_id("make_again")]])))
     made <- attr(p, "made")
-    if (!is.null(p)) attr(p, "made") <- NULL
+    # (the reports already there whose analysis set the TOC moved: a line each)
+    set_lines <- .toc_set_lines(attr(p, "set_moved"), t)
+    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- NULL
     if (is.null(p)) return(toc_btn_ver(toc_btn_ver() + 1L))
     res <- toc_result()
     # the Topline batch into the report list's batches
@@ -713,7 +715,8 @@
         t("New reports: %s. Make their content from the list's buttons."),
         paste(new_ids, collapse = ", "))),
       if (length(made)) shiny::tagList(shiny::br(), sprintf(
-        t("Analysis data made for the reports' populations: %s."), paste(made, collapse = ", ")))))
+        t("Analysis data made for the reports' populations: %s."), paste(made, collapse = ", "))),
+      lapply(set_lines, function(s) shiny::tagList(shiny::br(), s))))
   })
   .srv_keep(environment())
 }

@@ -21,18 +21,25 @@ Plans the report's table from the definition as it stands (saved or
 not) and the report's normalized data, and gives its pages -- what
 \code{\link[tflspec:tfl_report]{tflspec::tfl_report()}} lays out -- or an HTML rendering of them.
 }
+\details{
+With a study's spec, the definition is the report resolved -- its
+template chain and the study's copy of its series (its stub, cells,
+blanks, columns and column header) -- planned as its program plans it
+(\code{\link[tflspec:tfl_content_run]{tflspec::tfl_content_run()}}, without its data steps: \code{data} is
+normalized); a planner with no spec plans it from its sheets.
+}
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
 # is written to your settings
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)
-invisible(update_study_ard(s, "T-14-1-1"))  # the report's ARD, made by its program
-ard <- rtfreporter::normalize_ard(study_ard(s, "T-14-1-1"))
-pages <- preview_pages(s$planner, "T-14-1-1", ard)
+invisible(update_study_ard(s, "14.1.1"))  # the report's ARD, made by its program
+ard <- rtfreporter::normalize_ard(study_ard(s, "14.1.1"))
+pages <- preview_pages(s$planner, "14.1.1", ard)
 head(pages[[1]]$data)
 }
 options(old)

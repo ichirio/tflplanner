@@ -36,8 +36,10 @@ type corrected); the TOC's otherwise.}
 
 \item{populations}{The reports' analysis sets, a population_id named by
 report (see \code{toc_populations()}): each one that differs from the
-report's is set with \code{\link[=set_report_population]{set_report_population()}} (its data made, its
-analyses moved).}
+report's is set as \code{\link[=set_report_population]{set_report_population()}} sets it (its data made,
+its analyses moved, the set written where the report's data keeps it,
+its TOC line with it); the reports already there whose set moved are
+in attribute \code{set_moved} (\code{output_id}, \code{from}, \code{to}).}
 
 \item{make_data}{Make the analysis data of each new report's datasets
 (the TOC's \code{datasets}): \verb{<dataset>_<set>}, kept to the subjects of its
@@ -47,7 +49,8 @@ analysis set (\verb{adsl_<set>}), found or made.}
 (those deleted since are made again).}
 }
 \value{
-The \code{tflplanner}.
+The \code{tflplanner}, with attributes \code{made} (the analysis data
+made) and \code{set_moved}.
 }
 \description{
 Adds the TOC's new reports (their type, program, file, note, titles and
@@ -57,6 +60,11 @@ removed; one edited here and changed in the TOC only when \code{use_toc}
 says so; the lines added here after the TOC's.  A report's type is not
 changed, nor anything the TOC does not hold; a report no longer in the
 TOC stays.
+A report the TOC gives footnotes: the footnote lines of its template (not
+those of its page style) that the footnotes do not have are left out of
+the report (\code{!unset}); a footnote equal to a template line is that line
+(blanks at the ends and case aside), not printed twice.  A report the TOC
+gives no footnote keeps its template's lines.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

@@ -81,7 +81,7 @@
   tb$output_id <- NULL
   if (!nrow(tb)) tb[1L, ] <- NA
   tb <- tb[1L, , drop = FALSE]
-  for (k in c("cols", "rows", "label", "keep_where", "sort", "header_n")) {
+  for (k in c("cols", "rows", "label", "keep_where", "sort", "col_header_values")) {
     if (!k %in% names(tb)) tb[[k]] <- NA_character_
   }
   tp <- .builder_args(its, "table_plan")
@@ -99,13 +99,13 @@
   ps <- .builder_args(its, "plan_sort")
   keys <- as.character(unlist(ps$keys))
   tb$sort[1L] <- if (length(keys)) paste(keys, collapse = " | ") else NA_character_
-  tb$header_n[1L] <- .header_n_text(.builder_args(its, "plan_col_header")$values)
+  tb$col_header_values[1L] <- .col_header_values_text(.builder_args(its, "plan_col_header")$values)
   tb
 }
 
-# plan_col_header(values = ) as the tables sheet's header_n: "n" alone, else
+# plan_col_header(values = ) as the tables sheet's col_header_values: "n" alone, else
 # `name = value | ...`; NA none
-.header_n_text <- function(v) {
+.col_header_values_text <- function(v) {
   if (is.null(v) || !length(v)) return(NA_character_)
   v <- lapply(v, function(e) as.character(unlist(e))[1L])
   if (identical(names(v), "n")) return(v$n)
@@ -113,7 +113,7 @@
 }
 
 # ... and back
-.header_n_values <- function(txt) {
+.col_header_values_list <- function(txt) {
   if (.is_blank(txt)) return(NULL)
   parts <- trimws(strsplit(txt, "|", fixed = TRUE)[[1L]])
   if (!all(grepl("=", parts, fixed = TRUE))) return(list(n = trimws(txt)))
@@ -137,11 +137,19 @@
   # a cell the report leaves blank is its defaults' (the roles are the
   # plan's already)
   if (nrow(inh)) {
-    for (k in setdiff(names(own), c("cols", "rows", "label", "keep_where", "sort", "header_n"))) {
+    for (k in setdiff(names(own), c("cols", "rows", "label", "keep_where", "sort", "col_header_values"))) {
       if (is.na(own[[k]][1L])) own[[k]][1L] <- inh[[k]][1L]
     }
   }
   own
+}
+
+# A plan_labels() value that is a variable's heading: one plain text.  A
+# value in R (`!r study$codelists$SEX`, tfl_r: the values' labels a
+# template's value_labels gives) is none -- kept as R, never shown or
+# written back as a heading (D1)
+.label_is_heading <- function(x) {
+  is.character(x) && length(x) == 1L && is.null(names(x)) && !inherits(x, "tfl_r")
 }
 
 # The `variables` rows of a report as its items say them: a variable's
@@ -164,7 +172,7 @@
   lv <- .builder_args(its, "plan_levels") %||% list()
   lb <- .builder_args(its, "plan_labels") %||% list()
   ne <- .builder_args(its, "plan_nest") %||% list()
-  heading <- function(v) is.character(v) && length(v) == 1L && is.null(names(v))
+  heading <- .label_is_heading
   # (the headings as tflspec writes them: under `variable = c(AGE = ...)`)
   vm <- .labels_variable_map(lb)
   lb <- lb[vapply(lb, heading, NA)]
@@ -195,6 +203,9 @@
       character(),
     order = as.character(match(vars, seq_v)),
     levels = if (n) vapply(vars, function(v) {
+      # (an R expression, listed_levels(data[["ATPT"]]), is no list of values:
+      # none of its own shown, and .builder_items_from_rows() keeps it)
+      if (inherits(lv[[v]], "tfl_r")) return(NA_character_)
       l <- as.character(unlist(lv[[v]]))
       if (length(l) && identical(l, .codelist_order(cl, v))) l <- character()
       if (length(l)) paste(l, collapse = " | ") else NA_character_
@@ -202,6 +213,16 @@
     empty_levels = ifelse(vars %in% drop, "hide", NA_character_),
     under = if (n) unname(under[vars]) else character(),
     stringsAsFactors = FALSE)
+}
+
+# Whether a table's content has a function of a series that makes the whole
+# plan (tflspec_v1's sample_dm_table()): its table has no table_plan() of its
+# own, and tflspec refuses a content with both
+.content_makes_plan <- function(its) {
+  any(vapply(setdiff(.content_fns(its), .plan_verbs), function(fn) {
+    e <- .schema_entry_of(fn)
+    identical(e$stage, "mapping") && is.null(e$figure)
+  }, NA))
 }
 
 # The items the builder's rows stand for, as written back: table_plan()'s
@@ -229,7 +250,7 @@
   new$rows <- .item_arg_from_r("table_plan", "rows", .role_value(tb$rows[1L]))
   lab <- .role_value(tb$label[1L])
   if (is.null(lab)) new$label <- NULL else new["label"] <- list(.item_arg_from_r("table_plan", "label", lab))
-  if (!same("table_plan", new, tp)) {
+  if (!same("table_plan", new, tp) && !.content_makes_plan(its)) {
     out[[length(out) + 1L]] <- list(fn = "table_plan", args = new)
   }
   vars <- unique(c(vr_was$variable, vr$variable))
@@ -246,7 +267,7 @@
     # (#355; the ARD is made with it) -- kept where the report has it
     if (!length(l)) {
       was <- as.character(unlist(lv[[v]]))
-      l <- if (length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
+      l <- if (inherits(lv[[v]], "tfl_r") || length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
     }
     if (length(l)) new[[v]] <- l else new[[v]] <- NULL
   }
@@ -265,7 +286,7 @@
   # plan_labels(): a variable's heading (its values' labels kept)
   lb <- .builder_args(its, "plan_labels") %||% list()
   new <- lb
-  heading <- function(x) is.character(x) && length(x) == 1L && is.null(names(x))
+  heading <- .label_is_heading
   # the headings in the form the report has them: one argument each, or
   # (as tflspec writes them, #358) under `variable = c(AGE = ...)`
   map <- .labels_variable_map(lb)

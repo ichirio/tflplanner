@@ -322,7 +322,7 @@
       if (inherits(e, "shiny.silent.error")) stop(e)
       message("tflplanner: builder: ", conditionMessage(e))
       notify(sprintf(t("The builder could not read the form: %s"),
-                     conditionMessage(e)), "error")
+                     .error_text(e, t)), "error")
       shiny::req(FALSE)
     })
   }

@@ -3,12 +3,13 @@
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 spec_app_study <- function() {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
   p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  suppressMessages(create_study("SA-1", planner = p))
+  suppressMessages(new_study("SA-1", planner = p))
 }
 
 # an edit of T-1's file (spec/outputs/T-1.yml) in a text editor: its title
@@ -88,16 +89,17 @@ test_that("a save after an outside edit asks to load first; the same part change
 
 test_that("keeping my changes in a conflict keeps a template report's template", {
   home <- local_home()
-  s0 <- suppressMessages(create_sample_study(run = FALSE, home = home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "Demographics", population = "SAF",
-                           template = list(name = "demog", args = list(population = "SAF")))
+  s0 <- suppressMessages(sample_study_copy(home))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
+                           template = list(name = "tflspec_v1/t_dm_baseline",
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   s0$planner <- .spec_add_output(s0$planner, o, label = "Demographics", population = "SAF")
   s <- suppressMessages(save_study(s0, home = home))
   f <- file.path(s$path, "spec", "outputs", "T-TPL.yml")
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
     rv$p <- .spec_set_output(rv$p, "T-TPL", .tpl_output(
-      rv$p, "T-TPL", list(population = "SAF", continuous = "AGE")))
+      rv$p, "T-TPL", list(population = "SAF", by = "TRT01A", continuous = "AGE")))
     rv$p <- set_sheet_rows(rv$p, "titles", "T-TPL", data.frame(line = "1", center = "Mine"))
     x <- tflspec::tfl_read_output(f)
     x$page$titles[["1"]]$center <- "Theirs"
@@ -108,7 +110,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
     session$setInputs(merge_mine = 1)
     session$setInputs(save = 1)
     r <- tflspec::tfl_read_output(f)
-    expect_identical(r$template$name, "demog")
+    expect_identical(r$template$name, "tflspec_v1/t_dm_baseline")
     expect_identical(r$template$args$continuous, "AGE")
   })
 })
@@ -147,8 +149,8 @@ test_that("Import in the app: the parts shown, the ones checked taken in, a brok
     rv <- session$userData$rv
     session$setInputs(spec_import = up(g))
     expect_true(rv$import$preview$ok)
-    expect_identical(rv$import$preview$parts, "sheet:titles")
-    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
     expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "From the copy")
     # what was taken in stays on the Study tab
     expect_identical(rv$spec$status, "imported")
@@ -162,6 +164,36 @@ test_that("Import in the app: the parts shown, the ones checked taken in, a brok
     session$setInputs(spec_import = up(bad))
     expect_false(rv$import$preview$ok)
     expect_identical(.read_state("SA-1")$files, rec)
+  })
+})
+
+test_that("Import definition files: a workbook is refused in one sentence; the app's own zip comes back", {
+  skip_if(.xlsx_import, "the import from Excel is on")
+  home <- local_home()
+  s <- spec_app_study()
+  z <- file.path(home, "copy.zip")
+  export_spec_files("SA-1", z)
+  out <- file.path(home, "copy")
+  utils::unzip(z, exdir = out)
+  expect_false(file.exists(file.path(out, .flat_xlsx)))
+  set_title(out, "From the zip")
+  z2 <- file.path(home, "edited.zip")
+  zip::zip(z2, list.files(out, recursive = TRUE), root = out)
+  book <- file.path(home, "rows.xlsx")
+  writexl::write_xlsx(list(toc = data.frame(id = "T-1")), book)
+  up <- function(f) data.frame(name = basename(f), size = file.size(f),
+                               type = "", datapath = f, stringsAsFactors = FALSE)
+  shiny::testServer(server_for("SA-1"), {
+    rv <- session$userData$rv
+    # a workbook: refused before anything is read
+    session$setInputs(spec_import = up(book))
+    expect_null(rv$import)
+    # the zip of YAML files: taken in
+    session$setInputs(spec_import = up(z2))
+    expect_true(rv$import$preview$ok)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
+    expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "From the zip")
   })
 })
 
@@ -201,8 +233,8 @@ test_that("Restore from a backup: listed, shown, the study as it is now kept fir
     session$setInputs(restore_open = 1)
     session$setInputs(restore_pick = b, restore_show = 1)
     expect_identical(rv$import$backup, b)
-    expect_identical(rv$import$preview$parts, "sheet:titles")
-    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(rv$import$preview$parts, "spec/outputs/T-1.yml")
+    session$setInputs(import_parts = "spec/outputs/T-1.yml", import_ok = 1)
     expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "Old title")
     # the study before the restore is kept too
     expect_identical(nrow(list_spec_backups("SA-1")), 2L)

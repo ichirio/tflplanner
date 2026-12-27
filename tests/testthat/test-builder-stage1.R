@@ -52,7 +52,6 @@ test_that("a line before each group's first card, with its meaning; every card n
   hj <- html(.table_cards(items, lang = "ja"))
   expect_match(hj, tr("Table skeleton", "ja"), fixed = TRUE)
   expect_match(hj, tr("Which ARD values go to which rows, columns and cells", "ja"), fixed = TRUE)
-  expect_match(html(.table_cards_bar(items)), ">Cards (plan)<", fixed = TRUE)
 })
 
 test_that("the cards: required + the items in effect + added; no switch (#440)", {
@@ -133,6 +132,11 @@ test_that("added: a verb with usual values is written; one without waits, on, fo
              row_keys = c("AEBODSYS", "AEDECOD"), hierarchy = c("AEBODSYS", "AEDECOD"))
   expect_identical(.plan_starter_args("plan_labels", st), list(AGE = "Age"))
   expect_identical(.plan_starter_args("plan_levels", st), list(SEX = c("F", "M")))
+  # values not known yet (the ARD not read): no levels card of blanks -- it
+  # was put on at each opening, the study unsaved by opening a report (#1204)
+  st0 <- st
+  st0$levels <- list(SEX = c("", ""), RACE = NA_character_)
+  expect_null(.plan_starter_args("plan_levels", st0, meta = list(factor_vars = c("SEX", "RACE"))))
   expect_identical(.plan_starter_args("plan_sort", st, hier = TRUE)$keys,
                    c(".overall", "group1", ".depth", "-n", "label"))
   expect_null(.plan_starter_args("plan_compare", st))
@@ -157,7 +161,6 @@ test_that("added: a verb with usual values is written; one without waits, on, fo
 
 test_that("the Total card: on by default with overall rows; off and no switch without", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   with_ovr <- cards::ard_stack(cards::ADSL, .by = TRT01A, cards::ard_categorical(variables = SEX),
                                .overall = TRUE)
   without <- cards::ard_stack(cards::ADSL, .by = TRT01A, cards::ard_categorical(variables = SEX))
@@ -183,7 +186,6 @@ test_that("the Total card: on by default with overall rows; off and no switch wi
 })
 
 test_that("the ARD tells the order and the labels: a factor's levels, its labels", {
-  skip_if_not_installed("cards")
   adsl <- cards::ADSL
   adsl$SEX <- factor(adsl$SEX, levels = c("M", "F"))
   ard <- cards::ard_stack(adsl, .by = TRT01A, cards::ard_categorical(variables = c(SEX, RACE)))
@@ -214,18 +216,20 @@ test_that("normalize_ard(): a form card -- the hierarchy a field marked From the
   expect_match(h, 'id="n__overall"', fixed = TRUE)
   expect_match(h, 'value="Any TEAE"', fixed = TRUE)
   expect_match(h, ">This table<", fixed = TRUE)
-  # the arguments the code writes above, the rest below, each in the
-  # function's order -- the same fields as any table's
+  # the arguments the code writes and the key ones (tflspec's: keys,
+  # hierarchy, overall) above, the rest below, each in the function's order
+  # -- the same fields as any table's
   args <- gsub('data-arg="|"', "", regmatches(h, gregexpr('data-arg="[^"]+"', h))[[1L]])
-  expect_identical(args, c("hierarchy", "overall", "keys", "drop_contexts", "drop_key_variables",
-                           "stack", "stack_sep", "stack_nest"))
-  expect_match(h, "Arguments not in the code (6)", fixed = TRUE)
+  expect_identical(args, c("keys", "hierarchy", "overall", "drop_contexts",
+                           "drop_key_variables", "stack", "stack_sep", "stack_nest", "combine"))
+  expect_match(h, "More settings (6)", fixed = TRUE)
   expect_false(grepl("rp-badge-unsaved", h, fixed = TRUE))
-  # a summary table's (the study's defaults: none): every argument below
+  # a summary table's (the study's defaults: none): every argument below but
+  # the key ones (keys, hierarchy, overall)
   i0 <- item(builder_items(p, "T-14-1-1"), "normalize_ard")
   h0 <- html(.plan_form_body("n", "normalize_ard", i0, ard = list(hierarchy = character())))
-  expect_match(h0, "Arguments not in the code (8)", fixed = TRUE)
-  # its hierarchy an ordinary field below (the code does not write it)
+  expect_match(h0, "More settings (6)", fixed = TRUE)
+  # its hierarchy an ordinary (key) field, not the ARD's (the code does not write it)
   expect_false(grepl("data-ard=", h0, fixed = TRUE))
   expect_match(h0, 'id="n__hierarchy"', fixed = TRUE)
   # another hierarchy than the ARD's: warned, not stopped
@@ -261,8 +265,8 @@ test_that("normalize_ard(): a form card -- the hierarchy a field marked From the
   hj <- html(.plan_card_note("normalize_ard", lang = "ja"))
   expect_match(hj, "ARD を Table を作りやすい形に整えます。", fixed = TRUE)
   expect_match(hj, "カテゴリの値は .label（行の文字）になります。", fixed = TRUE)
-  # every argument's help under Other arguments is said in Japanese too
-  helps <- unlist(lapply(names(.plan_meaning), function(fn)
+  # every argument's help under More settings is said in Japanese too
+  helps <- unlist(lapply(.plan_verbs, function(fn)
     lapply(.schema_of(fn)$args, `[[`, "help")), use.names = FALSE)
   miss <- unique(helps[vapply(helps, tr, "", lang = "ja") == helps])
   expect_length(miss, 0L)
@@ -287,7 +291,7 @@ test_that("the layout cards' forms: their fields, the study's defaults marked, e
     for (a in want[[fn]]) expect_match(h, sprintf('id="c__%s"', a), fixed = TRUE, info = paste(fn, a))
     # (the arguments the code does not write: below, when there are any)
     if (length(setdiff(.plan_form_schema(fn)$formals, c(names(it$args), .data_args)))) {
-      expect_match(h, "Arguments not in the code", fixed = TRUE, info = fn)
+      expect_match(h, "More settings", fixed = TRUE, info = fn)
     }
   }
   # the kinds of field: a choice, a number, a check
@@ -370,6 +374,17 @@ test_that("the variables shown: written as the row filter, read back; the user's
   expect_true("plan_filter" %in% fns_of(builder_items(q, "T-14-1-1")))
 })
 
+# a table field's state as the card draws it (its data-state, unescaped)
+drawn_state <- function(h, a) {
+  m <- regmatches(h, regexpr(sprintf('(?s)<div class="rp-tbl [^"]*" id="c__%s".*?data-state="[^"]*"', a),
+                             h, perl = TRUE))
+  x <- sub('^.*data-state="([^"]*)"$', "\\1", m)
+  for (p in list(c("&quot;", "\""), c("&#39;", "'"), c("&lt;", "<"), c("&gt;", ">"), c("&amp;", "&"))) {
+    x <- gsub(p[[1L]], p[[2L]], x, fixed = TRUE)
+  }
+  x
+}
+
 test_that("nothing changed, nothing written: the sample's items and program as they were", {
   skip_on_cran()
   p <- sample_planner()
@@ -378,8 +393,15 @@ test_that("nothing changed, nothing written: the sample's items and program as t
       if (!it$fn %in% .plan_form_fns) next
       sch <- .plan_form_schema(it$fn)
       inp <- list()
+      h <- NULL
       for (a in sch$formals) {
         v <- it$args[[a]]
+        # (a table field sends its state as the card draws it)
+        if (!is.null(v) && identical(.def_input(sch$args[[a]]), "table")) {
+          h <- h %||% html(spec_card("c", it$fn, list(fn = it$fn, args = it$args, own_args = it$args)))
+          inp[[paste0("c__", a)]] <- drawn_state(h, a)
+          next
+        }
         if (identical(.arg_kind(sch$args[[a]]$type), "logical")) v <- isTRUE(v)
         if (!is.null(v)) inp[[paste0("c__", a)]] <- if (is.logical(v)) v else
           if (.arg_kind(sch$args[[a]]$type) %in% c("r", "string") && !is.character(v)) .arg_to_r(v) else v
@@ -394,7 +416,7 @@ test_that("nothing changed, nothing written: the sample's items and program as t
 # a study with one table and its ARD read (as the builder sees it)
 stage1_study <- function(id, ard) {
   p <- add_standard_defaults(add_output(new_planner(), id, type = "table"), "BS")
-  s <- create_study("BS", planner = p)
+  s <- new_study("BS", planner = p)
   data <- rtfreporter::normalize_ard(ard)
   m <- ard_meta(ard, data)
   f <- .meta_file(s, id)
@@ -423,9 +445,69 @@ set_in <- function(session, name, value) {
   session$elapse(1000)
 }
 
+test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec as they were; an edit draws it anew", {
+  skip_on_cran()
+  local_home()
+  ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
+                          cards::ard_continuous(variables = AGE),
+                          cards::ard_categorical(variables = SEX), .overall = TRUE)
+  p <- add_standard_defaults(add_output(add_output(new_planner(), "T-A", type = "table"),
+                                        "T-B", type = "table"), "BS")
+  s <- new_study("BS", planner = p)
+  data <- rtfreporter::normalize_ard(ard)
+  m <- ard_meta(ard, data)
+  for (id in c("T-A", "T-B")) {
+    f <- .meta_file(s, id)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(m, f)
+    saveRDS(data, sub("[.]rds$", "_data.rds", f))
+  }
+  shiny::testServer(server_for("BS"), {
+    go <- function(id) {
+      open_report(session, id)
+      stage1_open(session, id)
+      session$flushReact()
+    }
+    rv <- session$userData$rv
+    bf <- session$userData$bform
+    # (only opened: a user who goes back to a report types nothing)
+    back <- function(id) {
+      open_report(session, id)
+      session$flushReact()
+    }
+    # (each opened and its form filled in first, as stage1_open() does: the
+    # usual cards a first opening writes; then saved by the switch)
+    for (id in c("T-A", "T-B", "T-A", "T-B")) go(id)
+    back("T-A")
+    n_a <- bf$n
+    spec_a <- .spec_output(rv$p, "T-A")
+    p_before <- rv$p
+    # (a widget's id is made each time its tags are written out as HTML)
+    html <- function() gsub("htmlwidget-[0-9a-f]+", "htmlwidget", output$builder_form$html)
+    h_a <- html()
+    back("T-B")
+    expect_false(identical(bf$n, n_a))
+    back("T-A")
+    expect_false(session$userData$dirty())
+    # the same form: its number (its inputs' ids), its page, its spec
+    expect_identical(bf$n, n_a)
+    expect_identical(bf$id, "T-A")
+    expect_identical(html(), h_a)
+    expect_identical(.spec_output(rv$p, "T-A"), spec_a)
+    expect_identical(rv$p, p_before)
+    # an edit of the report: drawn anew, a number of its own
+    p2 <- rv$p
+    p2$outputs$description[p2$outputs$output_id == "T-A"] <- "Another title"
+    rv$p <- p2
+    back("T-B")
+    back("T-A")
+    expect_false(identical(bf$n, n_a))
+    expect_true(bf$n > n_a)
+  })
+})
+
 test_that("in the app: a switch writes and takes away; Add; the variables shown; Total on", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   local_home()
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
@@ -455,9 +537,9 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
       expect_no_match(tp, paste0('id="b', bf$n, x, '"'), fixed = TRUE)
     }
     expect_no_match(h, "Order of the column variables", fixed = TRUE)
-    expect_match(tp, "A variable not here is added in the ARD analysis.", fixed = TRUE)
+    expect_match(tp, "A variable not here is added to the analysis in the analysis step.", fixed = TRUE)
     # "+ Add a card" below the cards: a verb with no usual value -- its
-    # card, on, waiting, lit
+    # card written with no argument (#827: adding is a change), lit
     h <- output$builder_form$html
     expect_match(h, "rp-add-menu", fixed = TRUE)
     # (no switch but the Total column's own)
@@ -469,7 +551,8 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
     bf <- session$userData$bform
     cp <- .builder_item_at(bf$items, "plan_compare")
     expect_false(is.null(cp))
-    expect_true(cp$added)
+    expect_true(isTRUE(cp$present))
+    expect_true("plan_compare" %in% fns())
     expect_false(cp$switch)
     expect_match(output$builder_form$html, "rp-card-new", fixed = TRUE)
     # the menu's Remove: the added card gone, Add offers it again
@@ -503,6 +586,40 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
     set_in(session, paste0("b", bf$n, "_shown"), "SEX")
     expect_identical(sheet_rows(rv$p, "tables", "T-S1")$keep_where, '!variable %in% "AGE"')
     expect_true("plan_filter" %in% fns())
+  })
+})
+
+test_that("the form is drawn again for a new ARD only when what it reads of it changed", {
+  # (a preview makes the same ARD again: its inputs, about 200 on a large
+  # table, are not bound anew for it)
+  skip_on_cran()
+  local_home()
+  ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
+                          cards::ard_continuous(variables = AGE),
+                          cards::ard_categorical(variables = SEX), .overall = TRUE)
+  s <- stage1_study("T-S1", ard)
+  f <- .meta_file(s, "T-S1")
+  shiny::testServer(server_for("BS"), {
+    stage1_open(session, "T-S1")
+    session$flushReact()
+    rv <- session$userData$rv
+    bf <- session$userData$bform
+    n0 <- bf$n
+    # the same ARD made again: when, and its R output, differ
+    m <- readRDS(f)
+    m$fetched <- "2026-12-18 20:00"
+    m$log <- "made again"
+    saveRDS(m, f)
+    rv$ard_ver <- rv$ard_ver + 1L
+    session$flushReact()
+    expect_identical(bf$n, n0)
+    # an ARD with a variable less: drawn again, from the ARD it reads now
+    m$variables <- m$variables[m$variables$variable != "SEX", , drop = FALSE]
+    saveRDS(m, f)
+    rv$ard_ver <- rv$ard_ver + 1L
+    session$flushReact()
+    expect_gt(bf$n, n0)
+    expect_identical(bf$meta$variables, m$variables)
   })
 })
 
@@ -587,7 +704,7 @@ test_that("the values' order, data first: this table's, the code list's, the ARD
                    "ARD \u306e\u9806\uff08\u56e0\u5b50\u306e\u6c34\u6e96\u9806\uff09\u3067\u3059\u3002")
   w <- .level_order_text(list(source = "codelist", differs = TRUE), "ja")
   expect_true(w$warn)
-  expect_match(w$text, tr("The code list's order (the Analysis data step).", "ja"), fixed = TRUE)
+  expect_match(w$text, tr("The code list's order (the data step).", "ja"), fixed = TRUE)
   expect_match(w$text, tr("The ARD's order differs from the code list's; the table uses the code list's.", "ja"),
                fixed = TRUE)
   expect_true(.level_order_text(list(source = "seen"))$warn)
@@ -632,7 +749,6 @@ test_that("plan_levels()' variables: a line until opened, the ARD's order not wr
                                     under = c(NA, "RACE: Asian", NA)))
   expect_identical(.levels_block_order(st), c("RACE", "ETHNIC"))
   # a sample table: the ARD keeps SEX as a factor in its code list's order
-  skip_if_not_installed("cards")
   p <- sample_planner()
   m <- list(keys = list(TRT01A = c("Drug X", "Control")), by = "TRT01A",
             variables = data.frame(variable = c("AGE", "SEX"), kind = c("continuous", "categorical"),
@@ -646,7 +762,6 @@ test_that("plan_levels()' variables: a line until opened, the ARD's order not wr
 
 test_that("builder_read() tells where each order comes from; a key column's factor counts", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   p <- sample_planner()
   st <- builder_read(p, "T-14-1-1")
   # the sample's levels: its code list's order (#417: the report's

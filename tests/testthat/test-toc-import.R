@@ -10,6 +10,25 @@ toc_file <- function(rows) {
 toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
              population = "Population", footnote = "Footnotes")
 
+# A study whose header says no report's own tokens ({OUTPUT_LABEL},
+# {OUTPUT_TITLE}, <{OUTPUT_POPULATION}>), so a TOC's titles stay title
+# lines.  A study's header is its copy of its series' standard page
+# (tflspec#1078); the test series' says them: its lines that do are taken
+# out of the copy.
+toc_study <- function(study_id) {
+  s <- new_study(study_id, planner = new_planner())
+  pg <- .style_page_get(s$path, test_series, "page_standard")
+  own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
+  pg$header$first <- Filter(Negate(own), pg$header$first)
+  .style_page_set(s$path, test_series, "page_standard", pg)
+  invisible(s)
+}
+
+# ... and a planner of no study with such a header
+toc_planner <- function() {
+  set_sheet_rows(new_planner(), "header", NA, data.frame(line = "1", left = "{COMPANY}"))
+}
+
 test_that("a TOC taken in the first time adds its reports, after the study's title lines", {
   x <- new_planner()
   x <- set_sheet_rows(x, "titles", NA, data.frame(line = c("1", "2"),
@@ -34,7 +53,7 @@ test_that("a TOC taken in the first time adds its reports, after the study's tit
 })
 
 test_that("taken in again: the TOC's lines updated, lines edited here asked about, a dropped report marked", {
-  x <- new_planner()
+  x <- toc_planner()
   sp1 <- tflspec::tfl_read_toc(toc_file(c(
     "T-1,Table,Demographics,Safety Population,Note A | Note B",
     "T-2,Table,Disposition,All Subjects,",
@@ -127,13 +146,13 @@ test_that("a study copied takes how it reads its TOC, not the TOCs it took in", 
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
-  a <- create_study("CP-A", planner = add_output(new_planner(), "T-1"))
+  a <- new_study("CP-A", planner = add_output(new_planner(), "T-1"))
   expect_false(toc_copy_profile(a, a))
   d <- file.path(a$path, "input", "toc")
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   yaml::write_yaml(list(rule_set = "two-phase", id_rule = "column"), file.path(d, "profile.yml"))
   writeLines("{}", file.path(d, "last.json"))
-  b <- create_study("CP-B", planner = a$planner)
+  b <- new_study("CP-B", planner = a$planner)
   expect_true(toc_copy_profile(a, b))
   expect_identical(toc_profile(b)$id_rule, "column")
   expect_false(file.exists(file.path(b$path, "input", "toc", "last.json")))
@@ -162,8 +181,6 @@ test_that("a TOC's columns are mapped from the company's toc_map, and a mapping 
   home <- tempfile(); dir.create(home)
   remember_toc_map(list(note = "Remark"), home = home)
   expect_identical(toc_map_for("Remark", company_standards(home)$toc_map)$note, "Remark")
-  expect_identical(toc_headers(f), c("No.", "Kind", "Title 1", "Title 2", "Population",
-                                    "Footnote 1", "Footnote 2", "Remark"))
 })
 
 test_that("a TOC taken in is kept in input/toc with its record and what it said", {
@@ -189,7 +206,7 @@ test_that("a TOC taken in is kept in input/toc with its record and what it said"
 
 test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; again with an edited line", {
   local_home()
-  create_study("TC", planner = new_planner())
+  toc_study("TC")
   f1 <- file.path(tempdir(), "My TOC.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,N: subjects",
@@ -248,7 +265,7 @@ test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; a
 })
 
 test_that("lines added here stay, after the TOC's lines, when the TOC gets more lines (S1's review of #104)", {
-  x <- new_planner()
+  x <- toc_planner()
   sp1 <- tflspec::tfl_read_toc(toc_file(
     "T-1,Table,Demographics,Safety Population,Note A"), map = toc_map)
   ch1 <- toc_changes(x, sp1)
@@ -320,18 +337,9 @@ test_that("a report once taken in from a TOC is said to be missing every time", 
   expect_identical(ch3$reports$status[ch3$reports$output_id == "T-2"], "missing")
 })
 
-test_that("a report ID on two rows is said with its rows", {
-  f <- tempfile(fileext = ".csv")
-  writeLines(c("No.,Title", "T-1,A", "T-2,B", "T-1,C"), f)
-  d <- .toc_dups(f, NULL, 0L, "No.")
-  expect_identical(d$output_id, "T-1")
-  expect_identical(d$rows, "2, 4")
-  expect_null(.toc_dups(f, NULL, 0L, "Title"))
-})
-
 test_that("the dialog: the last TOC said, the same file noticed, two rows of one ID refused, an xlsx read", {
   local_home()
-  create_study("TD", planner = new_planner())
+  toc_study("TD")
   f1 <- file.path(tempdir(), "toc_a.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,"), f1)
@@ -349,8 +357,8 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
     # the first three items mapped, the rest (however many) not
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TD"), {
@@ -372,7 +380,9 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
     session$setInputs(toc3_file = up(f2), toc3_skip = 0)
     do.call(session$setInputs, map(3))
     expect_match(output$toc3_changes$html, "T-1 is on more than one row (rows 2, 3)", fixed = TRUE)
-    expect_match(output$toc3_do_btn$html, "disabled", fixed = TRUE)
+    expect_false(grepl("\\sdisabled(\\s|>|=)", output$toc3_do_btn$html))
+    session$setInputs(toc3_do = 1)
+    expect_identical(nrow(toc_imports(rv$study)), 1L)
     # an xlsx: its sheet and the rows above its header
     session$setInputs(toc_new = 4)
     session$setInputs(toc4_file = up(f3))
@@ -390,13 +400,13 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
 
 test_that("the dialog: what was edited here is offered the TOC's text, line by line or all", {
   local_home()
-  create_study("TE", planner = new_planner())
+  toc_study("TE")
   f1 <- file.path(tempdir(), "toc_e.csv")
   writeLines(c("No.,Kind,Title", "T-1,Table,Demographics"), f1)
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TE"), {
@@ -407,7 +417,7 @@ test_that("the dialog: what was edited here is offered the TOC's text, line by l
     session$setInputs(toc1_do = 1)
     # edited here
     r <- sheet_rows(rv$p, "titles", "T-1")
-    rv$p <- set_page_line(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
+    rv$p <- .set_page_line_sheet(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
     # the same TOC again: the edit offered, unticked by default
     session$setInputs(toc_new = 2)
     session$setInputs(toc2_file = up(f1), toc2_skip = 0)
@@ -463,9 +473,56 @@ test_that("the TOC's headings become the reports' sections; one given here is ke
   w <- toc_apply(y, sp, ch, use_toc = c("T-14-1-1|info|OUTPUT_SECTION",
                                         "T-14-1-2|info|OUTPUT_SECTION"))
   expect_identical(w$outputs$section[1:2], c("14.1 Demographics", "14.1 Demographics"))
-  # saved and read back
-  d <- withr_tempdir()
-  write_planner(z, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(back$outputs$section, z$outputs$section)
+})
+
+test_that("2-1-3-1: the template's footnote lines the TOC does not have are !unset; one equal to an imported footnote stays once; the page style's stay; no imported footnote changes nothing", {
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  tdir <- file.path(s$path, "spec", "series", "tflspec_v1", "templates")
+  # the template of T-14-3-1 (compact): two footnote lines on first:3/4; the page
+  # style (page_standard): two on first:1/2 (a standard note is the ordinary case)
+  f1 <- file.path(tdir, "compact.yml")
+  writeLines(c(readLines(f1), "  footnotes:", "    '3': {left: Template note A}",
+               "    '4': {left: Template note B}"), f1)
+  f2 <- file.path(tdir, "page_standard.yml")
+  writeLines(c(readLines(f2), "  footnotes:", "    first:", "      '1': {left: Page style note 1}",
+               "      '2': {left: Page style note 2}"), f2)
+  p <- suppressMessages(open_study(s$path))$planner
+  shown <- function(x, id) {
+    d <- .pgs_lines(.pgs_spec(x), id, "footnotes")
+    d[!d$omitted, c("line", "left", "from"), drop = FALSE]
+  }
+  before <- shown(p, "T-14-3-1")
+  expect_true(all(c("Template note A", "Template note B", "Page style note 1", "Page style note 2") %in% before$left))
+  f <- tempfile(fileext = ".csv")
+  # the TOC: the template's first note (other case, blanks) and a new one
+  writeLines(c("No.,Kind,Title,Population,Footnote 1,Footnote 2",
+               "T-14-3-1,Table,Time to event,Safety Population, template NOTE a ,A new note"), f)
+  m <- toc_map
+  m$footnote <- c("Footnote 1", "Footnote 2")
+  sp <- tflspec::tfl_read_toc(f, map = m)
+  ch <- toc_changes(p, sp)
+  u <- ch$lines[ch$lines$action == "unset", ]
+  expect_identical(u$output_id, "T-14-3-1")
+  expect_identical(u$now, "Template note B")
+  y <- toc_apply(p, sp, ch)
+  after <- shown(y, "T-14-3-1")
+  # printed once; B is gone; the page style's stays; the new note is the report's own
+  expect_identical(sum(tolower(trimws(after$left)) == "template note a"), 1L)
+  expect_false("Template note B" %in% after$left)
+  expect_true(all(c("Page style note 1", "Page style note 2") %in% after$left))
+  expect_identical(after$from[after$left == "A new note"], "own")
+  # in order: the fixed lines, then the imported note
+  expect_identical(utils::tail(after$left, 1L), "A new note")
+  # taken in again: nothing more to leave out
+  expect_false("unset" %in% toc_changes(y, sp)$lines$action)
+  # a TOC with no footnote for the report: its template's lines stay
+  writeLines(c("No.,Kind,Title,Population,Footnote 1", "T-14-3-1,Table,Time to event,Safety Population,"), f)
+  m$footnote <- "Footnote 1"
+  sp0 <- tflspec::tfl_read_toc(f, map = m)
+  expect_false("unset" %in% toc_changes(p, sp0)$lines$action)
+  expect_true("Template note B" %in% shown(toc_apply(p, sp0, toc_changes(p, sp0)), "T-14-3-1")$left)
 })

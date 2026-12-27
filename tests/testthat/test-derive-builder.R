@@ -72,7 +72,6 @@ test_that("a column the form makes: the errors in words", {
 })
 
 test_that("1-1: a column made in the form, saved as the sheet's derive", {
-  skip_if_not_installed("cards")
   local_home()
   p <- add_output(new_planner(), "DM")
   p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
@@ -81,14 +80,14 @@ test_that("1-1: a column made in the form, saved as the sheet's derive", {
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", population_id = "SAF",
                          derive = "G = ifelse(AGE < 65, \"a\", ifelse(AGE < 75, \"b\", \"c\"))")
-  s <- create_study("DV", planner = p)
+  s <- new_study("DV", planner = p)
   saveRDS(as.data.frame(cards::ADSL), file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("DV"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "DM")
     session$setInputs(ard_adata_pick = "adsl_saf")
     expect_match(output$drv_list$html, "Split by conditions", fixed = TRUE)
-    session$setInputs(adata_id = "adsl_saf", adata_label = "", adata_from = "ADSL",
+    session$setInputs(adata_id = "adsl_saf", adata_from = "ADSL",
                       adata_add = NULL, adata_keep = NULL, adata_distinct = NULL)
     # a group cut from AGE
     session$setInputs(drv_new = 1)
@@ -114,7 +113,6 @@ test_that("1-1: a column made in the form, saved as the sheet's derive", {
     session$setInputs(drv_ok = 2)
     expect_match(output$drv_list$html, "OLD = ifelse(AGE &gt;= 75, &quot;Y&quot;, &quot;N&quot;)", fixed = TRUE)
     # saved: the first as it was written (not opened), then the two made
-    session$setInputs(adata_save = 1)
     d <- .adata_rows(rv$p, "DM")$derive
     expect_identical(d, paste(
       "G = ifelse(AGE < 65, \"a\", ifelse(AGE < 75, \"b\", \"c\"))",

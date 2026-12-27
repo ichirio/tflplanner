@@ -12,15 +12,21 @@ test_that("a table's cell edited: the ARD state and the report list are not work
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
-  create_study("RS", planner = p)
+  new_study("RS", planner = p)
   n <- new.env()
   n$ard <- 0L
   n$rows <- 0L
-  real_status <- ard_status
+  # (.ard_status(): ard_status()'s, and a preview's for its one report; not
+  # study_status()'s own, which the Runs tab's list alone asks for -- hidden
+  # here, so not drawn in a browser, but testServer() draws every output)
+  in_runs <- function() {
+    any(vapply(sys.calls(), function(x) identical(x[[1L]], as.name(".study_status")), NA))
+  }
+  real_status <- .ard_status
   real_rows <- .report_rows
   local_mocked_bindings(
-    ard_status = function(...) {
-      n$ard <- n$ard + 1L
+    .ard_status = function(...) {
+      if (!in_runs()) n$ard <- n$ard + 1L
       real_status(...)
     },
     .report_rows = function(...) {
@@ -86,7 +92,7 @@ test_that("a save writes only the files of the YAML spec whose text changed", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
-  s <- create_study("BK", planner = p)
+  s <- new_study("BK", planner = p)
   spec <- file.path(s$path, study_layout()[["spec"]])
   t1 <- file.path(spec, "outputs", "T1.yml")
   t2 <- file.path(spec, "outputs", "T2.yml")
@@ -121,6 +127,7 @@ test_that("a program's checksum is the same however often it is worked out", {
   expect_identical(.body_hash(c(code, "z <- 3")) == h, FALSE)
   # the same as md5sum() of the body written to a file of its own
   f <- tempfile()
-  writeLines(enc2utf8(code[-2]), f, useBytes = TRUE)
+  # (each line ended by \n, on Windows too)
+  writeBin(charToRaw(paste0(enc2utf8(code[-2]), "\n", collapse = "")), f)
   expect_identical(h, unname(tools::md5sum(f)))
 })

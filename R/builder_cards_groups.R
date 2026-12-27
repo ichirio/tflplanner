@@ -23,7 +23,7 @@ arg_group <- function(label = NULL, fields, as = NULL, lang = "en") {
 }
 
 # The arguments not shown: the function's formals less the visible ones
-# and the ones in use, folded under "Other arguments (n)" -- a search
+# and the ones in use, folded under "More settings (n)" -- a search
 # field, the names in the function's order, each a field labelled
 # "meaning (name)" (the name alone when no meaning is known), its (i)
 # what the argument means (.arg_help()) or a link to the package's help.
@@ -32,7 +32,7 @@ arg_group <- function(label = NULL, fields, as = NULL, lang = "en") {
 #' @noRd
 arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
                      values = list(), choices = NULL, rest = NULL, fields = NULL,
-                     label = "Other arguments") {
+                     label = "More settings", lazy = FALSE) {
   t <- function(x) tr(x, lang)
   schema <- schema %||% .schema_of(fn)
   all <- .fn_formals(fn, schema)
@@ -50,10 +50,10 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
     }
     arg_field(id, a, schema$args[[a]]$type, label = .arg_meaning(fn, a), value = values[[a]],
               default = schema$args[[a]]$default, help = help, help_link = link,
-              choices = choices, lang = lang)
+              choices = choices, lang = lang, def = schema$args[[a]])
   })
   shiny::div(
-    class = "rp-more", `data-card` = id,
+    class = "rp-more", `data-card` = id, `data-lazy` = if (isTRUE(lazy)) "1",
     shiny::tags$button(type = "button", class = "rp-more-toggle",
                        shiny::tags$span(class = "rp-more-arrow", "\u25b8"), " ",
                        sprintf("%s (%d)", t(label), length(rest))),
@@ -93,27 +93,54 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 
 # An argument's help in the (i): what it means, when it is used, an
 # example -- the schema's (its `help`, else its description), else
-# tflspec's -- in the language; NULL for none
+# tflspec's -- in the language (a help by language, list(en, ja), its
+# `lang`'s, as a label's: .label_text()); NULL for none
 .arg_help <- function(fn, arg, schema = NULL, lang = "en") {
   a <- (schema %||% .schema_of(fn))$args[[arg]]
   h <- a$help %||% a$description %||% .schema_help(fn, arg)
-  if (is.null(h)) NULL else tr(h, lang)
+  .label_text(h, lang)
 }
 
-# the schema of a function, when tflspec has one
+# the schema of a function, when tflspec has one: its function-level
+# fields (label, rank, stage, ...) the schema's, each argument with its
+# definition from tfl_arg_defs() (input, choices, values, free, ordered,
+# columns, step, tier, required, default, default_kind; .schema_with_defs())
 .schema_of <- function(fn) {
+  ent <- .schema_entry_of(fn)
+  if (is.null(ent) || !is.character(fn) || length(fn) != 1L) return(ent)
+  .schema_with_defs(ent, .arg_defs(fn = fn))
+}
+
+# a function's schema entry as tflspec has it, without the argument defs;
+# NULL for none.  (in the open report's scope: a function of its template's
+# series has its entry there, tflspec#1096)
+.schema_entry_of <- function(fn) {
   if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
 }
 
 # an argument's help text, NULL for none
 .schema_help <- function(fn, arg) {
   if (!requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  h <- tryCatch(tflspec::tfl_schema_help(fn, arg), error = function(e) NA_character_)
+  h <- tryCatch(.in_cards_scope(tflspec::tfl_schema_help(fn, arg)), error = function(e) NA_character_)
   if (is.null(h) || length(h) != 1L || is.na(h) || !nzchar(h)) NULL else h
 }
 
 # ---- where a value came from ---------------------------------------------------
+
+# The files the badges drawn now say in their titles, by the mark's kind
+# ("template", "own"): set for the drawing of `expr` (a card)
+.badge_files <- new.env(parent = emptyenv())
+.with_badge_files <- function(tips, expr) {
+  old <- .badge_files$tips
+  on.exit(.badge_files$tips <- old)
+  .badge_files$tips <- tips
+  expr
+}
+.badge_file <- function(kind) {
+  x <- .badge_files$tips
+  if (kind %in% names(x)) x[[kind]]
+}
 
 # The mark of an item's or a value's source: own has none; `defaults` the
 # study's defaults, `standards` the company standards, `pattern:<name>` a
@@ -127,7 +154,8 @@ from_badge <- function(from, lang = "en", own = NULL) {
   # none otherwise
   if (identical(from, "own")) {
     if (is.null(own)) return(NULL)
-    return(shiny::tags$span(class = "rp-badge rp-badge-own", `data-from` = "own", t(own)))
+    return(shiny::tags$span(class = "rp-badge rp-badge-own", `data-from` = "own",
+                            title = .badge_file("own"), t(own)))
   }
   kind <- sub(":.*$", "", from)
   name <- if (grepl(":", from, fixed = TRUE)) sub("^[^:]*:", "", from) else NULL
@@ -139,7 +167,21 @@ from_badge <- function(from, lang = "en", own = NULL) {
                  ard = t("From the ARD"),
                  from)
   shiny::tags$span(class = paste("rp-badge", paste0("rp-badge-", kind)), `data-from` = from,
-                   title = if (!is.null(name)) name else NULL, text)
+                   title = .badge_file(kind) %||% name, text)
+}
+
+# The badge of a value set here, as what takes it back (spec 3-3-5: a press
+# on it takes the value out; a field has no Revert button, 3-3-5-1): the
+# badge `tag` a button, with a small arrow.  `...`: what a press does (its
+# class or attributes)
+.badge_press <- function(tag, t, ...) {
+  tag$name <- "button"
+  say <- paste(c(tag$attribs$title, t("Press to take this value out: the one it replaced applies again.")),
+               collapse = " \u2014 ")
+  tag$attribs$title <- NULL
+  htmltools::tagAppendChildren(
+    htmltools::tagAppendAttributes(tag, type = "button", class = "rp-badge-press", title = say, ...),
+    shiny::span(class = "rp-badge-back", `aria-hidden` = "true", "\u21ba"))
 }
 
 # ---- Code line <-> card -----------------------------------------------------------
@@ -175,29 +217,6 @@ nav_hint <- function(text, where = c("group", "field"), lang = "en") {
 }
 
 # ---- adding an item --------------------------------------------------------------------
-
-# The "add an item" field: a selectize of the schema's functions, narrowed
-# to `kinds` (a figure entry's `figure:`, or "plan" for a table's verbs),
-# each labelled "meaning (fn)", grouped by kind; `pkg::fn` typed is taken
-# as it is.  Enter adds (the button `<id>__add`), and the first field of
-# the new card gets the focus.
-#' @noRd
-add_item_input <- function(id, kinds = NULL, schema = NULL, lang = "en", placeholder = NULL) {
-  t <- function(x) tr(x, lang)
-  schema <- schema %||% (if (requireNamespace("tflspec", quietly = TRUE)) {
-    tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
-  })
-  entries <- .item_choices(schema, kinds, lang)
-  shiny::div(
-    class = "rp-add-item", `data-add` = id,
-    shiny::selectizeInput(
-      id, NULL, choices = c(stats::setNames("", ""), entries), selected = "", width = "100%",
-      options = list(create = TRUE, createOnBlur = FALSE, maxItems = 1,
-                     placeholder = placeholder %||% t("Add an item (type a function name)"),
-                     optgroupField = "kind", labelField = "label", searchField = list("label", "value"))),
-    shiny::tags$button(type = "button", id = paste0(id, "__add"),
-                       class = "btn btn-sm btn-outline-secondary action-button rp-add-btn", t("Add")))
-}
 
 # the functions offered: a named vector (value fn, name "meaning (fn)"),
 # in the schema's rank

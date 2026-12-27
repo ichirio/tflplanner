@@ -23,11 +23,13 @@
   stats::setNames(v, as.character(rows$line))
 }
 
-# Does the study's header (its default rows) say a token ("OUTPUT_TITLE")?
+# Does the study's header say a token ("OUTPUT_TITLE")?  Its lines are its
+# copy of its series' standard page (.study_band(): no study rows,
+# tflspec#1078)
 .study_header_says <- function(x, token) {
-  d <- x$sheets$header
+  d <- .study_band(x, "header")
   if (is.null(d) || !nrow(d)) return(FALSE)
-  d <- d[is.na(d$output_id), intersect(.toc_cells, names(d)), drop = FALSE]
+  d <- d[intersect(.toc_cells, names(d))]
   any(grepl(paste0("{", token, "}"), unlist(d), fixed = TRUE))
 }
 
@@ -46,11 +48,14 @@
   if (length(v)) as.list(v) else list()
 }
 .study_says <- function(x, token) {
-  any(vapply(c("header", "footer", "titles", "footnotes"), function(sh) {
-    d <- x$sheets[[sh]]
+  says <- function(d) {
     !is.null(d) && any(grepl(paste0("{", token, "}"),
                              unlist(d[intersect(.toc_cells, names(d))]),
                              fixed = TRUE))
+  }
+  # (the reports' rows, and the study's lines: its copy of its series)
+  any(vapply(.study_bands, function(sh) {
+    says(x$sheets[[sh]]) || says(.study_band(x, sh))
   }, NA))
 }
 
@@ -97,7 +102,9 @@
 # Where a TOC's title lines start: after the study's own title lines (those
 # every report prints), so a TOC's first title is the first line left
 toc_title_offset <- function(x) {
-  d <- sheet_rows(x, "titles", NA)
+  # (the study's title lines: its copy of its series, numbered as the sheets
+  # number them, .study_band())
+  d <- .study_band(x, "titles")
   ln <- suppressWarnings(as.integer(d$line))
   if (!length(ln) || all(is.na(ln))) 0L else max(ln, na.rm = TRUE)
 }
@@ -118,6 +125,10 @@ toc_title_offset <- function(x) {
 #' its label, title and analysis set text (those the study's pages say) and
 #' its section -- is compared the same way.
 #'
+#' What a report prints already is no line of its own: the title and the
+#' analysis set where the page header prints them, a footnote its template or
+#' its footer has.
+#'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
 #' @param last The snapshot of the TOCs taken in before, or `NULL` the first
@@ -130,8 +141,10 @@ toc_title_offset <- function(x) {
 #'   `lines` (one row a title or footnote line that changes: `output_id`,
 #'   `sheet`, `line` (its place among the TOC's lines), `now`, `toc`,
 #'   `action` -- `"add"`, `"update"`, `"remove"` (the TOC dropped a line not
-#'   edited here), `"ask"` (edited here and changed in the TOC) or `"move"`
-#'   (a line added here, now after the TOC's lines: `to`) -- and `to`, the
+#'   edited here), `"ask"` (edited here and changed in the TOC), `"move"`
+#'   (a line added here, now after the TOC's lines: `to`) or `"unset"` (a
+#'   footnote line of the report's template the TOC's footnotes do not have:
+#'   the report leaves it out) -- and `to`, the
 #'   line it will be), `kept` (the lines edited here the TOC did not
 #'   change: kept unless chosen), `info` (one row an item of a report's
 #'   information that differs: `output_id`, `name` (`"OUTPUT_LABEL"`,
@@ -156,6 +169,7 @@ toc_title_offset <- function(x) {
 #' options(old)
 #' @export
 toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)) {
+  spec <- .toc_as_taken(x, spec)
   ids <- unique(stats::na.omit(spec$report$output_id))
   have <- x$outputs$output_id
   guessed <- attr(spec, "guessed") %||% character()
@@ -177,6 +191,15 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
         lines[[length(lines) + 1L]] <- m$lines
       }
       if (nrow(m$kept)) kept[[length(kept) + 1L]] <- m$kept
+    }
+    # the template's footnote lines the TOC leaves out (spec 2-1-3-1)
+    un <- attr(spec, "footnote_unset")
+    un <- un[un$output_id == id, , drop = FALSE]
+    if (nrow(un)) {
+      changed <- TRUE
+      lines[[length(lines) + 1L]] <- data.frame(
+        output_id = id, sheet = "footnotes", line = un$line, now = un$text, toc = NA_character_,
+        action = "unset", to = NA_character_, stringsAsFactors = FALSE)
     }
     tn <- report_info(x, id)$type
     tt <- spec$report$type[match(id, spec$report$output_id)]
@@ -254,10 +277,26 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 
 # The tokens each report prints now, by its id (as its program gives them:
 # a value of its own, else the study's default); none when they cannot be
-# read
+# read.  Each of the report's information tokens is given whether or not
+# the sheets' lines say it: the study's header is its copy of its series'
+# standard page, not the sheets' rows (tflspec#1078), so the sheets say
+# none of them -- a title line of each report says them (as the page form
+# reads its defaults), and .toc_info_changes() asks only for those the
+# study's lines say (.study_says()).
 .toc_printed <- function(x) {
-  sp <- tryCatch(.spec_object_last(x, c(table_sheets(), report_sheets()),
-                                   unique(c(.study_keys$table, .study_keys$report))),
+  ids <- x$outputs$output_id
+  if (length(ids)) {
+    ti <- .normalize_sheet(x$sheets$titles, "titles")
+    ln <- suppressWarnings(as.integer(ti$line))
+    at <- as.character(max(c(0L, ln), na.rm = TRUE) + 1L)
+    x$sheets$titles <- rbind(ti, .normalize_sheet(data.frame(
+      output_id = ids, line = at,
+      center = paste0("{", setdiff(names(.toc_token_items), "OUTPUT_SECTION"), "}",
+                      collapse = " "),
+      stringsAsFactors = FALSE), "titles"))
+  }
+  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
+                              unique(c(.study_keys$table, .study_keys$report))),
                  error = function(e) NULL)
   function(id) {
     if (is.null(sp)) return(character())
@@ -271,6 +310,138 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   !is.na(toc) && !identical(now, toc) && !isTRUE(guessed)
 }
 
+# A footnote line's cells as one comparable text: each cell without blanks
+# at its ends, upper and lower case aside
+.toc_fn_norm <- function(cells) {
+  paste(tolower(trimws(vapply(cells, function(z) if (is.na(z)) "" else as.character(z), ""))),
+        collapse = "\u001f")
+}
+
+# The footnote lines of a report's own template (the definitions of its
+# chain that are not page styles, whatever their keys: `1`, `first:1`,
+# `last:1`): line, text, norm (as .toc_fn_norm()), and `gone` (the report
+# leaves it out already).  The page style's lines (page_standard ...) are
+# not among them.  None when the planner has no definition to read.
+.toc_template_footnotes <- function(x, id) {
+  none <- data.frame(line = character(), text = character(), norm = character(),
+                     gone = logical(), stringsAsFactors = FALSE)
+  if (is.null(x$spec)) return(none)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(none)
+  layers <- tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
+  if (is.null(layers)) return(none)
+  own <- layers$own$footnotes
+  if (.pgs_unset(own)) return(none)
+  defs <- layers[startsWith(names(layers), "def:") & !grepl("^def:page_", names(layers))]
+  rows <- list()
+  seen <- character()
+  for (nm in names(defs)) {
+    m <- defs[[nm]]$footnotes
+    if (!is.list(m) || .pgs_unset(m)) next
+    for (ln in names(m)) {
+      if (ln %in% seen) next
+      seen <- c(seen, ln)
+      v <- m[[ln]]
+      if (!is.list(v) || .pgs_unset(v)) next
+      cells <- vapply(.toc_cells, function(k) {
+        z <- v[[k]]
+        if (is.null(z) || .pgs_unset(z) || is.na(z)) "" else as.character(z)
+      }, "")
+      rows[[length(rows) + 1L]] <- data.frame(
+        line = ln, text = trimws(gsub("\u001f", " ", paste(cells, collapse = "\u001f"))),
+        norm = .toc_fn_norm(cells), gone = is.list(own) && .pgs_unset(own[[ln]]),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (length(rows)) do.call(rbind, rows) else none
+}
+
+# The lines of a report's footer (its own and its layers') that hold text, as
+# .toc_fn_norm() gives them; none when the planner has no definition to read
+.toc_footer_norm <- function(x, id) {
+  sp <- if (!is.null(x$spec)) .pgs_spec(x)
+  d <- if (!is.null(sp)) tryCatch(.pgs_lines(sp, id, "footer"), error = function(e) NULL)
+  if (!NROW(d)) return(character())
+  norm <- apply(d[!d$omitted, .toc_cells, drop = FALSE], 1L, .toc_fn_norm)
+  unname(norm[grepl("[^\u001f]", norm)])
+}
+
+# A TOC as the study takes it, the same for the TOC tab and a script: what
+# the report prints already is not a line of its own once more -- the title
+# and the analysis set a header prints (.toc_titles_in_header()), a
+# footnote its template or its footer has (.toc_footnote_split())
+.toc_as_taken <- function(x, spec) .toc_footnote_split(x, .toc_titles_in_header(x, spec))
+
+# How many fixed `first:` footnote lines a report's template and page style
+# have: the sheets number them 1 to n (tflspec's .cfg_numbers()), and a sheet
+# line with one of those numbers changes that fixed line.  The imported
+# footnotes are numbered after them, so they are the report's own lines and
+# never meet a template's or a page style's line.
+.toc_first_count <- function(x, id) length(.toc_fixed_numbers(x, id)$first)
+
+# ... and the sheet numbers of those lines: `first` 1 to n, `last` ending at 99
+.toc_fixed_numbers <- function(x, id) {
+  none <- list(first = integer(), last = integer())
+  if (is.null(x$spec)) return(none)
+  sp <- .pgs_spec(x)
+  layers <- if (!is.null(sp)) tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
+  if (is.null(layers)) return(none)
+  defs <- layers[startsWith(names(layers), "def:")]
+  keys <- as.character(unique(unlist(lapply(defs, function(l) {
+    m <- l$footnotes
+    if (is.list(m) && !.pgs_unset(m)) names(m)
+  }))))
+  nf <- sum(startsWith(keys, "first:") | !grepl("^(first|last):", keys))
+  nl <- sum(startsWith(keys, "last:"))
+  list(first = seq_len(nf), last = if (nl) seq.int(99L - nl + 1L, 99L) else integer())
+}
+
+# What a TOC's footnotes are against the footnote lines of each report's
+# own template (spec 2-1-3-1): an imported footnote equal to a template line
+# (blanks at the ends and upper / lower case aside) is that line: it is
+# taken out of the imported footnotes (the line stays, printed once) and
+# the rest numbered after the report's fixed `first:` lines (template and
+# page style); the template's other lines get `!unset`: the
+# data frame in attribute `footnote_unset` (output_id, line, text).  An
+# imported footnote equal to a line of the report's footer is taken out too:
+# the footer prints it.  A
+# report the TOC gives no footnote keeps its template's lines.  Done once:
+# a spec that went through it says so (attribute `footnote_split`).
+.toc_footnote_split <- function(x, spec) {
+  if (isTRUE(attr(spec, "footnote_split"))) return(spec)
+  unset <- data.frame(output_id = character(), line = character(), text = character(),
+                      stringsAsFactors = FALSE)
+  fn <- spec$footnotes
+  if (!is.null(fn) && nrow(fn)) {
+    for (id in intersect(unique(stats::na.omit(fn$output_id)), x$outputs$output_id)) {
+      tpl <- .toc_template_footnotes(x, id)
+      tpl <- tpl[!tpl$gone, , drop = FALSE]
+      off <- .toc_first_count(x, id)
+      footer <- .toc_footer_norm(x, id)
+      if (!nrow(tpl) && !off && !length(footer)) next
+      i <- which(!is.na(fn$output_id) & fn$output_id == id)
+      cells <- fn[i, intersect(.toc_cells, names(fn)), drop = FALSE]
+      norm <- vapply(seq_along(i), function(k)
+        .toc_fn_norm(vapply(.toc_cells, function(c) if (c %in% names(cells)) cells[[c]][k] else NA_character_, "")), "")
+      same <- norm %in% c(tpl$norm, footer)
+      left <- tpl[!tpl$norm %in% norm, , drop = FALSE]
+      if (nrow(left)) {
+        unset <- rbind(unset, data.frame(output_id = id, line = left$line, text = left$text,
+                                         stringsAsFactors = FALSE))
+      }
+      if (any(same)) fn <- fn[-i[same], , drop = FALSE]
+      # (numbered after the fixed lines)
+      j <- which(!is.na(fn$output_id) & fn$output_id == id)
+      if (length(j)) fn$line[j] <- if (is.character(fn$line)) as.character(off + seq_along(j)) else off + seq_along(j)
+    }
+    rownames(fn) <- NULL
+    spec$footnotes <- fn
+  }
+  attr(spec, "footnote_unset") <- unset
+  attr(spec, "footnote_split") <- TRUE
+  spec
+}
+
 .toc_no_lines <- function() {
   data.frame(output_id = character(), sheet = character(), line = character(),
              now = character(), toc = character(), action = character(),
@@ -281,12 +452,19 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # when nothing asked about is taken from the TOC), `alt` (the TOC's row for
 # each line asked about, by its place), `lines` (what changes) and `kept`.
 .toc_merge <- function(x, spec, last, id, sh, title_offset) {
-  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else 1L
+  fx <- if (identical(sh, "footnotes")) .toc_fixed_numbers(x, id) else NULL
+  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else
+    if (identical(sh, "footnotes")) length(fx$first) + 1L else 1L
   toc <- .toc_lines(spec, sh, id, title_offset)
   if (is.null(toc)) toc <- data.frame(line = character())
   now <- sheet_rows(x, sh, id)
   now$output_id <- NULL
   now <- now[order(suppressWarnings(as.integer(now$line))), , drop = FALSE]
+  # (a footnote row on a fixed line's number is the report's change of that
+  # line: never one of the TOC's lines, kept as it is)
+  fixed <- if (!is.null(fx)) suppressWarnings(as.integer(now$line)) %in% c(fx$first, fx$last)
+  keep_fixed <- if (!is.null(fx)) now[fixed, , drop = FALSE]
+  if (!is.null(fx)) now <- now[!fixed, , drop = FALSE]
   was <- last[[id]][[sh]]
   t_txt <- .toc_text(toc)
   n_txt <- .toc_text(now)
@@ -363,6 +541,13 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
       output_id = id, sheet = sh, line = old_line[i], now = show(.toc_text(rows[i, ])),
       toc = NA_character_, action = "move", to = rows$line[i], stringsAsFactors = FALSE)
   }
+  if (!is.null(keep_fixed) && nrow(keep_fixed)) {
+    kf <- keep_fixed
+    for (cn in setdiff(names(rows), names(kf))) kf[[cn]] <- NA_character_
+    kf$.place <- paste0("fixed", seq_len(nrow(kf)))
+    rows <- rbind(kf[names(rows)], rows)
+    rownames(rows) <- NULL
+  }
   list(rows = rows, alt = alt,
        lines = if (length(ch)) do.call(rbind, ch) else .toc_no_lines(),
        kept = if (length(kp)) do.call(rbind, kp) else .toc_no_lines())
@@ -377,6 +562,11 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' says so; the lines added here after the TOC's.  A report's type is not
 #' changed, nor anything the TOC does not hold; a report no longer in the
 #' TOC stays.
+#' A report the TOC gives footnotes: the footnote lines of its template (not
+#' those of its page style) that the footnotes do not have are left out of
+#' the report (`!unset`); a footnote equal to a template line is that line
+#' (blanks at the ends and case aside), not printed twice.  A report the TOC
+#' gives no footnote keeps its template's lines.
 #'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
@@ -390,14 +580,17 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #'   `changes`).
 #' @param populations The reports' analysis sets, a population_id named by
 #'   report (see `toc_populations()`): each one that differs from the
-#'   report's is set with [set_report_population()] (its data made, its
-#'   analyses moved).
+#'   report's is set as [set_report_population()] sets it (its data made,
+#'   its analyses moved, the set written where the report's data keeps it,
+#'   its TOC line with it); the reports already there whose set moved are
+#'   in attribute `set_moved` (`output_id`, `from`, `to`).
 #' @param make_data Make the analysis data of each new report's datasets
 #'   (the TOC's `datasets`): `<dataset>_<set>`, kept to the subjects of its
 #'   analysis set (`adsl_<set>`), found or made.
 #' @param again With `make_data`, also for the reports taken in before
 #'   (those deleted since are made again).
-#' @return The `tflplanner`.
+#' @return The `tflplanner`, with attributes `made` (the analysis data
+#'   made) and `set_moved`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -419,6 +612,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
                       last = changes$last,
                       title_offset = changes$title_offset %||% toc_title_offset(x),
                       populations = character(), make_data = FALSE, again = FALSE) {
+  spec <- .toc_as_taken(x, spec)
   rep <- changes$reports
   # new reports
   for (id in rep$output_id[rep$status == "new"]) {
@@ -436,12 +630,22 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   }
   # the reports' analysis sets, as the TOC says them (one value with the
   # report list's and step 1's: a change moves the report's analyses)
+  # (all in one write, .write_report_population(): where each report's data
+  # keeps its set, its toc line with it; an existing report's set moved is
+  # said, attribute `set_moved`)
   made <- character()
-  for (id in intersect(names(populations), x$outputs$output_id)) {
-    v <- populations[[id]]
-    if (.is_blank(v) || identical(report_population(x, id), v)) next
-    x <- set_report_population(x, id, v)
+  ids <- intersect(names(populations), x$outputs$output_id)
+  new_pop <- vapply(ids, function(id) as.character(populations[[id]])[1L], "")
+  was <- vapply(ids, function(id) report_population(x, id), "")
+  go <- !vapply(new_pop, .is_blank, NA) & (is.na(was) | was != new_pop)
+  moved <- data.frame(output_id = character(), from = character(), to = character(),
+                      stringsAsFactors = FALSE)
+  if (any(go)) {
+    x <- .write_report_population(x, ids[go], unname(new_pop[go]))
     made <- c(made, attr(x, "made"))
+    old <- go & !ids %in% rep$output_id[rep$status == "new"]
+    moved <- data.frame(output_id = ids[old], from = unname(was[old]), to = unname(new_pop[old]),
+                        stringsAsFactors = FALSE)
   }
   attr(x, "made") <- attr(x, "left") <- NULL
   # the reports' datasets as the TOC says them (the report list shows them
@@ -526,7 +730,26 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       }
     }
   }
+  # the template's footnote lines the TOC's footnotes do not have are left
+  # out of the report (!unset; spec 2-1-3-1)
+  un <- attr(spec, "footnote_unset")
+  for (k in seq_len(nrow(un))) {
+    if (un$output_id[k] %in% x$outputs$output_id) {
+      x <- .pgs_set_line(x, un$output_id[k], "footnotes", un$line[k], omit = TRUE)
+    }
+  }
+  attr(x, "set_moved") <- if (nrow(moved)) moved
   x
+}
+
+# The import summary's lines of the reports already there whose analysis
+# set the TOC moved (toc_apply()'s attribute `set_moved`): "<id>: set <old>
+# -> <new>", one a report; none when no set moved
+.toc_set_lines <- function(moved, t = identity) {
+  if (is.null(moved) || !nrow(moved)) return(character())
+  none <- t("(none)")
+  sprintf(t("%s: set %s -> %s"), moved$output_id,
+          ifelse(is.na(moved$from), none, moved$from), ifelse(is.na(moved$to), none, moved$to))
 }
 
 #' What a TOC said, kept for the next time one is taken in
@@ -574,7 +797,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   have <- x$ard$datasets$dataset
   v <- have[match(toupper(v), toupper(have))]
   pds <- po$dataset[match(pop, po$population_id)]
-  v <- setdiff(v[!is.na(v)], c(pds, "ADSL"))
+  v <- setdiff(v[!is.na(v)], c(pds, tflspec::.subject_data()))
   if (!length(v)) return(out(x))
   x <- .ensure_pop_adata(x, output_id, pop)
   subj <- attr(x, "data_id")
@@ -582,7 +805,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   for (d in v) {
     if (!is.na(.adata_same_as(.adata_rows(x, output_id), d, NA, subj, NA))) next
     nm <- .adata_free_name(x, output_id, .adata_default_name(d, pop))
-    x <- set_analysis_data(x, output_id, nm, from = d, subjects = subj)
+    x <- set_analysis_data(x, output_id, nm, from = d, subjects_in = subj)
   }
   out(x)
 }
@@ -595,7 +818,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   ad <- .adata_rows(x, output_id)
   po <- x$ard$populations
   pds <- po$dataset[match(pop, po$population_id)]
-  subj <- .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, pop, NA, NA)
+  subj <- .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, pop, NA, NA)
   if (is.na(subj)) return(character())
   v <- .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)] %||% NA)
   have <- x$ard$datasets$dataset
@@ -650,9 +873,6 @@ toc_populations <- function(x, path, id_col = "output_id", pop_col = "population
 }
 
 # ---- the mapping: which of a TOC's columns is what -------------------------
-
-.toc_items <- c("output_id", "type", "title", "population", "footnote",
-                "program", "file", "note", "section", "datasets", "label")
 
 # The company's toc_map with a TOC's column names added to its items'
 # candidates in one rule set (what "remember this mapping" writes; by
@@ -711,7 +931,8 @@ toc_populations <- function(x, path, id_col = "output_id", pop_col = "population
 # workbook is written there, from the standards in use, when there is none):
 # the columns into the rule set's toc_map rows, and with `sheet` /
 # `topline_sheet` / `header_row` / `id_rule` what the import found or was
-# told, into its toc_rules row
+# told, into its toc_rules row.  The write is safe: temp file, checked,
+# the old file kept as .prev.
 remember_toc_map <- function(map, home = tflplanner_home(), rule_set = NULL,
                              sheet = NULL, topline_sheet = NULL, header_row = NULL,
                              id_rule = NULL) {
@@ -723,21 +944,17 @@ remember_toc_map <- function(map, home = tflplanner_home(), rule_set = NULL,
                                     header_row, id_rule)
   }
   f <- .standards_file(home)
-  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  writexl::write_xlsx(c(list(`_README` = .standards_readme()), s), f)
-  invisible(f)
-}
-
-# A TOC's column names (its header row, after `skip` rows)
-toc_headers <- function(path, sheet = NULL, skip = 0L) {
-  ext <- tolower(tools::file_ext(path))
-  if (ext == "csv") {
-    names(suppressWarnings(utils::read.csv(
-      path, skip = skip, nrows = 1L, check.names = FALSE,
-      colClasses = "character", fileEncoding = "UTF-8-BOM")))
-  } else {
-    names(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip, n_max = 0L))
+  lose <- if (file.exists(f)) .standards_would_lose(f) else character()
+  if (length(lose)) {
+    stop("The TOC is taken in, but the mapping was not remembered: the company ",
+         "standards workbook has content tflplanner would drop when it rewrites it (",
+         paste(lose, collapse = "; "), "). Add the mapping to the workbook by hand, ",
+         "or remove that content.", call. = FALSE)
   }
+  .write_standards_safely(function(p) {
+    writexl::write_xlsx(c(list(`_README` = .standards_readme()), s), p)
+  }, f)
+  invisible(f)
 }
 
 # ---- the record: input/toc/ ---------------------------------------------------
@@ -763,7 +980,7 @@ toc_headers <- function(path, sheet = NULL, skip = 0L) {
 #' \donttest{
 #' # (a few seconds: it makes two studies)
 #' from <- create_sample_study(run = FALSE)
-#' to <- create_study("OTHER-01")
+#' to <- create_study("OTHER-01", series = "tflspec_v1")
 #' toc_copy_profile(from, to)  # FALSE: the sample took in no TOC, no profile
 #' }
 #' options(old)
@@ -783,10 +1000,10 @@ toc_copy_profile <- function(from, to) {
 #' also `rule_set`, `standards_md5` -- the company standards' md5 then,
 #' blank for the built-in ones --, `sources`, `unread`, `warnings`; several
 #' files ` | ` between them).  `toc_last()`: what the last TOC taken in
-#' said, by report (`toc_snapshot()`), or `NULL`.  `toc_shell_links()`:
-#' each report's shell sheet (`input/toc/shells.csv`: `output_id`, `file`
-#' -- the copy in `input/toc` --, `original`, `sheet`, `phase`, `md5`,
-#' `import_id`).  `toc_profile()`: what the study's last import chose
+#' said, by report (`toc_snapshot()`), or `NULL`.  (Each report's shell
+#' sheet is kept in `input/toc/shells.csv`: `output_id`, `file` -- the copy
+#' in `input/toc` --, `original`, `sheet`, `phase`, `md5`, `import_id`.)
+#' `toc_profile()`: what the study's last import chose
 #' (`input/toc/profile.yml`: the rule set, the id rule, the overrides, each
 #' source's sheet and header row), or `NULL`.
 #'
@@ -841,18 +1058,6 @@ toc_last <- function(study) {
     }
     r
   })
-}
-
-#' @rdname toc_imports
-#' @noRd
-toc_shell_links <- function(study) {
-  f <- file.path(.toc_dir(study), "shells.csv")
-  if (!file.exists(f)) {
-    return(data.frame(output_id = character(), file = character(), original = character(),
-                      sheet = character(), phase = character(), md5 = character(),
-                      import_id = character(), stringsAsFactors = FALSE))
-  }
-  utils::read.csv(f, colClasses = "character", na.strings = "")
 }
 
 #' @rdname toc_imports
@@ -973,26 +1178,4 @@ toc_apply_extras <- function(x, result, last = NULL) {
     snap[[id]]$batches <- if (length(v)) as.list(v) else list()
   }
   snap
-}
-
-# A TOC's report IDs given on more than one row: one row an ID, with the
-# rows of the file they are on (the header is row skip + 1)
-.toc_dups <- function(path, sheet = NULL, skip = 0L, column) {
-  d <- tryCatch(
-    if (tolower(tools::file_ext(path)) == "csv") {
-      suppressWarnings(utils::read.csv(path, skip = skip, check.names = FALSE,
-                                       colClasses = "character",
-                                       fileEncoding = "UTF-8-BOM"))
-    } else {
-      as.data.frame(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip,
-                                       col_types = "text"))
-    }, error = function(e) NULL)
-  if (is.null(d) || !column %in% names(d)) return(NULL)
-  v <- trimws(as.character(d[[column]]))
-  v[!is.na(v) & !nzchar(v)] <- NA
-  dup <- unique(v[!is.na(v) & duplicated(v)])
-  if (!length(dup)) return(NULL)
-  data.frame(output_id = dup, rows = vapply(dup, function(id)
-    paste(which(v == id) + skip + 1L, collapse = ", "), ""),
-    stringsAsFactors = FALSE, row.names = NULL)
 }

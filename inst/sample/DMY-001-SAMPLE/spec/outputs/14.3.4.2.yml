@@ -1,0 +1,9 @@
+spec_version: 3
+id: 14.3.4.2
+kind: table
+label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: Low Values'
+template:
+  name: tflspec_v1/t_lab_shift_grade
+  by: TRT01A
+  param: [HGB, NEUT, PLAT]
+  direction: low

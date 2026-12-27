@@ -23,6 +23,32 @@
            "program"),
   stringsAsFactors = FALSE)
 
+# A data row's `where` of more than one condition: tflspec's sheet has them as
+# a YAML list in the cell.  The conditions; NULL for a cell that is no list
+.cell_list <- function(txt) {
+  if (!grepl("^\\s*\\[.*\\]\\s*$", txt)) return(NULL)
+  v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
+  if (is.list(v) || is.character(v)) as.character(unlist(v))
+}
+# ... and the cell as one condition: a list's joined by `&`, as R reads each
+# (its comments left out, an "or" or an `if` in brackets); NA when it has
+# none.  A cell that is no list, or has an item that is not R: as it is
+.where_text <- function(txt) {
+  x <- if (length(txt) == 1L && !is.na(txt)) .cell_list(txt)
+  if (is.null(x)) return(txt)
+  e <- tryCatch(lapply(x[!is.na(x)], function(v) as.list(parse(text = v, keep.source = FALSE))),
+                error = function(err) NULL)
+  if (is.null(e)) return(txt)
+  e <- unlist(e, recursive = FALSE)
+  if (!length(e)) return(NA_character_)
+  paste(vapply(e, function(v) {
+    d <- deparse1(v)
+    open <- length(e) > 1L && is.call(v) &&
+      as.character(v[[1L]])[1L] %in% c("|", "||", "if", "function", "~", "?")
+    if (open) paste0("(", d, ")") else d
+  }, ""), collapse = " & ")
+}
+
 # Does R read it?  NULL, or the parser's message
 .parse_problem <- function(txt, kind = "expr") {
   if (is.na(txt) || !nzchar(trimws(txt))) return(NULL)
@@ -31,6 +57,11 @@
     NULL
   }, error = function(e) sub("^<text>:", "", conditionMessage(e)))
   if (identical(kind, "args")) return(try_parse(paste0("f(", txt, "\n)")))
+  # (a data row's conditions, a YAML list in the cell: each is R of its own)
+  if (identical(kind, "expr")) {
+    for (x in .cell_list(txt) %||% txt) if (!is.null(msg <- try_parse(x))) return(msg)
+    return(NULL)
+  }
   if (!identical(kind, "pieces")) return(try_parse(txt))
   # pieces between `|`: a `|` inside an expression (a logical or) is part
   # of it, so pieces are joined until what is joined reads
@@ -50,16 +81,16 @@
 # defaults' (spec/defaults.yml)
 .sheet_file <- function(part, sheet, ard_file = NULL, output_id = NA_character_) {
   sp <- study_layout()[["spec"]]
-  if (identical(part, "outputs") && identical(sheet, "(setup)")) return(.study_file)
+  if (identical(part, "outputs") && identical(sheet, "(setup)")) return(.study_file())
   if (identical(part, "ard") && sheet %in% c("datasets", "populations", "study")) {
-    return(file.path(sp, "data.yml"))
+    return(tflspec::.study_path("data"))
   }
   if (length(output_id) == 1L && !is.na(output_id) && nzchar(output_id)) {
-    return(file.path(sp, "outputs", paste0(output_id, ".yml")))
+    return(file.path(tflspec::.study_path("outputs"), paste0(output_id, ".yml")))
   }
   # (the ARD definition as a whole: the catalog's file)
-  if (identical(part, "ard")) return(file.path(sp, "data.yml"))
-  file.path(sp, "defaults.yml")
+  if (identical(part, "ard")) return(tflspec::.study_path("data"))
+  tflspec::.study_path("defaults")
 }
 
 .problem_rows <- function(file, sheet, row, column, message,
@@ -112,8 +143,8 @@
 }
 
 # A figure design's R pieces (data_code, layer_code, a derive or filter
-# expression, an `!r` value), parsed, and tflspec's check of the design
-.check_fig <- function(id, d) {
+# expression, an `!r` value), parsed
+.check_fig <- function(id, d, p = NULL) {
   f <- file.path(study_layout()[["spec"]], "outputs", paste0(id, ".yml"))
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
@@ -137,12 +168,32 @@
     }
   }
   walk(unclass(d), "")
-  ck <- tryCatch(tflspec::tfl_check_fig_design(structure(d, class = "tfl_fig_design")),
-                 error = function(e) data.frame(part = "", field = "",
-                                                problem = conditionMessage(e)))
-  if (nrow(ck)) out <- rbind(out, .problem_rows(
-    f, "", "", paste(ck$part, ck$field), ck$problem))
+  # a figure drawn by a content function's card (`- km_curves: {...}`): the
+  # design has no layers to check; the card's arguments must be the model's
+  # and the function's, and the card the content alone.  tflspec says (the
+  # report's `figure` part): its message, as the program's stop.
+  if (!is.null(.fig_card_name(d)) && !is.null(p)) {
+    r <- tryCatch({
+      # the report as the study has it (its data steps too)
+      y <- .code_output(p, id)
+      o <- .code_content(y)
+      suppressMessages(suppressWarnings(
+        tflspec::tfl_content_code(o, study = .content_study(o, y$study))))
+    }, error = function(e) e)
+    if (inherits(r, "error")) {
+      out <- rbind(out, .problem_rows(f, "", "", "figure", conditionMessage(r)))
+    }
+  }
   out
+}
+
+# A figure report's objects its program's data part makes before its
+# design's lines: its data rows' and its analysis items' ids
+.fig_made_objects <- function(o) {
+  ids <- c(vapply(o$data %||% list(), function(r) if (is.list(r)) as.character(r$id %||% NA) else NA_character_, ""),
+           vapply(o$ard$analyses %||% list(), function(a) as.character(a$id %||% NA), ""))
+  ids <- unique(ids[!is.na(ids)])
+  if (length(ids)) ids
 }
 
 # The figures' ARDs (#293): the source each names, and the design's ARD
@@ -166,7 +217,7 @@
 }
 
 # The programs of the reports `outputs` written (in memory) and parsed: the
-# report program, and the ARD program when the report has analyses
+# report program, and the ARD program when the report makes an ARD
 .check_programs <- function(p, outputs, ard_file = .ard_json) {
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
@@ -180,6 +231,8 @@
       NULL
     })
   }
+  # (a figure whose items are only values and models has no ARD program)
+  ard_ids <- if (is.null(spec)) character() else .ard_report_ids(p)
   for (id in intersect(outputs, output_ids(p))) {
     code <- tryCatch(program_code(p, id), error = function(e) e)
     if (inherits(code, "error")) {
@@ -192,8 +245,8 @@
         .sheet_file("outputs", "", output_id = id), "", "", "",
         paste0(id, ": the report's program does not read as R: ", trimws(msg))))
     }
-    if (!is.null(spec) && id %in% a$analyses$output_id) {
-      code <- tryCatch(ard_program_code(spec, id, codelists = .study_codelists(p)),
+    if (!is.null(spec) && id %in% ard_ids) {
+      code <- tryCatch(ard_program_code(.with_figures(spec, p), id, codelists = .study_codelists(p)),
                        error = function(e) e)
       if (inherits(code, "error")) {
         out <- rbind(out, .problem_rows(.sheet_file("ard", "", ard_file, id), "analyses", "", "",
@@ -220,7 +273,7 @@
                do.call(rbind, c(list(.problem_rows(character(), character(),
                                                    character(), character(),
                                                    character())),
-                                lapply(figs, function(f) .check_fig(f, p$fig_designs[[f]])))),
+                                lapply(figs, function(f) .check_fig(f, .fig_list(p, f), p)))),
                .check_programs(p, ids, af),
                .check_fig_ards(s, ids))
   rownames(out) <- NULL

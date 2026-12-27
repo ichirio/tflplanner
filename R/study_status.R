@@ -12,25 +12,38 @@
 #' * `unsaved` -- the definition changed since the program was written;
 #'   save the study
 #' * `todo` -- the program's data part is still to be written
-#' * `not run` -- no RTF yet
-#' * `error` -- the last run failed (see its log)
-#' * `outdated` -- the report's program, or a file it sources (the figure
-#'   setup, say), changed after the RTF was made; or the report was made
-#'   with another `programs/study_setup.R` than the one there now (its
-#'   program records it in `output/tfl/report_status.csv`); or -- a figure
+#' * `not run` -- no official run has made the report without error
+#' * `error` -- the latest official run of the report failed, and later than
+#'   its last good run, if any (`log` is that run's log)
+#' * `outdated` -- the report's program (its md5 is not the one the run
+#'   ran), or a file it sources (the figure setup, say), changed after the
+#'   run; or the report was made with another `programs/study_setup.R` than
+#'   the one there now (its program records it in
+#'   `output/tfl/report_status.csv` of the run); or -- a figure
 #'   printing the numbers of an ARD (its own, or a table's) -- that ARD's
 #'   definition is not the one it was made from, or that ARD is not made
-#'   from its definition now.  The program holds the
-#'   report's whole definition, so a change to the definition reaches the
-#'   reports it is about and no others.
+#'   from its definition now; or the report's analyses changed since the
+#'   run that made its ARD.  A change to the definition reaches the reports
+#'   it is about and no others.  A change of the data marks no report: a run
+#'   is the result of the data and the definition of its time, and its
+#'   folder is never touched.
 #' * `ok`
 #'
+#' The report's result is the one of the latest official run that made it
+#' without error (`runs/`): `rtf` is when that run ended
+#' and `rtf_path` the report's file in its batch folder (`NA` when no run
+#' made it).  The working RTFs of previews and hand runs (`output/tfl/`) are
+#' not read here.
+#'
 #' `why` says what made a report `outdated`: `program` (its program or a
-#' file it sources is newer), `setup` (the study setup changed), or
+#' file it sources is not the run's), `setup` (the study setup changed), or
 #' `ard:<id>` (the ARD of `<id>` changed, or is to be made again).
 #'
 #' @param study An `rtfstudy`.
-#' @return A data frame.
+#' @return A data frame.  `error` is what the failed run of a report with
+#'   the status `error` said first.  `preview_error` is `TRUE` for a report whose last
+#'   preview failed (the log in `logs/preview/` is newer than the working RTF):
+#'   a design aid's fact, apart from `status`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -45,69 +58,73 @@
 #' options(old)
 #' @export
 study_status <- function(study) {
+  # (another study than the open one: the open one's context kept, #680)
+  .with_study_context(study$path, .study_status(study))
+}
+
+.study_status <- function(study) {
   p <- study$planner
   root <- study$path
-  .use_study(root)
   lay <- study_layout()
-  setup <- .report_setup_recorded(root, p$outputs$output_id)
-  now <- .report_setup_hash(root)
-  # the figures printing an ARD's numbers: to be made again because of it
-  ard_why <- .fig_ard_why(study, p$outputs$output_id)
-  rows <- lapply(p$outputs$output_id, function(id) {
+  ids <- p$outputs$output_id
+  # the latest official run of each report (one reader with the report
+  # list's lighter state); the program's own state from its file
+  run <- .report_run_state(study, ids)
+  # (a table's program holds nothing of its analyses: its ARD's state says
+  # whether they changed since the run, as the report list reads it)
+  ard <- tryCatch(.ard_status(study, "run"), error = function(e) NULL)
+  ard <- ard$state[match(ids, ard$output_id)]
+  k <- run$state %in% "ok" & ard %in% c("outdated", "error")
+  run$state[k] <- ard[k]
+  run$why[k] <- paste0("ard:", ids[k])
+  # (its ARD's run failed: that run's log, not the report's own good one)
+  k <- run$state %in% "error" & k
+  if (any(k)) run$log[k] <- .latest_attempt(study, ids[k], "ard")$log
+  # (what a failed run said first, as its run.csv has it)
+  said <- rep(NA_character_, length(ids))
+  bad <- run$state %in% "error"
+  if (any(bad)) said[bad] <- .latest_attempt(study, ids[bad])$note
+  if (any(k)) said[k] <- .latest_attempt(study, ids[k], "ard")$note
+  prev <- .preview_failed(study, ids)
+  rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
+    id <- ids[k]
     info <- report_info(p, id)
     prog <- file.path(root, lay[["programs_tfl"]], info$program)
-    rtf <- file.path(root, info$file)
-    log <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log",
-                                             info$program))
     pstate <- .program_state(p, id, prog)
-    t_rtf <- .mtime(rtf)
-    t_log <- .mtime(log)
-    failed <- !is.na(t_log) && (is.na(t_rtf) || t_log > t_rtf) && .log_failed(log)
-    k <- match(id, p$outputs$output_id)
-    why <- c(
-      if (isTRUE(.program_time(prog, root) > t_rtf)) "program",
-      if (.report_setup_changed(setup[k], root, now)) "setup",
-      if (nzchar(ard_why[[k]])) ard_why[[k]])
+    # (the log shown: the failed run's; else the latest of what the last
+    # preview printed and the OK run's -- a run after a preview is shown,
+    # #1186)
+    plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
     status <- if (pstate == "missing") "no program" else
       if (pstate == "generated") "unsaved" else
       if (pstate == "todo") "todo" else
-        if (failed) "error" else
-          if (is.na(t_rtf)) "not run" else
-            if (length(why)) "outdated" else "ok"
-    if (status != "outdated") why <- character()
+        switch(run$state[k], `not run` = "not run", error = "error",
+               outdated = "outdated", "ok")
+    why <- if (status == "outdated") run$why[k] else ""
+    t_run <- run$finished[k]
     fmt <- function(t) if (is.na(t)) NA_character_ else
       format(t, "%Y-%m-%d %H:%M")
     data.frame(output_id = id, type = info$type, program = info$program,
                program_state = pstate,
-               rtf = fmt(t_rtf), status = status,
-               why = paste(why, collapse = " "),
-               log = if (file.exists(log)) log else NA_character_,
-               rtf_path = rtf, stringsAsFactors = FALSE)
-  })
+               rtf = fmt(t_run), status = status,
+               why = why, error = if (status == "error" && nzchar(said[k] %||% "")) said[k] else NA_character_,
+               log = if (identical(run$state[k], "error")) run$log[k] else
+                 .latest_log(plog, run$log[k]),
+               rtf_path = if (is.na(run$run_path[k])) NA_character_ else
+                 file.path(run$run_path[k], info$file),
+               preview_error = prev[k], stringsAsFactors = FALSE)
+  }))
+  # (.code_hash_pass() writes the checksums the pass worked out, kept for
+  # the next session: without it a session that opens the study and saves
+  # nothing makes every report's program again -- seconds a report)
   out <- do.call(rbind, c(list(data.frame(
     output_id = character(), type = character(), program = character(),
     program_state = character(), rtf = character(),
-    status = character(), why = character(), log = character(),
-    rtf_path = character())),
+    status = character(), why = character(), error = character(), log = character(),
+    rtf_path = character(), preview_error = logical())),
     rows))
   rownames(out) <- NULL
   out
-}
-
-# When a report's program last changed: the program itself, or a file of
-# the study it sources (programs/tfl/fig_setup.R, a setup of the user's).
-# The definition workbooks are not in it: the program is written from them
-# and holds all of the report's own definition, so saving a change to one
-# report rewrites that report's program only.
-.program_time <- function(prog, root) {
-  t <- .mtime(prog)
-  if (is.na(t)) return(t)
-  txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
-  src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
-  src <- unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
-  if (!length(src)) return(t)
-  ts <- do.call(c, lapply(file.path(root, src), .mtime))
-  suppressWarnings(max(c(t, ts), na.rm = TRUE))
 }
 
 #' Preview a study's reports
@@ -142,18 +159,25 @@ study_status <- function(study) {
 run_study <- function(study, output_id = NULL, wait = TRUE) {
   p <- study$planner
   ids <- output_id %||% p$outputs$output_id
+  # a package a report needs, not installed: said before anything runs (#682)
+  .need_report_pkgs(p, ids)
   # a figure printing an ARD's numbers: that ARD first, when it is not made
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
   # study ARD as it is (#428), so a table run reads its rows made here
-  need <- unique(stats::na.omit(vapply(ids, function(id)
-    tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_), "")))
+  # (the figure's: what the official run reads, run_batch()'s one decision,
+  # a figure whose analyses come from its template too, #1368)
+  need <- unique(unlist(lapply(ids, function(id)
+    tryCatch(.fig_ard_reads(p, id), error = function(e) character()))))
   need <- unique(c(need, ids[vapply(ids, function(id)
     identical(report_info(p, id)$type, "table") && .ard_from_definition(p, id), NA)]))
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
     for (tb in need) {
-      if (!identical(st$state[match(tb, st$output_id)], "built")) update_study_ard(study, tb)
+      # (or from data or packages that are others now: R/ard_fresh.R)
+      ok <- identical(st$state[match(tb, st$output_id)], "built") &&
+        isTRUE(tryCatch(.work_ard_same(study, tb), error = function(e) FALSE))
+      if (!ok) update_study_ard(study, tb)
     }
   }
   progs <- vapply(ids, function(id) report_info(p, id)$program, "")
@@ -170,17 +194,26 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     "for (p in progs) {",
     paste0("  log <- file.path(", encodeString(lay[["logs_preview"]], quote = "\""),
            ", sub(\"[.][Rr]$\", \".log\", p))"),
-    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), shQuote(file.path(",
-           encodeString(lay[["programs_tfl"]], quote = "\""), ", p)),"),
+    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-environ\", shQuote(file.path(",
+           encodeString(lay[["programs_tfl"]], quote = "\""), ", p))),"),
     "                stdout = log, stderr = log)",
     "  cat(if (identical(rc, 0L)) \"OK   \" else \"ERROR\", p, \"\\n\")",
     "  if (!identical(rc, 0L)) bad <- bad + 1L",
     "}",
     "quit(status = if (bad) 1L else 0L)"), f)
-  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), f,
-                              wd = study$path, stdout = NULL,
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-environ", f),
+                              wd = study$path, env = .child_r_env(site_libs = TRUE, wd = study$path), stdout = NULL,
                               stderr = NULL, cleanup = TRUE)
   if (!wait) return(px)
   px$wait()
   study_status(study)
+}
+
+# The newer of a report's logs that exist (the last preview's, the OK
+# run's): NA when there is none
+.latest_log <- function(...) {
+  f <- c(...)
+  f <- f[!is.na(f) & file.exists(f)]
+  if (!length(f)) return(NA_character_)
+  f[which.max(vapply(f, function(x) as.numeric(.mtime(x)), 0))]
 }

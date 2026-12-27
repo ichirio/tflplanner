@@ -1,0 +1,26 @@
+spec_version: 3
+id: 14.3.4.3
+kind: table
+label: 'Shift in Laboratory Reference Range Category from Baseline to Worst Post-Baseline Value'
+template:
+  name: tflspec_v1/t_lab_shift
+  by: TRT01A
+  param: [HGB, NEUT, PLAT, ALT, AST, BILI]
+  where: !r AVISIT == "WORST POST-BASELINE"
+  # the printed text of the codes, from the study's code lists (spec/defaults.yml):
+  # the tests' names, and Low / Normal / High for LOW / NORMAL / HIGH
+  value_labels:
+    PARAMCD: !r study$codelists$PARAMCD
+    BNRIND: !r study$codelists$BNRIND
+    ANRIND: !r study$codelists$ANRIND
+page:
+  # (how the data choose the worst record: ADLB's own record WORST POST-BASELINE)
+  footnotes:
+    '1':
+      left: 'Columns: reference range category of the worst post-baseline record, the one with the highest toxicity grade (the earliest of equal grades).'
+    '2':
+      left: 'Toxicity is graded for high values of alanine aminotransferase, aspartate aminotransferase and bilirubin, and for low values of hemoglobin, neutrophils and platelets.'
+    '3':
+      left: 'A subject with no graded value is shown with the first post-baseline record.'
+    '4':
+      left: Percentages are based on the subjects of the group with a post-baseline record for the test.

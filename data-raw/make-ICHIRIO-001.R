@@ -134,7 +134,7 @@ sheets$header <- do.call(tbl, c(
         "Kaplan-Meier Plot of Time to First Dermatologic Event",
         "<Safety Analysis Set>")))
 sheets$footer <- tbl(
-  list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}"),
+  list(line = "99", left = "{PROGRAM_FULL}       Generated on: {DATETIME}"),
   list(output_id = "T-14-1-1", line = "1",
        left = "SD = Standard Deviation."),
   list(output_id = "T-14-3-1", line = "1",
@@ -180,10 +180,9 @@ p$ard$datasets <- tbl(
   list(dataset = "ADLB", level = "ADaM", path = "data/adam/adlb.rds"),
   list(dataset = "ADTTE", level = "ADaM", path = "data/adam/adtte.rds"))
 p$ard$populations <- tbl(
-  list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"",
-       derive = "TRTA = TRT01A"))
+  list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
 p$ard$analyses <- tbl(
-  list(output_id = "T-14-1-1", analysis_id = "GROUPN", label = "Subjects per group",
+  list(output_id = "T-14-1-1", analysis_id = "BIGN", label = "Subjects per group",
        method = "categorical", population_id = "SAF", variables = "TRT01A"),
   list(output_id = "T-14-1-1", analysis_id = "TOTAL", method = "total_n",
        population_id = "SAF"),
@@ -194,7 +193,7 @@ p$ard$analyses <- tbl(
   list(output_id = "T-14-1-1", analysis_id = "CAT", label = "Categorical",
        method = "categorical", population_id = "SAF", by = "TRT01A",
        variables = "AGEGR1 | SEX | RACE", statistics = "n | p"),
-  list(output_id = "T-14-1-2", analysis_id = "GROUPN", method = "categorical",
+  list(output_id = "T-14-1-2", analysis_id = "BIGN", method = "categorical",
        population_id = "SAF", variables = "TRT01A"),
   list(output_id = "T-14-1-2", analysis_id = "DISP",
        label = "Status at end of study", method = "categorical",
@@ -278,7 +277,7 @@ print(st[c("output_id", "type", "program_state", "status")])
 # what each table's ARD holds, for the app's input assistance
 for (o in names(types)[types == "table"]) fetch_ard(s, o)
 
-print(check_planner(s$planner))
+print(study_review(s, data = "none", ard = FALSE, deep = TRUE)[c("output_id", "rule", "message")])
 
 if (!all(st$status == "ok")) {
   for (f in stats::na.omit(st$log[st$status != "ok"])) {

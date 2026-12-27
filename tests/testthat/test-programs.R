@@ -1,7 +1,4 @@
-sample_planner <- function() {
-  d <- system.file("extdata", "ard-spec", package = "tflspec")
-  read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
-}
+sample_planner <- function() books_planner()
 
 test_that("a table program writes out its plan and report (its data not saved) and parses", {
   skip_on_cran()
@@ -9,7 +6,7 @@ test_that("a table program writes out its plan and report (its data not saved) a
   code <- program_code(p, "PK")
   expect_true(any(grepl('report_id <- "PK"', code, fixed = TRUE)))
   # the definition written out, not read at run time
-  expect_false(any(grepl("tfl_read_report_spec", code, fixed = TRUE)))
+  expect_false(any(grepl("tfl_read_table_spec", code, fixed = TRUE)))
   expect_false(any(grepl("spec = spec", code, fixed = TRUE)))
   # one pipe from the ARD: its normalization, the plan (tflspec #302)
   expect_true("plan <- ard |>" %in% code)
@@ -22,7 +19,8 @@ test_that("a table program writes out its plan and report (its data not saved) a
   expect_true('generate_rtfreport(doc, file.path("output", paste0(report_id, ".rtf")), overwrite = TRUE)' %in% code)
   expect_true(any(grepl('file.exists("study.yml")', code, fixed = TRUE)))
   expect_false(any(grepl("saveRDS(", code, fixed = TRUE)))
-  # no data code: the company template takes its rows of the study ARD
+  # no data code: the company template reads its own ARD file
+  expect_true(any(grepl("report/[A-Za-z0-9_.-]+[.]rds", code)))
   expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
   expect_false(any(grepl("data <- normalize_ard(", code, fixed = TRUE)))
   expect_silent(parse(text = code))
@@ -75,19 +73,15 @@ test_that("the report list names the datasets a report reads, and its title", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  p <- suppressMessages(create_sample_study(run = FALSE))$planner
+  p <- suppressMessages(sample_study_copy())$planner
   # a table: its analyses' data and their population's
   expect_identical(.report_datasets(p, "T-14-1-1"), "ADSL")
-  expect_identical(.report_datasets(p, "T-14-3-1"), c("ADAE", "ADSL"))
+  # (its BIGN, of the analysis set's subjects, first: tflspec#969)
+  expect_identical(.report_datasets(p, "T-14-3-1"), c("ADSL", "ADAE"))
   # a listing: its dataset
   expect_identical(.report_datasets(p, "L-16-2-7"), "ADAE")
-  # a figure: the datasets its row names, or its design reads
-  expect_identical(.report_datasets(p, "F-14-2-2"), "ADTTE")
-  d <- tflspec::tfl_fig_template("mean_ci", data = "ADVS", param = "SYSBP",
-                                  value = "CHG")
-  # (the sample's F-14-2-1 is user code: a figure again, to be designed)
-  p2 <- set_fig_design(.set_report_type(p, "F-14-2-1", "figure"), "F-14-2-1", d)
-  expect_identical(.report_datasets(p2, "F-14-2-1"), c("ADVS", "ADSL"))
+  # a figure: the datasets its rows name (its subjects row first)
+  expect_identical(.report_datasets(p, "F-14-2-2"), c("ADSL", "ADTTE"))
   # the title: the titles sheet's own lines, not the running study lines
   expect_identical(.report_title(p, "T-14-1-1"), "")
   p$sheets$titles <- data.frame(
@@ -113,10 +107,11 @@ test_that("the report types stay English in the Japanese app", {
 
 test_that("a table's normalization is what its definitions say: the hierarchy, the any-event row (tflspec #236)", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))
@@ -151,16 +146,17 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
 
 test_that("a Rework follows the table's own normalize_ard() arguments", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))
   p$outputs$process_code[p$outputs$output_id == "AE"] <- "data <- data[data$variable != \"AGE\", ]"
   code <- program_code(p, "AE")
-  i <- match("# normalize and rework", code)
+  i <- .normalize_at(code)
   expect_identical(code[i + 1:6], c(
     "data <- ard |>",
     "  normalize_ard(",
@@ -182,32 +178,36 @@ test_that("the sample's Rework is written as tflspec writes it: normalize_ard() 
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  p <- suppressMessages(create_sample_study(run = FALSE))$planner
+  p <- suppressMessages(sample_study_copy())$planner
   # (the Rework is one element, as it is written: split into lines)
   code <- unlist(strsplit(program_code(p, "T-14-2-2"), "
 ", fixed = TRUE))
-  i <- match("# normalize and rework", code)
+  i <- .normalize_at(code)
   expect_identical(code[i + 1L], "data <- ard |> normalize_ard()")
   # the lines tflspec's content code has before the plan, the Rework as written
   y <- .code_output(p, "T-14-2-2")
   want <- tflspec::tfl_content_code(.code_content(y), pipe = "|>")
   want <- want[seq_len(match("", want) - 1L)]
-  expect_identical(code[i + seq_along(want)], want)
+  # (from where tflspec's lines start: any it writes before the normalization too)
+  j <- match(want[[1L]], code)
+  expect_false(is.na(j))
+  expect_identical(code[j - 1L + seq_along(want)], want)
   expect_false("data <- normalize_ard(ard)" %in% code)
   expect_true(any(startsWith(code, "plan <- table_plan(data")))
 })
 
 test_that("an old Rework that normalizes itself gives the data the new form gives", {
-  skip_if_not_installed("cards")
   ard <- cards::ard_stack(cards::ADSL, .by = ARM, cards::ard_tabulate(variables = c(SEX, RACE)))
   made <- function(proc) {
     q <- add_output(new_planner(), "T2", process_code = proc)
     code <- program_code(q, "T2")
     expect_silent(parse(text = code))
     # (from the table's normalization to its plan)
-    i <- match("# normalize and rework", code)
+    i <- .normalize_at(code)
     env <- new.env()
     env$ard <- ard
+    # (the program runs after the study's helpers: bign_drop() ...)
+    eval(parse(text = tflspec::tfl_helpers_code()), env)
     eval(parse(text = c("library(rtfreporter)",
                         code[(i + 1L):(match("plan <- table_plan(data)", code) - 1L)])), env)
     env$data
@@ -219,7 +219,7 @@ test_that("an old Rework that normalizes itself gives the data the new form give
   # (one spare line: written after the table's own, it overwrites it)
   q <- add_output(new_planner(), "T2", process_code = "data <- normalize_ard(ard)")
   code <- program_code(q, "T2")
-  i <- match("# normalize and rework", code)
+  i <- .normalize_at(code)
   expect_identical(code[i + 1:2], c("data <- ard |> normalize_ard()", "data <- normalize_ard(ard)"))
 })
 
@@ -246,9 +246,45 @@ test_that("a report's ARD read by its own name (data.object), ard by default", {
   lines <- strsplit(.fill_template("table_data", p, "PK"), "\n")[[1]]
   expect_true(any(startsWith(lines, "ard_pk <- readRDS(")))
   expect_false(any(grepl("(^|[^[:alnum:]_./])ard([^[:alnum:]_./]|$)", lines)))
-  # (the study ARD's path, output/ard/ard.rds, kept)
-  expect_true(any(grepl("ard.rds", lines, fixed = TRUE)))
+  # (the report's own ARD file's path, output/ard/report/PK.rds, kept)
+  expect_true(any(grepl("report/PK.rds", lines, fixed = TRUE)))
   # (a name R cannot use: ard)
   p$spec$outputs$PK$data$object <- "1x"
   expect_identical(.ard_object(p, "PK"), "ard")
+})
+
+test_that("tflspec's content calls get the study for a figure (its set's subjects), none for a table or a listing (canon 11-15)", {
+  st <- structure(list(dir = "study"), class = "tfl_study_spec")
+  expect_identical(.content_study(list(id = "F1", kind = "figure"), st), st)
+  expect_null(.content_study(list(id = "T1", kind = "table"), st))
+  expect_null(.content_study(list(id = "L1", kind = "listing"), st))
+  expect_null(.content_study(NULL, st))
+  # the content pages of the builder's preview: the same rule (a table's
+  # call given none)
+  local_home()
+  p <- suppressMessages(sample_study_copy())$planner
+  seen <- new.env()
+  local_mocked_bindings(
+    tfl_content_run = function(output, data, study = NULL) {
+      seen$kind <- output$kind
+      seen$study <- study
+      stop("watched")
+    },
+    .package = "tflspec")
+  expect_error(.preview_content_pages(p, "T-14-1-1", list()), "watched", fixed = TRUE)
+  expect_identical(seen$kind, "table")
+  expect_null(seen$study)
+})
+
+test_that("a sheets' edit of a spec read with no study fields keeps its study.yml's fields ({STUDY_ID})", {
+  skip_on_cran()
+  # (as a study's YAML read with no study fields given: .spec_rebase() with none)
+  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  tb <- sheet_rows(p, "tables", "T-14-1-1")
+  tb$output_id <- NULL
+  tb$keep_where <- '!variable %in% "AGE"'
+  q <- set_sheet_rows(p, "tables", "T-14-1-1", tb)
+  st <- .code_spec(q)$study$study
+  expect_identical(st$study_id, "SAMPLE-01")
+  expect_identical(st$title, p$spec$study$study$title)
 })

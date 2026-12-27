@@ -1,0 +1,356 @@
+# The study's code lists as R functions (1-7-1-1, 1-7-1-2): which lists the
+# study has and where each comes from, one list's values, a list changed or
+# added, a changed one taken away again.  A study reads its copy of the
+# series' lists (series.yml `codelists:`) under its own (spec/defaults.yml
+# `codelists:`), a name whole, never code by code (tflspec
+# R/series_codelists.R): a changed series list is therefore written whole
+# into the study's defaults.yml, and taking it away gives the series' back.
+# The series' copy is never written.  A define's lists (`adam_meta:`) are
+# read only here.
+
+#' The study's code lists
+#'
+#' The values, the order and the labels that hold for every report of the
+#' study.  `study_codelists()` lists them, and says where each comes from;
+#' `study_codelist()` gives one list's values in their order;
+#' `set_study_codelist()` changes a list or adds one; `reset_study_codelist()`
+#' takes the study's away, so that the series' list holds again.
+#'
+#' A changed list is written whole into the study's `spec/defaults.yml`
+#' (`codelists:`); the study's copy of the series stays as it is.  A report
+#' with a code list of its own keeps it.  A list read from a define is read
+#' only: to change it, write its values as the study's list of the variable
+#' (`set_study_codelist(x, "COMPLFL", study_codelist(x, "CL.NY"))`).
+#' The edit is in the planner as it is open; [save_study()] writes it.
+#'
+#' A value or a list that a report picks by name
+#' (`codelists: SEX: {list: SEX, codes: [F]}`) cannot be taken away: it
+#' stops and names the reports.  The data is not read here: a value the
+#' data has and the list has not stops the program of a report whose code
+#' list it is (`{list: SEX}`), naming the variable and the value.
+#'
+#' @param x A `tflplanner`.
+#' @param name The list's name: the variable's (`"SEX"`).
+#' @param values A data frame, a row a value in the order to show them:
+#'   `value` as the data has it, and `label`, what it is shown as (none or
+#'   blank: the value itself).  With a column `order` (as [read_codelist()]
+#'   gives), its numbers are the order.
+#' @return `study_codelists()`: a data frame, a row a list: `name`;
+#'   `variables`, the variables it is for (`"ADSL.SEX"`; without the dataset
+#'   when no define says it); `n`, how many values it has; `from`, where it
+#'   comes from: `"series"` (as the series has it), `"changed"` (the
+#'   series', written in the study), `"added"` (the study's own, no list of
+#'   the series) or `"define"` (read only); `used_by`, the reports that name
+#'   the list, and `own_list`, the reports with a list of their own for the
+#'   variable (`" | "` between them; `NA`: none).
+#'   `study_codelist()`: a data frame, a row a value in the list's order:
+#'   `value`, `label`, and `in_series`, whether the series' list has the
+#'   value (`NA`: the series has no such list).
+#'   `set_study_codelist()` and `reset_study_codelist()`: the `tflplanner`.
+#' @seealso [set_codelist()] for one report's own code list
+#' @examples
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
+#' p <- s$planner
+#' study_codelists(p)
+#' # men first, and shown as M / F, in every report
+#' p <- set_study_codelist(p, "SEX", data.frame(value = c("M", "F"), label = c("M", "F")))
+#' study_codelist(p, "SEX")
+#' # the series' list again
+#' p <- reset_study_codelist(p, "SEX")
+#' }
+#' options(old)
+#' @export
+study_codelists <- function(x) {
+  sp <- .scl_spec(x)
+  lists <- sp$study$codelists
+  define <- .scl_define(sp)
+  from <- ifelse(!names(lists) %in% names(.own_codelists(lists)), "series",
+                 ifelse(names(lists) %in% names(.scl_series(sp)), "changed", "added"))
+  uses <- .scl_uses(sp)
+  own <- .scl_own_lists(sp)
+  vars <- sp$study$adam_meta$variables
+  in_define <- function(k) paste(vars$dataset[k], vars$variable[k], sep = ".")
+  bar <- function(v) if (length(v)) paste(unique(v), collapse = " | ") else NA_character_
+  row <- function(name, variables, n, from, used_by = NA_character_, own_list = NA_character_) {
+    data.frame(name = name, variables = variables, n = n, from = from, used_by = used_by,
+               own_list = own_list, stringsAsFactors = FALSE)
+  }
+  rows <- lapply(seq_along(lists), function(i) {
+    nm <- names(lists)[i]
+    used <- uses[uses$list == nm, , drop = FALSE]
+    # (the variable of its name, and those a report gives it)
+    v <- lapply(unique(c(nm, stats::na.omit(used$variable))), function(k) {
+      if (k %in% vars$variable) in_define(vars$variable %in% k) else k
+    })
+    row(nm, bar(unlist(v)), length(lists[[i]]), from[i], bar(used$output_id),
+        bar(own$output_id[own$variable == nm]))
+  })
+  rows <- c(rows, lapply(names(define), function(nm) {
+    row(nm, bar(in_define(vars$codelist %in% nm)), length(define[[nm]]), "define")
+  }))
+  none <- row(character(), character(), integer(), character(), character(), character())
+  do.call(rbind, c(list(none), rows))
+}
+
+#' @rdname study_codelists
+#' @export
+study_codelist <- function(x, name) {
+  sp <- .scl_spec(x)
+  name <- .scl_name(name)
+  cl <- sp$study$codelists[[name]] %||% .scl_define(sp)[[name]]
+  if (is.null(cl)) .scl_stop_no_list(sp, name)
+  codes <- .scl_codes(cl)
+  series <- .scl_series(sp)[[name]]
+  data.frame(value = codes, label = as.character(unname(cl)),
+             in_series = if (is.null(series)) NA else codes %in% .scl_codes(series),
+             stringsAsFactors = FALSE)
+}
+
+#' @rdname study_codelists
+#' @export
+set_study_codelist <- function(x, name, values) {
+  name <- .scl_name(name)
+  rows <- .scl_rows(values, name)
+  sp <- .scl_spec(x)
+  if (name %in% names(.scl_define(sp)) && !name %in% names(sp$study$codelists)) {
+    v <- sp$study$adam_meta$variables
+    v <- unique(v$variable[v$codelist %in% name])
+    if (!name %in% v) {
+      stop("The code list ", name, " is read from the define, read only here. Write its values as the ",
+           "study's list of the variable: set_study_codelist(x, \"", v[1L], "\", ...).", call. = FALSE)
+    }
+  }
+  # (the list as it is: nothing to write, a series' list stays the series')
+  have <- sp$study$codelists[[name]]
+  if (!is.null(have) && identical(.scl_codes(have), rows$value) &&
+      identical(as.character(unname(have)), rows$label)) return(x)
+  .scl_write(x, name, rows)
+}
+
+#' @rdname study_codelists
+#' @export
+reset_study_codelist <- function(x, name) {
+  name <- .scl_name(name)
+  sp <- .scl_spec(x)
+  if (!name %in% names(sp$study$codelists)) {
+    if (name %in% names(.scl_define(sp))) {
+      stop("The code list ", name, " is read from the define, read only here.", call. = FALSE)
+    }
+    .scl_stop_no_list(sp, name)
+  }
+  if (!name %in% names(.own_codelists(sp$study$codelists))) return(x)
+  .scl_write(x, name, NULL)
+}
+
+# The planner's spec with the view's edits in it, or the error
+.scl_spec <- function(x) {
+  sp <- .spec_now(x)
+  if (is.null(sp)) stop("The study has no definition to read code lists from yet.", call. = FALSE)
+  sp
+}
+
+.scl_name <- function(name) {
+  if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(trimws(name))) {
+    stop("`name` is the name of one code list (\"SEX\").", call. = FALSE)
+  }
+  trimws(name)
+}
+
+.scl_stop_no_list <- function(sp, name) {
+  stop("The study has no code list ", name, ". It has ",
+       paste(c(names(sp$study$codelists), names(.scl_define(sp))), collapse = ", "), ".", call. = FALSE)
+}
+
+# A list's codes (tflspec's form: the labels named by code, or the codes)
+.scl_codes <- function(cl) as.character(names(cl) %||% unname(cl))
+
+# The lists of the study's copy of its series, as tflspec reads them for a
+# study with none of its own.  (two copies that differ: said when read)
+.scl_series <- function(sp) .scl_with_series(list(), sp)
+
+# The study's own lists `own` with the series' under them
+.scl_with_series <- function(own, sp) {
+  if (is.null(sp$study$dir)) return(own)
+  suppressWarnings(.tflspec_fn(".study_codelists_with_series")(
+    own, file.path(sp$study$dir, study_layout()[["spec"]])))
+}
+
+# The define's lists (`adam_meta:`) in the same form, by their name there
+.scl_define <- function(sp) {
+  cl <- sp$study$adam_meta$codelists
+  if (!NROW(cl)) return(list())
+  lapply(split(cl, factor(cl$codelist, levels = unique(cl$codelist))), function(d) {
+    d <- d[order(suppressWarnings(as.numeric(d$order %||% seq_len(nrow(d))))), , drop = FALSE]
+    lab <- as.character(d$decode %||% rep(NA_character_, nrow(d)))
+    stats::setNames(ifelse(is.na(lab), as.character(d$value), lab), as.character(d$value))
+  })
+}
+
+# `values` as the list's rows: value and label as text, in their order
+.scl_rows <- function(values, name) {
+  if (!is.data.frame(values) || !"value" %in% names(values)) {
+    stop("`values` is a data frame with the columns `value` and `label`, a row a value.", call. = FALSE)
+  }
+  if ("order" %in% names(values)) {
+    values <- values[order(suppressWarnings(as.numeric(as.character(values$order)))), , drop = FALSE]
+  }
+  value <- as.character(values$value)
+  label <- if (is.null(values$label)) value else as.character(values$label)
+  none <- is.na(label) | !nzchar(trimws(label))
+  label[none] <- value[none]
+  if (!length(value)) {
+    stop("The code list ", name, " has no value. reset_study_codelist() takes the study's list away.",
+         call. = FALSE)
+  }
+  if (any(is.na(value) | !nzchar(trimws(value)))) {
+    stop("The code list ", name, " has a row with no value.", call. = FALSE)
+  }
+  if (anyDuplicated(value)) {
+    stop("The code list ", name, " has the value \"", value[anyDuplicated(value)],
+         "\" twice: a list has each value once.", call. = FALSE)
+  }
+  data.frame(value = value, label = label, stringsAsFactors = FALSE)
+}
+
+# The planner with the study's list `name` set to `rows` (NULL: taken
+# away): the text of spec/defaults.yml, the study's lists as tflspec reads
+# them from it, and the rows of the view made from them.  The save writes it.
+.scl_write <- function(p, name, rows) {
+  p <- .spec_ensure(p)
+  p <- .spec_sync(p, p$spec$meta)
+  attr(p, "changed") <- NULL
+  sp <- p$spec
+  rel <- tflspec::.study_path("defaults")
+  text <- .scl_text_set(as.character(sp$text[[rel]] %||% character()), name, rows,
+                        .own_codelists(sp$study$codelists))
+  was <- sp$study
+  sp$study$codelists <- .scl_with_series(.scl_parse(text), sp)
+  .scl_stop_in_use(was, sp, name)
+  sp$text[[rel]] <- text
+  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
+  p$spec <- sp
+  p <- .spec_codelist_refs(p)
+  # (the rows a template's default makes from the list)
+  uses <- .scl_uses(sp)
+  for (id in intersect(uses$output_id[uses$list == name], names(sp$outputs))) p <- .spec_view_output(p, id)
+  p
+}
+
+# The lists of a defaults.yml's text (its lines), as tflspec reads them
+.scl_parse <- function(text) {
+  .defaults_block_read(text[.study_block_range(text, "codelists")])$codelists
+}
+
+# A list's lines under `codelists:`: a value a row
+.scl_lines <- function(name, rows, indent = "  ") {
+  c(paste0(indent, .ai_yaml_flow(name), ":"),
+    sprintf("%s  - {value: %s, label: %s}", indent, vapply(rows$value, .ai_yaml_flow, "", USE.NAMES = FALSE),
+            vapply(rows$label, .ai_yaml_flow, "", USE.NAMES = FALSE)))
+}
+
+# defaults.yml's lines with the list `name` set to `rows` (NULL: gone), the
+# other lists and the file's other blocks as they are written.  `own`: the
+# study's lists now; a block in another form than a list a key (`codelists:
+# {SEX: [...]}`) is written anew from them.
+.scl_text_set <- function(lines, name, rows, own) {
+  at <- .study_block_range(lines, "codelists")
+  if (is.null(rows) && !length(setdiff(names(own), name))) {
+    lines <- .set_study_block(lines, "codelists")
+    # (nothing left: an empty map, as a new study's)
+    return(if (any(grepl("^[^#[:space:]]", lines))) lines else c(lines[nzchar(trimws(lines))], "{}", ""))
+  }
+  if (!length(at)) return(.set_study_block(lines, "codelists", c("codelists:", .scl_lines(name, rows))))
+  block <- .scl_block_set(lines[at], name, rows)
+  want <- own
+  want[[name]] <- if (!is.null(rows)) stats::setNames(rows$label, rows$value)
+  as_rows <- function(cl) lapply(cl, function(v) data.frame(value = .scl_codes(v), label = as.character(unname(v))))
+  want <- as_rows(want)
+  got <- if (!is.null(block)) tryCatch(as_rows(.scl_parse(block)), error = function(e) NULL)
+  if (!identical(got, want)) {
+    head <- lines[at][grepl("^#", lines[at])]
+    block <- c(head, "codelists:", unlist(lapply(names(want), function(k) .scl_lines(k, want[[k]]))))
+  }
+  append(lines[-at], block, after = at[1L] - 1L)
+}
+
+# The `codelists:` block's lines with one list set, or NULL when the block
+# has no line a list
+.scl_block_set <- function(block, name, rows) {
+  top <- grep("^codelists:", block)[1L]
+  sub <- which(seq_along(block) > top & grepl("^ +[^ #-]", block))
+  if (!length(sub)) return(NULL)
+  indent <- sub("^( +).*$", "\\1", block[sub[1L]])
+  keys <- which(seq_along(block) > top & grepl(paste0("^", indent, "[^ #-]"), block))
+  key <- gsub("^['\"]|['\"]$", "", trimws(sub(":([[:space:]].*)?$", "", block[keys])))
+  i <- match(name, key)
+  last <- max(which(nzchar(trimws(block))))
+  if (is.na(i)) return(append(block, .scl_lines(name, rows, indent), after = last))
+  from <- keys[i]
+  to <- if (i < length(keys)) keys[i + 1L] - 1L else last
+  # (the comment lines just above the next list are that list's; this
+  # list's own go with it)
+  while (to > from && grepl("^ *(#|$)", block[to])) to <- to - 1L
+  if (is.null(rows)) while (grepl("^ +#", block[from - 1L])) from <- from - 1L
+  append(block[-(from:to)], if (!is.null(rows)) .scl_lines(name, rows, indent), after = from - 1L)
+}
+
+# Stops when a report names a value or a list the study would have no more
+.scl_stop_in_use <- function(was, sp, name) {
+  bad <- function(study) {
+    d <- tflspec::tfl_check_study_refs(study, sp$outputs)
+    d[d$list %in% name, c("output_id", "list", "code"), drop = FALSE]
+  }
+  now <- bad(sp$study)
+  old <- bad(was)
+  key <- function(d) paste(d$output_id, d$list, d$code, sep = "\r")
+  now <- now[!key(now) %in% key(old), , drop = FALSE]
+  if (!nrow(now)) return(invisible())
+  codes <- unique(stats::na.omit(now$code))
+  stop(if (length(codes)) paste0("The value ", paste(codes, collapse = " | "), " of the code list ", name)
+       else paste0("The code list ", name),
+       " is used by ", paste(unique(now$output_id), collapse = ", "),
+       ": take it out of the report's `codelists:` first.", call. = FALSE)
+}
+
+# The reports that name a list of the study's: `output_id`, `list` and the
+# `variable` whose code list it is (NA: named in the report's content).  Read
+# from the view the spec is in step with, whose rows have a template's own
+# references too: the `list` cells and the R text `study$codelists$SEX`.
+.scl_uses <- function(sp) {
+  sheets <- sp$base$sheets
+  out <- data.frame(output_id = character(), list = character(), variable = character(),
+                    stringsAsFactors = FALSE)
+  cl <- sheets$codelists
+  k <- !is.na(cl$list) & nzchar(trimws(cl$list))
+  if (any(k)) {
+    out <- data.frame(output_id = cl$output_id[k], list = vapply(cl$list[k], .cl_ref_name, ""),
+                      variable = cl$variable[k], stringsAsFactors = FALSE)
+  }
+  rx <- "study\\$codelists(\\$`?|\\[\\[[\"'])([A-Za-z0-9_.]+)"
+  for (d in sheets) {
+    if (!"output_id" %in% names(d) || !nrow(d)) next
+    for (v in d) {
+      for (i in which(!is.na(v) & grepl(rx, v))) {
+        hit <- regmatches(v[i], gregexpr(rx, v[i]))[[1L]]
+        out <- rbind(out, data.frame(output_id = d$output_id[i], list = sub(rx, "\\2", hit),
+                                     variable = NA_character_, stringsAsFactors = FALSE))
+      }
+    }
+  }
+  out <- unique(out[!is.na(out$output_id), , drop = FALSE])
+  rownames(out) <- NULL
+  out
+}
+
+# The variables a report has a code list of its own for (not one of the
+# study's): `output_id`, `variable`
+.scl_own_lists <- function(sp) {
+  cl <- sp$base$sheets$codelists
+  k <- !is.na(cl$output_id) & (is.na(cl$list) | !nzchar(trimws(cl$list)))
+  unique(data.frame(output_id = cl$output_id[k], variable = cl$variable[k], stringsAsFactors = FALSE))
+}

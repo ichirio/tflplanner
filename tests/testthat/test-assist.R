@@ -19,7 +19,6 @@ ae_data <- function() {
 }
 
 test_that("ard_meta() reads keys, variables, levels and statistics", {
-  skip_if_not_installed("cards")
   m <- ard_meta(dm_ard())
   expect_equal(names(m$keys), "TRT01A")
   expect_setequal(m$keys$TRT01A,
@@ -37,7 +36,6 @@ test_that("ard_meta() reads keys, variables, levels and statistics", {
 })
 
 test_that("ard_meta() reads the rework, and a hierarchy", {
-  skip_if_not_installed("cards")
   d <- rtfreporter::normalize_ard(dm_ard())
   d$variable_level[d$variable == "SEX"] <-
     ifelse(d$variable_level[d$variable == "SEX"] == "F", "Female", "Male")
@@ -54,7 +52,6 @@ test_that("ard_meta() reads the rework, and a hierarchy", {
 
 test_that("fill_variables() and fill_tables() fill from the metadata", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   m <- ard_meta(dm_ard())
   p <- add_output(new_planner(), "DM")
   p <- fill_variables(p, "DM", m)
@@ -119,7 +116,6 @@ test_that("a report inherits the defaults it has no row for", {
 })
 
 test_that("fetch_ard() runs the data part from the study folder", {
-  skip_if_not_installed("cards")
   skip_on_cran()
   home <- withr_tempdir()
   old <- options(tflplanner.home = home)
@@ -134,7 +130,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
     "  cards::ard_categorical(variables = SEX))", sep = "\n"))
-  s <- create_study("S1", planner = p)
+  s <- new_study("S1", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "data")
@@ -188,9 +184,23 @@ test_that("the column header presets offered fit the table, named after its colu
   expect_identical(.key_label(list(labels = list(TRTA = "Actual Treatment")), "TRTA"),
                    "Actual Treatment")
   expect_identical(.key_label(list(labels = list()), "TRTA"), "TRTA")
+  # (labels as .with_source() keeps them: a named character vector)
+  expect_identical(.key_label(list(labels = c(SEX = "Sex")), "TRT01A"), "TRT01A")
 })
 
 test_that("the Japanese app says Listing, as the report types (no second word)", {
   st <- .strings()
   expect_false(any(grepl("\u4e00\u89a7\u8868", st$ja)))
+})
+
+test_that("a statistic is missed only for a variable whose cells are its kind's", {
+  st <- list(variables = data.frame(variable = c("AGE", "OS_HR"), kind = "continuous"),
+             templates = c(Mean = "{mean:.1f}"), cat_format = "n_pct", pct_decimals = 1L)
+  expect_identical(unname(.kind_templates(st, "OS_HR")), "{mean:.1f}")
+  # (every variable has cells of its own -- plan_cells(OS_HR = ): the kind's print nothing)
+  expect_null(.kind_templates(st, c("AGE", "OS_HR")))
+  expect_identical(.missing_stats(.kind_templates(st), "estimate"), "mean")
+  # (a model's facts, as cards names them, are no rows of a kind)
+  st$variables$variable[1L] <- "OS_..ard_survival_survfit.."
+  expect_null(.kind_templates(st, "OS_HR"))
 })

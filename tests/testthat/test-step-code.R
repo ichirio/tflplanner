@@ -23,13 +23,29 @@ test_that("a step's code and the report's datasets are kept where the spec has t
   expect_error(add_output(p, "U-1", type = "user"))
 })
 
+# The program as written with no study opened, and as written for a study
+# whose setup reads the input data (tflspec#794): the study last opened in
+# the R session leaves its options on (.use_study()), so each is set here.
+no_setup <- function() .code_context$opts <- NULL
+with_setup <- function() .code_context$opts <- list(tflspec.study_setup = TRUE)
+
 test_that("a figure whose content is its code: its datasets read, its code, report_content()", {
+  opts <- .code_context$opts
+  on.exit(.code_context$opts <- opts, add = TRUE)
+  no_setup()
   p <- add_output(with_catalog(), "F-1", type = "figure")
   p <- set_report_datasets(p, "F-1", c("ADSL", "ADVS"))
   p <- set_step_code(p, "F-1", "content", "content <- ggplot2::ggplot(advs)")
   code <- program_code(p, "F-1")
   expect_true(any(grepl("^adsl <- ", code)) && any(grepl("^advs <- ", code)))
   expect_true("content <- ggplot2::ggplot(advs)" %in% code)
+  # the study's setup has read them: the program lists what it uses by the
+  # setup's names (SR0117) and reads nothing
+  with_setup()
+  setup_code <- program_code(p, "F-1")
+  expect_identical(grep("^(adsl|advs) <- ", setup_code, value = TRUE), "advs <- study$adam$advs")
+  expect_true("content <- ggplot2::ggplot(advs)" %in% setup_code)
+  .code_context$opts <- NULL
   expect_true("content <- report_content(content)" %in% code)
   expect_true(any(grepl("source(\"programs/tfl/fig_setup.R\")", code, fixed = TRUE)))
   expect_true(any(grepl("rtf_figures(content", code, fixed = TRUE)))
@@ -70,6 +86,9 @@ test_that("a table: its data step's code (ard normalized), its content step's co
 })
 
 test_that("a listing: its data step's code, then its columns as defined", {
+  opts <- .code_context$opts
+  on.exit(.code_context$opts <- opts, add = TRUE)
+  no_setup()
   p <- add_output(with_catalog(), "L-1", type = "listing")
   p <- set_lf_rows(p, "listings", "L-1", data.frame(dataset = "ADSL", sort = "USUBJID"))
   p <- set_lf_rows(p, "listing_cols", "L-1", data.frame(vars = c("USUBJID", "AGE")))
@@ -80,8 +99,12 @@ test_that("a listing: its data step's code, then its columns as defined", {
   # its order and its columns on that data, not its dataset read again
   expect_true(any(grepl("data <- data |>", code, fixed = TRUE)))
   expect_true(any(grepl("listing_spec(", code, fixed = TRUE)))
-  expect_identical(sum(grepl("^adsl <- ", code)), 1L)
+  # read once (its blank-as-NA line is not another read)
+  expect_identical(sum(startsWith(code, "adsl <- readRDS(")), 1L)
   expect_silent(parse(text = code))
+  # the study's setup has read it: the program names it (SR0117), no more
+  with_setup()
+  expect_identical(grep("^adsl <- ", program_code(p, "L-1"), value = TRUE), "adsl <- study$adam$adsl")
 })
 
 test_that("report_content() and report_data() check what the code left", {
@@ -145,36 +168,6 @@ test_that("the old user type and data code become steps of the report's own code
   expect_identical(.migrate_step_code(q, character()), q)
 })
 
-test_that("old workbooks that say type user are read, and saved as they now are", {
-  skip_on_cran()
-  d <- withr_tempdir()
-  p <- add_output(with_catalog(), "F-1", type = "figure")
-  write_planner(p, d)
-  f <- file.path(d, "report_spec.xlsx")
-  # as 0.0.2.9203 wrote it: type user, the code in the report list's data_code
-  wb <- openxlsx::loadWorkbook(f)
-  rep <- openxlsx::readWorkbook(wb, "report")
-  rep$type[rep$output_id %in% "F-1"] <- "user"
-  openxlsx::writeData(wb, "report", rep)
-  meta <- openxlsx::readWorkbook(wb, "_tflplanner")
-  names(meta)[names(meta) == "setup_code"] <- "data_code"
-  meta$data_code[meta$output_id %in% "F-1"] <- "content <- advs"
-  openxlsx::removeWorksheet(wb, "_tflplanner")
-  openxlsx::addWorksheet(wb, "_tflplanner")
-  openxlsx::writeData(wb, "_tflplanner", meta)
-  openxlsx::saveWorkbook(wb, f, overwrite = TRUE)
-  q <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(report_info(q, "F-1")$type, "figure")
-  expect_identical(step_code(q, "F-1", "content"), "content <- advs")
-  expect_true("ADVS" %in% report_datasets(q, "F-1"))
-  # the files themselves unchanged until saved
-  expect_identical(openxlsx::readWorkbook(f, "report")$type[1L], "user")
-  write_planner(q, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(step_code(back, "F-1", "content"), "content <- advs")
-  expect_false("data_code" %in% names(openxlsx::readWorkbook(f, "_tflplanner")))
-})
-
 test_that("the review checks a step's code against the rules", {
   p <- add_output(with_catalog(), "F-1", type = "figure")
   p <- set_report_datasets(p, "F-1", "ADSL")
@@ -189,10 +182,8 @@ test_that("the review checks a step's code against the rules", {
 
 test_that("a report's own code runs out of the app; the line of an error is said", {
   skip_on_cran()
-  skip_if_not_installed("cards")
-  skip_if_not_installed("ggplot2")
   local_home()
-  s <- create_study("UC")
+  s <- new_study("UC")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(as.data.frame(cards::ADSL), file.path(s$path, "data/adam/adsl.rds"))
   p <- catalog_add_files(add_standard_defaults(s$planner, "UC"), study_files(s))
@@ -202,7 +193,7 @@ test_that("a report's own code runs out of the app; the line of an error is said
     "content <- list(head(adsl[, c(\"USUBJID\", \"AGE\")], 20),",
     "ggplot2::ggplot(adsl, ggplot2::aes(AGE)) + ggplot2::geom_histogram(bins = 5))"))
   p <- add_output(p, "F-2", type = "figure")
-  p <- set_step_code(p, "F-2", "content", "x <- 1\ny <- 2\ncontent <- adsl")
+  p <- set_step_code(p, "F-2", "content", "x <- 1\ny <- 2\ncontent <- advs")
   s$planner <- p
   save_study(s)
   res <- preview_code(s, "F-1")
@@ -210,9 +201,11 @@ test_that("a report's own code runs out of the app; the line of an error is said
   parts <- .code_preview_parts(res$content)
   expect_length(parts$pages, 1L)
   expect_length(parts$figures, 1L)
-  # no dataset registered: adsl is not there, on line 3 of its code
+  # no dataset registered: advs is not there (the study's setup reads what a
+  # report registers, ADSL for F-1; ADVS is in the catalog, no report uses it,
+  # its file is not on disk), on line 3 of its code
   res <- preview_code(s, "F-2")
-  expect_match(res$error, "adsl")
+  expect_match(res$error, "advs")
   expect_identical(res$code_step, "content")
   expect_identical(res$code_line, 3L)
   shiny::testServer(server_for("UC"), {
@@ -240,19 +233,19 @@ test_that("a report's own code runs out of the app; the line of an error is said
     session$setInputs(fig_ard_kind = "none", cc_run = 1)
     expect_match(output$cc_result$html, "It ran", fixed = TRUE)
     # the other report: its error's line, and the dataset to add
-    session$setInputs(target = "F-2")
+    open_report(session, "F-2")
     session$setInputs(cc_run = 1)
     h <- output$cc_result$html
     expect_match(h, "Line 3 of the content step", fixed = TRUE)
-    expect_match(h, "Add ADSL to the data it reads", fixed = TRUE)
-    expect_match(output$cc_check$html, "adsl", fixed = TRUE)
+    expect_match(h, "Add ADVS to the data it reads", fixed = TRUE)
+    expect_match(output$cc_check$html, "advs", fixed = TRUE)
     # back to the definition: asked, then the code goes
     session$setInputs(content_mode = "gui")
     expect_false(is.na(step_code(rv$p, "F-2", "content")))
     session$setInputs(mode_drop = 1)
     expect_true(is.na(step_code(rv$p, "F-2", "content")))
     # a table's data step as code: its editor shown, the switch says so
-    session$setInputs(target = "F-1", step = "ard", data_mode = "code")
+    open_report(session, "F-1", step = "ard", data_mode = "code")
     expect_identical(output$data_is_code, "yes")
   })
 })
@@ -267,32 +260,64 @@ test_that("the rules are seven, said in full where the switch is", {
 test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD as `ard`", {
   skip_on_cran()
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(sample_study_copy())
   p <- s$planner
   expect_identical(.fig_ard_source(p, "F-14-2-2"), list(kind = "table", id = "T-14-2-2"))
   code <- unlist(strsplit(program_code(p, "F-14-2-2"), "
 ", fixed = TRUE))
   expect_true("risk_df <- tfl_km_risk(ard, km_fit)" %in% code)
-  # the ARD read by the program (its source's rows), not by the code
-  expect_true(any(grepl("filter(output_id == \"T-14-2-2\")", code, fixed = TRUE)))
+  # the ARD read by the program (its source's own file), not by the code
+  expect_true("ard <- read_ard(\"T-14-2-2\")" %in% code)
   expect_false(any(grepl("km_ard", code, fixed = TRUE)))
   expect_true(any(grepl("ard_built <- ard_fingerprint", code, fixed = TRUE)))
   expect_true("record_report(report_id, ard = ard_built)" %in% code)
-  expect_identical(.fig_ard_need(p, "F-14-2-2"), "T-14-2-2")
+  expect_identical(.fig_ard_reads(p, "F-14-2-2"), "T-14-2-2")
   expect_identical(nrow(.rules_step_code(p)), 0L)
 })
 
-test_that("report_content() is written once, in the study's fig_setup.R", {
+test_that("report_content() is written once, in the study's study_setup.R", {
   skip_on_cran()
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
-  setup <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  s <- suppressMessages(sample_study_copy())
+  setup <- readLines(file.path(s$path, .study_setup_path()))
   expect_true(any(grepl("^report_content <- function", setup)))
   expect_true(any(grepl("^report_data <- function", setup)))
+  # (fig_sized() in fig_setup.R, the figures')
+  fig <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  expect_true(any(grepl("^fig_sized <- function", fig)))
+  expect_false(any(grepl("^report_content <- function", fig)))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-14-2-1.R"))
   expect_true("content <- report_content(content)" %in% prog)
   expect_false(any(grepl("report_content <- function", prog, fixed = TRUE)))
   expect_identical(report_info(s$planner, "F-14-2-1")$type, "figure")
+})
+
+test_that("a figure of its own code has its analysis set's subjects, adsl_sub, before its code", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  p <- s$planner
+  expect_identical(report_population(p, "F-14-2-1"), "SAF")
+  # the program (tflspec's lines): made after the datasets, before the code
+  code <- unlist(strsplit(program_code(p, "F-14-2-1"), "\n", fixed = TRUE))
+  at <- which(startsWith(code, "adsl_sub <- "))
+  expect_length(at, 1L)
+  expect_lt(at, which(startsWith(code, "# your code: leaves"))[1L])
+  # the code step's run: the sample's code reads them
+  res <- preview_code(s, "F-14-2-1")
+  expect_null(res$error)
+  # ... and they are the set's subjects (SAFFL == "Y")
+  s$planner <- set_step_code(p, "F-14-2-1", "content",
+                             "content <- data.frame(USUBJID = sort(unique(as.character(adsl_sub$USUBJID))))")
+  res <- preview_code(s, "F-14-2-1")
+  expect_null(res$error)
+  adsl <- readRDS(file.path(s$path, study_layout()[["adam"]], "adsl.rds"))
+  expect_identical(as.character(res$content$USUBJID),
+                   sort(unique(as.character(adsl$USUBJID[adsl$SAFFL %in% "Y"]))))
+  # a figure with no set: none made
+  p0 <- p
+  p0$outputs$population[match("F-14-2-1", p0$outputs$output_id)] <- NA_character_
+  expect_null(.code_subjects_lines(p0, "F-14-2-1"))
 })
 
 test_that("a step's code editor and the whole app UI build (in English and Japanese)", {
@@ -316,7 +341,7 @@ test_that("a step's code editor and the whole app UI build (in English and Japan
 
 test_that("a listing's ARD step is shut to its message; a code figure's data step says why it is empty", {
   skip_on_cran()
-  fig_msg <- "This figure is its own R program: it reads its data in the Content step."
+  fig_msg <- "This figure is its own R program: it reads its data in the content step."
   for (lang in c("en", "ja")) {
     html <- as.character(app_ui(lang))
     # the ARD step is one frame; the page script shuts all of it but the note
@@ -333,7 +358,7 @@ test_that("a listing's ARD step is shut to its message; a code figure's data ste
   # a listing's note is the message that stays
   local_home()
   p <- add_output(new_planner(), "L1", type = "listing")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "L1", nav = "make", step = "ard")
     expect_match(output$ard_kind_note$html, "A listing has no ARD", fixed = TRUE)

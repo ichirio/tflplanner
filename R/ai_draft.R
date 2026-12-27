@@ -25,7 +25,7 @@
 # A text file as one string: UTF-8 (a byte-order mark dropped), "\n" line
 # ends.  Text in another encoding (Shift-JIS / CP932, Notepad's "ANSI") is
 # an error of class tflplanner_ai_encoding that says how to save it again.
-.ai_read_text <- function(f) {
+.aitab_read_text <- function(f) {
   n <- file.info(f)$size
   raw <- readBin(f, "raw", n = max(n, 0, na.rm = TRUE))
   if (length(raw) >= 3L && identical(raw[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) {
@@ -53,15 +53,18 @@
 # drafts (how many of its reports have a draft), draft_time (the newest).
 # No requests: a data frame of no rows.
 .ai_requests <- function(path) {
-  d <- as.data.frame(tflspec::tfl_ai_requests(path), stringsAsFactors = FALSE)
+  d <- as.data.frame(tfl_ai_requests(path), stringsAsFactors = FALSE)
   if (is.null(d$family)) d$family <- rep(NA_character_, nrow(d))
   d$family <- ifelse(is.na(d$family), .ai_family_of(d$request), d$family)
   dr <- lapply(d$outputs, function(o) .ai_request_drafts(path, o))
   d$drafts <- vapply(dr, function(x) x$n, 0L)
+  # (the reports that have one, for counts over requests: a report two
+  # requests list -- a conventions request and its own -- is one report)
+  d$drafted <- vapply(dr, function(x) paste(x$ids, collapse = ", "), "")
   d$draft_time <- do.call(c, c(list(as.POSIXct(character())), lapply(dr, function(x) x$time)))
   # (the workbook a request's reports come from)
   if (is.null(d$book)) d$book <- rep(NA_character_, nrow(d))
-  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "draft_time", "book")]
+  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "drafted", "draft_time", "book")]
   rownames(d) <- NULL
   d
 }
@@ -73,7 +76,7 @@
   ids <- ids[nzchar(ids)]
   f <- file.path(path, .ai_drafts_dir, paste0(ids, ".yml"))
   have <- file.exists(f)
-  list(n = sum(have), of = length(ids),
+  list(n = sum(have), of = length(ids), ids = ids[have],
        time = if (any(have)) max(file.mtime(f[have])) else as.POSIXct(NA))
 }
 
@@ -85,7 +88,7 @@
   dir <- if (identical(what, "repair")) .ai_repairs_dir else .ai_requests_dir
   f <- file.path(path, dir, paste0(request, ".md"))
   if (!file.exists(f)) stop("No file ", .ai_rel(dir, paste0(request, ".md")), call. = FALSE)
-  .ai_read_text(f)
+  .aitab_read_text(f)
 }
 
 # The reports that passed their checks but could not be built, from what
@@ -111,7 +114,7 @@
     q <- sub(if (from == "build") "-build[.]md$" else "[.]md$", "", basename(f))
     # the separate file first
     if (from == "repair" && q %in% build) next
-    txt <- tryCatch(.ai_read_text(f), error = function(e) NA_character_)
+    txt <- tryCatch(.aitab_read_text(f), error = function(e) NA_character_)
     if (is.na(txt)) next
     lines <- strsplit(txt, "\n", fixed = TRUE)[[1L]]
     at <- which(trimws(lines) == "## Could not be built")
@@ -145,7 +148,7 @@
 # next_steps, assumptions, stray, requests), with the time of the check
 .ai_collect <- function(path, build = FALSE) {
   .ai_ensure_area(path)
-  x <- tflspec::tfl_ai_collect_answers(path)
+  x <- tfl_ai_collect_answers(path)
   x$time <- Sys.time()
   # what is to confirm (the agent could not decide), the drafts' and the
   # study's: output_id, where, item, why, file
@@ -153,7 +156,125 @@
   # each draft's check, ERROR / WARNING / OK, and the fix text of those
   # that are not OK (tflspec::tfl_check_spec() on ai/spec/outputs)
   x$checks <- .ai_check_drafts(path, build = build)
+  # one level a report, for the status line, the table and step 4 alike: the
+  # collect's, raised where the check (the build too) finds worse
+  x$reports <- .ai_merge_levels(x$reports, x$checks)
   x
+}
+
+# ---- the last check kept (#1185) -------------------------------------------
+# Step 3's check, kept on disk so that it is still there after the app is
+# closed and opened again (a long API send): ai/check-last.rds, the
+# .ai_collect() list with a signature of the files it read.  It is shown
+# only while those files are the same (the drafts, the answers and the
+# requests: their md5); a draft changed since, and no check is shown.
+.ai_check_keep_file <- function(path) file.path(path, "ai", "check-last.rds")
+
+.ai_check_sig <- function(path) {
+  dirs <- file.path(path, "ai", c("spec", "requests", "answers"))
+  fs <- unlist(lapply(dirs[dir.exists(dirs)], list.files, recursive = TRUE, full.names = TRUE))
+  fs <- sort(fs[!dir.exists(fs)])
+  if (!length(fs)) return("")
+  paste(substring(fs, nchar(path) + 2L), unname(tools::md5sum(fs)), collapse = "\n")
+}
+
+# (written after each check; a failure to write only loses the keeping)
+.ai_check_keep <- function(path, co) {
+  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
+  ok <- tryCatch({
+    saveRDS(list(sig = .ai_check_sig(path), collected = co), .ai_check_keep_file(path))
+    TRUE
+  }, error = function(e) FALSE)
+  invisible(ok)
+}
+
+# The kept check, `kept = TRUE` in it; NULL when there is none or the files
+# changed since
+.ai_check_kept <- function(path) {
+  if (is.null(path)) return(NULL)
+  f <- .ai_check_keep_file(path)
+  if (!file.exists(f)) return(NULL)
+  x <- tryCatch(readRDS(f), error = function(e) NULL)
+  if (!is.list(x) || !is.list(x$collected) || !identical(x$sig, .ai_check_sig(path))) return(NULL)
+  co <- x$collected
+  co$kept <- TRUE
+  co
+}
+
+# A problem text with nothing in it (NA, "", or only a colon: a message built
+# from empty fields)
+.ai_blank <- function(x) is.na(x) | !nzchar(gsub("^[[:space:]:]+$", "", x))
+
+# The level of each report as every screen says it (step 3's table and
+# status line, the requests' status, step 4): the collect's status, raised to
+# the check's where that finds worse (ERROR over WARNING over OK; the build
+# is part of the check, so a draft that reads but cannot be built is an
+# ERROR here as in the table's fix text).  A report raised, or at ERROR /
+# WARNING with no message, gets its first problem from the check (`part,
+# item: message`); with none there, the file it failed in.  `reports` is
+# tfl_ai_collect_answers()'s data frame, `checks` .ai_check_drafts()'s.
+.ai_merge_levels <- function(reports, checks) {
+  if (is.null(reports) || !nrow(reports) || is.null(checks$reports)) return(reports)
+  ck <- checks$reports
+  pr <- checks$problems
+  for (i in seq_len(nrow(reports))) {
+    id <- reports$output_id[i]
+    k <- match(id, ck$output_id)
+    st <- reports$status[i]
+    if (!is.na(k)) {
+      s2 <- c(OK = "ok", WARNING = "warning", ERROR = "error")[ck$level[k]]
+      if (!is.na(s2) && st %in% names(.ai_status_rank) && !identical(st, "no answer") &&
+          .ai_status_rank[[s2]] > .ai_status_rank[[st]]) {
+        reports$status[i] <- st <- unname(s2)
+        reports$first[i] <- NA_character_
+        reports$problems_text[i] <- NA_character_
+      }
+    }
+    if (!st %in% c("error", "warning") || !.ai_blank(reports$first[i])) next
+    txt <- character()
+    if (is.data.frame(pr) && nrow(pr)) {
+      p <- pr[pr$level == st & (is.na(pr$output_id) | pr$output_id == id), , drop = FALSE]
+      p <- p[!is.na(p$message) & nzchar(p$message), , drop = FALSE]
+      txt <- trimws(paste0(ifelse(nzchar(p$item), paste0(p$part, ", ", p$item), p$part), ": ", p$message))
+    }
+    # (a request's error that names no report: its other reports' first problem)
+    if (!length(txt) && "request" %in% names(reports)) {
+      sib <- reports$first[reports$request == reports$request[i] & reports$status == st &
+                             !.ai_blank(reports$first)]
+      if (length(sib)) txt <- sib[1L]
+    }
+    if (!length(txt)) {
+      f <- if (is.na(reports$file[i]) || !nzchar(reports$file[i])) paste0("ai/spec/outputs/", id, ".yml")
+           else reports$file[i]
+      txt <- sprintf("%s: the %s has no message (see the fix text)", f, toupper(st))
+    }
+    reports$first[i] <- txt[1L]
+    reports$problems_text[i] <- paste(txt, collapse = "\n")
+    if (is.na(reports$problems[i]) || reports$problems[i] < length(txt)) reports$problems[i] <- length(txt)
+  }
+  reports
+}
+
+# Step 4's list with the levels of the check laid over it: a report the check
+# (the build too) puts at ERROR or WARNING is that in the list, with its first
+# problem, as in step 3 (a draft in error is not adopted).  `reports`:
+# .ai_collect()'s (merged), NULL before a check.
+.ai_list_levels <- function(d, reports) {
+  if (is.null(d) || is.null(reports) || !nrow(reports)) return(d)
+  rk <- c(.ai_status_rank, draft = 1L, `not answered` = 3L)
+  for (i in seq_len(nrow(reports))) {
+    j <- match(reports$output_id[i], d$output_id)
+    s <- reports$status[i]
+    if (is.na(j) || !s %in% c("warning", "error")) next
+    cur <- as.character(d$status[j])
+    if (is.na(cur) || !cur %in% names(rk) || rk[[cur]] < rk[[s]]) {
+      d$status[j] <- s
+      d$problem[j] <- reports$first[i]
+    } else if (identical(cur, s) && .ai_blank(d$problem[j])) {
+      d$problem[j] <- reports$first[i]
+    }
+  }
+  d
 }
 
 # The drafts checked as the user's three levels say it: ERROR (the SPEC
@@ -166,33 +287,101 @@
 # (`build`: each draft the checks pass is also built -- its data, ARD and
 # table / figure / listing -- and a build that stops is an ERROR like the
 # others; a tflspec without tfl_check_spec(build =) checks only)
-.ai_check_drafts <- function(path, build = FALSE) {
-  old <- options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
-  on.exit(options(old), add = TRUE)
-  a <- list(path)
-  if (isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))) a$build <- TRUE
-  probs <- tryCatch(suppressMessages(suppressWarnings(do.call(tflspec::tfl_check_spec, a))),
-                    error = function(e) NULL)
+# (`output_id`: only these drafts, tfl_ai_run()'s reports to build; NULL
+# every draft.  `area`: the drafts' folder; NULL the study's report folder,
+# as tfl_ai_run() reads a study with no drafts' folder)
+.ai_check_drafts <- function(path, build = FALSE, output_id = NULL,
+                             area = file.path("ai", "spec", "outputs")) {
+  if (!is.null(area)) {
+    old <- options(tflspec.outputs_dir = area)
+    on.exit(options(old), add = TRUE)
+  } else area <- tflspec::.study_path("outputs")
+  # the drafts' R first (tfl_ai_check_r(), 6-4-3-1, 6-4-1-4-1): a draft it
+  # refuses is not built -- its R is never run -- and its error is its
+  # first problem
+  refused <- .ai_r_allow_rows(if (dir.exists(file.path(path, area))) file.path(path, area), path)
+  refused <- refused[, intersect(c("output_id", "part", "item", "level", "message"), names(refused)),
+                     drop = FALSE]
+  if (!is.null(output_id)) refused <- refused[refused$output_id %in% output_id, , drop = FALSE]
+  can_build <- isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))
+  check <- function(..., ids = output_id) {
+    tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, output_id = ids, ...))),
+             error = function(e) NULL)
+  }
+  probs <- if (!can_build) check() else if (!nrow(refused)) check(build = TRUE) else {
+    # (each draft checked; only those the allowlist passes built)
+    p0 <- check()
+    ids <- tryCatch(names(tflspec::tfl_read_outputs(path, skip_bad = TRUE)), error = function(e) character())
+    if (!is.null(output_id)) ids <- intersect(ids, output_id)
+    clean <- setdiff(ids, refused$output_id)
+    pb <- if (length(clean) && !is.null(p0)) check(ids = clean, build = TRUE)
+    if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
+    p0
+  }
   if (is.null(probs)) return(NULL)
+  if (nrow(refused)) {
+    # (the columns a newer tflspec adds, `settled_by`: blank for these rows)
+    for (m in setdiff(names(probs), names(refused))) refused[[m]] <- ""
+    probs <- rbind(refused[names(probs)], probs)
+    rownames(probs) <- NULL
+  }
+  # (the fix text, the repairs and each report's first problem are made of
+  # these: all go to the agent, so they name no subject, 6-6-4-3-2)
+  if ("message" %in% names(probs)) {
+    gate <- .ai_gate(path)
+    # (a build's message is R's on the data: its quoted values go too; a
+    # check of the SPEC quotes the correction, which stays)
+    built <- probs$part %in% "build"
+    probs$message[built] <- gate(probs$message[built])
+    probs$message[!built] <- gate(probs$message[!built], quoted = FALSE)
+  }
+  # the rows only the user can settle (tflspec's `settled_by` = "user": the
+  # company's own words in the pages' headers, say) are no reason to send a
+  # draft back: the levels, the fix texts and the problems are those of the
+  # other rows; the marked ones are kept apart, for the person (`settled`)
+  sp <- .ai_split_settled(probs)
+  probs <- sp$rest
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())
-  list(reports = reports, fix = fix)
+  # (the error and warning rows: where each report's first problem is read)
+  keep <- c("output_id", "level", "part", "item", "message")
+  pb <- if (is.data.frame(probs) && all(keep %in% names(probs)))
+    probs[probs$level %in% c("error", "warning"), keep, drop = FALSE]
+  list(reports = reports, fix = fix, problems = pb, settled = sp$settled)
+}
+
+# The check's rows (`probs`, tflspec::tfl_check_spec()'s) in two: `rest`, the
+# rows a draft can settle (all of them for a tflspec without the column
+# `settled_by`), and `settled`, the error and warning rows marked
+# `settled_by` "user" (output_id, part, item, message): what is for the
+# person to set
+.ai_split_settled <- function(probs) {
+  none <- data.frame(output_id = character(), part = character(), item = character(),
+                     message = character(), stringsAsFactors = FALSE)
+  if (!is.data.frame(probs) || !"settled_by" %in% names(probs)) return(list(rest = probs, settled = none))
+  user <- probs$settled_by %in% "user" & probs$level %in% c("error", "warning")
+  rest <- probs[!user, , drop = FALSE]
+  attr(rest, "ids") <- attr(probs, "ids")
+  attr(rest, "kinds") <- attr(probs, "kinds")
+  attr(rest, "outputs_dir") <- attr(probs, "outputs_dir")
+  list(rest = rest,
+       settled = if (any(user)) unique(probs[user, names(none), drop = FALSE]) else none)
 }
 
 # The fix text's language: the study's (study.yml's ai: language), "ja" for
 # Japanese, else "en"
 .ai_fix_language <- function(path) {
-  f <- file.path(path, "study.yml")
+  f <- tflspec::.study_path("study", path)
   y <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   l <- tolower(as.character(y$ai$language %||% "")[1L])
   if (!is.na(l) && l %in% c("ja", "japanese", "jp")) "ja" else "en"
 }
 
-# The places a report's SPEC leaves to confirm (tflspec::tfl_ai_confirm()):
+# The places a report's SPEC leaves to confirm (tflplanner::tfl_ai_confirm()):
 # its drafts' and the adopted ones'; NULL when tflspec cannot say
 .ai_confirm <- function(path) {
-  d <- tryCatch(tflspec::tfl_ai_confirm(path, where = "both"), error = function(e) NULL)
+  d <- tryCatch(tfl_ai_confirm(path, where = "both"), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "where", "item", "why", "file")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
@@ -217,14 +406,15 @@
   }, "", USE.NAMES = FALSE)
 }
 
-# a request's status as the list says it: "error 1", "ok 3", "no answer"
+# a request's status as the list says it, in the check's level words:
+# "ERROR 1", "OK 3", "no draft"
 # (`t` the app's words)
 .ai_status_label <- function(requests, reports, t = identity) {
   st <- .ai_request_status(requests, reports)
   vapply(seq_along(requests), function(i) {
     if (is.na(st[i])) return(NA_character_)
-    if (identical(st[i], "no answer")) return(t(st[i]))
-    paste(t(st[i]), sum(reports$request == requests[i] & reports$status == st[i]))
+    if (identical(st[i], "no answer")) return(t(.ai_check_level(st[i])))
+    paste(t(.ai_check_level(st[i])), sum(reports$request == requests[i] & reports$status == st[i]))
   }, "")
 }
 
@@ -232,8 +422,15 @@
 .ai_counts <- function(requests, collected = NULL) {
   r <- collected$reports
   st <- if (is.null(r)) character() else r$status
-  list(requests = nrow(requests), drafts = sum(requests$drafts),
-       reports = sum(requests$n),
+  # (each report once, though two requests list it: a conventions request
+  # and the report's own -- as step 4's list counts them)
+  ids <- function(x) {
+    v <- trimws(unlist(strsplit(as.character(x %||% character()), ",", fixed = TRUE)))
+    unique(v[!is.na(v) & nzchar(v)])
+  }
+  reports <- ids(requests$outputs)
+  list(requests = nrow(requests), drafts = length(intersect(ids(requests$drafted), reports)),
+       reports = length(reports),
        status = vapply(names(.ai_status_rank), function(s) sum(st == s), 0L))
 }
 
@@ -311,7 +508,7 @@
 # them.  request, n.
 .ai_dry_requests <- function(toc, size) {
   # (the tables: tfl_ai_batches()'s types = "table"; each figure apart)
-  b <- if (nrow(toc)) tflspec::tfl_ai_batches(toc, size = size) else
+  b <- if (nrow(toc)) tfl_ai_batches(toc, size = size) else
     data.frame(output_id = character(), batch = character())
   figs <- toc$output_id[toc$type %in% "figure"]
   b <- b[!b$output_id %in% figs, , drop = FALSE]
@@ -367,8 +564,8 @@
   if (inherits(path, "error")) return(.error_view(conditionMessage(path), t))
   # (a folder with no study.yml yet -- the ADaM put in its data/adam first --
   # becomes the study; one that is a study is registered instead)
-  if (file.exists(file.path(path, "study.yml"))) {
-    return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Studies > Register a folder)."),
+  if (file.exists(tflspec::.study_path("study", path))) {
+    return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Study > Register a folder)."),
                    path))
   }
   NULL
@@ -416,14 +613,14 @@
   # (a dry run on a folder not made yet: its path is not there to normalize)
   # (a study answered before: its drafts put apart first, adopted as they are)
   if (!isTRUE(dry_run)) .ai_ensure_area(dir)
-  p <- suppressWarnings(do.call(tflspec::tfl_ai_prepare, a))
+  p <- suppressWarnings(do.call(tfl_ai_prepare, a))
   p
 }
 
 # The reports of a dry run already asked for in the study's requests
 # (add): output_id, request
 .ai_already_asked <- function(path, ids) {
-  r <- if (is.null(path)) NULL else tryCatch(tflspec::tfl_ai_requests(path), error = function(e) NULL)
+  r <- if (is.null(path)) NULL else tryCatch(tfl_ai_requests(path), error = function(e) NULL)
   none <- data.frame(output_id = character(), request = character(), stringsAsFactors = FALSE)
   if (is.null(r) || !nrow(r)) return(none)
   asked <- strsplit(r$outputs, ", ", fixed = TRUE)
@@ -516,15 +713,19 @@
   .ai_prepare(path, toc, adam, args, dry_run = FALSE, shells = .ai_keep_shells(path, shells))
 }
 
-# A new study made from the TOC and the ADaM folder, in this order:
-# tfl_ai_prepare() writes study.yml, spec/data.yml, spec/defaults.yml and
-# the requests (create_study() first would leave no data.yml: its
-# study.yml would stop tfl_ai_study_init()), then register_study().
-# Gives list(study, prepared).
+# A new study made from the TOC and the ADaM folder, in this order: the
+# study's copy of its `series` (canon 11-24: chosen when the study is made),
+# first, so that the requests and the agent's files describe that series
+# (its page, its cells), not tflspec's own; then tfl_ai_prepare() writes
+# study.yml, spec/data.yml, spec/defaults.yml and the requests
+# (create_study() first would leave no data.yml: its study.yml would stop
+# tfl_ai_study_init()); then register_study().  Gives list(study, prepared).
 .ai_new_study <- function(id, toc, toc_name, adam, args = list(), title = NULL,
-                          root = studies_root(), home = tflplanner_home(), shells = list()) {
+                          root = studies_root(), home = tflplanner_home(), shells = list(),
+                          series) {
   msg <- .ai_new_study_problem(id, root, home)
   if (!is.null(msg)) stop(msg, call. = FALSE)
+  series <- .check_series(series)
   id <- trimws(id)
   dir <- .study_path(root, id)
   # what the folder held before (its data/adam put there first): kept when
@@ -532,6 +733,7 @@
   before <- if (dir.exists(dir)) list.files(dir, all.files = TRUE, no.. = TRUE) else NULL
   p <- tryCatch({
     toc <- .ai_keep_toc(dir, toc, toc_name)
+    .study_series_copy(dir, series)
     .ai_prepare(dir, toc, adam, args, dry_run = FALSE, study_id = id, title = title,
                 shells = .ai_keep_shells(dir, shells))
   }, error = function(e) {
@@ -653,21 +855,26 @@
   .ai_chosen(out)
 }
 
-# The ADaM spec chosen in the dialog: a P21 Spec workbook or a define.xml
-.ai_choose_adam_spec <- function(default = "") {
+# The ADaM spec chosen in the dialog: a P21 Spec workbook or a define.xml.
+# `caption` the dialog's title (translated by the caller); `xls` TRUE: an
+# .xls workbook may be chosen too ([Data] -> ADaM levels reads one)
+.ai_choose_adam_spec <- function(default = "", caption = "ADaM spec (P21 Spec workbook or define.xml)",
+                                 xls = FALSE) {
   f <- getOption("tflplanner.choose_file")
-  cap <- "ADaM spec (P21 Spec workbook or define.xml)"
+  ext <- c(if (xls) "xls", "xlsx", "xml")
+  pat <- paste0("*.", ext, collapse = ";")
   out <- if (is.function(f)) f(default) else if (.Platform$OS.type == "windows") {
-    filters <- rbind(c("ADaM spec (*.xlsx, *.xml)", "*.xlsx;*.xml"), c("All files (*.*)", "*.*"))
-    .ps_dialog("file", default, cap,
-               filter = "ADaM spec (*.xlsx;*.xml)|*.xlsx;*.xml|All files (*.*)|*.*") %||%
+    filters <- rbind(c(sprintf("%s (%s)", caption, gsub(";", ", ", pat, fixed = TRUE)), pat),
+                     c("All files (*.*)", "*.*"))
+    .ps_dialog("file", default, caption,
+               filter = sprintf("%s (%s)|%s|All files (*.*)|*.*", caption, pat, pat)) %||%
       .ai_dialog_try(getExportedValue("utils", "choose.files")(default = .ai_file_default(default),
-                                                               caption = cap, multi = FALSE,
+                                                               caption = caption, multi = FALSE,
                                                                filters = filters))
   } else {
-    tcltk::tk_choose.files(default = .ai_file_default(default), caption = cap, multi = FALSE,
-                           filters = matrix(c("Excel workbook", ".xlsx", "define.xml", ".xml"),
-                                            ncol = 2, byrow = TRUE))
+    tcltk::tk_choose.files(default = .ai_file_default(default), caption = caption, multi = FALSE,
+                           filters = matrix(c(rep("ADaM spec", length(ext)), paste0(".", ext)),
+                                            ncol = 2))
   }
   .ai_chosen(out)
 }
@@ -750,10 +957,10 @@
 # (its `agent_prompt`): ai/agent_prompt.md, which it writes too; a plain one
 # when there is none (a study of an older tflspec), its paths from the study
 # folder
-.ai_agent_prompt <- function(path) {
+.aitab_agent_prompt <- function(path) {
   f <- file.path(path, "ai", "agent_prompt.md")
   if (file.exists(f)) {
-    txt <- tryCatch(.ai_read_text(f), error = function(e) NULL)
+    txt <- tryCatch(.aitab_read_text(f), error = function(e) NULL)
     if (!is.null(txt)) return(sub("\n+$", "", txt))
   }
   paste0("Follow ai/AGENTS.md. Do every request of ai/requests/index.md, in its order: ",
@@ -763,13 +970,13 @@
 
 # A study whose AI drafts are still written into spec/outputs (prepared
 # before the drafts had their own folder, or a study with reports of its
-# own): its drafts put apart, ai/spec/outputs (tflspec::tfl_ai_migrate();
+# own): its drafts put apart, ai/spec/outputs (tflplanner::tfl_ai_migrate();
 # the study's files kept, as adopted), before answers are checked or run.R
 # runs -- so neither writes over a report the person changed
 .ai_ensure_area <- function(path) {
   if (is.null(path) || dir.exists(file.path(path, "ai", "spec", "outputs"))) return(invisible(FALSE))
   if (!dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
-  tryCatch(tflspec::tfl_ai_migrate(path), error = function(e) {
+  tryCatch(tfl_ai_migrate(path), error = function(e) {
     message("tflplanner: the AI's drafts not put apart: ", conditionMessage(e))
   })
   invisible(TRUE)
@@ -808,9 +1015,9 @@
 
 # The company standard's levels (its settings ai_review_figure, _table,
 # _listing); a kind it does not say, or says wrongly, has the default
-.ai_review_company <- function() {
+.ai_review_company <- function(std = company_standards()) {
   vapply(.ai_review_kinds, function(k) {
-    v <- .ai_review_level(.std_setting(paste0("ai_review_", k), NA_character_))
+    v <- .ai_review_level(.std_setting(paste0("ai_review_", k), NA_character_, std = std))
     if (is.na(v)) .ai_review_default[[k]] else v
   }, "")
 }
@@ -820,7 +1027,7 @@
 .ai_review_read <- function(path) {
   out <- .ai_review_company()
   if (is.null(path)) return(out)
-  for (f in c(file.path(path, study_layout()[["spec"]], "defaults.yml"), file.path(path, "study.yml"))) {
+  for (f in tflspec::.study_path(c("defaults", "study"), path)) {
     if (!file.exists(f)) next
     v <- .ai_review_file(f)
     out[!is.na(v)] <- v[!is.na(v)]
@@ -828,29 +1035,25 @@
   out
 }
 
-# The levels written into study.yml's ai: review (the three kinds), the rest
-# of the file as it is.  `levels`: figure, table, listing as the select's text.
-.ai_review_write <- function(path, levels) {
-  f <- file.path(path, "study.yml")
-  y <- yaml::read_yaml(f)
-  if (is.null(y)) y <- list()
-  if (!is.list(y$ai)) y$ai <- list()
-  y$ai$review <- stats::setNames(lapply(.ai_review_kinds, function(k) {
+# The levels written into study.yml's ai: review (the three kinds), every
+# other line of the file as it is (.yml_set_key(): its tags and comments
+# kept).  `levels`: figure, table, listing as the select's text.
+.aitab_review_write <- function(path, levels) {
+  f <- tflspec::.study_path("study", path)
+  review <- stats::setNames(lapply(.ai_review_kinds, function(k) {
     v <- levels[[k]]
     if (identical(v, "none")) "none" else as.integer(v)
   }), .ai_review_kinds)
-  yaml::write_yaml(y, f, fileEncoding = "UTF-8")
-  invisible(f)
+  .study_yml_write(.yml_set_key(.study_yml_lines(f), "review", review, under = "ai"), f)
 }
 
 # The agent's AGENTS.md written again with the study's settings now:
-# tflspec::tfl_ai_refresh_agents() fills it from study.yml and the inputs
+# tflplanner::tfl_ai_refresh_agents() fills it from study.yml and the inputs
 # recorded when the requests were written.  FALSE when the study has no
 # AGENTS.md yet, or the installed tflspec does not have the function.
 .ai_agent_refresh <- function(path) {
   if (!file.exists(file.path(path, "ai", "AGENTS.md"))) return(FALSE)
-  if (!exists("tfl_ai_refresh_agents", asNamespace("tflspec"), inherits = FALSE)) return(FALSE)
-  getExportedValue("tflspec", "tfl_ai_refresh_agents")(path)
+  tfl_ai_refresh_agents(path)
   TRUE
 }
 
@@ -859,7 +1062,7 @@
 .ai_review_set <- function(path, levels) {
   levels <- levels[.ai_review_kinds]
   if (identical(unname(.ai_review_read(path)), unname(unlist(levels)))) return(FALSE)
-  .ai_review_write(path, levels)
+  .aitab_review_write(path, levels)
   .ai_agent_refresh(path)
   TRUE
 }
@@ -891,7 +1094,7 @@
 .ai_run_read <- function(path) {
   out <- .ai_run_default
   if (is.null(path)) return(out)
-  for (f in c(file.path(path, study_layout()[["spec"]], "defaults.yml"), file.path(path, "study.yml"))) {
+  for (f in tflspec::.study_path(c("defaults", "study"), path)) {
     if (!file.exists(f)) next
     v <- .ai_run_file(f)
     if (!is.na(v)) out <- v
@@ -899,15 +1102,11 @@
   out
 }
 
-# The value written into study.yml's ai: run, the rest of the file as it is
+# The value written into study.yml's ai: run, every other line of the file
+# as it is (.yml_set_key(): its tags and comments kept)
 .ai_run_write <- function(path, value) {
-  f <- file.path(path, "study.yml")
-  y <- yaml::read_yaml(f)
-  if (is.null(y)) y <- list()
-  if (!is.list(y$ai)) y$ai <- list()
-  y$ai$run <- value
-  yaml::write_yaml(y, f, fileEncoding = "UTF-8")
-  invisible(f)
+  f <- tflspec::.study_path("study", path)
+  .study_yml_write(.yml_set_key(.study_yml_lines(f), "run", value, under = "ai"), f)
 }
 
 # The value set for a study: written into study.yml, the agent's files made
@@ -941,10 +1140,11 @@
   p <- trimws(gsub("\\", "/", as.character(p), fixed = TRUE))
   p <- gsub('^"|"$', "", p)
   p <- p[!is.na(p) & nzchar(p)]
-  d <- sub("/+$", "", normalizePath(dir, "/", mustWork = FALSE))
+  d <- sub("/+$", "", .ai_norm_path(dir))
   vapply(p, function(x) {
     if (!.ai_is_abs(x)) return(x)
-    n <- normalizePath(x, "/", mustWork = FALSE)
+    # (a file not there yet too: named as its folder is)
+    n <- .ai_norm_path(path.expand(x))
     if (startsWith(tolower(n), paste0(tolower(d), "/"))) substring(n, nchar(d) + 2L) else x
   }, "", USE.NAMES = FALSE)
 }
@@ -991,6 +1191,7 @@
     templates = if (is.null(x$templates)) NULL else isTRUE(x$templates),
     agent_reads = many(x$agent_reads),
     agent_max_reads = if (is.null(one(x$agent_max_reads))) NULL else as.integer(one(x$agent_max_reads)),
+    max_levels = if (is.null(one(x$max_levels))) NULL else as.integer(one(x$max_levels)),
     sheets = many(x$sheets),
     sheet_roles = if (length(roles)) as.list(stats::setNames(as.character(roles), names(roles))) else list())
   y <- y[!vapply(y, is.null, TRUE)]
@@ -1023,7 +1224,9 @@
     templates = if (is.null(y$templates)) NULL else isTRUE(y$templates),
     agent_reads = many(y$agent_reads),
     agent_max_reads = if (is.null(y$agent_max_reads)) NULL else as.integer(y$agent_max_reads),
+    max_levels = if (is.null(y$max_levels)) NULL else as.integer(y$max_levels),
     sheets = many(y$sheets),
+    datasets = many(y$datasets),
     sheet_roles = if (length(roles)) stats::setNames(as.character(roles), names(roles)))
 }
 
@@ -1035,9 +1238,7 @@
 # file could not be read (damaged, or a newer version of the format); `time`
 # when the file was written (its `written`, else its modified time).
 .ai_step1_prepared <- function(dir) {
-  ns <- asNamespace("tflspec")
-  if (!exists("tfl_ai_prepare_settings", envir = ns, inherits = FALSE)) return(list(x = NULL, error = NULL))
-  s <- tryCatch(get("tfl_ai_prepare_settings", envir = ns)(dir), error = function(e) e)
+  s <- tryCatch(tfl_ai_prepare_settings(dir), error = function(e) e)
   if (inherits(s, "error")) return(list(x = NULL, error = conditionMessage(s)))
   if (is.null(s)) return(list(x = NULL, error = NULL))
   time <- suppressWarnings(as.POSIXct(attr(s, "written"), format = "%Y-%m-%d %H:%M:%S"))
@@ -1050,20 +1251,10 @@
     language = one(s$language), templates = if (is.null(s$templates)) NULL else isTRUE(s$templates),
     agent_reads = many(s$agent_reads),
     agent_max_reads = if (is.null(s$agent_max_reads)) NULL else as.integer(s$agent_max_reads),
+    max_levels = if (is.null(s$max_levels)) NULL else as.integer(s$max_levels),
     sheets = many(s$sheets),
+    datasets = many(s$datasets),
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
-}
-
-# The paths of the settings `x` that are not there now: a data frame of
-# field and path (none: no rows).  The adam folder must be a folder, the rest files.
-.ai_step1_missing <- function(x) {
-  field <- c(rep("toc", length(x$toc)), rep("shells", length(x$shells)),
-             rep("adam", length(x$adam)), rep("adam_spec", length(x$adam_spec)),
-             rep("docs", length(x$docs)))
-  path <- c(x$toc, x$shells, x$adam, x$adam_spec, x$docs)
-  gone <- if (length(path)) ifelse(field == "adam", !dir.exists(path),
-                                   !file.exists(path) | dir.exists(path)) else logical()
-  data.frame(field = field[gone], path = path[gone], stringsAsFactors = FALSE)
 }
 
 # The sheet roles kept (named by sheet) taken to the sheets `sheets` the

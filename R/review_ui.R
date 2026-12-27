@@ -1,7 +1,7 @@
 # ============================================================================
-#  The Review tab (#288 phase 2)
+#  The Check tab (#288 phase 2)
 # ----------------------------------------------------------------------------
-#  A module: the toolbar (review again, with the data, as the programs read
+#  A module: the toolbar (check, with the data too, as the programs read
 #  it), the levels with their counts, the area and a search; on the left the
 #  reports (the report picker, each with its three counts), on the right the
 #  items.  A click on an item goes to it (the app's `jump`): the report
@@ -16,6 +16,9 @@
                         table = "Table", listing = "Listing", figure = "Figure",
                         data = "Data", program = "Programs", spec = "Definition files")
 .review_level_words <- c(error = "errors", check = "to check", hand = "to set by hand")
+# the same, counted ("2 to check")
+.review_count_words <- c(error = "%d errors", check = "%d to check", hand = "%d to set by hand")
+.review_count <- function(n, level, t) sprintf(t(.review_count_words[[level]]), n)
 .review_level_class <- c(error = "text-danger", check = "text-warning",
                          hand = "text-secondary")
 
@@ -26,11 +29,12 @@ review_ui <- function(id, lang = "en") {
   shiny::tagList(
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2",
-      .btn(ns("light"), t("Review"), class = "btn-sm btn-outline-primary"),
-      .btn(ns("data"), t("Review with the data"), class = "btn-sm btn-primary"),
+      .btn(ns("light"), t("Check now"), class = "btn-sm btn-outline-primary"),
+      .btn(ns("data"), t("Check with the data too"), class = "btn-sm btn-primary"),
       .btn(ns("deep"), t("Check as the programs read it"),
            class = "btn-sm btn-outline-secondary"),
-      shiny::uiOutput(ns("facts"), inline = TRUE)),
+      shiny::uiOutput(ns("facts"), inline = TRUE),
+      shiny::uiOutput(ns("checking"), inline = TRUE)),
     shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mb-2 rp-review-bar",
       shiny::checkboxGroupInput(ns("levels"), NULL, inline = TRUE,
@@ -51,16 +55,40 @@ review_ui <- function(id, lang = "en") {
         DT::DTOutput(ns("table")))))
 }
 
+# Where each row of a review is, as the list shows it: "analysis . id . field"
+.review_where <- function(r, t = tr) {
+  vapply(seq_len(nrow(r)), function(i) {
+    # (the scope word in the app's language: "review-scope:<word>" in the
+    # translations; as it is when there is none, as a sheet's name)
+    sc <- r$sheet[i]
+    k <- paste0("review-scope:", sc)
+    if (!identical(t(k), k)) sc <- t(k)
+    p <- c(sc, r$row[i], r$field[i])
+    paste(p[nzchar(p)], collapse = " \u00b7 ")
+  }, "")
+}
+
+# The errors of a report's analyses in a review, as its list says them:
+# "where: message" (none: character())
+.review_ard_errors <- function(r, output_id, t = tr) {
+  if (is.null(r) || !nrow(r)) return(character())
+  r <- r[r$level == "error" & r$area == "ard" & r$output_id %in% output_id, , drop = FALSE]
+  if (!nrow(r)) return(character())
+  unique(paste0(.review_where(r, t), ": ", gsub("\n\\s*", " ", r$message)))
+}
+
 # The module's server.  `review()` the review (a tfl_review in the app's
-# language), `rows()` the report list's rows (the picker's); `jump(row)`,
-# `apply_fix(row)`, `run_light()`, `run_data()`, `run_deep()` the app's.
+# language; the last check's, NULL for none), `rows()` the report list's rows (the picker's); `jump(row)`,
+# `run_light()`, `run_data()`, `run_deep()` the app's; `state()` the last
+# check: list(at = its time, NULL for none; changed = the study edited since;
+# running; left = the reports checked so far, c(done, total), while tflspec's
+# check of them goes on (R/check_bg.R)), NULL with no study.
 # Gives list(set_filter = function(output_id, level)).
 #' @noRd
-review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data,
-                          run_deep, lang = "en") {
+review_server <- function(id, review, rows, jump, run_light, run_data,
+                          run_deep, state = function() list(at = Sys.time()), lang = "en") {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
-    ns <- session$ns
     sel <- shiny::reactiveVal(".all")
     counts <- shiny::reactive({
       r <- review()
@@ -74,12 +102,14 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
     # the levels, each with its count
     shiny::observe({
       r <- review()
+      # (none yet: the words with no count)
       n <- vapply(names(.review_level_words), function(l) sum(r$level == l), 1L)
+      say <- function(l) if (is.null(r)) t(.review_level_words[[l]]) else .review_count(n[[l]], l, t)
       shiny::updateCheckboxGroupInput(
         session, "levels",
         choiceNames = lapply(names(.review_level_words), function(l) shiny::span(
           shiny::span(class = .review_level_class[[l]], "\u25cf"), " ",
-          sprintf("%d %s", n[[l]], t(.review_level_words[[l]])))),
+          say(l))),
         choiceValues = names(.review_level_words),
         selected = shiny::isolate(input$levels) %||% names(.review_level_words),
         inline = TRUE)
@@ -104,30 +134,17 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
     output$table <- DT::renderDT({
       r <- shown()
       shiny::req(!is.null(r))
-      where <- vapply(seq_len(nrow(r)), function(i) {
-        # (the scope word in the app's language: "review-scope:<word>" in the
-        # translations; as it is when there is none, as a sheet's name)
-        sc <- r$sheet[i]
-        k <- paste0("review-scope:", sc)
-        if (!identical(t(k), k)) sc <- t(k)
-        p <- c(sc, r$row[i], r$field[i])
-        paste(p[nzchar(p)], collapse = " \u00b7 ")
-      }, "")
+      where <- .review_where(r, t)
       dot <- sprintf('<span class="%s" title="%s">\u25cf</span>',
                      .review_level_class[r$level], htmltools::htmlEscape(t(.review_level_words[r$level])))
-      fix <- vapply(seq_len(nrow(r)), function(i) {
-        if (is.null(r$fix[[i]])) return("")
-        sprintf('<button type="button" class="btn btn-sm btn-outline-primary py-0" onclick="event.stopPropagation(); Shiny.setInputValue(\'%s\', %d, {priority: \'event\'})">%s</button>',
-                ns("apply"), i, htmltools::htmlEscape(t("Apply")))
-      }, "")
       d <- data.frame(level = dot,
                       report = ifelse(is.na(r$output_id), t("(the study)"), r$output_id),
                       where = htmltools::htmlEscape(where),
                       message = htmltools::htmlEscape(gsub("\n\\s*", " ", r$message)),
                       hint = sprintf('<span class="text-muted small">%s</span>',
                                      htmltools::htmlEscape(r$hint)),
-                      fix = fix, stringsAsFactors = FALSE)
-      names(d) <- c("", t("Report"), t("Location"), t("Item"), t("Hint"), "")
+                      stringsAsFactors = FALSE)
+      names(d) <- c("", t("Report"), t("Location"), t("Item"), t("Hint"))
       DT::datatable(d, rownames = FALSE, escape = FALSE, selection = "single",
                     options = list(dom = "tip", pageLength = 50, ordering = FALSE,
                                    autoWidth = FALSE,
@@ -136,32 +153,51 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
                                      list(width = "9em", targets = 1),
                                      list(width = "16%", targets = 2),
                                      list(width = "38%", targets = 3),
-                                     list(width = "28%", targets = 4),
-                                     list(width = "4em", targets = 5)),
+                                     list(width = "32%", targets = 4)),
                                    language = list(
-                                     emptyTable = t("Nothing to review."),
+                                     emptyTable = t("Nothing found."),
                                      info = t("_START_ to _END_ of _TOTAL_ items"),
                                      infoEmpty = "", infoFiltered = "",
                                      paginate = list(previous = t("Previous"), `next` = t("Next")))))
     }, server = FALSE)
     output$empty <- shiny::renderUI({
       r <- review()
-      if (is.null(r)) return(shiny::p(class = "small text-muted", t("Open a study to review it.")))
+      now <- state()
+      if (is.null(now)) return(shiny::p(class = "small text-muted", t("Open a study to check it.")))
+      # (no "nothing found" while the reports are still being checked)
+      if (isTRUE(now$running) && !NROW(r)) return(NULL)
+      if (is.null(now$at) && !isTRUE(now$running)) return(shiny::p(t("Not checked yet.")))
       if (!nrow(r)) return(shiny::div(class = "alert alert-success py-2 small",
-                                       t("Nothing to review: no error, nothing to check, nothing to set by hand.")))
+                                       t("Nothing found: no error, nothing to check, nothing to set by hand.")))
       NULL
     })
     output$facts <- shiny::renderUI({
       r <- review()
+      now <- state()
+      if (is.null(r) || is.null(now$at)) return(NULL)
+      last <- if (!is.null(now$at)) shiny::span(
+        class = "small", sprintf(t("Last check: %s"), format(now$at, "%Y-%m-%d %H:%M")),
+        if (isTRUE(now$changed) && !isTRUE(now$running)) {
+          shiny::span(class = "text-warning", t("The study has changed since."))
+        })
       made <- attr(r, "facts_made")
       of <- attr(r, "facts_of") %||% character()
       if (is.null(made) || all(is.na(made)) || !length(of)) {
-        return(shiny::span(class = "small text-muted",
-                           t("The checks against the data have not run yet. Press [Review with the data] to read the datasets once (not again until a file changes).")))
+        return(shiny::tagList(last, shiny::span(
+          class = "small text-muted",
+          t("The checks against the data have not run yet. Press [Check with the data too] to read the datasets once (not again until a file changes)."))))
       }
+      shiny::tagList(last, shiny::span(
+        class = "small text-muted",
+        sprintf(t("Against the data as read %s (%s)"),
+                format(made, "%Y-%m-%d %H:%M"), paste(of, collapse = ", "))))
+    })
+    output$checking <- shiny::renderUI({
+      if (!isTRUE(state()$running)) return(NULL)
+      n <- state()$left
+      if (is.null(n)) return(shiny::span(class = "small text-muted", t("Checking ...")))
       shiny::span(class = "small text-muted",
-                  sprintf(t("Against the data as read %s (%s)"),
-                          format(made, "%Y-%m-%d %H:%M"), paste(of, collapse = ", ")))
+                  sprintf(t("Checking report by report: %d of %d"), n[["done"]], n[["total"]]))
     })
     output$off <- shiny::renderUI({
       off <- attr(review(), "off") %||% character()
@@ -176,12 +212,6 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
       shiny::req(length(i) == 1L, !is.null(r), i >= 1L, i <= nrow(r))
       jump(r[i, , drop = FALSE])
     })
-    shiny::observeEvent(input$apply, {
-      r <- shown()
-      i <- input$apply
-      shiny::req(i <= nrow(r))
-      apply_fix(r[i, , drop = FALSE])
-    })
     shiny::observeEvent(input$light, run_light())
     shiny::observeEvent(input$data, run_data())
     shiny::observeEvent(input$deep, run_deep())
@@ -193,6 +223,10 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
 }
 
 # output_id x level counts (the study's rows under ".study")
+# (the review's counts not made yet: no report's, "..." on the list)
+.review_counts_waiting <- function() {
+  structure(data.frame(output_id = character(), stringsAsFactors = FALSE), waiting = TRUE)
+}
 .review_counts <- function(r) {
   id <- ifelse(is.na(r$output_id), ".study", r$output_id)
   ids <- unique(id)
@@ -227,6 +261,13 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
   } else if (identical(area, "figure") && identical(sheet, "report")) {
     # a figure's ARD source and its analyses: the figure's step 2
     out$go <- "ard"
+  } else if (identical(sheet, "file")) {
+    # a file the opening could not read: the Study page lists them, with the
+    # button that reads them again
+    out$nav <- list(nav = "study")
+  } else if (identical(area, "spec") && identical(sheet, "report") && !is.na(id)) {
+    # tflspec's check of the template's arguments: the content step
+    out$go <- "content"
   } else if (sheet %in% report_sheets()) {
     out$go <- "report_spec"
     out$nav <- list(page_right = "spec", page_sheet = sheet)
@@ -234,10 +275,8 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
     out$keycols <- keys[[sheet]] %||% character()
   } else if (identical(sheet, "codelists")) {
     out$go <- "adata"
-    ad <- .adata_rows(p, id)
-    v <- sub(" / .*$", "", key)
-    if (nrow(ad)) out$inputs <- list(ard_adata_pick = ad$data_id[1L], adata_cl_pick = v)
-    out$grid <- "adata_cl_hot"
+    out$inputs <- list(rep_cl_pick = sub(" / .*$", "", key))
+    out$grid <- "rep_cl_hot"
     out$keycols <- "value"
     out$key <- if (grepl(" / ", key, fixed = TRUE)) sub("^.*? / ", "", key) else ""
   } else if (sheet %in% c("datasets", "populations") || identical(area, "data")) {
@@ -257,16 +296,18 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
     out$grid <- if (identical(sheet, "listings")) "hot_lf_listings" else "hot_lf_cols"
     out$row_index <- if (identical(sheet, "listing_cols")) suppressWarnings(as.integer(key)) else 1L
   } else if (identical(sheet, "design")) {
-    m <- regmatches(key, regexec("^([a-z]+)\\[([0-9]+)\\]", key))[[1L]]
-    sec <- if (length(m)) m[2L] else if (nzchar(key)) sub(" .*$", "", key) else "plot"
-    # (the data steps and code lists are the first step's)
-    out$go <- if (sec %in% .pd_step_secs$data) "adata" else "designer"
-    i <- if (length(m)) as.integer(m[3L]) else 1L
-    out$inputs <- list(pd_act = list(op = "sel", sec = sec, i = i))
+    # (a figure is made in the content step, as a table is)
+    out$go <- "content"
   } else if (identical(sheet, "_tflplanner")) {
     out$nav <- list(nav = "outputs")
   } else if (identical(area, "program")) {
     out$go <- "report_spec"
+  } else if (is.na(id)) {
+    # (tflspec's check of the study's own settings, its files)
+    out$nav <- list(nav = "study")
+  } else {
+    # (its row of a card with no sheet here: the content step)
+    out$go <- "content"
   }
   out
 }
@@ -284,6 +325,19 @@ $(document).on('shiny:connected', function() {
     function focus(tries) {
       if (!x.grid) return;
       var el = document.getElementById(x.grid);
+      // (a grid in a folded box is drawn once the box is open: gone on with
+      // when it has been, not with the rows of the time before)
+      var box = el && el.closest('details');
+      if (box && !box.open) {
+        var on = function(e) {
+          if (e.name !== x.grid) return;
+          $(document).off('shiny:value', on);
+          setTimeout(function() { focus(0); }, 50);
+        };
+        $(document).on('shiny:value', on);
+        box.open = true;
+        return;
+      }
       var w = el && window.HTMLWidgets ? HTMLWidgets.find('#' + x.grid) : null;
       var hot = w && w.hot;
       if (!hot || !el.offsetParent) {

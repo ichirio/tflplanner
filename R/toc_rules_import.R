@@ -23,15 +23,15 @@
 #' `sheet` and `header_row` (named by the file's name), `map`, `id_rule`,
 #' `type_from`, `overrides` (the set's settings changed for the study).
 #'
-#' Two example TOCs come with the package, made from the sample study
-#' (SAMPLE-01): `system.file("extdata", "SAMPLE-01_TOC.xlsx", package =
-#' "tflplanner")` -- its reports as a company TOC (the header on row 2,
-#' section heading rows, Shell Number, Phase, Topline, Title1-3,
-#' Population, Footnote1-2, a shell sheet per report) -- and
-#' `SAMPLE-01_TOC_changed.xlsx`, the same with two rows changed (a title,
-#' a footnote).  Taken into the sample study, the first gives its reports
-#' their sections (and the Topline batch) and, taken in again, changes
-#' nothing; the second, taken in after it, shows those two.
+#' Two example TOCs come with the package (the fixture study of the tests):
+#' `system.file("extdata", "SAMPLE-01_TOC.xlsx", package = "tflplanner")` --
+#' 17 reports as a company TOC (the header on row 2, section heading rows,
+#' Shell Number, Phase, Topline, Title1-3, Population, Footnote1-2, a shell
+#' sheet per report) -- and `SAMPLE-01_TOC_changed.xlsx`, the same with two
+#' rows changed (a title, a footnote).  Taken into a study that has those
+#' reports, the first gives them their sections (and the Topline batch)
+#' and, taken in again, changes nothing; the second, taken in after it,
+#' shows those two.
 #'
 #' @param sources The TOC files (paths) or `toc_source`s.
 #' @param rules What [toc_rules()] returned.
@@ -55,7 +55,7 @@
 #' r <- toc_import_read(f, toc_rules(home = tempfile()))
 #' r$reports[c("output_id", "label")]
 #'
-#' # the example TOC made from the sample study
+#' # an example TOC that comes with the package
 #' f <- system.file("extdata", "SAMPLE-01_TOC.xlsx", package = "tflplanner")
 #' r <- toc_import_read(f, toc_rules(home = tempfile()))
 #' r$id_rule
@@ -178,7 +178,7 @@ toc_import_read <- function(sources, rules = toc_rules(), profile = NULL,
   labs <- .toc_labels(rows)
   # each row's cells as given (a heading row's text is in any column)
   given <- lapply(seq_len(nrow(rows)), function(i) {
-    v <- c(unlist(rows[i, intersect(c(.toc_items, .toc_extra_items), names(rows))]),
+    v <- c(unlist(rows[i, intersect(c(tflspec::.toc_fields, .toc_extra_items), names(rows))]),
            rows$titles[[i]], rows$footnotes[[i]])
     unique(v[!is.na(v)])
   })

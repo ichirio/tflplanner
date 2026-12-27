@@ -1,13 +1,17 @@
+spec_version: 3
 id: F-14-2-2
 kind: figure
 label: KM plot of the time to first skin disorder
-extends:
-  - defaults
+template:
+  name: [tflspec_v1/page_standard, tflspec_v1/style_figure]
 data:
-  source: code
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
 content: !r |-
   arms <- c("Drug X", "Control")
-  km_df <- adtte[adtte$PARAMCD == "TTSKIN" & adtte$SAFFL == "Y", ]
+  # adsl_sub: the subjects of the report's analysis set, made before this code
+  km_df <- adtte[adtte$PARAMCD == "TTSKIN" & adtte$USUBJID %in% adsl_sub$USUBJID, ]
   km_df$TRT01A <- factor(km_df$TRT01A, levels = arms)
   km_fit <- survfit2(Surv(AVAL, 1 - CNSR) ~ TRT01A, data = km_df)
 
@@ -45,13 +49,13 @@ content: !r |-
     plot_layout(heights = c(1, tfl_num("risk_height", "km")))
   tfl_check(plot)
   content <- plot
+tokens:
+  OUTPUT_TITLE: Kaplan-Meier Plot of Time to First Treatment-Emergent Skin Disorder
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
-      left: x = censored.  The number at risk is that of Table 14.2.2.
-  tokens:
-    OUTPUT_TITLE: Kaplan-Meier Plot of Time to First Treatment-Emergent Skin Disorder
-    OUTPUT_POPULATION: Safety Analysis Set
+      left: x = censored.
   rtf_page:
     orientation: landscape
   report:

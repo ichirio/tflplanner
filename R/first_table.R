@@ -142,7 +142,9 @@ catalog_name_clashes <- function(x, files) {
 #' `== "Y"`, added when missing), one analysis of the numeric variables
 #' (summarized) and one of the rest (counted), the report (a Table, added when missing)
 #' and its `tables` row (the group as columns, one group per variable) and
-#' `variables` rows (their order, and the data's labels).
+#' `variables` rows (their order, and the data's labels).  The subjects per
+#' group (`BIGN`), which a column header's N (`{n}`) reads, when the
+#' analyses are one by one, or when the report's header prints N.
 #'
 #' @param x A `tflplanner`.
 #' @param output_id The report.
@@ -154,8 +156,9 @@ catalog_name_clashes <- function(x, files) {
 #' @param description The report's description.
 #' @param stack Run the analyses together, with `cards::ard_stack()` (a
 #'   `STACK` analysis with the data, analysis set and group, the numeric and
-#'   the other variables inside it; it counts the subjects per group and in
-#'   all), rather than one by one (`GROUPN`, `CONT`, `CAT`).  Not when a
+#'   the other variables inside it; it counts the subjects in all, and per
+#'   group unless the report has `BIGN`: `.by_stats = FALSE`), rather than
+#'   one by one (`BIGN`, `CONT`, `CAT`).  Not when a
 #'   subject of the analysis set has no group: `ard_stack()` leaves them
 #'   out (the result's attribute `group_missing` says how many).
 #' @return The `tflplanner`.
@@ -177,7 +180,7 @@ first_table <- function(x, output_id, path, data, population, group,
   }
   if (!length(variables)) stop("Choose the variables of the rows.", call. = FALSE)
   if (nrow(ard_rows(x, "analyses", id))) {
-    stop("'", id, "' has analyses already: edit them in step ", .step_no("ard"), " (ARD).",
+    stop("'", id, "' has analyses already: edit them in step ", .step_no("ard"), " (analysis).",
          call. = FALSE)
   }
   kind <- vapply(variables, function(v) .column_kind(data[[v]]), "")
@@ -195,8 +198,7 @@ first_table <- function(x, output_id, path, data, population, group,
   x <- .first_population(x, dsn, population)
   pop <- attr(x, "population_id")
 
-  # the report; the subjects per group (the N of the column headers), then
-  # one analysis per call: the numeric variables together (CONT), the
+  # the report; one analysis per call: the numeric variables together (CONT), the
   # categorical ones together (CAT) -- the table's rows keep the order the
   # variables were chosen in (the variables sheet's `order`)
   if (!id %in% x$outputs$output_id) {
@@ -228,15 +230,18 @@ first_table <- function(x, output_id, path, data, population, group,
       stringsAsFactors = FALSE, row.names = NULL)
   } else {
     data.frame(
-      analysis_id = c("GROUPN", names(groups)),
-      label = c("Subjects per group", rep(NA, length(groups))),
-      method = c("cards::ard_tabulate", methods),
-      dataset = dsn, population_id = pop,
-      by = c(NA, rep(group, length(groups))),
-      variables = c(group, vars),
+      analysis_id = names(groups), label = rep(NA_character_, length(groups)),
+      method = unname(methods), dataset = dsn, population_id = pop,
+      by = group, variables = unname(vars),
       stringsAsFactors = FALSE, row.names = NULL)
   }
   x <- set_ard_rows(x, "analyses", id, an)
+  # the subjects per group (BIGN): what a header's N reads -- one by one
+  # always, a stack when the header prints N (it then does not count them
+  # itself)
+  # (written as the cards function, as the others here)
+  x <- .starter_bign(x, id, group, list(dataset = dsn, population_id = pop),
+                     method = "cards::ard_tabulate", always = !isTRUE(stack))
 
   # the table: the group as columns, one group per variable
   tb <- sheet_rows(x, "tables", id)
@@ -347,6 +352,8 @@ first_table <- function(x, output_id, path, data, population, group,
 #' * one `hierarchical` analysis by the group, over the hierarchy, its
 #'   denominator the analysis set (`over_variables = TRUE`: the "any event"
 #'   row, named in the table's `overall_label`: `"Any TEAE"`);
+#' * when the column header prints N (`{n}`): the subjects per group
+#'   (`BIGN`: the set's subjects counted by the group), which it reads;
 #' * the table: the group as columns, the outer terms as groups and the
 #'   innermost as rows, by frequency (most first) within each group;
 #' * the column header (the standards' `"Arm (N=n) n (%), SOC / PT"`), a
@@ -402,7 +409,7 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
     stop("The subject-level data have no ", paste(miss, collapse = ", "), ".", call. = FALSE)
   }
   if (nrow(ard_rows(x, "analyses", id))) {
-    stop("'", id, "' has analyses already: edit them in step ", .step_no("ard"), " (ARD).", call. = FALSE)
+    stop("'", id, "' has analyses already: edit them in step ", .step_no("ard"), " (analysis).", call. = FALSE)
   }
   if (.is_blank(where)) where <- NA_character_
   if (.is_blank(grade)) grade <- NA_character_
@@ -437,7 +444,7 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
   x <- .ensure_pop_adata(x, id, pop)
   subj <- attr(x, "data_id")
   rec <- .adata_free_name(x, id, .adata_default_name(dsn, pop))
-  x <- set_analysis_data(x, id, rec, from = dsn, subjects = subj, where = where)
+  x <- set_analysis_data(x, id, rec, from = dsn, subjects_in = subj, where = where)
 
   # the analysis: the hierarchy by the group, percents of the set's subjects
   # (its name: the records' -- AE; TEAE for the treatment-emergent ones)
@@ -519,8 +526,80 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
       (!nrow(inh) || .is_blank(inh$pages_max_rows[1L]))) ly$pages_max_rows[1L] <- "22"
   x <- set_sheet_rows(x, "layout", id, ly)
 
+  # a header that prints N ({n}): the analysis set's subjects (BIGN)
+  x <- .starter_bign(x, id, group, list(data = subj))
+
   if (!is.na(total) && nzchar(trimws(total))) x <- set_total_column(x, id, total)
   x
+}
+
+# Does a report's column header print the subjects per group (`{n}`,
+# `{n1}`, `{n:sum}`)?  Its own lines, else the ones it takes from the
+# study: the sheets' study rows of a view built before tflspec#1078, else,
+# with a spec, the header of the report resolved -- its template chain's,
+# the study's copy of its series (#964)
+.header_asks_n <- function(x, output_id) {
+  h <- sheet_rows(x, "col_header", output_id)
+  if (!nrow(h)) h <- inherited_rows(x, "col_header", output_id)
+  txt <- h$text[!is.na(h$text)]
+  if (!nrow(h)) txt <- .spec_header_texts(x, output_id)
+  any(grepl("\\{n[0-9]*(:[^}]*)?\\}", txt))
+}
+
+# The texts of the column header of a report resolved (its plan_col_header()
+# items' lines, as tflspec reads them for BIGN's N); none with no spec, a
+# report the spec has not, or a definition that does not hold
+.spec_header_texts <- function(x, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
+  if (is.null(o)) return(character())
+  r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  items <- r$content
+  if (!is.list(items) || inherits(items, "tfl_r")) return(character())
+  txt <- lapply(items, function(it) {
+    if (!is.list(it) || !identical(sub("^.*::", "", it$fn %||% ""), "plan_col_header")) return(NULL)
+    as.character(unlist(list(it$args$header, it$args$lines), use.names = FALSE))
+  })
+  txt <- unlist(txt, use.names = FALSE)
+  txt[!is.na(txt)]
+}
+
+# The header's N is the report's BIGN analysis, and only BIGN's
+# (tflspec#969): the subjects counted by the group, first among the
+# report's analyses (`from`: where the subjects are -- `data`, an analysis
+# data, or `dataset` and `population_id`; `method`: the keyword, or the
+# cards function a starter writes its analyses as).  A stack by the group
+# then does not count them again (`.by_stats = FALSE`, as stack_group()
+# writes it: two counts are review rule A13).  Written when the report's
+# header asks for N, or `always`; a report with a BIGN keeps it.
+.starter_bign <- function(x, output_id, group, from, method = "categorical",
+                          always = FALSE) {
+  if (!always && !.header_asks_n(x, output_id)) return(x)
+  a <- ard_rows(x, "analyses", output_id)
+  a$output_id <- NULL
+  for (cn in c(names(from), "parent", "args", "by")) {
+    if (!cn %in% names(a)) a[[cn]] <- rep(NA_character_, nrow(a))
+  }
+  st <- which(a$method %in% .stack_fn & .is_blank_v(a$parent) &
+                vapply(a$by, function(v) group %in% .split_bar(v), NA))
+  st <- st[vapply(st, function(i) isTRUE(.stack_flags_of(a$args[i])$flags[[".by_stats"]]), NA)]
+  if ("BIGN" %in% a$analysis_id && !length(st)) return(x)
+  for (i in st) {
+    f <- .stack_flags_of(a$args[i])
+    f$flags[[".by_stats"]] <- FALSE
+    a$args[i] <- .stack_args(f$flags, f$other)
+  }
+  if (!"BIGN" %in% a$analysis_id) {
+    b <- a[0L, , drop = FALSE]
+    b[1L, ] <- NA
+    b$analysis_id <- "BIGN"
+    b$label <- "Subjects per group"
+    b$method <- method
+    for (cn in names(from)) b[[cn]] <- from[[cn]]
+    b$variables <- group
+    a <- rbind(b, a)
+  }
+  set_ard_rows(x, "analyses", output_id, a)
 }
 
 # A grade's levels, mildest first: a factor's own, the usual severities
@@ -536,32 +615,28 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
   sort(u)
 }
 
-# Does a report's ARD count the subjects per group (the N of the column
-# headers)?  An analysis of the group itself, not by anything, or a
-# total_n by the group.
+# Does a report's ARD give the column headers their N, the subjects per
+# group?  The header's N is the report's BIGN analysis, and only BIGN's
+# (tflspec#969): a BIGN that counts the group (in its variables or its
+# by).  A stack or a hierarchy that counts them too is not read for it.
 .has_group_n <- function(x, output_id, group) {
   a <- ard_rows(x, "analyses", output_id)
   if (!nrow(a) || is.na(group)) return(FALSE)
-  stacks <- a$method %in% .stack_fn & a$by %in% group
-  stacks[stacks] <- vapply(a$args[stacks], function(g)
-    isTRUE(.stack_flags_of(g)$flags[[".by_stats"]]), NA)
-  kw <- .method_kw(a$method)
-  # (a hierarchy counted of a denominator: its rows count the
-  # denominator's subjects per group too)
-  den <- if (is.null(a$denominator)) rep(NA_character_, nrow(a)) else a$denominator
-  hier <- kw %in% c("hierarchical", "cards::ard_stack_hierarchical") &
-    vapply(a$by, function(b) group %in% .split_bar(b), NA) & !is.na(den) & nzchar(den)
-  any((kw %in% c("categorical", "subjects") & a$variables %in% group &
-         is.na(a$by)) |
-        (kw %in% "total_n" & a$by %in% group) | stacks | hier)
+  b <- a[a$analysis_id %in% "BIGN", , drop = FALSE]
+  any(vapply(seq_len(nrow(b)), function(i)
+    group %in% c(.split_bar(b$variables[i]), .split_bar(b$by[i])), NA))
 }
 
 #' Count the subjects per group for a report's column headers
 #'
 #' Adds to the report's ARD analyses the subjects per group, which clinical
-#' reporting calls big N (`GROUPN`: the group counted, by nothing) -- what
-#' the column headers' `(N={n})` read --
-#' with the data and analysis set of its first analysis.
+#' reporting calls big N (`BIGN`: the group counted, by nothing) -- what
+#' the column headers' `(N={n})` read, and the only analysis they read it
+#' from -- with the data and analysis set of its first analysis (its
+#' denominator, when it has one).  A stack by the group then does not count
+#' them again (`.by_stats = FALSE`).  A report whose `BIGN` counts the
+#' group already is left as it is; one whose `BIGN` counts something else
+#' is an error.
 #'
 #' @param x A `tflplanner`.
 #' @param output_id The report.
@@ -573,30 +648,31 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' x <- add_group_n(s$planner, "T-14-1-1", "TRT01A")  # the subjects per group, for (N=n)
-#' ard_rows(x, "analyses", "T-14-1-1")$analysis_id
+#' # (14.3.6.1 has no BIGN; its analyses count by TRT01A, the group)
+#' x <- add_group_n(s$planner, "14.3.6.1", "TRT01A")  # the subjects per group, for (N=n)
+#' ard_rows(x, "analyses", "14.3.6.1")$analysis_id
 #' }
 #' options(old)
 #' @export
 add_group_n <- function(x, output_id, group) {
   a <- ard_rows(x, "analyses", output_id)
   if (!nrow(a)) stop("'", output_id, "' has no analyses.", call. = FALSE)
-  id <- "GROUPN"
-  while (id %in% a$analysis_id) id <- paste0(id, "_")
+  # (one BIGN a report: the header reads the one named so)
+  if ("BIGN" %in% a$analysis_id && !.has_group_n(x, output_id, group)) {
+    stop("'", output_id, "' has a BIGN that does not count ", group, ": count it by ",
+         group, " in step ", .step_no("ard"), " (analysis).", call. = FALSE)
+  }
+  # the subjects: the first analysis's denominator, else its own data
   first <- a[1L, , drop = FALSE]
-  new <- a[0L, , drop = FALSE]
-  new[1L, ] <- NA
-  new$analysis_id <- id
-  new$label <- "Subjects per group"
-  new$method <- "cards::ard_tabulate"
-  new$dataset <- first$dataset
-  new$population_id <- first$population_id
-  new$variables <- group
-  new$output_id <- NULL
-  a$output_id <- NULL
-  set_ard_rows(x, "analyses", output_id, rbind(new, a))
+  den <- first$denominator %||% NA_character_
+  from <- if (!.is_blank(den)) list(data = den) else {
+    f <- list(dataset = first$dataset, population_id = first$population_id,
+              data = first$data %||% NA_character_)
+    f[!vapply(f, .is_blank, NA)]
+  }
+  .starter_bign(x, output_id, group, from, method = "cards::ard_tabulate", always = TRUE)
 }
 
 #' A Total column for a report
@@ -622,11 +698,11 @@ add_group_n <- function(x, output_id, group) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' x <- set_total_column(s$planner, "T-14-1-1", "All subjects")  # switch it on
-#' x$sheets$tables[x$sheets$tables$output_id == "T-14-1-1", c("output_id", "total", "total_position")]
-#' x <- set_total_column(x, "T-14-1-1", NULL)  # and off again
+#' x <- set_total_column(s$planner, "14.1.2", "All subjects")  # switch it on
+#' x$sheets$tables[x$sheets$tables$output_id == "14.1.2", c("output_id", "total", "total_position")]
+#' x <- set_total_column(x, "14.1.2", NULL)  # and off again
 #' }
 #' options(old)
 #' @export
@@ -724,7 +800,7 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
     stop("The data have no ", paste(miss, collapse = ", "), ".", call. = FALSE)
   }
   if (nrow(lf_rows(x, "listing_cols", id))) {
-    stop("'", id, "' has columns already: edit them in step ", .step_no("content"), " (Content).",
+    stop("'", id, "' has columns already: edit them in step ", .step_no("content"), " (content).",
          call. = FALSE)
   }
   cd <- .catalog_dataset(x, path)
@@ -733,11 +809,12 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
     x <- add_output(x, id, description = description, type = "listing")
   }
   start <- intersect(c("ASTDT", "ASTDTM", "ADT", "ADTM"), names(data))[1L]
-  sort <- unique(stats::na.omit(c(group, intersect("USUBJID", names(data)), start)))
+  key <- .adata_subject_key(x)
+  sort <- unique(stats::na.omit(c(group, intersect(key, names(data)), start)))
   cols <- unique(c(group, columns))
   x <- set_lf_rows(x, "listings", id, data.frame(
-    type = .std_setting("listing_type", "multiline"), dataset = cd$dataset,
-    max_rows = .std_setting("listing_max_rows", NA_character_),
+    type = .copy_setting("listing_type", "multiline"), dataset = cd$dataset,
+    max_rows = .copy_setting("listing_max_rows", NA_character_),
     sort = if (length(sort)) paste(sort, collapse = " | ") else NA_character_,
     stringsAsFactors = FALSE))
   lab <- vapply(cols, function(v) {
@@ -748,7 +825,7 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
     vars = cols, label = lab,
     width = vapply(seq_along(cols), function(i)
       as.character(.guess_width(data[[cols[i]]], lab[i])), ""),
-    collapse_repeats = ifelse(cols %in% c(group, "USUBJID"), "TRUE", NA),
+    collapse_repeats = ifelse(cols %in% c(group, key), "TRUE", NA),
     stringsAsFactors = FALSE))
 }
 
@@ -783,15 +860,32 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
   }, "")
 }
 
-# The catalog's rows with a folder's rows (`now`, as edited) put back in
-# the place the folder's first row was; the other folders' rows as they were
-.datasets_put_back <- function(full, now, pill) {
-  mine <- .dataset_pill(full$path, full$level) == pill
-  at <- if (any(mine)) which(mine)[1L] else nrow(full) + 1L
-  rest <- seq_len(nrow(full))[!mine]
-  now <- now[, names(full), drop = FALSE]
-  out <- rbind(full[rest[rest < at], , drop = FALSE], now,
-               full[rest[rest > at], , drop = FALSE])
+# The catalog's rows with a folder's grid (`now`, as edited) put back.  The
+# grid shows the folder's rows that are `shown` (those with a file,
+# 1-10-1-2); each grid row goes back to the place of the row it shows, and
+# every other row -- another folder's, or one not shown -- stays as it was,
+# where it was.  The same number of rows: an edit, row for row.  Rows added
+# or removed: the rows kept are found by their dataset and path, a row
+# removed leaves, a row added goes after the folder's last row shown.
+.datasets_put_back <- function(full, now, pill, shown = rep(TRUE, nrow(full))) {
+  now <- .drop_blank_rows(now[, names(full), drop = FALSE])
+  n <- nrow(full)
+  slots <- which(.dataset_pill(full$path, full$level) == pill & shown)
+  idx <- seq_len(n)
+  if (length(slots) == nrow(now)) {
+    idx[slots] <- n + seq_len(nrow(now))
+    added <- integer()
+  } else {
+    key <- function(x) {
+      k <- paste(x$dataset, x$path, sep = "\r")
+      paste(k, stats::ave(seq_along(k), k, FUN = seq_along))
+    }
+    j <- match(key(full[slots, , drop = FALSE]), key(now))
+    idx[slots] <- n + j
+    added <- n + setdiff(seq_len(nrow(now)), j)
+  }
+  idx <- append(idx, added, after = if (length(slots)) slots[length(slots)] else n)
+  out <- rbind(full, now)[idx[!is.na(idx)], , drop = FALSE]
   rownames(out) <- NULL
   out
 }

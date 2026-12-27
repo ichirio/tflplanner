@@ -1,0 +1,40 @@
+# The study's code lists, by name: the arms, in the order of the tables, and the
+# values the data hold for the variables whose list is cut to them.
+codelists:
+  TRT01A:
+    - {value: Placebo}
+    - {value: Drug A 10 mg}
+    - {value: Drug A 20 mg}
+  TRT01P:
+    - {value: Placebo}
+    - {value: Drug A 10 mg}
+    - {value: Drug A 20 mg}
+  RACE:
+    - {value: WHITE, label: White}
+    - {value: BLACK OR AFRICAN AMERICAN, label: Black or African American}
+    - {value: ASIAN, label: Asian}
+    - {value: OTHER, label: Other}
+  ETHNIC:
+    - {value: HISPANIC OR LATINO, label: Hispanic or Latino}
+    - {value: NOT HISPANIC OR LATINO, label: Not Hispanic or Latino}
+    - {value: NOT REPORTED, label: Not Reported}
+  # the reference range category of a laboratory value, at baseline and after it
+  BNRIND:
+    - {value: LOW, label: Low}
+    - {value: NORMAL, label: Normal}
+    - {value: HIGH, label: High}
+  ANRIND:
+    - {value: LOW, label: Low}
+    - {value: NORMAL, label: Normal}
+    - {value: HIGH, label: High}
+  PARAMCD:
+    - {value: HGB, label: Hemoglobin (g/L)}
+    - {value: NEUT, label: Neutrophils (10^9/L)}
+    - {value: PLAT, label: Platelets (10^9/L)}
+    - {value: ALT, label: Alanine Aminotransferase (U/L)}
+    - {value: AST, label: Aspartate Aminotransferase (U/L)}
+    - {value: BILI, label: Bilirubin (umol/L)}
+    - {value: SYSBP, label: Systolic Blood Pressure (mmHg)}
+    - {value: DIABP, label: Diastolic Blood Pressure (mmHg)}
+    - {value: PULSE, label: Pulse Rate (beats/min)}
+    - {value: WEIGHT, label: Weight (kg)}

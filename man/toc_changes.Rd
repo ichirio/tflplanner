@@ -24,8 +24,10 @@ before, not in this one) --, \code{type_now}, \code{type_toc}, \code{guessed}),
 \code{lines} (one row a title or footnote line that changes: \code{output_id},
 \code{sheet}, \code{line} (its place among the TOC's lines), \code{now}, \code{toc},
 \code{action} -- \code{"add"}, \code{"update"}, \code{"remove"} (the TOC dropped a line not
-edited here), \code{"ask"} (edited here and changed in the TOC) or \code{"move"}
-(a line added here, now after the TOC's lines: \code{to}) -- and \code{to}, the
+edited here), \code{"ask"} (edited here and changed in the TOC), \code{"move"}
+(a line added here, now after the TOC's lines: \code{to}) or \code{"unset"} (a
+footnote line of the report's template the TOC's footnotes do not have:
+the report leaves it out) -- and \code{to}, the
 line it will be), \code{kept} (the lines edited here the TOC did not
 change: kept unless chosen), \code{info} (one row an item of a report's
 information that differs: \code{output_id}, \code{name} (\code{"OUTPUT_LABEL"},
@@ -49,6 +51,10 @@ the TOC did not change it as when it did.  The lines added here are not
 compared: they stay, after the TOC's lines.  The report's information --
 its label, title and analysis set text (those the study's pages say) and
 its section -- is compared the same way.
+
+What a report prints already is no line of its own: the title and the
+analysis set where the page header prints them, a footnote its template or
+its footer has.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

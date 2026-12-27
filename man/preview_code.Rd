@@ -34,7 +34,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (a few seconds: it runs the report's code)
 s <- create_sample_study(run = FALSE)
 # runs the listing's program up to its report in a fresh R process
-res <- preview_code(s, "L-16-2-7")
+res <- preview_code(s, "16.2.7")
 res$error  # NULL: the code ran
 }
 options(old)

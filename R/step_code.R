@@ -90,17 +90,28 @@ set_report_datasets <- function(x, output_id, datasets) {
 # Is the step the report's own code?
 .is_code_step <- function(x, output_id, step) !is.na(step_code(x, output_id, step))
 
-# What a step of its own code leaves
-.step_leaves <- function(type, step) {
-  if (identical(step, "content")) "content" else if (identical(type, "figure")) "df" else "data"
+# Does a report's own code of `step` have its ARD (`ard`) in reach?  A
+# figure's as its ARD source says.  A table's content code: when the data
+# before it makes `ard` (the report's ARD read by the program, or the data
+# step's own code leaving it).  A table's data step of its own code
+# makes its data itself (its ARD, when it has one, is what its definition's
+# data step reads); a listing has none.
+.code_reads_ard <- function(x, output_id, type = report_info(x, output_id)$type,
+                            step = "data") {
+  if (identical(type, "figure")) return(!identical(.fig_ard_source(x, output_id)$kind, "none"))
+  identical(type, "table") && identical(step, "content") && .data_part_makes_ard(x, output_id)
 }
 
-# Does a report's own code have its ARD (`ard`) in reach?  A figure's as its
-# ARD source says.  A table's data step of its own code makes its data
-# itself (its ARD, when it has one, is what its definition's data step
-# reads); a listing has none.
-.code_reads_ard <- function(x, output_id, type = report_info(x, output_id)$type) {
-  identical(type, "figure") && !identical(.fig_ard_source(x, output_id)$kind, "none")
+# Does what runs before a table's content code assign `ard`?  A data step of
+# its own code is given no ARD, so only its code can; else the data part of
+# the program as written.  TRUE when it cannot be told (the program is not
+# made, or the code does not read as R: U01 says so)
+.data_part_makes_ard <- function(x, output_id) {
+  tryCatch({
+    code <- step_code(x, output_id, "data")
+    if (is.na(code)) code <- .with_study_code(.report_program(x, output_id, part = "data"))
+    "ard" %in% .tflspec_fn(".code_assigned")(parse(text = code, keep.source = FALSE))
+  }, error = function(e) TRUE)
 }
 
 # A step's code checked against the rules (tflspec::tfl_check_code()): the
@@ -111,7 +122,9 @@ set_report_datasets <- function(x, output_id, datasets) {
   tflspec::tfl_check_code(code, step, report_info(x, output_id)$type,
                           datasets = report_datasets(x, output_id),
                           catalog = x$ard$datasets$dataset,
-                          ard = .code_reads_ard(x, output_id),
+                          # (worked out only for code that says `ard`)
+                          ard = grepl("\\bard\\b", code) &&
+                            .code_reads_ard(x, output_id, step = step),
                           output_id = output_id)
 }
 
@@ -149,7 +162,7 @@ set_report_datasets <- function(x, output_id, datasets) {
       # (the rule that names the ARD step does so by its number)
       if (grepl("%s", r, fixed = TRUE)) sprintf(t(r), .step_no("ard")) else t(r))))),
     shiny::p(class = "small text-muted",
-             coded(t("The code is checked as you write it (under the code) and in Review: a dataset it reads that is not registered, nothing left for the next step, files read or packages attached, `ard` where the report reads none (rules U01-U05)."))))
+             coded(t("The code is checked as you write it (under the code) and in Check: a dataset it reads that is not registered, nothing left for the next step, files read or packages attached, `ard` where the report reads none (rules U01-U05)."))))
 }
 
 # A step's code: its editor and its check (left), the program and its run
@@ -185,15 +198,40 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
 
 # ---- the program's lines around a step of the report's own code ----------
 
-# The datasets the report registers, read; and its ARD as `ard` when it
-# reads one
+# The datasets the report registers, read; a figure's subjects (its
+# analysis set's, with its analysis data: the code reads them by name,
+# `adsl_sub`); and its ARD as `ard` when it reads one
 .code_inputs <- function(x, output_id) {
   ds <- report_datasets(x, output_id)
+  sj <- if (identical(report_info(x, output_id)$type, "figure")) {
+    .code_subjects_lines(x, output_id, .adata_rows(x, output_id)$data_id)
+  }
   ard <- if (.code_reads_ard(x, output_id)) .code_ard_lines(x, output_id)
   c(if (length(ds)) c(
       paste0("# the report's data: ", paste(ds, collapse = ", "), " (data catalog)"),
       unlist(lapply(ds, function(d) .read_dataset_lines(x, d))), ""),
+    sj,
     ard)
+}
+
+# A figure's subjects: the subjects of the report's analysis set (the
+# object <dataset>_sub) and its analysis data `adata`, made before its own
+# code as its program makes them -- tflspec's lines (its report program's
+# .rp_fig_subjects(), .rp_fig_subjects_lines(): the ARD programs' data
+# part), not a rule of the app's.  NULL when the report has no set (or a
+# tflspec without them).
+.code_subjects_lines <- function(x, output_id, adata = character()) {
+  pop <- report_population(x, output_id)
+  if (is.na(pop) || is.null(x$ard)) return(NULL)
+  ns <- asNamespace("tflspec")
+  make <- get0(".rp_fig_subjects", envir = ns, mode = "function", inherits = FALSE)
+  lines <- get0(".rp_fig_subjects_lines", envir = ns, mode = "function", inherits = FALSE)
+  if (is.null(make) || is.null(lines)) return(NULL)
+  adata <- as.character(adata %||% character())
+  # (the report as tflspec's program reads its set: its data's population)
+  ctx <- list(report = list(id = output_id, output = list(data = list(population = pop))),
+              shared = list(ard = structure(x$ard, class = "tfl_ard_spec")))
+  lines(make(ctx, data = adata), adata)
 }
 
 # this report's ARD rows as `ard`: a figure's as a designed figure's
@@ -215,54 +253,7 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
     .code_block(a), "")
 }
 
-# A step of the report's own code, as the program runs it: its code, then
-# the check that it left what the next step reads
-.code_step_lines <- function(x, output_id, step) {
-  code <- step_code(x, output_id, step)
-  leaves <- .step_leaves(report_info(x, output_id)$type, step)
-  # (a figure's content: drawn at its size on the page first)
-  sized <- if (identical(step, "content") &&
-               identical(report_info(x, output_id)$type, "figure")) {
-    utils::tail(.fig_sized_lines(x, output_id, "content"), -1L)
-  }
-  c(paste0("# your code: leaves `", leaves, "`"),
-    .code_block(code),
-    "",
-    sized,
-    if (identical(step, "content")) "content <- report_content(content)" else
-      sprintf("%s <- report_data(%s, \"%s\")", leaves, leaves, leaves))
-}
-
 # ---- migration: "user" is no longer a type --------------------------------
-
-# Before tflspec reads the workbooks: a report sheet that says `type = user`
-# is read from a copy that says table / listing / figure (from the report's
-# ID), and the reports are named for .migrate_step_code().  The files are
-# not changed: the next save writes them as they now are.
-.old_user_type_copies <- function(path) {
-  ids <- character()
-  out <- path
-  for (k in seq_along(path)) {
-    f <- path[k]
-    if (!"report" %in% readxl::excel_sheets(f)) next
-    d <- .read_sheet_text(f, "report")
-    if (!"type" %in% names(d) || !"output_id" %in% names(d)) next
-    i <- which(tolower(trimws(d$type)) %in% "user")
-    if (!length(i)) next
-    ids <- c(ids, d$output_id[i])
-    wb <- openxlsx::loadWorkbook(f)
-    j <- match("type", names(d))
-    for (r in i) {
-      openxlsx::writeData(wb, "report", .type_of_id(d$output_id[r] %||% ""),
-                          startCol = j, startRow = r + 1L, colNames = FALSE)
-    }
-    tmp <- file.path(tempfile("tflplanner-user-"), basename(f))
-    dir.create(dirname(tmp))
-    openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
-    out[k] <- tmp
-  }
-  structure(out, user = ids[!is.na(ids)])
-}
 
 # a report's type from its ID: F... a figure, L... a listing, else a table
 .type_of_id <- function(id) {
@@ -284,7 +275,9 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
 # The reports' old code (the report list's data_code) and type `user` as
 # steps of their own code.  `old` the old codes by report, `user` the
 # reports that said type `user` (when the workbooks were read; a state
-# keeps its type), `has_design(id)` whether a figure has a design.
+# keeps its type), `has_list(id)` whether a figure has its own list (the
+# sheets' figures, .fig_list(): its template, its content; the old
+# workbooks' figure file).
 #
 # * user: its type from its ID, its code the content step's; its datasets
 #   (its figures row's, and the catalog's ones its code names) the
@@ -292,19 +285,19 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
 # * table: the code made its ARD -- its data step.
 # * listing: with columns, the code reworked `data` -- its rework
 #   (process_code); without, it made the pages -- its content step.
-# * figure written by hand (no design): the content step (`plot` left:
+# * figure written by hand (no list): the content step (`plot` left:
 #   checked and given as `content`, as its program did); its datasets the
-#   report's.  A designed figure never ran its old code: dropped.
+#   report's.  A figure with its own list never ran its old code: dropped.
 .migrate_step_code <- function(p, old, user = character(),
-                               has_design = function(id) !is.null(p$fig_designs[[id]])) {
+                               has_list = function(id) !is.null(.fig_list(p, id))) {
   r <- p$sheets$report
   user <- union(user, r$output_id[!is.na(r$type) & tolower(r$type) == "user"])
   user <- user[!is.na(user)]
-  # a figure with no design: the datasets its figures row names are the
+  # a figure with no list: the datasets its figures row names are the
   # report's (what its own code reads)
   f <- p$lf$figures
   for (id in setdiff(unique(stats::na.omit(f$output_id)), user)) {
-    if (identical(report_info(p, id)$type, "figure") && !isTRUE(has_design(id))) {
+    if (identical(report_info(p, id)$type, "figure") && !isTRUE(has_list(id))) {
       p <- .move_figures_row(p, id)
     }
   }
@@ -336,7 +329,7 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
         p <- set_step_code(p, id, "content", code)
         p <- .register_code_datasets(p, id, code)
       }
-    } else if (identical(type, "figure") && !isTRUE(has_design(id))) {
+    } else if (identical(type, "figure") && !isTRUE(has_list(id))) {
       p <- .move_figures_row(p, id)
       p <- set_step_code(p, id, "content", .content_left(code))
       p <- .register_code_datasets(p, id, code)

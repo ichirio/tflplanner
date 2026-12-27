@@ -16,10 +16,13 @@ The \code{tflplanner}, with attribute \code{added} (the sheets added to).
 }
 \description{
 For a study made without them (before a new empty study started from the
-company standards): each definition sheet with no study-default rows
+company standards): each sheet that keeps study rows (the tokens, the
+statistics' decimals, the report sheet's file and program) with none
 gets the company's (\verb{default_<sheet>}), and the analysis sets and data
 catalog get the company's they do not have (by id).  Nothing already
-there is changed.
+there is changed.  The sheets hold reports only: the company's look
+(header, footer, cells, layout ...) and font are no study rows -- a
+study's look is its copy of its series.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

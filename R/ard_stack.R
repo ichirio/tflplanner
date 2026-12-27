@@ -165,7 +165,7 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
   p$label <- label
   p$method <- .stack_fn
   for (cn in .stack_own) p[[cn]] <- first[[cn]]
-  # the report counts the subjects per group already (GROUPN): the stack
+  # the report counts the subjects per group already (BIGN): the stack
   # does not count them again -- the column headers would read two N
   if (length(.stack_group_n(a, first))) p$args <- ".by_stats = FALSE"
   if (!"parent" %in% names(a)) a$parent <- NA_character_
@@ -183,7 +183,7 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
 }
 
 # The report's analyses that count the subjects per group of `r` (its by
-# variable counted, by nothing, on the same data): GROUPN
+# variable counted, by nothing, on the same data): BIGN
 .stack_group_n <- function(a, r) {
   by <- .split_bar(r$by)
   if (!length(by)) return(integer())
@@ -206,7 +206,7 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
 }
 
 # The rows that keep what a stack's parent gave the table besides its
-# analyses: the subjects per group (`GROUPN`: the group counted) and the
+# analyses: the subjects per group (`BIGN`: the group counted) and the
 # total N (`TOTAL`), when its switches gave them
 .stack_n_rows <- function(a, p) {
   f <- .stack_flags_of(p$args)$flags
@@ -226,12 +226,12 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
     r$where <- p$where
     r$variables <- variables
     r$by <- by
-    r$label <- if (id == "GROUPN") "Subjects per group" else "Total N"
+    r$label <- if (id == "BIGN") "Subjects per group" else "Total N"
     out <<- rbind(out, r)
   }
   by <- .split_bar(p$by)
   if (isTRUE(f[[".by_stats"]]) && length(by) && !has_groupn) {
-    add("GROUPN", "cards::ard_tabulate", paste(by, collapse = " | "), NA)
+    add("BIGN", "cards::ard_tabulate", paste(by, collapse = " | "), NA)
   }
   if (isTRUE(f[[".total_n"]]) && !has_total) add("TOTAL", "cards::ard_total_n", NA, NA)
   out
@@ -244,7 +244,7 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
 }
 
 # A report's analyses that count the subjects per group twice: for each
-# group, the rows counting it (GROUPN: the group counted by nothing; a stack
+# group, the rows counting it (BIGN: the group counted by nothing; a stack
 # by it that counts them, `.by_stats`), when there are two or more on the
 # same data -- a column header's N reads two and shows none.  One row a
 # report's analysis: `analysis_id`, `with` (the others).
@@ -256,7 +256,9 @@ stack_n_twice <- function(a) {
     r <- a[i, ]
     if (!.is_blank(r$parent)) next
     d <- paste(if (.is_blank(r$dataset)) "" else r$dataset,
-               if (.is_blank(r$population_id)) "" else r$population_id, sep = "|")
+               if (.is_blank(r$population_id)) "" else r$population_id,
+               if (.is_blank(r$data)) "" else r$data,
+               if (.is_blank(r$where)) "" else r$where, sep = "|")
     if (.method_kw(r$method) %in% c("categorical", "subjects") && .is_blank(r$by) &&
         length(.split_bar(r$variables)) == 1L) {
       key[i] <- paste(d, .split_bar(r$variables))
@@ -332,12 +334,12 @@ stack_remove <- function(x, output_id, parent, how = c("ungroup", "all"), keep_n
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
+#' a <- ard_rows(s$planner, "analyses", "14.1.1")$analysis_id
 #' # take the last analysis out
-#' x <- remove_analysis(s$planner, "T-14-1-1", a[length(a)])
-#' ard_rows(x, "analyses", "T-14-1-1")$analysis_id
+#' x <- remove_analysis(s$planner, "14.1.1", a[length(a)])
+#' ard_rows(x, "analyses", "14.1.1")$analysis_id
 #' }
 #' options(old)
 #' @export
@@ -367,11 +369,11 @@ remove_analysis <- function(x, output_id, id) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
-#' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
+#' a <- ard_rows(s$planner, "analyses", "14.1.1")$analysis_id
 #' # a copy of the first analysis, right after it
-#' x <- copy_analysis(s$planner, "T-14-1-1", a[1])
+#' x <- copy_analysis(s$planner, "14.1.1", a[1])
 #' attr(x, "copied")
 #' }
 #' options(old)

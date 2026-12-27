@@ -1,0 +1,75 @@
+spec_version: 3
+id: 14.3.6.1
+kind: figure
+label: Mean (95% CI) of Systolic Blood Pressure by Visit
+template:
+  name: tflspec_v1/f_trend
+  population: SAF
+  where: !r AVISIT %in% c("BASELINE", "CYCLE 2 DAY 1", "CYCLE 4 DAY 1", "CYCLE 6 DAY
+    1", "CYCLE 9 DAY 1")
+  subject_where: ~
+  from: ADVS
+  subject_from: ADSL
+  param: SYSBP
+  by: TRT01A
+  value: AVAL
+  x: AVISIT
+  param_var: PARAMCD
+  estimate: mean
+  lower: mean_lcl
+  upper: mean_ucl
+  conf_level: 0.95
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  x_type: discrete
+  log_y: false
+  y_min: ~
+  y_max: ~
+  y_breaks: ~
+  x_breaks: ~
+  x_min: ~
+  x_max: ~
+  x_angle: 0
+  ref_y: ~
+  ref_x: ~
+  interval: errorbar
+  dodge: 0.2
+  colours: ~
+  shapes: ~
+  linetypes: ~
+  x_label: Visit
+  y_label: Systolic blood pressure (mmHg)
+  axis_title_width: 50.0
+  legend_position: bottom
+  legend_title: ''
+  legend_n: false
+  n_table: true
+  n_title: 'n'
+  n_height: 0.2
+codelists:
+  AVISIT:
+    - value: BASELINE
+      label: Baseline
+    - value: CYCLE 2 DAY 1
+      label: Cycle 2
+    - value: CYCLE 4 DAY 1
+      label: Cycle 4
+    - value: CYCLE 6 DAY 1
+      label: Cycle 6
+    - value: CYCLE 9 DAY 1
+      label: Cycle 9
+content: []
+page:
+  footnotes:
+    '1':
+      left: The table under the figure is the number of subjects with a value at each
+        visit.
+

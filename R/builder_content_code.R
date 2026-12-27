@@ -34,7 +34,8 @@
 
 # The lines of a report's program that each item wrote: the plan's pipe
 # (`plan <- table_plan(...) |> plan_*() ...`), an item's lines from the one
-# its verb starts to the next one's, and the code lists at its head
+# its verb starts to the next one's (a template's study items: `plan_x = list(`
+# in its `study = list(`), and the code lists at its head
 # (`cl_<variable> <- c(...)`, plan_levels()'s).  The k-th call of a verb is
 # its k-th item.  A data frame: `line`, `path`.
 builder_code_map <- function(lines, items) {
@@ -55,6 +56,12 @@ builder_code_map <- function(lines, items) {
     if (!nzchar(trimws(s))) break
     m <- regmatches(s, regexec("^(plan <- [A-Za-z_.]+ \\|> |plan <- |\\s+)([A-Za-z_.]+)\\(", s))[[1L]]
     fn <- if (length(m)) m[3L] else NA_character_
+    # (a template's study items inside its call, tflspec #780:
+    # `study = list(` and in it `plan_x = list(...)`, one a verb)
+    if (is.na(fn)) {
+      ms <- regmatches(s, regexec("^\\s+(plan_[A-Za-z0-9_]+) = list\\(", s))[[1L]]
+      if (length(ms)) fn <- ms[2L]
+    }
     if (!is.na(fn) && fn %in% fns) {
       seen <- c(seen, fn)
       k <- sum(seen == fn)
@@ -127,22 +134,17 @@ builder_code_map <- function(lines, items) {
 # One item of a table written into the report's YAML: the `k`-th item of
 # `fn` given these arguments -- its whole arguments, as the card says them
 # (.spec_set_item(): the report's own layer holds what differs from the
-# layers below).  plan_digits()' rounding is the study's, one for every
-# report: it stays the layers', and a new one is the study's rounding.
+# layers below).  plan_digits()' rounding is the study's, forced on every
+# report (options.yml `rounding:`, set on the Study tab, canon 1.33): the
+# card never writes it -- it stays the layers' -- nor the study's.
 .builder_item_write <- function(x, output_id, fn, args, k = 1L) {
   if (identical(fn, "plan_nest")) {
     its <- builder_items(x, output_id)
     x <- .spec_set_item(x, output_id, fn, args, k)
     return(.nest_order_kept(x, output_id, its))
   }
-  rd <- if (identical(fn, "plan_digits")) args$rounding
-  x <- .spec_set_item(x, output_id, fn, args, k,
-                      below_args = if (identical(fn, "plan_digits")) "rounding" else character())
-  if (!is.null(rd) && !inherits(rd, "tfl_r") &&
-      !identical(as.character(rd), unname(x$study[["rounding"]] %||% NA_character_))) {
-    x <- .spec_set_rounding(x, as.character(rd))
-  }
-  x
+  .spec_set_item(x, output_id, fn, args, k,
+                 below_args = if (identical(fn, "plan_digits")) "rounding" else character())
 }
 
 # ... and the report's own `k`-th item of `fn` taken away: its layers' apply

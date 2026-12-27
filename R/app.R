@@ -20,13 +20,14 @@
   cell_styles = "cell_styles: cell looks",
   col_header = "col_header: column header",
   report = "report", page = "page", header = "header", footer = "footer",
-  titles = "titles", footnotes = "footnotes", tokens = "tokens: your own")
+  titles = "titles", footnotes = "footnotes", tokens = "tokens: your own values to insert")
 
 # The steps of making a report (the Make a report tab), by their tab values:
-# their names here only, so a name changes in one place (and its Japanese).
-# A template report has three of them (.tpl_step_labels).
-.step_labels <- c(data = "1 Analysis data", ard = "2 ARD", content = "3 Content",
-                  page = "4 Page and output")
+# their names here only, so a name changes in one place.  A code SPEC report
+# and a template report have the same four, named by the SPEC's parts
+# (data, analysis, content, page), in English on the Japanese screen too.
+.step_labels <- c(data = "1 data", ard = "2 analysis", content = "3 content",
+                  page = "4 page")
 
 # a step's number, from .step_labels (a message names a step by it)
 .step_no <- function(step) sub(" .*$", "", .step_labels[[step]])
@@ -47,13 +48,13 @@
 .type_notes <- list(
   table = "Table: made from the ARD and the table definition.",
   listing = "Listing: the records of a dataset, in columns you define.",
-  figure = "Figure: made with the designer (layers on ggplot()), from a template or empty.")
+  figure = "Figure: made from a template or empty, in the common report editor (the content step).")
 
 # Where each kind of report is made, in the order of the work: the page
 # (go()'s name) and the button's words.
 .type_moves <- list(
   table = c(ard = "Go to ARD", tables = "Make the table"),
-  figure = c(designer = "Make the figure"),
+  figure = c(content = "Make the figure"),
   listing = c(lf = "Make the listing"))
 
 # The top tabs a kind of report has nothing on: shown faded while such a
@@ -67,10 +68,10 @@
   notes <- c(
     adam = "Input data: ADaM", sdtm = "Input data: SDTM",
     other = "Input data: other",
-    spec = "Definition workbooks (written on save)",
-    programs_ard = "ARD programs: one per output, ard_setup.R, autoexec_ard.R",
+    spec = "The definition, the YAML spec (written on save)",
+    programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
-    ard = "Working data: the study ARD (ard.rds)",
+    ard = "Working data: each report's ARD (output/ard/report/)",
     tfl = "Working reports: RTF",
     ard_import = "ARDs made elsewhere, taken in (imports.csv lists them)",
     toc_import = "TOCs taken in (imports.csv lists them; last.json: what the last one said)",
@@ -189,28 +190,38 @@ run_app <- function(study = NULL, ..., stop_on_close = FALSE,
 #' @rdname run_app
 #' @export
 planner_app <- function(study = NULL, stop_on_close = FALSE) {
+  # (the app's packages are in Suggests: checked before anything starts)
+  .need_pkg(.gui_pkgs, tr("The app"))
+  .check_pair()                  # tflplanner and tflspec made for one SPEC form (8-7-1-2)
   if (!.is_set_up()) setup_tflplanner(home = NULL)
   .refresh_launcher()
   .serve_health()
+  .running_versions_once()       # what this process runs, noted at its start
   # the study is checked here, once; each session (a new tab, a reload)
   # opens it again from its folder -- as last saved, not as it was when the
   # app started (a copy taken at start would be written back by a save)
-  start_path <- if (!is.null(study)) open_study(study)$path
+  # (one that cannot be opened for a save not finished: the app says so)
+  start_path <- if (!is.null(study)) {
+    tryCatch(open_study(study)$path, tflplanner_save_unfinished = function(e) e$path)
+  }
   shiny::shinyApp(function(req) app_ui(tflplanner_language()),
                   function(input, output, session) {
                     if (isTRUE(stop_on_close)) .stop_when_closed(session)
                     start <- .session_study(start_path)
                     app_server(input, output, session, start)
                   },
-                  onStart = function() .app_options())
+                  onStart = function() {
+                    .app_options()
+                    .app_jit()
+                  })
 }
 
 # The option the app sets while it runs, given back when it stops: the
-# company's AI folder in the home as tflspec.ai_home (tflspec::tfl_ai_reference_build()
-# writes the company's reference pack there, tflspec::tfl_ai_prepare() copies
+# company's AI folder in the home as tflspec.ai_home (tflplanner::tfl_ai_reference_build()
+# writes the company's reference pack there, tflplanner::tfl_ai_prepare() copies
 # it into each study)
 .app_options <- function(on_stop = shiny::onStop) {
-  old <- options(tflspec.ai_home = .ai_home())
+  old <- options(tflspec.ai_home = .aitab_home())
   on_stop(function() options(old))
   invisible(old)
 }
@@ -221,17 +232,22 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 .serve_health <- function() {
   d <- file.path(tempdir(), "tflplanner-health")
   dir.create(d, showWarnings = FALSE)
+  # the R x.y too: two icons (one per R x.y) share the port, and an app of
+  # another x.y is another version to the launcher
   writeLines(c(paste("tflplanner", as.character(utils::packageVersion("tflplanner"))),
+               paste("r", .r_xy()),
                paste("pid", Sys.getpid())), file.path(d, "health.txt"))
   shiny::addResourcePath("tflplanner-health", d)
   invisible(d)
 }
 
 # the study a session starts on, read from its folder now; NULL (the last
-# study, as with no study given) when it cannot be opened any more
+# study, as with no study given) when it cannot be opened any more.  A save
+# of it that did not finish: that condition, for the app to say
 .session_study <- function(path) {
   if (is.null(path)) return(NULL)
-  tryCatch(open_study(path), error = function(e) NULL)
+  tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e,
+           error = function(e) NULL)
 }
 
 # Stop the app once no browser tab is left: a tab that closes starts a
@@ -259,6 +275,9 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 }
 
 app_server <- function(input, output, session, start) {
+  # (moved when a template is copied into the study: the series card's
+  # list of the study's copies is read again, R/srv_series.R)
+  tpl_copies_ver <- shiny::reactiveVal(0L)
   .srv_part(.srv_study, environment())
   .srv_part(.srv_report_list, environment())
   .srv_part(.srv_ard_figure, environment())
@@ -268,13 +287,27 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_toc, environment())
   .srv_part(.srv_ard_own, environment())
   .srv_part(.srv_double, environment())
+  .srv_part(.srv_codelists, environment())
   .srv_part(.srv_builder, environment())
   .srv_part(.srv_builder_rows, environment())
   .srv_part(.srv_col_header, environment())
   .srv_part(.srv_figure_page, environment())
   .srv_part(.srv_add_report, environment())
+  .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
+  .srv_part(.srv_adam_levels, environment())
+  .srv_part(.srv_study_codelists, environment())
+}
+
+# While the app runs, R does not compile what it runs: the package is compiled
+# already, and Shiny makes each handler of a session a new function, which R
+# would compile at its second run, as the user waits.  R's setting is put back
+# when the app stops
+.app_jit <- function(on_stop = shiny::onStop) {
+  old <- compiler::enableJIT(0)
+  on_stop(function() compiler::enableJIT(old))
+  invisible(old)
 }
 
 # app_server()'s parts (R/srv_*.R) run in its environment, one after
@@ -291,9 +324,14 @@ app_server <- function(input, output, session, start) {
 }
 
 # The study list's first column: the ID, a mark when its folder is not
-# found, when it is the study open, and when its run is going on
+# found, when it is the study open, when its run is going on, and when it is
+# of an older version (1-1-8-4: with the tflplanner that saved it last)
 .study_list_ids <- function(d, open_id = NULL, running = NULL, t = identity) {
+  old <- d$old %in% TRUE
+  ver <- d$saved_with %||% rep(NA_character_, nrow(d))
+  old_mark <- ifelse(is.na(ver), t("old"), sprintf(t("old, last saved with %s"), ver))
   paste0(d$study_id, ifelse(d$folder, "", " \u26a0"),
          ifelse(d$study_id %in% open_id, " \u25cf", ""),
-         ifelse(d$study_id %in% running, paste0(" (", t("running"), ")"), ""))
+         ifelse(d$study_id %in% running, paste0(" (", t("running"), ")"), ""),
+         ifelse(old, paste0(" (", old_mark, ")"), ""))
 }

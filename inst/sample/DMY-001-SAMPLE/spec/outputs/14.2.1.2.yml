@@ -1,0 +1,61 @@
+spec_version: 3
+id: 14.2.1.2
+kind: table
+label: Progression-Free Survival
+template:
+  name: tflspec_v1/t_survival
+  from: ADTTE
+  subject_from: ADSL
+  param: PFS
+  by: TRT01P
+  population: FAS
+  time_unit: months
+  where: ~
+  subject_where: ~
+  time: AVAL
+  censor: CNSR
+  conf_level: 0.95
+  conf_type: log-log
+  ref_group: Placebo
+  compare: ~
+  ties: efron
+  strata: ~
+  stats:
+    - events
+    - censored
+    - median
+    - rate
+    - hr
+    - pvalue
+  times:
+    - 6
+    - 12
+  param_label: Progression-free survival
+  labels: ~
+  formats:
+    median: 1
+    rate: 1
+    hr: 2
+    pvalue: 4
+  count_cell: ~
+  col_header: ~
+  max_rows: 26
+codelists:
+  TRT01P:
+    - value: Placebo
+    - value: Drug A 10 mg
+    - value: Drug A 20 mg
+content: []
+tokens:
+  OUTPUT_POPULATION: Full Analysis Set
+page:
+  footnotes:
+    '1':
+      left: PFS = progression-free survival. A subject without the event is censored.
+    '2':
+      left: Kaplan-Meier estimates, 95% CI with the log-log transformation. NE = not
+        estimable.
+    '3':
+      left: Hazard ratios from a Cox model of each dose and Placebo; p-values from
+        log-rank tests of the pair, unstratified.
+

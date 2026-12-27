@@ -30,8 +30,9 @@
 
 #' What went wrong inside the analyses while a study's ARD was made
 #'
-#' The errors and warnings the study ARD (`output/ard/ard.rds`, as last
-#' made) keeps, and those of the ARDs reports take in (`input/ard/`), one
+#' The errors and warnings the reports' ARDs (each its own file,
+#' `output/ard/report/<id>.rds`, as last made) keep, and those of the ARDs
+#' reports take in (`input/ard/`), one
 #' row each, errors first ([tflspec::tfl_ard_conditions()]).  An analysis
 #' with an error has no statistics in the ARD: its cells are blank in the
 #' table.
@@ -47,19 +48,16 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' study_ard_conditions(s)  # no rows: nothing went wrong, or no ARD yet
 #' }
 #' options(old)
 #' @export
 study_ard_conditions <- function(study) {
-  out <- .ard_study_value(study$planner$ard, "output", "output/ard/ard.rds")
-  f <- file.path(study$path, out)
-  own <- if (file.exists(f)) {
-    a <- tryCatch(.read_study_ard(f), error = function(e) NULL)
-    .ard_conditions_of(a)
-  } else .no_conditions()
+  own <- do.call(rbind, c(list(.no_conditions()), lapply(.report_ard_files(study), function(f) {
+    .ard_conditions_of(tryCatch(.read_study_ard(f), error = function(e) NULL))
+  })))
   # the reports that take in an ARD: their rows come from that file
   ids <- study$planner$outputs$output_id
   taken <- Filter(Negate(is.null), stats::setNames(

@@ -20,6 +20,16 @@
   path
 }
 
+# Whether each catalog path's file is there (spec 1-10-1-2): the file
+# itself, or the same name in another form as .dataset_delivered() finds it
+# (1-10-4).  An empty path has no file.
+.dataset_file_there <- function(study_path, path) {
+  vapply(as.character(path), function(p) {
+    if (is.na(p) || !nzchar(p)) return(FALSE)
+    file.exists(.data_file(study_path, .dataset_delivered(study_path, p)))
+  }, NA, USE.NAMES = FALSE)
+}
+
 # The planner with its datasets' paths as delivered, and what changed:
 # list(planner, changed = data.frame(dataset, from, to))
 .datasets_as_delivered <- function(planner, study_path) {

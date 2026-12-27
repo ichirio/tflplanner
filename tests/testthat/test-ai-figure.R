@@ -1,0 +1,316 @@
+# The AI steps with a figure: its own request, its answer (a template
+# report) collected as the figure's report file, drawn by tfl_ai_run() as
+# its program draws it
+
+fig_study <- function(root) {
+  ad <- file.path(root, "adam")
+  dir.create(ad, recursive = TRUE, showWarnings = FALSE)
+  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
+    df <- getExportedValue("tflspec", x)
+    for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
+    haven::write_xpt(df, file.path(ad, paste0(x, ".xpt")))
+  }
+  normalizePath(ad, winslash = "/")
+}
+fig_book <- function() system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
+
+test_that("a figure is a request of its own: its shell, its analysis set, a template report", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  r <- tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  fr <- r$requests[r$requests$type == "figure", ]
+  expect_identical(fr$request, "figure-1")
+  expect_identical(fr$family, "figure")
+  expect_identical(fr$outputs, "F-14-2-2")
+  expect_identical(r$toc$request[r$toc$toc_id == "F-14-2-2"], "figure-1")
+  expect_identical(tfl_ai_requests(d)$type, r$requests$type)
+  txt <- paste(readLines(file.path(d, fr$file), encoding = "UTF-8"), collapse = "\n")
+  expect_match(txt, "## The shell", fixed = TRUE)
+  expect_match(txt, "Y axis: Survival Probability", fixed = TRUE)
+  expect_match(txt, "Analysis set: ITT", fixed = TRUE)
+  expect_match(txt, "Read the figure's shell and its TOC row above", fixed = TRUE)
+  expect_false(grepl("Attached:", txt, fixed = TRUE))
+  # the dry run says the same requests
+  copy_series_templates(d, series = "tflspec_v1")
+  dry <- tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L, dry_run = TRUE)
+  expect_identical(dry$requests[c("request", "type", "family", "outputs")],
+                   r$requests[c("request", "type", "family", "outputs")])
+  # tables only, when asked
+  r2 <- suppressMessages(tfl_ai_write_requests(unit = "toc", d, tfl_ai_read_shell(fig_book()),
+                                               tfl_ai_adam_summary(fig_study(root)),
+                                               types = "table", size = 3L, overwrite = TRUE))
+  expect_false("figure" %in% r2$type)
+})
+
+test_that("the figure's answer: its report file, a template report with the arguments beside name", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  ex <- test_path("fixtures", "answers-toc", "figure-1.md")
+  ai_drafts_from_answer(d, ex, "figure")
+  res <- suppressMessages(tfl_ai_collect_answers(d))
+  fr <- res$reports[res$reports$type == "figure", ]
+  expect_identical(fr$status, "ok")
+  expect_identical(fr$file, "ai/spec/outputs/F-14-2-2.yml")
+  o <- tflspec::tfl_read_output(file.path(d, fr$file))
+  expect_identical(o$kind, "figure")
+  expect_identical(o$label, "Kaplan-Meier Plot of Overall Survival")
+  # (a template report: the set is the template's argument, no data map)
+  expect_identical(o$template$name, "tflspec_v1/f_km")
+  expect_identical(o$template$args$population, "ITT")
+  expect_identical(o$template$args$param, "OS")
+  expect_null(o$data$source)
+  expect_null(o$common$population)
+  # (the file writes the arguments beside `name:`, never under `args:`)
+  y <- yaml::read_yaml(file.path(d, fr$file))
+  expect_null(y$template$args)
+  expect_identical(y$template$by, "TRT01P")
+  # its assumptions, with their questions, in the study's file
+  expect_true(all(c("Planned (TRT01P) or actual (TRT01A) treatment for the curves?",
+                    "Is OS's AVAL in months?") %in% res$assumptions$question))
+  # a draft with an argument the template does not take: a repair prompt
+  bad <- sub("legend_position: inside", "legend: inside", readLines(ex, encoding = "UTF-8"), fixed = TRUE)
+  unlink(file.path(d, fr$file))
+  ai_drafts_from_answer(d, bad, "figure")
+  res2 <- suppressMessages(tfl_ai_collect_answers(d))
+  fr2 <- res2$reports[res2$reports$type == "figure", ]
+  expect_identical(fr2$status, "error")
+  expect_identical(fr2$repair, "ai/repairs/figure-1.md")
+  expect_match(fr2$problems_text, "legend", fixed = TRUE)
+  expect_true(file.exists(file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")))   # (a draft that fails the check stays)
+})
+
+test_that("tfl_ai_run(): the figure drawn, its PNG and RTF; agent_prompt", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  copy_init_series(d)
+  r <- tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  # (from the ai folder, the agent's workspace: a copy of it says the same)
+  expect_match(r$agent_prompt, "First read AGENTS.md in this folder and follow it", fixed = TRUE)
+  expect_match(r$agent_prompt, "Process each request on its own", fixed = TRUE)
+  expect_match(r$agent_prompt, "run only `Rscript ../run.R <request>`", fixed = TRUE)
+  expect_false(grepl(normalizePath(root, winslash = "/"), r$agent_prompt, fixed = TRUE))
+  expect_true("ai/agent_prompt.md" %in% r$files)
+  expect_identical(paste(readLines(file.path(d, "ai", "agent_prompt.md"), encoding = "UTF-8"),
+                         collapse = "\n"), r$agent_prompt)
+  ai_drafts_from_fixtures(d)
+  res <- suppressMessages(tfl_ai_run(d))
+  fr <- res$reports[res$reports$type == "figure", ]
+  expect_identical(fr$png, "ai/output/tfl/F-14-2-2.png")
+  expect_identical(fr$rtf, "ai/output/tfl/F-14-2-2.rtf")
+  expect_true(all(file.exists(file.path(d, c(fr$png, fr$rtf)))))
+  expect_gt(file.size(file.path(d, fr$png)), 10000)
+  expect_true(all(!is.na(res$reports$rtf)))
+})
+
+test_that("a built figure's facts beside its PNG (#512)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
+  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
+  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
+  facts <- sub("[.]png$", "-facts.txt", file.path(d, fr$png))
+  expect_true(file.exists(facts))
+  x <- readLines(facts, encoding = "UTF-8")
+  expect_true("- x: Time (Months)" %in% x)
+  expect_true(any(grepl("^- 1[.] geom_[a-z]+: [1-9][0-9]* row", x)))
+  # (the curves are fitted on the records: no picture is sent, no range said)
+  expect_true(.ai_no_picture %in% x)
+  expect_true(any(grepl("^- x axis: range not given", x)))
+})
+
+test_that("a km draft with `codelists` for its arms is drawn (set_levels is around it)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
+  writeLines(c(
+    "id: F-14-2-2", "kind: figure", "label: Kaplan-Meier Plot of Overall Survival",
+    "content: []",
+    "codelists:", "  TRT01P:",
+    "    - {value: Control, label: Control}", "    - {value: Drug X, label: Drug X}",
+    "template:", "  name: tflspec_v1/f_km",
+    "  from: ADTTE", "  population: ITT", "  param: OS", "  by: TRT01P", "  time_unit: months", "  median_line: true",
+    "page:", "  titles:", "    '1': {center: Figure 14.2.2}"), f)
+  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
+  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
+  expect_false(grepl("set_levels", fr$rtf_problem %||% "", fixed = TRUE), info = fr$rtf_problem)
+  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
+  expect_true(file.exists(file.path(d, fr$png)))
+})
+
+test_that("codelists written as plain values are read as {value, label} (E9)", {
+  f <- withr::local_tempfile(fileext = ".yml")
+  writeLines(c("id: F-1", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "label: KM", "codelists:",
+               "  TRT01P: [Placebo, Drug A]",
+               "  SEX:", "    - {value: F, label: Female}"), f)
+  o <- tflspec::tfl_read_output(f)
+  expect_identical(o$codelists$TRT01P[[2L]], list(value = "Drug A", label = "Drug A"))
+  expect_identical(o$codelists$SEX[[1L]], list(value = "F", label = "Female"))
+  rows <- tflspec:::.codelists_rows(o$codelists, "F-1")
+  expect_identical(rows$label, c("Placebo", "Drug A", "Female"))
+})
+
+# A figure shell sheet the TOC gives two reports (a KM plot and its subgroup
+# version): one request of both, each report its own file and program
+fig_two_book <- function(f) {
+  wb <- openxlsx::createWorkbook()
+  toc <- data.frame(`No.` = c("1", "2"), `Shell No.` = c("f.14.2.3", "f.14.2.3"),
+                    `Output No.` = c("F-14-2-3", "F-14-2-4"),
+                    Title = c("Kaplan-Meier Plot of Overall Survival", "Kaplan-Meier Plot of Overall Survival by Subgroup"),
+                    Population = c("ITT", "ITT"), check.names = FALSE, stringsAsFactors = FALSE)
+  openxlsx::addWorksheet(wb, "TOC")
+  openxlsx::writeData(wb, "TOC", toc, startRow = 2)
+  openxlsx::addWorksheet(wb, "f.14.2.3")
+  lines <- c("Figure 14.2.3  Kaplan-Meier Plot of Overall Survival", "ITT Analysis Set",
+             "X axis: Time (Months)", "Y axis: Survival Probability")
+  for (k in seq_along(lines)) openxlsx::writeData(wb, "f.14.2.3", lines[k], startRow = k, colNames = FALSE)
+  openxlsx::saveWorkbook(wb, f, overwrite = TRUE)
+  f
+}
+fig_two_draft <- function(d, id) {
+  txt <- readLines(test_path("fixtures", "answers-toc", "figure-1.md"), encoding = "UTF-8")
+  ai_drafts_from_answer(d, gsub("F-14-2-2", id, txt, fixed = TRUE), "figure")
+}
+
+test_that("a figure sheet of two TOC reports: one request with both ids, both in the plan", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("openxlsx")
+  root <- withr::local_tempdir()
+  b <- fig_two_book(file.path(root, "book.xlsx"))
+  d <- file.path(root, "study")
+  dir.create(d)
+  copy_series_templates(d, series = "tflspec_v1")
+  dry <- tfl_ai_prepare(d, b, adam = fig_study(root), quiet = TRUE, templates = FALSE, dry_run = TRUE)
+  expect_identical(dry$requests$request, "f.14.2.3")
+  expect_identical(dry$requests$outputs, "F-14-2-3, F-14-2-4")
+  expect_identical(dry$requests$n, 2L)
+  copy_series_templates(d, series = "tflspec_v1")
+  r <- tfl_ai_prepare(d, b, adam = fig_study(root), quiet = TRUE, templates = FALSE)
+  expect_identical(r$requests$outputs, "F-14-2-3, F-14-2-4")
+  expect_identical(tfl_ai_requests(d)$n, 2L)
+  txt <- paste(readLines(file.path(d, r$requests$file), encoding = "UTF-8"), collapse = "\n")
+  expect_match(txt, "This request has 2 reports, one figure each", fixed = TRUE)
+  expect_match(txt, "- F-14-2-4: Kaplan-Meier Plot of Overall Survival by Subgroup", fixed = TRUE)
+})
+
+test_that("a figure sheet of two reports: both drafts checked and written; one missing, the other kept", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("openxlsx")
+  root <- withr::local_tempdir()
+  b <- fig_two_book(file.path(root, "book.xlsx"))
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(d, b, adam = fig_study(root), quiet = TRUE, templates = FALSE)
+  fig_two_draft(d, "F-14-2-3")
+  # one draft: the other is asked for
+  res1 <- suppressMessages(tfl_ai_collect_answers(d))
+  expect_identical(unique(res1$reports$request), "f.14.2.3")
+  expect_identical(res1$reports$output_id, c("F-14-2-3", "F-14-2-4"))
+  expect_identical(res1$reports$status, c("ok", "no answer"))
+  expect_identical(res1$reports$file, c("ai/spec/outputs/F-14-2-3.yml", NA))
+  expect_match(res1$next_steps[["f.14.2.3"]], "f.14.2.3.md", fixed = TRUE)
+  expect_match(res1$next_steps[["f.14.2.3"]], "F-14-2-4.yml", fixed = TRUE)
+  # both drafts: both report files, the request's status
+  fig_two_draft(d, "F-14-2-4")
+  res <- suppressMessages(tfl_ai_collect_answers(d))
+  expect_identical(unique(res$reports$request), "f.14.2.3")
+  expect_identical(res$reports$status, c("ok", "ok"))
+  expect_true(all(file.exists(file.path(d, res$reports$file))))
+  expect_identical(names(res$next_steps), "f.14.2.3")
+  expect_identical(res$next_kind[["f.14.2.3"]], "done")
+  expect_identical(res$manifest$request, c("f.14.2.3", "f.14.2.3"))
+})
+
+test_that("tfl_ai_run(): both figures of one request are drawn", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("openxlsx")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  root <- withr::local_tempdir()
+  b <- fig_two_book(file.path(root, "book.xlsx"))
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(d, b, adam = fig_study(root), quiet = TRUE, templates = FALSE)
+  fig_two_draft(d, "F-14-2-3")
+  fig_two_draft(d, "F-14-2-4")
+  res <- suppressMessages(tfl_ai_run(d))
+  fr <- res$reports[res$reports$type == "figure", ]
+  expect_identical(fr$output_id, c("F-14-2-3", "F-14-2-4"))
+  expect_true(all(file.exists(file.path(d, c(fr$png, fr$rtf)))))
+})
+
+# a figure of a study with a spec/codelists.yml left in it: the file is not
+# read, and does not stop its drawing (#649, #659); `own`: the figure's own
+# code list of its curves' variable, Drug X first
+fig_codelists_study <- function(own = FALSE) {
+  root <- withr::local_tempdir(.local_envir = parent.frame())
+  d <- file.path(root, "study")
+  copy_series_templates(d, series = "tflspec_v1")
+  tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  if (own) {
+    f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
+    o <- tflspec::tfl_read_output(f)
+    o$codelists <- list(TRT01P = list(list(value = "Drug X", label = "Own Drug X"),
+                                      list(value = "Control", label = "Own Control")))
+    tflspec::tfl_write_output(o, f)
+  }
+  d
+}
+
+test_that("a figure of a study with spec/codelists.yml is drawn, the file ignored (#649, #659)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  d <- fig_codelists_study()
+  writeLines("ANRIND: [{value: LOW, label: Low}, {value: HIGH, label: High}]",
+             file.path(d, "spec", "codelists.yml"))
+  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
+  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
+  expect_false(grepl("output_id", fr$rtf_problem %||% "", fixed = TRUE), info = fr$rtf_problem)
+  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
+  expect_true(file.exists(file.path(d, fr$png)))
+})
+
+test_that("a figure's own code list applies, not the file's of the same variable (#649, #659)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  d <- fig_codelists_study(own = TRUE)
+  writeLines("TRT01P: [{value: Control, label: File Control}, {value: Drug X, label: File Drug X}]",
+             file.path(d, "spec", "codelists.yml"))
+  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
+  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
+  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
+  x <- readLines(sub("[.]png$", "-facts.txt", file.path(d, fr$png)), encoding = "UTF-8")
+  expect_false(any(grepl("File ", x, fixed = TRUE)))
+})

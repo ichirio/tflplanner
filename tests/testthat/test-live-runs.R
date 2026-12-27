@@ -41,6 +41,42 @@ test_that("a run is recorded in the home and found while its process lives", {
   expect_null(.live_run("S1"))
 })
 
+test_that("an official run started elsewhere is followed from the next save on, a save that draws nothing too", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  s <- suppressMessages(save_study(s))
+  id <- output_ids(s$planner)[1L]
+  px <- sleeper(600)
+  on.exit(px$kill(), add = TRUE)
+  suppressWarnings(shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(save = 1L)
+    expect_null(rv$job)
+    f <- .record_run(px, s, "ard+tfl", before = "20261013_101010_all")
+    # (an edit alone does not look for one)
+    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "Another title"
+    session$flushReact()
+    expect_null(rv$job)
+    session$setInputs(save = 2L)
+    expect_false(session$userData$dirty())
+    expect_true(rv$job$is_alive())
+    expect_identical(rv$job_kind, "official")
+    expect_identical(rv$job_study, s$meta$study_id)
+    expect_identical(rv$job_batches_before, "20261013_101010_all")
+    expect_match(output$job$html, "the official run (started ", fixed = TRUE)
+    # a save while it goes on: the same run is followed, the edit is saved
+    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "A third title"
+    session$flushReact()
+    session$setInputs(save = 3L)
+    expect_false(session$userData$dirty())
+    expect_true(rv$job$is_alive())
+    expect_true(file.exists(f))
+  }))
+  back <- suppressMessages(open_study(s$path))
+  expect_identical(back$planner$outputs$description[back$planner$outputs$output_id == id], "A third title")
+})
+
 test_that("a pid used again by another process is not the run", {
   local_home()
   px <- sleeper()
@@ -99,8 +135,8 @@ test_that("no update while an official run goes on", {
 test_that("the app follows an official run started before it, and leaves it running", {
   skip_on_cran()
   local_home()
-  create_study("LR", planner = add_output(new_planner(), "T1"))
-  px <- sleeper()
+  new_study("LR", planner = add_output(new_planner(), "T1"))
+  px <- sleeper(600)  # (longer than the session below takes on a slow computer)
   on.exit(px$kill(), add = TRUE)
   .record_run(px, open_study("LR"), "ard+tfl", before = "20261001_000000_all")
   shiny::testServer(server_for("LR"), {
@@ -123,7 +159,9 @@ test_that("the app serves its version and process for the launcher", {
   d <- .serve_health()
   h <- readLines(file.path(d, "health.txt"))
   expect_identical(h[1L], paste("tflplanner", as.character(utils::packageVersion("tflplanner"))))
-  expect_identical(h[2L], paste("pid", Sys.getpid()))
+  # (the R x.y: an app of another x.y is another version to the launcher)
+  expect_identical(h[2L], paste("r", .r_xy()))
+  expect_identical(h[3L], paste("pid", Sys.getpid()))
   expect_true("tflplanner-health" %in% names(shiny::resourcePaths()))
 })
 

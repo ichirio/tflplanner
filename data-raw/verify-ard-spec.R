@@ -54,8 +54,7 @@ S <- "SAF"
 lab <- "ANL01FL == \"Y\" & PARAMCD == \"ALT\""
 
 spec <- list(
-  study = tbl(list(row(key = "id", value = "USUBJID"),
-                   row(key = "output", value = "output/ard/ard.rds"))),
+  study = tbl(list(row(key = "id", value = "USUBJID"))),
   datasets = tbl(list(
     ds("ADSL", "adsl"),
     ds("ADAE", "adae", "TRTA = TRT01A"),
@@ -68,8 +67,7 @@ spec <- list(
   populations = tbl(list(
     row(population_id = "ALL", dataset = "ADSL",
         note = "every subject, screen failures too"),
-    row(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"",
-        derive = "TRTA = TRT01A"))),
+    row(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))),
   analyses = tbl(list(
     # ---- subjects
     A("T-POP", "N", "categorical", population_id = "ALL", variables = "TRT01A",
@@ -103,7 +101,7 @@ spec <- list(
       where = "PARAMCD == \"TDOSE\"", by = "TRTA", variables = "AVAL",
       label = "Total dose"),
     # ---- adverse events
-    A("T-AE-OV", "N", "categorical", population_id = S, variables = "TRTA"),
+    A("T-AE-OV", "N", "categorical", population_id = S, variables = "TRT01A"),
     A("T-AE-OV", "ANY", "subjects", dataset = "ADAE", population_id = S,
       where = "TRTEMFL == \"Y\"", by = "TRTA", variables = "ANY_TEAE"),
     A("T-AE-OV", "SER", "subjects", dataset = "ADAE", population_id = S,
@@ -282,11 +280,9 @@ spec <- list(
       where = "PARAMCD %in% c(\"CMAX\", \"AUCLST\")",
       by = "TRT01A | PARAMCD", variables = "AVAL"))))
 
-f <- file.path(s$path, "spec", "ard_spec.xlsx")
-writexl::write_xlsx(c(spec, list(`_methods` = tfl_ard_methods())), f)
-x <- tfl_read_ard_spec(f)
+x <- tfl_ard_spec(spec)
 # the study keeps its definition (the app shows it); saving writes
-# spec/ard_spec.xlsx and programs/ard/ from it
+# programs/ard/ from it
 s$planner$ard <- lapply(stats::setNames(names(.ard_spec_sheets),
                                         names(.ard_spec_sheets)),
                         function(sh) .normalize_ard_sheet(x[[sh]], sh))
@@ -306,7 +302,13 @@ runs <- lapply(seq_len(nrow(a)), function(i) {
                                                     units = "secs")))
 })
 ard <- do.call(dplyr::bind_rows, lapply(runs, `[[`, "ard"))
-saveRDS(ard, file.path(s$path, "output", "ard", "ard.rds"))
+# (each report's ARD into its own file, as save_ard() keeps them)
+dir.create(file.path(s$path, "output", "ard", "report"), recursive = TRUE,
+           showWarnings = FALSE)
+for (id in unique(ard$output_id)) {
+  saveRDS(ard[ard$output_id == id, , drop = FALSE],
+          file.path(s$path, .report_ard_rel(id)))
+}
 
 # 2. the key numbers, computed another way
 saf <- adsl[adsl$SAFFL == "Y", ]

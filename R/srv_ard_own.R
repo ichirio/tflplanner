@@ -23,7 +23,7 @@
     p_ard()
     shiny::req(has_study())
     d <- tryCatch(own_ard_functions(shiny::isolate(imp_study())), error = function(e) {
-      notify(conditionMessage(e), "error")
+      notify(.error_text(e, t), "error")
       NULL
     })
     # the company's first, then the study's copies, then the study's own
@@ -291,6 +291,7 @@
     if (!is.null(d) && dir.exists(d)) utils::browseURL(normalizePath(d))
   })
   shiny::observeEvent(input$own_new_ok, {
+    if (!dlg_require(c(own_new_name = t("Its name (starts with ard_)")))) return()
     nm <- trimws(input$own_new_name %||% "")
     where <- input$own_new_where %||% "study"
     s <- guarded(new_ard_function(imp_study(), nm, type = input$own_new_type %||% "summary",
@@ -442,7 +443,7 @@
     a <- imp_read()
     if (inherits(a, "error")) {
       return(shiny::div(class = "alert alert-danger py-1 small",
-                        sprintf(t("The file cannot be read as an ARD: %s"), conditionMessage(a))))
+                        sprintf(t("The file cannot be read as an ARD: %s"), .error_text(a, t))))
     }
     outs <- if ("output_id" %in% names(a)) unique(stats::na.omit(as.character(a$output_id)))
     if (!identical(imp_mode()$mode, "replace")) {

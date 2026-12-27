@@ -1,0 +1,95 @@
+spec_version: 3
+id: 14.2.3.1
+kind: figure
+label: 'Forest Plot of the Hazard Ratio for Overall Survival by Subgroup: Drug A 10
+  mg vs Placebo'
+template:
+  name: tflspec_v1/f_forest_hr
+  from: ADTTE
+  subject_from: ADSL
+  param: OS
+  population: FAS
+  where: !r TRT01P %in% c("Placebo", "Drug A 10 mg")
+  subject_where: ~
+  by: TRT01P
+  ref_group: Placebo
+  compare: Drug A 10 mg
+  compare_layout: colours
+  conditions:
+    - subgroup: SEX
+      subgroup_lvl: Female
+      where: !r SEX == "F"
+    - subgroup: SEX
+      subgroup_lvl: Male
+      where: !r SEX == "M"
+    - subgroup: AGEGR1
+      subgroup_lvl: <65 years
+      where: !r AGEGR1 == "<65"
+    - subgroup: AGEGR1
+      subgroup_lvl: '>=65 years'
+      where: !r AGEGR1 == ">=65"
+    - subgroup: REGION1
+      subgroup_lvl: Asia
+      where: !r REGION1 == "ASIA"
+    - subgroup: REGION1
+      subgroup_lvl: Europe
+      where: !r REGION1 == "EUROPE"
+    - subgroup: REGION1
+      subgroup_lvl: North America
+      where: !r REGION1 == "NORTH AMERICA"
+    - subgroup: ECOGBL
+      subgroup_lvl: ECOG 0
+      where: !r ECOGBL == "0"
+    - subgroup: ECOGBL
+      subgroup_lvl: ECOG 1
+      where: !r ECOGBL == "1"
+  subgroup_vars:
+    - SEX
+    - AGEGR1
+    - REGION1
+    - ECOGBL
+  strata: ~
+  time: AVAL
+  censor: CNSR
+  conf_level: 0.95
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  subgroup_labels:
+    SEX: Sex
+    AGEGR1: Age group
+    REGION1: Region
+    ECOGBL: ECOG at baseline
+  overall_label: All subjects
+  heading: ~
+  favours:
+    - Drug A 10 mg
+    - Placebo
+  x_label: Hazard ratio (95% CI), Drug A 10 mg vs Placebo
+  x_breaks: ~
+  x_min: ~
+  x_max: ~
+  ref_x: ~
+  size_by_n: false
+  bold_headings: false
+  n_text: true
+  n_by_arm: ~
+  ties: efron
+  hr_header: ~
+  hr_cell: '{estimate:.2f} ({conf.low:.2f}, {conf.high:.2f})'
+  min_events: ~
+  axis_title_width: 50.0
+content: []
+page:
+  footnotes:
+    '1':
+      left: Hazard ratios are from a Cox model of overall survival in each subgroup,
+        unstratified.
+

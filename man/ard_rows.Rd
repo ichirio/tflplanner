@@ -12,7 +12,8 @@ set_ard_rows(x, sheet, output_id = "", rows)
 \arguments{
 \item{x}{A \code{tflplanner}.}
 
-\item{sheet}{\code{analyses}, \code{datasets}, \code{populations} or \code{study}.}
+\item{sheet}{\code{analyses}, \code{conditions}, \code{ards}, \code{datasets}, \code{populations}
+or \code{study}.}
 
 \item{output_id}{A report, or \code{""} / \code{NA} for every row.}
 
@@ -23,7 +24,8 @@ set_ard_rows(x, sheet, output_id = "", rows)
 }
 \description{
 \code{ard_rows()} gives the rows of an ARD definition sheet the app shows for
-a report (\code{analyses}: that report's; the other sheets are the study's);
+a report (\code{analyses}, \code{conditions}, \code{ards}: that report's; the other
+sheets are the study's);
 \code{set_ard_rows()} puts them back, edited.
 }
 \examples{

@@ -27,3 +27,7 @@
 "Font family","フォント名"
 "Cell padding, top (twips)","セルの余白・上 (twips)"
 "Cell padding, bottom (twips)","セルの余白・下 (twips)"
+"Give a number more than 0 (0.75).","0 より大きい数値を入れてください（例: 0.75）。"
+"Give a whole number, 0 or more.","0 以上の整数を入れてください。"
+"Give a number of points, more than 0 and at most 72.","0 より大きく 72 以下のポイント数を入れてください。"
+"Give a number more than 0, or fit.","0 より大きい数値か fit を入れてください。"

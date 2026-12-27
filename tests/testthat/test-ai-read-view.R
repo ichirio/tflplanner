@@ -92,7 +92,7 @@ test_that("a workbook in the study folder is read where it is; one outside is co
   # requests named after their sheets
   adam <- view_adam(file.path(dir, "data", "adam"))
   out <- .ai_new_study("P-2", inside, "toc_shell.xlsx", adam,
-                       list(size = 1L, workbook = "file", templates = FALSE))
+                       list(size = 1L, workbook = "file", templates = FALSE), series = test_series)
   expect_false(file.exists(file.path(dir, "ai", "toc_shell.xlsx")))
   r <- .ai_requests(dir)
   expect_setequal(r$request, c("t.14.1.1", "t.15.1.5.1", "no-shell"))
@@ -115,7 +115,7 @@ test_that("a workbook in the study folder is read where it is; one outside is co
 
 test_that("step 1: the TOC items (no shell in red), the shells, the counts; the sheets' roles applied and read again", {
   local_home()
-  create_study("P-3")
+  new_study("P-3")
   book <- view_book(file.path(tempdir(), "p3_toc.xlsx"))
   adam <- view_adam(file.path(tempdir(), "p3-adam"))
   on.exit(unlink(c(book, adam), recursive = TRUE), add = TRUE)

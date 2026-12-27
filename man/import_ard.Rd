@@ -38,7 +38,7 @@ report it is for, when \code{output_id} is given -- and records it
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 ard_imports(s)  # none taken in yet
 # an ARD made elsewhere (here, with cards)

@@ -157,7 +157,8 @@
     if (is.null(data[[d]])) data[[d]] <<- read(d) %||% FALSE
     if (isFALSE(data[[d]])) NULL else data[[d]]
   }
-  subj <- function(x) if ("USUBJID" %in% names(x)) length(unique(x$USUBJID)) else nrow(x)
+  key <- .adata_subject_key(study$planner)
+  subj <- function(x) if (key %in% names(x)) length(unique(x[[key]])) else nrow(x)
   # records only when there are more than subjects
   both <- function(x) {
     n <- subj(x)
@@ -168,14 +169,17 @@
     p <- po$population_id[i]
     base <- get(po$dataset[i])
     if (is.null(base)) next
-    keep <- tryCatch(with(base, eval(parse(text = po$where[i]))), error = function(e) NULL)
+    # (the population's condition on the data's columns, nothing of the
+    # user's session: a name that is no column is not found)
+    keep <- tryCatch(eval(parse(text = po$where[i], keep.source = FALSE)[[1L]], base, baseenv()),
+                     error = function(e) NULL)
     if (is.null(keep) && !is.na(po$where[i])) next
     pop <- if (is.null(keep)) base else base[!is.na(keep) & keep, , drop = FALSE]
     out[.an_data_value(NA, p)] <- sprintf(words$subjects, subj(pop))
     for (d in setdiff(ds$dataset, po$dataset[i])) {
       x <- get(d)
-      if (is.null(x) || !"USUBJID" %in% names(x) || !"USUBJID" %in% names(pop)) next
-      x <- x[x$USUBJID %in% pop$USUBJID, , drop = FALSE]
+      if (is.null(x) || !key %in% names(x) || !key %in% names(pop)) next
+      x <- x[x[[key]] %in% pop[[key]], , drop = FALSE]
       out[.an_data_value(d, p)] <- both(x)
     }
   }

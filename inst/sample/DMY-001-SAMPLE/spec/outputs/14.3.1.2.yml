@@ -1,0 +1,80 @@
+spec_version: 3
+id: 14.3.1.2
+kind: table
+label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+template:
+  name: tflspec_v1/t_hierarchy
+  population: SAF
+  where: !r TRTEMFL == "Y"
+  subject_where: ~
+  from: ADAE
+  subject_from: ADSL
+  by: TRT01A
+  hierarchy:
+    - AEBODSYS
+    - AEDECOD
+  any_row: true
+  total: true
+  page_by: ~
+  page_heading: ~
+  missing_label: Missing
+  total_label: Total
+  event_count: false
+  sort_by: frequency
+  col_header_n_data: adsl_sub
+  denominator: ~
+  min_pct: 0
+  min_pct_in: any
+  analysis_ids: ~
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+  ref_group: ~
+  compare: ~
+  risk_diff_method: newcombe
+  conf_level: 0.95
+  worst_var: ~
+  worst_levels: ~
+  any_row_label: Subjects with at least one event
+  col_header:
+    - line: '1'
+      cols: row_label
+    - line: '1'
+      cols: .values
+      span: each
+      text: |-
+        {col}
+        (N={n})
+        n (%)
+    - line: '2'
+      cols: row_label
+      text: |-
+        System Organ Class
+          Preferred Term
+    - line: '2'
+      cols: .values
+  col_header_values: ~
+  sort_column: ~
+  count_cell: ~
+  risk_diff_cell: '{estimate:.1f%} ({conf.low:.1f%}, {conf.high:.1f%})'
+  empty_text: No observations meet the reporting criteria.
+  max_rows: 24
+content: []
+page:
+  footnotes:
+    '1':
+      left: TEAE = treatment-emergent adverse event.
+    '2':
+      left: Percentages are of the subjects of each treatment group; a subject is
+        counted once per row.
+    '3':
+      left: System organ classes and preferred terms are in decreasing order of the
+        total number of subjects.
+

@@ -49,6 +49,34 @@
   if (length(out)) out
 }
 
+# The data a `join` cell (`join(<data>, ...) | join(...)`) reads
+.adata_join_data <- function(v) {
+  v <- as.character(v[!is.na(v)])
+  m <- unlist(regmatches(v, gregexpr("\\bjoin\\(\\s*[A-Za-z.][A-Za-z0-9._]*", v)))
+  unique(sub("^join\\(\\s*", "", m))
+}
+
+# `join` cells with the data named `from` (a vector) called `to`
+.adata_join_rename <- function(v, from, to) {
+  for (i in which(!is.na(v))) {
+    at <- gregexpr("\\bjoin\\(\\s*[A-Za-z.][A-Za-z0-9._]*", v[i])
+    nm <- sub("^join\\(\\s*", "", regmatches(v[i], at)[[1L]])
+    regmatches(v[i], at) <- list(paste0("join(", ifelse(nm %in% from, to[match(nm, from)], nm)))
+  }
+  v
+}
+
+# The analysis data the `code` and `then` of the data `id` read by name
+.adata_code_reads <- function(ad, id) {
+  i <- match(id, ad$data_id)
+  txt <- c(ad[["code"]][i], ad[["then"]][i])
+  txt <- txt[!is.na(txt) & nzchar(trimws(txt))]
+  unique(unlist(lapply(txt, function(x) {
+    intersect(tryCatch(all.names(parse(text = x, keep.source = FALSE)),
+                       error = function(e) character()), setdiff(ad$data_id, id))
+  })))
+}
+
 # the datasets an analysis data is made from: the first one, its analysis
 # set's, and those of the data whose subjects it keeps (in that order)
 .adata_datasets <- function(ad, id, po = NULL, seen = character()) {
@@ -59,8 +87,13 @@
     if (!f %in% ad$data_id) out <- c(out, f)
     p <- ad$population_id[i]
     if (!is.na(p) && !is.null(po)) out <- c(out, po$dataset[match(p, po$population_id)])
-    s <- ad$subjects[i] %||% NA
+    s <- ad$subjects_in[i] %||% NA
     if (!is.na(s) && !s %in% c(seen, d)) out <- c(out, .adata_datasets(ad, s, po, c(seen, d)))
+    # (the data a `join` reads: its dataset is read too, t_response's adrs_sub)
+    # (and the data its `code` or `then` reads by name: a data made by R of its own)
+    for (j in c(.adata_join_data(ad[["join"]][i]), .adata_code_reads(ad, d))) {
+      if (j %in% ad$data_id && !j %in% c(seen, d)) out <- c(out, .adata_datasets(ad, j, po, c(seen, d)))
+    }
   }
   unique(out[!is.na(out)])
 }
@@ -72,7 +105,7 @@
     i <- match(d, ad$data_id)
     p <- ad$population_id[i]
     if (!is.na(p)) return(p)
-    s <- ad$subjects[i] %||% NA
+    s <- ad$subjects_in[i] %||% NA
     if (!is.na(s) && !s %in% c(seen, d)) return(.adata_pop(ad, s, c(seen, d)))
   }
   NA_character_
@@ -84,20 +117,17 @@
   ad <- .adata_rows(x, output_id)
   if (!nrow(ad)) return(character())
   ds <- unique(stats::na.omit(x$ard$populations$dataset))
-  if (!length(ds)) ds <- "ADSL"
+  if (!length(ds)) ds <- tflspec::.subject_data()
   ad$data_id[vapply(ad$data_id, function(id) .adata_dataset(ad, id) %in% ds, NA)]
 }
 
-# The subject key of the study (study sheet `id`, USUBJID by default)
-.adata_subject_key <- function(x) {
-  st <- x$ard$study
-  v <- if (!is.null(st)) st$value[match("id", st$key)] else NA
-  if (is.null(v) || !length(v) || is.na(v) || !nzchar(v)) "USUBJID" else v
-}
+# The subject key of the study (study.yml `keys: id`, USUBJID by default
+# and when `x` is NULL: tflspec's one helper)
+.adata_subject_key <- function(x = NULL) tflspec::.subject_key(x$ard)
 
 # Keeps the analysis data `ids` to the subjects of `subj`: those kept to no
 # subjects nor analysis set yet (themselves or the data they are made from).
-# `subj` moves above the first of them (`subjects` names a data above),
+# `subj` moves above the first of them (`subjects_in` names a data above),
 # unless what it is made from is below: then only those below it.  The ids
 # kept are in attribute "kept".
 .adata_keep_to <- function(x, output_id, subj, ids) {
@@ -117,7 +147,7 @@
       first <- if (length(ids)) min(match(ids, ad$data_id)) else k
     }
     if (length(ids)) {
-      ad$subjects[match(ids, ad$data_id)] <- subj
+      ad$subjects_in[match(ids, ad$data_id)] <- subj
       if (k > first) {
         ord <- c(setdiff(seq_len(first - 1L), k), k, setdiff(first:nrow(ad), k))
         ad <- ad[ord, , drop = FALSE]
@@ -166,6 +196,7 @@
 # A condition's terms: what `&` joins, outermost first (NULL when it does
 # not read as R)
 .cond_terms <- function(where) {
+  where <- .where_text(where)
   if (.is_blank(where)) return(list())
   e <- tryCatch(str2lang(where), error = function(err) NULL)
   if (is.null(e)) return(NULL)
@@ -175,24 +206,6 @@
     e <- e[[2L]]
   }
   c(list(e), out)
-}
-
-# The first term of a condition, as R writes it (NA: none, or not R)
-.cond_first <- function(where) {
-  tm <- .cond_terms(where)
-  if (!length(tm)) NA_character_ else deparse1(tm[[1L]])
-}
-
-# A condition whose first term is `first`: a first term among `known` (an
-# analysis set's) is replaced, else `first` goes before the rest; `first`
-# NA takes a known first term out.  A condition that is not R stays.
-.cond_set_first <- function(where, first, known = character()) {
-  tm <- .cond_terms(where)
-  if (is.null(tm)) return(where)
-  kn <- vapply(known, function(k) .cond_first(k), "")
-  if (length(tm) && deparse1(tm[[1L]]) %in% kn) tm <- tm[-1L]
-  if (!.is_blank(first)) tm <- c(list(str2lang(first)), tm)
-  .cond_join(tm)
 }
 
 # Terms put back as one condition (NA: none)
@@ -229,6 +242,67 @@
   .cond_join(c(pt, wt))
 }
 
+# Whether a condition's first rows are `lead`'s rows, as they are
+.cond_leads <- function(where, lead) {
+  pt <- .cond_terms(lead)
+  wt <- .cond_terms(where)
+  if (!length(pt) || is.null(wt) || length(wt) < length(pt)) return(FALSE)
+  k <- seq_along(pt)
+  identical(unname(vapply(wt[k], deparse1, "")), unname(vapply(pt, deparse1, "")))
+}
+
+# A condition without `lead`'s rows when it starts with them (the filter
+# field shows the rest: the analysis set's condition is the Population
+# field's, not written twice); else as it is
+.cond_drop_lead <- function(where, lead) {
+  if (!.cond_leads(where, lead)) return(if (.is_blank(where)) NA_character_ else where)
+  .cond_join(.cond_terms(where)[-seq_along(.cond_terms(lead))])
+}
+
+# The whole condition: the analysis set's (`pop_where`) first, then the
+# filter field's rows (the set's rows there once more are not repeated).
+# A filter that is not R is put after it as it is.
+.cond_with_pop <- function(rest, pop_where) {
+  rest <- if (.is_blank(rest)) NA_character_ else rest
+  if (.is_blank(pop_where)) return(rest)
+  rest <- .cond_drop_lead(rest, pop_where)
+  if (.is_blank(rest)) return(pop_where)
+  w <- .cond_put_pop(rest, pop_where)
+  if (is.na(w)) paste0(pop_where, " & (", rest, ")") else w
+}
+
+# The program's lines that make the analysis data `id` of a report: the
+# datasets read, the analysis sets and the data it is made from, then it
+# (NA: it cannot be written; no `id`: the report's last).  The report's
+# own code generator (tflspec::tfl_ard_code()), as "Start from the
+# generated code" uses it.
+.adata_code_view <- function(x, output_id, id = NULL) {
+  ad <- .adata_rows(x, output_id)
+  if (!nrow(ad)) return(NA_character_)
+  if (is.null(id) || .is_blank(id)) id <- ad$data_id[nrow(ad)]
+  code <- .adata_body_code(x, output_id, id)
+  k <- which(startsWith(code, paste0(id, " <- ")))
+  if (!length(k)) return(NA_character_)
+  paste(code[seq_len(k[1L])], collapse = "
+")
+}
+
+# The body of the program of a report's analysis data read by one
+# analysis of `id` (character(0): it cannot be written)
+.adata_body_code <- function(x, output_id, id) {
+  a <- x$ard
+  a$analysis_data <- .adata_rows(x, output_id)
+  if (!id %in% a$analysis_data$data_id) return(character())
+  # the report's own id: the code shown starts with `report_id <- "<it>"`
+  out <- if (.is_blank(output_id)) ".try" else as.character(output_id)
+  a$analysis_data$output_id <- rep(out, nrow(a$analysis_data))
+  a$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = out, analysis_id = "TRY", method = "cards::ard_summary",
+    data = id, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
+  tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"), part = "body"),
+           error = function(e) character())
+}
+
 # An analysis data already there that is this same data (made from the
 # same, the same subjects, analysis set and condition, nothing else): its
 # name, else NA
@@ -246,7 +320,7 @@
     if (any(vapply(intersect(other, names(ad)), function(cn) !.is_blank(ad[[cn]][i]), NA))) next
     if (identical(val(ad$from[i]), val(from)) &&
         identical(val(ad$population_id[i]), val(pop)) &&
-        identical(val(ad$subjects[i]), val(subjects)) &&
+        identical(val(ad$subjects_in[i]), val(subjects)) &&
         identical(norm(ad$where[i]), norm(where))) {
       return(ad$data_id[i])
     }
@@ -254,13 +328,12 @@
   NA_character_
 }
 
-# An analysis set's id for a population flag (SAFFL: SAF, PPROTFL: PP),
-# not one the study has
+# An analysis set's id for a population flag (SAFFL: SAF, PPROTFL: PPS;
+# tflspec::.population_flags()), not one the study has (`taken`: the
+# second of PPROTFL and PPSFL is PPS2)
 .population_id_for <- function(flag, taken = character()) {
-  known <- c(SAFFL = "SAF", ITTFL = "ITT", FASFL = "FAS", PPROTFL = "PP",
-             RANDFL = "RAND", ENRLFL = "ENRL", COMPLFL = "COMPL", MITTFL = "MITT",
-             PPSFL = "PPS", PKFL = "PK")
-  id <- if (flag %in% names(known)) known[[flag]] else sub("FL$", "", flag)
+  pf <- tflspec::.population_flags()
+  id <- if (flag %in% pf$flag) pf$set_id[[match(flag, pf$flag)]] else sub("FL$", "", flag)
   base <- id
   k <- 1L
   while (id %in% taken) {
@@ -270,19 +343,11 @@
   id
 }
 
-# The opposite of a condition, the rows it does not keep: a blank flag too
-# (SAFFL != "Y" would drop the rows where SAFFL is blank)
-.cond_not <- function(w) {
-  m <- regmatches(w, regexec('^\\s*([A-Za-z.][A-Za-z0-9._]*)\\s*==\\s*("[^"]*")\\s*$', w))[[1L]]
-  if (length(m)) sprintf("!(%s %%in%% %s)", m[2L], m[3L]) else
-    sprintf("!((%s) %%in%% TRUE)", w)
-}
-
-# the subjects data it is kept to: its own `subjects`, else the nearest
+# the subjects data it is kept to: its own `subjects_in`, else the nearest
 # above it (NA when none)
 .adata_subjects_of <- function(ad, id) {
   for (d in rev(.adata_chain(ad, id))) {
-    s <- ad$subjects[match(d, ad$data_id)] %||% NA
+    s <- ad$subjects_in[match(d, ad$data_id)] %||% NA
     if (!is.na(s)) return(s)
   }
   NA_character_
@@ -311,7 +376,9 @@
   ad <- .adata_rows(x, output_id)
   list(analyses = paste(a$output_id[hit], a$analysis_id[hit], sep = " / "),
        data = ad$data_id[(!is.na(ad$from) & ad$from == id) |
-                           (!is.na(ad$subjects) & ad$subjects == id)])
+                           (!is.na(ad$subjects_in) & ad$subjects_in == id) |
+                           vapply(ad[["join"]] %||% rep(NA, nrow(ad)),
+                                  function(v) id %in% .adata_join_data(v), NA)])
 }
 
 # A name for a new analysis data: the dataset (or data) and the value a
@@ -330,6 +397,31 @@
   subs <- as.vector(outer(paste0(rn(ds), "_sub"), c("", 2:9), paste0))
   c(rn(ds), paste0("pop_", rn(pops)), auto, subs,
     .adata_rows(x, output_id)$data_id, "data", "population", "ard", "ards", "status")
+}
+
+# What is wrong with `id` as the name of report `output_id`'s analysis data
+# (`old`: the one the form changes), said before the ARD definition is
+# checked (its messages are English): a text to translate, with `%s` for
+# the name, or NULL.  The rule is the definition's (tflspec's
+# tfl_ard_spec(): a lower-case letter first, then lower-case letters,
+# digits, _ or . -- a syntactic R name -- and not the name of another
+# object of the program).
+.adata_name_problem <- function(x, output_id, id, old = NULL) {
+  if (is.null(id) || is.na(id) || !nzchar(id)) return("Give the analysis data a name.")
+  if (!grepl("^[a-z][a-z0-9_.]*$", id)) {
+    return("%s: a name starts with a lower-case letter and holds only lower-case letters, digits, _ and .")
+  }
+  if (make.names(id) != id) return("%s is a word R keeps for itself: give another name.")
+  rn <- function(v) make.names(tolower(v))
+  taken <- c(rn(x$ard$datasets$dataset), paste0("pop_", rn(x$ard$populations$population_id)),
+             "data", "population", "ard", "ards", "status")
+  if (id %in% taken) {
+    return("%s is the name of another object of the ARD program (a dataset, pop_<population>, data, population, ard ...): give another name.")
+  }
+  if (!identical(id, old) && id %in% .adata_rows(x, output_id)$data_id) {
+    return("%s: this report has an analysis data of that name already.")
+  }
+  NULL
 }
 
 .adata_suggest <- function(x, output_id, from, population_id = NA, where = NA) {
@@ -365,11 +457,12 @@
 #' @param data_id The name (lower case; also the object's name in the ARD
 #'   program).
 #' @param from A dataset, or an analysis data above.
-#' @param population_id,subjects,where,add,derive,keep,distinct,label The
-#'   other columns (`subjects`: an analysis data above whose subjects it
+#' @param population_id,subjects_in,where,add,derive,keep,distinct The
+#'   other columns (`subjects_in`: an analysis data above whose subjects it
 #'   keeps, instead of `population_id`; `add`, `keep`, `distinct`: several
 #'   columns with `" | "` between them).
-#' @param old The name of the one to replace; `NULL`: a new one.
+#' @param old The name of the one to replace; `NULL`: a new one.  Its
+#'   other columns (`arrange`, `then`, `join`, `levels`) stay as they are.
 #' @param code R that makes the data itself (its value is the data); with
 #'   it the other columns but `from` stay blank.
 #' @return The `tflplanner`.
@@ -379,23 +472,23 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the subjects aged 50 or more: a new analysis data made from ADSL
-#' x <- set_analysis_data(s$planner, "T-14-1-1", "adsl_old", from = "adsl", where = "AGE >= 50")
-#' ard_rows(x, "analysis_data", "T-14-1-1")[, c("data_id", "from", "where")]
+#' x <- set_analysis_data(s$planner, "14.1.1", "adsl_old", from = "adsl", where = "AGE >= 50")
+#' ard_rows(x, "analysis_data", "14.1.1")[, c("data_id", "from", "where")]
 #' }
 #' options(old)
 #' @export
 set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
                               where = NA, add = NA, derive = NA,
-                              distinct = NA, label = NA, old = NULL,
-                              subjects = NA, keep = NA, code = NA) {
+                              distinct = NA, old = NULL,
+                              subjects_in = NA, keep = NA, code = NA) {
   if (.is_blank(output_id)) stop("An analysis data is a report's: give the report.", call. = FALSE)
   ad <- .adata_rows(x, output_id)
   row <- .normalize_ard_sheet(data.frame(
-    output_id = output_id, data_id = data_id, label = label, from = from,
-    population_id = population_id, subjects = subjects, where = where,
+    output_id = output_id, data_id = data_id, from = from,
+    population_id = population_id, subjects_in = subjects_in, where = where,
     add = add, derive = derive, keep = keep, distinct = distinct,
     code = code, stringsAsFactors = FALSE), "analysis_data")
   if (!nrow(row) || is.na(row$data_id)) {
@@ -412,6 +505,10 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
     if (!identical(old, row$data_id) && row$data_id %in% ad$data_id) {
       stop("There is an analysis data '", row$data_id, "' already.", call. = FALSE)
     }
+    # (the columns this has no argument for -- arrange, then, join, levels --
+    # stay as they are; R that makes the whole data has none of them)
+    other <- setdiff(names(row), c("output_id", names(formals(set_analysis_data))))
+    if (is.na(row$code)) row[other] <- ad[i, other]
     ad[i, ] <- row
     # a new name: what used the old one (in this report) uses it
     if (!identical(old, row$data_id)) {
@@ -421,7 +518,8 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       a$denominator[k & !is.na(a$denominator) & a$denominator == old] <- row$data_id
       x$ard$analyses <- a
       ad$from[!is.na(ad$from) & ad$from == old] <- row$data_id
-      ad$subjects[!is.na(ad$subjects) & ad$subjects == old] <- row$data_id
+      ad$subjects_in[!is.na(ad$subjects_in) & ad$subjects_in == old] <- row$data_id
+      if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
   .adata_set_rows(x, output_id, ad)
@@ -458,13 +556,14 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
     stop("No analysis data ", paste(miss, collapse = ", "), " in ", from_output, ".",
          call. = FALSE)
   }
-  # with what they are made from and kept to (those of the same report)
+  # with what they are made from, kept to and join (those of the same report)
   want <- character()
   ids <- data_ids
   while (length(new <- setdiff(unique(unlist(lapply(ids, function(id) .adata_chain(src, id)))),
                                want))) {
     want <- c(want, new)
-    ids <- intersect(stats::na.omit(src$subjects[match(new, src$data_id)]), src$data_id)
+    at <- match(new, src$data_id)
+    ids <- intersect(c(stats::na.omit(src$subjects_in[at]), .adata_join_data(src[["join"]][at])), src$data_id)
   }
   rows <- src[src$data_id %in% want, , drop = FALSE]
   # the names: the same, unless the report's program has them
@@ -481,7 +580,8 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
   }, "")
   ren <- function(v) ifelse(!is.na(v) & v %in% rows$data_id, new_id[match(v, rows$data_id)], v)
   rows$from <- ren(rows$from)
-  rows$subjects <- ren(rows$subjects)
+  rows$subjects_in <- ren(rows$subjects_in)
+  if (!is.null(rows[["join"]])) rows$join <- .adata_join_rename(rows$join, rows$data_id, unname(new_id))
   rows$data_id <- unname(new_id)
   x <- .adata_set_rows(x, output_id, rbind(.adata_rows(x, output_id), rows))
   attr(x, "copied") <- unname(new_id)
@@ -494,7 +594,7 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
 #'   own).
 #' @noRd
 name_analysis_data <- function(x, output_id, dataset, population_id,
-                               data_id, label = NA) {
+                               data_id) {
   a <- x$ard$analyses
   if (is.null(a$data)) a$data <- NA_character_
   same <- function(v, w) if (.is_blank(w)) .is_blank_v(v) else !.is_blank_v(v) & v == w
@@ -515,7 +615,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   w <- unique(a$where[hit])
   common <- if (length(w) == 1L && !is.na(w)) w else NA_character_
   x <- set_analysis_data(x, output_id, data_id, from = ds_now, population_id = population_id,
-                         where = common, label = label)
+                         where = common)
   a$data[hit] <- data_id
   a$dataset[hit] <- NA
   a$population_id[hit] <- NA
@@ -532,7 +632,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   a$analysis_data$output_id <- rep(".try", nrow(a$analysis_data))
   a$analyses <- .normalize_ard_sheet(data.frame(
     output_id = ".try", analysis_id = "TRY", method = "cards::ard_summary",
-    data = id, variables = "TRY_", stringsAsFactors = FALSE), "analyses")
+    data = id, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
   code <- tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"),
                                          part = "body"),
                    error = function(e) NULL)
@@ -552,10 +652,16 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 
 # Where an ARD program's lines run in the app: as under its setup, with
 # cards', dplyr's and tflspec's functions (the setup attaches them), the
-# app's own session left as it is
-.ard_program_env <- function() {
+# app's own session left as it is.  `study`: the study's spec, when a program
+# reads study$adam_meta (adam_codes() of the helpers looks `study` up in the
+# environment they are made in, as a program finds it in the global one)
+.ard_program_env <- function(study = NULL) {
   # the functions the programs call (set_levels() ...), then the packages'
   e <- .helpers_env(globalenv())
+  if (inherits(study, "tfl_study_spec")) {
+    e$study <- list(adam_meta = study$adam_meta, codelists = study$codelists,
+                    adam_org = new.env(), adam = new.env())
+  }
   for (pk in c("tflspec", "dplyr", "cards")) {
     ns <- asNamespace(pk)
     e <- list2env(mget(getNamespaceExports(ns), envir = ns, inherits = TRUE),
@@ -568,19 +674,11 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 # the lines that write it, its name last (the value of the code); NA when
 # the program cannot be written yet
 .adata_code_start <- function(x, output_id, id) {
-  a <- x$ard
-  a$analysis_data <- .adata_rows(x, output_id)
-  a$analysis_data$output_id <- rep(".try", nrow(a$analysis_data))
-  a$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = ".try", analysis_id = "TRY", method = "cards::ard_summary",
-    data = id, variables = "TRY_", stringsAsFactors = FALSE), "analyses")
-  code <- tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"),
-                                         part = "body"),
-                   error = function(e) NULL)
-  if (is.null(code)) return(NA_character_)
+  code <- .adata_body_code(x, output_id, id)
   mine <- code[startsWith(code, paste0(id, " <- "))]
   if (!length(mine)) return(NA_character_)
-  paste(c(mine, id), collapse = "\n")
+  paste(c(mine, id), collapse = "
+")
 }
 
 # Its records and subjects, as words (`words`: records, one_row): one row a
@@ -588,17 +686,20 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 .adata_count_words <- function(d, words) {
   if (is.null(d)) return(NA_character_)
   if (!is.null(attr(d, "error"))) return(NA_character_)
-  n <- if ("USUBJID" %in% names(d)) length(unique(d$USUBJID)) else nrow(d)
+  key <- .adata_subject_key()
+  n <- if (key %in% names(d)) length(unique(d[[key]])) else nrow(d)
   if (nrow(d) > n) sprintf(words$records, nrow(d), n) else
     sprintf(words$one_row %||% words$subjects, n)
 }
 
 # The preview's columns: the subject, those the data's own columns name
 # (its condition, added, derived, one row per), then the rest
-.adata_preview_cols <- function(d, r, subj = "USUBJID") {
+.adata_preview_cols <- function(d, r, subj = .adata_subject_key()) {
   named <- unique(c(subj, .split_bar(r$add), .split_bar(r$distinct),
                     sub("\\s*=.*$", "", .split_bar(r$derive)),
-                    if (!.is_blank(r$where)) all.vars(str2lang(r$where))))
+                    if (!.is_blank(r$where)) {
+                      tryCatch(all.vars(str2lang(.where_text(r$where))), error = function(e) NULL)
+                    }))
   front <- intersect(named, names(d))
   c(front, setdiff(names(d), front))
 }
@@ -609,7 +710,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   r <- ad[match(id, ad$data_id), , drop = FALSE]
   if (!nrow(r)) return("")
   src <- paste(c(r$from, if (!is.na(r$population_id)) r$population_id,
-                 if (!is.na(r$subjects %||% NA)) sprintf(words$subj %||% "%s's subjects", r$subjects)),
+                 if (!is.na(r$subjects_in %||% NA)) sprintf(words$subj %||% "%s's subjects", r$subjects_in)),
                collapse = " \u00d7 ")
   bar <- function(v) paste(.split_bar(v), collapse = ", ")
   paste(c(src, if (!is.na(r$where)) r$where,

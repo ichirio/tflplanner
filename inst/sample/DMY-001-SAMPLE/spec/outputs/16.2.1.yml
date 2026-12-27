@@ -1,0 +1,52 @@
+spec_version: 3
+id: 16.2.1
+kind: listing
+label: Subjects Who Stopped Study Treatment Because of an Adverse Event
+template:
+  name: tflspec_v1/l_records
+  population: ENRL
+  where: !r DCTREAS == "ADVERSE EVENT"
+  subject_where: ~
+  from: ADSL
+  subject_from: ADSL
+  subject_vars: []
+  sort:
+    - TRT01A
+    - USUBJID
+  columns:
+    - vars: USUBJID
+      label: Subject ID
+      width: 18.0
+    - vars: TRT01A
+      label: Treatment
+      width: 14.0
+    - vars: AGE
+      label: Age
+      width: 5.0
+    - vars: SEX
+      label: Sex
+      width: 4.0
+    - vars: TRTSDT
+      label: First dose
+      width: 12.0
+    - vars: TRTEDT
+      label: Last dose
+      width: 12.0
+    - vars: TRTDURD
+      label: Days treated
+      width: 8.0
+  by: ~
+  empty_text: No observations meet the reporting criteria.
+  max_rows: 36
+  formats:
+    'N': 0
+    mean: 2
+    sd: 3
+    median: 1
+    min: 0
+    max: 0
+    p: xx.x%
+    AGE:mean: 1
+    AGE:sd: 2
+content: []
+

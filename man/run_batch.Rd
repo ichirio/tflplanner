@@ -21,7 +21,9 @@ list_batches(study)
 \arguments{
 \item{study}{An \code{rtfstudy}.}
 
-\item{parts}{\code{"ard"}, \code{"tfl"} or both.}
+\item{parts}{\code{"ard"} (the ARD only) or \code{c("ard", "tfl")} (the ARD,
+then the reports from it).  There is no run of the reports alone:
+the reports of a run are made from the ARD the same run makes.}
 
 \item{code}{Keep the code in the batch folder.}
 
@@ -39,7 +41,9 @@ the batch folder (\verb{runs/<date>_<time>_<what>_<batch>/}) and its
 
 \item{wait}{\code{FALSE} returns the running \link[processx:process]{processx::process} at once.
 The run goes on by itself: closing the app, or R, does not stop it,
-and a study runs one official run at a time.}
+and a study runs one official run at a time.  On Windows the run
+keeps the R session's output open until it ends, so a script that
+reads R's output through a pipe waits for the run.}
 }
 \value{
 \code{run_batch()}: with \code{wait = TRUE}, a list: \code{ok}, \code{batch} (the
@@ -57,7 +61,8 @@ stopped) -- and when it \code{finished}.
 -- which makes a batch folder \verb{runs/<date>_<time>_<what>/} with each
 program's log, what the run made, the R and package versions
 (\code{session_info.txt}, and the study's \code{renv.lock} when it has one), with
-\code{code = TRUE} the programs and definition workbooks it ran, and with
+the study's programs and definition files copied in (the folder is the
+code: \code{code} is accepted and does nothing), and with
 \code{data = TRUE} the data files its programs read.  \code{list_batches()} lists
 a study's batch folders.
 }
@@ -82,7 +87,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 # (needs the sample data and rtfreporter; the run is in child R processes)
 s <- create_sample_study(run = FALSE)
 id <- s$planner$outputs$output_id[1]  # one report
-b <- run_batch(s, parts = "tfl", only = id)
+b <- run_batch(s, only = id)  # its ARD, then the report
 b$ok
 list_batches(s)[, c("batch", "state")]
 }

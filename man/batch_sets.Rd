@@ -25,7 +25,6 @@ remove_batch(x, name)
 \value{
 \code{batch_sets()}: a named list of output ids.  \code{set_batch()},
 \code{rename_batch()}, \code{remove_batch()}: the \code{tflplanner}.
-\code{batch_set_problems()}: a data frame \code{batch}, \code{problem}.
 }
 \description{
 A named batch is a set of reports an official run can take by name
@@ -40,8 +39,6 @@ order.
 name, or one overwritten.
 \item \code{rename_batch()}, \code{remove_batch()}: the name changed, or taken off
 every report (the reports stay).
-\item \code{batch_set_problems()}: what an official run would trip on: a name a
-batch folder cannot carry, a batch of no report.
 }
 }
 \examples{

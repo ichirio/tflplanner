@@ -15,8 +15,17 @@
   # -- and sends them; with the same numbers they would be read as this
   # session's form (a Total column switched on for a report without one)
   bform$n <- sample.int(1e6L, 1L) * 10L
+  # (the last number given: a form drawn again from the cache keeps its own,
+  # a new one takes the next -- no two forms share their inputs' ids)
+  bform$top <- bform$n
+  # the forms drawn, by report: drawn again as they were while the report
+  # is the same (.bform_cache_key())
+  bform$cache <- list()
   session$userData$bform <- bform
   bform_drawn <- shiny::reactiveVal(0L)
+  bform$folds <- new.env(parent = emptyenv())
+  # a card's "More settings" opened: its fields drawn now (spec_card(fold = ))
+  shiny::observeEvent(input$rp_more_fill, .spec_fold_fill(bform$folds, input$rp_more_fill))
   # the reports added since the study was last saved (their usual cards
   # are shown, empty: .builder_items_cards(fresh = ))
   bnew <- new.env()
@@ -106,8 +115,8 @@
                identical(builder_case(), "meta"))
     id <- current()
     if (isTRUE(auto_read[[id]])) return()
-    st <- tryCatch(ard_status(shiny::isolate(current_study())), error = function(e) NULL)
-    if (is.null(st) || !identical(st$state[match(id, st$output_id)], "built")) return()
+    st <- tryCatch(.ard_status(shiny::isolate(current_study()), only = id), error = function(e) NULL)
+    if (is.null(st) || !.ard_rows_ready(shiny::isolate(current_study()), id, st)) return()
     auto_read[[id]] <- TRUE
     m <- NULL
     shiny::withProgress(message = sprintf(t("Reading the ARD of %s for the builder"), id),
@@ -145,29 +154,66 @@
     }
     if (is.null(msg)) return(pane_head(
       t("Table builder"),
-      t("Drag to order, type to rename; every change is written to this report's SPEC (YAML) and shown in the code and the preview on the right.")))
+      t("Drag to order, type to rename; every change is written to the SPEC (YAML) and shown in the code and the preview on the right.")))
     shiny::div(class = "alert alert-info py-2 small", msg)
   })
   bid <- function(x) paste0("b", bform$n, "_", x)
+  # The report's ARD as the form reads it (its variables, levels, keys):
+  # set again only when that changed.  A preview makes the ARD again, most
+  # often the same; the form is not drawn again for it -- every input of
+  # it bound anew, about 200 on a large table, each a round trip to the
+  # server.  (When it was made and the R output of making it are the
+  # preview's, not the form's.)
+  bmeta <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    id <- bcur()
+    m <- meta_of(id)
+    key <- if (is.list(m)) m[setdiff(names(m), c("fetched", "log"))] else m
+    old <- shiny::isolate(bmeta())
+    if (is.null(old) || !identical(old$id, id) || !identical(old$key, key)) {
+      bmeta(list(id = id, m = m, key = key))
+    }
+  }, priority = 10)
   output$builder_form <- shiny::renderUI({
     rv$bver
-    rv$ard_ver
+    b <- bmeta()
     shiny::req(builder_case() %in% c("ok", "hierarchy"))
     on.exit(.tpl_trace("builder cards drawn"), add = TRUE)
     id <- bcur()
     part <- !is.null(.part_of(id))
-    m <- meta_of(id)
+    m <- if (identical(b$id, id)) b$m else shiny::isolate(meta_of(id))
+    # (a report drawn before and the same since -- its definition, its ARD,
+    # the cards added or switched off here, the language: its form again,
+    # with its inputs' ids and the builder's state as drawn; a return to a
+    # report draws nothing, tflplanner#1203 G2)
+    ckey <- if (!part && is.null(bform$just_added)) {
+      .bform_cache_key(shiny::isolate(rv$p), id, m, lang, case = builder_case(),
+                       added = bform$added_by[[id]], off = bform$off_by[[id]],
+                       fresh = id %in% bnew$ids)
+    }
+    hit <- if (!is.null(ckey)) {
+      Find(function(e) identical(e$key, ckey) && !bform_acted(e), bform$cache[[id]])
+    }
+    if (!is.null(hit)) return(bform_restore(hit, id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
+    # (the folds of the form drawn before: gone with it)
+    bform$folds <- new.env(parent = emptyenv())
     # a table with no row of its own yet: the ARD's cards are put on once
     # (a table with no table_plan() of its own yet: a new one)
     # (a part: its cards as they are, none put on)
     bform$fresh <- if (part) FALSE else {
       o <- tryCatch(.spec_output(shiny::isolate(rv$p), id), error = function(e) NULL)
       tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), o$content %||% list())
-      if (!is.null(o)) !length(tp) || !length(tp[[1L]]$args) else
+      # (a table whose content has a card of the plan's is defined, with or
+      # without a table_plan(): its cards are its own -- a report written
+      # as content cards was otherwise new at each opening, its cards put
+      # on again and the study unsaved by opening it)
+      cards <- vapply(o$content %||% list(), function(it) it$fn %||% "", "")
+      if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
         !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
     }
-    bform$n <- bform$n + 1L
+    bform$top <- max(bform$top, bform$n) + 1L
+    bform$n <- bform$top
     bform_drawn(bform$n)
     # (conditions not said yet are the form's: another report, gone)
     if (!identical(bform$id, id)) bform$cv_edit <- list()
@@ -184,7 +230,7 @@
     p0 <- shiny::isolate(rv$p)
     hd <- .builder_args(guarded(builder_items(p0, id, m)) %||% list(), "plan_col_header")
     bform$hdr <- hdr_uid(header_read(.header_df(hd$header), st$key))
-    bform$hdr_n <- .header_n_text(hd$values)
+    bform$hdr_n <- .col_header_values_text(hd$values)
     hdr_ver(shiny::isolate(hdr_ver()) + 1L)
     v <- st$variables
     bs <- builder_stats()
@@ -320,12 +366,12 @@
           shiny::actionLink("b_rows_step1", sprintf(t("Step %s's analysis"), .step_no("ard"))), " ",
           help_tip(paste(sprintf(t("The levels %s are the ARD analysis's (step %s)."),
                                  paste(st$hierarchy, collapse = " \u203a "), .step_no("ard")),
-                         t("A table never drops a level of its hierarchy: a table of other levels is made from another ARD analysis. Rows the table should not show can be hidden in a later stage."))))),
+                         t("A table never drops a level of its hierarchy: a table of other levels is made from another ARD analysis. Hide rows with the row filter (plan_filter())."))))),
       # a variable the ARD lacks is not offered: the ARD analysis adds it
       if (!hier) shiny::div(
         class = "small text-muted rp-b-fixed-note",
         shiny::actionLink("b_rows_step1", sprintf(t("Step %s's analysis"), .step_no("ard"))), " ",
-        help_tip(t("A variable not here is added in the ARD analysis."))))
+        help_tip(t("A variable not here is added to the analysis in the analysis step."))))
     # (a summary table's variables each shown or not: plan_filter()'s card,
     # written as its row filter; the ARD stays as it is)
     shown_ui <- if (nrow(v) >= 2L && !is.null(hidden)) shiny::checkboxGroupInput(
@@ -380,7 +426,7 @@
     }
     labels_body <- if (nrow(v) > 0L) shiny::tagList(
       # (a template report has no step 1-1: #440)
-      if (!tpl) .btn("cl3_open", t("Code lists: in the Analysis data step (column definitions)"),
+      if (!tpl) .btn("cl3_open", t("Code lists: at the top of the data step"),
                      class = "btn-sm btn-link py-0 px-0 mb-1"),
       # the headings and the order as one grid (the code list of the
       # variables), once: here
@@ -424,7 +470,7 @@
           !.has_group_n(p0, .part_parent(id), st$key[1L]))
         shiny::div(
           class = "small text-warning d-flex flex-wrap gap-2 align-items-center",
-          shiny::span(sprintf(t("The ARD has no subjects per %s: a header's (N=n) prints NA."),
+          shiny::span(sprintf(t("No BIGN counts the subjects per %s: a header's (N=n) reads its N from BIGN."),
                               st$key[1L])),
           # (the report's ARD is step 1's: not changed from a part)
           if (!part) .btn("b_add_n", t("Count them (then Preview)"),
@@ -436,11 +482,9 @@
     bodies <- list(
       table_plan = tp_body, plan_cells = cells_body, plan_col_header = hdr_body,
       plan_total = shiny::uiOutput(bid("total_ui")),
-      # plan_digits(): the rounding (the study's: every report's) and the
-      # statistics' decimals
-      plan_digits = if (has("plan_digits")) shiny::tagList(
-        .rounding_field(card_id("plan_digits"), shiny::isolate(rv$p$study[["rounding"]]), lang),
-        if (cont) digits_ui),
+      # plan_digits(): the statistics' decimals (no rounding on the card: the
+      # study's, set on the Study tab)
+      plan_digits = if (has("plan_digits")) shiny::tagList(if (cont) digits_ui),
       plan_labels = labels_body,
       # plan_levels(): each variable's values in order (dragged), its empty
       # values hidden or not
@@ -457,7 +501,8 @@
     for (fn in names(.special_covered)) {
       it <- item_of(fn)
       if (is.null(bodies[[fn]]) || is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
-      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang))
+      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang,
+                                                                  fold = bform$folds))
     }
     # the layout cards with a form: their arguments as fields (a number, a
     # choice ...), the columns offered the table's keys and row layers
@@ -468,7 +513,6 @@
     stub_name <- item_of("plan_stub")$args$name %||% "row_label"
     print_cols <- unique(c(stub_name, ".values",
                            if (length(st$key) == 1L && !anyNA(st$key)) st$arms[[st$key]]))
-    bform$form_cols <- list()
     # (each call its own card: plan_cell_style()'s second is
     # "plan_cell_style#2", its form read and written as the second)
     form_items <- Filter(function(it) it$fn %in% .plan_form_fns &&
@@ -482,16 +526,27 @@
                      unique(c(print_cols, cols_offered)),
                    plan_row_group = c(stats::setNames("TRUE", t("Every row key (TRUE)")),
                                       stats::setNames(cols_offered, cols_offered)),
+                   # (texts, not columns: nothing offered)
+                   plan_empty = , plan_titles = , plan_footnotes = , plan_after = NULL,
                    cols_offered)
-      wc <- if (identical(fn, "plan_columns")) .widths_cols(it$args$widths, ch)
-      bform$form_cols[[it$path]] <- wc
       # (normalize_ard(): its hierarchy the ARD analysis's, read only, the
       # way to step 1 beside it)
-      body <- .plan_form_body(
-        card_id(it$path), fn, it, choices = ch, lang = lang, cols = wc,
-        ard = if (identical(fn, "normalize_ard")) list(hierarchy = st$hierarchy),
-        fixed_link = if (identical(fn, "normalize_ard"))
-          shiny::actionLink("b_norm_step1", sprintf(t("Step %s's analysis"), .step_no("ard")), class = "small ms-1"))
+      # (an argument's own columns, where the card's are not its:
+      # plan_filter(by = ) a row key, table_plan(rows = )'s; group_col
+      # none -- rtfreporter refuses it on an ARD's plan, whose groups are
+      # its outermost row key)
+      # (normalize_ard(): stack's layers ALL, the columns and the ARD's
+      # group slots; combine's the columns and the variables; the contexts
+      # dropped the ARD's)
+      arg_ch <- switch(fn, plan_filter = list(by = .filter_by_keys(st)),
+                       plan_row_group = list(group_col = character()),
+                       normalize_ard = .norm_arg_choices(ch, keys, st, m))
+      body <- spec_card(
+        card_id(it$path), fn, it, lang = lang, fold = bform$folds,
+        ctx = list(choices = ch, arg_choices = arg_ch,
+                   ard = if (identical(fn, "normalize_ard")) list(hierarchy = st$hierarchy),
+                   fixed_link = if (identical(fn, "normalize_ard"))
+                     shiny::actionLink("b_norm_step1", sprintf(t("Step %s's analysis"), .step_no("ard")), class = "small ms-1")))
       # plan_filter(): its condition by the condition builder (the rows
       # kept: tables$keep_where), its switches as fields
       if (identical(fn, "plan_filter")) {
@@ -544,7 +599,7 @@
     bodies <- Filter(Negate(is.null), bodies)
     menu <- .plan_add_menu(items, made = if (tpl) bform$made, template = tpl)
     if (part) menu <- Filter(function(m) !m$fn %in% .part_skip, menu)
-    shiny::div(
+    ui <- shiny::div(
       class = "rp-builder-cards", `data-back` = t("Back to the code"),
       # (the table's cards or a part's: only for a table with a part they can edit)
       .part_scope_bar(if (part) .part_modes(.spec_items(p0, current())$items) else modes,
@@ -553,7 +608,60 @@
                    level_from = st$level_from),
       # the other verbs: "+ Add a card", in the pipe's order, below the last
       .plan_add_menu_ui("b_add_pick", menu, lang = lang))
+    if (!is.null(ckey) && is.null(new_card)) bform_keep(id, ckey, ui)
+    ui
   })
+  # A form drawn kept (bform$cache, by report): the page, its number (its
+  # inputs' ids), the folds not opened, and the builder's state as the
+  # drawing left it -- the last 30 reports, 3 forms each: an opening draws a
+  # report twice when it writes the report's usual cards (before and after),
+  # and both come again at the next opening
+  bform_keep <- function(id, key, ui) {
+    kept <- mget(intersect(.bform_kept, ls(bform)), envir = bform)
+    cache <- bform$cache
+    mine <- Filter(function(e) !identical(e$key, key), cache[[id]])
+    cache[[id]] <- NULL
+    cache[[id]] <- utils::tail(c(mine, list(list(
+      key = key, n = bform$n, ui = ui, state = kept,
+      folds = as.list(bform$folds, all.names = TRUE)))), 3L)
+    if (length(cache) > 30L) cache <- utils::tail(cache, 30L)
+    bform$cache <- cache
+  }
+  # A form the page acted on (a button pressed, a variable unticked) is not
+  # drawn again: its inputs still hold that, and with the same ids it would be
+  # done again (a row added again after a Discard or an Undo by hand)
+  bform_acted <- function(e) shiny::isolate({
+    get <- function(x) input[[paste0("b", e$n, "_", x)]]
+    pressed <- vapply(c("own_add", "exc_add", "exc_rm", "hdr_act", "hdr_add", "hdr_load",
+                        "hdr_preset_ok", "hdr_preset_no"), function(x) {
+      v <- get(x)
+      is.list(v) || isTRUE(v > 0)
+    }, NA)
+    sh <- get("shown")
+    # (a field of its cards that says another value than it was drawn with:
+    # one under "More settings" is not on the page until the fold is opened,
+    # so the page would not send its drawn value back, and the old one would
+    # be written)
+    items <- e$state$items
+    said <- form_says(items, e$state$dots_drawn, e$n)
+    edited <- vapply(names(said), function(path) {
+      it <- .builder_item_at(items, path)
+      !.args_same_r(it$fn, form_item_args(it, said[[path]]), it$args %||% list())
+    }, NA)
+    any(pressed) || any(edited) || (!is.null(sh) &&
+                       !setequal(sh, setdiff(e$state$st$variables$variable, e$state$hidden)))
+  })
+  # ... and drawn again: its state put back, as a drawing sets it
+  bform_restore <- function(hit, id) {
+    if (!identical(bform$id, id)) bform$cv_edit <- list()
+    for (k in names(hit$state)) assign(k, hit$state[[k]], envir = bform)
+    bform$n <- hit$n
+    bform$folds <- list2env(hit$folds, parent = emptyenv())
+    bform$just_added <- NULL
+    bform_drawn(bform$n)
+    hdr_ver(shiny::isolate(hdr_ver()) + 1L)
+    hit$ui
+  }
   # the kind of Total the report's ARD has (.ard_total_kind()); an older
   # saved meta without `overall`: read from the ARD itself
   ard_total_of <- function(id, m) {
@@ -668,7 +776,7 @@
     shiny::req(!is.null(it), identical(bform$id, bcur()))
     txt <- input$b_r_text %||% ""
     args <- tryCatch(args_from_r(it$fn, txt), error = function(e) {
-      notify(conditionMessage(e), "error")
+      notify(.error_text(e, t), "error")
       NULL
     })
     shiny::req(!is.null(args))
@@ -682,7 +790,7 @@
     }
     args <- .args_plain(args)
     shiny::removeModal()
-    if (identical(args_to_r(it$fn, args), args_to_r(it$fn, it$args))) return()
+    if (.args_same_r(it$fn, args, it$args %||% list())) return()
     k <- if (grepl("#", it$path, fixed = TRUE)) as.integer(sub("^.*#", "", it$path)) else 1L
     p2 <- guarded(.builder_item_write(rv$p, bform$id, it$fn, args, k))
     if (is.null(p2)) return()
@@ -769,28 +877,33 @@
   form_args <- shiny::reactive({
     bform_drawn()
     shiny::req(builder_case() %in% c("ok", "hierarchy"))
+    form_says(bform$items, bform$dots_drawn, bform$n)
+  })
+  # (what the cards `items` of the form drawn as number `n` say now)
+  form_says <- function(items, dots_drawn, n) {
+    card_id <- function(path) paste0("b", n, "_card_", gsub("[^A-Za-z0-9_]", "_", path))
     out <- list()
     # (by the card's path: a verb's second call its own)
-    for (it in bform$items) {
+    for (it in items) {
       if (!it$fn %in% .plan_form_fns ||
           !(isTRUE(it$present) || isTRUE(it$added))) next
-      r <- .plan_form_read(input, card_id(it$path), it$fn, cols = bform$form_cols[[it$path]])
+      r <- spec_card_read(input, card_id(it$path), it$fn)
       if (!is.null(r)) out[[it$path]] <- r
     }
     # (a form of its own: the other arguments' fields, the item's whole
     # arguments)
     for (fn in names(.special_covered)) {
-      it <- .builder_item_at(bform$items, fn)
+      it <- .builder_item_at(items, fn)
       if (is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
       r <- .special_read(input, card_id(it$path), fn)
       if (!is.null(r)) out[[fn]] <- structure(r, special = TRUE)
     }
     # (the cards of the names the user gives: their whole arguments)
     for (fn in .plan_form_dots) {
-      it <- .builder_item_at(bform$items, fn)
+      it <- .builder_item_at(items, fn)
       if (is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
       cid <- card_id(it$path)
-      drawn <- bform$dots_drawn[[fn]]
+      drawn <- dots_drawn[[fn]]
       r <- switch(fn,
                   plan_compare = .compare_read(input, cid, drawn %||% list()),
                   plan_stat_groups = .stat_groups_read(input, cid, drawn %||% 0L),
@@ -798,10 +911,43 @@
       if (!is.null(r)) out[[fn]] <- structure(r, dots = TRUE)
     }
     out
-  })
-  form_args_d <- shiny::debounce(form_args, 250)
-  shiny::observeEvent(form_args_d(), builder_guard({
-    now <- form_args_d()
+  }
+  # The fields that say a value is not accepted, by card path: sent to the
+  # page (message and typed text), and again when the card is drawn again
+  bform_problems <- list()
+  # (the card's id in the form drawn, as its fields have it)
+  field_card <- function(path) paste0("b", bform$n, "_card_", gsub("[^A-Za-z0-9_]", "_", path))
+  field_problems <- function(path, probs) {
+    fid <- function(a) paste0(field_card(path), "__", a)
+    for (a in setdiff(names(bform_problems[[path]]), names(probs))) {
+      session$sendCustomMessage("rp-field-problem", list(id = fid(a), msg = NULL))
+    }
+    for (a in names(probs)) {
+      session$sendCustomMessage("rp-field-problem", list(
+        id = fid(a), msg = .card_problem_text(probs[[a]], t), value = attr(probs[[a]], "value")))
+    }
+    bform_problems[[path]] <<- if (length(probs)) probs
+    invisible()
+  }
+  shiny::observeEvent(rv$bver, {
+    for (path in names(bform_problems)) {
+      probs <- bform_problems[[path]]
+      session$onFlushed(function() {
+        for (a in names(probs)) {
+          session$sendCustomMessage("rp-field-problem", list(
+            id = paste0(field_card(path), "__", a), msg = .card_problem_text(probs[[a]], t),
+            value = attr(probs[[a]], "value")))
+        }
+      }, once = TRUE)
+    }
+  }, ignoreInit = TRUE)
+  # (an item's whole arguments, with what its card says put in)
+  form_item_args <- function(it, v) {
+    if (isTRUE(attr(v, "special"))) return(.special_args_put(it$args, v))
+    if (isTRUE(attr(v, "dots"))) return(.dots_form_args(.args_plain_attr(v), it, it$fn))
+    spec_card_args(v, it, it$fn)
+  }
+  .waiting(session, form_args, ms = 250, drawn = bform_drawn, apply = function(now) builder_guard({
     for (path in names(now)) {
       at <- which(vapply(bform$items, function(it) identical(it$path, path), NA))
       if (!length(at)) next
@@ -818,10 +964,12 @@
         if (is.null(cur)) next
         it$args <- cur$args
       }
-      args <- if (isTRUE(attr(now[[path]], "special"))) .special_args_put(it$args, now[[path]]) else
-        if (dots) .dots_form_args(.args_plain_attr(now[[path]]), it, fn) else
-          .plan_form_args(now[[path]], it, fn)
-      if (identical(args_to_r(fn, args), args_to_r(fn, it$args %||% list()))) next
+      # (a value the definition does not accept: the field says so, red, with
+      # the typed text kept; the spec keeps the last accepted value.  A field
+      # now right is cleared)
+      field_problems(path, attr(now[[path]], "problems"))
+      args <- form_item_args(it, now[[path]])
+      if (.args_same_r(fn, args, it$args %||% list())) next
       p2 <- guarded(.builder_item_write(rv$p, bform$id, fn, args, k))
       if (is.null(p2)) next
       rv$p <- p2
@@ -848,7 +996,9 @@
     }
   }))
   # A card switched on (or added): written with its usual values, or --
-  # a verb with none -- opened to be filled (its fields, or R); switched
+  # a verb with none -- written with no argument (`plan_filter()`) and
+  # opened to be filled (its fields, or R): adding a card is a change of
+  # the report, unsaved till Save, for every verb (#827); switched
   # off: the report's own rows of it taken away, the card kept, off (every
   # card stays; the menu's Remove takes one away).  The form is drawn
   # again either way.
@@ -861,8 +1011,9 @@
     if (on) {
       bform$off_by[[id]] <- setdiff(off, it$fn)
       hier <- length(bform$st$hierarchy) > 0L
-      args <- .plan_starter_args(it$fn, bform$st, hier, meta = bform$meta)
-      if (!is.null(args)) {
+      args <- .plan_starter_args(it$fn, bform$st, hier, meta = bform$meta) %||% list()
+      # (a card the report's content has already: nothing more to write)
+      if (length(args) || !isTRUE(it$present)) {
         p2 <- guarded(.builder_item_write(rv$p, id, it$fn, args))
         if (is.null(p2)) return()
         rv$p <- p2
@@ -880,6 +1031,18 @@
     }
     rv$bver <- rv$bver + 1L
   }
+  # the changes discarded (the top bar): the cards added or switched off
+  # since the save go with them -- the cards are the report's as saved
+  # (#827; before the form is drawn again)
+  shiny::observeEvent(rv$discard_ver, {
+    # (nor a form kept: its inputs hold what went; nor the ARD made from it)
+    bform$cache <- list()
+    ard_res(NULL)
+    bform$added_by <- NULL
+    bform$off_by <- NULL
+    bform$undo <- NULL
+    bform$just_added <- NULL
+  }, ignoreInit = TRUE, priority = 10)
   # a card's Remove (its menu, any card not required): its rows taken away
   # when the code has it, the card dropped -- a usual card of the table's
   # kind comes back, off, when the form is drawn again
@@ -1045,21 +1208,6 @@
       if (!was_present || !identical(fresh$from, it$from)) rv$bver <- rv$bver + 1L
     }
   }), ignoreInit = TRUE)
-  # plan_digits()' rounding: the study's (every report's), written into
-  # the study's defaults.yml
-  shiny::observeEvent({
-    bform_drawn()
-    input[[paste0(card_id("plan_digits"), "__rounding")]]
-  }, {
-    v <- input[[paste0(card_id("plan_digits"), "__rounding")]]
-    shiny::req(!is.null(v), nzchar(v), identical(bform$id, bcur()),
-               is.null(.part_of(bform$id)))
-    if (identical(unname(rv$p$study[["rounding"]]), v)) return()
-    p2 <- guarded(.spec_set_rounding(rv$p, v))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    rv$btouched <- TRUE
-  }, ignoreInit = TRUE)
   # plan_levels(.drop_empty = ): a variable's values with no record hidden
   # (variables$empty_levels "hide") or shown
   shiny::observe(builder_guard({

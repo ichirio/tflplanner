@@ -19,7 +19,8 @@ restore_spec_backup(study, backup, parts = NULL, home = tflplanner_home())
 
 \item{backup}{The backup's name (\code{list_spec_backups()$name}).}
 
-\item{parts}{The parts to take in; \code{NULL}: every part that differs.}
+\item{parts}{The files to bring back, as for \code{\link[=import_spec_files]{import_spec_files()}};
+\code{NULL}: every file that differs.}
 }
 \value{
 \code{list_spec_backups()}: a data frame (\code{name}, \code{time}, \code{files}).

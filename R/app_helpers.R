@@ -63,7 +63,7 @@ $(document).on('shiny:value shiny:error', function(e) {
 "
 
 # Update preview's (i): what it does, and what it does not (#428)
-.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The study's ARD (output/ard/ard.rds) is not changed."
+.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The saved ARD files are not changed."
 
 .dt_adjust_js <- "
 (function() {
@@ -146,6 +146,42 @@ $(document).on('change', '[data-tfl-report] select', function() {
   as.character(unlist(ev$value))
 }
 
+# One press, one act: a button pressed is grey, and a second press on it does
+# nothing, from its click until the server has done what it asked (idle),
+# for every action button of the app.  A button that starts nothing on the
+# server is free again after 0.4 s; one drawn again meanwhile is a new one.
+# `data-rp-again` on a button: it may be pressed again while the server works.
+.one_press_js <- "
+(function() {
+  var held = [], begun = false, t = null;
+  function free() {
+    clearTimeout(t); t = null; begun = false;
+    held.forEach(function(b) { b.classList.remove('rp-pressed'); b.removeAttribute('aria-disabled'); });
+    held = [];
+  }
+  document.addEventListener('click', function(e) {
+    var b = e.target && e.target.closest ? e.target.closest('button.action-button') : null;
+    if (!b || b.hasAttribute('data-rp-again')) return;
+    if (held.indexOf(b) >= 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    held.push(b);
+    b.classList.add('rp-pressed');
+    b.setAttribute('aria-disabled', 'true');
+    if (!begun) { clearTimeout(t); t = setTimeout(free, 400); }
+  }, true);
+  // (work in several turns, or a poll's moment before the press is taken:
+  // free once the server stays idle for 0.1 s)
+  $(document).on('shiny:busy', function() { if (held.length) { begun = true; clearTimeout(t); t = null; } });
+  $(document).on('shiny:idle', function() {
+    if (held.length && begun) { clearTimeout(t); t = setTimeout(free, 100); }
+  });
+  $(document).on('shiny:disconnected', free);
+})();
+"
+
 .updating_js <- "
 // The veil (the page's busy state, CSS rp-user-busy) only for work the
 // user started: a busy state that begins within 1.5 s of a click, a key or
@@ -170,6 +206,57 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
+  // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
+  // after it began, off once it has been idle for 0.6 s -- so work in
+  // several turns shows one steady mark, and a background poll (busy a
+  // moment now and then) shows none.  Only a turn busy for 0.15 s holds
+  // the mark on: a poll's moment (a few ms, 4 times a second while the
+  // review is made in the background) does not keep it on after the work
+  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null, keepT = null;
+  $(document).on('shiny:busy', function() {
+    busyNow = true;
+    clearTimeout(keepT);
+    keepT = setTimeout(function() {
+      keepT = null;
+      if (busyNow) { clearTimeout(offT); offT = null; }
+    }, 150);
+    if (!onT && !ring.contains('rp-ring')) {
+      onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
+    }
+  });
+  // (window.rpLate: the server draws a step the user does not wait for,
+  // .tpl_js -- no mark, till the user does something: then as ever)
+  function rpNotLate() {
+    if (!window.rpLate) return;
+    window.rpLate = false;
+    if (busyNow && !onT && !ring.contains('rp-ring')) {
+      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
+    }
+  }
+  document.addEventListener('pointerdown', rpNotLate, true);
+  document.addEventListener('keydown', rpNotLate, true);
+  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
+  $(document).on('shiny:idle', function() {
+    busyNow = false;
+    window.rpLate = false;
+    clearTimeout(keepT);
+    keepT = null;
+    if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
+  });
+  // (the session's start is the user's too: the page veiled from its load
+  // till the server has been idle for a second -- the start's later steps,
+  // the study opened, drawn too: the first screen usable -- or the
+  // connection is lost, its own notice then shown.  The background poll,
+  // busy a moment every few seconds, does not hold it)
+  var h = document.documentElement.classList, done = null;
+  h.add('rp-starting');
+  $(document).on('shiny:busy', function() { clearTimeout(done); });
+  $(document).on('shiny:idle', function() {
+    if (!h.contains('rp-starting') || !(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
+    clearTimeout(done);
+    done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
+  });
+  $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
@@ -217,9 +304,7 @@ $(document).on('shiny:value', function(e) {
     setTimeout(function() {
       var el = document.querySelector('.rp-part-scope');
       if (!el) return;
-      var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
-      window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(el, 12);
     }, 300);
   });
 })();
@@ -238,7 +323,7 @@ $(document).on('shiny:value', function(e) {
     keep = c ? {path: c.getAttribute('data-path'), top: c.getBoundingClientRect().top, t: Date.now()} : null;
   });
   $(document).on('shiny:outputinvalidated', function(e) {
-    if (e.name === 'builder_form') y = window.scrollY;
+    if (e.name === 'builder_form') y = rpScrollY();
   });
   $(document).on('shiny:value', function(e) {
     if (e.name !== 'builder_form' || y === null) return;
@@ -250,15 +335,36 @@ $(document).on('shiny:value', function(e) {
       [0, 150, 600, 1500, 3000].forEach(function(ms) {
         setTimeout(function() {
           var c = $('.rp-card').filter(function() { return this.getAttribute('data-path') === k.path; })[0];
-          if (c) window.scrollBy({top: c.getBoundingClientRect().top - k.top, behavior: 'instant'});
+          if (c) rpScrollBy(c.getBoundingClientRect().top - k.top);
         }, ms);
       });
       return;
     }
-    setTimeout(function() { window.scrollTo(0, at); }, 0);
-    setTimeout(function() { window.scrollTo(0, at); }, 150);
+    setTimeout(function() { rpScrollTo(at); }, 0);
+    setTimeout(function() { rpScrollTo(at); }, 150);
   });
 })();
+// No update with nothing in it.  shiny's batch of inputs (InputBatchSender,
+// since its task queue of 2022: 1.11, the oldest DESCRIPTION allows, to
+// 1.16 and its main) queues a send for every input set -- it never marks
+// one as queued -- though the first sends them all: a form drawn again (its
+// inputs bound anew, ~200) sent ~200 empty updates on 1.14, each a round
+// trip and a flush on the server.  Only for those versions (a newer one is
+// left as it is till checked).  The fault is rstudio/shiny#4436, its fix
+// rstudio/shiny#4438: remove this once a shiny with that fix is released.
+// The updates with inputs are sent as they were, in order.
+$(document).on('shiny:connected', function() {
+  var app = Shiny.shinyapp;
+  var v = String(Shiny.version || '');
+  if (!/^1[.]1[1-6][.]/.test(v)) return;
+  if (app.rpNoEmpty) return;
+  app.rpNoEmpty = true;
+  var send = app.sendInput;
+  app.sendInput = function(values) {
+    if (values && typeof values === 'object' && !Object.keys(values).length) return;
+    return send.call(this, values);
+  };
+});
 // Outputs shown just now (a part drawn, a panel opened): shiny resumes a
 // hidden output after the update that shows it and schedules none, so it
 // waited for some unrelated timer (seconds).  A word to the server once
@@ -299,6 +405,18 @@ $(document).on('shiny:value', function(e) {
 })();
 // The top tabs the chosen report's kind has nothing on: faded
 $(document).on('shiny:connected', function() {
+  // an element brought into view (the runs' list once a run starts, #1203
+  // G15), when it is drawn: tried for a few seconds
+  Shiny.addCustomMessageHandler('rp-into-view', function(id) {
+    var n = 0, go = function() {
+      // (a field: its row -- a pick list's own element is never shown)
+      var e = document.getElementById(id);
+      e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e);
+      if (e && e.offsetParent) e.scrollIntoView({block: 'center', behavior: 'smooth'});
+      else if (n++ < 20) setTimeout(go, 250);
+    };
+    go();
+  });
   Shiny.addCustomMessageHandler('rp-idle-tabs', function(x) {
     $('#nav a[data-value], #step a[data-value]').each(function() {
       $(this).toggleClass('rp-idle', x.indexOf($(this).attr('data-value')) >= 0);
@@ -321,13 +439,6 @@ $(document).on('shiny:connected', function() {
   });
   // the ARD definition of the chosen report: hidden for a figure that has
   // none of its own (it reads none, or a table's)
-  // the steps' names, the kind of report's own (a figure's 1 Data, 2 Figure)
-  Shiny.addCustomMessageHandler('rp-step-names', function(x) {
-    $('.rp-step-name').each(function() {
-      var k = $(this).attr('data-step');
-      if (x[k]) $(this).text(x[k]);
-    });
-  });
   Shiny.addCustomMessageHandler('rp-ard-def', function(x) {
     // (a class, not display: the row is d-flex !important)
     $('#ard_split').toggleClass('d-none', !x);
@@ -348,7 +459,7 @@ $(document).on('click', '#save', function() {
 });
 "
 
-# A dialog shown over another (the code lists', then its copy) takes the page's
+# A dialog shown over another takes the page's
 # locked scroll as the page's own and puts it back on closing: the page would
 # never scroll again.  When the last dialog has gone, the lock goes.
 .modal_scroll_js <- "
@@ -379,6 +490,26 @@ $(document).on('hidden.bs.modal', function() {
     document.body.style.removeProperty('padding-right');
   }
 });
+// (its list being in <body>, a dialog closed with a list open left the list
+// floating on the page, #869.)  Esc with a list open closes the list, not
+// the dialog, as anywhere else; a dialog closing closes its lists.
+(function() {
+  function sel(el) {
+    var c = el && el.closest ? el.closest('.modal .selectize-control') : null;
+    var s = c ? jQuery(c).siblings('.selectized')[0] : null;
+    return s && s.selectize;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    var s = sel(e.target);
+    if (s && s.isOpen) { s.close(); e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $(document).on('hide.bs.modal', function(e) {
+    jQuery(e.target).find('.selectized').each(function() {
+      if (this.selectize) this.selectize.close();
+    });
+  });
+})();
 "
 
 .unsaved_js <- "
@@ -426,14 +557,17 @@ $(document).on('hidden.bs.modal', function() {
 }
 
 .grid <- function(d, sheet, key, choices, closed = character(),
-                  select = FALSE, read_only = character(), spare = 1L) {
+                  select = FALSE, read_only = character(), spare = 1L,
+                  read_only_rows = integer()) {
   d <- .na_blank(d)
   if (!nrow(d)) d[1L, ] <- ""
   h <- rhandsontable::rhandsontable(
     d, rowHeaders = TRUE, useTypes = FALSE, stretchH = "all",
     height = .grid_height(nrow(d)), minSpareRows = spare, planner_key = key,
     selectCallback = select)
-  h <- rhandsontable::hot_context_menu(h, allowRowEdit = TRUE,
+  # (a grid with every column read only has no rows to insert or remove)
+  all_ro <- length(d) > 0L && all(names(d) %in% read_only)
+  h <- rhandsontable::hot_context_menu(h, allowRowEdit = !all_ro,
                                        allowColEdit = FALSE)
   for (cn in names(choices)) {
     if (cn %in% names(d) && length(choices[[cn]])) {
@@ -446,6 +580,13 @@ $(document).on('hidden.bs.modal', function() {
   # (columns kept as they are: shown, not typed into)
   for (cn in intersect(read_only, names(d))) {
     h <- suppressWarnings(rhandsontable::hot_col(h, cn, readOnly = TRUE))
+  }
+  # (rows kept as they are -- a code list that is one of the study's)
+  rows <- read_only_rows[read_only_rows >= 1L & read_only_rows <= nrow(d)]
+  # (cell by cell: hot_row() of rhandsontable 0.3.6, the oldest version
+  # allowed, takes one row at a time and counts the rows for the columns)
+  for (r in rows) {
+    for (cc in seq_along(d)) h <- rhandsontable::hot_cell(h, r, cc, readOnly = TRUE)
   }
   h
 }
@@ -468,7 +609,15 @@ $(document).on('hidden.bs.modal', function() {
 # datasets, populations and analysis data).  `method` stays open: besides
 # the keywords it takes any pkg::function.
 .ard_closed_columns <- c("data", "dataset", "population_id", "denominator",
-                         "from", "subjects")
+                         "from", "subjects_in")
+
+# The choices of an analyses row's `from` (tflspec B-5): the objects an item
+# can read -- the analysis data, the items given a `name`, the datasets
+.ard_from_choices <- function(ard) {
+  nm <- ard$analyses[["name"]]
+  nm <- nm[!is.na(nm) & nzchar(nm)]
+  unique(c(ard$analysis_data$data_id, nm, ard$datasets$dataset))
+}
 
 # tflspec's column help is English; the app shows it in its language
 .help_table <- function(sheet) {
@@ -489,8 +638,8 @@ $(document).on('hidden.bs.modal', function() {
   invisible(TRUE)
 }
 
-.dt <- function(d, ..., selection = "single") {
-  DT::datatable(d, rownames = FALSE, selection = selection,
+.dt <- function(d, ..., selection = "single", escape = TRUE) {
+  DT::datatable(d, rownames = FALSE, selection = selection, escape = escape,
                 options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                scrollX = TRUE, ...))
 }

@@ -25,7 +25,7 @@ old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 s <- create_sample_study(run = FALSE)
-report_info(s$planner, "T-14-1-1")  # the program and the RTF of a report
+report_info(s$planner, "14.1.1")  # the program and the RTF of a report
 }
 options(old)
 }

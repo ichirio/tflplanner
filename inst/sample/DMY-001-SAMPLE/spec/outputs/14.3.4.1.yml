@@ -1,0 +1,9 @@
+spec_version: 3
+id: 14.3.4.1
+kind: table
+label: 'Shift in Laboratory Toxicity Grade from Baseline to Highest Post-Baseline Grade: High Values'
+template:
+  name: tflspec_v1/t_lab_shift_grade
+  by: TRT01A
+  param: [ALT, AST, BILI]
+  direction: high

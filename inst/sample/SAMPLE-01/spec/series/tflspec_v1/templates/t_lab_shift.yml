@@ -1,0 +1,94 @@
+# tflspec_v1/templates/t_lab_shift.yml -- a report template: the shift of the
+# laboratory reference range category (Low, Normal, High: BNRIND by ANRIND) as
+# t_shift with its defaults changed (spec 3-34-3-8).  The tests (`param`) and
+# the records kept (`where`: a visit, the ADaM flags) are the report's.  It
+# adds one step: a subject with two or more records for a test is an error
+# (spec 3-34-5), so the table never counts a subject twice; `where` narrows
+# the records to one.  And the categories: LOW, NORMAL, HIGH, in this order,
+# always shown (range_levels()); the study's code list for them goes first.
+name: t_lab_shift
+label: Shift of laboratory reference range category
+extends: t_shift
+params:
+  from:
+    default: ADLB
+    required: false
+    tier: usual
+    description: The BDS dataset of the records (the data row rec_sub's from); ADLB by default.
+    help:
+      en: "The BDS dataset of the records (the data row rec_sub's from).  ADLB by default."
+      ja: "レコードの BDS データセット（data の行 rec_sub の from）。デフォルトは ADLB です。"
+  # (the subjects' dataset, written even at the parent's default: SR1286)
+  subject_from:
+    default: ADSL
+  population:
+    default: !series population_safety
+    required: false
+    tier: key
+    description: The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.
+    help:
+      en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
+      ja: "adsl_sub に残す解析対象集団（data.yml の populations）。デフォルトは安全性解析対象集団です。"
+  by:
+    default: [TRT01A]
+    required: false
+    tier: key
+    unset: stop
+    help:
+      en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01A（実際に投与された群）。"
+  param:
+    type: list<string>
+    input: pick
+    choices: levels(from_args(param_var), from_args(from))
+    ordered: true
+    required: true
+    step: data
+    tier: required
+    description: The tests (their codes, the values of param_var), a page each; no default.
+    help:
+      en: "The tests of the table (the values of the test variable, PARAMCD), a page each.  There is no default."
+      ja: "表にする検査項目（検査項目の変数 PARAMCD の値）。1 項目 1 ページ。デフォルトはありません。"
+  value_labels:
+    default:
+      PARAMCD: !r study$codelists[["PARAMCD"]]
+    description: "The printed text of the values, a variable's codes to their text; the test's name from the study's code list of PARAMCD by default."
+    help:
+      en: "The printed text of the values: a variable's codes to their text.  The test's name from the study's code list of PARAMCD by default."
+      ja: "値の表示文字列（変数のコードから表示する文字列）。デフォルトは、検査項目の名称（研究の PARAMCD のコードリスト）です。"
+  denominator:
+    default: lb_den
+    description: "The data row the percentages divide by: the group's subjects with a post-baseline record for the test (lb_den, one record a subject and test) by default; empty for col_header_n_data's row."
+  where:
+    tier: key
+    description: "A condition on the records rec_sub keeps, as R: one record a subject and test is left, or the table stops.  Example: AVISIT == \"WORST POST-BASELINE\"."
+    help:
+      en: "A condition on the records rec_sub keeps, as R.  A subject must have one record for a test, or the table stops and says so: choose one visit, for example AVISIT == \"WORST POST-BASELINE\", or the flags of the records you want."
+      ja: "rec_sub に残すレコードの条件（R の式）。被験者ごと・検査項目ごとにレコードが 1 件でないと、表は止まってそう伝えます。1 つの来院に絞る（例 AVISIT == \"WORST POST-BASELINE\"）か、使うレコードのフラグで指定します。"
+derive:
+  # (the tests as R text: a raw string takes any character, a quote too)
+  ls_params: {join: "{param}", sep: ')---", r"---('}
+  ls_param_cond: {value: '{param_var} %in% c(r"---({ls_params})---")'}
+  ls_where: {if: "{where}", then: "{ls_param_cond} & ({where})", else: "{ls_param_cond}"}
+data:
+  # (the datasets the rows read, as t_shift writes them: SR1285, SR1298)
+  - id: adsl_sub
+    from: "{subject_from}"
+  # (the tests, and the report's condition; one record a subject and test, or an error;
+  # Low, Normal and High always, then any other value the records have)
+  - id: rec_sub
+    from: "{from}"
+    where: !r '{ls_where}'
+    then: !r 'one_record_each("{param_var}") |> range_levels(c("{baseline}", "{post}"))'
+  # (the percentages' denominator: the group's subjects with a record for the test,
+  # as t_lab_shift_grade; only the columns it counts by, so the categories do not split it)
+  - id: lb_den
+    from: rec_sub
+    then: !r 'dplyr::select(USUBJID, "{param_var}", "{by}") |> dplyr::distinct()'
+page:
+  # (what the columns are and what the percentages divide by: a reader of the table has no other word for it)
+  footnotes:
+    '1':
+      left: 'Columns: reference range category of the post-baseline record used.'
+    '2':
+      left: 'Percentages are based on the subjects of the group with a post-baseline record for the test.'

@@ -5,6 +5,7 @@
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
@@ -12,7 +13,7 @@ ard_study <- function() {
     output_id = "T1", analysis_id = "A1", method = "continuous",
     dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
     "analyses")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
 }
 
 test_that("an ARD grid edit that cannot be read back leaves the session going", {
@@ -50,7 +51,17 @@ test_that("closed choice columns refuse other values; open ones take them", {
   expect_false(isTRUE(by_name$method$strict))
   expect_identical(.ard_closed_columns,
                    c("data", "dataset", "population_id", "denominator", "from",
-                     "subjects"))
+                     "subjects_in"))
+  # an analyses row's `from` (tflspec B-5): the analysis data, the named
+  # items, the datasets
+  ard <- list(analysis_data = data.frame(data_id = "adsl_saf"),
+              analyses = data.frame(analysis_id = c("a", "b", "c"),
+                                    name = c("ae_soc", NA, "")),
+              datasets = data.frame(dataset = c("ADSL", "ADAE")))
+  expect_identical(.ard_from_choices(ard), c("adsl_saf", "ae_soc", "ADSL", "ADAE"))
+  # a sheet without the column (a study saved before B-5)
+  ard$analyses$name <- NULL
+  expect_identical(.ard_from_choices(ard), c("adsl_saf", "ADSL", "ADAE"))
 })
 
 test_that("the SPEC | Code | Result tabs are not a card around the sheets' card", {
@@ -60,6 +71,18 @@ test_that("the SPEC | Code | Result tabs are not a card around the sheets' card"
   # a card navset puts its nav inside a card-header; a plain one does not
   before <- substr(html, max(1L, at - 200L), at)
   expect_false(grepl("card-header", before, fixed = TRUE))
+})
+
+test_that("a dialog's open list closes with Esc and with the dialog, not left floating (#869)", {
+  js <- .modal_scroll_js
+  # (every selectize in a dialog draws its list in <body>)
+  expect_match(js, "opts.dropdownParent = 'body'", fixed = TRUE)
+  # Esc with a list open: the list closes, the dialog stays
+  expect_match(js, "if (s && s.isOpen) { s.close(); e.preventDefault(); e.stopPropagation(); }",
+               fixed = TRUE)
+  # a dialog closing closes its lists
+  expect_match(js, "on('hide.bs.modal'", fixed = TRUE)
+  expect_match(as.character(app_ui()), "hide.bs.modal", fixed = TRUE)
 })
 
 test_that("R's error output becomes one line and, when known, the next step", {
@@ -74,6 +97,23 @@ test_that("R's error output becomes one line and, when known, the next step", {
   expect_identical(.first_error(c("Error in some_long_call(a, b) :", "  the message")),
                    "the message")
   expect_true(is.na(.first_error("all went well")))
+  expect_identical(.first_error("all went well", none = "It did not run."), "It did not run.")
+  # R's Japanese lines, and the marked line before them (#1299)
+  expect_identical(.first_error(c("f(x) \u3067\u30a8\u30e9\u30fc: object 'x' not found", "Execution halted")),
+                   "object 'x' not found")
+  expect_identical(.first_error("\u30a8\u30e9\u30fc: boom"), "boom")
+  expect_identical(.first_error(c("some_long_call(a, b) \u3067\u30a8\u30e9\u30fc: ", "  the message")),
+                   "the message")
+  expect_identical(.first_error(c(paste0(.error_marker, "the reason"), "f() \u3067\u30a8\u30e9\u30fc: the")),
+                   "the reason")
+  expect_identical(.first_error("Error in f(): boom"), "boom")
+  # the marked line's class and package; R's Japanese text without one
+  marked <- c(paste0(.error_marker, "[packageNotFoundError package=dummypkg] any text"), "Execution halted")
+  expect_identical(.first_error(marked), "any text")
+  expect_match(.problem_hint("any text", marked), "install.packages(\"dummypkg\")", fixed = TRUE)
+  expect_identical(.problem_hint("x", paste0(.error_marker, "[simpleError] x")), "")
+  ja <- "\u2018dummypkg\u2019 \u3068\u3044\u3046\u540d\u524d\u306e\u30d1\u30c3\u30b1\u30fc\u30b8\u306f\u3042\u308a\u307e\u305b\u3093"
+  expect_match(.problem_hint(ja), "install.packages(\"dummypkg\")", fixed = TRUE)
   expect_identical(.problem_hint(NA_character_), "")
 })
 
@@ -81,7 +121,7 @@ test_that("a failed ARD run is one sentence on screen and the output in the deta
   local_home()
   p <- set_step_code(add_output(new_planner(), "T1"), "T1", "data",
                      "stop(\"no ADSL here\")")
-  s <- create_study("S1", planner = p)
+  s <- new_study("S1", planner = p)
   e <- tryCatch(fetch_ard(s, "T1"), error = function(e) e)
   expect_s3_class(e, "tflplanner_problem")
   expect_match(conditionMessage(e), "^The ARD code of 'T1' did not run: no ADSL here\\.")
@@ -117,7 +157,7 @@ test_that("every sentence the app shows has its Japanese", {
   # (app.R and its parts since the split: app_ui.R, app_helpers.R, srv_*.R)
   r_dir <- test_path("..", "..", "R")
   skip_if_not(file.exists(file.path(r_dir, "app.R")), "source not available (installed package)")
-  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R", "app_designer.R")),
+  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R")),
            list.files(r_dir, "^srv_.*[.]R$", full.names = TRUE))
   expect_gt(length(src), 10L)
   code <- unlist(lapply(src, readLines, encoding = "UTF-8", warn = FALSE))
@@ -231,11 +271,11 @@ test_that("a draft identical to the saved study is dropped, not offered", {
 
 test_that("a draft gives back what only the spec holds (#415)", {
   home <- local_home()
-  suppressMessages(create_sample_study(run = FALSE, home = home))
+  suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   id <- "T-14-3-1"
   o <- s$planner$spec$outputs[[id]]
-  o$page$kept_key <- "kept"
+  o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, id, o)
   .write_draft(s, home)
   suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
@@ -243,7 +283,7 @@ test_that("a draft gives back what only the spec holds (#415)", {
     # offered though the sheets are the saved ones
     expect_false(is.null(rv$draft))
     session$setInputs(draft_restore = 1L)
-    expect_identical(.spec_output(rv$p, id)$page$kept_key, "kept")
+    expect_identical(.spec_output(rv$p, id)$page$rtf_figures$render_dpi, 300L)
   }))
 })
 
@@ -269,10 +309,9 @@ test_that("a figure's group is chosen among short text columns, with labels", {
 })
 
 test_that("the builder of a table with no definition yet writes one, and keeps the session", {
-  skip_if_not_installed("cards")
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)
@@ -307,7 +346,7 @@ test_that("the builder of a table with no definition yet writes one, and keeps t
 
 test_that("a table with no ARD says so, and offers the one Preview", {
   local_home()
-  create_study("P1", planner = add_output(new_planner(), "T1", type = "table"))
+  new_study("P1", planner = add_output(new_planner(), "T1", type = "table"))
   shiny::testServer(server_for("P1"), {
     session$setInputs(target = "T1", nav = "make", step = "content", table_nav = "builder")
     expect_match(output$assist$html, "Not made")
@@ -322,7 +361,7 @@ test_that("analyses of an output that is not a report are pointed out", {
   p <- new_planner()
   p <- set_ard_rows(p, "analyses", "T-X", data.frame(
     analysis_id = "AGE", method = "continuous", variables = "AGE"))
-  create_study("O1", planner = p)
+  new_study("O1", planner = p)
   shiny::testServer(server_for("O1"), {
     expect_match(output$ard_check$html, "T-X: analyses of no report yet")
   })
@@ -349,10 +388,8 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     unname(v[nzchar(v)])
   }
   for (id in c("ard_right", "table_right", "lf_right", "fig_right", "dc_right", "cc_right", "page_right")) {
-    # (a template report's: SPEC, then the ARD's own two -- #440, #514)
-    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "ard_code", "ard", "code", "result") else
-      c("spec", "code", "result")
-    expect_identical(vals(id), want, info = id)
+    # (a template report's too: each step's part in each tab -- #1290)
+    expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
   # the table: the sheets in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
@@ -366,6 +403,44 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   expect_false(grepl("textarea", pane("code"), fixed = TRUE))
   # the page: its program is its Code (no sub-tab of its own)
   expect_identical(length(ui$find("#page_nav")$selectedTags()), 0L)
+})
+
+test_that("every step of making a report has the one preview column beside it, outside the steps (#1234)", {
+  ui <- htmltools::tagQuery(app_ui())
+  make <- ui$find("#rp_make")
+  expect_length(make$selectedTags(), 1L)
+  # its two parts: the steps on the left, the preview column on the right
+  kids <- make$children()$selectedTags()
+  expect_identical(unname(vapply(kids, function(x) x$attribs$class %||% "", "")), c("rp-make-left", "rp-preview-col"))
+  left <- as.character(kids[[1L]])
+  col <- as.character(kids[[2L]])
+  # the steps are on the left, each kind's preview (and the page's) in the column only
+  steps <- make$find(".rp-make-left")$find(".tab-pane")$selectedTags()
+  v <- vapply(steps, function(x) x$attribs[["data-value"]] %||% "", "")
+  expect_true(all(c("data", "ard", "content", "page") %in% v))
+  for (id in c("table_right", "lf_right", "fig_right", "page_right", "builder_preview", "tpl_fig_out",
+               "lf_preview_out", "page_sample", "tpl_data_code", "tpl_data_sets_fig")) {
+    expect_true(grepl(sprintf('id="%s"', id), col, fixed = TRUE), info = id)
+    expect_false(grepl(sprintf('id="%s"', id), left, fixed = TRUE), info = id)
+  }
+  # the column is shown in every step of a template report: a rule that
+  # hides it by the step is a code report's only (its data and analysis
+  # steps have panes of their own)
+  css <- strsplit(.preview_col_css, "\n", fixed = FALSE)[[1L]]
+  hide <- grep("rp-preview-col \\{ display: none", css, value = TRUE)
+  by_step <- grep("data-step", hide, value = TRUE, fixed = TRUE)
+  expect_gt(length(by_step), 0L)
+  expect_true(all(startsWith(trimws(by_step), "body:not(.rp-tpl)")))
+  # in it: each kind's tabs in the data, analysis and content steps, the page's in the page step
+  conds <- regmatches(col, gregexpr('data-display-if="[^"]*"', col))[[1L]]
+  conds <- gsub("&#39;", "'", conds, fixed = TRUE)
+  expect_identical(sum(grepl("input.step != 'page'", conds, fixed = TRUE)), 3L)
+  expect_identical(sum(grepl("input.step == 'page'", conds, fixed = TRUE)), 1L)
+  # wide: side by side, the divider dragged, folded by a button and open by default
+  expect_true(grepl("rp-preview-grip", col, fixed = TRUE))
+  expect_true(grepl('id="rp_preview_fold"', col, fixed = TRUE))
+  expect_true(grepl("fold(read(KEY_OPEN) !== '0')", .preview_col_js, fixed = TRUE))
+  expect_true(grepl("@media (max-width: 991.98px)", .preview_col_css, fixed = TRUE))
 })
 
 test_that("the top tabs are the flow, and a report is made in its steps", {
@@ -445,7 +520,7 @@ test_that("with no study, both ways to start open the New study dialog", {
     # New study...: the same dialog, an empty study made under its ID
     session$setInputs(start_empty = 1L)
     session$setInputs(ns_from = "empty", ns_id = "E-01",
-                      ns_root = studies_root(), ns_ok = 1L)
+                      ns_root = studies_root(), ns_series = test_series, ns_ok = 1L)
     expect_identical(list_studies()$study_id, "E-01")
   })
 })
@@ -453,12 +528,12 @@ test_that("with no study, both ways to start open the New study dialog", {
 test_that("the next steps in Japanese name the tabs as the Japanese app does", {
   st <- .strings()
   ja <- function(en) st$ja[match(en, st$en)]
-  steps <- ja(c("Open %s: its Content builds the table in words, with the table as it will print beside it.",
-                "Runs: preview every report and open its RTF.", "Go to Runs"))
+  steps <- ja(c("Open %s: 3 content builds the table in words, with the table as it will print beside it.",
+                "Runs: make the ARD and the reports in an official run.", "Go to Runs"))
   expect_false(any(grepl("Runs|Content", steps)))
   expect_true(all(grepl(ja("Runs"), steps[2:3], fixed = TRUE)))
-  # the tab reads "内容 (content)"; the step names its words
-  expect_match(steps[1], sub(" [(]content[)]$", "", ja("Content")), fixed = TRUE)
+  # (a stage tab keeps its English name)
+  expect_match(steps[1], ja("3 content"), fixed = TRUE)
 })
 
 test_that("New study and Register a folder show with no study; the rest waits for one", {
@@ -559,7 +634,7 @@ test_that("a report's kind says where it is made, and the tabs it has nothing on
   expect_identical(names(.type_moves), c("table", "figure", "listing"))
   expect_identical(names(.type_moves$table), c("ard", "tables"))
   expect_true(all(unlist(lapply(.type_moves, names)) %in%
-                    c("ard", "tables", "designer", "lf", "usercode")))
+                    c("ard", "tables", "content", "lf", "usercode")))
   # (a figure's step 1 is its data: never idle)
   expect_length(.type_idle_tabs$figure, 0L)
   expect_identical(.type_idle_tabs$listing, "ard")
@@ -582,36 +657,33 @@ test_that("the report list's buttons are above the list, the marks have a legend
   expect_match(html, "The marks", fixed = TRUE)
 })
 
-test_that("a copy of the sample is listed at once; its run goes on in the background", {
+test_that("a copy of the sample is listed at once with its results; no run is started", {
   skip_on_cran()
   local_home()
-  alive <- TRUE
-  px <- list(is_alive = function() alive, get_exit_status = function() 0L,
-             kill = function() invisible(TRUE))
-  started <- NULL
-  local_mocked_bindings(run_batch = function(study, parts, ...) {
-    started <<- list(id = study$meta$study_id, parts = parts)
-    px
+  started <- FALSE
+  local_mocked_bindings(run_batch = function(...) {
+    started <<- TRUE
+    stop("the copy of the sample must not start a run")
   })
-  skip_if_not_installed("cards")
-  skip_if_not_installed("cardx")
   shiny::testServer(function(input, output, session)
     app_server(input, output, session, NULL), {
     rv <- session$userData$rv
     session$setInputs(try_sample = 1L)
     session$setInputs(ns_from = "sample", ns_id = "TRAIN-01",
                       ns_root = studies_root(), ns_ok = 1L)
-    # copied and listed, its official run started and not waited for
+    # copied and listed, its results already in place: nothing runs
     expect_identical(list_studies()$study_id, "TRAIN-01")
-    expect_identical(started, list(id = "TRAIN-01", parts = c("ard", "tfl")))
-    expect_identical(rv$job_study, "TRAIN-01")
+    expect_false(started)
+    expect_null(rv$job_study)
     ids <- function() .study_list_ids(list_studies(), "TRAIN-01",
                                       if (!is.null(rv$job)) rv$job_study)
+    expect_identical(ids(), "TRAIN-01 \u25cf")
+    expect_setequal(study_status(open_study("TRAIN-01"))$status, "ok")
+    # the list's mark of a run going on (a run started from the Runs tab), and its end
+    rv$job <- structure(list(), class = "process")
+    rv$job_study <- "TRAIN-01"
     expect_identical(ids(), "TRAIN-01 \u25cf (running)")
-    # done: the mark goes
-    alive <<- FALSE
-    session$elapse(1500)
-    expect_null(rv$job)
+    rv$job <- NULL
     expect_identical(ids(), "TRAIN-01 \u25cf")
   })
 })
@@ -620,7 +692,7 @@ test_that("step 3: the page's sheets on the left, Result first, SPEC read only",
   ui <- as.character(app_ui())
   # the sheets are the input (left), not a tab of the right
   i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
-  i_tabs <- regexpr("page_right", ui, fixed = TRUE)
+  i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
   expect_true(i_sheet > 0 && i_tabs > i_sheet)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
@@ -629,10 +701,9 @@ test_that("step 3: the page's sheets on the left, Result first, SPEC read only",
 })
 
 test_that("an input left by an earlier session is not read as this form's (the Total switch, #331)", {
-  skip_if_not_installed("cards")
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("B2", planner = p)
+  s <- new_study("B2", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)
@@ -670,4 +741,94 @@ test_that("an input left by an earlier session is not read as this form's (the T
     session$elapse(1000)
     expect_identical(total(), "Total")
   })
+})
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+  css <- .preview_col_css
+  panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
+  # (the boxes around the tab row clip -- not hidden: a hidden box can be
+  # scrolled, which takes the tab row out of view)
+  for (box in c(paste0(".rp-preview-col ", panes, " {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable > .tab-content {"))) {
+    at <- regexpr(box, css, fixed = TRUE)
+    expect_true(at > 0, info = box)
+    rule <- substr(css, at, at + attr(at, "match.length") + 200L)
+    expect_match(sub("}.*", "", rule), "overflow: clip", fixed = TRUE, info = box)
+  }
+  at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
+  expect_true(at > 0)
+  expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
+  # every step's Update preview above its tabs, not in a tab
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
+  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # a report's preview never moves its tabs: only the user's click or a step opened
+  src <- paste(deparse(.srv_add_report), collapse = "\n")
+  for (nav in c("table_right", "lf_right", "fig_right")) {
+    expect_false(grepl(paste0("nav_select(\"", nav), src, fixed = TRUE), info = nav)
+  }
+  expect_false(grepl("tpl_show_result", src, fixed = TRUE))
+})
+test_that("making a report at a narrow width: the report list starts folded, the steps on one line (#1234)", {
+  js <- .preview_col_js
+  # (below 1280 px the list beside the steps starts folded; the user's open
+  # or fold is kept in the browser and wins)
+  expect_match(js, "var KEY_SIDE = 'tflplanner.side_open';", fixed = TRUE)
+  expect_match(js, "mine === '1' ? true : mine === '0' ? false : window.innerWidth >= 1280", fixed = TRUE)
+  expect_match(js, "store(KEY_SIDE, l.classList.contains('sidebar-collapsed') ? '0' : '1')", fixed = TRUE)
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, 'id="side"', fixed = TRUE)
+  # (the step pills never wrap)
+  expect_match(.preview_col_css, "#step { flex-wrap: nowrap;", fixed = TRUE)
+  # (a card's parts placed on a condition: folded to one line with their count)
+  d <- data.frame(kind = "card", fn = "plan_total", position = 1L, id = NA_character_, placed = FALSE,
+                  param = "total", stringsAsFactors = FALSE)
+  d$value <- list(NULL)
+  d$expect <- list(TRUE)
+  h <- as.character(.tpl_conditions_ui(d))
+  expect_match(h, "<details class=\"rp-tpl-when", fixed = TRUE)
+  expect_match(h, "<summary class=\"text-muted mb-1\">Parts placed on a condition (1)</summary>", fixed = TRUE)
+})
+
+test_that("Create report at 992 px and wider (mode c): the cards scroll in their box, the preview has one bar, the page does not scroll", {
+  # (one switch: the body's class, from .rp_scroll_mode)
+  expect_identical(.rp_scroll_mode, "c")
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, "document.body.classList.add('rp-scroll-c')", fixed = TRUE)
+  css <- .scroll_c_css
+  # every rule is under the class and the wide media: "a" and narrow windows scroll the page
+  rules <- grep("\\{", strsplit(css, "\n", fixed = TRUE)[[1L]], value = TRUE)
+  rules <- rules[!grepl("@media", rules, fixed = TRUE) & grepl("^\\s+body", rules)]
+  expect_true(length(rules) >= 6L)
+  expect_true(all(startsWith(trimws(rules), "body.rp-scroll-c ")))
+  expect_match(css, "@media (min-width: 992px)", fixed = TRUE)
+  # the box fits the window; the cards scroll in it; the column fills it
+  expect_match(css, "body.rp-scroll-c .rp-make { height: var(--rp-make-h", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }", fixed = TRUE)
+  # no bar inside a tab: code and tables grow
+  expect_match(css, ".rp-preview-col .tab-pane pre { max-height: none; resize: none; }", fixed = TRUE)
+  expect_match(css, ".rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }", fixed = TRUE)
+  # the box's head stays at its top: the steps' row, the step's fold bar under it
+  expect_match(css, "body.rp-scroll-c .rp-make-left #step { position: sticky; top: 0;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-fold-bar { position: sticky; top: var(--rp-step-h", fixed = TRUE)
+  expect_match(css, "scroll-padding-top: var(--rp-left-head", fixed = TRUE)
+  # the room under the last card: computed (mode a keeps its 45vh), none when the step fits
+  expect_match(.tpl_css, ".rp-builder-cards { padding-bottom: 45vh; }", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }", fixed = TRUE)
+  expect_match(.scroll_c_js, "if (cards.length && l.scrollHeight - pad > l.clientHeight) {", fixed = TRUE)
+  expect_match(.scroll_c_js, "l.clientHeight - hd - (end - lastTop) - 12", fixed = TRUE)
+  # a jump brings a card under the head, not behind it
+  expect_match(.scroll_c_js, "s.getBoundingClientRect().top - head() - pad", fixed = TRUE)
+  # the cards' scroll, whichever box has it: no window scroll of the cards left
+  js <- .scroll_c_js
+  for (f in c("window.rpScrollY", "window.rpScrollTo", "window.rpScrollBy", "window.rpScrollToEl",
+              "--rp-make-h", "--rp-bar-h", '{"strategy":"fixed"}')) {
+    expect_true(grepl(f, js, fixed = TRUE), info = f)
+  }
+  for (code in list(.tpl_js, .page_form_js, .updating_js)) {
+    expect_false(grepl("window.scrollTo(", code, fixed = TRUE))
+    expect_false(grepl("window.scrollY", code, fixed = TRUE))
+  }
 })

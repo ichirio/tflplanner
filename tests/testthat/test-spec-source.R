@@ -5,6 +5,7 @@
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 spec_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
@@ -19,7 +20,7 @@ spec_study <- function(id = "SP-1") {
   p <- add_output(p, "T-2", type = "table", description = "two")
   p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
   p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
-  suppressMessages(create_study(id, planner = p))
+  suppressMessages(new_study(id, planner = p))
 }
 
 # a report's file of the YAML spec, and a person's edit of it in a text
@@ -40,7 +41,7 @@ test_that("a save records each definition file's fingerprint", {
   home <- spec_home()
   s <- spec_study()
   st <- .read_state("SP-1", home)
-  expect_identical(st$format, 2L)
+  expect_identical(st$format, .state_format)
   expect_setequal(names(st$files), .spec_files_yaml(s$path))
   expect_true(all(c("study.yml", "spec/toc.yml", "spec/outputs/T-1.yml",
                     "spec/outputs/T-2.yml") %in% names(st$files)))
@@ -79,6 +80,37 @@ test_that("a direct edit that reads is taken in on open", {
                    "New title")
 })
 
+test_that("report files added outside the app: checked in one pass, nothing bridged, each report resolved once", {
+  spec_home()
+  s <- spec_study()
+  for (k in 3:5) {
+    o <- tflspec::tfl_read_output(report_file(s, "T-1"))
+    o$id <- paste0("T-", k)
+    tflspec::tfl_write_output(o, report_file(s, o$id))
+  }
+  n <- new.env()
+  n$check <- n$bridge <- n$resolve <- 0L
+  check_real <- .check_spec
+  output_real <- .code_output
+  local_mocked_bindings(
+    .check_spec = function(...) {
+      n$check <- n$check + 1L
+      check_real(...)
+    },
+    .code_spec_bridged = function(...) {
+      n$bridge <- n$bridge + 1L
+      NULL
+    },
+    .code_output = function(...) {
+      n$resolve <- n$resolve + 1L
+      output_real(...)
+    })
+  o <- suppressMessages(open_study("SP-1"))
+  expect_identical(o$spec$status, "adopted")
+  expect_setequal(o$spec$outputs, c("T-3", "T-4", "T-5"))
+  expect_identical(c(n$check, n$bridge, n$resolve), c(1L, 0L, 3L))
+})
+
 test_that("a direct edit that does not read: open as saved, no save, write back or reload", {
   home <- spec_home()
   s <- spec_study()
@@ -109,28 +141,6 @@ test_that("a direct edit that does not read: open as saved, no save, write back 
   o <- open_study("SP-1")
   expect_identical(o$spec$status, "same")
   expect_identical(sheet_rows(o$planner, "titles", "T-1")$center, "Fixed title")
-})
-
-test_that("a figure's design taken out of its file, or put back, is taken in", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE"))
-  s <- suppressMessages(create_study("SP-2", planner = p))
-  f <- report_file(s, "F-1")
-  with_design <- readLines(f)
-  o <- tflspec::tfl_read_output(f)
-  o$template <- NULL
-  o$content <- list()
-  o$data$steps <- NULL
-  for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
-  tflspec::tfl_write_output(o, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  expect_null(fig_design(r$planner, "F-1"))
-  writeLines(with_design, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  expect_identical(fig_design(r$planner, "F-1")$template, "km_simple")
 })
 
 test_that("a file written again with the same meaning is touched: no notice, no history", {
@@ -233,31 +243,6 @@ test_that("a save writes the files whose part changed, and reads none", {
   expect_identical(.read_meta(s$path)$title, "a title")
 })
 
-test_that("a figure design is a part: merged, or a conflict", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- add_output(p, "T-1", type = "table")
-  s <- suppressMessages(create_study("SP-3", planner = p))
-  base <- open_study("SP-3")
-  other <- base
-  other$planner <- set_fig_design(other$planner, "F-1",
-                                  tflspec::tfl_fig_template("km_simple", data = "ADTTE"))
-  save_study(other, base = base)
-  mine <- base
-  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-1"] <- "mine"
-  m <- save_study(mine, base = base)
-  expect_identical(fig_design(m$planner, "F-1")$template, "km_simple")
-  # the same design changed by both: a conflict
-  b2 <- open_study("SP-3")
-  x <- b2
-  x$planner <- set_fig_design(x$planner, "F-1", NULL)
-  save_study(x, base = b2)
-  y <- b2
-  y$planner <- set_fig_design(y$planner, "F-1",
-                              tflspec::tfl_fig_template("km_simple", data = "ADTTE2"))
-  expect_error(save_study(y, base = b2), class = "tflplanner_conflict")
-})
-
 test_that("a report taken out in the app: the file the save wrote goes", {
   spec_home()
   s <- spec_study("SP-4")
@@ -276,16 +261,16 @@ test_that("a report taken out in the app: the file the save wrote goes", {
 # then a save)
 
 merge_study <- function(home) {
-  suppressMessages(create_sample_study(run = FALSE, home = home))
+  suppressMessages(sample_study_copy(home))
 }
 # a person's edit of the data definition, outside the app
 edit_data_yml <- function(s) {
   f <- file.path(s$path, "spec", "data.yml")
   writeLines(sub("label: Screened Set", "label: Enrolled Set", readLines(f), fixed = TRUE), f)
 }
-template_report <- function(id = "T-TPL", args = list(population = "SAF")) {
-  tflspec::tfl_output(id, "table", label = "Demographics", population = "SAF",
-                      template = list(name = "demog", args = args))
+template_report <- function(id = "T-TPL", args = list(by = "TRT01A", categorical = "SEX")) {
+  tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table", label = "Demographics",
+                      template = list(name = "tflspec_v1/t_dm_baseline", args = args)), "SAF")
 }
 # the app's reload: the files read, `mine` merged over them, then a save
 merge_and_save <- function(base, mine, home) {
@@ -309,8 +294,8 @@ test_that("a new template report kept over an outside change to the files", {
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
   o <- tflspec::tfl_read_output(report_file(base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
-  expect_identical(o$template$args$population, "SAF")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
+  expect_identical(o$template$args$by, "TRT01A")
   expect_length(o$content, 0L)
   expect_false(any(grepl("^content:\\s*$", readLines(report_file(base, "T-TPL")))))
   # the outside change is in too, and the view still has the report
@@ -327,14 +312,14 @@ test_that("an existing template report's unsaved argument is kept over an outsid
   base <- suppressMessages(save_study(s, home = home))
   mine <- base
   mine$planner <- .spec_set_output(base$planner, "T-TPL", .tpl_output(
-    base$planner, "T-TPL", list(population = "SAF", continuous = "AGE")))
+    base$planner, "T-TPL", list(by = "TRT01A", categorical = "SEX", missing_label = "Not given")))
   edit_data_yml(base)
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
   o <- tflspec::tfl_read_output(report_file(base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
-  expect_identical(o$template$args$continuous, "AGE")
-  expect_identical(o$template$args$population, "SAF")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
+  expect_identical(o$template$args$missing_label, "Not given")
+  expect_identical(o$template$args$by, "TRT01A")
   expect_length(data_label(base), 1L)
 })
 
@@ -367,7 +352,7 @@ test_that("a report whose file changed outside, untouched in the app, takes the 
                    "Outside title")
   expect_identical(r$m$study$planner$spec$outputs[["T-14-1-2"]]$page$titles[["1"]]$center,
                    "Outside title")
-  expect_identical(tflspec::tfl_read_output(report_file(base, "T-TPL"))$template$name, "demog")
+  expect_identical(tflspec::tfl_read_output(report_file(base, "T-TPL"))$template$name, "tflspec_v1/t_dm_baseline")
 })
 
 test_that("a report changed in the files and in the app is still a conflict", {
@@ -432,7 +417,7 @@ conflict_setup <- function(home, id = "T-TPL") {
   base <- suppressMessages(save_study(s, home = home))
   mine <- base
   mine$planner <- .spec_set_output(base$planner, id, .tpl_output(
-    base$planner, id, list(population = "SAF", continuous = "AGE")))
+    base$planner, id, list(by = "TRT01A", continuous = "AGE")))
   mine$planner <- set_sheet_rows(mine$planner, "titles", id,
                                  data.frame(line = "1", center = "Mine title"))
   f <- report_file(base, id)
@@ -457,12 +442,12 @@ test_that("keeping my changes in a conflict keeps the template report's template
   # without the carry the spec is the files' (the bug)
   keep <- .keep_mine_outputs(x$mine2, x$mine, x$m$study, x$m$conflicts)
   expect_identical(.tpl_of(keep$planner, "T-TPL")$args$continuous, "AGE")
-  expect_identical(.tpl_of(keep$planner, "T-TPL")$name, "demog")
+  expect_identical(.tpl_of(keep$planner, "T-TPL")$name, "tflspec_v1/t_dm_baseline")
   save_choice(keep, x$now, home)
   o <- tflspec::tfl_read_output(report_file(x$base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   expect_identical(o$template$args$continuous, "AGE")
-  expect_identical(o$template$args$population, "SAF")
+  expect_identical(o$template$args$by, "TRT01A")
   expect_length(o$content, 0L)
 })
 
@@ -471,7 +456,7 @@ test_that("keeping the files' version of a conflict has the file's arguments", {
   x <- conflict_setup(home)
   save_choice(x$m$study, x$now, home)
   o <- tflspec::tfl_read_output(report_file(x$base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   expect_identical(o$template$args$continuous, "WEIGHT")
   expect_identical(o$page$titles[["1"]]$center, "Outside title")
 })
@@ -502,7 +487,7 @@ test_that("a report outside the conflict keeps what the merge gave it", {
   base <- suppressMessages(save_study(s, home = home))
   mine <- base
   mine$planner <- .spec_set_output(base$planner, "T-TP2", .tpl_output(
-    base$planner, "T-TP2", list(population = "SAF", continuous = "HEIGHT")))
+    base$planner, "T-TP2", list(by = "TRT01A", continuous = "HEIGHT")))
   mine$planner <- set_sheet_rows(mine$planner, "titles", "T-TPL",
                                  data.frame(line = "1", center = "Mine title"))
   f <- report_file(base, "T-TPL")
@@ -517,4 +502,39 @@ test_that("a report outside the conflict keeps what the merge gave it", {
   keep <- .keep_mine_outputs(mine2, mine, m$study, m$conflicts)
   expect_identical(.tpl_of(keep$planner, "T-TP2")$args$continuous, "HEIGHT")
   expect_identical(keep$planner$spec$outputs[["T-TP2"]], m$study$planner$spec$outputs[["T-TP2"]])
+})
+
+test_that("a save that stops part way writes nothing, and the next save is not stopped (#751)", {
+  spec_home()
+  s <- spec_study()
+  o <- open_study("SP-1")
+  rel <- c(report_file(s), file.path(s$path, "study.yml"))
+  before <- tools::md5sum(rel)
+  o$planner <- set_sheet_rows(o$planner, "titles", "T-1", data.frame(line = "1", center = "New title"))
+  # the ARD programs cannot be written: the save stops after the spec
+  # files and the report programs were written -- they are put back
+  testthat::with_mocked_bindings(
+    expect_error(suppressMessages(save_study(o)), "no program"),
+    .save_ard = function(...) stop("no program", call. = FALSE))
+  expect_identical(tools::md5sum(rel), before)
+  expect_identical(sheet_rows(open_study("SP-1")$planner, "titles", "T-1")$center, "Old title")
+  # the files are the record's: the next save goes through
+  suppressMessages(save_study(o))
+  expect_identical(sheet_rows(open_study("SP-1")$planner, "titles", "T-1")$center, "New title")
+})
+
+test_that("a column of blanks on both sides is no change; a column emptied from outside, or one side's alone, is one", {
+  both <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = NA_character_))
+  gone <- list(`ard:conditions` = data.frame(a = c("x", "y")))
+  full <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = c("ADAE", NA)))
+  emptied <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = NA_character_))
+  testthat::local_mocked_bindings(.study_parts = function(x) x)
+  # (blank on one side, missing on the other: the same definition)
+  expect_identical(.changed_parts(both, gone), character())
+  expect_identical(.changed_parts(gone, both), character())
+  # (values in the saved study, every cell blank in the file now: a change)
+  expect_identical(.changed_parts(full, emptied), "ard:conditions")
+  expect_identical(.changed_parts(emptied, full), "ard:conditions")
+  # (values on one side, no such column on the other: a change)
+  expect_identical(.changed_parts(full, gone), "ard:conditions")
 })
