@@ -185,8 +185,8 @@ ai_questions_panel <- function(ns, t) {
 
 # A question's text for the row: its number, its request and the default it
 # took are in their own columns
-.ai_questions_label <- function(text) {
-  p <- .ai_api_question_parts(as.character(text)[1L], ids = character())$question
+.ai_questions_label <- function(text, request = NULL) {
+  p <- .ai_api_question_parts(as.character(text)[1L], ids = character(), request = request)$question
   if (!is.na(p)) return(p)
   x <- sub("\\s*--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?(\\[[^]]*\\]\\s*)?", "", x)
@@ -302,12 +302,13 @@ ai_questions_panel <- function(ns, t) {
   shiny::tags$details(
     class = "aq-before",
     shiny::tags$summary(sprintf(t("Answered before: %d (kept in ai/decisions.md; the AI goes by them)"), nrow(b))),
+    shiny::div(class = "small text-muted", t("The drafts were made with these answers. After taking one back, send its request again to have them follow.")),
     shiny::tags$table(
       class = "table table-sm mb-0",
       shiny::tags$thead(shiny::tags$tr(lapply(c(t("Request"), t("No."), t("Question then"), t("Answer"), t("Answered on"), ""), shiny::tags$th))),
       shiny::tags$tbody(lapply(seq_len(nrow(b)), function(i) {
         shiny::tags$tr(shiny::tags$td(b$request[i]), shiny::tags$td(b$id[i]),
-                       shiny::tags$td(.ai_questions_label(b$question[i])), shiny::tags$td(b$answer[i]),
+                       shiny::tags$td(.ai_questions_label(b$question[i], b$request[i])), shiny::tags$td(b$answer[i]),
                        shiny::tags$td(class = "text-nowrap", .ai_questions_when(b$when[i])),
                        shiny::tags$td(shiny::tags$button(
                          type = "button", class = "btn btn-outline-secondary btn-sm py-0 aq-back",
@@ -405,6 +406,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   is_dirty <- function(r) {
     if (is.null(input[[paste0("q_a_", r$n)]])) return(FALSE)
     v <- field(r$n)
+    # (typed in and the same again: the person says it anew)
+    if (isTRUE(r$touched) && isTRUE(r$answered) && nzchar(v)) return(TRUE)
     !identical(v, r$saved %||% "") && !identical(v, r$sent)
   }
   drop_row <- function(k) {
@@ -486,6 +489,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
             .text_unless_typed(session, paste0("q_a_", r$n), saved)
             r$sent <- saved
           }
+          if (!identical(r$when, q$answered_at[i]) || !identical(r$saved, saved)) r$touched <- NULL
           r$saved <- saved
           r$answered <- q$answered[i]
           r$when <- q$answered_at[i]
@@ -509,7 +513,10 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   shiny::observe({
     rows_ver()
     for (r in rows) input[[paste0("q_a_", r$n)]]
-    shiny::isolate(tell())
+    shiny::isolate({
+      for (k in names(rows)) if (!isTRUE(rows[[k]]$touched) && is_dirty(rows[[k]])) rows[[k]]$touched <<- TRUE
+      tell()
+    })
   })
 
   output$q_count <- shiny::renderUI({
@@ -602,7 +609,10 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       done <- guarded(suppressMessages(
         if (all(full[part])) tfl_ai_api_answer(p, a[part, , drop = FALSE]) else tfl_ai_api_answer_withdraw(p, a[part, , drop = FALSE])))
       if (is.null(done)) return(again())
-      for (i in which(part)) rows[[names(ch)[i]]]$sent <<- a$answer[i]
+      for (i in which(part)) {
+        rows[[names(ch)[i]]]$sent <<- a$answer[i]
+        rows[[names(ch)[i]]]$touched <<- NULL
+      }
     }
     again()
   })

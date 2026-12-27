@@ -19,6 +19,15 @@ key_reply <- function(d, request, decisions = character(), questions = list(), s
   .ai_api_questions_write(d, withr::local_tempdir(), request, questions, sent)
   invisible(n)
 }
+# the study, its request labs-1 for two reports
+key_two <- function(env = parent.frame()) {
+  d <- api_study(env = env)
+  f <- file.path(d, "ai", "requests", "_contexts.rds")
+  x <- readRDS(f)
+  x$`labs-1`$ids <- c("T-14-3-5", "T-14-3-6")
+  saveRDS(x, f)
+  d
+}
 key_answer <- function(d, ...) suppressMessages(tfl_ai_api_answer(d, list(...)))
 key_back <- function(d, ...) suppressMessages(tfl_ai_api_answer_withdraw(d, c(...)))
 key_file <- function(d, ...) cat(c(...), file = file.path(d, "ai", "decisions.md"), sep = "\n", append = TRUE)
@@ -434,6 +443,79 @@ test_that("two answers in the same second: the lines are those of answers days a
   expect_identical(once[c(4L, 5L, 8L, 9L, 13L)], list("ALT, AST", "all", "all", "ALT, AST", c("ALT, AST", "all")))
 })
 
+test_that("the same text given again holds from now on, when another answer has been given since", {
+  d <- api_study()
+  now <- "2026-01-05 09:15:00"
+  local_mocked_bindings(.ai_api_answer_when = function() now)
+  a <- key_q("labs-1", "Q1", "which parameters?")
+  key_reply(d, "labs-1", questions = list(a))
+  key_answer(d, `labs-1:Q1` = "ALT")
+  key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "Which lab parameters go in?")))
+  now <- "2026-01-06 10:00:00"
+  key_answer(d, `labs-1:Q1` = "AST")
+  key_reply(d, "labs-1", questions = list(a))
+  expect_identical(tfl_ai_api_questions(d)$answered_at, "2026-01-05 09:15:00")
+  # on the screen: typed in, the same in the end, and Save
+  now <- "2026-01-07 11:00:00"
+  shiny::testServer(function(input, output, session) {
+    session$userData$q <- ai_questions_server(input, output, session, path = shiny::reactiveVal(d), t = identity)
+  }, {
+    session$flushReact()
+    qs <- session$userData$q
+    session$setInputs(q_a_1 = "ALT")
+    expect_identical(qs$unsaved(), 0L)
+    session$setInputs(q_a_1 = "AL")
+    session$setInputs(q_a_1 = "ALT")
+    expect_identical(qs$unsaved(), 1L)
+    session$setInputs(q_save = 1L)
+    expect_identical(qs$unsaved(), 0L)
+  })
+  expect_identical(tfl_ai_api_questions(d)[c("answer", "answered_at")], data.frame(answer = "ALT", answered_at = now))
+  expect_identical(key_lines(d), c("- D1 [T-14-3-5] which parameters?: ALT (answer, Q1, labs-1)",
+                                   "- D2 [T-14-3-5] Which lab parameters go in?: AST (answered before, Q1, labs-1)"))
+})
+
+test_that("a report in brackets is the question's report, only the request's own name is dropped; the answer's scope is that report", {
+  ids <- c("T-14-3-5", "T-14-3-6")
+  of <- function(x) .ai_api_question_split(x, ids, "labs-1")
+  for (x in c("Q1 [labs-1] T-14-3-6: which visits?", "Q1 [T-14-3-6] which visits?", "Q1 [labs-1] [T-14-3-6]: which visits?")) {
+    expect_identical(of(x), list(reports = "T-14-3-6", words = "which visits?"), info = x)
+  }
+  expect_identical(of("Q1 [Shift] which visits?"), list(reports = ids, words = "[Shift] which visits?"))
+  d <- key_two()
+  q <- function(id, report) list(id = id, blocker = TRUE, text = sprintf("%s BLOCKER [%s] which visits?\n  no default: open", id, report))
+  key_reply(d, "labs-1", questions = list(q("Q1", ids[1L]), q("Q2", ids[2L])))
+  key_answer(d, `labs-1:Q1` = "Week 12")
+  expect_identical(tfl_ai_api_questions(d)$answer, c("Week 12", NA))
+  key_answer(d, `labs-1:Q2` = "Week 24")
+  expect_identical(tfl_ai_decisions_read(d)$scope, ids)
+  # only the second is asked now
+  key_reply(d, "labs-1", questions = list(q("Q1", ids[2L])))
+  expect_identical(tfl_ai_api_questions(d)$answer, "Week 24")
+  # for all the request's reports: all of them
+  key_reply(d, "labs-1", questions = list(list(id = "Q1", blocker = TRUE, text = "Q1 BLOCKER [labs-1] which unit?\n  no default: open")))
+  key_answer(d, `labs-1:Q1` = "SI")
+  expect_identical(utils::tail(tfl_ai_decisions_read(d)$scope, 1L), "T-14-3-5, T-14-3-6")
+})
+
+test_that("after an answer is taken back, the default is the one the AI took last", {
+  d <- api_study()
+  key_reply(d, "labs-1", "- D1 [T-14-3-5] unit: SI (default, Q1)", list(key_q("labs-1", "Q1", "which unit?", "SI")))
+  key_answer(d, `labs-1:Q1` = "both")
+  key_reply(d, "labs-1", "- D2 [T-14-3-5] unit: US (default, Q1)", list(key_q("labs-1", "Q1", "which unit?", "US")))
+  expect_identical(tfl_ai_api_questions(d)$answer, "both")
+  expect_identical(key_back(d, "labs-1:Q1")$default, "US")
+  expect_match(key_lines(d), "unit: US (default, Q1, labs-1)", fixed = TRUE)
+})
+
+test_that("AGENTS.md says which of two lines holds, one written by hand with no date first; the list says what to do after taking back", {
+  a <- paste(readLines(system.file("ai", "agent", "AGENTS.md", package = "tflplanner"), encoding = "UTF-8"), collapse = " ")
+  expect_match(a, "Without one, a `person` or `chat, ...` line was written by hand and goes before the answers on the same matter", fixed = TRUE)
+  h <- as.character(.ai_questions_before(data.frame(request = "labs-1", id = "Q1", question = "Q1 [labs-1] T-14-3-5: which unit?", answer = "SI",
+                                                    when = NA_character_, decision = "D1"), identity, "q_back"))
+  expect_match(h, "send its request again to have them follow", fixed = TRUE)
+})
+
 test_that("words before a colon are the question's, unless they are reports of its request", {
   ids <- c("T-14-3-5", "T-14-3-6")
   of <- function(x) .ai_api_question_split(paste("Q1 [labs-1]", x), ids)
@@ -453,18 +535,14 @@ test_that("words before a colon are the question's, unless they are reports of i
 })
 
 test_that("a question for both reports, then for one: another question, and the answer for both stays", {
-  d <- api_study()
-  f <- file.path(d, "ai", "requests", "_contexts.rds")
-  x <- readRDS(f)
-  x$`labs-1`$ids <- c("T-14-3-5", "T-14-3-6")
-  saveRDS(x, f)
+  d <- key_two()
   key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which visits?", report = "T-14-3-5, T-14-3-6")))
   key_answer(d, `labs-1:Q1` = "Week 12")
   key_reply(d, "labs-1", questions = list(key_q("labs-1", "Q1", "which visits?", report = "T-14-3-6")))
   expect_false(tfl_ai_api_questions(d)$answered)
   key_answer(d, `labs-1:Q1` = "Week 24")
   expect_identical(key_sent(d), c("- D1 [T-14-3-5, T-14-3-6] which visits?: Week 12 (answered before, Q1, labs-1)",
-                                  "- D2 [T-14-3-5, T-14-3-6] T-14-3-6, which visits?: Week 24 (answer, Q1, labs-1)"))
+                                  "- D2 [T-14-3-6] T-14-3-6, which visits?: Week 24 (answer, Q1, labs-1)"))
   # no report named, the reports in another order: all of them, the first question again
   bare <- key_q("labs-1", "Q3", "which visits?")
   bare$text <- "Q3 BLOCKER [labs-1] Which visits?"

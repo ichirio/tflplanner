@@ -620,8 +620,10 @@ Each report judges it when it is processed.
 Where two lines speak of one matter, one holds: **a person's decision goes
 before a default, and of the person's the newest.**  A person's are
 `person`, `chat, ...`, `answer, ...` and `answered before, ...` (an answer to
-a question not asked in these words any more); the date at the end of the
-source says when -- a line without one is older than one that has it.
+a question not asked in these words any more).  The date at the end of the
+source says when.  Without one, a `person` or `chat, ...` line was written by
+hand and goes before the answers on the same matter; an `answer, ...` or
+`answered before, ...` is older than one that has a date.
 Defaults are `default, ...` and, last of all, `default before, ...` (its
 question is not asked any more; the drafts so far were made with it).
 `replaced, ...` is an answer the person has changed since: do not use it.

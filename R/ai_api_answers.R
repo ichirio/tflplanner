@@ -47,22 +47,29 @@
 .ai_api_question_key <- function(text) tolower(.ai_api_question_words(text))
 
 # What a question asks of what, within its request: list(reports, words).  The
-# reports are those before the first colon, when only reports of the request
-# stand there (`ids`); none named: all of them
-.ai_api_question_split <- function(text, ids = character()) {
-  x <- sub("^\\[[^]]*\\]\\s*", "", .ai_api_question_words(text))
-  at <- regexpr("[:\uff1a]", x)
-  of <- if (at > 0L) strsplit(substr(x, 1L, at - 1L), "\\s*(?:,|\u3001|\u30fb|/|&|\\band\\b)\\s*", perl = TRUE)[[1L]]
-  of <- match(tolower(of[nzchar(of)]), tolower(ids))
+# reports are those before the first colon, or in brackets, when only reports
+# of the request stand there (`ids`); none named: all of them.  The request's
+# own name in brackets is dropped (`request`; not known: the first brackets)
+.ai_api_question_split <- function(text, ids = character(), request = NULL) {
+  x <- .ai_api_question_words(text)
+  m <- regmatches(x, regexec("^\\[([^]]*)\\]\\s*(.*)$", x))[[1L]]
+  if (length(m) && (is.null(request) || identical(tolower(trimws(m[2L])), tolower(request)))) x <- m[3L]
+  reports <- function(s) {
+    of <- strsplit(trimws(s), "\\s*(?:,|\u3001|\u30fb|/|&|\\band\\b)\\s*", perl = TRUE)[[1L]]
+    match(tolower(of[nzchar(of)]), tolower(ids))
+  }
+  m <- regmatches(x, regexec("^\\[([^]]*)\\]\\s*[:\uff1a]?(.*)$", x))[[1L]]
+  if (!length(m)) m <- regmatches(x, regexec("^([^:\uff1a]*)[:\uff1a](.*)$", x))[[1L]]
+  of <- if (length(m)) reports(m[2L])
   if (!length(of) || anyNA(of)) return(list(reports = ids, words = x))
-  list(reports = ids[sort(unique(of))], words = trimws(substring(x, at + 1L)))
+  list(reports = ids[sort(unique(of))], words = trimws(m[3L]))
 }
 
 # A question, within its request, as one text to compare: its reports and its
 # words
-.ai_api_question_id <- function(text, ids = character()) {
+.ai_api_question_id <- function(text, ids = character(), request = NULL) {
   vapply(as.character(text), function(x) {
-    q <- .ai_api_question_split(x, ids)
+    q <- .ai_api_question_split(x, ids, request)
     paste0(paste(sort(tolower(q$reports)), collapse = ","), "|", tolower(q$words))
   }, "", USE.NAMES = FALSE)
 }
@@ -105,7 +112,7 @@
   old <- old[old$request == request & old$id %in% now$q, , drop = FALSE]
   text <- vapply(questions, function(q) as.character(q$text %||% "")[1L], "")
   ids <- .ai_api_request_ids(study_dir)[[request]]
-  old <- old[!.ai_api_question_id(old$text, ids) %in% .ai_api_question_id(text, ids), , drop = FALSE]
+  old <- old[!.ai_api_question_id(old$text, ids, request) %in% .ai_api_question_id(text, ids, request), , drop = FALSE]
   used <- vapply(questions, function(q) as.character(q$id %||% NA_character_)[1L], "")
   lapply(seq_len(nrow(old)), function(i) {
     id <- old$id[i]
@@ -153,7 +160,7 @@
 .ai_api_line_questions <- function(rec, dec, src, ids) {
   vapply(seq_len(nrow(dec)), function(k) {
     r <- .ai_api_line_rec(rec, dec, src, k)
-    if (length(r$question)) .ai_api_question_id(r$question, ids[[r$request]])[1L] else NA_character_
+    if (length(r$question)) .ai_api_question_id(r$question, ids[[r$request]], r$request)[1L] else NA_character_
   }, "")
 }
 
@@ -201,7 +208,7 @@
   is_new <- vapply(of, function(r) isTRUE(r$new), NA)
   is_answer <- src$kind %in% c("answer", "answered before")
   # (the question each line is for now, by its place in `questions`)
-  at <- match(.ai_api_line_questions(rec, dec, src, ids), .ai_api_question_id(new_text, ids[[request]]))
+  at <- match(.ai_api_line_questions(rec, dec, src, ids), .ai_api_question_id(new_text, ids[[request]], request))
   at[is_new] <- match(src$id[is_new], new_id)
   at[!own | is.na(new_id[at])] <- NA_integer_
   for (k in which(own & !is_answer & is.na(at))) {
@@ -217,7 +224,9 @@
       # (an answer that comes back beside a newer one of the same question)
       last <- a[order(src$when[a], a, na.last = FALSE)][length(a)]
       kind[a[dec$decision[a] != dec$decision[last]]] <- "replaced"
-      if (length(d) && !length(of[[last]]$default)) of[[last]]$default <- .ai_api_default_kept(dec[d[length(d)], ])
+      # (the newest default: the one this reply took, else the one there)
+      d1 <- c(d[is_new[d]], if (!length(of[[last]]$default)) d)
+      if (length(d1)) of[[last]]$default <- .ai_api_default_kept(dec[d1[1L], ])
       gone[d] <- TRUE
     } else gone[d[!is_new[d] & dec$scope[d] %in% dec$scope[d[is_new[d]]]]] <- TRUE
   }
@@ -297,7 +306,7 @@
 # it by half: each part is taken when it is there, five choices stay five,
 # and the default need not be among them.  The old one-line form (neither
 # `where:` nor `choices:`): NA and no rows, the text is shown as it stands.
-.ai_api_question_parts <- function(text, default = .ai_api_default_taken(text), ids = NULL) {
+.ai_api_question_parts <- function(text, default = .ai_api_default_taken(text), ids = NULL, request = NULL) {
   none <- list(question = NA_character_, where = NA_character_, no_default = NA_character_,
                choices = data.frame(text = character(), effect = character(), default = logical(),
                                     stringsAsFactors = FALSE))
@@ -318,10 +327,10 @@
     if (nzchar(x)) x else NA_character_
   }
   head <- paste(trimws(lines[part == 0L]), collapse = " ")
-  head <- sub("^Q[0-9]+(\\s+BLOCKER)?\\s*(\\[[^]]*\\])?\\s*", "", head)
+  if (is.null(ids)) head <- sub("^Q[0-9]+(\\s+BLOCKER)?\\s*(\\[[^]]*\\])?\\s*", "", head)
   # (the reports before the question, then a colon: the request's (`ids`), or
   # what reads like some where they are not known)
-  head <- if (is.null(ids)) sub("^[A-Za-z0-9._, -]+(:\\s+|\uff1a\\s*)", "", head) else .ai_api_question_split(head, ids)$words
+  head <- if (is.null(ids)) sub("^[A-Za-z0-9._, -]+(:\\s+|\uff1a\\s*)", "", head) else .ai_api_question_split(head, ids, request)$words
   out <- none
   out$question <- if (nzchar(trimws(head))) trimws(head) else NA_character_
   out$where <- of("where")
@@ -416,7 +425,7 @@
   request <- q$request[i]
   src <- .ai_api_sources(dec$source, names(ids))
   of <- .ai_api_line_questions(rec, dec, src, ids)
-  mine <- .ai_api_question_id(q$text[i], ids[[request]])
+  mine <- .ai_api_question_id(q$text[i], ids[[request]], request)
   # (one a reply just wrote, whose questions are not written yet, only where
   # the question has no other)
   is_new <- vapply(seq_len(nrow(dec)), function(k) isTRUE(.ai_api_line_rec(rec, dec, src, k)$new), NA)
@@ -447,7 +456,7 @@
 # answers, to the AI too (6-6-6-4).  With its reports where they are not all of
 # the request's (`ids`); one line, and no colon in it (it ends the topic)
 .ai_api_question_topic <- function(text, request, id, ids = character()) {
-  q <- .ai_api_question_split(text, ids)
+  q <- .ai_api_question_split(text, ids, request)
   x <- if (length(q$reports) < length(ids)) paste0(paste(q$reports, collapse = " and "), ", ", q$words) else q$words
   x <- trimws(gsub(":", ",", x, fixed = TRUE))
   # (a very long one: its beginning and its end, where the point often is)
@@ -579,7 +588,7 @@ tfl_ai_api_questions <- function(study_dir) {
       q$default_taken[i] <- dec$decision[at]
     }
   }
-  p <- lapply(seq_len(nrow(q)), function(i) .ai_api_question_parts(q$text[i], q$default_taken[i], as.character(ids[[q$request[i]]])))
+  p <- lapply(seq_len(nrow(q)), function(i) .ai_api_question_parts(q$text[i], q$default_taken[i], as.character(ids[[q$request[i]]]), q$request[i]))
   # (the default given by its letter, "(a)" or "(a) TRT01A": the choice's text)
   for (i in seq_along(p)) {
     d <- p[[i]]$choices
@@ -642,11 +651,23 @@ tfl_ai_api_answer <- function(study_dir, answers) {
     id <- q$id[at[i]]
     l <- .ai_api_lines_of(dec, q, at[i], ids, rec)
     k <- l$at
-    if (l$kind == "answer" && all(dec$decision[k] == a$answer[i])) next
+    if (l$kind == "answer" && all(dec$decision[k] == a$answer[i])) {
+      # (the same text again: it holds from now on, when the person has given
+      # another answer of the request since)
+      since <- src$kind %in% c("answer", "answered before") & src$request %in% r & !seq_along(src$when) %in% k & !is.na(src$when)
+      if (any(since & (is.na(src$when[k[1L]]) | src$when > src$when[k[1L]]), na.rm = TRUE)) {
+        x <- dec[k, , drop = FALSE]
+        x$source <- .ai_api_line_source("answer", id, r, .ai_api_answer_when())
+        tfl_ai_decisions_write(study_dir, x)
+        dec <- tfl_ai_decisions_read(study_dir)
+        src <- .ai_api_sources(dec$source, names(ids))
+      }
+      next
+    }
     words <- .ai_api_question_topic(q$text[at[i]], r, id, ids[[r]])
     kept <- lapply(k, function(k) if (l$kind == "default") .ai_api_default_kept(dec[k, ]) else .ai_api_line_rec(rec, dec, src, k)$default)
     x <- if (length(k)) dec[k, , drop = FALSE] else
-      data.frame(id = NA_character_, scope = paste(ids[[r]], collapse = ", "), topic = NA_character_, decision = NA_character_, source = NA_character_, line = NA_integer_)
+      data.frame(id = NA_character_, scope = paste(.ai_api_question_split(q$text[at[i]], ids[[r]], r)$reports, collapse = ", "), topic = NA_character_, decision = NA_character_, source = NA_character_, line = NA_integer_)
     x$topic <- vapply(x$topic, .ai_api_answer_topic, "", words = words)
     x$decision <- a$answer[i]
     x$source <- .ai_api_line_source("answer", id, r, .ai_api_answer_when())
