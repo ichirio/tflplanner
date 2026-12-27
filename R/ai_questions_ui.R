@@ -307,16 +307,18 @@ ai_questions_panel <- function(ns, t) {
 
 # The dialog before the requests are sent again
 .ai_questions_modal <- function(send, conn, ns, t, study_dir, unread = character(), summary = NULL) {
+  goes <- is.null(summary$error)
   shiny::modalDialog(
     title = t("Send again the requests an answer changes"),
     shiny::tags$ul(
       shiny::tags$li(sprintf(t("Requests: %d (%s)"), length(send), paste(send, collapse = ", "))),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
       .ai_again_said(study_dir, send, t)),
-    shiny::p(.ai_api_sends_said(t)),
+    # (nothing can be sent: why, and no word on a send)
+    if (goes) shiny::p(.ai_api_sends_said(t)),
     .ai_summary_said(summary, t),
-    if (is.null(summary$error)) .ai_unread_said(unread, t),
-    shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
+    if (goes) .ai_unread_said(unread, t),
+    if (goes) shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
     footer = .ai_send_footer(ns("q_send_go"), t, summary))
 }
 

@@ -221,6 +221,8 @@ test_that("a summary of an earlier version is made again before a send; the dial
   expect_match(old_summary_text(d), "TRT01A (char)", fixed = TRUE)
   expect_match(paste(readLines(old_summary_kept(d)), collapse = "\n"), "words of one person", fixed = TRUE)
   expect_match(html(.ai_summary_said(note, t)), "was made again from the data", fixed = TRUE)
+  # (the app does not look what the old one holds)
+  expect_match(html(.ai_summary_said(note, t)), "may list values of single subjects", fixed = TRUE)
   expect_match(html(.ai_summary_said(note, t)), note$backup, fixed = TRUE)
   expect_no_match(html(.ai_summary_said(note, t)), "may have been changed", fixed = TRUE)
   # edited after the study was prepared: said, with the word to look first
@@ -256,7 +258,7 @@ test_that("the data not there: the dialog and the send say what to do, and nothi
   # each dialog before a send: why, the files, "Close"; no "Send", no other word on what is sent
   t <- function(x) x
   html <- function(x) paste(as.character(x), collapse = "")
-  can <- list(n = 1L, pick = "a", conn = list(name = "c", model = "m"), before = FALSE)
+  can <- list(n = 1L, pick = "a", conn = list(name = "c", model = "m"), before = TRUE)
   dialogs <- list(
     function(note) .ai_jobs_modal(can, FALSE, identity, t, unread = "ADSL", summary = note),
     function(note) .ai_jobs_modal(c(can, list(rest = "a")), TRUE, identity, t, unread = "ADSL", summary = note),
@@ -268,6 +270,8 @@ test_that("the data not there: the dialog and the send say what to do, and nothi
     expect_match(x, ">Close</button>", fixed = TRUE)
     expect_match(x, "Files that could not be read: ADAE", fixed = TRUE)
     expect_no_match(x, "These datasets could not be read", fixed = TRUE)
+    # (nothing is sent: no word on what is, that it goes on or what it costs)
+    expect_no_match(x, "The API is sent|The send goes on|costs once more\\.</div>")
     x <- html(m(NULL))
     expect_match(x, "_go\"")
     expect_match(x, "These datasets could not be read: ADSL", fixed = TRUE)
@@ -288,6 +292,7 @@ test_that("the data not there: the dialog and the send say what to do, and nothi
   for (f in c(tfl_ai_api_run, tfl_ai_api_start)) {
     x <- expect_error(suppressMessages(f(d, requests = "demographics-1", connection = "claude")), class = "error")
     expect_match(conditionMessage(x), "nothing was sent or built", fixed = TRUE)
+    expect_match(conditionMessage(x), "may list values of single subjects", fixed = TRUE)
     expect_match(conditionMessage(x), "Put the study's ADaM files back where they were, or prepare the study again", fixed = TRUE)
   }
   expect_length(seen$bodies, 0L)

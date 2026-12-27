@@ -155,3 +155,86 @@ test_that("whole requests -- first, repair, review, mending -- hold nothing one 
     expect_no_match(gsub("paste(\"zqx man of\", n)", "", x, fixed = TRUE), "zqx", ignore.case = TRUE, info = basename(p))
   }
 })
+
+# The files a change replaced are kept in ai/.backup/ (an old ADaM summary there
+# may list one person's values): made-up copies of every file a request may
+# hold, each with a word of its own, and a picture.
+backup_files <- function(d) {
+  files <- c("adam_summary.md", "AGENTS.md", "agent_prompt.md", "decisions.md", "defaults.md", "questions-end.md", "study_facts.md",
+             "templates.md", "instructions-table.md", "instructions-figure.md", "status.md", "progress.md", "knowledge/index.md",
+             "docs/sap.md", "requests/index.md", "requests/demographics-1.md", "requests/figure-1.md", "repairs/demographics-1.md",
+             "spec/outputs/T-14-1-1.yml", "spec/outputs/F-14-2-2.yml", "output/T-14-1-1.R", "output/F-14-2-2-facts.txt")
+  for (at in c("20260101-000000", "20991231-235959", "20991231-235959-demographics-1", "20991231-235959-figure-1")) {
+    for (f in file.path(d, "ai", ".backup", at, c(file.path("ai", files), files))) {
+      dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+      writeLines(paste("# qkzbackup", basename(f)), f)
+    }
+    png <- file.path(d, "ai", ".backup", at, "ai", "output", "F-14-2-2.png")
+    writeBin(charToRaw("qkzbackup picture"), png)
+  }
+}
+
+test_that("no request, repair, review, mending or question holds a file of ai/.backup/", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("ggplot2")
+  d <- ask_study()
+  local_api_run_home()
+  y <- yaml::read_yaml(file.path(d, "study.yml"))
+  y$ai$review <- NULL
+  write_study_yml(d, y)
+  backup_files(d)
+  # (the search finds what does go out: a word in the live decisions)
+  cat("qkzlive\n", file = file.path(d, "ai", "decisions.md"), append = TRUE)
+  texts <- function(x) if (is.list(x)) unlist(lapply(x, texts), use.names = FALSE) else if (is.character(x)) x
+  of <- function(bodies) vapply(bodies, function(b) paste(texts(b), collapse = "\n"), "")
+  # (a figure of summaries: its picture is sent)
+  fig <- sub("by: [TRT01A, USUBJID]", "by: [TRT01A]", whole_figure(), fixed = TRUE)
+  fig <- sub("One bar a subject", "One bar an arm", sub("qx man of", "arm", fig, fixed = TRUE), fixed = TRUE)
+  fig <- paste(sub("by Subject", "by Arm", fig, fixed = TRUE), collapse = "\n")
+  same <- api_reply("<questions></questions><summary>nothing differs</summary>")
+  seen <- local_api_mock(list(
+    `demographics-1` = list(api_reply(draft_reply("T-14-1-1", bad_yml("T-14-1-1"))),
+                            api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])), same),
+    `figure-1` = list(api_reply(draft_reply("F-14-2-2", fig)), same)))
+  run <- function() suppressWarnings(suppressMessages(
+    tfl_ai_api_run(d, requests = c("demographics-1", "figure-1"), connection = "claude")))
+  expect_identical(run()$status, rep("ok", 2L))
+  # the first, the repair, the review; the figure's first and its review, with the picture
+  expect_length(seen$bodies, 5L)
+  type <- function(x) if (is.list(x)) c(if (is.character(x$type)) x$type, unlist(lapply(x, type)))
+  expect_true("image" %in% unlist(lapply(seen$bodies, type)))
+  # sent once more, with the drafts there; the mending of one report
+  run()
+  testthat::local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) list(get_pid = function() NA_integer_),
+                                  .record_run = function(...) NULL)
+  tfl_ai_api_study_connection_set(d, "claude")
+  for (id in c("T-14-1-1", "F-14-2-2")) {
+    n <- length(seen$bodies)
+    f <- file.path(d, "ai", "spec", "outputs", paste0(id, ".yml"))
+    writeLines(sub("method: continuous", "method: nonsense_method", readLines(f, encoding = "UTF-8"), fixed = TRUE), f)
+    j <- suppressMessages(tfl_ai_api_start(d, fix = id, instruction = "Look again."))
+    suppressWarnings(suppressMessages(.ai_api_job_main(j$log_dir)))
+    expect_gt(length(seen$bodies), n)
+  }
+  # a question to the AI
+  asked <- ask_mock(list(api_reply("It is so.")))
+  put_question(d, ask_question)
+  tfl_ai_api_ask(d, "demographics-1:Q1", connection = "claude")
+  expect_length(asked$bodies, 1L)
+  # (a question takes the request, not the decisions)
+  expect_true(all(grepl("qkzlive", of(seen$bodies), fixed = TRUE)))
+  expect_match(of(asked$bodies), "=== FILE: requests/demographics-1.md ===", fixed = TRUE)
+  sent <- of(c(seen$bodies, asked$bodies))
+  for (w in c("qkzbackup", jsonlite::base64_enc(charToRaw("qkzbackup picture")))) {
+    expect_identical(which(grepl(w, sent, fixed = TRUE)), integer(), info = w)
+  }
+  # nor what is written for an agent: the requests made anew, the files made again, the build
+  suppressMessages(tfl_ai_refresh_agents(d))
+  book <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
+  suppressMessages(utils::capture.output(tfl_ai_prepare(d, book, adam = "adam", quiet = TRUE, size = 3L, unit = "toc", overwrite = TRUE)))
+  suppressWarnings(suppressMessages(tfl_ai_run(d, rtf = FALSE)))
+  files <- c(list.files(file.path(d, "ai"), recursive = TRUE, full.names = TRUE), list.files(file.path(d, "spec"), recursive = TRUE, full.names = TRUE))
+  has <- vapply(files, function(f) length(grepRaw("qkzbackup", readBin(f, "raw", file.size(f)), fixed = TRUE)) > 0L, NA)
+  expect_identical(basename(files[has]), character())
+})

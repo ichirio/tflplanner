@@ -208,6 +208,7 @@ ai_api_jobs_panel <- function(ns) {
 .ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character(), summary = NULL) {
   # (some of the requests ticked: how many of how many, by name)
   part <- !rest && length(can$pick) > 0L && length(can$pick) < can$n
+  goes <- is.null(summary$error)
   shiny::modalDialog(
     title = t(if (rest) "Send the rest to the AI" else "Send the requests to the AI"),
     shiny::tags$ul(
@@ -216,11 +217,12 @@ ai_api_jobs_panel <- function(ns) {
           sprintf(t("Requests: %d"), can$n)),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-")),
       if (!is.null(study_dir)) .ai_again_said(study_dir, if (rest) can$rest else can$pick, t)),
-    shiny::p(.ai_api_sends_said(t)),
+    # (nothing can be sent: why, and no word on a send)
+    if (goes) shiny::p(.ai_api_sends_said(t)),
     .ai_summary_said(summary, t),
-    if (is.null(summary$error)) .ai_unread_said(unread, t),
-    shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
-    if (!rest && can$before) {
+    if (goes) .ai_unread_said(unread, t),
+    if (goes) shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
+    if (goes && !rest && can$before) {
       shiny::div(class = "alert alert-warning py-2 mb-0",
                  if (part) t("A request that was sent before is sent once more. It costs once more.") else
                    t("Every request is sent once more. It costs once more."))

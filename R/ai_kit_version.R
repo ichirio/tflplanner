@@ -368,7 +368,7 @@
   invisible(kept)
 }
 
-# The ADaM summary of an earlier version lists the values of single subjects,
+# The ADaM summary of an earlier version may list the values of single subjects,
 # and every send has it.  One that no version since has written (no checksum
 # of it recorded) is made again from the data with the settings kept
 # (ai/prepare.yml), the old one kept in ai/.backup/ and named: with the
@@ -419,7 +419,7 @@
   if (!.ai_summary_old(dir)) return(invisible(NULL))
   text <- tryCatch(.ai_summary_again(dir), error = function(e) e)
   if (inherits(text, "error")) {
-    stop(sprintf(paste0("%s: nothing was sent or built. ai/adam_summary.md was written by an earlier version, which lists values of ",
+    stop(sprintf(paste0("%s: nothing was sent or built. ai/adam_summary.md was written by an earlier version, which may list values of ",
                         "single subjects, and it could not be made again from the data (%s). Put the study's ADaM files back where they ",
                         "were, or prepare the study again (tfl_ai_prepare(), step 1)."),
                  fn, tflspec::.ai_one_line(conditionMessage(text))))
@@ -459,13 +459,13 @@
   if (is.null(note)) return(NULL)
   shiny::div(class = "alert alert-warning py-2 ai-summary-renewed", role = "alert",
              if (!is.null(note$error)) {
-               shiny::tagList(t("The data summary for the AI (ai/adam_summary.md) was written by an earlier version, which lists values of single subjects, and it could not be made again from the data. Put the study's ADaM files back where they were, or prepare the study again in step 1. Until then nothing is sent."),
+               shiny::tagList(t("The data summary for the AI (ai/adam_summary.md) was written by an earlier version, which may list values of single subjects, and it could not be made again from the data. Put the study's ADaM files back where they were, or prepare the study again in step 1. Until then nothing is sent."),
                               if (length(note$unread)) shiny::div(sprintf(t("Files that could not be read: %s."), paste(note$unread, collapse = ", "))))
              } else if (isTRUE(note$edited)) {
-               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version listed values of single subjects. It may have been changed after the study was prepared; it is kept as it was in %s. Look at the new one before you send."),
+               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. It may have been changed after the study was prepared; it is kept as it was in %s. Look at the new one before you send."),
                        note$backup)
              } else {
-               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version listed values of single subjects. The old one is in %s."),
+               sprintf(t("The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. The old one is in %s."),
                        note$backup)
              })
 }
