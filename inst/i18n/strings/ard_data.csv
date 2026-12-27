@@ -46,6 +46,8 @@
 "other groups","群が違う"
 "other strata","層が違う"
 "another denominator","分母が違う"
+"another Total column setting","合計列の設定が違う"
+"it has a setting only an analysis of its own can have","単独の解析だけに使える設定がある"
 "a variable it has already","同じ変数が既にある"
 "This report's ARD: %s","この帳票の ARD: %s"
 " -- %s counts them now","（今は %s が数えています）"

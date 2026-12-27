@@ -9,8 +9,37 @@
 
 .stack_fn <- "cards::ard_stack"
 .stack_wrappers <- c("cards::ard_stack", "cards::ard_strata", "cards::ard_pairwise")
+# What becomes of each key of an analysis when it runs inside a stack:
+# "parent", the stack's, blank inside (the analyses together must agree on
+# it); "same", kept inside, all alike; "own", each its own; "alone", nothing
+# the one call can do -- an analysis with it stays one of its own.  Every key
+# has its answer here: one left out would be lost, or stop the definition.
+.stack_key_rule <- c(
+  output_id = "own", analysis_id = "own", parent = "own", label = "own", method = "own",
+  data = "parent", dataset = "parent", records = "parent", population_id = "parent",
+  where = "parent", by = "parent", overall = "parent", strata = "parent",
+  denominator = "same",
+  variables = "own", optional = "own", statistics = "own", formats = "own", args = "own",
+  purpose = "own", reason = "own",
+  groups = "alone", post = "alone", code = "alone", type = "alone", params = "alone",
+  derive = "alone", levels = "alone", missing_row = "alone", missing_label = "alone",
+  missing_under = "alone", analysis_per = "alone", name = "alone", from = "alone")
 # what a row inside takes from its parent (it must leave them blank)
-.stack_own <- c("dataset", "population_id", "where", "by", "strata")
+.stack_own <- names(.stack_key_rule)[.stack_key_rule == "parent"]
+# what its data are
+.stack_data <- c("data", "dataset", "records", "population_id")
+# the keys of an analysis that keep it out of any stack (`args` that name the
+# data: they are the stack's)
+.stack_alone <- function(r) {
+  k <- names(.stack_key_rule)[.stack_key_rule == "alone"]
+  k <- k[!vapply(k, function(cn) .is_blank(r[[cn]]), NA)]
+  c(k, if (.args_name_data(r$args)) "args")
+}
+.args_name_data <- function(args) {
+  if (.is_blank(args)) return(FALSE)
+  any(c("data", "population") %in% tryCatch(
+    all.names(parse(text = paste0("f(", args, "\n)"), keep.source = FALSE)), error = function(e) ""))
+}
 # the methods that cannot run inside one
 .stack_not_inside <- c("subjects", "custom", .stack_wrappers)
 # ard_stack()'s own switches the form ticks: cards' default.  `.overall`
@@ -110,19 +139,23 @@
   if (!.is_blank(r$parent %||% NA)) return("inside")
   # the subjects per group or in all: the stack can count them itself
   if (length(.stack_group_n(a[i, , drop = FALSE], w))) return("group_n")
-  if (.method_kw(r$method) %in% "total_n" && same("dataset") && same("population_id")) return("total_n")
+  same_data <- all(vapply(.stack_data, same, NA))
+  if (.method_kw(r$method) %in% "total_n" && same_data) return("total_n")
   if (r$method %in% .stack_not_inside) return("method")
-  if (!same("dataset") || !same("population_id")) return("data")
+  if (length(.stack_alone(r))) return("alone")
+  if (!same_data) return("data")
   if (!same("where")) return("where")
   if (!same("by")) return("by")
   if (!same("strata")) return("strata")
+  if (!same("overall")) return("overall")
   if (!same("denominator")) return("denominator")
   if (any(.split_bar(r$variables) %in% vars_in)) return("variable")
   NA_character_
 }
 
 # The report's analyses that can go into a stack with analysis `id`: one row
-# each, `reason` NA when it can (the analysis itself first)
+# each, `reason` NA when it can (the analysis itself first); `keys` the keys
+# that keep it out (reason "alone")
 stack_candidates <- function(x, output_id, id) {
   a <- ard_rows(x, "analyses", output_id)
   w <- match(id, a$analysis_id)
@@ -136,6 +169,7 @@ stack_candidates <- function(x, output_id, id) {
   }
   data.frame(analysis_id = c(id, a$analysis_id[others]),
              reason = c(.stack_reason(a, w, w), reason),
+             keys = vapply(c(w, others), function(i) paste(.stack_alone(a[i, ]), collapse = ", "), ""),
              stringsAsFactors = FALSE)
 }
 
@@ -147,10 +181,12 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
   a$output_id <- NULL
   rows <- match(ids, a$analysis_id)
   if (anyNA(rows) || !length(rows)) stop("Choose analyses of ", output_id, ".", call. = FALSE)
-  for (i in rows[-1L]) {
+  for (i in rows) {
     rs <- .stack_reason(a, i, rows[1L])
-    if (!is.na(rs)) stop("'", a$analysis_id[i], "' cannot run with '", ids[1L],
-                         "' (", rs, ").", call. = FALSE)
+    if (is.na(rs)) next
+    if (rs == "alone") rs <- paste(.stack_alone(a[i, ]), collapse = ", ")
+    if (i == rows[1L]) stop("'", ids[1L], "' cannot run with others (", rs, ").", call. = FALSE)
+    stop("'", a$analysis_id[i], "' cannot run with '", ids[1L], "' (", rs, ").", call. = FALSE)
   }
   vars <- unlist(lapply(rows, function(i) .split_bar(a$variables[i])))
   if (anyDuplicated(vars)) {
@@ -192,7 +228,7 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
     .method_kw(a$method[i]) %in% c("categorical", "subjects") &&
       identical(.split_bar(a$variables[i]), by) && .is_blank(a$by[i]) &&
       .is_blank(a$parent[i] %||% NA) &&
-      same(a$dataset[i], r$dataset) && same(a$population_id[i], r$population_id)
+      all(vapply(.stack_data, function(cn) same(a[[cn]][i], r[[cn]]), NA))
   }, NA))
 }
 
@@ -215,15 +251,13 @@ stack_group <- function(x, output_id, ids, parent = NULL, label = NA_character_)
   # column headers)
   has_groupn <- length(.stack_group_n(a, p)) > 0L
   has_total <- any(.method_kw(a$method) %in% "total_n" & .is_blank_v(a$parent) &
-                     .same_v(a$dataset, p$dataset) & .same_v(a$population_id, p$population_id))
+                     Reduce(`&`, lapply(.stack_data, function(cn) .same_v(a[[cn]], p[[cn]]))))
   add <- function(id, method, variables, by) {
     r <- a[0L, , drop = FALSE]
     r[1L, ] <- NA
     r$analysis_id <- .stack_free_id(rbind(a, out), id)
     r$method <- method
-    r$dataset <- p$dataset
-    r$population_id <- p$population_id
-    r$where <- p$where
+    for (cn in c(.stack_data, "where")) r[[cn]] <- p[[cn]]
     r$variables <- variables
     r$by <- by
     r$label <- if (id == "BIGN") "Subjects per group" else "Total N"

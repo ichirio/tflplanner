@@ -142,3 +142,87 @@ test_that("the subjects per group counted twice are found; ungrouping does not c
   expect_false("BIGN2" %in% ard_rows(z, "analyses", "T1")$analysis_id)
   expect_identical(nrow(stack_n_twice(ard_rows(z, "analyses", "T1"))), 0L)
 })
+
+test_that("every key of an analysis has its answer in a stack", {
+  sheet <- names(ard_rows(stack_planner(), "analyses", "T1"))
+  expect_setequal(names(.stack_key_rule), sheet)
+  expect_setequal(names(.stack_key_rule), names(tflspec::tfl_ard_spec_template()$analyses))
+  expect_true(all(.stack_key_rule %in% c("parent", "same", "own", "alone")))
+})
+
+test_that("no key of an analysis is lost in a stack: the parent's, inside, or it stays out", {
+  code <- function(x) paste(tflspec::tfl_ard_code(.ard_spec(x$ard), part = "body"), collapse = "\n")
+  given <- function(cn, v, ids = c("CONT", "CAT")) {
+    x <- stack_planner()
+    x <- set_ard_rows(x, "analysis_data", "T1", data.frame(data_id = "adsl_saf", from = "ADSL", population_id = "SAF"))
+    x$ard$records <- data.frame(record_id = "REC", dataset = "ADSL", where = "AGE > 2")
+    a <- ard_rows(x, "analyses", "T1")
+    a$output_id <- NULL
+    i <- a$analysis_id %in% ids
+    a[[cn]][i] <- v
+    if (cn %in% c("data", "records")) a$dataset[i] <- NA
+    if (cn == "data") a$population_id[i] <- NA
+    set_ard_rows(x, "analyses", "T1", a)
+  }
+  # the stack's: a definition that holds, the key on the parent alone, and back again
+  vals <- c(data = "adsl_saf", dataset = "ADSL", records = "REC", population_id = "SAF", where = "AGE > 1",
+            by = "TRT01A", overall = "TRUE", strata = "SEX")
+  expect_setequal(names(vals), .stack_own)
+  for (cn in names(vals)) {
+    x <- given(cn, vals[[cn]])
+    if (cn == "strata") x <- given(cn, NA)   # (no analysis of these takes one)
+    y <- stack_group(x, "T1", c("CONT", "CAT"))
+    expect_no_error(code(y))
+    a <- ard_rows(y, "analyses", "T1")
+    expect_true(all(is.na(a[a$parent %in% "STACK", cn])), label = cn)
+    if (cn != "strata") expect_identical(a[a$analysis_id == "STACK", cn], vals[[cn]])
+    expect_identical(ard_rows(stack_ungroup(y, "T1", "STACK", keep_n = FALSE), "analyses", "T1"),
+                     ard_rows(x, "analyses", "T1"), ignore_attr = TRUE, label = cn)
+  }
+  # ... and different ones do not go together
+  for (cn in c("data", "records", "where", "by", "overall")) {
+    cand <- stack_candidates(given(cn, if (cn == "by") "SEX" else vals[[cn]], "CONT"), "T1", "CONT")
+    expect_false(is.na(cand$reason[cand$analysis_id == "CAT"]), label = cn)
+  }
+  # its own: what it changes in the analysis's call it changes inside too
+  own <- list(optional = "TRUE", statistics = "mean", formats = "mean=xx.xxxx", args = 'stat_label = ~ list(mean = "KEY")')
+  plain <- given("label", NA)
+  tog <- function(x) code(stack_group(x, "T1", c("CONT", "CAT")))
+  for (cn in names(own)) {
+    x <- given(cn, own[[cn]], "CONT")
+    if (!identical(code(x), code(plain))) expect_false(identical(tog(x), tog(plain)), label = cn)
+  }
+  # nothing the one call can do: said, for the first one too
+  for (cn in names(.stack_key_rule)[.stack_key_rule == "alone"]) {
+    x <- given(cn, "KEY", "CAT")
+    cand <- stack_candidates(x, "T1", "CONT")
+    expect_identical(cand$reason[cand$analysis_id == "CAT"], "alone", label = cn)
+    expect_identical(cand$keys[cand$analysis_id == "CAT"], cn)
+    expect_error(stack_group(x, "T1", c("CONT", "CAT")), cn, fixed = TRUE)
+    expect_error(stack_group(x, "T1", c("CAT", "CONT")), cn, fixed = TRUE)
+  }
+  expect_identical(.stack_alone(data.frame(args = "denominator = data")), "args")
+})
+
+test_that("analyses that name their data run together: the study opens again, every report's program is written", {
+  local_home()
+  s <- suppressMessages(.create_sample01(run = FALSE, study_id = "STACK-01"))
+  id <- s$planner$outputs$output_id[vapply(s$planner$outputs$output_id, function(i) {
+    a <- ard_rows(s$planner, "analyses", i)
+    sum(!is.na(a$data)) >= 3L && any(a$analysis_id == "CONT") && is.null(.tpl_of(s$planner, i))
+  }, NA)][1L]
+  prog <- function(i) file.path(s$path, "programs", "ard", paste0(i, ".R"))
+  other <- setdiff(s$planner$outputs$output_id[file.exists(prog(s$planner$outputs$output_id))], id)[1L]
+  s$planner <- stack_group(s$planner, id, c("CONT", "CAT"))
+  a <- ard_rows(s$planner, "analyses", other)
+  a$label[1L] <- "Changed as well"
+  a$output_id <- NULL
+  s$planner <- set_ard_rows(s$planner, "analyses", other, a)
+  s <- suppressMessages(save_study(s))
+  expect_null(s$ard_problem)
+  expect_match(paste(readLines(prog(id)), collapse = "\n"), "ard_stack(", fixed = TRUE)
+  expect_match(paste(readLines(prog(other)), collapse = "\n"), "Changed as well", fixed = TRUE)
+  b <- ard_rows(open_study("STACK-01")$planner, "analyses", id)
+  expect_identical(b$data[b$analysis_id == "STACK"], "adsl_saf")
+  expect_true(all(is.na(b$data[b$parent %in% "STACK"])))
+})
