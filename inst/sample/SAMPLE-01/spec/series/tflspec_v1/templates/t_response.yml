@@ -104,7 +104,7 @@ params:
     label: {en: "Responders", ja: "奏効とする区分"}
     description: "The categories that count as a response; the heading of the rate names them. A RECIST category (CR, PR, SD, PD, NE) that nobody has counts 0; any other value neither the code list nor the data have stops the report, naming the ones there are. A subject with no record is no responder."
     help: {ja: "奏効とする区分。奏効率の見出しに、この値を示す。誰にもない RECIST の区分（CR、PR、SD、PD、NE）は、0 件として数える。ほかの値で、コードリストにもデータにもない物を書くと、ある値を示して止まる。レコードがない被験者は、奏効例に数えない。"}
-  stats:
+  rows:
     type: list<enum[rate|diff|odds_ratio|pvalue|categories]>
     input: pick
     choices: fixed
@@ -113,8 +113,8 @@ params:
     step: content
     tier: usual
     label: {en: "Statistics", ja: "出す統計量"}
-    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff, odds_ratio and pvalue need ref_group; only the default stats leave diff out when there is none."
-    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。diff・odds_ratio・pvalue には `ref_group` が要る（`stats` を書かない既定値の diff は、`ref_group` がない時、行を出さない）。"}
+    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff, odds_ratio and pvalue need ref_group; only the default rows leave diff out when there is none."
+    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。diff・odds_ratio・pvalue には `ref_group` が要る（`rows` を書かない既定値の diff は、`ref_group` がない時、行を出さない）。"}
   rate_ci_method:
     type: enum[clopper-pearson|wilson|wald|agresti-coull|jeffreys]
     input: pick
@@ -132,8 +132,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the comparison rows (diff, odds_ratio, pvalue): each group compared with it, from the subjects of the two groups alone. Written - the comparison rows appear (diff is in the default stats; the generated program needs the package ratesci for its interval); not written - none. Needed for odds_ratio and pvalue; a group no subject has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
-    help: {ja: "比較の行（diff・odds_ratio・pvalue）の対照群。比べる群ごとに、2 群の被験者だけから求める。書くと比較の行が出る（diff は stats のデフォルトにある。差の信頼区間には、生成プログラムに ratesci パッケージが要る）。書かない時は比較の行は出ない。odds_ratio と pvalue には必須。データにない群を書くと、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
+    description: "The control group of the comparison rows (diff, odds_ratio, pvalue): each group compared with it, from the subjects of the two groups alone. Written - the comparison rows appear (diff is in the default rows; the generated program needs the package ratesci for its interval); not written - none. Needed for odds_ratio and pvalue; a group no subject has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
+    help: {ja: "比較の行（diff・odds_ratio・pvalue）の対照群。比べる群ごとに、2 群の被験者だけから求める。書くと比較の行が出る（diff は rows のデフォルトにある。差の信頼区間には、生成プログラムに ratesci パッケージが要る）。書かない時は比較の行は出ない。odds_ratio と pvalue には必須。データにない群を書くと、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     type: list<level>
     input: pick
@@ -172,8 +172,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Stratification variables", ja: "層別の変数"}
-    description: "The variables of adsl_sub that stratify the Cochran-Mantel-Haenszel test (test: cmh with pvalue in stats); no other number is stratified."
-    help: {ja: "Cochran-Mantel-Haenszel 検定（`test: cmh`、stats に pvalue）を層別する変数（`adsl_sub` の変数）。ほかの数値は層別しない。"}
+    description: "The variables of adsl_sub that stratify the Cochran-Mantel-Haenszel test (test: cmh with pvalue in rows); no other number is stratified."
+    help: {ja: "Cochran-Mantel-Haenszel 検定（`test: cmh`、rows に pvalue）を層別する変数（`adsl_sub` の変数）。ほかの数値は層別しない。"}
   conf_level:
     type: number
     input: text
@@ -307,21 +307,21 @@ params:
     description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
 derive:
   # the blocks asked for (SR1435): a comparison only with its control group
-  st_rate: {if: "{stats}", has: rate, then: true}
-  st_diff: {if: "{stats}", has: diff, then: true}
-  st_or: {if: "{stats}", has: odds_ratio, then: true}
-  st_pvalue: {if: "{stats}", has: pvalue, then: true}
-  st_categories: {if: "{stats}", has: categories, then: true}
+  st_rate: {if: "{rows}", has: rate, then: true}
+  st_diff: {if: "{rows}", has: diff, then: true}
+  st_or: {if: "{rows}", has: odds_ratio, then: true}
+  st_pvalue: {if: "{rows}", has: pvalue, then: true}
+  st_categories: {if: "{rows}", has: categories, then: true}
   use_diff: {if: "{ref_group}", then: "{st_diff}"}
   use_or: {if: "{ref_group}", then: "{st_or}"}
   use_pvalue: {if: "{ref_group}", then: "{st_pvalue}"}
   use_compare: {first: ["{use_diff}", "{use_or}", "{use_pvalue}"]}
   is_cmh: {if: "{test}", is: cmh, then: true}
   # (checks: a comparison without its control group; strata and cmh, SR1442)
-  # (a diff the report itself chose -- `stats` written -- without ref_group stops, as odds_ratio and pvalue do; the default stats
+  # (a diff the report itself chose -- `rows` written -- without ref_group stops, as odds_ratio and pvalue do; the default rows
   # leave the difference out when there is no ref_group)
-  stats_given: {given: [stats]}
-  diff_chosen: {if: "{stats_given}", then: "{st_diff}"}
+  rows_given: {given: [rows]}
+  diff_chosen: {if: "{rows_given}", then: "{st_diff}"}
   diff_no_ref: {if: "{ref_group}", then: "", else: "{diff_chosen}"}
   or_no_ref: {if: "{ref_group}", then: "", else: "{st_or}"}
   pvalue_no_ref: {if: "{ref_group}", then: "", else: "{st_pvalue}"}
@@ -371,13 +371,13 @@ derive:
   lab_pvalue: {first: "{lp_pvalue}"}
   lp_categories_head: {pick: [categories_head], from: "{labels}", else: "{tr_defaults}"}
   lab_categories_head: {first: "{lp_categories_head}"}
-  # the blocks in the order of `stats`, the comparisons one block where the first of them stands
+  # the blocks in the order of `rows`, the comparisons one block where the first of them stands
   block_compare: {if: "{use_compare}", then: COMPARE, else: ""}
   block_of: {value: {rate: RATE, diff: "{block_compare}", odds_ratio: "{block_compare}", pvalue: "{block_compare}", categories: "{value}"}}
-  blocks_all: {pick: "{stats}", from: "{block_of}"}
+  blocks_all: {pick: "{rows}", from: "{block_of}"}
   tr_blocks: {unique: "{blocks_all}"}
   compare_of: {value: {rate: "", diff: diff, odds_ratio: odds_ratio, pvalue: pvalue, categories: ""}}
-  compare_all: {pick: "{stats}", from: "{compare_of}"}
+  compare_all: {pick: "{rows}", from: "{compare_of}"}
   compare_rows: {unique: "{compare_all}"}
   tr_compare_levels: {if: "{use_compare}", then: "{compare_rows}"}
   tr_levels: {value: {variable: "{tr_blocks}", COMPARE: "{tr_compare_levels}"}}
@@ -454,15 +454,15 @@ derive:
   tr_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
 check:
   - fail: {value: "{diff_no_ref}"}
-    marks: [stats, ref_group]
+    marks: [rows, ref_group]
     args: [ref_group]
     message: "diff needs ref_group: give the control group, one of the values of {by}."
   - fail: {value: "{or_no_ref}"}
-    marks: [stats, ref_group]
+    marks: [rows, ref_group]
     args: [ref_group]
     message: "odds_ratio needs ref_group: give the control group, one of the values of {by}."
   - fail: {value: "{pvalue_no_ref}"}
-    marks: [stats, ref_group]
+    marks: [rows, ref_group]
     args: [ref_group]
     message: "pvalue needs ref_group: give the control group, one of the values of {by}."
   - fail: {value: "{compare_no_ref}"}
@@ -476,8 +476,8 @@ check:
     marks: [strata, test]
     message: "strata is used by the Cochran-Mantel-Haenszel test only: write test: cmh, or leave strata out."
   - fail: {value: "{strata_no_pvalue}"}
-    marks: [strata, stats]
-    message: "strata is used by the p-value only: add pvalue to stats, or leave strata out."
+    marks: [strata, rows]
+    message: "strata is used by the p-value only: add pvalue to rows, or leave strata out."
 data:
   - id: adsl_sub
     from: "{subject_from}"
