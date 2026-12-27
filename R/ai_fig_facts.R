@@ -95,12 +95,15 @@
 }
 
 # The facts' lines of a ggplot (or of each plot of a patchwork)
-.ai_fig_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
+.ai_fig_facts <- function(p, ids = .ai_no_ids, summary = FALSE, known = NULL) {
   plots <- .ai_plots(p)
+  # (a subject's id on an axis, in a legend or in a title: the picture shows
+  # single subjects, whatever its ARD said)
+  if (summary && any(vapply(plots, .ai_plot_shows_ids, NA, ids = ids))) summary <- FALSE
   out <- if (!summary) c(.ai_no_picture, "")
   for (k in seq_along(plots)) {
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
-    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary), error = function(e) {
+    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary, known), error = function(e) {
       sprintf("(not read: %s)",
               .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
     }), "")
@@ -108,17 +111,54 @@
   out
 }
 
-# A scale's labels without the subjects' ids, and how many were left out
-.ai_labels_kept <- function(v, ids, summary = TRUE) {
-  v <- as.character(v)
-  out <- .ai_ids_among(v, ids$subject)
-  # (with no picture, a number may be a subject's value: the words only)
-  kept <- v[!out]
-  if (!summary) kept <- kept[!grepl("^[^[:alpha:]]*$", kept)]
-  list(kept = kept, left = if (any(out)) sprintf("%d subjects' ids not shown", sum(out)))
+# Does a plot show a subject's id: in a title, an axis' labels, a legend, or
+# the text it draws?
+.ai_plot_shows_ids <- function(p, ids = .ai_no_ids) {
+  if (!inherits(p, "ggplot") || !length(ids$subject)) return(FALSE)
+  tryCatch({
+    b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
+    pp <- b$layout$panel_params[[1L]]
+    sc <- function(a) tryCatch(as.character(stats::na.omit(pp[[a]]$get_labels())), error = function(e) character())
+    leg <- unlist(lapply(c("colour", "fill", "linetype", "shape", "size"), function(a) {
+      s <- b$plot$scales$get_scales(a)
+      if (!is.null(s)) tryCatch(as.character(stats::na.omit(s$get_labels())), error = function(e) character())
+    }))
+    drawn <- unlist(lapply(b$data, function(d) if (is.data.frame(d) && "label" %in% names(d)) as.character(d$label)))
+    v <- c(as.character(unlist(b$plot$labels)), sc("x"), sc("y"), leg, drawn)
+    v <- v[!is.na(v)]
+    length(v) > 0L && (.ai_holds_id(v, ids$subject) || any(.ai_ids_among(v, ids$subject)))
+  }, error = function(e) FALSE)
 }
 
-.ai_one_plot_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
+# A scale's labels without the subjects' ids, and how many were left out.
+# With no picture the words go only when the AI has them already (`known`:
+# .ai_known_words(), the draft, the shell, the ADaM summary): a label made
+# from the data (a subject's description) is only counted
+.ai_labels_kept <- function(v, ids, summary = TRUE, known = NULL) {
+  v <- as.character(v)
+  out <- .ai_ids_among(v, ids$subject)
+  kept <- v[!out]
+  other <- 0L
+  if (!summary) {
+    # (a number may be a subject's value: the words only)
+    kept <- kept[!grepl("^[^[:alpha:]]*$", kept)]
+    ok <- .ai_known_label(kept, known)
+    other <- sum(!ok)
+    kept <- kept[ok]
+  }
+  left <- c(if (any(out)) sprintf("%d subjects' ids not shown", sum(out)),
+            if (other) sprintf("%d labels of the data not shown", other))
+  list(kept = kept, left = if (length(left)) paste(left, collapse = "; "))
+}
+
+# Which of the labels the AI has been given already (`known`: one text)
+.ai_known_label <- function(v, known = NULL) {
+  if (!length(v)) return(logical())
+  if (is.null(known) || !nzchar(known)) return(rep(FALSE, length(v)))
+  vapply(v, function(x) nzchar(x) && .ai_has_word(known, x), NA, USE.NAMES = FALSE)
+}
+
+.ai_one_plot_facts <- function(p, ids = .ai_no_ids, summary = FALSE, known = NULL) {
   if (!inherits(p, "ggplot")) return("(not a ggplot)")
   b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
   lab <- b$plot$labels
@@ -127,7 +167,10 @@
   labels <- unlist(lapply(c("title", "subtitle", "x", "y", "colour", "fill", "linetype", "shape",
                             "caption"), function(k) {
     v <- one(lab[[k]])
-    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
+    if (is.na(v) || !nzchar(v)) return(NULL)
+    # (with no picture, a title or a label made from the data is not told)
+    if (!summary && !.ai_known_label(v, known)) return(sprintf("- %s: (made from the data, not shown)", k))
+    sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
   }))
   pp <- b$layout$panel_params[[1L]]
   axis <- function(a) {
@@ -135,7 +178,7 @@
     if (is.null(s)) return(NULL)
     rng <- tryCatch(s$continuous_range %||% s$dimension(), error = function(e) NULL)
     got <- .ai_labels_kept(tryCatch(stats::na.omit(s$get_labels()), error = function(e) character()),
-                           ids, summary)
+                           ids, summary, known)
     tl <- got$kept
     # (many ticks: the first and the last few, and how many)
     if (length(tl) > 15L) {
@@ -153,7 +196,7 @@
     if (is.null(s)) return(NULL)
     v <- tryCatch(stats::na.omit(s$get_labels()), error = function(e) character())
     if (!length(v)) return(NULL)
-    got <- .ai_labels_kept(v, ids, summary)
+    got <- .ai_labels_kept(v, ids, summary, known)
     sprintf("- %s: %s", a, paste(c(if (length(got$kept)) paste(got$kept, collapse = ", "), got$left),
                                  collapse = "; "))
   }))
@@ -173,12 +216,12 @@
 
 # Writes the facts beside the PNG (<id>-facts.txt); the file's path, or
 # NULL when there is no plot
-.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids, summary = FALSE) {
+.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids, summary = FALSE, known = NULL) {
   if (is.null(p) || is.null(png) || is.na(png)) return(NULL)
   f <- sub("[.]png$", "-facts.txt", png)
   # (none of an earlier build stays to speak for this one)
   unlink(f)
   tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
-                   .ai_fig_facts(p, ids, summary)), f)
+                   .ai_fig_facts(p, ids, summary, known)), f)
   f
 }

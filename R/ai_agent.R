@@ -333,7 +333,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
-  .ai_study_facts_write(study_dir, if_older = TRUE)
+  .ai_written_guard(study_dir, .ai_study_facts_write(study_dir, if_older = TRUE), "tfl_ai_run()")
   # the run's messages (the template notes, the ARD's unused rows) go to
   # ai/build.log, appended per run; warnings and errors stay on the console
   log_lines <- character()
@@ -393,6 +393,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
     r$repair_warn[ask] <- r$repair_warn[ask] |
       r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    # (what the agent reads has the check's values as the AI may have them)
+    if (is.data.frame(p) && nrow(p)) p$message <- .ai_values_said(p$message, study_dir)
     res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
@@ -490,7 +492,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
             tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids(),
-                                         .ai_fig_summary_only(o, .ai_study_datasets(st))),
+                                         .ai_fig_summary_only(o, .ai_study_datasets(st)),
+                                         known = .ai_known_words(study_dir)),
                      error = function(e) NULL)
             .ai_review_write(o, st, id, f)
             if (isTRUE(rtf)) {
@@ -862,7 +865,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     "| request | report | answer | RTF | the first problem |",
     "|---|---|---|---|---|",
     sprintf("| %s | %s | %s | %s | %s |", r$request, r$output_id, r$status,
-            rtf, cell(ifelse(is.na(r$rtf_problem), r$first,
+            rtf, cell(ifelse(is.na(r$rtf_problem), .ai_values_said(r$first, study_dir),
                                                               r$rtf_problem))),
     "",
     "## Next, each request",

@@ -389,7 +389,12 @@
   sp <- .ai_split_settled(probs)
   probs <- sp$rest
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
-  fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
+  # (the fix text is what the copy button gives and the mend button sends: the
+  # check's "The values there are ..." as the AI may have it, .ai_values_said();
+  # the rows and the reports keep the check's own text, for the person's screen)
+  sent <- probs
+  if (is.data.frame(sent) && "message" %in% names(sent)) sent$message <- .ai_values_said(sent$message, path)
+  fix <- tryCatch(tflspec::tfl_check_fix_text(sent, language = .ai_fix_language(path)),
                   error = function(e) character())
   # (the error and warning rows: where each report's first problem is read)
   keep <- c("output_id", "level", "part", "item", "message")

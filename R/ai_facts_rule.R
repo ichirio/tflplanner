@@ -46,7 +46,7 @@
   out <- stats::setNames(as.integer(n), names(n))
   if (is.factor(v)) {
     out <- out[intersect(levels(v), names(out))]
-  } else out <- out[order(names(out))]
+  } else if (length(out)) out <- out[order(names(out))]
   out
 }
 
@@ -140,4 +140,78 @@
     any(vapply(v[nzchar(v)], .ai_subject_var, NA))
   }
   any(vapply(c(o$ard$analyses, o$ard$ards), one, NA))
+}
+
+# ---- the check's "The values there are ..." ----------------------------------------
+
+# The study's datasets as data frames (spec/data.yml's list), the ones that
+# can be read
+.ai_study_frames <- function(study_dir) {
+  st <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_study_spec(study_dir))),
+                 error = function(e) NULL)
+  out <- lapply(st$data$datasets %||% list(), function(z) {
+    p <- z$path
+    if (!is.character(p) || length(p) != 1L || is.na(p)) return(NULL)
+    if (!grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) p <- file.path(study_dir, p)
+    if (!file.exists(p)) return(NULL)
+    tryCatch(suppressMessages(suppressWarnings(tflspec::.ai_read_adam(p, z$dataset, st))),
+             error = function(e) NULL)
+  })
+  Filter(is.data.frame, out)
+}
+
+# What of a variable's values the AI may be told, over the study's datasets
+# that have it: list(shown, alone, total)
+.ai_values_of <- function(var, frames) {
+  shown <- character()
+  alone <- 0L
+  total <- 0L
+  for (d in frames) {
+    k <- match(toupper(var), toupper(names(d)))
+    if (is.na(k)) next
+    v <- d[[k]]
+    if (!is.factor(v) && !is.character(v)) next
+    n <- .ai_value_subjects(v, d[[tflspec::.subject_key()]])
+    total <- total + length(n)
+    coded <- length(attr(v, "labels", exact = TRUE)) > 0L || .ai_has_twin(d, names(d)[k])
+    ok <- if (coded) rep(TRUE, length(n)) else n >= 2L
+    # (the limits of the ADaM summary: not a short list of words, none)
+    if (any(nchar(names(n)[ok]) > 40L) || sum(ok) > 60L) next
+    shown <- union(shown, names(n)[ok])
+    alone <- alone + sum(!ok)
+  }
+  if (.ai_free_label(vapply(frames, function(d) {
+    k <- match(toupper(var), toupper(names(d)))
+    if (is.na(k)) NA_character_ else as.character(attr(d[[k]], "label", exact = TRUE) %||% NA)[1L]
+  }, ""))[1L] %in% TRUE) shown <- character()
+  list(shown = shown, alone = alone, total = total)
+}
+
+# A check's message "... have no X. The values there are A, B and 212 more.
+# Change it with `where` ..." as the AI may have it: the values the ADaM
+# summary lists for the variable, the others said as a number.  What the
+# person reads on the screen is the check's own text; this is for what is
+# sent and what is written to ai/status.md.
+.ai_values_said <- function(msg, study_dir) {
+  msg <- as.character(msg)
+  rx <- "code list of (\\S+) have no (.*?)\\. The values there are (.*)\\. Change it with"
+  hit <- which(!is.na(msg) & grepl("The values there are", msg, fixed = TRUE))
+  if (!length(hit)) return(msg)
+  frames <- NULL
+  for (i in hit) {
+    m <- regmatches(msg[i], regexec(rx, msg[i], perl = TRUE))[[1L]]
+    if (length(m) < 4L) next
+    if (is.null(frames)) frames <- if (is.null(study_dir)) list() else .ai_study_frames(study_dir)
+    x <- .ai_values_of(m[2L], frames)
+    said <- c(if (length(x$shown)) {
+      paste0(paste0("\"", utils::head(x$shown, 8L), "\"", collapse = ", "),
+             if (length(x$shown) > 8L) sprintf(" and %d more", length(x$shown) - 8L))
+    }, if (x$alone > 0L) .ai_values_alone(x$alone))
+    if (!length(said)) said <- "not listed: they are single subjects' (or free text)"
+    said <- if (length(x$shown) && x$alone > 0L) paste(said, collapse = " ") else said
+    start <- regexpr("The values there are ", msg[i], fixed = TRUE)
+    tail <- sub("^.*?\\. Change it with", ". Change it with", substring(msg[i], start + nchar("The values there are ")), perl = TRUE)
+    msg[i] <- paste0(substr(msg[i], 1L, start - 1L), "The values there are ", said, tail)
+  }
+  msg
 }

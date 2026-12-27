@@ -154,7 +154,10 @@
   x$tflspec <- now[["tflspec"]]
   # (among the checksums, not a key of its own: an older version reads the
   # file's keys, .ai_agent_inputs_read())
-  x$kit_md5 <- c(lapply(.ai_kit_snapshot(dir), .ai_kit_md5), list(made_by = .ai_kit_made_by(x)))
+  # (the checksums of the files made from the data are kept as they were: .ai_written_record())
+  kept <- x$kit_md5$written
+  x$kit_md5 <- c(lapply(.ai_kit_snapshot(dir), .ai_kit_md5), list(made_by = .ai_kit_made_by(x)),
+                 if (length(kept)) list(written = kept))
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tryCatch(tflspec::.yaml_write(x, f), error = function(e) NULL)
   p <- .ai_prepare_file(dir)
@@ -255,4 +258,106 @@
   }
   .ai_instructions_spec(dir)
   out
+}
+
+# ---- the files tfl_ai_prepare() writes from the data and the workbooks, edited by hand ----
+#
+#  Some files of ai/ are what a send reads and are made from the data, the
+#  workbooks and the SPEC: the ADaM summary (a person may take out a value
+#  that should not go and save it), the study's facts, the templates and the
+#  sheets' texts, the documents' texts, the requests.  Making them again
+#  replaces an edited one.  So the file as it was is kept in
+#  ai/.backup/<stamp>/ at its path first, and named (the screen, in both
+#  languages), when it was edited: its checksum is not the one recorded when
+#  the app wrote it (agent_inputs.yml, kit_md5's `written`); a study with no
+#  record: any one that is changed.  A data file that changed leaves the
+#  summary as it was: tfl_ai_prepare() alone makes it again.
+
+# The files, from the study folder
+.ai_written_files <- function(dir) {
+  ai <- file.path(dir, "ai")
+  rel <- c("adam_summary.md", "study_facts.md", "templates.md", "general_sheets.md",
+           list.files(ai, "^toc_shell.*[.]md$"),
+           file.path("docs", list.files(file.path(ai, "docs"), "[.]md$")),
+           file.path("requests", list.files(file.path(ai, "requests"), "[.]md$")))
+  rel <- rel[file.exists(file.path(ai, rel))]
+  file.path("ai", unique(rel))
+}
+
+.ai_written_snapshot <- function(dir) {
+  rel <- .ai_written_files(dir)
+  x <- stats::setNames(lapply(rel, function(r) {
+    f <- file.path(dir, r)
+    readBin(f, "raw", file.size(f))
+  }), rel)
+  structure(x, mtime = stats::setNames(as.numeric(file.mtime(file.path(dir, rel))), rel))
+}
+
+.ai_written_recorded <- function(dir) {
+  f <- file.path(dir, "ai", "agent_inputs.yml")
+  x <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  x$kit_md5$written
+}
+
+# After they were made again: the files `snap` held that are changed (or
+# gone) and were edited, to ai/.backup/<stamp>/; named in a message.  Gives
+# list(files, backup) -- the paths from the study folder -- or NULL
+.ai_written_keep <- function(dir, snap, fn) {
+  rec <- .ai_written_recorded(dir)
+  rel <- Filter(function(r) {
+    f <- file.path(dir, r)
+    changed <- !file.exists(f) || !identical(readBin(f, "raw", file.size(f)), snap[[r]])
+    changed && (is.null(rec[[r]]) || !identical(as.character(rec[[r]]), .ai_kit_md5(snap[[r]])))
+  }, names(snap))
+  if (!length(rel)) return(NULL)
+  stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+  to <- file.path(dir, "ai", ".backup", stamp)
+  i <- 1L
+  while (dir.exists(to)) {
+    i <- i + 1L
+    to <- file.path(dir, "ai", ".backup", paste0(stamp, "-", i))
+  }
+  for (r in rel) {
+    f <- file.path(to, r)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeBin(snap[[r]], f)
+  }
+  at <- .ai_check_rel(to, dir) %||% to
+  message(sprintf("%s: made again from the data and the workbooks, %d file%s you had changed replaced (yours are in %s/): %s.",
+                  fn, length(rel), if (length(rel) == 1L) "" else "s", at, paste(rel, collapse = ", ")))
+  list(files = rel, backup = at)
+}
+
+# The checksums of those files as written, kept with the kit's: of the files
+# a step wrote (`snap` is how they were before: a new file, or another
+# time, even when the text did not change); the others' stay as they were -- a file edited and not made again is
+# still the edited one
+.ai_written_record <- function(dir, snap) {
+  a <- file.path(dir, "ai", "agent_inputs.yml")
+  if (!file.exists(a)) return(invisible(NULL))
+  x <- tryCatch(tflspec::.yaml_read(a), error = function(e) NULL)
+  if (!is.list(x)) return(invisible(NULL))
+  if (!is.list(x$kit_md5)) x$kit_md5 <- list()
+  was <- x$kit_md5$written
+  rel <- .ai_written_files(dir)
+  mt <- attr(snap, "mtime")
+  new <- Filter(function(r) !r %in% names(mt) || !isTRUE(as.numeric(file.mtime(file.path(dir, r))) == mt[[r]]), rel)
+  keep <- was[setdiff(names(was), new)]
+  keep <- keep[names(keep) %in% rel]
+  got <- lapply(stats::setNames(new, new), function(r) {
+    f <- file.path(dir, r)
+    .ai_kit_md5(readBin(f, "raw", file.size(f)))
+  })
+  x$kit_md5$written <- c(keep, got)
+  tryCatch(tflspec::.yaml_write(x, a), error = function(e) NULL)
+  invisible(NULL)
+}
+
+# `expr` (a step that makes some of those files again), the edited ones kept
+.ai_written_guard <- function(dir, expr, fn) {
+  snap <- .ai_written_snapshot(dir)
+  force(expr)
+  kept <- .ai_written_keep(dir, snap, fn)
+  .ai_written_record(dir, snap)
+  invisible(kept)
 }

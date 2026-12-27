@@ -161,7 +161,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # there, or no text format), `tokens` its estimate
 .ai_api_docs <- function(study_dir) {
   # (a document put over by a newer version: its text made anew)
-  .ai_docs_refresh(study_dir)
+  .ai_written_guard(study_dir, .ai_docs_refresh(study_dir), "the send")
   file <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(study_dir)$docs)))
   text <- vapply(file, function(f) {
     if (!tolower(tools::file_ext(f)) %in% names(.ai_doc_formats())) return(NA_character_)
@@ -762,7 +762,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   blocks <- unlist(lapply(files, function(f) .ai_api_file_block(ai, f)))
   said <- rows[rows$status %in% c("error", "warning") & !is.na(rows$first), , drop = FALSE]
   if (!length(blocks) && nrow(said)) {
-    blocks <- paste0(sprintf("- %s (%s): %s", said$output_id, said$status, said$first), collapse = "\n")
+    blocks <- paste0(sprintf("- %s (%s): %s", said$output_id, said$status,
+                             .ai_values_said(said$first, study_dir)), collapse = "\n")
   }
   none <- rows$output_id[rows$status == "no answer" & !rows$output_id %in% v$blocked]
   paste(c(head, blocks,
