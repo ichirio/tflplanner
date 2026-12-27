@@ -150,18 +150,6 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
-  formats:
-    type: map<string,number|string>
-    input: table
-    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
-    choices: stats
-    free: true
-    default: !series formats
-    step: analysis
-    tier: other
-    description: The decimals (or the format) of each statistic (a listing counts
-      nothing; kept as every template has it).
-      A report's names go over the series' formats; `!unset` removes one.
 derive:
   # the printed columns, one listing_col a row of `columns`
   listing_cols:
