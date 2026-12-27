@@ -268,3 +268,14 @@ test_that("every method of the function dictionary is accepted by its name, a ho
   }
   expect_false(file.exists(trace))
 })
+
+test_that("the tidiers cardx documents and cards' summary functions pass by name; their arguments are read as any other's", {
+  for (n in list(c("broom", "tidy"), c("broom.helpers", "tidy_with_broom_or_parameters"), c("broom.helpers", "tidy_parameters"),
+                 c("broom.helpers", "tidy_broom"), c("broom.helpers", "tidy_plus_plus"), c("cards", "continuous_summary_fns"))) {
+    expect_identical(.ai_r_allow_rule(n[2], n[1]), "allow", info = paste(n, collapse = "::"))
+  }
+  expect_identical(.ai_r_allow_rule("augment", "broom"), "none")
+  code <- quote(cards::continuous_summary_fns(other_stats = list(x = function(v) file.create("x"))))
+  row <- tflspec:::.r_exprs_rows("T-1", "content", "content$then", "r", paste(deparse(code), collapse = " "), expr = list(code))
+  expect_gt(nrow(.ai_check_r_row(row)), 0L)
+})
