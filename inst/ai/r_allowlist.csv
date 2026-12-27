@@ -235,3 +235,6 @@
 "study","save_ard","name","deny","any","reads or writes files"
 "study","collect_ard","name","deny","any","reads or writes files"
 "study","report_ard_file","name","deny","any","reads or writes files"
+"tflspec","theme_tfl","name","allow","figure","a figure of the series: its look, no code in its arguments"
+"tflspec","scale_colour_tfl","name","allow","figure","a figure of the series: its look, no code in its arguments"
+"tflspec","scale_fill_tfl","name","allow","figure","a figure of the series: its look, no code in its arguments"

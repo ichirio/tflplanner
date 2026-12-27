@@ -106,3 +106,10 @@ test_that("a package's internal function (:::) is not in a draft", {
   rows <- tfl_ai_check_r(nf_dir(d))
   expect_true(any(grepl(":::", rows$message, fixed = TRUE)))
 })
+
+test_that("the series' figure helpers are allowed by their exact names, their prefixes are not", {
+  expect_identical(.ai_r_allow_rule("theme_tfl", NA_character_), "allow")
+  expect_identical(.ai_r_allow_rule("scale_colour_tfl", NA_character_), "allow")
+  expect_identical(.ai_r_allow_rule("scale_fill_tfl", NA_character_), "allow")
+  expect_false(identical(.ai_r_allow_rule("theme_not_a_function", NA_character_), "allow"))
+})
