@@ -7,11 +7,13 @@ library(tflplanner)
 workers <- Sys.getenv("TFLPLANNER_TEST_WORKERS")
 if (nzchar(workers)) options(Ncpus = as.integer(workers))
 
-# "k/n" (the CI's macOS check, which takes two jobs): every n-th test file
-# from the k-th; each file is in one part, a new one too
+# "k/n" (the CI's macOS check, which takes several jobs): the test files of
+# part k alone.  .github/test-parts.R, which the check's package does not hold,
+# spreads them; the job names the folder.
 part <- as.integer(strsplit(Sys.getenv("TFLPLANNER_TEST_PART"), "/", fixed = TRUE)[[1L]])
 if (length(part)) {
-  files <- sort(sub("^test-(.*)[.][Rr]$", "\\1", list.files("testthat", pattern = "^test-.*[.][Rr]$")), method = "radix")
-  mine <- files[(seq_along(files) - 1L) %% part[2L] == part[1L] - 1L]
-  test_check("tflplanner", filter = paste0("^(", paste(gsub(".", "[.]", mine, fixed = TRUE), collapse = "|"), ")$"))
+  ci <- Sys.getenv("TFLPLANNER_CI_DIR")
+  source(file.path(ci, "test-parts.R"))
+  parts <- test_parts(list.files("testthat", pattern = "^test-.*[.][Rr]$"), file.path(ci, "test-shards.csv"), part[2L])
+  test_check("tflplanner", filter = test_parts_filter(names(parts)[parts == part[1L]]))
 } else test_check("tflplanner")

@@ -88,11 +88,13 @@ jobs:
           - {os: ubuntu-latest,  r: 'release'}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
           - {os: ubuntu-latest,  r: '4.3'}
-          # (the whole check twice, each with half of the test files: with all
-          # of them it needs more than the 6 hours a job may run; the check
-          # named "macos-latest (release)" is the job `macos` below)
-          - {os: macos-latest,   r: 'release', part: '1/2'}
-          - {os: macos-latest,   r: 'release', part: '2/2'}
+          # (the whole check three times, each with a third of the test files,
+          # by their minutes: with half of them it needed 5 h 33 min of the 6
+          # hours a job may run; the check named "macos-latest (release)" is
+          # the job `macos` below)
+          - {os: macos-latest,   r: 'release', part: '1/3'}
+          - {os: macos-latest,   r: 'release', part: '2/3'}
+          - {os: macos-latest,   r: 'release', part: '3/3'}
           - {os: windows-latest, r: 'release'}
 
     env:
@@ -103,6 +105,9 @@ jobs:
       # (the tests' workers, tests/testthat.R; the macOS runner has 3 cores)
       TFLPLANNER_TEST_WORKERS: ${{ matrix.config.os == 'macos-latest' && 3 || 4 }}
       TFLPLANNER_TEST_PART: ${{ matrix.config.part }}
+      TFLPLANNER_CI_DIR: ${{ github.workspace }}/.github
+      # (the examples of --run-donttest once: in the first part)
+      _R_CHECK_DONTTEST_EXAMPLES_: ${{ (!matrix.config.part || startsWith(matrix.config.part, '1/')) && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +131,7 @@ jobs:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
-  # The required check of macOS: green only when both halves above are (the
+  # The required check of macOS: green only when all the parts above are (the
   # matrix's result is not success as soon as one of its jobs failed, was
   # cancelled or did not run)
   macos:
