@@ -1072,14 +1072,21 @@
 
 # A file is written whole from the definition, which has no comments: one on
 # disk with comments the new text does not have is copied first, to
-# spec/.backup/comments-<time>/, and the app says so after the save
+# spec/.backup/comments-<time>/, and the app says so after the save.  Not a
+# file the app made itself (the define.xml's levels: "# md5: " first), nor a
+# comment that is in another file of the new text (its block moved there)
 .keep_commented <- function(root, text) {
   spec <- study_layout()[["spec"]]
   dir <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"))
+  all <- NULL
   for (r in names(text)) {
     f <- file.path(root, r)
     if (!file.exists(f) || .spec_file_same(root, r, text[[r]])) next
-    if (!length(setdiff(.yaml_comments(readLines(f, encoding = "UTF-8", warn = FALSE)), .yaml_comments(text[[r]])))) next
+    was <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    if (startsWith(c(was, "")[1L], "# md5: ")) next
+    gone <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
+    if (length(gone) && is.null(all)) all <- unlist(lapply(text, .yaml_comments), use.names = FALSE)
+    if (!length(setdiff(gone, all))) next
     to <- file.path(dir, if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
     dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
     .keep_copy(f, file.path(root, to), copy.date = TRUE)
