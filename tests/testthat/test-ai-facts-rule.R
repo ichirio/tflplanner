@@ -579,3 +579,46 @@ test_that("the words one subject alone has: not one that others have in another 
   expect_setequal(.ai_alone_words("x"), c("Sock allergy", "allergic to socks"))
   # (Week 1, of one subject, has its number: the visits are a code list)
 })
+
+test_that("a message to the AI has the number of the subjects it names, ids of numbers too; other numbers stay", {
+  data <- function(id) {
+    data.frame(USUBJID = id, DOSE = rep(c(1001, 5), 6), AVISITN = rep(1:2, 6), GRP = rep(c("1002", "2"), 6), stringsAsFactors = FALSE)
+  }
+  said <- function(x, id, quoted = FALSE) {
+    testthat::local_mocked_bindings(.ai_subject_ids = function(study_dir) c(.ai_ids_of(data(id)), list(unread = character(), n = 1L)),
+                                    .ai_known_words = function(study_dir) "")
+    .ai_gate(NULL)(x, quoted = quoted)
+  }
+  number <- as.character(1001:1012)
+  text <- sprintf("DMY-001-205-%04d", 1:12)
+  for (id in list(number, text)) {
+    s <- function(x, ...) said(sprintf(x, id[1L], id[2L], id[3L]), id, ...)
+    expect_identical(s("subjects %s, %s and %s have no baseline"), "subjects <3 subjects> have no baseline")
+    expect_identical(s("USUBJID %s, %s, %s: two arms"), "USUBJID <3 subjects>: two arms")
+    expect_identical(s("no value for patients: \"%s\"; \"%s\""), "no value for patients: <2 subjects>")
+    expect_identical(s("2 subjects have more (the first: %s)"), "2 subjects have more (the first: <subject>)")
+    # (a message of a build, whose quoted values go too)
+    expect_identical(s("no value for patients: \"%s\", \"%s\"; see \"x y\"", quoted = TRUE), "no value for patients: <2 subjects>; see \"<value>\"")
+    # rtfreporter's two texts on a cell, whole and on one line
+    for (q in c("'", "‘")) {
+      e <- if (q == "'") "'" else "’"
+      x <- s(paste0("Two rows reach one cell with different values of ", q, "mean", e, ":\n  cell  : rowlabel = ", q, "%s", e,
+                    ", column ", q, "A", e, "\n  values: ", q, "1003", e, ", ", q, "7", e))
+      expect_match(x, "rowlabel = .?<subject>.?, column .A.\n", perl = TRUE)
+      expect_match(x, paste0("values: ", q, "1003"), fixed = TRUE)
+      x <- s(paste0("in the same cell.   cell        : lab = ", q, "%s", e, ", column ", q, "%s", e, "   first value : ", q, "1003", e))
+      expect_match(x, "lab = .?<subject>.?, column ", perl = TRUE)
+      expect_match(x, paste0("first value : ", q, "1003"), fixed = TRUE)
+    }
+  }
+  # numbers that are no subject's: as they were
+  same <- c("The table has 1004 rows (N = 1002), week 1003, dose 1001 mg; line 1001 of the data",
+            "number of subjects 1003 in ADSL, 1004 in ADAE", "2 subjects: 1005 records, 1006 rows", "subjects 1001 of 1012",
+            "1002 subjects have 1003 values", "the rate of subjects: 1001.5 and 1002%", "site ID 1001, 1002",
+            # a number whose name is another variable of the data, or a column that is its value
+            "  cell        : DOSE = '1001', AVISITN = '1', column '1002'", "`widths` = '1003'",
+            "no subject, and 1001 to go")
+  for (x in same) expect_identical(said(x, number), x)
+  # (a list as far as it is of ids)
+  expect_identical(said("subjects 1001, 1002, 2050", number), "subjects <2 subjects>, 2050")
+})

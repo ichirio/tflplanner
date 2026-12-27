@@ -238,3 +238,49 @@ test_that("no request, repair, review, mending or question holds a file of ai/.b
   has <- vapply(files, function(f) length(grepRaw("qkzbackup", readBin(f, "raw", file.size(f)), fixed = TRUE)) > 0L, NA)
   expect_identical(basename(files[has]), character())
 })
+
+# A report that stops with a text that names a subject: the repair, the mending,
+# ai/status.md and the logs of the send say how many, not who -- for ids with
+# letters and for ids that are only numbers
+test_that("a stop that names subjects reaches the AI, and the files under ai/, without them", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  local_api_run_home()
+  texts <- function(x) if (is.list(x)) unlist(lapply(x, texts), use.names = FALSE) else if (is.character(x)) x
+  for (kind in c("number", "text")) {
+    d <- api_study()
+    f <- file.path(d, "adam", "adsl.xpt")
+    was <- unique(haven::read_xpt(f)$USUBJID)
+    now <- if (kind == "number") as.character(1000 + seq_along(was)) else sprintf("DMY-001-205-%04d", seq_along(was))
+    for (f in list.files(file.path(d, "adam"), full.names = TRUE)) {
+      x <- as.data.frame(haven::read_xpt(f))
+      x$USUBJID <- now[match(x$USUBJID, was)]
+      if (!is.null(x$SUBJID)) x$SUBJID <- sub("^.*-", "", x$USUBJID)
+      # (two records of the best response for two subjects)
+      if (basename(f) == "adrs.xpt") x <- rbind(x, x[x$PARAMCD == "BOR", ][1:2, ])
+      haven::write_xpt(x, f)
+    }
+    series <- list.files(d, "^page_standard.yml$", recursive = TRUE, full.names = TRUE)
+    file.copy(list.files(file.path(tflspec::tfl_series_dir("tflspec_v1"), "templates"), full.names = TRUE), dirname(series[1L]))
+    yml <- c("spec_version: 3", "id: T-14-2-1", "kind: table", "label: Objective Response",
+             "template: {name: tflspec_v1/t_response, population: ITT, param: BOR, by: TRT01P}")
+    seen <- local_api_mock(list(`efficacy-1` = list(api_reply(draft_reply("T-14-2-1", paste(yml, collapse = "\n"))))))
+    suppressWarnings(suppressMessages(tfl_ai_api_run(d, requests = "efficacy-1", connection = "claude")))
+    sent <- vapply(seen$bodies, function(b) paste(texts(b), collapse = "\n"), "")
+    expect_gt(length(sent), 1L)
+    expect_match(sent[2L], "2 subjects have more than one record of BOR (the first: <subject>)", fixed = TRUE)
+    # the mending, with a text of each kind the check's screen may hold
+    tfl_ai_api_study_connection_set(d, "claude")
+    who <- now[1:3]
+    said <- paste0("subjects ", who[1L], ", ", who[2L], " and ", who[3L], " have no baseline\n  cell        : rowlabel = '", who[1L], "', column 'A'")
+    x <- tfl_ai_api_start(d, fix = "T-14-2-1", findings = said, dry_run = TRUE)$text
+    expect_match(x, "subjects <3 subjects> have no baseline", fixed = TRUE)
+    expect_match(x, "rowlabel = '<subject>', column 'A'", fixed = TRUE)
+    files <- list.files(file.path(d, "ai"), "[.](md|txt|yml|log|csv|json)$", recursive = TRUE, full.names = TRUE)
+    wrote <- vapply(files, function(p) paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), "")
+    expect_match(wrote[basename(files) == "status.md"], "(the first: <subject>)", fixed = TRUE)
+    rx <- if (kind == "number") "(?<![0-9A-Za-z.,])1(00[1-9]|0[1-9][0-9]|1[0-9][0-9]|200)(?![0-9A-Za-z])" else "DMY-001-205-[0-9]{4}"
+    expect_identical(which(grepl(rx, c(sent, x), perl = TRUE)), integer(), info = kind)
+    expect_identical(basename(files[grepl(rx, wrote, perl = TRUE)]), character(), info = kind)
+  }
+})

@@ -17,7 +17,7 @@
 .ai_plain_number <- function(x) grepl("^-?(0|[1-9][0-9]*)([.][0-9]+)?$", x)
 
 # No ids: none read, or none given
-.ai_no_ids <- list(subject = character(), all = character(), unread = character(), n = 0L)
+.ai_no_ids <- list(subject = character(), all = character(), named = character(), other = character(), unread = character(), n = 0L)
 
 # Does a column's name (or label) say it identifies a subject?  Not a
 # site's, an investigator's, a date's or a time's, though .ai_identifies()
@@ -47,18 +47,25 @@
 # The identifying values of one dataset: `subject`, what names a subject
 # (the key, SUBJID, and an identifier with one value a subject) -- only
 # these hide a table or a figure --; `all`, every identifying value, taken
-# out of a running text
+# out of a running text; `named`, the variables that identify no one, and
+# `other`, the numbers they have where they are few (a dose, a week)
 .ai_ids_of <- function(d) {
   keyname <- tflspec::.subject_key()
   key <- d[[keyname]]
   several <- length(unique(key)) > 1L
-  subject <- all <- vector("list", length(d))
+  subject <- all <- other <- vector("list", length(d))
+  named <- rep(FALSE, length(d))
   for (i in seq_along(d)) {
     nm <- names(d)[i]
     v <- d[[i]]
     label <- attr(v, "label", exact = TRUE)
     label <- if (is.character(label)) label[1L] else NA
-    if (!isTRUE(.ai_identifies(nm, label)) && !.ai_identifies_values(v, key)) next
+    if (!isTRUE(.ai_identifies(nm, label)) && !.ai_identifies_values(v, key)) {
+      named[i] <- TRUE
+      u <- as.character(unique(v))
+      if (length(u) <= 60L) other[[i]] <- u[grepl("^[0-9]+$", u)]
+      next
+    }
     u <- unique(trimws(as.character(unique(v))))
     u <- u[!is.na(u) & nzchar(u)]
     # (one value for every record -- the study's id, the data cutoff --
@@ -68,7 +75,8 @@
     if (toupper(nm) %in% c("SUBJID", toupper(keyname)) ||
         (.ai_names_subject(nm, label) && .ai_one_a_subject(v, key))) subject[[i]] <- u
   }
-  list(subject = unique(as.character(unlist(subject))), all = unique(as.character(unlist(all))))
+  one <- function(x) unique(as.character(unlist(x)))
+  list(subject = one(subject), all = one(all), named = toupper(names(d)[named]), other = one(other))
 }
 
 # In `unread`, for a study whose data name no subject (none yet)
@@ -105,7 +113,7 @@
   if (is.null(st)) return(utils::modifyList(.ai_no_ids, list(n = NA_integer_)))
   name <- vapply(seq_along(sets), function(i) as.character(sets[[i]]$dataset %||% names(sets)[i] %||% i)[1L], "")
   subject <- one("subject")
-  list(subject = subject, all = one("all"), n = length(sets),
+  list(subject = subject, all = one("all"), named = one("named"), other = one("other"), n = length(sets),
        unread = c(unique(name[not]), if (!length(subject) && !any(not)) .ai_no_data))
 }
 
@@ -532,8 +540,67 @@
     if (values) x <- .ai_values_said(x, study_dir)
     if (is.null(ids)) ids <<- .ai_subject_ids(study_dir)
     if (quoted && is.null(known)) known <<- .ai_known_words(study_dir)
-    .ai_no_subjects(x, ids, if (quoted) known)
+    .ai_ids_counted(.ai_no_subjects(.ai_ids_numbers(x, ids), ids, if (quoted) known))
   }
+}
+
+# Ids that are only numbers, where a message says what they are and
+# .ai_id_places() does not look (it reads every text of a send, where
+# "subjects 200" is a count): several of them after the word ("subjects 1001,
+# 1002 and 1003"), and a key of the cell rtfreporter names, whatever its name
+# ("cell : rowlabel = '1001', column 'A'").  A number whose name is another
+# variable of the data (DOSE = '205'), one before a unit or a noun ("subjects:
+# 205 records") and a bare one are not taken for an id.  `ids`: .ai_subject_ids()'s
+.ai_ids_numbers <- function(x, ids) {
+  numbers <- .ai_ids_parts(ids$subject)$numbers
+  if (!length(numbers)) return(x)
+  q <- "[\"'\u2018\u2019\u201c\u201d]"
+  n <- paste0(q, "?[0-9]++(?![A-Za-z0-9_%]|[.][0-9]| ?(?:%|records?|rows?|subjects?|patients?|values?|of|days?|weeks?|months?|years?|mg)(?![A-Za-z]))", q, "?")
+  several <- paste0(
+    "(?i)(?:(?<!number of )(?:subjects?|patients?|participants?)|u?subjids?|(?<![A-Za-z0-9_])pts?|(?<![A-Za-z0-9_])(?<![A-Za-z] )ids?|the first(?: is|:))",
+    "(?: (?:ids?|nos?|numbers?))?[^A-Za-z0-9\n]{1,6}\\K", n, "(?:(?: ?[,;/] ?(?:and |or )?| (?:and|or|&) )", n, ")*")
+  # (in a text put on one line the cell's part ends at the values)
+  cell <- "(?i)(?<![A-Za-z])cell {1,10}: .*?(?= +(?:first value|values) {0,10}:|\n|$)"
+  key <- paste0("(?:([A-Za-z.][A-Za-z0-9._]*) = |(?<=column ))", q, "[0-9]+", q)
+  out <- function(s, rx, f) {
+    m <- gregexpr(rx, s, perl = TRUE)
+    if (m[[1L]][1L] > 0L) regmatches(s, m) <- list(vapply(regmatches(s, m)[[1L]], f, "", USE.NAMES = FALSE))
+    s
+  }
+  # (as far as they are ids, from the first)
+  list_of <- function(l) {
+    at <- gregexpr("[0-9]+", l)
+    v <- regmatches(l, at)[[1L]]
+    k <- cumprod(v %in% numbers) == 1
+    if (!any(k)) return(l)
+    v[k] <- "<subject>"
+    regmatches(l, at) <- list(v)
+    l
+  }
+  key_of <- function(z) {
+    name <- if (grepl(" = ", z, fixed = TRUE)) sub(" = .*$", "", z)
+    v <- sub("^.*[^0-9]([0-9]+).$", "\\1", z)
+    if (!v %in% numbers || (if (is.null(name)) v %in% ids$other else toupper(name) %in% ids$named)) return(z)
+    sub("[0-9]+(.)$", "<subject>\\1", z)
+  }
+  for (i in which(!is.na(x) & grepl("[0-9]{3}", x))) {
+    x[i] <- out(out(enc2utf8(x[i]), several, list_of), cell, function(z) out(z, key, key_of))
+  }
+  x
+}
+
+# Several subjects in a row as their number: "<3 subjects>"
+.ai_ids_counted <- function(x) {
+  one <- "[\"'\u2018\u2019\u201c\u201d]?<subject>[\"'\u2018\u2019\u201c\u201d]?"
+  rx <- paste0(one, "(?:(?: ?[,;/] ?(?:and |or )?| (?:and|or|&) )", one, ")+")
+  at <- which(!is.na(x) & grepl(rx, x, perl = TRUE))
+  for (i in at) {
+    m <- gregexpr(rx, x[i], perl = TRUE)
+    regmatches(x[i], m) <- list(vapply(regmatches(x[i], m)[[1L]], function(z) {
+      sprintf("<%d subjects>", lengths(gregexpr("<subject>", z, fixed = TRUE)))
+    }, "", USE.NAMES = FALSE))
+  }
+  x
 }
 
 # The line of a figure's facts that says its picture is not sent, and of a
