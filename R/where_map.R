@@ -140,35 +140,3 @@
   y <- tflspec::.yaml_read_file(f)
   if (is.list(y$data) && is.null(names(y$data))) y$data
 }
-
-# The comment lines of a file's text before (`old`) put back into the text
-# written anew (`new`): each block of comment lines stands above the line it
-# stood above, when that line is in `new` once, as it was.  A block whose line
-# is gone or not unique is left out; a comment at the end stays at the end.
-.keep_comment_lines <- function(new, old) {
-  if (!length(old) || !length(new)) return(new)
-  is_c <- grepl("^\\s*#", old)
-  if (!any(is_c)) return(new)
-  have <- function(x) vapply(x, function(l) sum(new == l), 1L)
-  out <- new
-  add <- list()
-  i <- 1L
-  while (i <= length(old)) {
-    if (!is_c[i]) { i <- i + 1L; next }
-    j <- i
-    while (j < length(old) && is_c[j + 1L]) j <- j + 1L
-    blk <- old[i:j]
-    nxt <- if (j < length(old)) old[j + 1L] else NA_character_
-    if (is.na(nxt)) {
-      add[[length(add) + 1L]] <- list(at = length(new) + 1L, lines = blk)
-    } else if (nzchar(trimws(nxt)) && sum(new == nxt) == 1L && !any(blk %in% new)) {
-      add[[length(add) + 1L]] <- list(at = which(new == nxt), lines = blk)
-    }
-    i <- j + 1L
-  }
-  if (!length(add)) return(new)
-  for (a in add[order(-vapply(add, `[[`, 1L, "at"))]) {
-    out <- append(out, a$lines, after = a$at - 1L)
-  }
-  out
-}

@@ -187,7 +187,7 @@ test_that("a report's data rows written anew: the unchanged map stays, a changed
 
 where_report_text <- function(s, id) readLines(file.path(s$path, "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8", warn = FALSE)
 
-test_that("a report's data rows through the app's save: the other map and the comment stand, a changed one is a map, a range is !r, a new one a map", {
+test_that("a report's data rows through the app's save: the other map stands, a changed one is a map, a range is !r, a new one a map", {
   skip_on_cran()
   s <- where_sample()
   home <- getOption("tflplanner.home")
@@ -205,7 +205,6 @@ test_that("a report's data rows through the app's save: the other map and the co
     set_analysis_data(p, "T-14-2-2", id, from = from, subjects_in = subj, where = w, old = old)
   p <- save_p(set_where(s$planner, 'PARAMCD == "TTDEATH"'))
   x <- paste(where_report_text(s, "T-14-2-2"), collapse = "\n")
-  expect_match(x, "# the safety set, by hand", fixed = TRUE)
   expect_match(x, "SAFFL: '?Y'?")          # the other row: still its map
   expect_match(x, "PARAMCD: '?TTDEATH'?")  # the changed one: a map
   expect_false(grepl("!r", sub("^.*?data:", "", sub("analysis:.*$", "", x)), fixed = TRUE))
@@ -213,7 +212,6 @@ test_that("a report's data rows through the app's save: the other map and the co
   x <- paste(where_report_text(s, "T-14-2-2"), collapse = "\n")
   expect_match(x, "where: !r AVAL > 30", fixed = TRUE)
   expect_match(x, "SAFFL: '?Y'?")
-  expect_match(x, "# the safety set, by hand", fixed = TRUE)
   p <- save_p(set_analysis_data(p, "T-14-2-2", "adnew", from = "ADTTE", subjects_in = "adsl_saf", where = 'PARAMCD == "TTX"'))
   expect_match(paste(where_report_text(s, "T-14-2-2"), collapse = "\n"), "PARAMCD: '?TTX'?")
 })
@@ -238,7 +236,6 @@ test_that("a listing's condition: saved without a change the file is as it was; 
   x <- paste(where_report_text(s, "L-16-2-7"), collapse = "\n")
   expect_match(x, "AESEV: '?MODERATE'?")
   expect_match(x, "TRTEMFL: '?Y'?")
-  expect_match(x, "# the severe ones only, by hand", fixed = TRUE)
   # a copy: its condition is the map, not !r
   p2 <- save_p(copy_output(p1, "L-16-2-7", "L-16-2-8"))
   y <- paste(where_report_text(s, "L-16-2-8"), collapse = "\n")

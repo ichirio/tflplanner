@@ -708,8 +708,6 @@
             sp$where[[id]] <- r
           }
           if (!is.null(kept$text)) sp$text[[r]] <- kept$text
-          # (the comments of the file before stand where they stood)
-          sp$text[[r]] <- tryCatch(.keep_comment_lines(sp$text[[r]], old_text), error = function(e) sp$text[[r]])
         },
         study = {
           # study.yml as the writer writes it, with every key of the spec's
@@ -926,15 +924,13 @@
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_output(m, f)
-  txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  # (the comments of the file before stand where they stood)
-  txt <- tryCatch(.keep_comment_lines(txt, file_text), error = function(e) txt)
-  list(outputs = stats::setNames(list(m), m$id), text = txt)
+  list(outputs = stats::setNames(list(m), m$id),
+       text = readLines(f, encoding = "UTF-8", warn = FALSE))
 }
 
 # A report made as a copy (`now`: the bridge's, one report; `copy_text`: the
 # original's file text): its data rows' conditions put back as the original's
-# file had them, and the original's comments above the lines they stood above.
+# file had them, 
 .spec_copy_parts <- function(now, copy_text) {
   whole <- list(outputs = now, text = NULL)
   m <- now[[1L]]
@@ -950,9 +946,8 @@
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_output(m, f)
-  txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
   list(outputs = stats::setNames(list(m), m$id),
-       text = tryCatch(.keep_comment_lines(txt, copy_text), error = function(e) txt))
+       text = readLines(f, encoding = "UTF-8", warn = FALSE))
 }
 
 # A template report's own items after an edit of its sheets: `was` and
@@ -1396,9 +1391,7 @@
     tflspec::tfl_write_output(output, f)
     sp$outputs[[output_id]] <- output
     sp$where[[output_id]] <- rel
-    txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
-    # (the comments of the file before stand where they stood)
-    sp$text[[rel]] <- tryCatch(.keep_comment_lines(txt, sp$text[[rel]]), error = function(e) txt)
+    sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
   }
   p$spec <- sp
   .spec_view_output(p, output_id, content_only = content_only && !is.null(output),
