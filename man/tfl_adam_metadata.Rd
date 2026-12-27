@@ -55,7 +55,9 @@ the kinds, the levels of a factor, and the distinct values of a short
 coded character column (at most \code{max_levels} of them).  A subject's
 values never are: identifiers (\code{...ID}), dates and times (\code{...DTC},
 \code{...DT}, \code{...DTM}, \code{...TM}) and free text (a value longer than 40
-characters) are left without levels.
+characters, or a label that says so) are left without levels, and a
+value one subject alone has is counted, not listed, unless the column
+has a code list (value labels, or its code beside it).
 }
 
 Two sources that disagree (a variable renamed in the spec but not yet in

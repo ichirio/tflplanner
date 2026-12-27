@@ -79,8 +79,12 @@ test_that("the list chooses the report; the tables search the same way", {
     session$setInputs(target = "T-14-3-11")
     # (marked in place, rp-now: the list is not drawn again, #1203)
     expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
-    # the folded chooser does nothing while the list is shown
+    # the folded chooser's choice is taken, also when the server doesn't know
+    # yet that the list is folded
+    asked <- character()
+    session$sendInputMessage <- function(inputId, message) if (identical(inputId, "target")) asked <<- c(asked, message$value)
     session$setInputs(`rp-compact_pick` = list(value = "L-16-2-7", n = 1))
+    expect_identical(asked, "L-16-2-7")
     # the report list's and the runs' searches
     expect_no_error(session$setInputs(outputs_q = "T-14-3 adverse", status_q = "adverse"))
   })
@@ -91,13 +95,12 @@ test_that("the list chooses the report; the tables search the same way", {
 test_that("the folded chooser sends a choice of the person only; the server sets it silently (#1469)", {
   rows <- shiny::reactiveVal(data.frame(output_id = c("A", "B"), title = c("a", "b")))
   now <- shiny::reactiveVal("A")
-  folded <- shiny::reactiveVal(FALSE)
   again <- shiny::reactiveVal(0L)
   picked <- character()
   sent <- list()
   host <- function(input, output, session) {
     report_picker_server("rp", rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
-                         fixed = list(), folded = folded, again = again)
+                         fixed = list(), again = again)
   }
   shiny::testServer(
     host,
@@ -112,10 +115,6 @@ test_that("the folded chooser sends a choice of the person only; the server sets
       # value, input$compact, is not a choice)
       session$setInputs(`rp-compact` = "A")
       expect_identical(picked, character())
-      # shown, not folded: a choice there is not taken
-      choose("B")
-      expect_identical(picked, character())
-      folded(TRUE)
       choose("B")
       expect_identical(picked, "B")
       # the app moves to B (set silently), then the person chooses A again: a choice
@@ -130,7 +129,6 @@ test_that("the folded chooser sends a choice of the person only; the server sets
       expect_identical(sent[[length(sent)]]$value, "A")
       # a choice the server refused (the unsaved-changes question answered
       # Cancel): now() did not change, the chooser is given it again
-      folded(TRUE)
       choose("B")
       session$flushReact()
       k <- length(sent)
@@ -138,10 +136,11 @@ test_that("the folded chooser sends a choice of the person only; the server sets
       session$flushReact()
       expect_length(sent, k + 1L)
       expect_identical(sent[[k + 1L]]$value, "A")
-      # the window made narrow or wide in the middle of the work: the server's value is
-      # shown, nothing sent
-      folded(FALSE); session$flushReact(); folded(TRUE); session$flushReact()
-      expect_identical(picked, c("B", "A", "B"))
+      # one choice after another before the first is open: the last one counts, also
+      # when it is the report still open
+      choose("B"); choose("A")
+      expect_identical(picked, c("B", "A", "B", "B", "A"))
+      picked <- picked[1:3]
       # the chosen report is gone, and the list has another number of reports
       rows(data.frame(output_id = c("B", "C"), title = c("b", "c")))
       now("B")

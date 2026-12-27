@@ -422,7 +422,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         now <- trimws(input$adam_dir %||% "")
         if (identical(d, adam_auto)) return()
         if (!nzchar(now) || identical(now, adam_auto)) {
-          shiny::updateTextInput(session, "adam_dir", value = d)
+          .text_unless_typed(session, "adam_dir", d)
           adam_auto <<- d
         }
       })
@@ -946,6 +946,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         reload_now()
       }
       prepared(out$prepared)
+      # (files the person had edited: kept in ai/.backup/, and said until it is closed)
+      if (length(out$prepared$written_kept$files)) {
+        notify(sprintf(t("These files were not as this version had written them (changed by hand, or by an earlier version): %s. They were made again from the data; the old ones are kept in %s."),
+                       paste(out$prepared$written_kept$files, collapse = ", "), out$prepared$written_kept$backup),
+               "warning", duration = Inf)
+      }
       collected(NULL)
       ver(ver() + 1L)
       r <- out$prepared$requests
@@ -1555,12 +1561,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
 # What an agent reads on this PC, in a line (6-6-4-3-1); `reads`: the files
 # it may open besides ai/ (agent_reads): the ADaM's hold the subjects' rows
 .ai_agent_reads_said <- function(reads, t) {
-  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
+  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of the data; a subject's ID you write in an answer or a draft is read too, so do not write one. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
           if ("adam" %in% reads) t("You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.")),
         collapse = " ")
 }
 
 # What the API is sent, in a line (6-6-4-3-1)
 .ai_api_sends_said <- function(t) {
-  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.")
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects; the words in a picture are not looked at). The rows of the data are never sent. A subject's ID in a text you wrote stops the send. An ID that is only a number may not be found: do not write one in an answer or a draft.")
 }

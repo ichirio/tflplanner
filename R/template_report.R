@@ -2043,8 +2043,11 @@ $(document).on('shiny:connected', function() {
   if (is.null(o) || !.names_template(o, sp$study$dir)) {
     stop(sprintf("%s is not a template report.", id), call. = FALSE)
   }
-  b <- tflspec::tfl_template_to_spec(o, sp$study)
-  .spec_set_output(p, id, b)
+  # (as its file says it: a data step's conditions given as a list are one)
+  f <- tempfile("tflplanner-output", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(tflspec::tfl_template_to_spec(o, sp$study), f)
+  .spec_set_output(p, id, tflspec::tfl_read_output(f))
 }
 
 # A card's field with its place marked in the HTML by two comments, so that

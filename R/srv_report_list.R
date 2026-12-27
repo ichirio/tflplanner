@@ -379,7 +379,7 @@
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
     fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
-    lang = lang, folded = shiny::reactive(identical(input$side, FALSE)),
+    lang = lang,
     counts = review_counts, marks = run_marks, again = shiny::reactive(rp_again()))
   # the report list's and the runs' search: DT's own, on a hidden column
   # of the normalized text (the rows keep their numbers)
@@ -422,15 +422,24 @@
   switch_ask <- function(v) {
     old <- shiny::isolate(current())
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
-    if (!isTRUE(shiny::isolate(dirty())) || !is.null(tgt_pick())) return(FALSE)
+    unsaved <- isTRUE(shiny::isolate(dirty()))
+    lost <- length(shiny::isolate(leaving_loses())) > 0L
+    if (!(unsaved || lost) || !is.null(tgt_pick())) return(FALSE)
     if (!identical(shiny::isolate(target()), v)) return(FALSE)
     # (asked already: the question stays until it is answered)
     if (identical(switch_to$v, v)) return(TRUE)
     switch_to$v <- v
     switch_to$from <- old
+    if (!unsaved) {
+      # (a column being made alone: nothing of the study to save or discard)
+      leave_modal(.btn("switch_leave", t("Open without saving"), class = "btn-outline-danger"),
+                  cancel = .btn("switch_cancel", t("Cancel"), class = "btn-default"))
+      return(TRUE)
+    }
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("%s has changes that are not saved"), shiny::isolate(rv$study$meta$study_id)),
       shiny::p(sprintf(t("Save them before opening %s, or discard them (every unsaved change of the study goes)."), v)),
+      leaving_note(),
       footer = shiny::tagList(
         .btn("switch_cancel", t("Cancel"), class = "btn-default"),
         .btn("switch_discard", t("Discard changes"), class = "btn-outline-danger"),
@@ -443,7 +452,10 @@
     from <- switch_to$from
     switch_to$v <- switch_to$from <- NULL
     if (is.null(v)) return()
-    if (go_on) return(current(v))
+    if (go_on) {
+      adata_drv$drop()
+      return(current(v))
+    }
     shiny::updateSelectInput(session, "target", selected = from)
     # (the folded chooser says the report it was given: back to the open one)
     rp_again(shiny::isolate(rp_again()) + 1L)
@@ -451,6 +463,10 @@
   shiny::observeEvent(input$switch_cancel, {
     shiny::removeModal()
     switch_done(FALSE)
+  })
+  shiny::observeEvent(input$switch_leave, {
+    shiny::removeModal()
+    switch_done(TRUE)
   })
   shiny::observeEvent(input$switch_discard, {
     shiny::removeModal()

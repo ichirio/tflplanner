@@ -61,9 +61,15 @@ name, label and type, with the values of a character or factor variable
 that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
 written: what identifies a subject, a site or an investigator, dates and
 times never have their values or codes listed.
-Paste the text into the chat; never attach the datasets themselves.
 }
 \details{
+A value is listed when the variable has a code list (value labels, or its
+code beside it, \code{AVISIT} and \code{AVISITN}) or when two subjects or more have it; the others are
+counted ("and 3 values, each of one subject").  A variable whose label says it
+is free text (specify, verbatim, reported term, comment) has none listed.
+
+Paste the text into the chat; never attach the datasets themselves.
+
 The section "Digits by parameter" gives each parameter's decimals (of
 \code{AVAL}), counts and digits only, and names where each comes from, in
 this order: the define's value-level digits (\code{define}; a display format
