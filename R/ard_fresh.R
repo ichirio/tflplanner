@@ -203,6 +203,19 @@
   }, "")
 }
 
+# The study's own templates and its copies of series (spec/templates/,
+# spec/series/: the templates, page standards, styles and R functions every
+# report is made with), each file with its md5: what a preview and the AI's
+# drafts' build are made from beside their own definitions
+.study_series_md5 <- function(root) {
+  dirs <- file.path(root, tflspec::tfl_study_layout()[["spec"]], c("templates", "series"))
+  f <- unlist(lapply(dirs, function(d) {
+    f <- sort(list.files(d, recursive = TRUE), method = "radix")
+    if (length(f)) stats::setNames(file.path(d, f), file.path(basename(d), f))
+  }))
+  if (length(f)) paste(names(f), .md5_kept(f), collapse = ";") else ""
+}
+
 .read_run_csv <- function(root, name, need) {
   f <- file.path(root, name)
   d <- if (file.exists(f)) tryCatch(utils::read.csv(f, colClasses = "character"), error = function(e) NULL)

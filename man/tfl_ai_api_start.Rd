@@ -17,7 +17,8 @@ tfl_ai_api_start(
   fix = NULL,
   instruction = NULL,
   findings = NULL,
-  dry_run = FALSE
+  dry_run = FALSE,
+  unread_ok = NULL
 )
 
 tfl_ai_api_jobs(study_dir)
@@ -63,6 +64,12 @@ of the draft says.}
 \code{request}, \code{text} (what the check found), \code{tokens} (the input, estimated),
 \code{shared} (of them the shared text's) and \code{instruction} (the one of a
 mending of this report that was stopped last, else \code{NULL}).}
+
+\item{unread_ok}{The names of datasets of the study that cannot be read
+now and that the send goes without: the subjects' IDs in them are not
+looked for in what is sent.  With another unreadable dataset, or none
+readable, nothing is sent.  \code{"(no data)"}: the study's data give no
+subject's ID yet, and the send goes all the same.}
 }
 \value{
 \code{tfl_ai_api_start()}: (invisibly) a list: \code{job} (its id, the log

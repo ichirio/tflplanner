@@ -27,7 +27,7 @@
   say <- trimws(instruction %||% "")
   gate <- .ai_gate(study_dir)
   list(id = fix, request = req[1L], text = gate(findings, quoted = FALSE),
-       instruction = if (nzchar(say)) gate(gsub("\\s*[\r\n]+\\s*", " / ", say), quoted = FALSE))
+       instruction = if (nzchar(say)) .ai_typed(study_dir, gsub("\\s*[\r\n]+\\s*", " / ", say)))
 }
 
 # What the check says of the report, as the copy button gives it

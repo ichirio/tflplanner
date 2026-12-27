@@ -24,7 +24,9 @@ They write the working RTFs (output/tfl/); what each printed is kept in
 \verb{logs/preview/} until the next preview, and no log of record is made.
 A table's rows of the study ARD, and those a figure prints numbers of,
 are made first when they are not made from the definition as it is now
-(\code{\link[=update_study_ard]{update_study_ard()}}).  The official run is \code{\link[=run_batch]{run_batch()}}.
+(\code{\link[=update_study_ard]{update_study_ard()}}); where that stops with an error, the reports that
+print them are not made, and a message says so with the error.  The
+official run is \code{\link[=run_batch]{run_batch()}}.
 }
 \details{
 A program that is not made from the SPEC as it is on file (a definition

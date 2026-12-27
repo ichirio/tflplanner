@@ -488,7 +488,8 @@ tfl_ai_api_answer <- function(study_dir, answers) {
 #' tfl_ai_api_resend_answered("study")
 #' }
 #' @export
-tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = FALSE, effort = NULL) {
+tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = FALSE, effort = NULL,
+                                       unread_ok = NULL) {
   a <- .ai_api_answered(study_dir)
   send <- a$send
   skipped <- a$skipped
@@ -500,7 +501,8 @@ tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = F
                       cost_usd = numeric(), stringsAsFactors = FALSE)
     res <- .ai_api_result(out, NULL)
   } else {
-    res <- tfl_ai_api_run(study_dir, requests = send, connection = connection, dry_run = dry_run, effort = effort)
+    res <- tfl_ai_api_run(study_dir, requests = send, connection = connection, dry_run = dry_run, effort = effort,
+                          unread_ok = unread_ok)
   }
   attr(res, "skipped") <- skipped
   res

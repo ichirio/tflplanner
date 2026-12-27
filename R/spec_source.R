@@ -493,6 +493,8 @@
       ifelse(kind == "lf", sprintf(tr("%s (listings and figures)"), name),
         ifelse(kind == "fig", sprintf(tr("figure %s"), name),
           ifelse(kind == "meta", name, parts)))))
+  out[kind == "report"] <- sprintf(tr("report %s"), name[kind == "report"])
+  out[kind == "file"] <- name[kind == "file"]
   out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
   out
 }
@@ -1270,11 +1272,15 @@ import_spec_files <- function(study, path, parts = NULL,
 .back_up_spec <- function(root, series = FALSE) {
   backup <- file.path(root, study_layout()[["spec"]], ".backup",
                       format(Sys.time(), "%Y%m%d-%H%M%S"))
+  # (a copy that cannot be made stops here, before anything is written over)
+  done <- FALSE
+  on.exit(if (!done) unlink(backup, recursive = TRUE))
   for (f in c(.spec_files(root), if (series) .series_copy_files(root))) {
     dir.create(file.path(backup, dirname(f)), recursive = TRUE,
                showWarnings = FALSE)
-    file.copy(file.path(root, f), file.path(backup, f), copy.date = TRUE)
+    .keep_copy(file.path(root, f), file.path(backup, f), copy.date = TRUE)
   }
+  done <- TRUE
   backup
 }
 
@@ -1356,6 +1362,8 @@ list_spec_backups <- function(study, home = tflplanner_home()) {
   dir <- file.path(st$path, study_layout()[["spec"]], ".backup")
   nm <- sort(list.dirs(dir, recursive = FALSE, full.names = FALSE),
              decreasing = TRUE)
+  # (single files kept for their comments: .keep_commented())
+  nm <- nm[!startsWith(nm, "comments-")]
   data.frame(
     name = nm,
     time = as.POSIXct(nm, format = "%Y%m%d-%H%M%S"),
