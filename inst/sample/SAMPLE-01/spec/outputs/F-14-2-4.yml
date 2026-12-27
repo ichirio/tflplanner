@@ -18,7 +18,6 @@ template:
 tokens:
   OUTPUT_TITLE: Hazard Ratio of Time to First Treatment-Emergent Skin Disorder by
     Subgroup
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   rtf_page:
     orientation: landscape

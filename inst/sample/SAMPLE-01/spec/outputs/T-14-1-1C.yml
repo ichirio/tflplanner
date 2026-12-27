@@ -153,7 +153,6 @@ content:
       split: group_safe
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
-  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footnotes:
     '1':
