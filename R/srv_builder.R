@@ -1178,9 +1178,13 @@
       bform$filter_where %||% NA_character_
     }),
     lang = lang, key = bform_drawn)
-  filter_cond_d <- shiny::debounce(shiny::reactive(filter_cond()$expr), 600)
-  shiny::observeEvent(filter_cond_d(), builder_guard({
-    e <- filter_cond_d()
+  # (taken in before a save and before another report is opened, as the
+  # cards' other fields: R/waiting.R.  Read again with each drawing, whatever
+  # its condition: a report's first one may be the last one's)
+  .waiting(session, shiny::reactive({
+    bform_drawn()
+    filter_cond()$expr
+  }), ms = 600, drawn = bform_drawn, apply = function(e) builder_guard({
     shiny::req(builder_case() %in% c("ok", "hierarchy"), identical(bform$id, bcur()))
     at <- which(vapply(bform$items, function(it) identical(it$path, "plan_filter"), NA))
     shiny::req(length(at) > 0L)
@@ -1207,7 +1211,7 @@
         fresh[c("args", "own_args", "from", "arg_from", "below", "revert", "present")]
       if (!was_present || !identical(fresh$from, it$from)) rv$bver <- rv$bver + 1L
     }
-  }), ignoreInit = TRUE)
+  }))
   # plan_levels(.drop_empty = ): a variable's values with no record hidden
   # (variables$empty_levels "hide") or shown
   shiny::observe(builder_guard({
