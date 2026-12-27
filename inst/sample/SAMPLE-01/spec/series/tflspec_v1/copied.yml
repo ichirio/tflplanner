@@ -316,8 +316,8 @@ templates/t_response.yml:
     source: package
     version: 0.0.24.9239
     template: t_response
-  at: 2026-12-27 14:57:27
-  md5: c0aebeb55f79f8d5d7f5e193639b8456
+  at: 2026-12-27 19:30:00
+  md5: f28a37049e7590c70e83a0c56425f133
 templates/t_survival.yml:
   from:
     source: package
