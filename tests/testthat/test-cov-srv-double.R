@@ -106,3 +106,43 @@ test_that("a step of one's own code: R program kept when asked, removed when ask
     expect_identical(output$data_is_code, "no")
   })
 })
+
+test_that("the listing's row: a second edit typed before the table is drawn again is kept", {
+  skip_if_quick()
+  local_home()
+  cov_dbl_study()
+  notes <- cov_dbl_notes()
+  shiny::testServer(server_for("DB-1"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "content", target = "L1")
+    w <- jsonlite::fromJSON(output$hot_lf_listings, simplifyVector = FALSE)$x
+    hdr <- unlist(w$colHeaders)
+    data <- w$data
+    edit <- function(col, value) {
+      data[[1L]][[match(col, hdr)]] <<- value
+      session$setInputs(hot_lf_listings = list(
+        data = data, changes = list(event = "afterChange", changes = list(list(0L, col, "", value))),
+        params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                      rColClasses = w$rColClasses, rDataDim = list(length(data), length(hdr)))))
+    }
+    edit("dataset", "ADSL")
+    # (the table is drawn again; the page still shows the one before)
+    expect_false(identical(jsonlite::fromJSON(output$hot_lf_listings, simplifyVector = FALSE)$x$planner_key, w$planner_key))
+    edit("where", "AGE > 65")
+    l <- lf_rows(rv$p, "listings", "L1")
+    expect_identical(c(l$dataset, l$where), c("ADSL", "AGE > 65"))
+    # (drawn again, a grid says its empty spare row as an edit: not one --
+    # not drawn once more for it, and nothing said about the drawing before)
+    spare <- function(w) {
+      session$setInputs(hot_lf_listings = list(
+        data = w$data, changes = list(event = "afterChange", changes = list(list(1L, 1L, NULL, NULL)), source = "edit"),
+        params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                      rColClasses = w$rColClasses, rDataDim = list(length(w$data), length(hdr)))))
+    }
+    now <- jsonlite::fromJSON(output$hot_lf_listings, simplifyVector = FALSE)$x
+    spare(now)
+    expect_identical(jsonlite::fromJSON(output$hot_lf_listings, simplifyVector = FALSE)$x$planner_key, now$planner_key)
+    spare(w)
+    expect_false(any(grepl("your last change is not in it", notes(), fixed = TRUE)))
+  })
+})
