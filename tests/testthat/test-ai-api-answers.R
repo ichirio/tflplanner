@@ -175,6 +175,14 @@ test_that("6-6-6-4: N answers over requests that all count from Q1: each kept on
     d <- study("all", named)
     for (i in rev(n)) one(d, i)
     check(d, paste(info, "all reports"))
+    # taken back: the defaults again, each its own
+    suppressMessages(tfl_ai_api_answer_withdraw(d, all[c("request", "id")]))
+    dec <- tfl_ai_decisions_read(d)
+    expect_false(any(grepl("^answer", dec$source)), info = info)
+    if (named) {
+      has <- !is.na(all$default)
+      expect_identical(dec$decision[match(.ai_api_default_source(all$id[has], all$request[has]), dec$source)], all$default[has])
+    }
   }
   # an answer that is not in the file after the write: an error, not "Answered 1"
   local_mocked_bindings(tfl_ai_decisions_write = function(study_dir, x) invisible(NULL))

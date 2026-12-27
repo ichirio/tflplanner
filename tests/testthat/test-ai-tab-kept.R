@@ -277,6 +277,66 @@ test_that("requests of another workbook: the dialog says how many go, and all ar
   })
 })
 
+test_that("an emptied answer is taken back: the default holds again, in its words, and is what is sent", {
+  d <- api_study()
+  local_api_run_home()
+  ask <- function(request, text, blocker = FALSE) {
+    .ai_api_questions_write(d, withr::local_tempdir(), request, list(list(id = "Q1", text = text, blocker = blocker)))
+  }
+  ask("demographics-1", "Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A")
+  ask("labs-1", "Q1 BLOCKER [labs-1] T-14-3-5: which parameters?", blocker = TRUE)
+  f <- file.path(d, "ai", "decisions.md")
+  tfl_ai_decisions_write(d, data.frame(scope = "T-14-1-1", topic = "arm", decision = "TRT01A, as treated (the shell)", source = "default, Q1"))
+  cat("- my own rule: two decimals\n", file = f, append = TRUE)
+  first <- readLines(f)
+  sent <- function() .ai_api_user1(d, "demographics-1")
+  shiny::testServer(function(input, output, session) {
+    p <- shiny::reactiveVal(d)
+    session$userData$q <- ai_questions_server(input, output, session, path = p, t = identity)
+  }, {
+    qs <- session$userData$q
+    session$flushReact()
+    row <- function(request) Filter(function(r) r$request == request, qs$rows())[[1L]]
+    put <- function(request, text) do.call(session$setInputs, stats::setNames(list(text), paste0("q_a_", row(request)$n)))
+    note <- function(request) .ai_questions_state(row(request), qs$unsaved() > 0L, .ai_api_answered(d)$send, identity, TRUE)$note
+    put("demographics-1", "TRT01P")
+    put("labs-1", "ALT and AST")
+    session$setInputs(q_save = 1L)
+    expect_identical(qs$counts()$open, 0L)
+    expect_setequal(.ai_api_answered(d)$send, c("demographics-1", "labs-1"))
+    expect_match(sent(), "arm: TRT01P (answer, Q1", fixed = TRUE)
+    # changed once more: the default is still known
+    put("demographics-1", "TRT01P, as randomised")
+    session$setInputs(q_save = 2L)
+    # emptied: not saved yet, and said so
+    put("demographics-1", "")
+    expect_identical(qs$unsaved(), 1L)
+    expect_match(note("demographics-1"), "saving takes the answer back", fixed = TRUE)
+    expect_match(sent(), "TRT01P, as randomised", fixed = TRUE)
+    put("labs-1", " \n")
+    session$setInputs(q_save = 3L)
+    expect_identical(qs$unsaved(), 0L)
+    expect_identical(qs$counts(), list(n = 2L, open = 2L))
+    expect_identical(note("demographics-1"), "")
+  })
+  # the file as before the answers, the person's line in it
+  expect_identical(readLines(f), first)
+  q <- tfl_ai_api_questions(d)
+  expect_false(any(q$answered))
+  expect_length(.ai_api_answered(d)$send, 0L)
+  expect_no_match(sent(), "TRT01P,|ALT and AST")
+  expect_match(sent(), "TRT01A, as treated (the shell)", fixed = TRUE)
+  # by R; an answer of an earlier version, its default's words not kept: the question's
+  suppressMessages(tfl_ai_api_answer(d, list(`demographics-1:Q1` = "TRT01P")))
+  rec <- .ai_api_answers_read(d)
+  .ai_api_answers_write(d, lapply(rec, function(x) x[setdiff(names(x), "default")]))
+  expect_message(r <- tfl_ai_api_answer_withdraw(d, "demographics-1:Q1"), "Took back 1 answer in ai/decisions.md. Nothing was sent.", fixed = TRUE)
+  expect_identical(r$default, "TRT01A")
+  expect_identical(suppressMessages(nrow(tfl_ai_api_answer_withdraw(d, "demographics-1:Q1"))), 0L)
+  expect_error(tfl_ai_api_answer_withdraw(d, "Q1"), "each have a question Q1", fixed = TRUE)
+  expect_error(tfl_ai_api_answer_withdraw(d, "Q7"), "No question Q7", fixed = TRUE)
+})
+
 test_that("the study's connection is cleared by \"(choose)\"; what a send uses is what the select shows", {
   local_home()
   local_api_run_home()

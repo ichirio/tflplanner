@@ -267,16 +267,19 @@ ai_questions_panel <- function(ns, t) {
 }
 
 # A row's note and marks.  `r` the row as the server keeps it, `dirty`
-# whether its field holds text that is not saved, `send` the requests an
-# answer changes
-.ai_questions_state <- function(r, dirty, send, t) {
+# whether what its field holds is not saved, `send` the requests an answer
+# changes, `emptied` whether a saved answer was taken out of the field
+.ai_questions_state <- function(r, dirty, send, t, emptied = FALSE) {
   if (isTRUE(r$gone)) {
     return(list(cls = list("aq-gone"),
                 note = t("This question is no longer asked (its request was sent again). The text here is not saved: copy what you need, then throw it away.")))
   }
   # (late: every answer of the row is sent, the default too)
   late <- if (isTRUE(r$late)) list("aq-late")
-  if (dirty) return(list(cls = c(list("aq-dirty"), late), note = t("Not saved yet")))
+  if (dirty) {
+    return(list(cls = c(list("aq-dirty"), late),
+                note = if (emptied) t("Not saved yet: saving takes the answer back, and the default holds again.") else t("Not saved yet")))
+  }
   if (!isTRUE(r$answered)) return(list(cls = list(), note = ""))
   # (whether a request goes again is said at its rows with another answer,
   # and beside the button: a row saved with its default says only that)
@@ -376,9 +379,12 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   })
 
   field <- function(n) .ai_questions_fold(input[[paste0("q_a_", n)]])
+  # (an emptied field too: its answer is taken back.  One the page has not
+  # sent yet is not empty)
   is_dirty <- function(r) {
+    if (is.null(input[[paste0("q_a_", r$n)]])) return(FALSE)
     v <- field(r$n)
-    nzchar(v) && !identical(v, r$saved %||% "") && !identical(v, r$sent %||% "")
+    !identical(v, r$saved %||% "") && !identical(v, r$sent)
   }
   drop_row <- function(k) {
     shiny::removeUI(paste0("#", ns(paste0("q_row_", rows[[k]]$n))), immediate = TRUE)
@@ -389,7 +395,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   # the rows' notes and marks, told to the page when they changed
   tell <- function() {
     x <- shiny::isolate(read())
-    st <- lapply(rows, function(r) .ai_questions_state(r, is_dirty(r), x$send %||% character(), t))
+    st <- lapply(rows, function(r) .ai_questions_state(r, is_dirty(r), x$send %||% character(), t, !nzchar(field(r$n))))
     n_dirty(sum(vapply(st, function(s) "aq-dirty" %in% s$cls, NA)))
     n_gone(sum(vapply(st, function(s) "aq-gone" %in% s$cls, NA)))
     new <- !vapply(names(st), function(k) identical(st[[k]], told[[k]]), NA)
@@ -421,7 +427,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
       if (!is.null(q)) q <- q[order(!(q$blocker & !q$answered), method = "radix"), , drop = FALSE]
       keys <- if (is.null(q)) character() else .ai_questions_key(q)
       for (k in setdiff(names(rows), keys)) {
-        if (is_dirty(rows[[k]])) rows[[k]]$gone <<- TRUE else drop_row(k)
+        if (is_dirty(rows[[k]]) && nzchar(field(rows[[k]]$n))) rows[[k]]$gone <<- TRUE else drop_row(k)
       }
       prev <- NULL
       fresh <- list()
@@ -549,9 +555,14 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     if (!length(ch)) return()
     a <- data.frame(request = vapply(ch, function(r) r$request, ""), id = vapply(ch, function(r) r$id, ""),
                     answer = vapply(ch, function(r) field(r$n), ""), stringsAsFactors = FALSE)
-    done <- guarded(suppressMessages(tfl_ai_api_answer(p, a)))
-    if (is.null(done)) return()
-    for (k in names(ch)) rows[[k]]$sent <<- a$answer[match(k, names(ch))]
+    # (an emptied answer is taken back)
+    full <- nzchar(a$answer)
+    for (part in Filter(any, list(full, !full))) {
+      done <- guarded(suppressMessages(
+        if (all(full[part])) tfl_ai_api_answer(p, a[part, , drop = FALSE]) else tfl_ai_api_answer_withdraw(p, a[part, , drop = FALSE])))
+      if (is.null(done)) return(again())
+      for (i in which(part)) rows[[names(ch)[i]]]$sent <<- a$answer[i]
+    }
     again()
   })
   # a row of a question gone, its text thrown away

@@ -334,12 +334,19 @@
 #' default) gets a new line, its scope the request's reports.  The file's
 #' other lines are kept.  Answering a question again replaces its answer,
 #' also when the AI asked it anew and the answer given before was kept.
+#' `tfl_ai_api_answer_withdraw()` takes answers back: the default the AI
+#' took is the decision again, in its words; the line of a question with no
+#' default goes.  It sends nothing either: a draft the AI has written with
+#' the answer stays as it is until its request is sent again.
 #'
 #' @param study_dir The study folder.
 #' @param answers The answers: a data frame with `id` (`"Q2"`), `answer`
 #'   and, where two requests have a question of that number, `request`; or
 #'   a named list or character vector, `list(Q2 = "...")` (a name may be
 #'   `"<request>:Q2"`).
+#' @param questions The questions whose answers are taken back: `"Q2"` or
+#'   `"<request>:Q2"`, several in a vector, or a data frame with `id` and
+#'   `request`.  One with no answer is left as it is.
 #' @return `tfl_ai_api_questions()`: a data frame, a row a question:
 #'   `request`, `id`, `text`, `blocker`, `default_taken` (the default the
 #'   AI took; `NA` for a BLOCKER), `answered`, `answer`; `late`: answered
@@ -355,11 +362,14 @@
 #'   `request`, `questions` (the ids answered), `differs` (`TRUE` when an
 #'   answer differs from the default taken, or answers a BLOCKER: the
 #'   request is sent again by [tfl_ai_api_resend_answered()]).
+#'   `tfl_ai_api_answer_withdraw()`: invisibly, a data frame of the answers
+#'   taken back: `request`, `id`, `default` (what holds again, `NA` for none).
 #' @seealso [tfl_ai_api_run()], [tfl_ai_decisions_read()].
 #' @examples
 #' \dontrun{
 #' tfl_ai_api_questions("study")
 #' tfl_ai_api_answer("study", list(Q1 = "TRT01P", Q3 = "the safety population"))
+#' tfl_ai_api_answer_withdraw("study", "Q3")
 #' tfl_ai_api_resend_answered("study")
 #' }
 #' @export
@@ -502,6 +512,45 @@ tfl_ai_api_answer <- function(study_dir, answers) {
     }
     hit
   }, 0L)
+}
+
+#' @rdname tfl_ai_api_questions
+#' @export
+tfl_ai_api_answer_withdraw <- function(study_dir, questions) {
+  if (!is.data.frame(questions)) {
+    questions <- stats::setNames(rep(list(""), length(questions)), as.character(questions))
+  } else questions$answer <- rep("", nrow(questions))
+  a <- .ai_api_answers_frame(questions)
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
+  q <- tfl_ai_api_questions(study_dir)
+  at <- unique(.ai_api_question_at(q, a))
+  at <- at[q$answered[at]]
+  dec <- tfl_ai_decisions_read(study_dir)
+  rec <- .ai_api_answers_read(study_dir)
+  out <- data.frame(request = q$request[at], id = q$id[at], default = rep(NA_character_, length(at)), stringsAsFactors = FALSE)
+  k <- match(.ai_api_answer_source(out$id, out$request), dec$source)
+  source <- character(length(at))
+  for (i in seq_along(at)) {
+    was <- rec[[dec$id[k[i]]]]$default
+    out$default[i] <- if (length(was$decision)) as.character(was$decision)[1L] else q$default_taken[at[i]]
+    source[i] <- as.character(was$source %||% .ai_api_default_source(out$id[i], out$request[i]))[1L]
+  }
+  back <- !is.na(out$default) & nzchar(out$default)
+  # (the default's line again, where it was; a question with none: no line)
+  if (any(back)) {
+    x <- dec[k[back], c("id", "scope", "topic"), drop = FALSE]
+    x$decision <- out$default[back]
+    x$source <- source[back]
+    tfl_ai_decisions_write(study_dir, x)
+  }
+  if (any(!back)) {
+    f <- file.path(study_dir, "ai", "decisions.md")
+    .ai_decisions_put(readLines(f, warn = FALSE, encoding = "UTF-8")[-dec$line[k[!back]]], f)
+  }
+  if (length(at)) .ai_api_answers_write(study_dir, rec[setdiff(names(rec), dec$id[k])])
+  message(sprintf("Took back %d answer%s in ai/decisions.md. Nothing was sent.", nrow(out), if (nrow(out) == 1L) "" else "s"))
+  invisible(out)
 }
 
 #' Send again the AI API requests whose answers changed
