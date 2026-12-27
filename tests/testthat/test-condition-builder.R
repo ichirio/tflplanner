@@ -157,12 +157,23 @@ test_that("a flag's blank is a value: offered with its count, written NA and \"\
   # not for other columns
   expect_false("(blank)" %in% .cond_choices(c("F", "M", NA)))
   r <- .cond_row(1, "SAFFL", "==", c("N", "(blank)"))
-  expect_identical(.cond_write(r), 'SAFFL %in% c("N", NA, "")')
+  expect_identical(.cond_write(r), 'SAFFL == "N" | is.na(SAFFL) | SAFFL == ""')
   expect_identical(.cond_write(.cond_row(1, "SAFFL", "!=", "(blank)")),
                    '!(SAFFL %in% c(NA, ""))')
   back <- .cond_parse('SAFFL %in% c("N", NA, "")')
   expect_identical(back$values[[1L]], c("N", "(blank)"))
-  expect_identical(.cond_write(back), 'SAFFL %in% c("N", NA, "")')
+  expect_identical(.cond_write(back), 'SAFFL == "N" | is.na(SAFFL) | SAFFL == ""')
+  # both forms of a blank read as the same row; the writer has one form (is.na(x) | x == ""), in brackets beside others
+  again <- .cond_parse('SAFFL == "N" | is.na(SAFFL) | SAFFL == ""')
+  expect_identical(again$values[[1L]], c("N", "(blank)"))
+  expect_identical(nrow(again), 1L)
+  both <- .cond_parse('(is.na(X) | X == "") & Y == "1"')
+  expect_identical(both$op, c("==", "=="))
+  expect_identical(.cond_write(both), '(is.na(X) | X == "") & Y == "1"')
+  expect_identical(.cond_write(.cond_parse('(X == "a" & Y == "1") | (is.na(Z) | Z == "")')),
+                   '(X == "a" & Y == "1") | is.na(Z) | Z == ""')
+  # a blank and one more value written in the other way round is not "is one of" with a blank
+  expect_identical(nrow(.cond_parse('X == "a" | is.na(X)')), 2L)
   expect_identical(.cond_parse('SAFFL == ""')$values[[1L]], "(blank)")
   # a blank only with = or not equal
   expect_null(.cond_parse('AGE > NA'))
@@ -188,7 +199,7 @@ test_that("a flag chosen starts as = Y; another variable starts empty", {
     session$setInputs(var_1 = "ANL01FL")
     expect_identical(st$rows$values[[1L]], "Y")
     session$setInputs(val_1 = c("Y", "(blank)"))
-    expect_identical(session$returned()$expr, 'ANL01FL %in% c("Y", NA, "")')
+    expect_identical(session$returned()$expr, 'ANL01FL == "Y" | is.na(ANL01FL) | ANL01FL == ""')
     # another variable: no value yet
     session$setInputs(add = 1)
     session$setInputs(var_2 = "SEX")
