@@ -4,30 +4,6 @@
 # inst/ai/r_allowlist.csv.  The drafts' code would write nothing if it ran:
 # fictional, and it must not run.
 
-# The example study with the demographics request's draft, its AGE analysis
-# given a condition that reads the environment
-ra_study <- function(root, where = 'nchar(Sys.getenv(\"HOME\")) > 0') {
-  ad <- file.path(root, "adam")
-  dir.create(ad, recursive = TRUE)
-  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
-    haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)), file.path(ad, paste0(x, ".xpt")))
-  }
-  d <- file.path(root, "study")
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
-                 adam = normalizePath(ad, winslash = "/"), quiet = TRUE, size = 3L)
-  invisible(tfl_ai_migrate(d))
-  ai_drafts_from_fixtures(d, only = "demographics-1")
-  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
-  y <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
-  y2 <- sub("  - id: AGE\n    method: continuous\n",
-            sprintf("  - id: AGE\n    method: continuous\n    where: !r '%s'\n", where),
-            y, fixed = TRUE)
-  stopifnot(!identical(y, y2))
-  writeLines(y2, f, useBytes = TRUE)
-  d
-}
-
 test_that("6-4-1-4, 6-4-1-6, 6-4-3-1, 6-4-3-2: a draft calling Sys.getenv() is an error, not built, repaired", {
   skip_on_cran()
   skip_if_not_installed("haven")
@@ -122,15 +98,16 @@ test_that("6-4-1-4-1, 6-4-3-1: step 3's check does not build a draft the check r
   skip_on_cran()
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
-  # (MARKER_EVALUATED does not exist: an error naming it would mean the R ran)
-  d <- ra_study(withr::local_tempdir(), where = "nlevels(MARKER_EVALUATED) > 0")
+  # (the condition leaves a file if it runs: nothing of a refused draft is run, by the check or by the build)
+  trace <- file.path(withr::local_tempdir(), "TRACE_RAN")
+  d <- ra_study(withr::local_tempdir(), where = sprintf('file.create(\"%s\") & nlevels(AGE) > 0', trace))
   co <- suppressMessages(.ai_collect(d, build = TRUE))
+  expect_false(file.exists(trace))
   pb <- co$checks$problems
-  expect_false(any(grepl("MARKER_EVALUATED", pb$message, fixed = TRUE)))
   mine <- pb[pb$output_id == "T-14-1-1", , drop = FALSE]
   expect_false(any(mine$part == "build"))
   expect_identical(mine$level[1L], "error")
-  expect_match(mine$message[1L], "`nlevels()`", fixed = TRUE)
+  expect_match(mine$message[1L], "`file.create()`", fixed = TRUE)
   expect_identical(co$checks$reports$level[co$checks$reports$output_id == "T-14-1-1"], "ERROR")
 })
 

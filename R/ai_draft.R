@@ -355,22 +355,27 @@
     tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, output_id = ids, ...))),
              error = function(e) NULL)
   }
-  probs <- if (!can_build) check() else if (!nrow(refused)) check(build = TRUE) else {
-    # (each draft checked; only those the allowlist passes built)
-    p0 <- check()
+  # (what the allowlist accepted is all that goes on: a refused draft is read as text, its
+  # refusal and its place are what is said of it, and no check, no build gets it)
+  accepted <- NULL
+  if (nrow(refused)) {
     ids <- tryCatch(names(tflspec::tfl_read_outputs(path, skip_bad = TRUE)), error = function(e) character())
     if (!is.null(output_id)) ids <- intersect(ids, output_id)
-    clean <- setdiff(ids, refused$output_id)
-    pb <- if (length(clean) && !is.null(p0)) check(ids = clean, build = TRUE)
-    if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
-    p0
+    accepted <- setdiff(ids, refused$output_id)
   }
+  probs <- if (!is.null(accepted) && !length(accepted)) {
+    structure(refused[0L, , drop = FALSE], ids = character())
+  } else if (can_build) check(build = TRUE, ids = accepted %||% output_id) else check(ids = accepted %||% output_id)
   if (is.null(probs)) return(NULL)
   if (nrow(refused)) {
     # (the columns a newer tflspec adds, `settled_by`: blank for these rows)
     for (m in setdiff(names(probs), names(refused))) refused[[m]] <- ""
+    chk <- probs
     probs <- rbind(refused[names(probs)], probs)
     rownames(probs) <- NULL
+    attr(probs, "ids") <- unique(c(refused$output_id, attr(chk, "ids")))
+    attr(probs, "kinds") <- attr(chk, "kinds")
+    attr(probs, "outputs_dir") <- attr(chk, "outputs_dir")
   }
   # (the fix text, the repairs and each report's first problem are made of
   # these: all go to the agent, so they name no subject, 6-6-4-3-2)
