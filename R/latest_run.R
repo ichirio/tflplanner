@@ -288,8 +288,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 
 # The reports whose ARD the report `id` prints: its own, and the one a
 # figure's ARD source names (.batch_reads_one(), the official run's decision)
-.report_ard_ids <- function(p, id) {
-  r <- if (id %in% p$outputs$output_id) tryCatch(.batch_reads_one(p, id), error = function(e) NULL)
+.report_ard_ids <- function(p, id, makes = .ard_report_ids(p)) {
+  r <- if (id %in% p$outputs$output_id) tryCatch(.batch_reads_one(p, id, makes), error = function(e) NULL)
   unique(c(id, r$reads[!is.na(r$reads)]))
 }
 
@@ -337,6 +337,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   now <- .report_setup_hash(root)
   # (a figure's own run folder: its ARD's status and its record are read there)
   ard_why <- .fig_ard_why(study, ids, roots = stats::setNames(ok$path, ids))
+  makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
   n <- length(ids)
   state <- rep("", n)
   why <- rep("", n)
@@ -346,7 +347,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       log[k] <- att$log[k]
       # (the ARDs it prints: a figure's, the official run's decision -- a
       # table's ARD it reads too; else its own)
-      ard_id <- tryCatch(.fig_ard_reads(p, ids[k]), error = function(e) character())
+      ard_id <- tryCatch(.fig_ard_reads(p, ids[k], makes = makes), error = function(e) character())
       if (!length(ard_id) && ids[k] %in% p$ard$analyses$output_id) ard_id <- ids[k]
       w <- .changed_since_attempt(study, ids[k], att[k, ], ard_id, now)
       state[k] <- if (length(w)) "outdated" else "error"
@@ -372,7 +373,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   # own ARD's state is the callers' to add.  "Outdated" by nothing but that
   # ARD is said as what it is too: running it again as it is mends nothing)
   other <- lapply(seq_len(n), function(k) {
-    o <- if (state[k] %in% c("ok", "outdated")) setdiff(.report_ard_ids(p, ids[k]), ids[k])
+    o <- if (state[k] %in% c("ok", "outdated")) setdiff(.report_ard_ids(p, ids[k], makes), ids[k])
     if (state[k] == "ok" || why[k] %in% paste0("ard:", o)) o
   })
   ard_of <- rep(NA_character_, n)
