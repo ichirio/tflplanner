@@ -48,6 +48,8 @@ params:
 derive:
   cell_statistics: !unset
   continuous_statistics: !unset
+  # (the rows say which variables are continuous or categorical, not the two params this template unsets)
+  any_vars: {value: true}
 analysis:
   - !unset {id: CONT}
   - !unset {id: CAT}
