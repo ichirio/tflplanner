@@ -5,6 +5,7 @@
 "A run is going on","実行中です"
 "Finished: %s","%s の実行が終わりました"
 "Finished with errors: %s","%s の実行が終わりました（エラーあり）"
+"The run was not started (no run folder was made): %s","%s は始まりませんでした（実行フォルダは作られていません）"
 "Running %s ...","%s を実行中…"
 "Open the run folder","実行フォルダを開く"
 "the official run:","正式実行："

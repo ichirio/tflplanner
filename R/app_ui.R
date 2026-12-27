@@ -967,6 +967,7 @@ app_ui <- function(lang = "en") {
                 paste0(t("Datasets"), " (datasets)"),
                 paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; the list shows the datasets whose file is there. Defined once for the study, used by every report."),
                       t("A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds)."),
+                      t("A full path is read by the preview; the official run needs the file under data/ (data/adam/adsl.rds)."),
                       edit_note))),
               # the folder you are in: where Add files puts them
               bslib::navset_pill(

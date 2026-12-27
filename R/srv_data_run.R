@@ -1078,7 +1078,10 @@
           rv$run_why <- list(why = .run_ended_why(lines, t), study = rv$job_study)
           shiny::removeNotification("tflplanner-child-guard")
         } else {
-          notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
+          # (an official run that made no run folder and said nothing was not started)
+          not_started <- identical(rv$job_kind, "official") && is.numeric(rc) && !is.na(rc) && rc != 0L
+          notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else if (not_started)
+                           t("The run was not started (no run folder was made): %s") else
                            t("Finished with errors: %s"), rv$job_what),
                  if (identical(rc, 0L)) "message" else "warning")
         }
