@@ -438,12 +438,11 @@ test_that("functions named in a text, models with their formula as a text, and t
   expect_match(named("own_mean"), "`own_mean` is the name of a function of the study's own", fixed = TRUE, all = FALSE)
 })
 
-<<<<<<< ours
 test_that("the exports of base, which has no index, are asked for without a warning", {
   expect_no_warning(r <- .ai_r_exports("base"))
   expect_null(r)
   expect_no_warning(.ai_r_exports("stats"))
-=======
+
 test_that("the functions the manual names as content cards and verbs pass", {
   skip_on_cran()
   m <- readLines(system.file("ai", "tflspec-ai-user-manual.md", package = "tflplanner"), encoding = "UTF-8")
@@ -485,5 +484,4 @@ test_that("the functions the manual names as content cards and verbs pass", {
   expect_match(one("km_curves: {by: 'x; zz_fn()'}"), "`by` holds", fixed = TRUE)
   expect_match(one("forest_hr: {x_label: 'HR {zz_fn()}'}"), "`zz_fn()` is not a function", fixed = TRUE)
   expect_match(one("rate_plot: {empty_text: '{zz_fn()}'}"), "`zz_fn()` is not a function", fixed = TRUE)
->>>>>>> theirs
 })
