@@ -40,7 +40,7 @@
 "%s made (save to keep it).","%s を作りました（保存すると残ります）。"
 "%s left as it is: change it in the analysis data if it should follow the population.","%s はそのままです。解析対象集団に合わせるなら解析データで直してください。"
 "Report %s has several data of all subjects (%s), and none is the one its N is counted from: put the set on the right one in the analysis data.","帳票 %s には、全被験者の解析データが複数あります（%s）。N を数えるデータを決められないので、解析データの画面で、対象のデータに解析対象集団を指定してください。"
-"Report %s has data of another analysis set too (%s): its set cannot be taken off here. Change the set of each in the analysis data.","帳票 %s には、別の解析対象集団のデータもあります（%s）。そのため、ここでは「なし」にできません。解析データの画面で、データごとに集団を直してください。"
+"Report %s has data of another analysis set too (%s): its set cannot be taken off here. Change the set of each in the analysis data.","帳票 %s には、別の解析対象集団のデータもあります（%s）。そのため、ここでは「なし」にできません。解析データの画面で、データごとに解析対象集団を直してください。"
 "The data this report's analyses read, made from the study's datasets: the rows a condition keeps, the subjects of another analysis data, columns made. They are this report's (another report's adsl_saf may differ: copy one with the button). The denominator of a percent is chosen with each analysis.","この帳票の解析が読むデータ。試験のデータセットから、絞り込み条件で絞った行・別の解析データの被験者・作る列で作ります。この帳票のものです（別の帳票の adsl_saf は中身が違うことがあります。ボタンでコピーできます）。% の分母は解析ごとに選びます。"
 "Copy from another report...","ほかの帳票からコピー…"
 "The variables the analysis is grouped by (e.g. TRT01A); whether they are the table's columns, rows or pages is step %s's. A combination with no records is shown, with 0.","解析をグループ分けする変数（例: TRT01A）。列・行・ページのどこに出すかは手順 %s で決めます。レコードの無い組み合わせも 0 で出ます。"
