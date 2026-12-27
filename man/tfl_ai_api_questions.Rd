@@ -3,11 +3,14 @@
 \name{tfl_ai_api_questions}
 \alias{tfl_ai_api_questions}
 \alias{tfl_ai_api_answer}
+\alias{tfl_ai_api_answer_withdraw}
 \title{The questions of a study's AI API requests, and their answers}
 \usage{
 tfl_ai_api_questions(study_dir)
 
 tfl_ai_api_answer(study_dir, answers)
+
+tfl_ai_api_answer_withdraw(study_dir, questions)
 }
 \arguments{
 \item{study_dir}{The study folder.}
@@ -16,6 +19,10 @@ tfl_ai_api_answer(study_dir, answers)
 and, where two requests have a question of that number, \code{request}; or
 a named list or character vector, \code{list(Q2 = "...")} (a name may be
 \code{"<request>:Q2"}).}
+
+\item{questions}{The questions whose answers are taken back: \code{"Q2"} or
+\code{"<request>:Q2"}, several in a vector, or a data frame with \code{id} and
+\code{request}.  One with no answer is left as it is.}
 }
 \value{
 \code{tfl_ai_api_questions()}: a data frame, a row a question:
@@ -33,6 +40,8 @@ default first) and, of a BLOCKER, \code{no_default} (why there is none) --
 \code{request}, \code{questions} (the ids answered), \code{differs} (\code{TRUE} when an
 answer differs from the default taken, or answers a BLOCKER: the
 request is sent again by \code{\link[=tfl_ai_api_resend_answered]{tfl_ai_api_resend_answered()}}).
+\code{tfl_ai_api_answer_withdraw()}: invisibly, a data frame of the answers
+taken back: \code{request}, \code{id}, \code{default} (what holds again, \code{NA} for none).
 }
 \description{
 \code{tfl_ai_api_questions()} lists the questions of the requests sent with
@@ -51,11 +60,16 @@ replaces that line's decision, in its place, through
 default) gets a new line, its scope the request's reports.  The file's
 other lines are kept.  Answering a question again replaces its answer,
 also when the AI asked it anew and the answer given before was kept.
+\code{tfl_ai_api_answer_withdraw()} takes answers back: the default the AI
+took is the decision again, in its words; the line of a question with no
+default goes.  It sends nothing either: a draft the AI has written with
+the answer stays as it is until its request is sent again.
 }
 \examples{
 \dontrun{
 tfl_ai_api_questions("study")
 tfl_ai_api_answer("study", list(Q1 = "TRT01P", Q3 = "the safety population"))
+tfl_ai_api_answer_withdraw("study", "Q3")
 tfl_ai_api_resend_answered("study")
 }
 }

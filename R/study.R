@@ -503,6 +503,10 @@ open_study <- function(study, home = tflplanner_home()) {
   s
 }
 
+# Is a package OLDER now than the one the study was last opened with (`packages` of a spec: package, was,
+# now, older)?  Only then is "update the packages" the right advice for files nobody changed.
+.packages_older <- function(pk) NROW(pk) > 0L && any(pk$older %in% TRUE)
+
 # What open_study() and register_study() say at the console when the
 # definition files were changed outside tflplanner
 .spec_note <- function(s) {
@@ -519,10 +523,20 @@ open_study <- function(study, home = tflplanner_home()) {
                    collapse = "\n"))
   } else if (identical(sp$status, "invalid") && isTRUE(sp$not_changed)) {
     pk <- sp$packages
-    message("The files below cannot be read with the packages installed now. ",
-            "Nobody changed them, and they stay as they are; the study is open ",
-            "as last saved and cannot be saved until this is put right. Update ",
-            "the packages (update_tflplanner()), start R again and open the study.\n",
+    # (updating is the advice only when a package is OLDER than the one the study was last opened with;
+    # else the files hold something this version does not read, and the reason says where and what to write)
+    message(if (.packages_older(pk))
+      paste0("The files below cannot be read with the packages installed now. ",
+             "Nobody changed them, and they stay as they are; the study is open ",
+             "as last saved and cannot be saved until this is put right. Update ",
+             "the packages (update_tflplanner()), start R again and open the study.\n")
+      else
+      paste0("The files below hold something this version does not read. ",
+             "Nobody changed them, and they stay as they are; the study is open ",
+             "as last saved and cannot be saved until this is put right. Change ",
+             "the files as each reason says (then reload_from_spec()); if a ",
+             "reason is not clear, show this message to the person who looks ",
+             "after tflplanner.\n"),
             if (NROW(pk)) paste0("  ", pk$package, ": last opened with ", pk$was, ifelse(pk$older, ", now an older one: ", ", now "),
                                pk$now, "\n", collapse = ""),
             paste0("  ", sp$problems$file, ": ", sp$problems$message,

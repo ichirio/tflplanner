@@ -63,3 +63,6 @@
 "You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.","エージェントに ADaM フォルダーを開くことを許可しています（agent_reads）。そこでは被験者ごとの行と ID を読めます。"
 "questions %d (%d not answered)","質問 %d（未回答 %d）"
 "These files were not as this version had written them (changed by hand, or by an earlier version): %s. They were made again from the data; the old ones are kept in %s.","次のファイルは、このバージョンが書いた内容と違っていました（手で変えたか、前のバージョンが作ったもの）: %s。データから作り直しました。前のファイルは %s に残してあります。"
+"No dataset is ticked under ""Datasets to send"": tick at least one. No request was written.","「送るデータセット」にチェックがありません。1 つ以上にチェックしてください。依頼は書いていません。"
+"%d of them ask for reports that are not in this workbook, and go: %s. To keep them, cancel and tick ""Add to the earlier requests"".","このうち %d 件は、このワークブックに無い帳票の依頼なので、なくなります: %s。残すときは「取消」を押し、「前の依頼に追加する」にチェックしてください。"
+"The request files as they are now are kept in ai/.backup/.","今の依頼のファイルは ai/.backup/ に残します。"
