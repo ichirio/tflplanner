@@ -274,6 +274,7 @@
 "The row label of each variable; empty for the variable's label.","変数ごとの行ラベル。空欄なら変数のラベル。"
 "The rows of a continuous variable, label to cell template, in order.","連続変数の行。ラベルからセルのテンプレートへ、順に。"
 "The sentence shown when no record is left (plan_empty); empty for none.","レコードが残らない時に出す文（plan_empty）。空欄ならなし。"
+"Subjects with a record","レコードのある被験者"
 "The sentence shown in place of the rows when the parameter has no record; empty for the rows as they are without records.","パラメータのレコードが 1 件もない時に、行の代わりに出す文。空欄なら、レコードが無い時の行をそのまま出す。"
 "The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.","テーブルにレコードが 1 件もない（どの被験者にもない）時に、行の代わりに出す文。空欄なら 0 の行をそのまま出す。"
 "The subgroup rows, one a subgroup level, after the ALL row.","部分集団の行。部分集団の値ごとに 1 行で、ALL の行の後。"
