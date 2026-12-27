@@ -358,3 +358,43 @@ test_that("6-4-5-4, 6-4-5-5: a method's package must be its own; a whole-package
   expect_identical(.ai_r_allow_rule("cat", "base"), "none")
   expect_identical(.ai_r_allow_rule("*"), "allow")
 })
+
+test_that("functions named in a text, models with their formula as a text, and the study's own functions", {
+  skip_on_cran()
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "demo_v1", "R"), recursive = TRUE)
+  writeLines(c("name: demo_v1", "package: demoseries"), file.path(root, "demo_v1", "series.yml"))
+  own <- function(name, doc) {
+    writeLines(c(if (doc) c("#' A fictional function of a study", "#' @section tflspec:", "#' ```yaml",
+                            "#' description: \"A fictional function.\"", "#' stage: mapping", "#' ```"),
+                 paste(name, "<- function(x) x")), file.path(root, "demo_v1", "R", paste0(name, ".R")))
+  }
+  own("own_mean", TRUE)
+  own("own_fmt", FALSE)
+  withr::local_options(tflspec.series_dir = root)
+  d <- withr::local_tempdir()
+  said <- function(...) {
+    writeLines(c("id: F-1", "kind: figure", "label: Fictional figure", "template: {name: demo_v1/demo_figure}",
+                 "data: [{id: adlb_sub, from: ADLB}]",
+                 "content:", "  - ggplot: {data: adlb_sub, mapping: {x: AVISITN, y: AVAL}}", ...), file.path(d, "F-1.yml"))
+    tfl_ai_check_r(d)$message
+  }
+  none <- character()
+  # a listed one passes, by its name in a text or bare
+  expect_identical(said("  - stat_summary: {geom: point, fun: median}"), none)
+  expect_identical(said("  - geom_smooth: {method: glm, method.args: {family: binomial}}"), none)
+  expect_identical(said("  - scale_y_continuous: {labels: percent}", "  - labs: {title: '{n} subjects ({p:.1f%})'}"), none)
+  # one nobody listed does not, nor one in a formula or in braces
+  for (x in c("stat_summary: {geom: point, fun: zz_fn}", "geom_smooth: {method: glm, method.args: {family: zz_fn}}",
+              "geom_smooth: {method: lm, formula: 'y ~ zz_fn(x)'}", "facet_wrap: {facets: 'zz_fn(PARAMCD)'}",
+              "labs: {title: 'by {zz_fn()}'}", "geom_vline: {xintercept: !r 'coef(lm(\"AVAL ~ zz_fn(AGE)\", adlb_sub))'}")) {
+    expect_true(any(grepl("`zz_fn()` is not a function an AI-written draft may call", said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
+  # the study's own: described, where a function's name is taken; else in plain words
+  expect_identical(said("  - stat_summary: {geom: point, fun: own_mean}"), none)
+  expect_identical(said("  - scale_x_continuous: {labels: !r own_mean}"), none)
+  words <- "is this study's own function: a draft may use one as a card or as an analysis' method, not inside R"
+  expect_match(said("  - geom_hline: {yintercept: !r own_mean(3)}"), paste("`own_mean()`", words), fixed = TRUE)
+  expect_match(said("  - stat_summary: {geom: point, fun: own_fmt}"),
+               paste0("`own_fmt()` ", words, "; it needs its description in the series first"), fixed = TRUE)
+})
