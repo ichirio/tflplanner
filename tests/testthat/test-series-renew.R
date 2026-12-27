@@ -333,11 +333,13 @@ test_that("a report that writes the old name `stats` is said with `rows` on the 
   s <- suppressMessages(create_sample_study(run = FALSE, study_id = "OLD-002"))
   out <- file.path(s$path, "spec", "outputs")
   # a bare rename (the list below the key stays), and a flow list with a comment
-  f1 <- file.path(out, "14.2.1.1.yml"); f2 <- file.path(out, "14.2.1.2.yml")
-  writeLines(sub("^  rows:$", "  stats:", readLines(f1, warn = FALSE)), f1)
-  writeLines(sub("^  rows:$", "  stats: [events, median, hr]   # the rows the DSMB reads", readLines(f2, warn = FALSE)), f2)
+  rep <- function(id, rows) writeLines(c(paste0("id: ", id), "kind: table", paste0("label: ", id), "template:",
+    "  name: tflspec_v1/t_survival", "  param: OS", "  by: TRT01P", "  population: FAS", rows),
+    file.path(out, paste0(id, ".yml")))
+  rep("S-1", c("  stats:", "    - events", "    - median"))
+  rep("S-2", "  stats: [events, median, hr]   # the rows the DSMB reads")
   r <- .series_renew_reports(s$path)
-  expect_identical(r$id, c("14.2.1.1", "14.2.1.2"))
+  expect_identical(r$id, c("S-1", "S-2"))
   expect_identical(r$old, c("  stats:", "  stats: [events, median, hr]   # the rows the DSMB reads"))
   expect_identical(r$new, c("  rows:", "  rows: [events, median, hr]   # the rows the DSMB reads"))
   expect_match(r$message[1L], "`stats` is no longer read: write `rows`", fixed = TRUE)
