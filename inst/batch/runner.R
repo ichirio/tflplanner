@@ -251,7 +251,7 @@
       why <- .batch_bad_path(f)
       if (nzchar(why)) {
         out <- c(out, sprintf(paste0("Data path '%s' (%s) %s, outside the study folder: ",
-                                     "move the file under data/ or give it through the data root."),
+                                     "copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>)."),
                               f, p, why))
         next
       }
