@@ -621,6 +621,8 @@
   # set: a report that says neither is no report -- the shell always does)
   par_rx <- "\\bPARAM(CD|N)?\\b"
   says_par <- function(x) any(grepl(par_rx, .ai_cond_words(x)))
+  # (a set of arguments -- by, the rows, a card's args: what any of them says, as written)
+  says_in <- function(x) says_par(x) || any(grepl(par_rx, unlist(lapply(x, as.character))))
   ad_par <- list()
   has_pop <- !is.na(tflspec::.report_set(o))
   bds <- if (!is.null(vars)) unique(vars$dataset[vars$variable %in% "PARAMCD"]) else character()
@@ -734,7 +736,7 @@
     # where, its named records) or by them (PARAM in by, strata, variables)
     if (ds %in% bds && is.null(a[["parent"]]) && !identical(m, "custom") && is.null(a[["records"]]) &&
         !says_par(a[["where"]]) && !isTRUE(ad_par[[tolower(data_id %||% "")]]) &&
-        !says_par(a[c("by", "strata", "variables")])) {
+        !says_in(a[c("by", "strata", "variables")])) {
       unkept[w] <- ds
     }
   }
@@ -761,7 +763,7 @@
   }
   fns <- vapply(o[["content"]], `[[`, "", "fn")
   # (a table with PARAM in its rows lists every parameter: kept by them)
-  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_par(it$args), NA))
+  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_in(it$args), NA))
   for (w in if (!rows_par) names(unkept)) {
     add(paste(w, "where"), sprintf(paste(
       "reads %s, a dataset of parameters (PARAMCD), but keeps no parameter: write the shell's",

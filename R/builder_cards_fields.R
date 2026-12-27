@@ -279,8 +279,8 @@ arg_field <- function(id, arg, type = NULL, label = NULL, value = NULL, default 
     if (!is.null(dl)) shiny::tags$datalist(id = dl, lapply(unname(choices), function(x) shiny::tags$option(value = x))))
 }
 
-.field_r <- function(fid, value, default, placeholder = NULL) {
-  v <- .cond_field_text(value)
+.field_r <- function(fid, value, default, placeholder = NULL, cond = FALSE) {
+  v <- .cond_field_text(value, cond = cond)
   if (is.null(placeholder) && !is.null(default)) placeholder <- .arg_to_r(default)
   shiny::tags$input(type = "text", id = fid, class = "form-control form-control-sm rp-mono",
                     value = v, placeholder = placeholder, spellcheck = "false")
