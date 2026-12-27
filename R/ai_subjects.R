@@ -360,6 +360,8 @@
   text
 }
 
+.ai_send_clear <- new.env(parent = emptyenv())   # `ids` and the `texts` found clear of them
+
 # 6-6-4-3-2, at the send itself: every text of the body (a Messages API
 # body: its system blocks, every turn, whatever part of the app put it
 # there) is looked at for the subjects' ids of the study's data; with one in
@@ -390,7 +392,19 @@
     }
     if (is.character(x)) x
   }
-  found <- if (length(ids)) unique(unlist(lapply(texts(body), .ai_send_found, ids = ids)))
+  # (a text of the send before that named nobody is not looked through again
+  # while the ids, read anew just now, are the same: a send repeated until the
+  # network is back, the guide in each round of a talk)
+  found <- NULL
+  if (length(ids)) {
+    all <- texts(body)
+    seen <- if (identical(ids, .ai_send_clear$ids)) .ai_send_clear$texts
+    found <- unique(unlist(lapply(setdiff(all, seen), .ai_send_found, ids = ids)))
+    if (!length(found)) {
+      .ai_send_clear$ids <- ids
+      .ai_send_clear$texts <- all
+    }
+  }
   if (!length(found)) {
     left <- setdiff(data$unread, getOption("tflplanner.ai_unread_ok"))
     if (.ai_no_data %in% left) {
