@@ -36,6 +36,19 @@ ro_diff <- function(p, q, id) {
   list(out = trimws(setdiff(a, b)), new = trimws(setdiff(b, a)))
 }
 
+# a study saved and opened anew
+ro_saved <- function(p) {
+  s <- open_study("SAMPLE-01")
+  s$planner <- p
+  suppressMessages(save_study(s))
+  .planner_from_yaml(s$path)
+}
+ro_none <- function(p, id) {
+  d <- .adata_rows(p, id)
+  d$population_id <- NA
+  set_ard_rows(p, "analysis_data", id, d)
+}
+
 test_that("one cell changed is one line of the file, and what the tables cannot say stays", {
   p <- ro_study()
   id <- "T-14-1-1"
@@ -202,19 +215,6 @@ test_that("a changed map of single values stays a map", {
   expect_identical(.same_form(list(mean = 2L), list("mean")), list("mean"))
   expect_identical(.same_form("x", list("mean=3")), list("mean=3"))
 })
-
-# a study saved and opened anew
-ro_saved <- function(p) {
-  s <- open_study("SAMPLE-01")
-  s$planner <- p
-  suppressMessages(save_study(s))
-  .planner_from_yaml(s$path)
-}
-ro_none <- function(p, id) {
-  d <- .adata_rows(p, id)
-  d$population_id <- NA
-  set_ard_rows(p, "analysis_data", id, d)
-}
 
 test_that("a report just added, copied or taken from a TOC: its set taken off before the first save stays off", {
   p <- ro_study()

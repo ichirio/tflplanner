@@ -62,7 +62,13 @@
 
 # ... and put there: written as the file says them (data:) and read back,
 # so that tflspec's reader places them as it does when the study opens
-.dcard_put <- function(o, rows) .o_as_read(.dcard_put_rows(o, rows))
+.dcard_put <- function(o, rows) {
+  o <- .dcard_put_rows(o, rows)
+  f <- tempfile("tflplanner-dcard", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  tflspec::tfl_read_output(f)
+}
 # (... the rows as its data: list, out of its ARD's analysis_data)
 .dcard_put_rows <- function(o, rows) {
   o$data <- if (length(rows)) rows

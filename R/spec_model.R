@@ -1399,7 +1399,10 @@
     f <- tempfile("tflplanner-output", fileext = ".yml")
     on.exit(unlink(f), add = TRUE)
     tflspec::tfl_write_output(output, f)
-    sp$outputs[[output_id]] <- output
+    # (as its file gives it: the object in the study and the one of the study
+    # opened again are the same, and what is made from it -- a program's
+    # record -- too)
+    sp$outputs[[output_id]] <- tflspec::tfl_read_output(f)
     sp$where[[output_id]] <- rel
     sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
   }
