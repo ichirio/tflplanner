@@ -223,3 +223,22 @@ test_that("each variable's kind, for a form outside the component", {
   adsl <- data.frame(USUBJID = c("a", "b"), SAFFL = "Y", DTHFL = c("Y", NA))
   expect_identical(unname(.cond_var_kind(names(adsl), adsl)), c("other", "population", "other"))
 })
+
+test_that("rows that fit a map are a map: one group, is / is one of / blank, a row a variable", {
+  r <- function(x) .cond_parse(x)
+  expect_identical(.cond_map(r('AESER == "Y"')), list(AESER = "Y"))
+  expect_identical(.cond_map(r('AESEV %in% c("MODERATE", "SEVERE") & TRTEMFL == "Y"')),
+                   list(AESEV = c("MODERATE", "SEVERE"), TRTEMFL = "Y"))
+  expect_identical(.cond_map(r("AVISITN %in% c(1, 2)")), list(AVISITN = c(1, 2)))
+  expect_identical(.cond_map(r('AESER == "Y" | is.na(AESER) | AESER == ""')), list(AESER = list("Y", NULL)))
+  expect_identical(.cond_map(r("is.na(AESER)")), list(AESER = list(NULL)))
+  expect_identical(.cond_map(r('SITEID == "007"')), list(SITEID = "007"))
+  # R: a range, not equal, an "or" of groups, a variable twice, a date, nothing
+  expect_null(.cond_map(r("AGE >= 65")))
+  expect_null(.cond_map(r('AESER != "Y"')))
+  expect_null(.cond_map(r('AESER == "Y" | TRTEMFL == "Y"')))
+  expect_null(.cond_map(r('AESEV == "A" & AESEV != "B"')))
+  expect_null(.cond_map(r('AESTDT == as.Date("2024-01-02")')))
+  expect_null(.cond_map(r('!is.na(AESER)')))
+  expect_null(.cond_map(.cond_empty()))
+})

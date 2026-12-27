@@ -299,6 +299,32 @@
   out
 }
 
+# The rows as a condition written as a map (`{AESER: Y, AESEV: [A, B]}`), or
+# NULL when they do not fit one: every row "is / is one of / is blank" (an
+# operator, "is not", a range or a date is R), all of ONE group (no "or"),
+# one row to a variable.  A value is a text or a number as the row's type
+# says; a blank is a NULL entry (`~`), after the others.  A list element a
+# vector (a text or a number) when it has no blank, else a list.
+.cond_map <- function(rows) {
+  if (is.null(rows) || !nrow(rows)) return(NULL)
+  if (length(unique(rows$group)) != 1L || anyDuplicated(rows$var) ||
+        !all(rows$op %in% c("==", "is.na")) || !all(rows$type %in% c("chr", "num"))) {
+    return(NULL)
+  }
+  out <- lapply(seq_len(nrow(rows)), function(i) {
+    if (rows$op[i] == "is.na") return(list(NULL))
+    v <- unique(rows$values[[i]])
+    v <- v[!is.na(v) & nzchar(v)]
+    blank <- .cond_blank %in% v
+    v <- setdiff(v, .cond_blank)
+    if (!length(v) && !blank) return(NA)
+    v <- if (identical(rows$type[i], "num")) as.numeric(v) else as.character(v)
+    if (blank) c(as.list(v), list(NULL)) else v
+  })
+  if (any(vapply(out, function(x) identical(x, NA), NA))) return(NULL)
+  stats::setNames(out, rows$var)
+}
+
 # a condition's R, tidied: the same condition written the same way
 .cond_tidy <- function(expr) {
   r <- .cond_parse(expr)
