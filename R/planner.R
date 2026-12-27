@@ -607,13 +607,30 @@ rename_output <- function(x, from, to) {
 # report's say no `conditions:` of an analysis not theirs, no step of its
 # data the sheets have no column for, no comment.
 # .spec_own_report(): the planner with its view's edits in its spec, the
-# report's SPEC and its file's lines (both NULL: a planner without a spec, or
-# a report it has none of); .spec_put_own_report(): that written as `to`.
+# report's SPEC and its file's lines (both NULL: a planner without a spec, a
+# report it has none of, or one whose rows say all its file does);
+# .spec_put_own_report(): that written as `to`.
 .spec_own_report <- function(x, id) {
-  if (is.null(x$spec)) return(list(p = x))
+  if (is.null(x$spec) || .rows_say_all(x, id)) return(list(p = x))
   x <- .spec_in_step(x)
   rel <- if (id %in% names(x$spec$where)) x$spec$where[[id]]
   list(p = x, output = x$spec$outputs[[id]], text = if (length(rel)) x$spec$text[[rel]])
+}
+
+# Do a report's rows alone give its file, line by line (one not in the spec yet
+# has nothing but its rows)?  Its copy then needs no more than the rows: only
+# this report is bridged, not the study twice
+.rows_say_all <- function(x, id) {
+  sp <- x$spec
+  if (!id %in% names(sp$where)) return(is.null(sp$outputs[[id]]))
+  if (!is.null(.tpl_of(x, id))) return(FALSE)
+  b <- tryCatch(.spec_bridge(.planner_body(x), sp$meta, sp$study$study$settings$style,
+                             .own_codelists(sp$study$codelists %||% list()), sp$study$options$tokens,
+                             .planner_series(x), only = id), error = function(e) NULL)
+  if (is.null(b)) return(FALSE)
+  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
+  rel <- sp$where[[id]]
+  identical(b$text[[rel]], sp$text[[rel]])
 }
 
 .spec_put_own_report <- function(x, kept, to) {

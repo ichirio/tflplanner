@@ -105,6 +105,9 @@
   # (files that do not read: the save's own check of them stops it)
   there <- tryCatch(.spec_load(disk$path), error = function(e) NULL)
   if (is.null(there)) return(as_is)
+  # (the files are this session's own: nothing saved since)
+  if (identical(.files_in_order(list(spec = there["text"])),
+                .files_in_order(list(spec = base$planner$spec["text"])))) return(as_is)
   here <- .spec_now(mine$planner)
   was <- .spec_now(base$planner)
   clash <- character()
