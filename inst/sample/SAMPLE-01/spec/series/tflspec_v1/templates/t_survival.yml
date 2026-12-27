@@ -181,8 +181,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Times of the rates", ja: "割合を出す時点"}
-    description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows."
-    help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。"}
+    description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows. A time after a group's last follow-up shows NE (NE, NE) when that last time was a censoring (nobody is at risk, the curve says nothing there); after a last event the rate stays 0. Some programs print NE after a last event as well. The ARD keeps the numbers cardx gives, the last estimate carried forward with 0 at risk (n.risk), so the table and the ARD differ there."
+    help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。群の最後の観察時点より後の時点は、その最後が打ち切りなら NE (NE, NE) を出す（リスクにいる人がなく、曲線はそこで何も言えない）。最後がイベントなら割合は 0 のまま。最後がイベントでも NE を出すプログラムもある。ARD は cardx の値のまま（最後の推定値をそのまま延ばし、リスクにいる人 n.risk は 0）で、その時点では表と ARD が違う。"}
   param_label:
     type: string
     input: text
@@ -427,13 +427,13 @@ derive:
   fm_hr: {first: "{fp_hr}"}
   fp_pvalue: {pick: [pvalue], from: "{formats}", else: {pvalue: 4}}
   fm_pvalue: {first: "{fp_pvalue}"}
+  p_lt1: {if: "{fm_pvalue}", is: 1, then: "<0.1"}
   p_lt2: {if: "{fm_pvalue}", is: 2, then: "<0.01"}
   p_lt3: {if: "{fm_pvalue}", is: 3, then: "<0.001"}
   p_lt4: {if: "{fm_pvalue}", is: 4, then: "<0.0001"}
   p_lt5: {if: "{fm_pvalue}", is: 5, then: "<0.00001"}
   p_lt6: {if: "{fm_pvalue}", is: 6, then: "<0.000001"}
-  p_lt: {last: ["{p_lt2}", "{p_lt3}", "{p_lt4}", "{p_lt5}", "{p_lt6}"]}
-  p_cut: {value: "10^-{fm_pvalue}"}
+  p_lt: {last: ["{p_lt1}", "{p_lt2}", "{p_lt3}", "{p_lt4}", "{p_lt5}", "{p_lt6}"]}
   sv_hr_cells:
     pairs:
       - name: "{lab_hr}"
@@ -451,7 +451,10 @@ derive:
     value: text
   sv_p_cells:
     pairs:
-      - {name: "{lab_pvalue}", text: "{{p.value:.{fm_pvalue}f}}"}
+      - name: "{lab_pvalue}"
+        text:
+          - !r 'p.value < 10^-{fm_pvalue} ~ "{p_lt}"'
+          - "{{p.value:.{fm_pvalue}f}}"
     key: name
     value: text
   # a quantile or a rate the data cannot reach is NE: each of the estimate and its limits on its own, NE where it is missing
@@ -467,7 +470,10 @@ derive:
         - !r 'is.na(conf.low) ~ "{{estimate:.{fm_median}f}} (NE, NE)"'
         - !r 'is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
         - "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"
+      # (a rate at a time after the group's last follow-up: nobody at risk and an estimate above 0 means the last time was
+      # a censoring, NE (NE, NE) as a median that is not reached; after a last event the estimate is 0 and stays)
       time:
+        - !r 'n.risk == 0 & estimate > 0 ~ "NE (NE, NE)"'
         - !r 'is.na(conf.low) ~ "{{estimate:.{fm_rate}f%}} (NE, NE)"'
         - "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"
       HR: "{sv_hr_cells}"

@@ -315,13 +315,14 @@ test_that("the check process's environment drops the secrets' variables", {
   env <- c(ANTHROPIC_API_KEY = "a", AWS_SECRET_ACCESS_KEY = "b", CLAUDE_CODE_X = "c", FOO_API_KEY = "d",
            GITHUB_TOKEN = "e", MY_SECRET_THING = "f", R_KEYRING_BACKEND = "g", HOME = "/h", PATH = "/p")
   out <- .ai_api_child_env(env)
-  # (besides HOME and PATH, exactly the variables that hand the session's libraries on: .child_r_env();
-  # none of them holds a key: paths and "false")
-  hand_on <- c("R_LIBS", "R_PROFILE", "TFLPLANNER_LIBS", "TFLPLANNER_SITE_LIBS", "TFLPLANNER_SITE_PROFILE")
-  expect_identical(setdiff(names(out), hand_on), c("HOME", "PATH"))
-  expect_true(all(hand_on %in% names(out)))
+  # (the variables that keep the session's libraries under a site profile, and the guard's: paths, "false"/"say",
+  # the session's packages and the language; named, nothing looser)
+  mine <- c("R_PROFILE", "TFLPLANNER_LIBS", "TFLPLANNER_SITE_LIBS", "TFLPLANNER_SITE_PROFILE",
+            "TFLPLANNER_SESSION_PKGS", "TFLPLANNER_GUARD", "TFLPLANNER_GUARD_FILE", "TFLPLANNER_GUARD_LANG")
+  expect_setequal(names(out), c("R_LIBS", mine, "HOME", "PATH"))
   expect_identical(unname(out[["TFLPLANNER_SITE_LIBS"]]), "false")
-  expect_false(any(grepl("[\r\n]", out[intersect(hand_on, names(out))])))
+  expect_identical(unname(out[["TFLPLANNER_GUARD"]]), "say")
+  expect_false(any(grepl("[\r\n]", out[intersect(c("R_LIBS", mine), names(out))])))
 })
 
 test_that("6-6-6-4: decisions.md is merged: request 1's decision is in request 2's first message, both kept", {

@@ -343,6 +343,11 @@ derive:
   ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
   # (a subject of the set with no group is left out of the rows, as the other tables do, with a message)
   no_group_by: {join: "{by}", sep: '", "'}
+  # (and one record with a value in each cell of the listing, which the summary counts: the
+  # variables of a page and of the row's text)
+  ls_one_by: {join: "{ls_pages}", sep: '", "'}
+  ls_row_vars: {tokens: "{subject}"}
+  ls_one_row: {join: "{ls_row_vars}", sep: '", "'}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   ls_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
@@ -359,7 +364,7 @@ data:
     subjects_in: adsl_sub
     add: ["{by}", "{subject_vars}"]
     where: "{where}"
-    then: !r 'drop_no_group(c("{no_group_by}"))'
+    then: !r 'drop_no_group(c("{no_group_by}")) |> one_value_each("{value}", "{across}", by = c("{ls_one_by}"), row = c("{ls_one_row}"))'
 analysis:
   - id: SUMM
     analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # DRUGX, ...

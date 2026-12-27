@@ -420,9 +420,11 @@ derive:
     value:
       categorical: "{count_cell}"
       RATE: "{tr_rate_rows}"
-      # (a row each, its record's own statistics; an odds ratio that cannot be estimated is NE)
+      # (a row each, its record's own statistics; an odds ratio that cannot be estimated is NE, and
+      # so is a test that cannot be made: nobody, or everybody, responds in both groups)
       COMPARE:
         - !r 'is.na(or) ~ "NE"'
+        - !r 'is.na(p.value) ~ "NE"'
         - !r 'p.value < 10^-{fm_pvalue} ~ "{p_lt}"'
         - "{{estimate:.{fm_diff}f%}} ({{conf.low:.{fm_diff}f%}}, {{conf.high:.{fm_diff}f%}})"
         - "{{or:.{fm_odds_ratio}f}} ({{or.low:.{fm_odds_ratio}f}}, {{or.high:.{fm_odds_ratio}f}})"
