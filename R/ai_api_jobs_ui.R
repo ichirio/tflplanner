@@ -205,7 +205,7 @@ ai_api_jobs_panel <- function(ns) {
 
 # The dialog before a send: how many requests, to which connection and
 # model, what is sent, that it goes on, that it costs again
-.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character()) {
+.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character(), summary = NULL) {
   # (some of the requests ticked: how many of how many, by name)
   part <- !rest && length(can$pick) > 0L && length(can$pick) < can$n
   shiny::modalDialog(
@@ -217,6 +217,7 @@ ai_api_jobs_panel <- function(ns) {
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-")),
       if (!is.null(study_dir)) .ai_again_said(study_dir, if (rest) can$rest else can$pick, t)),
     shiny::p(.ai_api_sends_said(t)),
+    .ai_summary_said(summary, t),
     .ai_unread_said(unread, t),
     shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
     if (!rest && can$before) {
@@ -561,7 +562,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     # (what the dialog says is what goes)
     armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick,
                    unread = .ai_subject_ids(p)$unread)
-    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path(), armed$unread))
+    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path(), armed$unread, .ai_summary_ready(p)))
   }
   again <- function() kick(shiny::isolate(kick()) + 1L)
   shiny::observeEvent(input$api_send, ask(FALSE))

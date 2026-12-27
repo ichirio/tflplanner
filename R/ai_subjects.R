@@ -521,12 +521,15 @@
 # The gate for a study's messages: a function of texts.  The data and the
 # files are read at the first text there is, once.  `quoted`: a message of
 # running R on the data, whose quoted values go too; FALSE for a check of
-# the SPEC, whose quoted text is the correction
+# the SPEC, whose quoted text is the correction.  The values of the data a
+# message lists are said by the rule (.ai_values_said()); `values = FALSE`
+# keeps them, for rows a person's own screen shows
 .ai_gate <- function(study_dir) {
   ids <- NULL
   known <- NULL
-  function(x, quoted = TRUE) {
+  function(x, quoted = TRUE, values = TRUE) {
     if (!length(x) || !any(!is.na(x) & nzchar(x))) return(x)
+    if (values) x <- .ai_values_said(x, study_dir)
     if (is.null(ids)) ids <<- .ai_subject_ids(study_dir)
     if (quoted && is.null(known)) known <<- .ai_known_words(study_dir)
     .ai_no_subjects(x, ids, if (quoted) known)

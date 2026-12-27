@@ -380,7 +380,7 @@
     # check of the SPEC quotes the correction, which stays)
     built <- probs$part %in% "build"
     probs$message[built] <- gate(probs$message[built])
-    probs$message[!built] <- gate(probs$message[!built], quoted = FALSE)
+    probs$message[!built] <- gate(probs$message[!built], quoted = FALSE, values = FALSE)
   }
   # the rows only the user can settle (tflspec's `settled_by` = "user": the
   # company's own words in the pages' headers, say) are no reason to send a

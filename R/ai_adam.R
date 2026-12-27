@@ -12,8 +12,9 @@
 # ============================================================================
 
 # Variables whose values are listed even when there are many of them: the
-# names a table's spec picks rows by.
-.ai_adam_key_vars <- "^(PARAMCD|PARCAT[0-9]*|AVISIT|ATPT|DTYPE|ANRIND|BNRIND|ATOXGR|BTOXGR|AVALC|CRIT[0-9]*|AEBODSYS|AESOC)$"
+# names a table's spec picks rows by.  (AVALC is a result: held to the limit
+# of any other variable.)
+.ai_adam_key_vars <- "^(PARAMCD|PARCAT[0-9]*|AVISIT|ATPT|DTYPE|ANRIND|BNRIND|ATOXGR|BTOXGR|CRIT[0-9]*|AEBODSYS|AESOC)$"
 
 # Reads a folder of ADaM files (or one file) into a named list of data
 # frames, the dataset names in upper case.
@@ -95,6 +96,12 @@
 #' that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
 #' written: what identifies a subject, a site or an investigator, dates and
 #' times never have their values or codes listed.
+#'
+#' A value is listed when the variable has a code list (value labels, or its
+#' code beside it, `AVISIT` and `AVISITN`) or when two subjects or more have it; the others are
+#' counted ("and 3 values, each of one subject").  A variable whose label says it
+#' is free text (specify, verbatim, reported term, comment) has none listed.
+#'
 #' Paste the text into the chat; never attach the datasets themselves.
 #'
 #' The section "Digits by parameter" gives each parameter's decimals (of
@@ -280,6 +287,8 @@ print.tfl_ai_adam <- function(x, ...) {
   if (is.factor(y)) y <- as.character(y)
   if (!is.character(y)) return(NA_character_)
   ok <- !is.na(x) & !is.na(y) & nzchar(y)
+  # (a free text with a running number beside it is no code list)
+  if (!.ai_has_twin(d, pair)) return(NA_character_)
   m <- unique(data.frame(code = as.vector(x[ok]), text = y[ok], stringsAsFactors = FALSE))
   if (!nrow(m) || nrow(m) > max || anyDuplicated(m$code) || anyDuplicated(m$text)) {
     return(NA_character_)

@@ -33,7 +33,9 @@
 #'    coded character column (at most `max_levels` of them).  A subject's
 #'    values never are: identifiers (`...ID`), dates and times (`...DTC`,
 #'    `...DT`, `...DTM`, `...TM`) and free text (a value longer than 40
-#'    characters) are left without levels.
+#'    characters, or a label that says so) are left without levels, and a
+#'    value one subject alone has is counted, not listed, unless the column
+#'    has a code list (value labels, or its code beside it).
 #'
 #' Two sources that disagree (a variable renamed in the spec but not yet in
 #' the define) would leave the assistant to choose, which is why one is used.

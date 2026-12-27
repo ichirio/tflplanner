@@ -1018,6 +1018,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
     # (the drafts of a send that was cut off, first)
     .ai_api_passed_back(study_dir)
     .ai_kit_remake(study_dir)
+    .ai_summary_renew(study_dir, "tfl_ai_api_run()", .ai_api_stop, look = !isTRUE(dry_run))
   } else {
     kit <- .ai_kit_note(study_dir)
     if (length(kit)) message(kit)

@@ -544,6 +544,37 @@ test_that("the requests to write: one report each; the workbook changed, read ag
   })
 })
 
+test_that("6-6-4-3-2: a summary edited by hand is replaced by step 1's write: the screen names it and where the old one is, until it is closed", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  f <- file.path(path, "ai", "adam_summary.md")
+  said <- list()
+  testthat::local_mocked_bindings(showNotification = function(ui, action = NULL, duration = 5, ...) {
+    said[[length(said) + 1L]] <<- list(text = paste(as.character(ui), collapse = " "), duration = duration)
+    "id"
+  }, .package = "shiny")
+  notice <- function() Filter(function(x) grepl("ai/adam_summary.md", x$text, fixed = TRUE), said)
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam, `ai-add` = FALSE)
+    session$setInputs(`ai-read` = 1)
+    # nobody edited it: no such notice
+    session$setInputs(`ai-write_ok` = 1)
+    expect_length(notice(), 0L)
+    cat("<!-- a value taken out -->\n", file = f, append = TRUE)
+    session$setInputs(`ai-read` = 2)
+    session$setInputs(`ai-write_ok` = 2)
+    expect_length(notice(), 1L)
+  })
+  x <- notice()[[1L]]
+  expect_identical(x$duration, NULL)
+  at <- regmatches(x$text, regexpr("ai/[.]backup/[0-9]+-[0-9]+(-[0-9]+)?", x$text))
+  expect_length(at, 1L)
+  expect_match(paste(readLines(file.path(path, at, "ai", "adam_summary.md"), warn = FALSE), collapse = "\n"), "a value taken out", fixed = TRUE)
+  expect_no_match(paste(readLines(f, warn = FALSE), collapse = "\n"), "a value taken out", fixed = TRUE)
+})
+
 # -- step 1 and a study change ----------------------------------------------
 
 test_that("step 1: a study change empties it (the read, an upload), a cleared path field is cleared on the server", {

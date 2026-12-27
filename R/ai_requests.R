@@ -94,7 +94,7 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                   examples = NULL, workbook = c("text", "file"),
                                   overwrite = FALSE, add = FALSE, templates = TRUE,
                                   progress = NULL, unit = c("sheet", "toc"),
-                                  outputs = NULL, check_only = FALSE) {
+                                  outputs = NULL) {
   fn <- "tfl_ai_write_requests()"
   # (the parts every request's prompt shares: made once for the call)
   .ai_call_memo_open()
@@ -195,10 +195,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                         paste(in_req, collapse = ", ")))
     }
   }
-  # (`check_only`: the stops above are all this call checks -- tfl_ai_prepare()
-  # asks them first, so that nothing it writes is replaced before it is
-  # certain the requests can be written)
-  if (isTRUE(check_only)) return(invisible(NULL))
+  # (tfl_ai_prepare() asks for the stops above alone, first, so that nothing
+  # it writes is replaced before it is certain the requests can be written)
+  if (isTRUE(getOption("tflplanner.ai_requests_check"))) return(invisible(NULL))
   # 6-2-7-3 (3): instruction files of another version made again before
   # the requests are made or added (one line names the backup)
   .ai_kit_remake(study_dir)
