@@ -144,5 +144,24 @@ test_that("the listing's row: a second edit typed before the table is drawn agai
     expect_identical(jsonlite::fromJSON(output$hot_lf_listings, simplifyVector = FALSE)$x$planner_key, now$planner_key)
     spare(w)
     expect_false(any(grepl("your last change is not in it", notes(), fixed = TRUE)))
+    # the columns below, drawn again with the listing's edit: a column typed
+    # in the drawing before is taken, its rows being the same
+    cols <- function() jsonlite::fromJSON(output$hot_lf_cols, simplifyVector = FALSE)$x
+    w2 <- cols()
+    edit("dataset", "ADSL")
+    edit("where", "AGE > 70")
+    expect_false(identical(cols()$planner_key, w2$planner_key))
+    hdr2 <- unlist(w2$colHeaders)
+    typed <- function(value) {
+      d <- w2$data
+      d[[1L]][[match("vars", hdr2)]] <- value
+      session$setInputs(hot_lf_cols = list(
+        data = d, changes = list(event = "afterChange", changes = list(list(0L, "vars", "", value))),
+        params = list(planner_key = w2$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr2),
+                      rColClasses = w2$rColClasses, rDataDim = list(length(d), length(hdr2)))))
+    }
+    typed("SEX")
+    expect_true("SEX" %in% lf_rows(rv$p, "listing_cols", "L1")$vars)
+    expect_false(any(grepl("your last change is not in it", notes(), fixed = TRUE)))
   })
 })

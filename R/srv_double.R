@@ -410,6 +410,7 @@
   })
   lf_cols_key <- shiny::reactive(paste("lf_cols", input$target, rv$ver,
                                        sep = "|"))
+  lf_cols_rows <- .grid_same_rows()
   output$hot_lf_cols <- rhandsontable::renderRHandsontable({
     shiny::req(identical(lf_type(), "listing"))
     id <- current()
@@ -419,6 +420,7 @@
     l <- lf_rows(p, "listings", id)
     cols <- if (nrow(l)) dataset_columns(l$dataset[1L]) else character()
     grids_drawn()
+    lf_cols_rows$drew(lf_cols_key(), id, lf_rows(p, "listing_cols", id))
     .grid(d, "listing_cols", lf_cols_key(),
           list(vars = cols, collapse_repeats = .bool), read_only = "more")
   })
@@ -426,7 +428,8 @@
     h <- input$hot_lf_cols
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (.grid_old(h, lf_cols_key(), notify, t)) return()
+    if (!lf_cols_rows$same(h, current(), lf_rows(rv$p, "listing_cols", current())) &&
+          .grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
