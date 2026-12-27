@@ -627,10 +627,15 @@
       # (the reports' TOC entries as the cut bridge writes them: taken into
       # the spec's TOC below, its file left to the caller -- a report's
       # description, file or program read from the TOC, #1203 G1 review)
-      toc_rel <- names(now$text)[vapply(names(now$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
-      cut_toc <- if (length(toc_rel)) tryCatch(
-        yaml::yaml.load(paste(now$text[[toc_rel[1L]]], collapse = "\n"))$outputs,
-        error = function(e) NULL)
+      # (what differs from the base's alone, .keys_changed())
+      toc_of <- function(b) {
+        rel <- names(b$text)[vapply(names(b$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
+        e <- if (length(rel)) tryCatch(
+          yaml::yaml.load(paste(b$text[[rel[1L]]], collapse = "\n"))$outputs, error = function(e) NULL)
+        stats::setNames(e, .toc_ids(e))
+      }
+      cut_toc <- toc_of(now)
+      cut_was <- toc_of(was)
       for (b in c("now", "was")) {
         x <- get(b)
         x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
@@ -728,6 +733,13 @@
         {
           mine <- new$study[[part$kind]]
           styles_kept <- FALSE
+          if (identical(part$kind, "toc")) {
+            # (spec/toc.yml: what the list changed; a planned report, a key
+            # or a comment only the file has stays)
+            sp$text[[r]] <- old_text
+            sp <- .spec_put_toc(sp, .toc_take(sp$study$toc, was_study()$toc, mine))
+            next
+          }
           if (identical(part$kind, "options")) {
             # (spec/options.yml: the rounding is the bridge's, the study
             # sheet's key `rounding`; the company tokens are the spec's --
@@ -777,15 +789,12 @@
     for (e in cut_toc) {
       if (!isTRUE(e$id %in% only)) next
       i <- match(e$id, ids)
-      if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+      if (!is.na(i)) sp$study$toc$outputs[[i]] <- .keys_changed(sp$study$toc$outputs[[i]], cut_was[[e$id]], e)
     }
     # (its file written from it, as .spec_set_toc_population() does: the
     # spec's TOC and its text the same)
     if (!identical(toc_was, sp$study$toc)) {
-      f <- tempfile("tflplanner-toc", fileext = ".yml")
-      on.exit(unlink(f), add = TRUE)
-      tflspec::tfl_write_study_part(sp$study, "toc", f)
-      sp$text[[tflspec::.study_path("toc")]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      sp <- .spec_put_toc(sp, sp$study$toc)
       changed <- union(changed, tflspec::.study_path("toc"))
     }
   }

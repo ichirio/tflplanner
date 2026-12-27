@@ -598,15 +598,16 @@
     now <- report_population(rv$p, tg)
     if (identical(v, if (is.na(now)) "" else now)) return()
     p <- guarded(set_report_population(rv$p, tg, if (nzchar(v)) v else NA))
-    if (is.null(p)) return()
+    # (refused: the field shows the set the report has)
+    if (is.null(p)) return(bump())
     made <- attr(p, "made")
     left <- attr(p, "left")
-    attr(p, "made") <- attr(p, "left") <- NULL
+    attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL
     rv$p <- p
     bump()
     if (length(made)) notify(sprintf(t("%s made (save to keep it)."), paste(made, collapse = ", ")))
     if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
-                                     paste(left, collapse = ", ")), "warning")
+                                     paste(left, collapse = ", ")), "warning", duration = Inf)
   }
   shiny::observeEvent(input$ard_report_pop_pick_by, report_pop_pick(input$ard_report_pop_pick_by),
                       ignoreInit = TRUE)

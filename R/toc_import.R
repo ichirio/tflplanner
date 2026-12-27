@@ -645,7 +645,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #'   (those deleted since are made again).
 #' @return The `tflplanner`, with attributes `made` (the analysis data
 #'   made), `set_moved` and `of_template` (the reports made from a template,
-#'   whose analysis data stay the template's).
+#'   whose analysis data stay the template's), and `left` (`<report>: <data>`,
+#'   data of all subjects the report's set was not put on).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -690,7 +691,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # (all in one write, .write_report_population(): where each report's data
   # keeps its set, its toc line with it; an existing report's set moved is
   # said, attribute `set_moved`)
-  made <- of_tpl <- character()
+  made <- of_tpl <- left <- character()
   ids <- intersect(names(populations), x$outputs$output_id)
   new_pop <- vapply(ids, function(id) as.character(populations[[id]])[1L], "")
   was <- vapply(ids, function(id) report_population(x, id), "")
@@ -700,11 +701,12 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   if (any(go)) {
     x <- .write_report_population(x, ids[go], unname(new_pop[go]))
     made <- c(made, attr(x, "made"))
+    left <- attr(x, "left_of")
     old <- go & !ids %in% rep$output_id[rep$status == "new"]
     moved <- data.frame(output_id = ids[old], from = unname(was[old]), to = unname(new_pop[old]),
                         stringsAsFactors = FALSE)
   }
-  attr(x, "made") <- attr(x, "left") <- NULL
+  attr(x, "made") <- attr(x, "left") <- attr(x, "left_of") <- NULL
   # the reports' datasets as the TOC says them (the report list shows them
   # until the ARD names its own); a new listing or figure reads them; the
   # analysis data of a table's, kept to its set's subjects
@@ -811,6 +813,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   }
   attr(x, "set_moved") <- if (nrow(moved)) moved
   attr(x, "of_template") <- if (length(of_tpl)) of_tpl
+  attr(x, "left") <- if (length(left)) left
   x
 }
 
