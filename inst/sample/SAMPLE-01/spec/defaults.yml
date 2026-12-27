@@ -1,3 +1,4 @@
+spec_version: 3
 # The study's code lists, by name: for display, referred to by name
 # (study$codelists$SEX); none reaches a report through extends:.
 codelists:

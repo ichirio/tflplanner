@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_survival.yml
 # A summary of the time to event of ONE endpoint (ADTTE, `param`): per group,
 # the events and the censored (n, % of the column's N), the median and the
