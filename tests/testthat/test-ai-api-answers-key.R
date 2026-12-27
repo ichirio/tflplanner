@@ -405,6 +405,35 @@ test_that("a question in other words: both answers go out, each with its questio
   expect_identical(key_sent(d), c("- D1 [T-14-3-5] visits: all (default before, Q1, labs-1)", "- D2 [T-14-3-5] visits: by week (default, Q1, labs-1)"))
 })
 
+test_that("two answers in the same second: the lines are those of answers days apart, their dates aside", {
+  now <- NULL
+  local_mocked_bindings(.ai_api_answer_when = function() now)
+  story <- function(days) {
+    d <- api_study()
+    day <- 0L
+    say <- function(x) {
+      day <<- day + 1L
+      now <<- sprintf("2026-01-%02d 09:15:00", if (days) day else 1L)
+      key_answer(d, `labs-1:Q1` = x)
+    }
+    a <- key_q("labs-1", "Q1", "which parameters?")
+    b <- key_q("labs-1", "Q1", "Which lab parameters go in?")
+    key_reply(d, "labs-1", questions = list(a))
+    for (x in c("ALT", "AST", "ALT, AST")) say(x)
+    key_reply(d, "labs-1", questions = list(b))
+    say("all")
+    out <- list(key_lines(d))
+    for (q in list(list(a), list(b), list())) {
+      key_reply(d, "labs-1", questions = q)
+      out <- c(out, list(key_lines(d), key_sent(d), tfl_ai_api_questions(d)$answer, .ai_api_answers_before(d)$answer))
+    }
+    out
+  }
+  once <- story(days = FALSE)
+  expect_identical(once, story(days = TRUE))
+  expect_identical(once[c(4L, 5L, 8L, 9L, 13L)], list("ALT, AST", "all", "all", "ALT, AST", c("ALT, AST", "all")))
+})
+
 test_that("words before a colon are the question's, unless they are reports of its request", {
   ids <- c("T-14-3-5", "T-14-3-6")
   of <- function(x) .ai_api_question_split(paste("Q1 [labs-1]", x), ids)
