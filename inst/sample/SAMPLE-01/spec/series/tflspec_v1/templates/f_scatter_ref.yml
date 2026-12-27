@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_scatter_ref.yml
 # Purpose: To draw one point a subject, x against y, coloured by group: a
 # baseline against a post-baseline value, a peak against a baseline, two

@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/sample_dm_fn.yml -- a SAMPLE of a template whose
 # analysis and content are both series functions: the analysis the N row and
 # one row of sample_dm_ard_rows() (R/sample_dm_ard_rows.R, a definition

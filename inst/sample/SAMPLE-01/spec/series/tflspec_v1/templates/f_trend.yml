@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_trend.yml
 # Purpose: To draw an estimate and its limits over an ordered x, a line a
 # group (canon 12-11): the mean (95% CI) of a lab, a vital sign or an
