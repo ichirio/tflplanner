@@ -35,7 +35,8 @@
   i <- grep("^The run was not started: it would read or write outside its batch folder", lines)[1L]
   if (!is.na(i)) {
     return(out("paths", t("The run was not started: a program reads or writes a file outside the study folder."),
-               t("Move the file into the study folder (data in data/), then start again."), after(i)))
+               t("Copy the file under the study's data/ folder (ADaM: data/adam/), write its path on the Datasets screen as data/adam/<file name>, save, then start again."),
+               .run_paths_detail(after(i, 400L), t)))
   }
   i <- grep("^The run was not started: a selected report reads the ARD", lines)[1L]
   if (!is.na(i)) {
@@ -68,8 +69,32 @@
                c(substr(msg, 1L, 400L), if (length(at)) paste0(t("Where:"), " ", at))))
   }
   last <- utils::tail(lines[nzchar(trimws(lines))], 8L)
-  out("unknown", t("The run ended before it began."),
+  out("unknown", t("The run was not started: it stopped before its run folder was made."),
       t("If it happens again, tell the person in charge and give these lines."), substr(last, 1L, 300L))
+}
+
+# The lines of a refusal for paths: a data path outside the study folder said once
+# for the file, with the reports whose programs read it (the runner says it once
+# for each program); any other line (a study source file, a string of the study's
+# code with its file and line) as the output has it
+.run_paths_detail <- function(d, t = tr) {
+  m <- regmatches(d, regexec("^Data path '(.*?)' \\((.*?)\\) (.*?), outside the study folder: ", d))
+  hit <- lengths(m) == 4L
+  file <- vapply(m[hit], `[`, "", 2L)
+  prog <- vapply(m[hit], `[`, "", 3L)
+  why <- vapply(m[hit], `[`, "", 4L)
+  rep_id <- sub("[.][Rr]$", "", basename(prog))
+  key <- paste(file, why, sep = "\r")
+  said <- vapply(unique(key), function(k) {
+    i <- which(key == k)
+    sprintf("%s %s (%s %s)", file[i[1L]], why[i[1L]], t("read by"), paste(unique(rep_id[i]), collapse = ", "))
+  }, "")
+  # (the grouped lines stand where the first of them stood)
+  first <- which(hit)[match(unique(key), key)]
+  out <- d
+  out[first] <- unname(said)
+  out[hit & !seq_along(d) %in% first] <- NA_character_
+  unique(out[!is.na(out)])
 }
 
 # The Runs page's box for it: dismissable, with its detail lines

@@ -47,7 +47,8 @@ test_that("anything else: it ended before it began, with the last lines", {
   lines <- paste("line", 1:20)
   w <- why(lines)
   expect_identical(w$kind, "unknown")
-  expect_identical(w$title, "The run ended before it began.")
+  expect_identical(w$title, "The run was not started: it stopped before its run folder was made.")
+  expect_false(grepl("ended", w$title))
   expect_identical(w$detail, paste("line", 13:20))
 })
 
@@ -118,4 +119,32 @@ test_that("the reason's box stands in the Runs page's card of the official run, 
   expect_true(i_job > i_rep)   # (not in the Reports card above, out of the user's sight)
   html <- as.character(.run_ended_why_ui(.run_ended_why("Nothing to run."), "x_close"))
   expect_match(html, "scrollIntoView", fixed = TRUE)
+})
+
+test_that("data paths outside the study folder: each file once, with the reports that read it; the hint names the way (copy under data/adam)", {
+  one <- c("The run was not started: it would read or write outside its batch folder.",
+           "  Data path 'D:/share/adrs.xpt' (programs/ard/T-1.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Data path 'D:/share/adsl.xpt' (programs/ard/T-1.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Data path 'D:/share/adsl.xpt' (programs/tfl/F-2.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Study source file '../x.R' has a .. segment: it must lie inside programs/, spec/ or input/ (they are copied into the batch folder).")
+  # (the output holds the block twice: the runner prints it and messages it)
+  w <- why(c("Batch folder: x", one, one))
+  expect_identical(w$kind, "paths")
+  expect_identical(w$detail[1:2], c("D:/share/adrs.xpt is an absolute path (read by T-1)",
+                                    "D:/share/adsl.xpt is an absolute path (read by T-1, F-2)"))
+  expect_length(w$detail, 3L)
+  expect_match(w$detail[[3L]], "Study source file '../x.R'", fixed = TRUE)
+  expect_match(w$hint, "data/adam/<file name>", fixed = TRUE)
+  expect_false(grepl("data root", w$hint))
+  wj <- why(c(one, one), "ja")
+  expect_match(wj$hint, "data/adam/<", fixed = TRUE)
+  expect_match(wj$detail[[1L]], "\u8aad\u3080", fixed = FALSE)
+  expect_false(any(grepl("give it through the data root", readLines(system.file("batch", "runner.R", package = "tflplanner")), fixed = TRUE)))
+})
+
+test_that("the Datasets screen says that a full path is read by the preview only", {
+  ui <- as.character(app_ui())
+  expect_match(ui, "A full path is read by the preview; the official run needs the file under data/", fixed = TRUE)
+  expect_true(any(grepl("A full path is read by the preview", readLines(
+    file.path(system.file("i18n", "strings", package = "tflplanner"), "app_ui.csv"), warn = FALSE), fixed = TRUE)))
 })
