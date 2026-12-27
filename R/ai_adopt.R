@@ -411,19 +411,33 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 # SPEC check, even an error finding, does not stop the copy: the report then
 # says WARNING); NA for no draft.  The findings' own levels are the check's.
 .ai_draft_state <- function(study_dir, a, ids) {
-  src <- file.path(study_dir, a, paste0(ids, ".yml"))
-  src[!file.exists(src)] <- NA_character_
+  one <- .ai_draft_src(study_dir, a, ids)
+  src <- one$src
   out <- data.frame(output_id = ids, state = ifelse(is.na(src), NA_character_, "reads"),
                     kind = NA_character_, why = NA_character_, stringsAsFactors = FALSE)
   bad <- .ai_adopt_errors(study_dir, a, src, ids)
   out$kind[match(names(bad), ids)] <- "unreadable"
   out$why[match(names(bad), ids)] <- unname(bad)
-  rest <- setdiff(ids[!is.na(src)], names(bad))
+  rest <- setdiff(ids[!is.na(src) & !one$dup], names(bad))
   ref <- .ai_adopt_refused(study_dir, src[match(rest, ids)], rest)
   out$kind[match(names(ref), ids)] <- "refused"
   out$why[match(names(ref), ids)] <- unname(ref)
+  # (two files for one report, `<id>.yml` and `<id>.yaml`: which one is the draft is not
+  # said, so neither is adopted)
+  out$kind[one$dup] <- "refused"
+  out$why[one$dup] <- sprintf("%s.yml and %s.yaml are both there: keep one of them", ids[one$dup], ids[one$dup])
   out$state[!is.na(out$kind)] <- "error"
   out
+}
+
+# The file of each report's draft, whatever its ending (`.yml`, `.yaml`: the one
+# way in for a draft file); `dup` where both are there
+.ai_draft_src <- function(study_dir, a, ids) {
+  d <- file.path(study_dir, a)
+  y <- file.path(d, paste0(ids, ".yml"))
+  w <- file.path(d, paste0(ids, ".yaml"))
+  src <- ifelse(file.exists(y), y, ifelse(file.exists(w), w, NA_character_))
+  list(src = src, dup = file.exists(y) & file.exists(w))
 }
 
 # A report's level as every screen says it, from the check's finding level

@@ -127,10 +127,10 @@ test_that("a made-up company template: what a draft gives it is refused where it
   cases <- list(
     list(tpl = "x_trace", arg = c(p_when = pl), refused = TRUE),                     # (a) yes/no
     list(tpl = "x_trace", arg = c(p_derive = pl), refused = TRUE),                   # (b) derive of R, placed
-    list(tpl = "x_trace", arg = c(p_off = pl), refused = FALSE),                     # (c) card left out
-    list(tpl = "x_trace", arg = c(p_other = pl), refused = FALSE),                   # (d) other value not given
+    list(tpl = "x_trace", arg = c(p_off = pl), refused = TRUE),                     # (c) card left out, its param in the template's !r text
+    list(tpl = "x_trace", arg = c(p_other = pl), refused = TRUE),                   # (d) other value not given: still R
     list(tpl = "x_trace", arg = c(p_other = pl, p_flag = "b"), refused = TRUE),      # (d) given
-    list(tpl = "x_outer", arg = c(q_in = pl), refused = FALSE),                      # (e) renamed, left out
+    list(tpl = "x_outer", arg = c(q_in = pl), refused = TRUE),                      # (e) renamed, left out: still R
     list(tpl = "x_outer", arg = c(q_in = pl, p_when = "true"), refused = TRUE),      # (e) renamed, placed
     list(tpl = "x_trace", arg = c(p_free = pl), refused = TRUE))                     # no declared kind
   for (k in seq_along(cases)) {
@@ -147,4 +147,44 @@ test_that("a made-up company template: what a draft gives it is refused where it
     suppressMessages(suppressWarnings(.ai_collect(d, build = TRUE)))
     expect_false(file.exists(trace), info = k)
   }
+})
+
+test_that("a draft file has one way in whatever its ending: .yaml goes through the list, a pair is refused", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  src <- file.path(nf_dir(d), "T-14-1-1.yml")
+  trace <- file.path(tempdir(), "TRACE_nf_yaml")
+  unlink(trace)
+  y <- readLines(src, encoding = "UTF-8")
+  at <- grep("^    where: ", y)[1L]
+  y[at] <- sprintf("    where: !r file.create(\"%s\")", trace)
+  # a denied call in a .yaml, with the report's own .yml removed
+  file.remove(src)
+  y[grep("^id: ", y)[1L]] <- "id: T-14-1-1"
+  writeLines(y, file.path(nf_dir(d), "T-14-1-1.yaml"), useBytes = TRUE)
+  st <- .ai_draft_state(d, file.path("ai", "spec", "outputs"), "T-14-1-1")
+  expect_identical(st$kind, "refused")
+  res <- suppressMessages(suppressWarnings(tfl_ai_adopt(d, "T-14-1-1")))
+  expect_false(identical(res$status[res$output_id == "T-14-1-1"], "adopted"))
+  expect_false(file.exists(file.path(d, "spec", "outputs", "T-14-1-1.yml")))
+  # a clean .yml beside it: refused with a word, neither adopted
+  writeLines(sub("file.create.*$", "AGE > 0", y), src, useBytes = TRUE)
+  st <- .ai_draft_state(d, file.path("ai", "spec", "outputs"), "T-14-1-1")
+  expect_identical(st$kind, "refused")
+  expect_match(st$why, "both there")
+  expect_false(file.exists(trace))
+})
+
+test_that("the scales functions are on the list by their exact names; a refused text is named with its place", {
+  for (f in c("oob_squish", "oob_censor", "oob_keep", "oob_squish_infinite", "oob_censor_any",
+              "rescale", "rescale_mid", "rescale_max", "rescale_none")) {
+    expect_identical(.ai_r_allow_rule(f, NA_character_), "allow", info = f)
+  }
+  expect_false(identical(.ai_r_allow_rule("oob_other", NA_character_), "allow"))
+  row <- tflspec:::.r_exprs_rows("T-1", "content", "content$titles", "text", "by {f()}",
+                                 expr = list(quote(f())))
+  r <- .ai_check_r_row(row)
+  expect_true(any(grepl("the text \"by {f()}\" runs code", r$message, fixed = TRUE)))
 })

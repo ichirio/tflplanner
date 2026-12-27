@@ -211,7 +211,10 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     return(add("parse", sprintf("%s (%s)", .ai_r_bad_message(e$text, e$error, identical(e$kind, "r")), where)))
   }
   p <- .ai_r_allow_calls(e$expr[[1L]])
-  add(p$kind, if (nrow(p)) sprintf("%s (%s)", p$message, where) else character())
+  # (a text that is run as code in the program -- a title's braces, say -- is named
+  # with the place: the person sees the text refused)
+  said <- if (identical(e$kind, "text") && nrow(p)) sprintf("the text \"%s\" runs code: ", e$text) else ""
+  add(p$kind, if (nrow(p)) sprintf("%s%s (%s)", said, p$message, where) else character())
 }
 
 # The check's rows: `output_id`, `part`, `item`, `level` `error`,
