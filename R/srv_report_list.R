@@ -379,7 +379,7 @@
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
     fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
-    lang = lang, folded = shiny::reactive(identical(input$side, FALSE)),
+    lang = lang,
     counts = review_counts, marks = run_marks, again = shiny::reactive(rp_again()))
   # the report list's and the runs' search: DT's own, on a hidden column
   # of the normalized text (the rows keep their numbers)
