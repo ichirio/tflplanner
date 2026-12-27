@@ -665,8 +665,11 @@
   # (a dry run on a folder not made yet: its path is not there to normalize)
   # (a study answered before: its drafts put apart first, adopted as they are)
   if (!isTRUE(dry_run)) .ai_ensure_area(dir)
-  p <- suppressWarnings(do.call(tfl_ai_prepare, a))
-  p
+  # (6-2-3-4-4: the lists on the screen are the whole ones, also when the
+  # requests are added to those there)
+  was <- options(tflplanner.ai_whole_lists = TRUE)
+  on.exit(options(was), add = TRUE)
+  suppressWarnings(do.call(tfl_ai_prepare, a))
 }
 
 # The reports of a dry run already asked for in the study's requests
