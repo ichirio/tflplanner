@@ -295,3 +295,8 @@
 "The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.","あわせて、試験のプログラムを新しい版で書き直します。手で直したプログラムは programs/.edited/ に残ります。"
 "After the renewal these reports need other names (the app does not change them; the lines are shown again after the renewal):","新しくしたあと、次の帳票は書き方を変える必要があります（アプリは書き換えません。新しくしたあとにも、この行をもう一度表示します）："
 "The comments (# ...) in %s are not kept by a save from the app. The file with them is kept as %s.","アプリで保存すると、%s の中のコメント（# …）は残りません。コメントのある元のファイルは %s に残してあります。"
+"If you go on, what you typed there is gone.","移ると、この入力は消えます。"
+"It is not in what was saved.","保存した内容には入っていません。"
+"Finish it or cancel it first.","先に追加するか、取り消してください。"
+"Files of the old ID are still in the folder: %s. Delete them if you do not need them.","前の ID のファイルがフォルダに残っています: %s。いらなければ削除してください。"
+"Another report is open now: what you typed there is gone.","別の帳票が開いたので、この入力は消えました。"
