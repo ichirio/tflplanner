@@ -181,6 +181,12 @@ test_that("a question to the AI with a subject's ID is refused, its words left a
   e <- gate_error(.ai_api_ask_text(d, "Is zztest-77-1003 in the SAF?"))
   expect_identical(e$stage, "subject")
   expect_match(.error_view(conditionMessage(e), function(x) tr(x, "ja")), "\u9001\u4fe1\u3057\u3066\u3044\u307e\u305b\u3093")
+  # its places too, each in the page's language
+  m <- "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: ai/decisions.md line 18; the text of this message."
+  ja <- .error_view(m, function(x) tr(x, "ja"))
+  expect_match(ja, "ai/decisions.md 18 \u884c\u76ee; \u3053\u306e\u9001\u4fe1\u306e\u6587\u3002?", perl = TRUE)
+  expect_no_match(ja, " line |the text")
+  expect_identical(.error_view(m), m)
   expect_identical(.ai_api_ask_text(d, " Is the SAF right? "), "Is the SAF right?")
 })
 

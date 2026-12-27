@@ -1657,6 +1657,8 @@
 "Could not write %s.","%s を書き込めませんでした。"
 "The files of this study were put back by another session while it was being saved; nothing was saved.","保存の途中で、別のセッションがこの試験のファイルを元に戻しました。何も保存していません。"
 "Nothing was sent: a subject's ID of the study's data is in what would go to the AI. Take it out and send again: %s.","送信していません。AI へ送る内容に、この試験のデータの被験者 ID が入っています。次の場所から ID を消してから、もう一度送信してください: %s。"
+"%s line %s","%s %s 行目"
+"the text of this message","この送信の文"
 "Nothing was sent: none of the study's datasets could be read, so it is not known whether a subject's ID is in what would go to the AI. Put the data files right and send again.","送信していません。試験のデータセットを 1 つも読めないため、AI へ送る内容に被験者 ID があるかを確かめられません。データのファイルを直して、もう一度送ってください。"
 "Nothing was sent: the study's list of its datasets (spec/data.yml) could not be read, so it is not known whether a subject's ID is in what would go to the AI. Put it right and send again.","送信していません。試験のデータセットの一覧（spec/data.yml）を読めないため、AI へ送る内容に被験者 ID があるかを確かめられません。一覧を直してから、もう一度送信してください。"
 "Nothing was sent: the study's data give no subject's ID yet, so none could be looked for in what would go to the AI. Send again knowing this, or give the study its data first.","送信していません。試験のデータにまだ被験者 ID がないため、AI へ送る内容に ID があるかを確かめられません。承知のうえでもう一度送信するか、先に試験へデータを入れてください。"

@@ -126,7 +126,8 @@ test_that("6-6-6-3: while a job runs the answers are saved; only 'send again' is
     expect_length(sent, 0L)
     session$setInputs(q_send = 2L)
     session$setInputs(q_send_go = 3L)
-    expect_identical(sent, list(list(answered = TRUE)))
+    # (every dataset could be read: nothing to send without)
+    expect_identical(sent, list(list(answered = TRUE, unread_ok = character())))
   })
 })
 

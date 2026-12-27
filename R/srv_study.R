@@ -452,8 +452,9 @@
   spec_modal <- function() {
     shiny::showModal(shiny::modalDialog(
       title = t("The definition files do not read"),
-      if (isTRUE(rv$draft_waits)) shiny::p(t("The changes not saved the last time this study was open are kept. The app asks about them once the files can be read.")),
-      spec_problems_ui(rv$spec, "_m"), size = "l", easyClose = TRUE,
+      spec_problems_ui(rv$spec, "_m"),
+      if (isTRUE(rv$draft_waits)) shiny::p(class = "mt-3 mb-0", t("The changes not saved the last time this study was open are kept. The app asks about them once the files can be read.")),
+      size = "l", easyClose = TRUE,
       footer = shiny::modalButton(t("Close"))))
   }
   # what changed outside tflplanner, and what was taken in
