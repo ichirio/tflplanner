@@ -669,7 +669,8 @@
     made <- attr(p, "made")
     # (the reports already there whose analysis set the TOC moved: a line each)
     set_lines <- .toc_set_lines(attr(p, "set_moved"), t)
-    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- NULL
+    of_tpl <- attr(p, "of_template")
+    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- NULL
     if (is.null(p)) return(toc_btn_ver(toc_btn_ver() + 1L))
     res <- toc_result()
     # the Topline batch into the report list's batches
@@ -717,6 +718,9 @@
         paste(new_ids, collapse = ", "))),
       if (length(made)) shiny::tagList(shiny::br(), sprintf(
         t("Analysis data made for the reports' populations: %s."), paste(made, collapse = ", "))),
+      if (length(of_tpl)) shiny::tagList(shiny::br(), sprintf(
+        t("No analysis data made for the reports made from a template (theirs are the template's): %s."),
+        paste(of_tpl, collapse = ", "))),
       lapply(set_lines, function(s) shiny::tagList(shiny::br(), s))))
   })
   .srv_keep(environment())

@@ -51,10 +51,21 @@
   for (id in ids[own]) {
     rows <- function(p) stats::setNames(lapply(sheets, function(s) .ard_rows_of(p$ard[[s]], id)), sheets)
     o <- .o_put_ard_rows(x$spec$outputs[[id]], rows(before), rows(after))
-    x <- .spec_set_output(x, id, o)
+    x <- .spec_set_report(x, id, o)
   }
   for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
   .rest_of(x, before, after, sheets)
+}
+# A report's SPEC written, and its line of the TOC's file with it when its set
+# is another now (the list on the screen shows the report's; the view and the
+# base agree after this write, so no later save would mend the line)
+.spec_set_report <- function(x, id, o) {
+  x <- .spec_in_step(x)
+  st <- x$spec$study
+  was <- x$spec$outputs[[id]]
+  set <- .o_population(o, st)
+  if (!is.null(was) && !identical(.o_population(was, st), set)) x <- .spec_set_toc_population(x, id, set)
+  .spec_set_output(x, id, o)
 }
 # `x` with what else changed from `before` to `after` (a report's line of the
 # list, the study's datasets), and the attributes `after` carries
@@ -217,6 +228,9 @@
 # A list of small rows (an analysis's conditions, its calls) with its rows
 # `was` changed to `now`; `made`: the rows as they make them
 .rows_changed <- function(items, was, now, made) {
+  # (its first row, or its last one gone)
+  if (!NROW(now)) return(NULL)
+  if (!NROW(was)) return(made)
   if (is.data.frame(items) || length(items) != NROW(was) || length(made) != NROW(now)) return(made)
   by_row <- function(d) {
     d <- d[order(suppressWarnings(as.integer(d$row))), , drop = FALSE]
