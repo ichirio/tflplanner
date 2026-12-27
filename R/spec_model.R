@@ -612,13 +612,15 @@
   cut <- !study_only && length(only) && !is.null(sp) && !is.null(sp$base) &&
     all(only %in% names(sp$where)) &&
     all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
+  .probe("cut:", cut, study_only, "only", only, "sp", !is.null(sp), "base", !is.null(sp$base), "where", all(only %in% names(sp$where)))
   if (cut) {
-    now <- tryCatch(.spec_bridge(body, meta, style, scl, sco, seed, only = only), error = function(e) NULL)
+    now <- tryCatch(.spec_bridge(body, meta, style, scl, sco, seed, only = only), error = function(e) { .probe("now:", conditionMessage(e)); NULL })
     was <- if (!is.null(now)) tryCatch(.spec_bridge(sp$base, sp$meta, style, scl, sco, seed, only = only),
-                                       error = function(e) NULL)
+                                       error = function(e) { .probe("was:", conditionMessage(e)); NULL })
     own <- function(b) b$text[!vapply(names(b$text), function(r)
       .spec_part(r)$kind %in% c("output", "toc"), NA)]
     if (is.null(now) || is.null(was) || !identical(own(now), own(was))) {
+      if (!is.null(now) && !is.null(was)) .probe("own:", utils::capture.output(print(all.equal(own(now), own(was)))))
       for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
       now <- was <- NULL
       cut <- FALSE

@@ -31,6 +31,7 @@
   s
 }
 
+.probe <- function(...) options(probe = c(getOption("probe"), paste(unlist(list(...)), collapse = " ")))
 .merge_saved <- function(study, base, home) {
   # (nobody saved since this session did: the state on disk is the one it
   # wrote, from the planner it is based on -- nothing to merge, #417)
@@ -42,6 +43,7 @@
   }
   st <- .read_state(study$meta$study_id, home)
   if (is.null(st)) return(study)
+  .probe("merge: seen", !is.null(seen), "md5", identical(unname(tools::md5sum(f)), seen$md5), "planner", identical(base$planner, seen$planner), utils::capture.output(print(all.equal(base$planner, seen$planner))))
   disk <- .study_from_state(st)
   base$planner <- .study_spec_keys(base$planner)
   study$planner <- .study_spec_keys(study$planner)
@@ -137,6 +139,8 @@
       clash <- c(clash, paste0("report:", id))
     }
   }
+  .probe("spec: took", took, "outs", names(outs), "clash", clash,
+         unlist(lapply(names(outs), function(id) utils::capture.output(print(all.equal(there$outputs[[id]], was$outputs[[id]])))))[1:6])
   if (length(clash)) return(list(planner = p, clash = clash))
   if (length(took)) {
     sp <- p$spec

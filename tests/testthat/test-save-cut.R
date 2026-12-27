@@ -78,7 +78,10 @@ test_that("a save bridges the edited reports alone and writes the same files as 
     },
     .spec_ahead_reports = function(p) if (cut) ahead(p),
     .spec_bridge = function(..., only = NULL) {
-      if (is.null(only)) whole <<- whole + 1L
+      if (is.null(only)) {
+        whole <<- whole + 1L
+        if (cut) .probe("whole by", vapply(sys.calls(), function(x) substr(paste(deparse(x[[1L]]), collapse = ""), 1L, 40L), ""))
+      }
       real(..., only = only)
     })
     list(first = first, whole = n, second = save_cut_files(s$path),
@@ -92,7 +95,9 @@ test_that("a save bridges the edited reports alone and writes the same files as 
     }
   }
   for (k in names(edits)) {
+    options(probe = character())
     a <- saved(edits[[k]], TRUE)
+    if (k == "description") expect_identical(getOption("probe"), character())
     b <- saved(edits[[k]], FALSE)
     expect_identical(a$first, b$first, label = paste(k, "saved: the files"))
     expect_identical(a$second, b$second, label = paste(k, "then another save: the files"))
