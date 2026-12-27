@@ -67,7 +67,9 @@
     path <- tryCatch(find.package(pkg, quiet = TRUE), error = function(e) character())
     got <- NULL
     if (length(path) == 1L) {
-      info <- tryCatch(readRDS(file.path(path, "Meta", "nsInfo.rds")), error = function(e) NULL)
+      # (a package with no index, base among them, has no list: no warning)
+      f <- file.path(path, "Meta", "nsInfo.rds")
+      info <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
       if (is.list(info) && !length(info$exportPatterns)) got <- as.character(info$exports)
     }
     assign(pkg, got, envir = .ai_r_exports_memo)

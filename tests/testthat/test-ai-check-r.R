@@ -425,3 +425,9 @@ test_that("functions named in a text, models with their formula as a text, and t
   expect_match(named("mutate"), "`mutate` is the name of a function of the list: give this data row or object another name", fixed = TRUE, all = FALSE)
   expect_match(named("own_mean"), "`own_mean` is the name of a function of the study's own", fixed = TRUE, all = FALSE)
 })
+
+test_that("the exports of base, which has no index, are asked for without a warning", {
+  expect_no_warning(r <- .ai_r_exports("base"))
+  expect_null(r)
+  expect_no_warning(.ai_r_exports("stats"))
+})
