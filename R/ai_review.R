@@ -120,6 +120,8 @@
       lv <- md$levels[md$variable %in% cl$variable[i] & !is.na(md$levels)]
       if (!length(lv)) next
       lv <- unique(trimws(unlist(strsplit(lv, "|", fixed = TRUE))))
+      # (values counted and not named: the code may be one of them)
+      if (any(grepl("^and [0-9]+ values?, (each )?of one subject$", lv))) next
       if (!is.na(cl$value[i]) && !trimws(cl$value[i]) %in% lv) {
         add(.ai_rv("K15", output_id = cl$output_id[i], sheet = "codelists",
                    row = as.character(i), field = "value",

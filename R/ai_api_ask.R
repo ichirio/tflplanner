@@ -172,6 +172,10 @@ tfl_ai_api_ask <- function(study_dir, question, text = NULL, connection = NULL, 
   body <- .ai_api_ask_body(study_dir, conn, q, talk$turns, text)
   if (isTRUE(dry_run)) return(.ai_api_ask_estimate(conn, body))
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
+  if (.ai_summary_old(study_dir)) {
+    .ai_summary_renew(study_dir, "tfl_ai_api_ask()", .ai_api_stop, look = TRUE)
+    body <- .ai_api_ask_body(study_dir, conn, q, talk$turns, text)
+  }
   res <- .ai_api_send(conn, body, study_dir)$response
   u <- .ai_api_usage(res, conn$model)
   cost <- .ai_api_round_cost(res, conn$model)

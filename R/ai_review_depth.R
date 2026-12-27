@@ -17,7 +17,8 @@
 # part's own)?  What its own content code reads is seen at the build
 .ai_reads_records <- function(o) {
   dataset <- function(d) identical(as.character(d$source %||% "")[1L], "dataset")
-  identical(o$kind, "listing") || dataset(o$data) ||
+  # (an analysis by subject is records too: .ai_by_subject())
+  identical(o$kind, "listing") || dataset(o$data) || .ai_by_subject(o) ||
     (!inherits(o$content, "tfl_r") &&
        any(vapply(o$content, function(it) tflspec::.is_part(it), NA)) &&
        any(vapply(tflspec::.content_parts(o$content), function(p) dataset(p$data), NA)))
@@ -58,8 +59,9 @@
 # cells (level 2), then its pages as R lays them out (level 3).  `doc`:
 # the report as built (tfl_report()).  A listing, a table that reads
 # records (`records`), or one with a subject's id in a cell gives no cell
-# text: counts only (6-6-4-3-2, .ai_table_facts()'s `hidden`).
-.ai_table_facts <- function(doc, id, ids = .ai_no_ids, records = FALSE) {
+# text: counts only (6-6-4-3-2, .ai_table_facts()'s `hidden`).  In a table of
+# groups a category one subject alone has (`alone`) is not named.
+.ai_table_facts <- function(doc, id, ids = .ai_no_ids, records = FALSE, alone = character()) {
   lay <- suppressWarnings(rtfreporter::rtf_layout(doc))
   geo <- .ai_page_geometry(doc)
   segs <- list()
@@ -72,12 +74,23 @@
   }
   if (!length(segs)) return(sprintf("# %s: no table was laid out.", id))
   first <- segs[[1L]]$content
-  hidden <- records || any(vapply(segs, function(s) {
+  # (a subject in a page's title is a table of single subjects, whatever its cells)
+  titles <- as.character(unlist(c(doc$sections, lapply(segs, function(s) s$section)), use.names = FALSE))
+  hidden <- records || .ai_titles_hold_id(titles, ids) || any(vapply(segs, function(s) {
     d <- .ai_cells(s$content)
     # (a row's label that is a number can be a subject's id too)
     .ai_holds_id(unlist(d, use.names = FALSE), ids$subject) ||
       (length(d) && any(.ai_ids_among(.ai_label(d[[1L]]), ids$subject)))
   }, NA))
+  # (its cells and its header as they are told, beside those it has: the lines are
+  # counted on the table's own)
+  if (length(alone)) {
+    segs <- lapply(segs, function(s) {
+      s$content$told <- alone
+      s
+    })
+    first <- segs[[1L]]$content
+  }
   pages <- .ai_pages_facts(segs, geo, length(lay$pages), doc$sections, ids, hidden)
   over <- attr(pages, "over")
   c(sprintf("# %s: what R made, in words (read this, not the RTF)", id),
@@ -102,7 +115,12 @@
 
 # A header row's cells: their text and the columns each spans (a spanner
 # is a list of from, to, label)
-.ai_header_cells <- function(h) {
+.ai_header_cells <- function(h, alone = NULL) {
+  if (length(alone)) {
+    x <- .ai_header_cells(h)
+    x$text <- .ai_alone_out(x$text, alone)
+    return(x)
+  }
   if (!is.list(h)) return(list(text = as.character(h), from = seq_along(h), to = seq_along(h)))
   sp <- function(x, k) if (is.list(x)) as.integer(x[[k]]) else NA_integer_
   text <- vapply(h, function(x) if (is.list(x)) as.character(x$label %||% "") else paste(x, collapse = " "), "")
@@ -115,18 +133,20 @@
 # A row's label without its indent
 .ai_label <- function(x) trimws(x, whitespace = "[\\h\\v]")
 
-# A table's cells as text: the data's columns, each a character vector
-.ai_cells <- function(tb) {
+# A table's cells as text: the data's columns, each a character vector;
+# `told` TRUE: as the AI may have them (.ai_alone_out())
+.ai_cells <- function(tb, told = FALSE) {
   d <- tb$data
   as.data.frame(lapply(d, function(v) {
     v <- as.character(v)
     v[is.na(v)] <- ""
+    if (told) v <- .ai_alone_out(v, tb$told)
     v
   }), stringsAsFactors = FALSE, optional = TRUE)
 }
 
 .ai_rows_line <- function(tb, lead) {
-  d <- .ai_cells(tb)
+  d <- .ai_cells(tb, told = TRUE)
   if (!nrow(d)) return(sprintf("%s: no rows", lead))
   sprintf("%s: %d rows, the first \"%s\", the last \"%s\"", lead, nrow(d),
           .ai_label(d[[1L]][1L]), .ai_label(d[[1L]][nrow(d)]))
@@ -134,7 +154,7 @@
 
 # A column's header text: its cells of every header row
 .ai_column_names <- function(tb) {
-  rows <- lapply(.ai_header_rows(tb), .ai_header_cells)
+  rows <- lapply(.ai_header_rows(tb), .ai_header_cells, alone = tb$told)
   vapply(seq_len(ncol(tb$data)), function(j) {
     x <- unlist(lapply(rows, function(h) {
       sub(" [[]columns [0-9]+-[0-9]+[]]$", "", h$text[which(h$from <= j & h$to >= j)])
@@ -146,7 +166,7 @@
 }
 
 .ai_rtftable_facts <- function(tb, ids = .ai_no_ids, hidden = FALSE) {
-  d <- .ai_cells(tb)
+  d <- .ai_cells(tb, told = TRUE)
   n_blank <- length(tb$blank_rows)
   row_text <- function(i) {
     x <- paste(unlist(d[i, ], use.names = FALSE), collapse = " | ")
@@ -175,7 +195,7 @@
   head <- c(sprintf("%d columns, %d rows (and %d blank rows between them).", ncol(d), nrow(d), n_blank),
             "Header:",
             vapply(seq_along(.ai_header_rows(tb)), function(k) {
-              sprintf("  %d: %s", k, paste(.ai_header_cells(.ai_header_rows(tb)[[k]])$text, collapse = " | "))
+              sprintf("  %d: %s", k, paste(.ai_header_cells(.ai_header_rows(tb)[[k]], tb$told)$text, collapse = " | "))
             }, ""),
             if (!is.null(widths)) sprintf("Widths: %s", widths))
   if (hidden) {
@@ -260,11 +280,13 @@
   differs <- if (hidden) vapply(names(texts[[1L]]), function(k) length(unique(lapply(texts, `[[`, k))) > 1L, NA)
   said <- function(k, x) {
     if (isTRUE(differs[k])) return(sprintf("  %s: differs from page to page (not shown)", k))
+    x <- .ai_alone_out(x, segs[[1L]]$content$told, within = TRUE)
     if (length(x)) paste0("  ", k, ": ", paste(.ai_no_subjects(x, ids), collapse = " / "))
   }
   one <- function(s) {
     tb <- s$content
     d <- .ai_cells(tb)
+    label <- .ai_alone_out(.ai_label(d[[1L]]), tb$told)
     w <- tb$col_rel_width
     cw <- if (length(w) == ncol(d)) geo$width * w / sum(w) else rep(geo$width / max(ncol(d), 1L), ncol(d))
     row_lines <- if (nrow(d)) {
@@ -293,7 +315,7 @@
     c(sprintf("Page %d: %d title lines, %d header lines, %d rows (%d blank), %d footnote lines: about %d lines; %s.",
               s$page, title_lines, head_lines, nrow(d), length(tb$blank_rows), foot_lines, used, fit),
       if (wrapped) sprintf("  %d rows wrap onto more lines (a cell wider than its column).", wrapped),
-      if (nrow(d) && !hidden) sprintf("  The first row \"%s\", the last \"%s\".", .ai_label(d[[1L]][1L]), .ai_label(d[[1L]][nrow(d)])),
+      if (nrow(d) && !hidden) sprintf("  The first row \"%s\", the last \"%s\".", label[1L], label[nrow(d)]),
       said("Title", tl),
       said("Footnotes", fl),
       said("Page header", ph),
@@ -308,12 +330,13 @@
 # The program and the facts beside a report's RTF (`f`): `<id>.R`, and
 # for a table or a listing `<id>-facts.txt` (a figure's are its own,
 # beside its PNG).  A failure here is the facts', not the build's.
-.ai_review_write <- function(o, st, id, f, doc = NULL, ids = .ai_no_ids, records = FALSE) {
+# `by_subject`: as .ai_fig_summary_only()'s
+.ai_review_write <- function(o, st, id, f, doc = NULL, ids = .ai_no_ids, records = FALSE, alone = character(), by_subject = TRUE) {
   base <- sub("\\.rtf$", "", f)
   tryCatch(writeLines(.ai_report_program(o, st, id), paste0(base, ".R"), useBytes = TRUE),
            error = function(e) NULL)
   if (!is.null(doc)) {
-    facts <- tryCatch(.ai_table_facts(doc, id, ids, records = records || .ai_reads_records(o)),
+    facts <- tryCatch(.ai_table_facts(doc, id, ids, records = records || .ai_reads_records(o) || (.ai_has_custom(o) && by_subject), alone = alone),
                       error = function(e) {
       sprintf("# %s: the facts could not be read: %s", id,
               .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))

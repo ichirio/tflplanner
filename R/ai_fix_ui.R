@@ -69,7 +69,7 @@
 }
 
 # `x` the dry run's list, `adopted` whether the report is in the study
-.ai_fix_modal <- function(id, x, conn, adopted, ns, t, unread = character()) {
+.ai_fix_modal <- function(id, x, conn, adopted, ns, t, unread = character(), summary = NULL) {
   shiny::modalDialog(
     title = sprintf(t("Mend %s through the AI"), id), size = "l",
     shiny::tags$label(class = "form-label", `for` = ns("mend_text"), t("What the check found (sent as it stands)")),
@@ -87,11 +87,9 @@
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
       shiny::tags$li(sprintf(t("Sends about %s tokens. It costs once more. The AI may need more rounds until the check passes."),
                              format(signif(x$tokens, 2), big.mark = ",", scientific = FALSE)))),
-    .ai_unread_said(unread, t),
-    footer = shiny::tagList(
-      shiny::modalButton(t("Cancel")),
-      shiny::actionButton(ns("mend_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
+    .ai_summary_said(summary, t),
+    if (is.null(summary$error)) .ai_unread_said(unread, t),
+    footer = .ai_send_footer(ns("mend_go"), t, summary))
 }
 
 # The server part, in the AI module.  Gives list(why(): why the buttons are
@@ -128,12 +126,13 @@ ai_fix_server <- function(input, output, session, path, t, guarded = identity, j
   open <- function(id) {
     p <- path()
     if (is.null(p) || nzchar(.ai_fix_why(p, shiny::isolate(jobs()), t))) return(invisible())
+    summary <- .ai_summary_ready(p)
     x <- guarded(suppressMessages(tfl_ai_api_start(p, fix = id, dry_run = TRUE)))
     if (is.null(x)) return(invisible())
     armed <<- list(p = p, id = id, unread = .ai_subject_ids(p)$unread)
     adopted <- file.exists(file.path(tflspec::.study_path("outputs", p), paste0(id, ".yml")))
     # (long findings: the body scrolls, the buttons stay in sight)
-    m <- .ai_fix_modal(id, x, tfl_ai_api_study_connection(p), adopted, session$ns, t, armed$unread)
+    m <- .ai_fix_modal(id, x, tfl_ai_api_study_connection(p), adopted, session$ns, t, armed$unread, summary)
     shiny::showModal(htmltools::tagQuery(m)$find(".modal-dialog")$addClass("modal-dialog-scrollable")$allTags())
   }
   shiny::observeEvent(input$mend_go, {

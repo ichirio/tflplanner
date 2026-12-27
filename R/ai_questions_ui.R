@@ -306,20 +306,20 @@ ai_questions_panel <- function(ns, t) {
 }
 
 # The dialog before the requests are sent again
-.ai_questions_modal <- function(send, conn, ns, t, study_dir, unread = character()) {
+.ai_questions_modal <- function(send, conn, ns, t, study_dir, unread = character(), summary = NULL) {
+  goes <- is.null(summary$error)
   shiny::modalDialog(
     title = t("Send again the requests an answer changes"),
     shiny::tags$ul(
       shiny::tags$li(sprintf(t("Requests: %d (%s)"), length(send), paste(send, collapse = ", "))),
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), conn$name, conn$model %||% "-")),
       .ai_again_said(study_dir, send, t)),
-    shiny::p(.ai_api_sends_said(t)),
-    .ai_unread_said(unread, t),
-    shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
-    footer = shiny::tagList(
-      shiny::modalButton(t("Cancel")),
-      shiny::actionButton(ns("q_send_go"), t("Send"), class = "btn-primary",
-                          onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
+    # (nothing can be sent: why, and no word on a send)
+    if (goes) shiny::p(.ai_api_sends_said(t)),
+    .ai_summary_said(summary, t),
+    if (goes) .ai_unread_said(unread, t),
+    if (goes) shiny::div(class = "alert alert-warning py-2 mb-0", t("These requests are sent once more. It costs once more.")),
+    footer = .ai_send_footer(ns("q_send_go"), t, summary))
 }
 
 # The server part, in the AI module: `path()` the study's folder, `jobs()`
@@ -569,7 +569,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     c0 <- can()
     if (!length(c0$send) || nzchar(c0$why) || n_dirty() || is.null(c0$conn)) return()
     armed <<- list(p = path(), unread = .ai_subject_ids(path())$unread)
-    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path(), armed$unread))
+    shiny::showModal(.ai_questions_modal(c0$send, c0$conn, ns, t, path(), armed$unread, .ai_summary_ready(path())))
   })
   shiny::observeEvent(input$q_send_go, {
     a <- armed

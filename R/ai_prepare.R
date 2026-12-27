@@ -428,6 +428,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   # (what the workbook's reading could not find, as the numbers left it)
   hint <- .ai_shell_hint(shell)
   sets <- NULL
+  written_kept <- NULL
   if (dry && identical(unit, "sheet") && !is.null(shell$shells)) {
     # the shell sheets' requests (as written)
     sz <- size %||% 1L
@@ -478,10 +479,22 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # 6-2-7-3 (3): instruction files of another version made again first
     # (one line names the backup); then the package-made instruction files
     # as they are, for the backup of what this call replaces
+    # (the stops of the requests' writing -- a report asked for already, requests
+    # there -- come before anything is replaced: the instruction files, the
+    # data.yml's sets, the summary, the sheets' text)
+    was <- options(tflplanner.ai_requests_check = TRUE)
+    tryCatch(tfl_ai_write_requests(dir, shell, ad, size = size, language = language,
+                                   max_chars = max_chars, workbook = workbook,
+                                   overwrite = if (isTRUE(add)) overwrite else TRUE, add = add,
+                                   templates = templates, unit = unit, outputs = outputs), finally = options(was))
     .ai_kit_remake(dir)
     kit_snap <- .ai_kit_snapshot(dir)
     sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
     files <- c(files, .ai_toc_sets_add(dir, sets))
+    # (the files made from the data a person edited are kept: .ai_written_keep())
+    written_snap <- .ai_written_snapshot(dir)
+    # (and when a later step stops)
+    on.exit(if (!is.null(written_snap)) .ai_written_keep(dir, written_snap, fn), add = TRUE)
     tflspec::.ai_write_text(format(ad), file.path(ai, "adam_summary.md"))
     # a workbook added: its text beside the first's
     shell_md <- if (isTRUE(add)) {
@@ -632,13 +645,16 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # the versions that made them recorded
     .ai_kit_backup(dir, kit_snap, fn)
     .ai_kit_record(dir)
+    written_kept <- .ai_written_keep(dir, written_snap, fn)
+    .ai_written_record(dir, written_snap)
+    written_snap <- NULL
   }
   structure(list(requests = req, toc = tc, shells = shl, counts = counts,
                  sheets = shell$sheets, numbers = nums, adam = ad, data_paths = data_paths,
                  populations = sets,
                  files = unique(files), hint = hint, next_steps = nxt, dry_run = dry,
                  agent_prompt = agent_prompt, agent_files = agent_files,
-                 templates = templates,
+                 templates = templates, written_kept = written_kept,
                  workbook = basename(toc)),
             class = "tfl_ai_prepared")
 }

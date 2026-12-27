@@ -144,8 +144,8 @@
 .ai_claude_md_text <- function() c(.ai_claude_md_marker, "@AGENTS.md")
 
 # ai/.claude/settings.json (Claude Code's project settings): the one command
-# the agent may run, the files it may write, no installs, no network, and no
-# file outside ai/
+# the agent may run, the files it may write, no installs, no network, no
+# file outside ai/ and none of ai/.backup/ (old copies, for the person only)
 .ai_claude_settings <- function() {
   list(permissions = list(
     allow = c("Bash(Rscript ../run.R *)",
@@ -154,7 +154,7 @@
               "Edit(progress.md)", "Write(progress.md)",
               "Edit(questions-end.md)", "Write(questions-end.md)"),
     deny = c("Bash(pip *)", "Bash(curl *)", "Bash(wget *)", "Bash(Rscript -e *)",
-             "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)"),
+             "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)", "Read(.backup/**)"),
     blockReadsOutsideWorkingDirectories = TRUE,
     blockWritesOutsideWorkingDirectories = TRUE))
 }

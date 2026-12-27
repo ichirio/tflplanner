@@ -181,7 +181,7 @@ ai:
 
 | 読むもの | 読まないもの |
 |---|---|
-| 渡された依頼と、そこに名前のあるファイル: `ai/instructions-*.md`、`ai/templates.md`、`ai/adam_summary.md`、`spec/data.yml`、`spec/defaults.yml`、`ai/decisions.md`、`ai/reference/`（会社の規約とヒント。あるとき） | **XPT ファイル**、レコードを含むデータ全般（被験者 ID、日付、結果）。ほかのフォルダ、ほかのファイル |
+| 渡された依頼と、そこに名前のあるファイル: `ai/instructions-*.md`、`ai/templates.md`、`ai/adam_summary.md`、`spec/data.yml`、`spec/defaults.yml`、`ai/decisions.md`、`ai/reference/`（会社の規約とヒント。あるとき） | **XPT ファイル**、レコードを含むデータ全般（被験者 ID、日付、結果）。`ai/.backup/`（前のファイルの控え。見るのは人だけ）。ほかのフォルダ、ほかのファイル |
 
 会社が試験データに使うことを認めた AI を使ってください。エージェントに渡るのは
 ADaM の要約で、データではありません。`AGENTS.md` に、開いてよいものが書かれます。
