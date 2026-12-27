@@ -780,9 +780,12 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # the TOC's where the report has none or what the last TOC said; edited
   # or cleared here, it stays unless chosen (`use_toc`: "<id>|info|<name>")
   # (written where the report has none, even when it prints the same from
-  # its default: the TOC's information is the report's from now on)
+  # its default: the TOC's information is the report's from now on -- but
+  # the analysis set's text: the one the data's set gives is not written,
+  # or the header would go on saying it after the set is changed)
+  prints <- if (any(lengths(attr(spec, "populations")))) .toc_printed(x) else function(id) character()
   for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
-    inf <- .toc_info_changes(x, spec, last, id)
+    inf <- .toc_info_changes(x, spec, last, id, prints(id)["OUTPUT_POPULATION"])
     for (j in seq_len(nrow(inf))) {
       k <- inf$name[j]
       if (inf$action[j] %in% c("add", "update") ||
