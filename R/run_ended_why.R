@@ -35,7 +35,8 @@
   i <- grep("^The run was not started: it would read or write outside its batch folder", lines)[1L]
   if (!is.na(i)) {
     return(out("paths", t("The run was not started: a program reads or writes a file outside the study folder."),
-               t("Move the file into the study folder (data in data/), then start again."), after(i)))
+               t("Copy the file under the study's data/ folder (ADaM: data/adam/), write its path on the Datasets screen as data/adam/<file name>, save, then start again."),
+               .run_paths_detail(after(i, 400L), t)))
   }
   i <- grep("^The run was not started: a selected report reads the ARD", lines)[1L]
   if (!is.na(i)) {
@@ -68,8 +69,45 @@
                c(substr(msg, 1L, 400L), if (length(at)) paste0(t("Where:"), " ", at))))
   }
   last <- utils::tail(lines[nzchar(trimws(lines))], 8L)
-  out("unknown", t("The run ended before it began."),
+  out("unknown", t("The run was not started: it stopped before its run folder was made."),
       t("If it happens again, tell the person in charge and give these lines."), substr(last, 1L, 300L))
+}
+
+# The lines of a refusal for paths: a data path the study cannot run with said once
+# for the file, with the reports whose programs read it (the runner says it once
+# for each program), each reason a sentence of its own for t(); any other line (a
+# study source file, a string of the study's code with its file and line) as the
+# output has it
+.run_paths_detail <- function(d, t = tr) {
+  out_re <- "^Data path '(.*?)' \\((.*?)\\) (.*?), outside the study folder: "
+  map_re <- "^Data path '(.*?)' \\((.*?)\\) is not mapped to a data-folder variable: "
+  m1 <- regmatches(d, regexec(out_re, d))
+  m2 <- regmatches(d, regexec(map_re, d))
+  kind <- rep(NA_character_, length(d))
+  file <- prog <- rep("", length(d))
+  for (i in seq_along(d)) {
+    if (length(m1[[i]]) == 4L) {
+      kind[i] <- if (grepl("absolute", m1[[i]][4L])) "abs" else if (grepl("[.][.]", m1[[i]][4L])) "dots" else "empty"
+      file[i] <- m1[[i]][2L]; prog[i] <- m1[[i]][3L]
+    } else if (length(m2[[i]]) == 3L) {
+      kind[i] <- "map"; file[i] <- m2[[i]][2L]; prog[i] <- m2[[i]][3L]
+    }
+  }
+  hit <- !is.na(kind)
+  rep_id <- sub("[.][Rr]$", "", basename(prog))
+  key <- paste(kind, file, sep = "\r")
+  first <- which(hit)[match(unique(key[hit]), key[hit])]
+  fmt <- c(abs = t("%s lies outside the study folder (full path). Read by: %s"),
+           dots = t("%s lies outside the study folder (a path with .. in it). Read by: %s"),
+           empty = t("A data path is empty (%s). Read by: %s"),
+           map = t("%s is not in a data folder of the study (data/adam, data/sdtm, data/other). Read by: %s"))
+  out <- d
+  for (i in first) {
+    k <- key == key[i] & hit
+    out[i] <- sprintf(fmt[[kind[i]]], file[i], paste(unique(rep_id[k]), collapse = ", "))
+  }
+  out[hit & !seq_along(d) %in% first] <- NA_character_
+  unique(out[!is.na(out)])
 }
 
 # The Runs page's box for it: dismissable, with its detail lines
