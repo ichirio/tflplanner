@@ -497,6 +497,38 @@ tfl_ai_api_answer <- function(study_dir, answers) {
   invisible(out)
 }
 
+# The answers of a study that stand at another request's reports: earlier
+# versions looked a default's line up by the question's number alone, and
+# wrote the answer over another request's.  A data frame: request, id,
+# decision (the line's id), at (its reports), own (the request's), other (the
+# request whose question of that number lost its default, NA for none).  An
+# answer that was lost altogether has left no trace: its question stands there
+# without an answer
+.ai_api_answers_misplaced <- function(study_dir) {
+  dec <- tfl_ai_decisions_read(study_dir)
+  ids <- .ai_api_request_ids(study_dir)
+  rx <- "^(?:answered before|answer),\\s*(Q[0-9]+),\\s*(.*)$"
+  src <- ifelse(is.na(dec$source), "", dec$source)
+  at <- which(grepl(rx, src, perl = TRUE))
+  request <- trimws(sub(rx, "\\2", src[at], perl = TRUE))
+  scope <- lapply(strsplit(dec$scope[at], ",", fixed = TRUE), trimws)
+  bad <- vapply(seq_along(at), function(i) {
+    own <- ids[[request[i]]]
+    length(own) > 0L && length(scope[[i]]) > 0L && !any(scope[[i]] %in% own) && all(scope[[i]] %in% unlist(ids, use.names = FALSE))
+  }, NA)
+  at <- at[bad]
+  id <- sub(rx, "\\1", src[at], perl = TRUE)
+  q <- if (length(at)) tfl_ai_api_questions(study_dir)
+  other <- vapply(seq_along(at), function(i) {
+    r <- names(ids)[vapply(ids, function(x) any(scope[[which(bad)[i]]] %in% x), NA)]
+    hit <- r[r %in% q$request[q$id %in% id[i] & !q$answered & !q$blocker]]
+    if (length(hit)) hit[1L] else NA_character_
+  }, "")
+  data.frame(request = request[bad], id = id, decision = dec$id[at], at = dec$scope[at],
+             own = vapply(request[bad], function(r) paste(ids[[r]], collapse = ", "), "", USE.NAMES = FALSE),
+             other = other, stringsAsFactors = FALSE)
+}
+
 # The rows of `q` (tfl_ai_api_questions()) that `a` (request -- NA: any --, id)
 # names: one each, else a stop
 .ai_api_question_at <- function(q, a) {

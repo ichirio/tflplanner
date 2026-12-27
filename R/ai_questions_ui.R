@@ -308,6 +308,20 @@ ai_questions_panel <- function(ns, t) {
       }))))
 }
 
+# Answers an earlier version wrote at another request's report
+# (.ai_api_answers_misplaced()): what to put right in ai/decisions.md.  Nothing
+# is changed by itself
+.ai_questions_wrong <- function(w, t) {
+  if (is.null(w) || !nrow(w)) return(NULL)
+  shiny::div(class = "alert alert-warning py-2 small mb-2 aq-wrong", role = "alert", lapply(seq_len(nrow(w)), function(i) {
+    shiny::div(
+      sprintf(t("The answer to %s of %s stands at %s, a report of another request: an earlier version wrote it there. In ai/decisions.md, line %s, put %s into the square brackets."),
+              w$id[i], w$request[i], w$at[i], w$decision[i], w$own[i]),
+      if (!is.na(w$other[i])) paste0(" ", sprintf(t("Then answer %s of %s again, also when its default is right: its line was written over."),
+                                                  w$id[i], w$other[i])))
+  }))
+}
+
 # The dialog before the requests are sent again
 .ai_questions_modal <- function(send, conn, ns, t, study_dir, unread = character(), summary = NULL) {
   goes <- is.null(summary$error)
@@ -374,7 +388,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     if (is.null(p)) return(read(NULL))
     reads <<- reads + 1L
     read(tryCatch(list(p = p, q = tfl_ai_api_questions(p), send = .ai_api_answered(p)$send,
-                       before = .ai_api_answers_before(p)),
+                       before = .ai_api_answers_before(p), wrong = .ai_api_answers_misplaced(p)),
                   error = function(e) list(p = p, q = NULL, send = character(), before = NULL)))
   })
 
@@ -496,10 +510,14 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   })
   output$q_note <- shiny::renderUI({
     q <- read()$q
-    if (is.null(q) || !nrow(q) || !any(q$blocker & !q$answered)) return(NULL)
-    shiny::div(class = "small text-danger mb-2",
-               sprintf(t("%d questions need an answer: without it their requests' drafts are not written."),
-                       sum(q$blocker & !q$answered)))
+    n <- if (is.null(q)) 0L else sum(q$blocker & !q$answered)
+    if (!n && !NROW(read()$wrong)) return(NULL)
+    shiny::tagList(
+      .ai_questions_wrong(read()$wrong, t),
+      if (n) {
+        shiny::div(class = "small text-danger mb-2",
+                   sprintf(t("%d questions need an answer: without it their requests' drafts are not written."), n))
+      })
   })
   output$q_before <- shiny::renderUI(.ai_questions_before(read()$before, t))
 

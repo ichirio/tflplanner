@@ -36,3 +36,5 @@
 "Reading the questions","質問を読み込み中"
 "No question %s of request %s: see tfl_ai_api_questions().","依頼 %2$s に質問 %1$s はありません。tfl_ai_api_questions() で確かめてください。"
 "Not saved yet: saving takes the answer back, and the default holds again.","まだ保存していません。保存すると回答を取り消し、デフォルトに戻ります。"
+"The answer to %s of %s stands at %s, a report of another request: an earlier version wrote it there. In ai/decisions.md, line %s, put %s into the square brackets.","%s（%s）の答えが、別の依頼の帳票 %s のところに書かれています。前のバージョンが書いたものです。ai/decisions.md の %s の行で、[ ] の中を %s に直してください。"
+"Then answer %s of %s again, also when its default is right: its line was written over.","そのあと、%s（%s）にもう一度答えてください。デフォルトのままでよいときも必要です（その行が上書きされています）。"

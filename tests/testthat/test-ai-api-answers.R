@@ -216,3 +216,41 @@ test_that("6-6-6-4: a request's own rounds: a question repeated is kept once, a 
   expect_identical(stats::setNames(x$decision, x$topic)[c("arm", "order")], c(arm = "TRT01P", order = "by age"))
 })
 
+test_that("6-6-6-4: an answer an earlier version wrote at another request's report is named, with what to do; nothing is changed", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  ask <- function(request, text, blocker = FALSE) {
+    .ai_api_questions_write(d, withr::local_tempdir(), request, list(list(id = "Q1", text = text, blocker = blocker)))
+  }
+  ask("demographics-1", "Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A")
+  ask("labs-1", "Q1 BLOCKER [labs-1] T-14-3-5: which parameters?", blocker = TRUE)
+  expect_identical(nrow(.ai_api_answers_misplaced(d)), 0L)
+  f <- file.path(d, "ai", "decisions.md")
+  # (as it stood after the earlier version's save)
+  tfl_ai_decisions_write(d, data.frame(scope = "T-14-1-1", topic = "arm", decision = "ALT and AST", source = "answer, Q1, labs-1"))
+  was <- readLines(f)
+  w <- .ai_api_answers_misplaced(d)
+  expect_identical(w[c("request", "id", "at", "own", "other")],
+                   data.frame(request = "labs-1", id = "Q1", at = "T-14-1-1", own = "T-14-3-5", other = "demographics-1"))
+  shiny::testServer(function(input, output, session) {
+    ai_questions_server(input, output, session, path = shiny::reactiveVal(d), t = identity)
+  }, {
+    session$flushReact()
+    x <- gsub("\\s+", " ", as.character(output$q_note$html))
+    expect_match(x, "The answer to Q1 of labs-1 stands at T-14-1-1", fixed = TRUE)
+    expect_match(x, "line D1, put T-14-3-5 into the square brackets", fixed = TRUE)
+    expect_match(x, "Then answer Q1 of demographics-1 again", fixed = TRUE)
+  })
+  expect_identical(readLines(f), was)
+  # put right as it says
+  tflspec::.ai_write_text(sub("[T-14-1-1]", "[T-14-3-5]", was, fixed = TRUE), f)
+  suppressMessages(tfl_ai_api_answer(d, list(`demographics-1:Q1` = "TRT01A")))
+  expect_identical(nrow(.ai_api_answers_misplaced(d)), 0L)
+  # a scope of one's own words, a dataset or more reports than the request's: no fault
+  for (s in c("all", "ADAE", "T-14-3-5, T-14-1-1")) {
+    tflspec::.ai_write_text(sub("[T-14-1-1]", paste0("[", s, "]"), was, fixed = TRUE), f)
+    expect_identical(nrow(.ai_api_answers_misplaced(d)), 0L, info = s)
+  }
+})
+
