@@ -644,7 +644,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' @param again With `make_data`, also for the reports taken in before
 #'   (those deleted since are made again).
 #' @return The `tflplanner`, with attributes `made` (the analysis data
-#'   made) and `set_moved`.
+#'   made), `set_moved` and `of_template` (the reports made from a template,
+#'   whose analysis data stay the template's).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -689,7 +690,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # (all in one write, .write_report_population(): where each report's data
   # keeps its set, its toc line with it; an existing report's set moved is
   # said, attribute `set_moved`)
-  made <- character()
+  made <- of_tpl <- character()
   ids <- intersect(names(populations), x$outputs$output_id)
   new_pop <- vapply(ids, function(id) as.character(populations[[id]])[1L], "")
   was <- vapply(ids, function(id) report_population(x, id), "")
@@ -734,6 +735,11 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
         for (id in names(ds)) {
           if (!id %in% new_ids && !isTRUE(again)) next
           if (!identical(report_info(x, id)$type, "table")) next
+          # (a report made from a template: its data are the template's)
+          if (!is.null(.tpl_of(x, id))) {
+            of_tpl <<- c(of_tpl, id)
+            next
+          }
           x <- .toc_make_data(x, id)
           made <<- c(made, attr(x, "made"))
           attr(x, "made") <- NULL
@@ -804,6 +810,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     }
   }
   attr(x, "set_moved") <- if (nrow(moved)) moved
+  attr(x, "of_template") <- if (length(of_tpl)) of_tpl
   x
 }
 

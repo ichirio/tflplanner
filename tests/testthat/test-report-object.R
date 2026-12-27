@@ -20,6 +20,12 @@ ro_again <- function(p, id) {
   writeLines(ro_file(p, id), f, useBytes = TRUE)
   .spec_set_output(p, id, tflspec::tfl_read_output(f))
 }
+# a report's set in the text of spec/toc.yml
+ro_toc_set <- function(p, id) {
+  toc <- yaml::yaml.load(paste(p$spec$text[["spec/toc.yml"]], collapse = "\n"), handlers = list(r = as.character))
+  k <- match(id, vapply(toc$outputs, function(e) as.character(e$id), ""))
+  if (is.na(k)) NA_character_ else as.character(toc$outputs[[k]]$population %||% NA)
+}
 # what every edit owes: the save has nothing left to convert, and the file
 # read anew gives the rows on the screen
 ro_holds <- function(p, id, info = id) {
@@ -28,6 +34,8 @@ ro_holds <- function(p, id, info = id) {
   a <- ro_again(p, id)
   expect_identical(a$spec$outputs[[id]], p$spec$outputs[[id]], label = paste(info, "object"))
   for (s in .ard_item_sheets()) expect_identical(ro_rows(a, s, id), ro_rows(p, s, id), label = paste(info, s))
+  # (its set: one in the list and in the TOC's file)
+  expect_identical(ro_toc_set(p, id), p$outputs$population[p$outputs$output_id == id], label = paste(info, "toc.yml"))
   invisible(p)
 }
 ro_diff <- function(p, q, id) {
@@ -241,4 +249,85 @@ test_that("a report just added, copied or taken from a TOC: its set taken off be
   }
   # (the report copied keeps its own)
   expect_identical(report_population(b, "T-14-1-1"), "SAF")
+})
+
+test_that("Undo takes back the form's change alone: the report list's other changes stay", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  d <- .adata_rows(p, id)
+  d$population_id[1L] <- "SCRF"
+  mine <- set_ard_rows(p, "analysis_data", id, d)
+  set_of <- function(x) x$outputs$population[x$outputs$output_id == id]
+  expect_false(identical(set_of(mine), set_of(p)))
+  # meanwhile: labels (another report's, this one's), a code step, the order, a report added, one gone
+  now <- .set_report_label(.set_report_label(mine, "T-14-1-2", "Another label"), id, "This one's label")
+  now$outputs$process_code <- NA_character_
+  now$outputs$process_code[now$outputs$output_id == "T-14-1-5"] <- "x <- x"
+  now <- remove_output(add_output(now, "T-14-9-9", "New", type = "table"), "T-14-1-6")
+  now$outputs <- now$outputs[rev(seq_len(nrow(now$outputs))), ]
+  back <- .form_restore(now, p, mine)
+  want <- now$outputs
+  want$population[want$output_id == id] <- set_of(p)
+  expect_identical(back$outputs, want)
+  expect_identical(.adata_rows(back, id), .adata_rows(p, id), ignore_attr = TRUE)
+  expect_true("T-14-9-9" %in% names(back$spec$outputs))
+  expect_false("T-14-1-6" %in% names(back$spec$outputs))
+  ro_holds(back, id)
+  b <- ro_saved(back)
+  expect_identical(b$outputs$output_id, want$output_id)
+  expect_identical(b$outputs$description, want$description)
+  expect_identical(set_of(b), set_of(p))
+})
+
+test_that("a sheet's rows go back report by report when they cannot be found one by one", {
+  s <- function(id, v) data.frame(output_id = id, left = v)
+  x0 <- s(c("A", "A", "B"), c("x", "x", "b"))
+  x1 <- s(c("A", "B"), c("new", "b"))
+  now <- s(c("C", "A", "B", "B"), c("c", "new", "b", "typed since"))
+  now$note <- c("n", NA, NA, NA)
+  out <- .form_rows_back(now, x0, x1)
+  expect_identical(out$output_id, c("C", "A", "A", "B", "B"))
+  expect_identical(out$left, c("c", "x", "x", "b", "typed since"))
+  expect_identical(out$note, c("n", NA, NA, NA, NA))
+})
+
+test_that("an analysis's first condition row and call are taken, and its last one goes", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  a <- ard_rows(p, "analyses", id)
+  one <- a$analysis_id[1L]
+  a$params[1L] <- "sub | where"
+  p <- set_ard_rows(p, "analyses", id, a)
+  cond <- data.frame(analysis_id = one, row = "1", sub = "Young", where = "AGE < 65")
+  q <- ro_holds(set_ard_rows(p, "conditions", id, cond), id)
+  item <- function(x) x$spec$outputs[[id]]$ard$analyses[[1L]]
+  expect_length(item(q)$conditions, 1L)
+  expect_identical(item(q)$conditions[[1L]]$sub, "Young")
+  g <- ro_holds(set_ard_rows(q, "conditions", id, ard_rows(q, "conditions", id)[0L, ]), id)
+  expect_null(item(g)$conditions)
+  expect_identical(g$spec$text, p$spec$text)
+  call <- data.frame(analysis_id = one, row = "1", variables = "AGE")
+  q <- ro_holds(set_ard_rows(p, "ards", id, call), id)
+  expect_length(item(q)$ards, 1L)
+  g <- ro_holds(set_ard_rows(q, "ards", id, ard_rows(q, "ards", id)[0L, ]), id)
+  expect_null(item(g)$ards)
+  expect_identical(g$spec$text, p$spec$text)
+})
+
+test_that("a TOC taken in again makes no data for a template's report, and takes in the rest", {
+  own <- "T-14-1-2"
+  tpl <- "T-14-9-1"
+  p <- .spec_in_step(add_output(ro_study(), tpl, "From a template", type = "table", population = "SAF"))
+  o <- p$spec$outputs[[tpl]]
+  o$template <- list(name = "tflspec_v1/t_dm_baseline", population = "SAF")
+  p <- .spec_set_output(p, tpl, o)
+  expect_false(is.null(.tpl_of(p, tpl)))
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("No.,Kind,Title,Data", sprintf("%s,Table,From the TOC,\"ADSL, ADAE\"", c(own, tpl, "T-14-9-3"))), f)
+  toc <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title", datasets = "Data"))
+  q <- toc_apply(p, toc, toc_changes(p, toc), populations = c("T-14-9-3" = "SAF"), make_data = TRUE, again = TRUE)
+  expect_identical(attr(q, "of_template"), tpl)
+  expect_identical(.adata_rows(q, tpl), .adata_rows(p, tpl))
+  expect_true("ADAE" %in% .adata_rows(q, "T-14-9-3")$from)
+  expect_true("ADAE" %in% .adata_rows(q, own)$from)
 })
