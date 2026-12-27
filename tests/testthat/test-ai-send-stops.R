@@ -147,8 +147,8 @@ test_that("6-6-2-4-1: an OK status with something else than the service's reply 
   page <- "<!DOCTYPE html><html><body>Sign in, A. Person</body></html>"
   for (body in list(page, "OK", NULL, list(), list(status = "up"))) {
     reply <- list(status = 200L, body = body)
-    for (f in list(function() tfl_ai_api_connection_test("claude"), function() .ai_api_send("claude", list(model = "x")),
-                   function() .ai_api_count("claude", list(model = "x")))) {
+    for (f in list(function() tfl_ai_api_connection_test("claude"), function() .ai_api_send("claude", list(model = "x"), NULL),
+                   function() .ai_api_count("claude", list(model = "x"), NULL))) {
       e <- tryCatch(f(), error = function(e) e)
       expect_s3_class(e, "tflplanner_ai_api_error")
       expect_identical(e$stage, "not_service")
@@ -321,4 +321,95 @@ test_that("6-6-1-13: a check whose R process dies says its step and leaves its l
   expect_true("## What the check's R said last" %in% said)
   expect_true(any(grepl("[tflplanner step] build T-14-1-1", said, fixed = TRUE)))
   expect_false(any(grepl(id, said, fixed = TRUE)))
+})
+
+# The study's folder as it is on disk while round 3 is waited for, the
+# review's reply written: what is left when the process ends there ("Stop the
+# send", the PC off).  A send of before had written another draft.  `more`:
+# done just before
+cut_off_send <- function(more = function(f) NULL, env = parent.frame()) {
+  cut <- withr::local_tempdir(.local_envir = env)
+  x <- reviewed_send(refused(400L, "invalid_request_error", "too long"), function(round, f) {
+    d <- dirname(dirname(dirname(dirname(f))))
+    if (round == 1L) {
+      w <- .ai_api_written_file(d, "T-14-1-1")
+      dir.create(dirname(w), recursive = TRUE, showWarnings = FALSE)
+      writeLines(sub("(?m)^label:.*$", "label: Of the send before", api_study_cache$good[["T-14-1-1"]], perl = TRUE), w)
+    }
+    if (round == 3L) {
+      more(f)
+      file.copy(d, cut, recursive = TRUE)
+    }
+  }, env = env)
+  d <- file.path(cut, basename(x$d))
+  # (this process is not gone: the record as one that is has it)
+  rec <- .ai_api_passed_file(d, "demographics-1")
+  alive <- readRDS(rec)
+  saveRDS(utils::modifyList(alive, list(created = "1")), rec)
+  list(d = d, f = file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml"), passed = x$passed, rec = rec, alive = alive,
+       whole = x$d)
+}
+
+test_that("6-6-4-3, 6-6-1-16-2: a send whose process ends while the review's reply is mended gives the passed draft back", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  x <- cut_off_send()
+  expect_match(paste(readLines(x$f), collapse = "\n"), "nonsense_method", fixed = TRUE)
+  # as long as the send goes on, nothing is touched
+  gone <- readRDS(x$rec)
+  saveRDS(x$alive, x$rec)
+  expect_identical(.ai_api_passed_back(x$d), character())
+  expect_match(paste(readLines(x$f), collapse = "\n"), "nonsense_method", fixed = TRUE)
+  saveRDS(gone, x$rec)
+  expect_message(back <- .ai_api_passed_back(x$d), "T-14-1-1", fixed = TRUE)
+  expect_identical(back, "T-14-1-1")
+  expect_identical(readLines(x$f), x$passed)
+  expect_false(file.exists(x$rec))
+  # it is the AI's own text: no change of a person is told, nor sent along
+  expect_null(.ai_api_mends(x$d, "T-14-1-1", "demographics-1"))
+  # a send that came to its end leaves no record
+  expect_length(list.files(file.path(x$whole, "ai", "api", "passed")), 0L)
+})
+
+test_that("6-6-4-3: the draft a person changed before the process ended stays, and is told as theirs", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  x <- cut_off_send(function(f) writeLines(sub("^label:.*$", "label: My own title", readLines(f)), f))
+  was <- readLines(x$f)
+  expect_identical(suppressMessages(.ai_api_passed_back(x$d)), character())
+  expect_identical(readLines(x$f), was)
+  m <- .ai_api_mends(x$d, "T-14-1-1", "demographics-1")
+  expect_identical(m$where, "label")
+  expect_identical(m$mine, "My own title")
+})
+
+test_that("6-6-1-16-2: \"Stop the send\" itself gives it back, and so does the job list after the PC went off", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  for (how in c("stop", "off")) {
+    x <- cut_off_send()
+    log <- file.path(x$d, "ai", "api", "logs", "20261218-100000")
+    dir.create(log, recursive = TRUE)
+    .ai_api_job_write(log, .ai_api_job_fill(list(job = basename(log), state = "running", N = 1L,
+                                                 requests = "demographics-1", pid = 1L, created = "1"),
+                                            NA_character_, current = "demographics-1"))
+    if (how == "stop") {
+      saveRDS(x$alive, x$rec)
+      local_mocked_bindings(.live_run = function(...) list(pid = NA, what = basename(log), file = tempfile()))
+      suppressMessages(tfl_ai_api_stop(x$d))
+    } else {
+      expect_identical(suppressMessages(tfl_ai_api_jobs(x$d))$state[1L], "stopped")
+    }
+    expect_identical(readLines(x$f), x$passed, info = how)
+    expect_null(.ai_api_mends(x$d, "T-14-1-1", "demographics-1"), info = how)
+  }
+})
+
+test_that("6-6-1-2-7: what a person changes while the send goes on is theirs after it, not the AI's", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  x <- reviewed_send(refused(400L, "invalid_request_error", "too long"), function(round, f) {
+    if (round == 3L) writeLines(sub("^label:.*$", "label: My own title", readLines(f)), f)
+  })
+  expect_identical(.ai_api_mends(x$d, "T-14-1-1", "demographics-1")$mine, "My own title")
 })

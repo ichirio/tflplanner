@@ -50,6 +50,42 @@ test_that("a save that would newly stop programs asks first, and saves nothing u
     session$setInputs(save = 2)
     expect_null(asked)
   })
+  # asked by "Save and close": it closes once the answer is saved, not before,
+  # and not by an answer to a later save of its own
+  id <- Filter(function(i) !is.null(.tpl_of(s$planner, i)), s$planner$outputs$output_id)[[2L]]
+  closed <- 0L
+  real <- later::later
+  local_mocked_bindings(later = function(func, ...) {
+    if (any(grepl("stopApp", deparse(func), fixed = TRUE))) closed <<- closed + 1L else real(func, ...)
+  }, .package = "later")
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    good <- rv$p
+    broken <- function(p) {
+      p$spec$outputs[[id]]$page$rtf_header <- list(no_such_key = 1)
+      p
+    }
+    rv$p <- broken(rv$p)
+    session$setInputs(close_app = 1)
+    session$setInputs(close_save = 1)
+    expect_identical(unique(asked$id), id)
+    expect_identical(closed, 0L)
+    session$setInputs(save_stops_ok = 1)
+    expect_false(session$userData$dirty())
+    expect_identical(closed, 1L)
+    # "Save and close", the question cancelled; then Save: answered, still open
+    rv$p <- good
+    session$setInputs(save = 1)
+    expect_false(session$userData$dirty())
+    rv$p <- broken(rv$p)
+    session$setInputs(close_save = 2)
+    expect_true(session$userData$dirty())
+    session$setInputs(save = 2)
+    session$setInputs(save_stops_ok = 2)
+    expect_false(session$userData$dirty())
+    expect_identical(closed, 1L)
+  })
   # a call of its own (save_study()) saves as ever
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   expect_no_error(suppressMessages(save_study(s, home = home)))

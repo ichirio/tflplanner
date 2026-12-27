@@ -129,7 +129,7 @@ test_that("6-6-1-13: a busy service is tried again (529, then 200)", {
   busy <- list(status = 529L, headers = list(`retry-after` = "0"),
                body = list(type = "error", error = list(type = "overloaded_error", message = "Overloaded")))
   sent <- local_mock_transport(list(busy, ok_reply))
-  r <- .ai_api_send("claude", list(model = "claude-opus-5-5", max_tokens = 16L, messages = list()))
+  r <- .ai_api_send("claude", list(model = "claude-opus-5-5", max_tokens = 16L, messages = list()), NULL)
   expect_identical(r$status, 200L)
   expect_identical(r$tries, 2L)
   expect_identical(sent$n, 2L)
@@ -148,19 +148,19 @@ test_that("6-6-1-13: the real transport's requests, the network mocked (bedrock 
   hdr <- function(req, k) httr2::req_get_headers(req, "reveal")[[k]]
   tfl_ai_api_connection_save("claude", "anthropic")
   withr::local_envvar(ANTHROPIC_API_KEY = "sk-fictional-6666")
-  expect_identical(.ai_api_send("claude", body)$status, 200L)
+  expect_identical(.ai_api_send("claude", body, NULL)$status, 200L)
   expect_identical(seen[[1L]]$url, "https://api.anthropic.com/v1/messages")
   expect_identical(hdr(seen[[1L]], "x-api-key"), "sk-fictional-6666")
   expect_identical(hdr(seen[[1L]], "anthropic-version"), "2026-10-21")
   # Bedrock: Mantle's URL in the region; a bearer token, or SigV4
   tfl_ai_api_connection_save("br", "bedrock", region = "us-east-1")
   withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "fictional-token")
-  .ai_api_send("br", body)
+  .ai_api_send("br", body, NULL)
   expect_identical(seen[[2L]]$url, "https://bedrock-mantle.us-east-1.api.aws/anthropic/v1/messages")
   expect_identical(hdr(seen[[2L]], "Authorization"), "Bearer fictional-token")
   tfl_ai_api_connection_save("br4", "bedrock", region = "us-east-1", auth = "sigv4")
   withr::local_envvar(AWS_ACCESS_KEY_ID = "AKIDFICTIONAL", AWS_SECRET_ACCESS_KEY = "fictional-secret")
-  .ai_api_send("br4", body)
+  .ai_api_send("br4", body, NULL)
   # (httr2 signs when it sends: the mock sees the signing set up)
   p <- seen[[3L]]$policies$auth_sign$params
   expect_identical(c(p$aws_access_key_id, p$aws_region), c("AKIDFICTIONAL", "us-east-1"))
@@ -193,8 +193,8 @@ test_that("6-6-2-6: a Bedrock connection's SigV4 service name goes to the signer
                              aws_service = "bedrock-mantle")
   tfl_ai_api_connection_save("b0", "bedrock", region = "us-east-1", auth = "sigv4")
   expect_identical(tfl_ai_api_connections()$aws_service, c("bedrock-mantle", NA))
-  .ai_api_send("bm", body)
-  .ai_api_send("b0", body)
+  .ai_api_send("bm", body, NULL)
+  .ai_api_send("b0", body, NULL)
   expect_identical(seen[[1L]]$policies$auth_sign$params$aws_service, "bedrock-mantle")
   expect_identical(seen[[2L]]$policies$auth_sign$params$aws_service, "bedrock-mantle")
 })
@@ -209,7 +209,7 @@ test_that("6-6-2-6: a Bedrock connection with no service name signs for bedrock-
     sent <<- httr2::req_get_headers(signed_request(req), redacted = "reveal")$Authorization
     httr2::response_json(200L, body = list(model = "m", content = list()))
   })
-  .ai_api_send("b0", list(model = "x", max_tokens = 16L, messages = list()))
+  .ai_api_send("b0", list(model = "x", max_tokens = 16L, messages = list()), NULL)
   expect_match(sent, "Credential=AKIDEXAMPLE/[0-9]{8}/us-east-1/bedrock-mantle/aws4_request")
 })
 
@@ -283,7 +283,7 @@ test_that("6-6-2-7: the body has the version and no model; no anthropic-version 
   withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
   tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1")
   seen <- local_runtime_mock()
-  .ai_api_send("rt", runtime_body)
+  .ai_api_send("rt", runtime_body, NULL)
   req <- seen$reqs[[1L]]
   expect_identical(req$url, "https://bedrock-runtime.us-east-1.amazonaws.com/model/jp.anthropic.claude-sonnet-5-5/invoke")
   expect_identical(names(req$body$data), c("anthropic_version", "max_tokens", "messages"))
@@ -296,7 +296,7 @@ test_that("6-6-2-7: the body has the version and no model; no anthropic-version 
   # (the other kinds still send the header)
   tfl_ai_api_connection_save("bm", "bedrock", region = "us-east-1")
   seen2 <- local_runtime_mock()
-  .ai_api_send("bm", runtime_body)
+  .ai_api_send("bm", runtime_body, NULL)
   expect_identical(httr2::req_get_headers(seen2$reqs[[1L]], redacted = "reveal")$`anthropic-version`, .ai_api_version)
   expect_identical(seen2$reqs[[1L]]$body$data$model, "x")
 })
@@ -311,7 +311,7 @@ test_that("6-6-2-6, 6-6-2-7: sigv4 signs for \"bedrock\" with the session token;
               "arn:aws:bedrock:us-east-1:123456789012:inference-profile/jp.anthropic.claude-sonnet-5-5")) {
     tfl_ai_api_connection_save("rt", "bedrock_runtime", model = m, region = "us-east-1", auth = "sigv4")
     seen <- local_runtime_mock()
-    .ai_api_send("rt", runtime_body)
+    .ai_api_send("rt", runtime_body, NULL)
     req <- seen$reqs[[1L]]
     h <- httr2::req_get_headers(req, redacted = "reveal")
     expect_match(h$Authorization, "Credential=AKIDEXAMPLE/[0-9]{8}/us-east-1/bedrock/aws4_request,", perl = TRUE)
@@ -323,7 +323,7 @@ test_that("6-6-2-6, 6-6-2-7: sigv4 signs for \"bedrock\" with the session token;
   tfl_ai_api_connection_save("rt2", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1",
                              auth = "sigv4", aws_service = "bedrock-mantle")
   seen <- local_runtime_mock()
-  .ai_api_send("rt2", runtime_body)
+  .ai_api_send("rt2", runtime_body, NULL)
   expect_match(httr2::req_get_headers(seen$reqs[[1L]], redacted = "reveal")$Authorization, "/us-east-1/bedrock-mantle/aws4_request", fixed = TRUE)
 })
 
@@ -335,7 +335,7 @@ test_that("6-6-2-7: errors keep AWS's words: 403, 404, a bare model ID's 400 wit
   stage <- function(status, body, headers = list()) {
     local_runtime_mock(list(do.call(httr2::response, list(status_code = status, headers = c(list(`content-type` = "application/json"), headers),
                                                          body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))))))
-    tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+    tryCatch(.ai_api_send("rt", runtime_body, NULL), tflplanner_ai_api_error = function(e) e)
   }
   e <- stage(403L, list(message = "User is not authorized to perform: bedrock:InvokeModel"))
   expect_identical(e$stage, "auth")
@@ -364,15 +364,15 @@ test_that("6-6-2-7: errors keep AWS's words: 403, 404, a bare model ID's 400 wit
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
     list(status = 429L, headers = list(`retry-after` = "0"), body = list(message = "Too many requests"))
   })
-  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  e <- tryCatch(.ai_api_send("rt", runtime_body, NULL), tflplanner_ai_api_error = function(e) e)
   expect_identical(e$stage, "busy")
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
     list(status = 503L, headers = list(`retry-after` = "0"), body = list(message = "Service unavailable"))
   })
-  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  e <- tryCatch(.ai_api_send("rt", runtime_body, NULL), tflplanner_ai_api_error = function(e) e)
   expect_identical(e$stage, "busy")
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) list(status = NA_integer_, error = "x", timeout = TRUE))
-  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  e <- tryCatch(.ai_api_send("rt", runtime_body, NULL), tflplanner_ai_api_error = function(e) e)
   expect_identical(e$stage, "timeout")
 })
 
@@ -401,7 +401,7 @@ test_that("6-6-1-13: AWS's error text: account numbers and ARNs are hidden, the 
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
     list(status = 403L, body = "<html><body>Access denied by the proxy for 123456789012</body></html>")
   })
-  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  e <- tryCatch(.ai_api_send("rt", runtime_body, NULL), tflplanner_ai_api_error = function(e) e)
   expect_identical(e$stage, "auth")
   expect_match(conditionMessage(e), "A company proxy may have answered", fixed = TRUE)
   expect_no_match(conditionMessage(e), "123456789012", fixed = TRUE)

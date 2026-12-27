@@ -252,3 +252,62 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
 })
+
+test_that("a table whose analysis failed in the run is \"failed\" here as it is an error in the report list, and so is a figure that reads its ARD", {
+  local_home()
+  p <- new_planner()
+  p <- add_output(p, "T-1", type = "table")
+  p <- add_output(p, "T-2", type = "table")
+  p <- add_output(p, "F-1", type = "figure", process_code = "print(ggplot2::ggplot())")
+  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = c("T-1", "T-2"), analysis_id = "N", method = "categorical", data = "adsl"), "analyses")
+  p <- set_fig_ard_source(p, "F-1", "table:T-1")
+  s <- new_study("CBE", planner = p)
+  for (d in c("tfl", "ard")) for (id in c("T-1", "T-2", "F-1")) {
+    writeLines("x <- 1", file.path(s$path, "programs", d, paste0(id, ".R")))
+  }
+  # the run as the runner leaves it: every report's program ended well, T-1's
+  # ARD has the condition of an analysis that failed (its ard row: ERROR)
+  add_ard <- function(dir, ids, status) {
+    f <- file.path(dir, "run.csv")
+    r <- utils::read.csv(f, colClasses = "character")
+    a <- r[rep(1L, length(ids)), ]
+    a$part <- "ard"
+    a$program <- file.path("programs", "ard", paste0(ids, ".R"))
+    a$output_id <- ids
+    a$status <- status
+    a$note <- ifelse(status == "OK", "", "a made-up failure")
+    a$md5 <- unname(tools::md5sum(file.path(s$path, a$program)))
+    utils::write.csv(rbind(a, r), f, row.names = FALSE)
+  }
+  run <- function(b, finished) fake_run(s$path, b, ids = c("T-1", "T-2", "F-1"), finished = finished, files = list(
+    "output/tfl/T-1.rtf" = cb_rtf("One"), "output/tfl/T-2.rtf" = cb_rtf("Two"), "output/tfl/F-1.rtf" = cb_rtf("Three")))
+  now <- Sys.time()
+  b1 <- "20260101_100000_all"
+  add_ard(run(b1, now + 2), c("T-1", "T-2"), c("ERROR", "OK"))
+  st <- function(b) {
+    r <- combine_batch_reports(open_study(s$path), b)
+    stats::setNames(r$state, r$output_id)[c("T-1", "T-2", "F-1")]
+  }
+  expect_identical(unname(st(b1)), c("failed", "ok", "failed"))
+  # combined with none named: the good one alone, the others said
+  res <- combine_batch(open_study(s$path), b1)
+  expect_identical(res$included$output_id, "T-2")
+  # the report list says the same of the same run
+  s2 <- open_study(s$path)
+  d <- study_status(s2)
+  err <- d$output_id[d$status == "error"]
+  expect_true(all(c("T-1", "F-1") %in% err))
+  expect_identical(d$error[d$output_id == "F-1"], "a made-up failure")
+  l <- .report_rows(s2$planner, .ard_status(s2, "run"), .report_run_light(s2))
+  expect_identical(l$state[match(c("T-1", "F-1"), l$output_id)], c("error", "error"))
+  # a run of the reports alone, after it: the ARD they print is that one
+  b2 <- "20260101_110000_report"
+  run(b2, now + 60)
+  expect_identical(unname(st(b2)), c("failed", "ok", "failed"))
+  # the first run is not judged by a later one
+  b3 <- "20260101_120000_all"
+  add_ard(run(b3, now + 120), c("T-1", "T-2"), c("OK", "ERROR"))
+  expect_identical(unname(st(b3)), c("ok", "failed", "ok"))
+  expect_identical(unname(st(b1)), c("failed", "ok", "failed"))
+})
