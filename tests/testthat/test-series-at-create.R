@@ -133,8 +133,12 @@ test_that("a study copied from one with files of its own has them all: its setup
   put("a note of the study's", "spec", "notes", "a.md")
   put("- text: agreed with the team", "spec", "_assumptions.yml")
   put("not the study's", "runs", "old", "x.txt")
+  put("an old state", "spec", ".backup", "20261201-100000", "toc.yml")
+  put("an old state", "spec", ".rejected", "T-1.yml")
   src <- open_study("SAMPLE-01")
+  expect_identical(.study_copy_left(src$planner), character())
   b <- suppressMessages(create_study("COPY-01", series = "tflspec_v1", planner = src$planner))
+  expect_false(any(dir.exists(file.path(b$path, "spec", c(".backup", ".rejected")))))
   own <- c("programs/ard/functions/ard_cv_geomean.R", "programs/study_user.R", "programs/shared/own.R",
            "programs/shared/more.R", "spec/notes/a.md", "spec/_assumptions.yml",
            "spec/adam_meta/define_xml.yml", "spec/series/tflspec_v1/templates/compact.yml")
@@ -156,4 +160,56 @@ test_that("a study copied from one with files of its own has them all: its setup
   r <- suppressMessages(run_batch(open_study("COPY-01"), only = "T-14-1-1"))
   expect_true(r$ok)
   expect_length(list.files(b$path, "T-14-1-1[.]rtf$", recursive = TRUE), 1L)
+})
+
+test_that("a study's copy names what it needs and did not get: imported ARDs, R files outside the folder", {
+  skip_on_cran()
+  local_home()
+  a <- suppressMessages(.create_sample01(run = FALSE))
+  shared <- tempfile("shared-", fileext = ".R")
+  writeLines("shared_word <- 1", shared)
+  on.exit(unlink(shared), add = TRUE)
+  shared <- normalizePath(shared, "/")
+  f <- file.path(a$path, "programs", "study_user.R")
+  writeLines(c(readLines(f), sprintf("source(\"%s\")", shared), "source(\"../common/words.R\")"), f)
+  src <- open_study("SAMPLE-01")
+  src$planner <- use_imported_ard(src$planner, "T-14-1-1", "cro_t1.rds")
+  said <- character()
+  b <- withCallingHandlers(
+    create_study("COPY-02", series = "tflspec_v1", planner = src$planner),
+    message = function(m) {
+      said <<- c(said, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  expect_match(said, "T-14-1-1 (cro_t1.rds)", fixed = TRUE, all = FALSE)
+  expect_match(said, paste0(shared, ", ../common/words.R"), fixed = TRUE, all = FALSE)
+  expect_identical(.ard_import_of(open_study("COPY-02")$planner, "T-14-1-1"), "cro_t1.rds")
+  # (read where they are: neither is in the copy)
+  expect_false(any(basename(shared) == basename(list.files(b$path, recursive = TRUE))))
+  expect_length(.study_copy_left(src$planner, function(x) "said: %s"), 2L)
+})
+
+test_that("the app says after a copy what was not copied, until it is closed", {
+  skip_on_cran()
+  local_home()
+  a <- suppressMessages(.create_sample01(run = FALSE))
+  s <- open_study("SAMPLE-01")
+  s$planner <- use_imported_ard(s$planner, "T-14-1-1", "cro_t1.rds")
+  suppressMessages(save_study(s))
+  said <- list()
+  local_mocked_bindings(showNotification = function(ui, ..., type = "default", duration = 5) {
+    said[[length(said) + 1L]] <<- list(text = as.character(ui), type = type, stays = is.null(duration))
+    invisible("id")
+  }, .package = "shiny")
+  suppressMessages(suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$setInputs(new_study = 1L)
+    session$setInputs(ns_from = "study", ns_src = "SAMPLE-01", ns_id = "COPY-04", ns_root = studies_root(),
+                      ns_title = "", ns_compound = "", ns_phase = "", ns_description = "")
+    session$setInputs(ns_ok = 1L)
+  })))
+  expect_true("COPY-04" %in% list_studies()$study_id)
+  hit <- Filter(function(x) any(grepl("T-14-1-1 (cro_t1.rds)", x$text, fixed = TRUE)), said)
+  expect_length(hit, 1L)
+  expect_identical(hit[[1L]]$type, "warning")
+  expect_true(hit[[1L]]$stays)
 })

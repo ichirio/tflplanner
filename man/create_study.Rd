@@ -50,7 +50,9 @@ their study-default rows, analysis sets, data catalog and code lists
 folder takes that folder's own files too: the setup code
 (\code{programs/company_setup.R}, \code{programs/study_user.R}), the ARD functions
 and the R files those source, and what else its \verb{spec/} holds; not its
-data, imported ARDs, results and runs.}
+data, imported ARDs, results and runs, nor the old states kept in
+\verb{spec/.backup/}.  A message names the reports that read an imported ARD
+and the R files outside the study folder, which are not copied.}
 
 \item{root}{The folder the new study folder goes in; defaults to the
 one set up with \code{\link[=setup_tflplanner]{setup_tflplanner()}}.}

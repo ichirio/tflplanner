@@ -268,7 +268,9 @@ study_layout <- function() {
 #'   folder takes that folder's own files too: the setup code
 #'   (`programs/company_setup.R`, `programs/study_user.R`), the ARD functions
 #'   and the R files those source, and what else its `spec/` holds; not its
-#'   data, imported ARDs, results and runs.
+#'   data, imported ARDs, results and runs, nor the old states kept in
+#'   `spec/.backup/`.  A message names the reports that read an imported ARD
+#'   and the R files outside the study folder, which are not copied.
 #' @param root The folder the new study folder goes in; defaults to the
 #'   one set up with [setup_tflplanner()].
 #' @param study A registered study's id, or a study folder.
@@ -344,6 +346,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
   .study_series_copy(path, series, src_series$dir)
   .study_own_files_copy(planner$spec$study$dir, path, study_id, p)
+  for (m in if (!is.null(planner)) .study_copy_left(planner)) message(m)
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
@@ -446,7 +449,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 # files those source -- and what its SPEC folder holds that no save writes
 # (the levels read from its define, its assumptions).  Not its data, its
 # imported ARDs, its programs, results and runs: the first save writes the
-# programs.
+# programs.  Not the old states of its SPEC either (spec/.backup/,
+# spec/.rejected/).
 .study_own_files_copy <- function(from, to, id, planner) {
   if (!is.character(from) || length(from) != 1L || is.na(from) || !dir.exists(from) ||
       .spec_is_view_dir(from)) return(invisible(character()))
@@ -473,6 +477,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s <- under(spec)
   part <- substring(s, nchar(spec) + 2L)
   s <- s[!grepl(paste0("^(", tflspec::.study_file("outputs"), "|", tflspec::.study_file("series"), ")/"), part) &
+           !grepl("(^|/)[.](rejected|backup)/", part) &
            !s %in% names(planner$spec$text)]
   files <- unique(c(code, fun, s))
   for (f in files) {
@@ -494,6 +499,34 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     if (!identical(x, y)) .write_bytes(.lines_text(y), g)
   }
   invisible(files)
+}
+
+# What a study copied from the study `src` needs and did not get, a text
+# each (`t`: the app's translator): the reports that read an imported ARD,
+# and the R files outside the study folder its setup code and ARD functions
+# read
+.study_copy_left <- function(src, t = identity) {
+  from <- src$spec$study$dir
+  if (!is.character(from) || length(from) != 1L || is.na(from) || !dir.exists(from) ||
+      .spec_is_view_dir(from)) return(character())
+  ids <- output_ids(src)
+  ard <- vapply(ids, function(id) .ard_import_of(src, id) %||% NA_character_, "")
+  ard <- ard[!is.na(ard)]
+  st <- src$ard$study
+  own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
+  f <- .data_file(from, c(.company_setup_path(), .study_user_path(), own))
+  f <- c(f, list.files(file.path(from, .study_fun_dir), "[.][Rr]$", recursive = TRUE, full.names = TRUE))
+  read <- unique(c(own, .sourced_files(from, f[file.exists(f)], code = src$setup)$files))
+  # (a file of the source by its whole path too: the copy's code reads it there)
+  out <- read[.is_abs_path(read) | .data_outside(from, read)]
+  c(character(), if (length(ard)) {
+      sprintf(t("These reports read an ARD made elsewhere, which is not copied: %s. Take in this study's ARD under the same file name (\"ARDs taken in\", input/ard/)."),
+              paste0(names(ard), " (", ard, ")", collapse = ", "))
+    },
+    if (length(out)) {
+      sprintf(t("The setup code reads R files outside the study folder, which are not copied: %s. Check that the new study can read them and that they are right for it."),
+              paste(out, collapse = ", "))
+    })
 }
 
 # The form of the SPEC the installed tflspec reads and writes (study.yml's
