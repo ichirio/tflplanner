@@ -9,7 +9,7 @@ tfl_ai_api_study_connection_set(study_dir, name)
 \arguments{
 \item{study_dir}{The study folder.}
 
-\item{name}{The connection's name.}
+\item{name}{The connection's name; \code{NULL} for none.}
 }
 \value{
 The path of \code{study.yml}, invisibly.
@@ -18,7 +18,8 @@ The path of \code{study.yml}, invisibly.
 Writes the connection's name into the study's \code{study.yml} as \code{ai: connection} (spec 6-6-2-5), the file's other settings kept;
 \code{\link[=tfl_ai_api_run]{tfl_ai_api_run()}} then uses it when no \code{connection} is given.  The
 connection must be one of yours (\code{\link[=tfl_ai_api_connections]{tfl_ai_api_connections()}}); its key is
-not written.
+not written.  \code{NULL} takes the study's connection out again: a send then
+asks for one.
 }
 \examples{
 old <- options(tflplanner.home = tempfile("tflplanner-home"))

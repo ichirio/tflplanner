@@ -96,7 +96,9 @@
     old <- tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
     if (is.null(old)) return(invisible(NULL))
     for (k in .ai_prepare_workbook) set[[k]] <- NULL
-    for (k in c("docs", "agent_reads", "datasets")) {
+    lists <- c("docs", "agent_reads", "datasets")
+    # (from the screen: what is not in this call was taken off there)
+    if (.ai_whole_lists()) old[lists] <- NULL else for (k in lists) {
       if (!is.null(set[[k]]) && !is.null(old[[k]])) {
         set[[k]] <- as.list(unique(c(unlist(old[[k]]), unlist(set[[k]]))))
       }
@@ -130,6 +132,11 @@
   tflspec::.ai_write_text(lines, f)
   invisible(f)
 }
+
+# Whether the lists of a call that adds to a study's requests (its documents,
+# what the agent may open, the datasets) are the whole lists, not joined to
+# those kept: the screen's are, which shows them all and lets one be taken off
+.ai_whole_lists <- function() isTRUE(getOption("tflplanner.ai_whole_lists"))
 
 # The arguments a call was given by name, evaluated: those the file keeps
 .ai_prepare_given <- function(call, env) {

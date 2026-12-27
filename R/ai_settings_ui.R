@@ -234,22 +234,32 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     ch <- c(stats::setNames("", t("(choose)")), stats::setNames(nms, nms))
     shiny::updateSelectInput(session, "conn_study", choices = ch, selected = pick)
   })
+  conn_was <- NULL
   shiny::observeEvent(input$conn_study, {
     v <- input$conn_study
+    was <- conn_was
+    conn_was <<- v
     p <- shiny::isolate(path())
-    if (!nzchar(v %||% "") || is.null(p) || identical(v, shiny::isolate(study_conn()))) return()
+    now <- shiny::isolate(study_conn())
+    # ("(choose)" taken by the person where the study's connection stood: the
+    # connection goes.  Not the empty select of a page just opened, nor of a
+    # connection that is not in the list)
+    d <- shiny::isolate(rows())
+    none <- !nzchar(v %||% "") && !is.na(now) && identical(was, now) && is.data.frame(d) && now %in% d$name
+    if (is.null(p) || (!none && (!nzchar(v %||% "") || identical(v, now)))) return()
     if (isTRUE(dirty())) {
       notify(t("Save first: the study has unsaved changes."), "warning")
       study_ver(study_ver() + 1L)
       return()
     }
     done <- tryCatch({
-      tfl_ai_api_study_connection_set(p, v)
+      tfl_ai_api_study_connection_set(p, if (!none) v)
       TRUE
     }, error = fail)
     if (isTRUE(done)) {
       reload_now()
-      notify(sprintf(t("The study's connection written into study.yml (ai: connection): %s"), v))
+      notify(if (none) t("The study has no connection now (ai: connection taken out of study.yml): choose one before you send.") else
+        sprintf(t("The study's connection written into study.yml (ai: connection): %s"), v))
     }
     study_ver(study_ver() + 1L)
   })

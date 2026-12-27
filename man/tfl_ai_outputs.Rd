@@ -22,8 +22,10 @@ A report a request asked for (\code{\link[=tfl_ai_requests]{tfl_ai_requests()}})
 manifest row and no draft is a row all the same, \verb{not answered}
 (it has no draft to adopt),
 \code{rtf} (its RTF, \code{NA} when none), \code{problem} (why it has none),
-\code{adopted} (\code{no}; \code{yes}; \verb{yes, draft newer} -- the draft differs from
-the study's file adopted from it) and \code{file} (its draft report file).
+\code{adopted} (\code{no}; \code{yes}; \verb{yes, draft newer} -- the draft was written
+anew since; \verb{yes, changed in the study} -- the study's file was edited
+since, whatever became of the draft: adopting it again drops the edits)
+and \code{file} (its draft report file).
 }
 \description{
 The list a person checks the AI's work by: every report the answers make

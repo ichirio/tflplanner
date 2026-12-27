@@ -213,17 +213,21 @@ ai_list_panel <- function(ns, t) {
     (if (is.null(d$refused)) TRUE else is.na(d$refused))
 }
 # A report's copy state: "new" (not in the study), "replace" (the draft is
-# newer), "same", or NA (no draft to copy).  `plan` is .ai_adopt_plan()'s
+# newer), "changed" (the study's file was edited since the copy, or is the
+# study's own: copying drops that; never ticked but by the person), "same", or
+# NA (no draft to copy).  `plan` is .ai_adopt_plan()'s
 # data frame; NULL (tflspec cannot say): `adopted` of the list says it.
 .ai_copy_state <- function(d, plan) {
   ok <- .ai_adoptable(d)
   if (is.data.frame(plan) && all(c("output_id", "status") %in% names(plan))) {
     st <- as.character(plan$status)[match(d$output_id, plan$output_id)]
     st[!st %in% c("new", "replace", "same")] <- NA_character_
+    st[st %in% "replace" & as.character(d$adopted) %in% c("no", "yes, changed in the study")] <- "changed"
   } else {
     a <- as.character(d$adopted)
     st <- ifelse(is.na(a) | a == "no", "new", ifelse(a == "yes, draft newer", "replace",
-                                                     ifelse(a == "yes", "same", NA_character_)))
+                                                     ifelse(a == "yes, changed in the study", "changed",
+                                                            ifelse(a == "yes", "same", NA_character_))))
   }
   st[!ok] <- NA_character_
   st
@@ -288,8 +292,13 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       return(ticked(character()))
     }
     first <- setdiff(.ai_ticked_first(d, copy_state()), seen$off)
+    # (a report edited in the study since the list was read: its tick goes,
+    # which was for the draft; the person's own, given since, stays)
+    changed <- d$output_id[copy_state() %in% "changed"]
     ticked(if (is.null(seen$ids)) first
-           else union(intersect(ticked(), d$output_id[.ai_adoptable(d)]), setdiff(first, seen$ids)))
+           else union(setdiff(intersect(ticked(), d$output_id[.ai_adoptable(d)]), setdiff(changed, seen$changed)),
+                      setdiff(first, seen$ids)))
+    seen$changed <- changed
     # (a report with no draft yet -- "not answered" -- is not seen: its draft,
     # when it comes, is ticked)
     seen$ids <- d$output_id[.ai_adoptable(d)]
@@ -369,6 +378,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     tw <- function(x) ifelse(is.na(x) | !nzchar(x), "", vapply(as.character(x), t, ""))
     # (what copying would do, in plain words)
     state_words <- c(new = t("Not copied"), replace = t("The draft is newer (can overwrite)"),
+                     changed = t("Changed in the study (copying overwrites it)"),
                      same = t("Copied (same)"))
     copy_cell <- unname(state_words[as.character(copy_state())])
     # (a draft refused for its R: not adoptable, said in the row)
@@ -430,7 +440,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     ids <- intersect(ticked(), d$output_id[.ai_adoptable(d)])
     # (asked again at the click: the study may have changed since the list was read)
     st <- stats::setNames(.ai_copy_state(d, .ai_adopt_plan(path(), ids)), d$output_id)
-    list(fresh = ids[st[ids] %in% "new"], over = ids[st[ids] %in% "replace"],
+    list(fresh = ids[st[ids] %in% "new"], over = ids[st[ids] %in% c("replace", "changed")],
          same = ids[st[ids] %in% "same"])
   }
   pending <- shiny::reactiveVal(NULL)

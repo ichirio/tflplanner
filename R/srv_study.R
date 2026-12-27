@@ -465,9 +465,13 @@
       pk <- sp$packages
       # (a reason once, with its files: a template is many reports')
       by <- split(pr$file, factor(pr$message, unique(pr$message)))
+      # (updating is the advice only when a package is OLDER than the study was last opened with)
+      older <- .packages_older(pk)
       return(shiny::tagList(
-        shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
-        shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner."))),
+        if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
+        else shiny::p(t("The files below hold something this version does not read. Nobody changed them: they are as they were when the study was last saved. The reason beside each file says where it is and what is wrong. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
+        if (older) shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner.")))
+        else shiny::p(shiny::strong(t("Change the files as each reason says, then press \"Read the files again\". If a reason is not clear, show this message to the person who looks after tflplanner."))),
         if (NROW(pk)) shiny::tags$ul(class = "small", lapply(seq_len(nrow(pk)), function(i)
           shiny::tags$li(sprintf(if (pk$older[i]) t("%s: last opened with %s, now an older one: %s") else t("%s: last opened with %s, now %s"),
                                  pk$package[i], pk$was[i], pk$now[i])))),

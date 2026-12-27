@@ -588,7 +588,7 @@ tfl_ai_migrate <- function(study_dir) {
 #'
 #' @param study_dir The study folder.
 #' @param output_id The report; `NULL`, every report whose draft is newer
-#'   than its adoption.
+#'   than its adoption, or whose study file was edited since.
 #' @return A data frame, one row a value that differs: `output_id`, `where`
 #'   (the path), `change` (`changed`, `added` -- in the draft only --,
 #'   `removed` -- in the study's file only), `adopted` and `draft` (the
@@ -603,7 +603,7 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
   if (is.null(a)) return(structure(empty, text = "no drafts apart (ai/spec/outputs)"))
   if (is.null(output_id)) {
     o <- tfl_ai_outputs(study_dir)
-    output_id <- o$output_id[o$adopted %in% "yes, draft newer"]
+    output_id <- o$output_id[o$adopted %in% c("yes, draft newer", "yes, changed in the study")]
   }
   rows <- lapply(output_id, function(id) {
     f_new <- file.path(study_dir, a, paste0(id, ".yml"))

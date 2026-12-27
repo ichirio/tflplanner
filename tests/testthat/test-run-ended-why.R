@@ -47,7 +47,8 @@ test_that("anything else: it ended before it began, with the last lines", {
   lines <- paste("line", 1:20)
   w <- why(lines)
   expect_identical(w$kind, "unknown")
-  expect_identical(w$title, "The run ended before it began.")
+  expect_identical(w$title, "The run was not started: it stopped before its run folder was made.")
+  expect_false(grepl("ended", w$title))
   expect_identical(w$detail, paste("line", 13:20))
 })
 
@@ -118,4 +119,43 @@ test_that("the reason's box stands in the Runs page's card of the official run, 
   expect_true(i_job > i_rep)   # (not in the Reports card above, out of the user's sight)
   html <- as.character(.run_ended_why_ui(.run_ended_why("Nothing to run."), "x_close"))
   expect_match(html, "scrollIntoView", fixed = TRUE)
+})
+
+test_that("data paths outside the study folder: each file once, with the reports that read it; the hint names the way (copy under data/adam)", {
+  one <- c("The run was not started: it would read or write outside its batch folder.",
+           "  Data path 'D:/share/adrs.xpt' (programs/ard/T-1.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Data path 'D:/share/adsl.xpt' (programs/ard/T-1.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Data path 'D:/share/adsl.xpt' (programs/tfl/F-2.R) is an absolute path, outside the study folder: copy the file under data/ (ADaM: data/adam/) and give its path from there (data/adam/<file name>).",
+           "  Study source file '../x.R' has a .. segment: it must lie inside programs/, spec/ or input/ (they are copied into the batch folder).")
+  # (the output holds the block twice: the runner prints it and messages it)
+  w <- why(c("Batch folder: x", one, one))
+  expect_identical(w$kind, "paths")
+  expect_identical(w$detail[1:2], c("D:/share/adrs.xpt lies outside the study folder (full path). Read by: T-1",
+                                    "D:/share/adsl.xpt lies outside the study folder (full path). Read by: T-1, F-2"))
+  expect_length(w$detail, 3L)
+  expect_match(w$detail[[3L]], "Study source file '../x.R'", fixed = TRUE)
+  expect_match(w$hint, "data/adam/<file name>", fixed = TRUE)
+  expect_false(grepl("data root", w$hint))
+  wj <- why(c(one, one), "ja")
+  expect_match(wj$hint, "data/adam/<", fixed = TRUE)
+  expect_identical(wj$detail[1:2], c("D:/share/adrs.xpt \u306f\u8a66\u9a13\u30d5\u30a9\u30eb\u30c0\u306e\u5916\u306b\u3042\u308a\u307e\u3059\uff08\u30d5\u30eb\u30d1\u30b9\uff09\u3002\u8aad\u3080\u5e33\u7968: T-1",
+                                     "D:/share/adsl.xpt \u306f\u8a66\u9a13\u30d5\u30a9\u30eb\u30c0\u306e\u5916\u306b\u3042\u308a\u307e\u3059\uff08\u30d5\u30eb\u30d1\u30b9\uff09\u3002\u8aad\u3080\u5e33\u7968: T-1, F-2"))
+  # each reason has its own sentence: .., an empty path, a path no data folder holds
+  more <- c("The run was not started: it would read or write outside its batch folder.",
+            "  Data path '../a.xpt' (programs/ard/T-3.R) has a .. segment, outside the study folder: copy ...",
+            "  Data path '' (programs/ard/T-3.R) is empty, outside the study folder: copy ...",
+            "  Data path 'data/x/b.xpt' (programs/tfl/T-3.R) is not mapped to a data-folder variable: add its folder ...")
+  m <- why(more)$detail
+  expect_match(m[[1L]], "../a.xpt lies outside the study folder (a path with .. in it). Read by: T-3", fixed = TRUE)
+  expect_identical(m[[2L]], "A data path is empty (). Read by: T-3")
+  expect_match(m[[3L]], "data/x/b.xpt is not in a data folder of the study (data/adam, data/sdtm, data/other). Read by: T-3", fixed = TRUE)
+  expect_false(identical(why(more, "ja")$detail[[3L]], m[[3L]]))
+  expect_false(any(grepl("give it through the data root", readLines(system.file("batch", "runner.R", package = "tflplanner")), fixed = TRUE)))
+})
+
+test_that("the Datasets screen says that a full path is read by the preview only", {
+  ui <- as.character(app_ui())
+  expect_match(ui, "A full path is read by the preview; the official run needs the file under data/", fixed = TRUE)
+  expect_true(any(grepl("A full path is read by the preview", readLines(
+    file.path(system.file("i18n", "strings", package = "tflplanner"), "app_ui.csv"), warn = FALSE), fixed = TRUE)))
 })
