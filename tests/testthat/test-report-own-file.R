@@ -97,3 +97,26 @@ test_that("2-2-2-2, 2-2-2-3 every kind of report copied or renamed keeps its who
   has <- function(sh) intersect(ids, s$planner$ard[[sh]]$output_id)
   .own_check(s, home, "code", ids, saved = unique(c(has("conditions")[1L], has("ards")[1L], "14.2.2.1")))
 })
+
+test_that("a report whose rows say all its file does is copied without the study bridged whole; one with a comment keeps it", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  f <- file.path(s$path, "spec", "outputs", "T-14-1-2.yml")
+  writeLines(c("# checked by hand", readLines(f, encoding = "UTF-8")), f)
+  p <- suppressMessages(open_study(s$meta$study_id))$planner
+  whole <- 0L
+  real <- .spec_bridge
+  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
+    if (is.null(only)) whole <<- whole + 1L
+    real(..., only = only)
+  })
+  a <- copy_output(p, "T-14-1-1", "T-14-1-8")
+  a <- copy_output(a, "T-14-1-1", "T-14-1-9")
+  a <- rename_output(a, "T-14-1-9", "T-14-1-7")
+  expect_identical(whole, 0L)
+  b <- copy_output(a, "T-14-1-2", "T-14-1-6B")
+  expect_true("# checked by hand" %in% .spec_in_step(b)$spec$text[["spec/outputs/T-14-1-6B.yml"]])
+  same <- function(id) sub("^id:.*$", "id:", .spec_in_step(a)$spec$text[[paste0("spec/outputs/", id, ".yml")]])
+  expect_identical(same("T-14-1-8"), same("T-14-1-1"))
+})
