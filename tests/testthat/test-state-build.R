@@ -217,3 +217,97 @@ test_that("8-4-8-1: the packages that differ, for people: version, build time, w
   expect_identical(d$older, c(TRUE, FALSE))
   expect_identical(nrow(.package_changes(list())), 0L)
 })
+
+test_that("8-4-3: files that do not read: the unsaved changes wait, and are offered once they read or are written back", {
+  shown <- character()
+  local_mocked_bindings(showModal = function(ui, ...) shown <<- c(shown, as.character(ui)), .package = "shiny")
+  for (way in c("spec_reload", "spec_writeback")) for (answer in c("draft_restore", "draft_discard")) {
+    x <- .sb_study()
+    s <- .sb_open(x)
+    s$planner <- .sb_arg(s$planner, x$id)
+    .write_draft(s, x$home)
+    f <- file.path(x$path, "spec", "outputs", "T-14-1-3.yml")
+    y <- readLines(f, encoding = "UTF-8")
+    writeLines(c(y, "note: [broken"), f, useBytes = TRUE)
+    there <- function() file.exists(.draft_file("SAMPLE-01", x$home))
+    shown <- character()
+    suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_identical(rv$study$spec$status, "invalid")
+      expect_length(shown, 1L)
+      expect_match(shown, "The app asks about them once the files can be read", fixed = TRUE)
+      # time passes; read again as they are: still kept
+      session$elapse(10000)
+      expect_true(there())
+      session$setInputs(spec_reload = 1)
+      session$elapse(10000)
+      expect_true(there())
+      # the file put right and read again, or written over with the last save
+      if (way == "spec_reload") writeLines(y, f, useBytes = TRUE)
+      do.call(session$setInputs, stats::setNames(list(2), way))
+      expect_false(identical(rv$spec$status, "invalid"))
+      expect_match(shown[length(shown)], "some changes were not saved", fixed = TRUE)
+      session$elapse(10000)
+      expect_true(there())
+      do.call(session$setInputs, stats::setNames(list(1), answer))
+      session$setInputs(save = 1)
+      session$elapse(10000)
+      expect_false(there())
+    }))
+    expect_identical(identical(.sb_label(.sb_open(x)$planner, x$id), "Left unsaved"), answer == "draft_restore")
+  }
+})
+
+test_that("8-4-3: an edit made while the files do not read: the changes of before are put aside, and said", {
+  x <- .sb_study()
+  s <- .sb_open(x)
+  s$planner <- .sb_arg(s$planner, x$id)
+  .write_draft(s, x$home)
+  was <- readLines(.draft_file("SAMPLE-01", x$home))
+  write("note: [broken", file.path(x$path, "spec", "outputs", "T-14-1-3.yml"), append = TRUE)
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    p <- rv$p
+    p$outputs$description[1L] <- "Edited meanwhile"
+    rv$p <- p
+    session$elapse(5000)
+  }))
+  aside <- list.files(dirname(.draft_file("SAMPLE-01", x$home)), "^draft-unread-", full.names = TRUE)
+  expect_length(aside, 1L)
+  expect_identical(readLines(aside), was)
+  expect_match(paste(said, collapse = "\n"), basename(aside), fixed = TRUE)
+  expect_match(paste(readLines(.draft_file("SAMPLE-01", x$home)), collapse = ""), "Edited meanwhile", fixed = TRUE)
+})
+
+test_that("8-4-3: a draft is written whole or not at all; one cut off is said and kept", {
+  x <- .sb_study()
+  s <- .sb_open(x)
+  s$planner <- .sb_arg(s$planner, x$id)
+  .write_draft(s, x$home)
+  f <- .draft_file("SAMPLE-01", x$home)
+  was <- readLines(f)
+  # R ended in the middle of the next one
+  local({
+    local_mocked_bindings(.save_step = function(name) stop("cut"))
+    expect_error(.write_draft(s, x$home), "cut")
+  })
+  expect_identical(readLines(f), was)
+  expect_identical(list.files(dirname(f), "[.]tmp-"), character())
+  # a draft of an older build, cut in half
+  half <- substr(paste(was, collapse = "\n"), 1L, 2000L)
+  writeLines(half, f)
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)), .package = "shiny")
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    session$elapse(10000)
+  })
+  expect_match(paste(said, collapse = "\n"), "could not be read back", fixed = TRUE)
+  aside <- list.files(dirname(f), "^draft-unread-", full.names = TRUE)
+  expect_length(aside, 1L)
+  expect_identical(paste(readLines(aside), collapse = "\n"), half)
+})

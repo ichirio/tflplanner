@@ -53,12 +53,12 @@
   if (m < 60) sprintf("%d min", m) else sprintf("%d h %02d min", m %/% 60L, m %% 60L)
 }
 
-# conn, body: as .ai_api_send(); runs: the run's environment (replies so far,
+# conn, body, study_dir: as .ai_api_send(); runs: the run's environment (replies so far,
 # rounds sent again); job: getOption("tflplanner.ai_api_job"); round: for the
 # line that says a round is sent again.  Returns what .ai_api_send() returns,
 # or its error (the caller stops the request as before).  Each call is its
 # own wait: the 24 hours hold for one send, a second outage in the job starts again.
-.ai_api_send_waiting <- function(conn, body, runs, job, round = NA_integer_) {
+.ai_api_send_waiting <- function(conn, body, runs, job, round = NA_integer_, study_dir) {
   since <- NULL
   timeouts <- 0L
   may <- FALSE
@@ -69,7 +69,7 @@
                     what, how))
   }
   repeat {
-    sent <- tryCatch(.ai_api_send(conn, body), tflplanner_ai_api_error = function(e) e)
+    sent <- tryCatch(.ai_api_send(conn, body, study_dir), tflplanner_ai_api_error = function(e) e)
     if (!inherits(sent, "error")) {
       runs$replies <- (runs$replies %||% 0L) + 1L
       if (!is.null(since)) {

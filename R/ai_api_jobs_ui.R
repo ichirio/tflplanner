@@ -205,7 +205,7 @@ ai_api_jobs_panel <- function(ns) {
 
 # The dialog before a send: how many requests, to which connection and
 # model, what is sent, that it goes on, that it costs again
-.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL) {
+.ai_jobs_modal <- function(can, rest, ns, t, study_dir = NULL, unread = character()) {
   # (some of the requests ticked: how many of how many, by name)
   part <- !rest && length(can$pick) > 0L && length(can$pick) < can$n
   shiny::modalDialog(
@@ -217,6 +217,7 @@ ai_api_jobs_panel <- function(ns) {
       shiny::tags$li(sprintf(t("Connection: %s (model %s)"), can$conn$name, can$conn$model %||% "-")),
       if (!is.null(study_dir)) .ai_again_said(study_dir, if (rest) can$rest else can$pick, t)),
     shiny::p(.ai_api_sends_said(t)),
+    .ai_unread_said(unread, t),
     shiny::p(t("The send goes on when the app is closed. Turning the PC off or letting it sleep stops it.")),
     if (!rest && can$before) {
       shiny::div(class = "alert alert-warning py-2 mb-0",
@@ -558,8 +559,9 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     can <- .ai_jobs_can(p, d, t, own_of(p, d))
     if (nzchar(can$why) || (rest && !length(can$rest)) || (!rest && !length(can$pick))) return()
     # (what the dialog says is what goes)
-    armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick)
-    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path()))
+    armed <<- list(p = p, rest = rest, requests = if (!rest && length(can$pick) < can$n) can$pick,
+                   unread = .ai_subject_ids(p)$unread)
+    shiny::showModal(.ai_jobs_modal(can, rest, ns, t, path(), armed$unread))
   }
   again <- function() kick(shiny::isolate(kick()) + 1L)
   shiny::observeEvent(input$api_send, ask(FALSE))
@@ -570,7 +572,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     shiny::removeModal()
     # (another study opened meanwhile: nothing is sent)
     if (is.null(a) || !identical(a$p, path())) return()
-    guarded(tfl_ai_api_start(a$p, requests = a$requests, rest = a$rest))
+    guarded(tfl_ai_api_start(a$p, requests = a$requests, rest = a$rest, unread_ok = a$unread))
     again()
   })
   shiny::observeEvent(input$api_stop, {
