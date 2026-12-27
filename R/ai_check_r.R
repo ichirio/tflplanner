@@ -451,7 +451,7 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
 # (`own`: its functions, TRUE one that has it), or NULL.  A described one is
 # used as any listed function: its description is the person's word
 .ai_r_own_words <- function(name, own) {
-  if (!name %in% names(own)[!own]) return(NULL)
+  if (is.null(own) || !name %in% names(own)[!own]) return(NULL)
   # (its file in the series' R/ folder is wrong: the file's own words)
   wrong <- attr(own, "wrong")
   if (name %in% names(wrong)) return(paste("is a function of the study's own, and its file cannot be used:", wrong[[name]]))
