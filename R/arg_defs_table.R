@@ -299,6 +299,18 @@
 # one's text is the shown one itself, not that text -- only an entry typed
 # over is the report's new value
 .tbl_keep_entries <- function(v, shown) {
+  # (rows of records: a condition cell keeps the form its row had, by the
+  # records it keeps -- a map, or the rule of one condition when it changed)
+  if (is.list(v) && is.null(names(v)) && is.list(shown) && is.null(names(shown))) {
+    for (i in seq_len(min(length(v), length(shown)))) {
+      r <- v[[i]]
+      if (!is.list(r) || is.object(r) || is.null(names(r))) next
+      for (a in names(r)[vapply(r, inherits, NA, "tfl_r")]) {
+        if (.tbl_cond_col(a, "r")) v[[i]][[a]] <- .where_keep_form(r[[a]], shown[[i]][[a]])
+      }
+    }
+    return(v)
+  }
   if (!is.list(v) || is.object(v) || is.null(names(v)) || !is.list(shown) || is.object(shown) ||
       is.null(names(shown))) return(v)
   for (k in intersect(names(v), names(shown))) {
@@ -405,9 +417,19 @@
     }))
   }
   lapply(value, function(r) {
-    vapply(seq_along(spec$cols), function(j) .tbl_cell_text(r[[spec$cols[[j]]]], spec$kinds[[j]]), "")
+    vapply(seq_along(spec$cols), function(j) {
+      v <- r[[spec$cols[[j]]]]
+      # (a condition written as a map is shown as the condition field shows it, R/where_map.R)
+      if (.tbl_cond_col(spec$cols[[j]], spec$kinds[[j]]) && !inherits(v, "tfl_r") && !is.null(.cond_field_text(v))) {
+        return(.cond_field_text(v))
+      }
+      .tbl_cell_text(v, spec$kinds[[j]])
+    }, "")
   })
 }
+
+# Is a column of a table a condition's (its R cell is read as one)?
+.tbl_cond_col <- function(col, kind) identical(kind, "r") && (col %in% .where_args || grepl("_where$", col))
 
 # The state the field holds, as its input sends it: the shape, the
 # columns, their kinds and the rows' cell texts
