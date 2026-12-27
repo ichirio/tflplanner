@@ -699,7 +699,7 @@
     }
     toc_done(TRUE)
     bump()
-    if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
+    if (length(left)) notify(sprintf(t("%s left as it is: change it in its analysis data or analysis if it should follow the population."),
                                      paste(left, collapse = ", ")), "warning", duration = Inf)
     new_ids <- r$output_id[r$status == "new"]
     n_ask <- length(ask) - length(use)

@@ -462,6 +462,7 @@ test_that("a set taken to none and back: the program and the counts are those of
   d2 <- rbind(.adata_rows(p, id), .adata_rows(p, id))
   d2$data_id[2L] <- "adae_all"
   d2$from[2L] <- "ADAE"
+  d2$population_id[2L] <- NA
   q <- set_ard_rows(p, "analysis_data", id, d2)
   b <- set_report_population(set_report_population(q, id, NA), id, "SAF")
   expect_identical(attr(b, "left"), "adae_all")
@@ -472,7 +473,7 @@ test_that("a template's report and a listing, their set to none and back", {
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
   prog <- function(p, id) paste(program_code(p, id), collapse = "\n")
-  for (id in c("14.1.2", "14.3.1.2", "16.2.1")) {
+  for (id in c("14.3.1.2", "16.2.1")) {
     set <- report_population(p, id)
     expect_false(is.na(set), label = id)
     b <- set_report_population(set_report_population(p, id, NA), id, set)
@@ -482,8 +483,32 @@ test_that("a template's report and a listing, their set to none and back", {
   x <- suppressMessages(.create_sample01(run = FALSE))$planner
   id <- "L-16-2-7"
   set <- report_population(x, id)
-  b <- set_report_population(set_report_population(x, id, NA), id, set)
+  none <- set_report_population(x, id, NA)
+  expect_identical(report_population(none, id), NA_character_)
+  b <- set_report_population(none, id, set)
   expect_identical(prog(b, id), prog(x, id))
+  # (no data made beside its own)
+  expect_length(attr(b, "made"), 0L)
+  expect_identical(ro_file(b, id), ro_file(x, id))
+})
+
+test_that("a template that needs a set refuses none at once, with the reason", {
+  local_home()
+  ja <- function(e) .error_text(e, function(x) tr(x, "ja"))
+  p <- suppressMessages(tflplanner::create_sample_study(run = FALSE))$planner
+  x <- suppressMessages(.create_sample01(run = FALSE))$planner
+  for (id in c("14.1.2", "14.2.2.1")) {
+    e <- expect_error(set_report_population(p, id, NA), "needs an analysis set", class = "tflplanner_said")
+    expect_match(ja(e), id, fixed = TRUE)
+    expect_false(grepl("needs an", ja(e), fixed = TRUE))
+  }
+  expect_error(set_report_population(x, "F-14-2-3", NA), "needs an analysis set", class = "tflplanner_said")
+  # none is the template's default: taken where the study has it, else refused
+  e <- expect_error(set_report_population(x, "F-14-2-4", NA), "takes the analysis set FAS", class = "tflplanner_said")
+  expect_match(ja(e), "FAS", fixed = TRUE)
+  expect_identical(report_population(set_report_population(p, "14.2.3.1", NA), "14.2.3.1"), "FAS")
+  # several at once: one refused, none written
+  expect_error(set_report_population(p, c("14.3.1.2", "14.1.2"), NA), "One report at a time")
 })
 
 test_that("a set to none and back in the list: the ARD's counts are the set's", {
@@ -505,6 +530,105 @@ test_that("a set to none and back in the list: the ARD's counts are the set's", 
   none <- set_report_population(p, id, NA)
   expect_false(identical(n(none), was))
   expect_identical(n(set_report_population(none, id, set)), was)
+})
+
+test_that("a refused none on the screen: the reason, and the field keeps the set", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ..., type = "default") {
+    said <<- c(said, paste(type, as.character(ui)))
+    invisible("id")
+  }, .package = "shiny")
+  suppressMessages(suppressWarnings(shiny::testServer(server_for(s$meta$study_id), {
+    session$setInputs(nav = "make", step = "ard", target = "14.1.2")
+    rv <- session$userData$rv
+    was <- report_population(rv$p, "14.1.2")
+    session$setInputs(ard_report_pop_pick_by = list(report = "14.1.2", value = ""))
+    expect_identical(report_population(rv$p, "14.1.2"), was)
+    expect_match(as.character(output$ard_report_pop$html), sprintf("value=\"%s\" selected", was), fixed = TRUE)
+    # none on a template with a default set: the field shows the default
+    session$setInputs(target = "14.3.1.2")
+    session$setInputs(ard_report_pop_pick_by = list(report = "14.3.1.2", value = "FAS"))
+    expect_identical(report_population(rv$p, "14.3.1.2"), "FAS")
+    session$setInputs(ard_report_pop_pick_by = list(report = "14.3.1.2", value = ""))
+    expect_identical(report_population(rv$p, "14.3.1.2"), "SAF")
+    expect_match(as.character(output$ard_report_pop$html), "value=\"SAF\" selected", fixed = TRUE)
+  })))
+  expect_match(said, "error.*(needs an analysis set)", all = FALSE)
+})
+
+test_that("more than one data with the report's set: none is refused, nothing changed", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  more <- function(from, name) {
+    d <- .adata_rows(p, id)
+    d <- rbind(d, d[1L, ])
+    d$data_id[nrow(d)] <- name
+    d$from[nrow(d)] <- from
+    set_ard_rows(p, "analysis_data", id, d)
+  }
+  for (q in list(more("ADSL", "adsl_two"), more("ADAE", "adae_two"))) {
+    d <- .adata_rows(q, id)
+    expect_identical(d$population_id, c("SAF", "SAF"))
+    e <- expect_error(set_report_population(q, id, NA), paste0("more than one place (", paste(d$data_id, collapse = ", ")),
+                      fixed = TRUE, class = "tflplanner_said")
+    said <- .error_text(e, function(x) tr(x, "ja"))
+    expect_match(said, d$data_id[2L], fixed = TRUE)
+    expect_false(grepl("more than one", said, fixed = TRUE))
+    # another set moves both, and back is the start
+    b <- set_report_population(q, id, "ENR")
+    expect_identical(.adata_rows(b, id)$population_id, c("ENR", "ENR"))
+    b <- set_report_population(b, id, "SAF")
+    expect_identical(ro_file(b, id), ro_file(q, id))
+    # with one taken off in its own form, none is free again
+    d$population_id[2L] <- NA
+    q <- set_ard_rows(q, "analysis_data", id, d)
+    b <- set_report_population(set_report_population(q, id, NA), id, "SAF")
+    expect_identical(.adata_rows(b, id)$population_id, c("SAF", NA))
+  }
+})
+
+test_that("analyses that name the report's set themselves are counted with its data", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  a <- ard_rows(p, "analyses", id)
+  k <- which(a$analysis_id != "BIGN")[1L]
+  with_own <- function(p, col, set) {
+    a[[col]][k] <- set
+    if (col == "population_id") a$data[k] <- NA
+    if (col == "population_id") a$dataset[k] <- "ADSL"
+    set_ard_rows(p, "analyses", id, a)
+  }
+  own <- function(q, col) ard_rows(q, "analyses", id)[[col]][k]
+  for (col in c("population_id", "denominator")) {
+    q <- with_own(p, col, "SAF")
+    # none: two places have the set, both named
+    expect_error(set_report_population(q, id, NA), paste0("(adsl_saf, ", a$analysis_id[k], ")"), fixed = TRUE,
+                 class = "tflplanner_said")
+    # another set, and back: both move
+    b <- set_report_population(q, id, "ENR")
+    expect_identical(own(b, col), "ENR")
+    expect_identical(.adata_rows(b, id)$population_id, "ENR")
+    b <- set_report_population(b, id, "SAF")
+    expect_identical(ro_file(b, id), ro_file(q, id), label = col)
+    # one of another set on purpose: it stays, and is named when the report gets its set
+    q <- with_own(p, col, "ENR")
+    b <- set_report_population(set_report_population(q, id, NA), id, "SAF")
+    expect_identical(own(b, col), "ENR")
+    expect_identical(attr(b, "left"), a$analysis_id[k])
+    expect_identical(ro_file(b, id), ro_file(q, id), label = col)
+  }
+  # no data of its own, every analysis of the safety set: another set moves all
+  b <- a
+  b$data <- b$denominator <- NA
+  b$dataset <- "ADSL"
+  b$population_id <- "SAF"
+  q <- set_ard_rows(set_ard_rows(p, "analyses", id, b), "analysis_data", id, .adata_rows(p, id)[0L, ])
+  q <- set_report_population(q, id, "ENR")
+  expect_identical(report_population(q, id), "ENR")
+  expect_true(all(ard_rows(q, "analyses", id)$population_id %in% "ENR"))
 })
 
 test_that("none and back with two subjects' data: the set goes on BIGN's alone, another's set is never changed", {
