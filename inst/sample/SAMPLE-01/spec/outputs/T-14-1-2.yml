@@ -48,6 +48,5 @@ content:
       max_rows: 26
 tokens:
   OUTPUT_TITLE: Subject Disposition
-  OUTPUT_POPULATION: Safety Analysis Set
 note: Disposition
 
