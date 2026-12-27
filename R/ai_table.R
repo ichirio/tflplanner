@@ -315,7 +315,7 @@
       "- `column`: a column of the normalized ARD (a by or analysis variable, `variable`, `.label` ...) or of the table (`row_label`, `.values`, an arm's name).",
       "- `stat`: a statistic's name (`n`, `N`, `p`, `mean`, `sd`, `median`, `min`, `max`, `estimate`, `conf.low`, `conf.high`, `p.value` ...).",
       "- `template`: cell text with statistics in braces and their format: `\"{n} ({p:.1f%})\"`, `\"{mean:.1f} ({sd:.2f})\"`. Always quoted.",
-      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`.",
+      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`. A condition that says \"is\" or \"is one of\" is written `where: {VAR: value}` or `{VAR: [v1, v2]}` (two variables mean both, `~` is blank); anything else is `!r 'R condition'`.",
       "- `list<T>`: a YAML list; `vec<K, V>` and `map<K, V>`: a YAML mapping; `call<fn>`: `{fn: <fn>, args: {...}}`; `T|U`: either.",
       "")
   }

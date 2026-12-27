@@ -344,6 +344,10 @@ a number, `true` / `false`.  A condition is written bare
 (`where: SAFFL == "Y"`: names, numbers, strings, `== != < <= > >=`, `& | !`,
 `%in% c(...)`, `is.na()`, parentheses); `!r` marks R beyond that
 (`args: !r over_variables = TRUE`) and is kept for what only R can say;
+A condition of "is" or "is one of" may be written as a map of variable and
+value: `where: {AESER: Y}`, `{AESEV: [MODERATE, SEVERE]}`, `{AESER: Y, TRTEMFL: Y}`
+(two variables mean both); `~` is a blank (`{AESER: [Y, ~]}`); a range, "not" or an
+"or" between variables is written as above or `!r 'R condition'`.
 `{fn: rtf_border, args: {top: single}}` is a nested call; `!unset`
 removes what a layer below set. It reads in flow style too: `{b: !unset}`.
 
