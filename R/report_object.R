@@ -54,6 +54,7 @@
     x <- .spec_set_report(x, id, o)
   }
   for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
+  for (s in sheets) x$ard[[s]] <- .ard_no_report(x$ard[[s]], after$ard[[s]])
   .rest_of(x, before, after, sheets)
 }
 # A report's SPEC written, and its line of the TOC's file with it when its set
@@ -79,6 +80,18 @@
   at <- attributes(after)
   for (n in setdiff(names(at), c("names", "class", "changed", names(attributes(before))))) attr(x, n) <- at[[n]]
   x
+}
+# the rows of `d` with those of no report yet (typed in the grid of every
+# report before their output_id) as `now` has them: one given its report is a
+# row of the report's only
+.ard_no_report <- function(d, now) {
+  a <- d[is.na(d$output_id), , drop = FALSE]
+  b <- now[is.na(now$output_id), , drop = FALSE]
+  if (.same_ard_rows(a, b)) return(d)
+  cols <- union(names(d), names(now))
+  d <- rbind(.ard_with_cols(d[!is.na(d$output_id), , drop = FALSE], cols), .ard_with_cols(b, cols))
+  rownames(d) <- NULL
+  d
 }
 # the view's rows of a report as `y` has them
 .ard_rows_from <- function(x, y, id) {

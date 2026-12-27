@@ -331,3 +331,39 @@ test_that("a TOC taken in again makes no data for a template's report, and takes
   expect_true("ADAE" %in% .adata_rows(q, "T-14-9-3")$from)
   expect_true("ADAE" %in% .adata_rows(q, own)$from)
 })
+
+test_that("a row typed before its output_id is one row, also when its report is given", {
+  p <- ro_study()
+  id <- "T-14-1-1"
+  a <- ard_rows(p, "analyses", id)
+  a$params[a$analysis_id == "CONT"] <- "sub | where"
+  p <- set_ard_rows(p, "analyses", id, a)
+  new <- list(analysis_data = list(data_id = "adsl_x", from = "ADSL"),
+              analyses = list(analysis_id = "NEW", method = "continuous", variables = "AGE"),
+              conditions = list(analysis_id = "CONT", row = "1", sub = "Young"),
+              ards = list(analysis_id = "CONT", row = "1", variables = "AGE"))
+  expect_setequal(names(new), .ard_item_sheets())
+  for (s in names(new)) {
+    add <- function(d, out) {
+      d <- .ard_with_cols(d, union(names(d), c("output_id", names(new[[s]]))))
+      n <- nrow(d) + 1L
+      d[n, ] <- NA
+      for (k in names(new[[s]])) d[[k]][n] <- new[[s]][[k]]
+      d$output_id[n] <- out
+      d
+    }
+    d <- p$ard[[s]]
+    q <- set_ard_rows(p, s, "", add(d, NA))
+    expect_identical(sum(is.na(q$ard[[s]]$output_id)), 1L, label = s)
+    # (another report's cell changed meanwhile: the row stays)
+    a <- ard_rows(q, "analyses", "T-14-1-2")
+    a$label[1L] <- "Another label"
+    q <- set_ard_rows(q, "analyses", "T-14-1-2", a)
+    expect_identical(sum(is.na(q$ard[[s]]$output_id)), 1L, label = s)
+    e <- q$ard[[s]]
+    e$output_id[is.na(e$output_id)] <- id
+    g <- ro_holds(set_ard_rows(q, s, "", e), id)
+    expect_identical(sum(is.na(g$ard[[s]]$output_id)), 0L, label = s)
+    expect_identical(NROW(.ard_rows_of(g$ard[[s]], id)), NROW(.ard_rows_of(d, id)) + 1L, label = s)
+  }
+})
