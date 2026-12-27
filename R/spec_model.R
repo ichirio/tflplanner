@@ -909,6 +909,12 @@
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
+  # (a condition that was a map and says the same R now is that map again, an old `!r` stays: SR1535)
+  m <- tryCatch(tflspec::.where_keep_forms(m, spec[[1L]]), error = function(e) m)
+  # (the report's data rows: a condition the edit changed is a map when the old was one or there was none and the R fits one)
+  if (is.list(m$data) && is.null(names(m$data)) && length(m$data)) {
+    m$data <- tryCatch(.where_rows_forms(m$data, spec[[1L]]$data), error = function(e) m$data)
+  }
   if (identical(m, now[[1L]])) return(whole)
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)

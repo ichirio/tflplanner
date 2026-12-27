@@ -80,3 +80,52 @@
   for (a in intersect(names(args), .where_args)) args[a] <- list(.where_keep_form(args[[a]], old[[a]]))
   args
 }
+
+# A whole part written anew (data.yml: populations, records, groups): the
+# conditions as the file held them before (tflspec::.where_keep_forms(): an
+# unchanged one keeps its form, an old `!r` stays), and a condition that is R
+# text now by the rule of one condition (.where_value_write()): the old map
+# when the R still fits one, a new condition that fits one as a map, anything
+# else `!r`.  `new`: the study's part as a list, `old_lines`: the file's text
+# before (NULL: nothing to keep).
+.where_part_forms <- function(new, old_lines) {
+  if (is.null(new) || !length(old_lines)) return(new)
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(old_lines, f, useBytes = TRUE)
+  old <- tryCatch(tflspec::.yaml_read_file(f), error = function(e) NULL)
+  if (!is.list(old)) return(new)
+  for (k in intersect(c("populations", "records", "groups"), names(new))) {
+    new[[k]] <- .where_rows_forms(new[[k]], old[[k]])
+  }
+  new
+}
+
+# A list of rows with conditions (populations, records, groups, a report's
+# data rows) written anew: `new` against the rows `old` held (matched by
+# `id`, else by place when the lists are as long): .where_keep_forms(), then
+# a condition that is R text by .where_value_write().
+.where_rows_forms <- function(new, old) {
+  ids <- c("id", "population_id", "record_id", "group_id")
+  rows <- tryCatch(tflspec::.where_keep_forms(new, old), error = function(e) new)
+  if (!is.list(rows) || !is.null(names(rows))) return(rows)
+  for (i in seq_along(rows)) {
+    r <- rows[[i]]
+    if (!is.list(r)) next
+    id <- unlist(r[intersect(ids, names(r))], use.names = FALSE)[1L]
+    before <- NULL
+    if (!is.null(id)) {
+      for (o in old %||% list()) {
+        oid <- unlist(o[intersect(ids, names(o))], use.names = FALSE)[1L]
+        if (!is.null(oid) && identical(as.character(oid), as.character(id))) { before <- o; break }
+      }
+    } else if (length(old) == length(rows)) before <- old[[i]]
+    for (a in intersect(.where_args, names(r))) {
+      v <- r[[a]]
+      if (!inherits(v, "tfl_r")) next
+      r[[a]] <- .where_value_write(as.character(unclass(v)), before[[a]])
+    }
+    rows[[i]] <- r
+  }
+  rows
+}
