@@ -46,7 +46,33 @@
 .ai_r_allow_hit <- function(t, name, package) {
   whole <- .ai_r_allow_whole(t)
   rows <- if (is.na(package)) !whole else t$package == package
-  rows & (whole | (t$match == "name" & t$name == name) | (t$match == "prefix" & startsWith(name, t$name)))
+  # (a prefix row takes a function whose whole name is a plain name that the
+  # package has -- not any text that begins so: `ard_x <- file.create(..)`)
+  pre <- t$match == "prefix" & startsWith(name, t$name)
+  if (any(rows & pre)) pre[rows & pre] <- vapply(t$package[rows & pre], .ai_r_pkg_has, NA, name = name)
+  rows & (whole | (t$match == "name" & t$name == name) | pre)
+}
+
+# Is `name` a plain function name that package `pkg` has (exports)?  A package
+# that is not installed cannot say: its plain names pass, nothing runs of it
+.ai_r_pkg_has <- function(pkg, name) {
+  if (!grepl("^[A-Za-z.][A-Za-z0-9._]*$", name)) return(FALSE)
+  ex <- .ai_r_exports(pkg)
+  is.null(ex) || name %in% ex
+}
+.ai_r_exports_memo <- new.env(parent = emptyenv())
+.ai_r_exports <- function(pkg) {
+  if (!exists(pkg, envir = .ai_r_exports_memo, inherits = FALSE)) {
+    # (read from the package's installed index: nothing of it is loaded)
+    path <- tryCatch(find.package(pkg, quiet = TRUE), error = function(e) character())
+    got <- NULL
+    if (length(path) == 1L) {
+      info <- tryCatch(readRDS(file.path(path, "Meta", "nsInfo.rds")), error = function(e) NULL)
+      if (is.list(info) && !length(info$exportPatterns)) got <- as.character(info$exports)
+    }
+    assign(pkg, got, envir = .ai_r_exports_memo)
+  }
+  get(pkg, envir = .ai_r_exports_memo, inherits = FALSE)
 }
 
 # The table's verdict on one function: "deny", "allow" or "none" (no row)
@@ -139,7 +165,11 @@
 #' tfl_ai_check_r(d)[, c("item", "message")]
 #' @export
 tfl_ai_check_r <- function(drafts, study = NULL) {
-  ex <- tflspec::tfl_spec_r_exprs(drafts, study = study)
+  # (the drafts as written, and as their templates make them when the study is
+  # known: what a template takes from its arguments lands in its own R)
+  ex <- if (!is.null(study) && "resolved" %in% names(formals(tflspec::tfl_spec_r_exprs))) {
+    tflspec::tfl_spec_r_exprs(drafts, study = study, resolved = TRUE)
+  } else tflspec::tfl_spec_r_exprs(drafts, study = study)
   rows <- list(.ai_r_allow_rows_of())
   for (i in seq_len(nrow(ex))) {
     rows[[length(rows) + 1L]] <- .ai_check_r_row(ex[i, , drop = FALSE])
@@ -153,15 +183,29 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
 .ai_check_r_row <- function(e) {
   add <- function(kind, message) .ai_r_allow_rows_of(e$output_id, e$part, e$item, kind, message)
   where <- e$item
+  # (a report that cannot be resolved cannot be built either, and says so in its
+  # own checks: nothing runs, so nothing is added here)
+  if (identical(e$kind, "unreadable") && grepl("^the report could not be resolved", e$error)) {
+    return(add(character(), character()))
+  }
   if (identical(e$kind, "unreadable")) {
     # (a file that does not read; else a place it could not go through)
     if (identical(e$part, "file") && grepl("^the YAML cannot be read", e$error)) return(add("file", e$error))
     return(add("walk", sprintf("the R of `%s` could not be checked: %s", where, e$error)))
   }
+  if (identical(e$kind, "name") && grepl(":::", e$text, fixed = TRUE)) {
+    return(add("denied", sprintf("`%s` (a package's internal function) may not be used in an AI-written draft (%s)", e$text, where)))
+  }
   if (identical(e$kind, "name")) {
     m <- .ai_r_allow_named_problem(e$text, e$package, isTRUE(e$registered))
     return(if (is.null(m)) add(character(), character()) else
       add(attr(m, "kind"), sprintf("%s (%s)", m, where)))
+  }
+  # (a field that names columns, a data set or an analysis set holds names only)
+  # (a template argument of text: judged where the template puts it into its R, by the resolved rows)
+  if (identical(e$kind, "plain")) return(add(character(), character()))
+  if (e$kind %in% c("column", "param") && is.null(e$expr[[1L]])) {
+    return(add(e$kind, sprintf("%s (%s)", e$error, where)))
   }
   if (is.null(e$expr[[1L]])) {
     return(add("parse", sprintf("%s (%s)", .ai_r_bad_message(e$text, e$error, identical(e$kind, "r")), where)))
@@ -321,6 +365,11 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     if (!is.call(e)) return(invisible())
     f <- e[[1L]]
     args <- as.list(e)[-1L]
+    # (`pkg:::name` reaches into a package's internals: not in a draft)
+    if (identical(f, as.name(":::")) || (is_ns(f) && identical(f[[1L]], as.name(":::")))) {
+      say("denied", "`:::` (a package's internal function) may not be used in an AI-written draft")
+      return(invisible())
+    }
     if (is_ns(e)) {
       pkg_value(as.character(e[[3L]]), as.character(e[[2L]]))
       return(invisible())

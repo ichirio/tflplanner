@@ -1,0 +1,108 @@
+# A field that names columns, a data set, an analysis set or a function holds
+# names; a call in one is refused, read as text, and nothing runs (6-4-1-4-1).
+# Each place is one trace: the text calls `file.create()` on a file in a
+# temporary folder, and the file must not be there afterwards.
+
+nf_study <- function() ra_study(withr::local_tempdir(.local_envir = parent.frame()), where = "AGE > 0")
+
+nf_dir <- function(d) file.path(d, "ai", "spec", "outputs")
+
+nf_set <- function(d, field, value) {
+  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  i <- grep("^    method: continuous", y)[1L]
+  j <- i + 1L
+  # the AGE analysis' own field: `by:` and `variables:` are lists of one name
+  k <- which(seq_along(y) > i & grepl(sprintf("^    %s:", field), y))[1L]
+  stopifnot(!is.na(k))
+  y[k + 1L] <- sprintf("      - '%s'", value)
+  writeLines(y, f, useBytes = TRUE)
+}
+
+test_that("a call in a field that names columns is refused, and nothing runs", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  for (field in c("by", "variables")) {
+    for (how in c("call", "assign")) {
+      d <- nf_study()
+      trace <- file.path(tempdir(), paste0("TRACE_nf_", field, how))
+      unlink(trace)
+      nf_set(d, field, if (how == "call") sprintf('file.create("%s")', trace) else sprintf('ard_x <- file.create("%s")', trace))
+      rows <- tfl_ai_check_r(nf_dir(d))
+      hit <- rows[rows$kind == "column" & grepl(field, rows$item), ]
+      expect_gt(nrow(hit), 0L)
+      expect_match(hit$message[1L], "only (a plain name|plain column names)")
+      res <- suppressMessages(suppressWarnings(tfl_ai_run(d, rtf = FALSE)))
+      expect_identical(res$reports$status[res$reports$output_id == "T-14-1-1"], "error")
+      suppressMessages(suppressWarnings(tfl_ai_collect_answers(d)))
+      suppressMessages(suppressWarnings(.ai_collect(d, build = TRUE)))
+      expect_false(file.exists(trace), info = paste(field, how))
+    }
+  }
+})
+
+test_that("a function name is asked by its whole name, not its beginning", {
+  expect_identical(.ai_r_allow_rule("ard_summary", "cards"), "allow")
+  expect_identical(.ai_r_allow_rule("ard_x <- file.create(\"a\")"), "none")
+  expect_identical(.ai_r_allow_rule("ard_x <- file.create(\"a\")", "cards"), "none")
+  expect_identical(.ai_r_allow_rule("ard_no_such_function_in_cards", "cards"), "none")
+  expect_identical(.ai_r_allow_rule("geom_point"), "allow")
+  expect_identical(.ai_r_allow_rule("geom_point(); file.create('a')"), "none")
+  expect_identical(.ai_r_allow_rule("file.create"), "deny")
+})
+
+test_that("a method is judged by its whole name too", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  trace <- file.path(tempdir(), "TRACE_nf_method")
+  unlink(trace)
+  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  i <- grep("^    method: continuous", y)[1L]
+  y[i] <- sprintf("    method: 'ard_x <- file.create(\"%s\")'", trace)
+  writeLines(y, f, useBytes = TRUE)
+  rows <- tfl_ai_check_r(nf_dir(d))
+  expect_true(any(grepl("method", rows$item) & rows$kind %in% c("denied", "unknown")))
+  suppressMessages(suppressWarnings(tfl_ai_run(d, rtf = FALSE)))
+  suppressMessages(suppressWarnings(.ai_collect(d, build = TRUE)))
+  expect_false(file.exists(trace))
+})
+
+test_that("a text a template takes from its arguments is judged where it lands, as written plain text", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  trace <- file.path(tempdir(), "TRACE_nf_tpl")
+  unlink(trace)
+  for (arg in c("where", "by")) {
+    f <- file.path(d, "ai", "spec", "outputs", "T-9-9-9.yml")
+    writeLines(c("id: T-9-9-9", "kind: table", "label: Fictional summary", "template:",
+                 "  name: tflspec_v1/t_summary", "  from: ADSL", "  population: SAF",
+                 if (arg == "where") sprintf("  where: 'file.create(\"%s\") | TRUE'", trace) else "  where: ~",
+                 if (arg == "by") sprintf("  by: 'file.create(\"%s\")'", trace) else "  by: TRT01A",
+                 "  continuous: AGE"), f, useBytes = TRUE)
+    rows <- tfl_ai_check_r(nf_dir(d), study = d)
+    hit <- rows[rows$output_id == "T-9-9-9" & grepl("file.create", rows$message), ]
+    expect_gt(nrow(hit), 0L)
+    suppressMessages(suppressWarnings(tfl_ai_run(d, rtf = FALSE)))
+    expect_false(file.exists(trace), info = arg)
+  }
+})
+
+test_that("a package's internal function (:::) is not in a draft", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- nf_study()
+  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  at <- grep("^    where: ", y)[1L]
+  y[at] <- "    where: !r base:::nchar(Sys.getenv(\"HOME\")) > 0"
+  writeLines(y, f, useBytes = TRUE)
+  rows <- tfl_ai_check_r(nf_dir(d))
+  expect_true(any(grepl(":::", rows$message, fixed = TRUE)))
+})
