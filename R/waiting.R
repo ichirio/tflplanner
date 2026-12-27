@@ -35,3 +35,18 @@
   shiny::isolate(for (f in session$userData$waiting) f())
   invisible()
 }
+
+# A reactive value that says its `value()` (a function of reactives) only when
+# it is another than it said last.  A form drawn from it is drawn again for
+# that alone, not for every change of the study that its reactives read (a
+# plain reactive tells its readers at each one: the form came back with new
+# field ids under what was being typed).  Made before the readers' flush
+# (`priority`), so they see the new value in the same one.
+.changed_only <- function(value, priority = 10000) {
+  x <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    now <- value()
+    if (!identical(now, shiny::isolate(x()))) x(now)
+  }, priority = priority)
+  x
+}

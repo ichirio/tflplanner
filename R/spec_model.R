@@ -1047,6 +1047,7 @@
 # file, status.
 .spec_write <- function(p, root, own = function(rel) FALSE) {
   text <- p$spec$text
+  .keep_commented(root, text)
   files <- data.frame(file = character(), status = character(), stringsAsFactors = FALSE)
   for (r in names(text)) {
     to <- file.path(root, r)
@@ -1067,6 +1068,50 @@
     }
   }
   files
+}
+
+# A file is written whole from the definition, which has no comments: one on
+# disk with comments the new text does not have is copied first, to
+# spec/.backup/comments-<time>/, and the app says so after the save.  Not a
+# file the app made itself (the define.xml's levels: "# md5: " first), nor a
+# comment that is in another file of the new text (its block moved there)
+.keep_commented <- function(root, text) {
+  spec <- study_layout()[["spec"]]
+  dir <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"))
+  all <- NULL
+  for (r in names(text)) {
+    f <- file.path(root, r)
+    if (!file.exists(f) || .spec_file_same(root, r, text[[r]])) next
+    was <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    if (startsWith(c(was, "")[1L], "# md5: ")) next
+    gone <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
+    if (length(gone) && is.null(all)) all <- unlist(lapply(text, .yaml_comments), use.names = FALSE)
+    if (!length(setdiff(gone, all))) next
+    to <- file.path(dir, if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
+    dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
+    .keep_copy(f, file.path(root, to), copy.date = TRUE)
+    .note_put(root, list(key = .commented_msg, args = list(r, to)))
+  }
+}
+.commented_msg <- "The comments (# ...) in %s are not kept by a save from the app. The file with them is kept as %s."
+
+# The comments of a YAML file's lines (without the spaces before them).
+# Those of a text block (`|`, `>`: R code) are the text's, and a # in quotes
+# is a character
+.yaml_comments <- function(x) {
+  out <- character()
+  block <- NA_integer_
+  for (l in x) {
+    at <- nchar(sub("^( *).*$", "\\1", l))
+    if (!is.na(block)) {
+      if (!nzchar(trimws(l)) || at > block) next
+      block <- NA_integer_
+    }
+    bare <- gsub("\"([^\"\\\\]|\\\\.)*\"|(?<![A-Za-z0-9])'([^']|'')*'", "x", l, perl = TRUE)
+    if (grepl("(^|\\s)#", bare, perl = TRUE)) out <- c(out, trimws(sub("^(.*?)(^|\\s)#", "#", bare, perl = TRUE)))
+    if (grepl("(^|[:-]\\s+)(!\\S+\\s+)?[|>][-+0-9]*\\s*(\\s#.*)?$", bare, perl = TRUE)) block <- at
+  }
+  out
 }
 
 # The line end a spec file is written with: a style file of a series copy

@@ -120,7 +120,7 @@ templates/l_records.yml:
     source: package
     version: 0.0.24.9238
     template: l_records
-  at: 2026-12-27 15:59:15
+  at: 2026-12-27 19:44:28
   md5: 3d02f8f91b65c65a5a7f154a3cba03a7
 templates/page_small.yml:
   from:
@@ -316,14 +316,14 @@ templates/t_response.yml:
     source: package
     version: 0.0.24.9239
     template: t_response
-  at: 2026-12-27 15:59:15
-  md5: d8fb39fc73b0b000ae7a6e6102efba10
+  at: 2026-12-27 19:44:28
+  md5: a152cc6f2e2ce0aa78ed51531d79f87d
 templates/t_survival.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: t_survival
-  at: 2026-12-27 15:59:15
+  at: 2026-12-27 19:44:28
   md5: efea1ee449fb85da8d40d80bf8c52a59
 templates/t_vs_by_visit.yml:
   from:

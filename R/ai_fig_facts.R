@@ -100,7 +100,7 @@
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
     out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary), error = function(e) {
       sprintf("(not read: %s)",
-              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
+              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
     }), "")
   }
   out
@@ -125,7 +125,7 @@
   labels <- unlist(lapply(c("title", "subtitle", "x", "y", "colour", "fill", "linetype", "shape",
                             "caption"), function(k) {
     v <- one(lab[[k]])
-    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, .ai_no_subjects(v, ids$all))
+    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
   }))
   pp <- b$layout$panel_params[[1L]]
   axis <- function(a) {

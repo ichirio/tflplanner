@@ -599,7 +599,9 @@
       # written as typed, the form drawn from it marks it)
       held <- bad && f$kind %in% c("pt", "inches")
       pg_typed_set(id, key, if (held) e$value)
-      pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t))
+      # (its text said with it: a drawing made before this entry may have
+      # taken its place)
+      pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t), if (held) e$value)
       if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)

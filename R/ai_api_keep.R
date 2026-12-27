@@ -7,8 +7,10 @@
 #  ai/.backup/<stamp>-<request>/    the drafts a send replaced, at their paths
 #    under the study; ai/api/written/<id>.yml beside them as it was
 #  ai/api/written/<id>.yml          the draft as the last send of its request
-#    left it.  What differs from it in the draft is a change made since: by
+#    wrote it.  What differs from it in the draft is a change made since: by
 #    hand, by a mending (`fix`), in the talk
+#  ai/api/passed/<request>.rds     the drafts that passed, while a review's
+#    reply may replace them
 #  ai/api/rewritten/<id>.yml        the changes a send did not keep, until
 #    they are back, or the person takes the new draft as it is
 
@@ -116,8 +118,8 @@
   to
 }
 
-# After a send (also one that stopped): the drafts `ids` as it left them, and
-# the changes made before that are not in them (6-6-1-2-7).  `kept` as
+# After a send (also one that stopped): the changes made before that are
+# not in the drafts `ids` it wrote (6-6-1-2-7).  `kept` as
 # .ai_api_drafts_keep() gives it.  A mending (`fix`) is itself a change since
 # the AI wrote the draft, and may change a place that was changed before: of
 # those only the ones that went back to the AI's own are told
@@ -133,8 +135,54 @@
       if (nrow(m)) .ai_api_rewritten_put(study_dir, id, request, kept[[id]]$path, m) else
         unlink(.ai_api_rewritten_file(study_dir, id))
     }
-    if (!fix) .ai_copy_to(f, .ai_api_written_file(study_dir, id))
   }
+}
+
+# The drafts `ids` as this send has them now noted as the AI's own, at once
+# when they are written or put back: a send that is stopped (its process
+# ends, the PC goes off) has noted them too, and a change a person makes
+# while the send goes on is not taken for the AI's
+.ai_api_written_note <- function(study_dir, ids) {
+  for (id in ids) .ai_copy_to(.ai_api_fix_draft(study_dir, id), .ai_api_written_file(study_dir, id))
+}
+
+# The drafts that had passed the check, on disk while a review's reply may
+# replace them (6-6-4-3): a send whose process ends in between gives them
+# back all the same, .ai_api_passed_back().  `snap`, `own`, `hand` as
+# .ai_api_restore() takes them; `fix`: the send mends a draft
+.ai_api_passed_file <- function(study_dir, request) file.path(study_dir, "ai", "api", "passed", paste0(request, ".rds"))
+.ai_api_passed_put <- function(study_dir, request, snap, own, hand, fix) {
+  f <- .ai_api_passed_file(study_dir, request)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  names(snap) <- sub("[.]yml$", "", basename(names(snap)))
+  # (whole or not at all: the process may end while it is written)
+  tmp <- paste0(f, ".new")
+  saveRDS(list(snap = snap, own = own, hand = hand, fix = fix, pid = Sys.getpid(),
+               created = format(.proc_created(Sys.getpid()), digits = 15)), tmp)
+  if (!file.rename(tmp, f)) stop("Could not write ", f, ".", call. = FALSE)
+}
+
+# ... given back, of each send whose process is gone (`ended`: or has just
+# been ended): a draft as that send wrote it last, never one a person has
+# changed since.  The ids put back
+.ai_api_passed_back <- function(study_dir, ended = FALSE) {
+  back <- character()
+  for (f in list.files(file.path(study_dir, "ai", "api", "passed"), "[.]rds$", full.names = TRUE)) {
+    x <- tryCatch(readRDS(f), error = function(e) NULL)
+    if (is.null(x)) next
+    if (!ended && .ai_api_job_alive(x)) next
+    snap <- x$snap
+    names(snap) <- .ai_api_fix_draft(study_dir, names(snap))
+    ids <- .ai_api_restore(study_dir, snap, x$own, x$hand)
+    if (!isTRUE(x$fix)) .ai_api_written_note(study_dir, ids)
+    unlink(f)
+    back <- c(back, ids)
+  }
+  if (length(back)) {
+    message("The send ended before its review's changes were checked: the drafts that had passed were put back (",
+            paste(back, collapse = ", "), ").")
+  }
+  invisible(back)
 }
 .ai_same <- function(a, b) (is.na(a) & is.na(b)) | (!is.na(a) & !is.na(b) & a == b)
 
