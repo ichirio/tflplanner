@@ -244,6 +244,28 @@ test_that("a data id renamed: the row's map stands, the file differs only in the
   expect_false(grepl("!r SAFFL", x, fixed = TRUE))
 })
 
+test_that("Undo of a data row's condition: the report's file is byte for byte as before the edit", {
+  skip_on_cran()
+  s <- where_sample()
+  home <- getOption("tflplanner.home")
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-2.yml")
+  l <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  i <- grep("^data:", l)
+  j <- grep("^analysis:", l)
+  skip_if(!length(i) || !length(j))
+  writeLines(c(l[seq_len(i)], "  - id: adsl_saf", "    from: ADSL", "    where: {SAFFL: Y}",
+               "  - id: adtte_saf_ttskin", "    from: ADTTE", "    subjects_in: adsl_saf", "    where: {PARAMCD: TTSKIN}",
+               l[j:length(l)]), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  p <- s$planner
+  id <- "T-14-2-2"
+  q <- set_analysis_data(p, id, "adtte_saf_ttskin", from = "ADTTE", subjects_in = "adsl_saf",
+                         where = 'PARAMCD == "TTDEATH"', old = "adtte_saf_ttskin")
+  back <- .form_restore(q, p, q)
+  expect_identical(back$spec$outputs[[id]], p$spec$outputs[[id]])
+  expect_identical(back$spec$text[[paste0("spec/outputs/", id, ".yml")]], p$spec$text[[paste0("spec/outputs/", id, ".yml")]])
+})
+
 test_that("a listing's condition: saved without a change the file is as it was; a changed one is a map; a copy and an undo keep the maps", {
   skip_on_cran()
   s <- where_sample()
