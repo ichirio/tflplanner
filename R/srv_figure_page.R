@@ -314,6 +314,15 @@
              shiny::updateTextAreaInput)
     }
   })
+  # What a field's editor wrote, taken in when the report's object takes it; a report that cannot
+  # (one on a template, one in a file shared with others) says why, once, quietly (one note, the
+  # same id each time: no new toast at each pause of the typing); TRUE: taken in
+  put_field <- function(p) {
+    tryCatch({ rv$p <- p; TRUE }, tflplanner_object_refused = function(e) {
+      shiny::showNotification(conditionMessage(e), type = "message", id = "obj_refused", duration = 8)
+      FALSE
+    })
+  }
   set_field <- function(input_id, value) {
     owner <- edit_of(input_id, value)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
@@ -323,13 +332,14 @@
     i <- which(rv$p$outputs$output_id == owner$id)
     if (length(i) && startsWith(field, "step:")) {
       step <- sub("^step:", "", field)
-      if (!identical(step_code(rv$p, owner$id, step), value)) {
-        rv$p <- set_step_code(rv$p, owner$id, step, value)
-      }
+      if (!identical(step_code(rv$p, owner$id, step), value)) put_field(set_step_code(rv$p, owner$id, step, value))
       return()
     }
     if (length(i) && !identical(rv$p$outputs[[field]][i], value)) {
-      rv$p$outputs[[field]][i] <- value
+      # (the rework is the report's object's: its data steps)
+      if (identical(field, "process_code")) {
+        if (!put_field(set_report_process_code(rv$p, owner$id, value))) return()
+      } else rv$p$outputs[[field]][i] <- value
       # the other editors of the same field show it too
       for (e in setdiff(names(editors)[vapply(names(editors), field_of, "") == field],
                         input_id)) {
