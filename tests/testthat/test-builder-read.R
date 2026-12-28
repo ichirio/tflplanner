@@ -46,6 +46,8 @@ test_that("a function that makes the whole plan (sample_dm_fn's content): no tab
   on.exit(.cards_scope_set(NULL), add = TRUE)
   its <- list(list(fn = "normalize_ard", args = list()), list(fn = "sample_dm_table", args = list(by = "TRT01A")))
   expect_true(.content_makes_plan(its))
+  # (plan_empty() makes no plan: a report with it, as the AE tables by SOC and PT, has rows of its own to write)
+  expect_false(.content_makes_plan(list(list(fn = "plan_empty", args = list()), list(fn = "plan_cells", args = list()))))
   expect_false(.content_makes_plan(list(list(fn = "table_plan", args = list()), list(fn = "plan_cells", args = list()))))
   vr <- .builder_vars_rows(its, NULL)
   # (the table's key, as read from the ARD)
