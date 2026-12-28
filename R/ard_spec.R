@@ -450,7 +450,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
   # (the study's: each report's working ARD is made by this code, not by its
   # program on disk; what it is made from is kept as .update_study_ard() does)
   ids <- if (is.null(output_id)) .ard_report_ids(study$planner)
-  made_from <- lapply(stats::setNames(nm = ids), function(id) tryCatch(.ard_print(study, id), error = function(e) NULL))
+  made_from <- lapply(stats::setNames(nm = ids), function(id) tryCatch(.ard_print(study, id, own = TRUE), error = function(e) NULL))
   px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
@@ -669,6 +669,8 @@ study_ard_rows <- function(study, output_id) {
     }
   }
   if (is.null(a)) {
+    print <- .ard_print(study, id, own = TRUE)
+    if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
     if (!is.null(making)) making()
     a <- c(.run_ard(study, id, warm = TRUE), list(id = id, print = print))
     if (!is.null(a$ard) && !is.na(file)) {

@@ -154,6 +154,155 @@ test_that("a save in the session the methods changed in writes the new program",
   expect_true(any(grepl("Acme mean", readLines(f))))
 })
 
+test_that("the generated setup edited by hand: an ARD is held to it while a run keeps it", {
+  skip_on_cran()
+  local_home()
+  s <- mf_study()
+  f <- file.path(s$path, .study_setup_path())
+  hand <- function(at, line) {
+    x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    writeLines(append(x, line, which(startsWith(x, at))[1L]), f, useBytes = TRUE)
+  }
+  # its page section: no ARD reads it
+  hand("# ==== page:", "options(acme = 1)")
+  expect_identical(mf_marks(s)[c("run", "working")], mf_ok[c("run", "working")])
+  # its ARD section: a run and a preview source the file as it is there
+  hand("# ==== ARD:", "options(digits = 5)")
+  expect_identical(mf_marks(s), mf_old)
+  s <- mf_open(s)
+  expect_identical(mf_marks(s), mf_old)
+  # ... made with it: current
+  suppressMessages(fetch_ard(s, mf_id))
+  expect_true(suppressMessages(update_study_ard(s, mf_id))$ok)
+  expect_identical(mf_marks(s), c(mf_old[c("run", "report")], mf_ok[c("working", "preview")]))
+  r <- suppressMessages(run_batch(s, only = mf_id))
+  expect_true(all(r$status %in% "OK"))
+  expect_true(any(grepl("digits = 5", readLines(f), fixed = TRUE)))
+  s <- mf_open(s)
+  expect_identical(mf_marks(s), mf_ok)
+  # the SPEC's setup is another one too: no run says which holds, none is current
+  g <- mf_part(s, "ard_statistics.yml")
+  was <- readBin(g, "raw", file.size(g))
+  mf_statistic(s)
+  s <- mf_open(s)
+  expect_identical(.ard_made_now(s, mf_id)$setup(), "unknown")
+  expect_identical(mf_marks(s), mf_old)
+  writeBin(was, g)
+  # the next save writes the file anew
+  s <- mf_open(s)
+  s <- mf_open(suppressMessages(save_study(s)))
+  expect_false(any(grepl("digits = 5", readLines(f), fixed = TRUE)))
+  expect_identical(mf_marks(s), mf_old)
+  # the file of the last save behind an unsaved change is no hand edit: a
+  # preview made of the change is current
+  mf_statistic(s)
+  s <- mf_open(s)
+  expect_identical(mf_marks(s)[c("run", "working")], mf_old[c("run", "working")])
+  expect_false(identical(.ard_made_now(s, mf_id)$setup(), "unknown"))
+})
+
+test_that("a mere save, a new comment, a new date of a file: no ARD is marked", {
+  skip_on_cran()
+  local_home()
+  s <- mf_study()
+  ard <- c("run", "working", "preview")
+  prog <- file.path(s$path, "programs", "ard", paste0(mf_id, ".R"))
+  setup <- file.path(s$path, .study_setup_files())
+  expect_true(all(file.exists(c(prog, setup))))
+  s <- mf_open(suppressMessages(save_study(s)))
+  expect_identical(mf_marks(s), mf_ok)
+  for (f in c(prog, setup)) {
+    Sys.setFileTime(f, Sys.time() + 3600)
+    expect_identical(mf_marks(s)[ard], mf_ok[ard], info = paste(basename(f), "another date"))
+    x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    at <- c(which(startsWith(x, "# ==== ARD:")), 1L)[1L]
+    writeLines(append(x, "# a comment typed by hand", at), f, useBytes = TRUE)
+    expect_identical(mf_marks(s)[ard], mf_ok[ard], info = paste(basename(f), "a comment"))
+  }
+  s <- mf_open(s)
+  expect_identical(mf_marks(s)[ard], mf_ok[ard])
+  # (the save writes the generated ones anew)
+  s <- mf_open(suppressMessages(save_study(s)))
+  expect_identical(mf_marks(s)[ard], mf_ok[ard])
+  # ... and a line of code there is a change
+  cat("acme <- 1\n", file = setup[length(setup)], append = TRUE)
+  expect_identical(mf_marks(s), mf_old)
+})
+
+test_that("an ARD program edited by hand: an ARD is held to it while a run keeps it", {
+  skip_on_cran()
+  local_home()
+  s <- mf_study()
+  f <- file.path(s$path, "programs", "ard", paste0(mf_id, ".R"))
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  writeLines(append(x, "ard$stat_label[ard$stat_name == \"mean\"] <- \"By hand\"", which(startsWith(x, "save_ard("))[1L] - 1L),
+             f, useBytes = TRUE)
+  expect_identical(mf_marks(s), mf_old)
+  s <- mf_open(s)
+  expect_identical(mf_marks(s), mf_old)
+  # a preview runs the SPEC's own: not what a run gives, and it says so
+  expect_identical(suppressMessages(fetch_ard(s, mf_id))$made, "here")
+  expect_false("By hand" %in% mf_label(ard_raw(s, mf_id, rows = TRUE)))
+  expect_identical(ard_preview_state(s, mf_id), "outdated")
+  # an official run keeps the edited program: its ARD is current, and the
+  # preview takes it
+  r <- suppressMessages(run_batch(s, only = mf_id))
+  expect_true(all(r$status %in% "OK"))
+  s <- mf_open(s)
+  expect_identical(mf_marks(s), c(run = "built", report = "ok", working = "outdated", preview = "outdated"))
+  expect_identical(suppressMessages(fetch_ard(s, mf_id))$made, "study")
+  expect_identical(mf_label(ard_raw(s, mf_id, rows = TRUE)), "By hand")
+  expect_true(suppressMessages(update_study_ard(s, mf_id))$ok)
+  expect_identical(mf_marks(s), mf_ok)
+  # the SPEC changed too: a run writes the program anew
+  o <- .spec_output(s$planner, mf_id)
+  o$template$args$param <- o$template$args$param[1:2]
+  expect_length(o$template$args$param, 2L)
+  s$planner <- .spec_set_output(s$planner, mf_id, o)
+  expect_identical(mf_marks(s), mf_old)
+  s <- mf_open(suppressMessages(save_study(s)))
+  expect_identical(mf_marks(s), mf_old)
+  expect_false(any(grepl("By hand", readLines(f), fixed = TRUE)))
+})
+
+test_that("an ARD program edited by hand is never taken for the one the SPEC gives", {
+  skip_on_cran()
+  local_home()
+  s <- mf_study()
+  f <- file.path(s$path, "programs", "ard", paste0(mf_id, ".R"))
+  now <- .code_file_md5(f)
+  given <- function(s) {
+    .ard_made_cache$env <- NULL
+    .ard_made_now(s, mf_id)$program(mf_id, own = TRUE)
+  }
+  expect_identical(given(s), now)
+  hand <- function(own_checksum = FALSE) {
+    x <- append(readLines(f, encoding = "UTF-8", warn = FALSE), "acme <- 1", 30L)
+    # (its banner made to fit the edit)
+    if (own_checksum) x <- sub("^(#  Checksum   : ).*", paste0("\\1", .body_hash(x)), x)
+    writeLines(x, f, useBytes = TRUE)
+    stopifnot(!identical(.code_file_md5(f), now))
+  }
+  # a save writes it anew before it is read: in the session that wrote it, in
+  # another one, and with a checksum that fits
+  for (k in 1:3) {
+    hand(own_checksum = k == 3L)
+    if (k > 1L) for (e in list(.ard_prog_cache, .put_cache)) rm(list = ls(e), envir = e)
+    s <- mf_open(suppressMessages(save_study(s)))
+    expect_identical(.code_file_md5(f), now, info = k)
+    expect_identical(given(s), now, info = k)
+  }
+  # a definition that does not hold: no program is written, none is read
+  hand()
+  bad <- s
+  bad$planner$ard$analyses$method[1L] <- "cards::ard_nope"
+  kept <- .code_hash_entries()[[.ard_code_rec(mf_id)]]
+  files <- .save_ard(bad$planner, s$path)
+  expect_false(is.null(attr(files, "problem")))
+  expect_identical(.code_hash_entries()[[.ard_code_rec(mf_id)]], kept)
+  expect_identical(given(s), now)
+})
+
 test_that("a program is compared as R reads it", {
   a <- c("# a comment", "x <- f(1,  2)", "", "save_ard(ard, report_id, definition = \"aa\")")
   b <- c("x <- f(", "  1, 2 # one", ")", "save_ard(ard, report_id, definition = \"bb\")")
