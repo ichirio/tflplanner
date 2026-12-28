@@ -146,17 +146,7 @@
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
-      # how it is made: its template, processing written in the report, or both
-      how = vapply(o$output_id, function(id) {
-        tp <- .tpl_of(p, id)
-        own <- p$spec$outputs[[id]]
-        # (a data row of its set alone is the report's set, no processing)
-        rows <- Filter(function(a) length(setdiff(names(a), c("id", "population"))), .o_data_items(own))
-        adds <- length(own$content) || length(rows) || length(own$ard$analyses)
-        if (is.null(tp)) return(.cell_tip(t("Adds processing"), t("A report with its data, analyses and content written in the report")))
-        paste0(htmltools::htmlEscape(paste0(t("Template"), ": ", tp$name)),
-               if (adds) paste0("<span class=\"text-nowrap\">", htmltools::htmlEscape(t(" + processing")), "</span>"))
-      }, "", USE.NAMES = FALSE),
+      how = vapply(o$output_id, function(id) .report_how(p$spec$outputs[[id]], t), "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
       data = .cell_tip(data, data_tip),

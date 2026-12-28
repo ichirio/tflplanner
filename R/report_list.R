@@ -154,3 +154,15 @@ remove_output <- function(x, output_id) {
   e <- .toc_entries(p)
   .spec_set_toc(p, e[names(e) != output_id])
 }
+
+# How a report (its object) is made, as the list says it (HTML): its template --
+# of any level, page_standard as another -- and the processing it adds
+.report_how <- function(o, t = identity) {
+  # (a data row of its set alone is the report's set, no processing)
+  rows <- Filter(function(a) length(setdiff(names(a), c("id", "population"))), .o_data_items(o))
+  adds <- length(o$content) || length(rows) || length(o$ard$analyses)
+  # (the styles picked with it left out: the template is what it is made by)
+  name <- gsub("[+]style_[^+]*", "", c(as.character(o$template$name), "")[[1L]])
+  paste0(htmltools::htmlEscape(paste0(t("Template"), ": ", name)),
+         if (adds) paste0("<span class=\"text-nowrap\">", htmltools::htmlEscape(t(" + processing")), "</span>"))
+}
