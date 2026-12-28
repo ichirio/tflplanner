@@ -133,7 +133,7 @@ assist.R,swallowed,6
 assist.R,tables,12
 atomic_write.R,suppressed,3
 atomic_write.R,swallowed,1
-batch_sets.R,tables,12
+batch_sets.R,tables,6
 batch.R,swallowed,6
 batch.R,tables,14
 builder_args.R,pasted_code,2
@@ -303,7 +303,7 @@ srv_col_header.R,swallowed,7
 srv_col_header.R,tables,1
 srv_data_run.R,swallowed,7
 srv_data_run.R,tables,5
-srv_double.R,suppressed,2
+srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
 srv_figure_page.R,swallowed,1
@@ -311,8 +311,8 @@ srv_figure_page.R,tables,14
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3
-srv_report_list.R,swallowed,3
-srv_report_list.R,tables,9
+srv_report_list.R,swallowed,1
+srv_report_list.R,tables,6
 srv_series.R,suppressed,1
 srv_study.R,suppressed,8
 srv_study.R,swallowed,14

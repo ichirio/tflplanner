@@ -175,6 +175,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   # the working files judge a figure only)
   # (what is the same for every report is worked out once; a definition that
   # does not read, half edited, says nothing of what a figure reads)
+  # safe: a status only: a definition half edited says nothing of what a figure reads
   makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
   need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, !is.null(roots), makes),
                                             error = function(e) character()))

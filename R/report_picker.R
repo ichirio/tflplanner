@@ -47,6 +47,7 @@
 # more (a program edited by hand, a definition not saved yet) by writing
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).
+# safe: only which reports there are is read
 .report_run_light <- function(study, ids = study$planner$outputs$output_id) {
   d <- .report_run_state(study, ids)
   data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
@@ -93,6 +94,7 @@
 # study_status() or .report_run_light() (either may be NULL).  The screens
 # pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
 # the reports to give a row, in the list's order.
+# safe: only which reports there are is read
 .report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),

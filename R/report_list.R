@@ -111,6 +111,7 @@
   on.exit(unlink(f), add = TRUE)
   writeLines(enc2utf8(lines), f, useBytes = TRUE)
   # (lines that do not read, as a text of another build cut: the writer's)
+  # safe: lines that do not read are not kept: the writer's stay
   back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
   if (identical(back, p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
   .list_from_toc(p)
