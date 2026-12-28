@@ -111,3 +111,80 @@ tpl_reopen <- function(session, rid) {
   session$flushReact()
   invisible(rid)
 }
+
+# A summary table report started the way the app's object route writes it
+# (what the old starter wrote): the dataset and the analysis set in the ARD
+# catalogs, the report, its analyses (STACK with CONT and CAT inside, or
+# CONT and CAT one by one) and its table_plan card (the group as columns).
+# The subjects per group (BIGN) as the old starter wrote them: one by one
+# always, a stack when the report's header asks for N.
+start_summary_table <- function(x, output_id, path, data, population, group,
+                                variables, stack = TRUE, description = NA_character_) {
+  id <- output_id
+  kind <- vapply(variables, function(v) .column_kind(data[[v]]), "")
+  # the dataset
+  ds <- ard_rows(x, "datasets")
+  dsn <- ds$dataset[match(path, ds$path)]
+  if (is.na(dsn)) {
+    dsn <- .dataset_name(path)
+    ds[nrow(ds) + 1L, ] <- NA
+    ds$dataset[nrow(ds)] <- dsn
+    ds$level[nrow(ds)] <- if (grepl("sdtm", path, ignore.case = TRUE)) "SDTM" else "ADaM"
+    ds$path[nrow(ds)] <- path
+    x <- set_ard_rows(x, "datasets", "", ds)
+  }
+  # the analysis set
+  pop <- sub("FL$", "", population)
+  po <- ard_rows(x, "populations")
+  where <- sprintf("%s == \"Y\"", population)
+  have <- po$population_id[!is.na(po$where) & po$where == where &
+                             !is.na(po$dataset) & po$dataset == dsn]
+  if (length(have)) {
+    pop <- have[1L]
+  } else {
+    while (pop %in% po$population_id) pop <- paste0(pop, "_", dsn)
+    po[nrow(po) + 1L, ] <- NA
+    po$population_id[nrow(po)] <- pop
+    po$dataset[nrow(po)] <- dsn
+    po$where[nrow(po)] <- where
+    x <- set_ard_rows(x, "populations", "", po)
+  }
+  # the report
+  if (!id %in% x$outputs$output_id) {
+    x <- add_output(x, id, description = description, type = "table")
+  }
+  groups <- list(CONT = variables[kind == "continuous"],
+                 CAT = variables[kind == "categorical"])
+  groups <- groups[lengths(groups) > 0L]
+  methods <- c(CONT = "cards::ard_summary", CAT = "cards::ard_tabulate")[names(groups)]
+  vars <- vapply(groups, paste, "", collapse = " | ")
+  g <- data[[group]]
+  if (sum((is.na(g) | !nzchar(trimws(as.character(g)))) & data[[population]] %in% "Y") > 0L) {
+    stack <- FALSE
+  }
+  an <- if (isTRUE(stack)) {
+    data.frame(
+      analysis_id = c("STACK", names(groups)),
+      parent = c(NA, rep("STACK", length(groups))),
+      label = c(if (is.na(description)) "Summary table" else description,
+                rep(NA, length(groups))),
+      method = c(.stack_fn, methods),
+      dataset = c(dsn, rep(NA, length(groups))),
+      population_id = c(pop, rep(NA, length(groups))),
+      by = c(group, rep(NA, length(groups))),
+      variables = c(NA, vars),
+      args = c(".total_n = TRUE", rep(NA, length(groups))),
+      stringsAsFactors = FALSE, row.names = NULL)
+  } else {
+    data.frame(
+      analysis_id = names(groups), label = rep(NA_character_, length(groups)),
+      method = unname(methods), dataset = dsn, population_id = pop,
+      by = group, variables = unname(vars),
+      stringsAsFactors = FALSE, row.names = NULL)
+  }
+  x <- set_ard_rows(x, "analyses", id, an)
+  x <- .starter_bign(x, id, group, list(dataset = dsn, population_id = pop),
+                     method = "cards::ard_tabulate", always = !isTRUE(stack))
+  # the table: the group as columns, one group per variable
+  .builder_item_write(x, id, "table_plan", list(cols = group, rows = list(group = "variable")))
+}

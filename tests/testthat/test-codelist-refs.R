@@ -163,8 +163,9 @@ test_that("a study's list in a report: its rows on open, set_codelist(), the stu
   # an edit of the report's own list: its file alone, the reference kept, the
   # study's lists given to the bridge (no warning) and defaults.yml's text kept
   p <- set_codelist(s$planner, "T1", data.frame(variable = "RACE", value = "ASIAN", label = "Asian people"))
+  # (written into the object by the edit itself: nothing left for a save to convert)
   expect_no_warning(p2 <- .spec_sync(p, p$spec$meta))
-  expect_identical(attr(p2, "changed"), "spec/outputs/T1.yml")
+  expect_length(attr(p2, "changed"), 0L)
   y <- p2$spec$text[["spec/outputs/T1.yml"]]
   expect_identical(file_codelists(y)$SEX, list(list = "SEX"))
   expect_true(any(grepl("Asian people", y, fixed = TRUE)))

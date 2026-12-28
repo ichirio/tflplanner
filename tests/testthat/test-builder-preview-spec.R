@@ -22,7 +22,8 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   # the report's own header, a preset that names the stub's column
   # (row_label); no stub of its own: the series' style_table has it
   p <- add_preset(pv_table_planner(), "T-DM", "Arm / (N=n)")
-  expect_true("row_label" %in% sheet_rows(p, "col_header", "T-DM")$cols)
+  ch <- Filter(function(it) identical(it$fn, "plan_col_header"), .spec_output(p, "T-DM")$content)
+  expect_true("row_label" %in% names(unlist(ch[[1L]]$args$header)))
   expect_identical(nrow(sheet_rows(p, "layout", "T-DM")), 0L)
   s <- suppressMessages(new_study("PV1", planner = p))
   expect_false(is.null(.code_spec(s$planner)))

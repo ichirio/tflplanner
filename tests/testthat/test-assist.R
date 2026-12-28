@@ -57,16 +57,17 @@ test_that("fill_variables() and fill_tables() fill from the metadata", {
   p <- fill_variables(p, "DM", m)
   expect_equal(attr(p, "changed"), 4L)
   v <- sheet_rows(p, "variables", "DM")
-  expect_equal(v$variable, c("TRT01A", "AGE", "AGEGR1", "SEX"))
-  expect_equal(v$order, c(NA, "1", "2", "3"))
-  expect_equal(v$levels[4], "F | M")
+  expect_setequal(v$variable, c("TRT01A", "AGE", "AGEGR1", "SEX"))
+  expect_equal(v$order[match(c("TRT01A", "AGE", "AGEGR1", "SEX"), v$variable)], c(NA, "1", "2", "3"))
+  expect_equal(v$levels[v$variable == "SEX"], "F | M")
 
   # rows already there keep what they say; only blanks are filled
-  p$sheets$variables$levels[4] <- "M | F"
-  p$sheets$variables$label[2] <- NA
+  p <- .builder_item_write(p, "DM", "plan_levels", c(
+    list(variable = list("AGE", "AGEGR1", "SEX")), list(SEX = list("M", "F"))))
   p <- fill_variables(p, "DM", m)
   expect_equal(attr(p, "changed"), 0L)
-  expect_equal(sheet_rows(p, "variables", "DM")$levels[4], "M | F")
+  v <- sheet_rows(p, "variables", "DM")
+  expect_equal(v$levels[v$variable == "SEX"], "M | F")
 
   p <- fill_tables(p, "DM", m)
   t <- sheet_rows(p, "tables", "DM")
@@ -85,17 +86,18 @@ test_that("presets add cells and replace the column header", {
   p <- add_output(new_planner(), "DM")
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
   p <- add_preset(p, "DM", "Categorical: n (%)", variable = "SEX")
-  c <- sheet_rows(p, "cells", "DM")
-  expect_equal(c$row[1:4], c("n", "Mean (SD)", "Median", "Min, Max"))
-  expect_equal(c$variable[5], "SEX")
+  pc <- function(p) Filter(function(it) identical(it$fn, "plan_cells"), .spec_output(p, "DM")$content)[[1L]]$args
+  expect_equal(names(pc(p)$continuous), c("n", "Mean (SD)", "Median", "Min, Max"))
+  expect_true("SEX" %in% names(pc(p)))
   # the same preset twice does not duplicate its rows
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
-  expect_equal(nrow(sheet_rows(p, "cells", "DM")), 5)
+  expect_equal(length(pc(p)$continuous), 4L)
 
+  # a header preset replaces the report's header whole
   p <- add_preset(p, "DM", "Arm / (N=n)")
   p <- add_preset(p, "DM", "Arm (N=n) n (%)")
-  h <- sheet_rows(p, "col_header", "DM")
-  expect_equal(nrow(h), 2)
+  ch <- Filter(function(it) identical(it$fn, "plan_col_header"), .spec_output(p, "DM")$content)
+  expect_length(ch[[1L]]$args$header, 2L)
   expect_error(add_preset(p, "DM", "nope"), "No preset")
 
   expect_equal(.missing_stats("{median} ({p25}, {p75})", c("median")),

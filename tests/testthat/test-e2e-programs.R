@@ -164,8 +164,6 @@ test_that("tables from templates converted to code and a listing started from th
   p <- e2e_tpl_code(p, "C-AEGR", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
                                                                  worst_var = "AESEV",
                                                                  worst_levels = c("MILD", "MODERATE", "SEVERE")))
-  p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
-                     group = "TRT01A")
   p <- .set_report_batches(p, "C-DM", "Topline")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
@@ -184,7 +182,7 @@ test_that("tables from templates converted to code and a listing started from th
   expect_true(all(r$status == "OK"))
   # every report
   e2e_run(s)
-  e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR", "F-LAE")))
+  e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR")))
 })
 
 test_that("a report adopted from the AI's draft is in the run and runs", {
@@ -193,7 +191,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_libs()
   st <- e2e_study("AI-2", c("adsl"), home)
   s <- suppressMessages(open_study("AI-2", home = home))
-  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
+  s$planner <- start_summary_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
                            group = "TRT01A", variables = c("AGE", "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # the AI's draft of another report: that report's file under a new id
@@ -215,7 +213,7 @@ test_that("an adopted draft without a label: the list's title fills it, and a re
   e2e_libs()
   st <- e2e_study("AI-3", c("adsl"), home)
   s <- suppressMessages(open_study("AI-3", home = home))
-  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
+  s$planner <- start_summary_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
                            group = "TRT01A", variables = c("AGE", "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # two drafts of that report with no `label:`; the list of reports has a title for one

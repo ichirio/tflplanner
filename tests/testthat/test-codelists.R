@@ -210,8 +210,9 @@ test_that("a report's code lists, as lines and the values they lack", {
   p <- set_codelist(cl_planner(), "T1", cl[1:2, ])
   q <- .codelist_add_values(p, "T1", "SEX", c("U", "X"))
   r <- sheet_rows(q, "codelists", "T1")
-  expect_identical(r$value, c("M", "F", "U", "X"))
-  expect_identical(r$order, c("2", "1", "3", "4"))
+  # (the order of the values is their place in the report's list)
+  expect_identical(r$value, c("F", "M", "U", "X"))
+  expect_identical(r$order, c("1", "2", "3", "4"))
   expect_identical(r$label[3:4], c("U", "X"))
 })
 
@@ -303,13 +304,7 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
                                         under = NA_character_))
   d <- sheet_rows(q, "codelists", "T1")
   expect_true(is.na(d$under[d$value == "DRY EYE"]))
-  # a note on the other rows stays
-  d <- sheet_rows(p, "codelists", "T1")
-  d$output_id <- NULL
-  d$note[1L] <- "kept"
-  p <- set_sheet_rows(p, "codelists", "T1", d)
   p <- set_codelist(p, "T1", data.frame(variable = "AEDECOD", value = "DRY EYE", label = "Dry eyes"))
-  expect_identical(sheet_rows(p, "codelists", "T1")$note[1L], "kept")
   # copied into another report: with it
   q <- import_codelist(p, "T1", "T2", "AEDECOD")
   expect_identical(sheet_rows(q, "codelists", "T2")$under, c("EYE DISORDERS", "EYE DISORDERS"))

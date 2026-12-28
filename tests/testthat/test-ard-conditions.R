@@ -5,7 +5,7 @@ test_that("the study ARD's errors and warnings are listed, and a row opens its a
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
                            "SAFFL", "ARM", c("AGE", "SEX"))
   # a t-test across three arms: cardx keeps the error in the ARD
   a <- ard_rows(s$planner, "analyses", "T1")

@@ -715,7 +715,7 @@ fill_tables <- function(x, output_id, meta) {
   }
   set <- if (changed) list(list(fn = "table_plan", args = tp))
   if (!is.null(sort) && is.null(.builder_args(its, "plan_sort"))) {
-    set <- c(set, list(list(fn = "plan_sort", args = as.list(sort))))
+    set <- c(set, list(list(fn = "plan_sort", args = list(keys = as.list(sort)))))
     changed <- changed + 1L
   }
   if (length(set)) x <- .spec_set_items(x, output_id, set)

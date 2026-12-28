@@ -29,7 +29,7 @@ test_that("a report's code list is written into its object, emptied, saved and r
   expect_identical(vapply(file_of(s2)$codelists$RACE, `[[`, "", "value"), c("WHITE", "ASIAN"))
   # emptied: no list left in the object or the file
   p <- .spec_put_codelists(s2$planner, "T1", sheet_rows(s2$planner, "codelists", "T1")[0L, ])
-  expect_null(.spec_output(p, "T1")$codelists)
+  expect_length(.spec_output(p, "T1")$codelists, 0L)
   expect_identical(nrow(sheet_rows(p, "codelists", "T1")), 0L)
 })
 
@@ -37,7 +37,8 @@ test_that("the total column is the report's plan_total card, on and off", {
   skip_on_cran()
   local_home()
   s <- lists_study()
-  p <- set_total_column(s$planner, "T1", "All subjects", "first")
+  p <- .builder_item_write(s$planner, "T1", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
+  p <- set_total_column(p, "T1", "All subjects", "first")
   tot <- Filter(function(it) identical(it$fn, "plan_total"), .spec_output(p, "T1")$content)
   expect_identical(tot[[1L]]$args$label, "All subjects")
   expect_identical(tot[[1L]]$args$position, "first")
@@ -53,7 +54,7 @@ test_that("a preset's rows are cards of the report's object", {
   p <- add_preset(s$planner, "T1", nm)
   pc <- Filter(function(it) identical(it$fn, "plan_cells"), .spec_output(p, "T1")$content)[[1L]]$args
   expect_true(length(pc$continuous) >= 3L)
-  hp <- names(header_presets())[1L]
+  hp <- names(header_presets())[2L]
   p <- add_preset(p, "T1", hp)
   ch <- Filter(function(it) identical(it$fn, "plan_col_header"), .spec_output(p, "T1")$content)
   expect_length(ch, 1L)
