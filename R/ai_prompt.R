@@ -94,9 +94,12 @@ tfl_ai_schema <- function(task, parts = NULL) {
 }
 
 # The schema.
-.ai_schema <- function(task, parts = NULL) {
-  .ai_call_memoized("schema", list(task, parts),
-                    function() .ai_schema_make(task, parts))
+# (`study_dir`: the study's, whose methods an analysis may name)
+.ai_schema <- function(task, parts = NULL, study_dir = NULL) {
+  .ai_call_memoized("schema", list(task, parts, study_dir), function() {
+    if (task == "table") .with_study_catalogs(study_dir, .ai_schema_make(task, parts)) else
+      .ai_schema_make(task, parts)
+  })
 }
 
 .ai_schema_make <- function(task, parts = NULL) {
@@ -243,7 +246,7 @@ tfl_ai_prompt <- function(task, context = NULL, mode = c("chat", "api"),
     whole = parts$whole,
     language = .ai_language_line(context$language),
     format_rules = .ai_format_rules(format, task),
-    schema = .ai_schema(task),
+    schema = .ai_schema(task, study_dir = context$study_dir),
     example = if (isTRUE(example)) .ai_example_text(task, format) else "",
     # (the titles: the study's rule, AGENTS.md's -- none when its header
     # prints them; the shell's without a study)

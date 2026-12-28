@@ -127,7 +127,9 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #' @noRd
 review_problems <- function(x, output_id = NULL, facts = NULL,
                             lang = tflplanner_language()) {
-  r <- .review_planner(x, facts)
+  dir <- x$spec$study$dir
+  if (is.null(dir) || .spec_is_view_dir(dir)) dir <- .code_context$root
+  r <- .with_study_catalogs(dir, .review_planner(x, facts))
   r <- .review_narrow(r, output_id)
   .review_language(.review_off(r), lang)
 }
