@@ -89,3 +89,110 @@ test_that("a draft whose check stopped is not known, not OK, and that check is n
   co <- suppressWarnings(suppressMessages(.ai_collect(d, build = TRUE)))
   expect_false(any(co$reports$state == "ok"))
 })
+
+test_that("a draft refused and another that cannot be built: a clean draft that was checked is OK", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- outs_study(withr_tempdir())
+  suppressMessages(tfl_ai_collect_answers(d))
+  good <- suppressWarnings(suppressMessages(.ai_collect(d)))
+  ok <- good$reports$output_id[good$reports$state == "ok"]
+  expect_gt(length(ok), 0L)
+  ids <- c(ok, "T-REFUSED", "T-STOPS")
+  row <- function(id, part, message) data.frame(
+    output_id = id, part = part, item = "x", level = "error", message = message)
+  local_mocked_bindings(.ai_r_allow_rows = function(...) row("T-REFUSED", "R", "a call that is not allowed"))
+  stops <- FALSE
+  # (the plain check finds nothing: no row, and what it checked said beside)
+  local_mocked_bindings(tfl_check_spec = function(path, output_id = NULL, build = FALSE, ...) {
+    if (build && stops) stop("made-up stop")
+    r <- if (build) row("T-STOPS", "build", "it cannot be built") else row("", "", "")[0L, ]
+    structure(r, ids = output_id %||% ids, kinds = stats::setNames(rep("table", length(ids)), ids))
+  }, .package = "tflspec")
+  check <- function() suppressMessages(.ai_check_drafts(d, build = TRUE))
+  state <- function(ck) {
+    r <- .ai_add_state(d, good$reports, ck)
+    unique(r$state[match(ok, r$output_id)])
+  }
+  ck <- check()
+  expect_identical(state(ck), "ok")
+  level <- stats::setNames(ck$reports$level, ck$reports$output_id)
+  expect_identical(level[c("T-REFUSED", "T-STOPS")], c(`T-REFUSED` = "ERROR", `T-STOPS` = "ERROR"))
+  # the build stopped: those it was to build are not known
+  stops <- TRUE
+  expect_identical(state(check()), "not known")
+})
+
+test_that("the ARD's states not asked for: the run's state; not read: not known", {
+  local_home()
+  s <- nk_study("NK3")
+  fake_run(s$path, "20260101_100000_all", "tfl", "DM")
+  expect_identical(.report_marks_next(s, ard = FALSE)$d$state, c("ok", "not built"))
+  local_mocked_bindings(.ard_status = function(...) stop("no such record"))
+  expect_identical(suppressMessages(.report_marks_next(s, ard = FALSE))$d$state, c("ok", "not built"))
+  expect_message(m <- .report_marks_next(s), "no such record")
+  expect_identical(m$d$state, c("not known", "not built"))
+})
+
+test_that("a run.csv that never reads is not read again at each edit, and is once it changed or opens", {
+  local_home()
+  s <- nk_study("NK4")
+  d <- fake_run(s$path, "20260101_100000_all", "tfl", c("DM", "VS"))
+  f <- file.path(d, "run.csv")
+  csv <- readBin(f, "raw", file.size(f))
+  writeLines(character(), f)
+  made <- list()
+  reads <- 0L
+  rows <- .report_marks_rows
+  index <- tfl_run_index
+  local_mocked_bindings(
+    .report_marks_rows = function(study, ids, ard) {
+      made <<- c(made, list(ids))
+      rows(study, ids, ard)
+    },
+    tfl_run_index = function(...) {
+      reads <<- reads + 1L
+      index(...)
+    })
+  m <- .report_marks_next(s)
+  expect_identical(m$d$state, c("not known", "not known"))
+  m <- .report_marks_next(s, was = m)
+  made <- list()
+  reads <- 0L
+  m <- .report_marks_next(s, was = m)
+  s$planner$outputs$description[1L] <- "Another title"
+  m <- .report_marks_next(s, was = m)
+  expect_identical(made, list("DM"))
+  .run_index(s)
+  expect_identical(reads, 0L)
+  expect_identical(m$d$state, c("not known", "not known"))
+  writeBin(csv, f)
+  m <- .report_marks_next(s, was = m)
+  expect_identical(m$d$state, c("ok", "ok"))
+  # held by another program: its size and time are the same when it is let go
+  skip_on_os("windows")
+  at <- file.mtime(f)
+  writeLines(character(), file.path(d, "other.txt"))
+  Sys.chmod(f, "000")
+  on.exit(Sys.chmod(f, "644"), add = TRUE)
+  skip_if(file.access(f, 4L) == 0L, "this user reads every file")
+  rm(list = s$path, envir = .run_index_memo)
+  m <- suppressWarnings(.report_marks_next(s))
+  for (i in 1:2) m <- suppressWarnings(.report_marks_next(s, was = m))
+  expect_identical(m$d$state, c("not known", "not known"))
+  Sys.chmod(f, "644")
+  Sys.setFileTime(f, at)
+  expect_identical(.report_marks_next(s, was = m)$d$state, c("ok", "ok"))
+})
+
+test_that("what stops the reading of the runs is in the log", {
+  local_home()
+  s <- nk_study("NK5")
+  local_mocked_bindings(tfl_run_index = function(...) stop("the disk went away"))
+  expect_message(.run_index(s), "tflplanner: the disk went away", fixed = TRUE)
+  expect_message(m <- .report_marks_next(s, ard = FALSE), "the disk went away", fixed = TRUE)
+  expect_null(m$files)
+  local_mocked_bindings(.ard_status = function(...) stop("no such record"))
+  expect_message(a <- .run_ard_states(s, "DM"), "tflplanner: no such record", fixed = TRUE)
+  expect_identical(a, c(DM = "not known"))
+})

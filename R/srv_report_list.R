@@ -37,8 +37,6 @@
     marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), seen, rv$status_ver,
                                           marks_memo$rows)
     d <- marks_memo$rows$d
-    # (a state that could not be read is no answer to keep: read again next time)
-    if (seen && "not known" %in% d$state) marks_memo$rows <- NULL
     mark_clock$n <- mark_clock$n + 1
     attr(d, "seq") <- mark_clock$n
     d

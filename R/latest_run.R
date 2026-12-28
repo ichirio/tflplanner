@@ -131,21 +131,50 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   paste(one(bt), one(file.path(path, .study_file())), sep = "|")
 }
 
+# `expr`; NULL when it stops, whatever stops it: what the runs say is not
+# known then.  The reason is in the log, as a message of its own class: an
+# answer made without it is not kept (.report_marks_rows())
+.read_or_say <- function(expr) {
+  tryCatch(expr, error = function(e) {
+    message(structure(class = c("tflplanner_not_read", "message", "condition"),
+                      list(message = paste0("tflplanner: ", conditionMessage(e), "\n"), call = NULL)))
+    NULL
+  })
+}
+
+# The runs' records that may not read, with their sizes and times and whether
+# each opens (a program that holds one changes neither): while it is the same,
+# what did not read is not read again
+.run_records_stamp <- function(path) {
+  f <- Sys.glob(file.path(path, "runs", "*", c("run.csv", file.path("output", "ard", "ard_status.csv"))))
+  opens <- function(x) {
+    # (either says it does not open)
+    no <- function(e) FALSE
+    tryCatch({
+      close(file(x, "rb"))
+      TRUE
+    }, error = no, warning = no)
+  }
+  list(.files_stamp(f), vapply(f, opens, NA))
+}
+
 .run_index_memo <- new.env(parent = emptyenv())
 
 # Every finished run of the study, newest first (tfl_run_index()), read
 # again only when a run ended since.  Its attribute `unread`: the end of the
 # latest run that does not read (Inf: none does), whose reports are not known
-# (.not_known_since()); such an index is not kept, but read again when asked.
+# (.not_known_since()); such an index is read again when a record changed.
 .run_index <- function(study) {
   path <- study$path
   key <- .run_index_stamp(path)
   hit <- .run_index_memo[[path]]
-  if (!is.null(hit) && identical(hit$key, key)) return(hit$idx)
-  # (a file or the folder out of reach: any error is "it does not read")
-  idx <- tryCatch(tfl_run_index(path), error = function(e)
-    structure(.empty_run_index(), unread = as.POSIXct(Inf)))
-  if (is.null(attr(idx, "unread"))) .run_index_memo[[path]] <- list(key = key, idx = idx)
+  # (taken before the reading: an index first found so is read once more)
+  held <- if (!is.null(attr(hit$idx, "unread"))) .run_records_stamp(path)
+  if (!is.null(hit) && identical(hit$key, key) && identical(hit$held, held)) return(hit$idx)
+  idx <- .read_or_say(tfl_run_index(path))
+  # (what stopped it is not told: not kept)
+  if (is.null(idx)) return(structure(.empty_run_index(), unread = as.POSIXct(Inf)))
+  .run_index_memo[[path]] <- list(key = key, held = if (!is.null(attr(idx, "unread"))) held, idx = idx)
   idx
 }
 
@@ -338,9 +367,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 # The state of each of `ids`' ARD by the latest official runs (.ard_status()),
 # named by id: NA where it has none, "not known" where it cannot be read
 .run_ard_states <- function(study, ids) {
-  # (it reads the runs' records and hashes the definitions: whatever stops
-  # it, the state is not known, never no state)
-  a <- tryCatch(.ard_status(study, "run", only = ids), error = function(e) NULL)
+  a <- .read_or_say(.ard_status(study, "run", only = ids))
   s <- if (is.null(a)) rep("not known", length(ids)) else a$state[match(ids, a$output_id)]
   stats::setNames(s, ids)
 }

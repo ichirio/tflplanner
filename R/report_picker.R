@@ -96,7 +96,8 @@
 
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
-# study_status() or .report_run_light() (either NULL: not read).  The screens
+# study_status() or .report_run_light() (either NULL: it could not be read;
+# an ARD state not asked for is a data frame without the row).  The screens
 # pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
 # the reports to give a row, in the list's order.
 .report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
@@ -543,8 +544,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
 # (a run's result read without a reactive: the poll's), from the latest
 # official runs
 .report_marks <- function(p, study) {
-  d <- .report_rows(p, tryCatch(ard_status(study, from = "run"), error = function(e) NULL),
-                    tryCatch(.report_run_light(study), error = function(e) NULL))
+  d <- .report_rows(p, .read_or_say(ard_status(study, from = "run")), .read_or_say(.report_run_light(study)))
   stats::setNames(d$state, d$output_id)
 }
 
