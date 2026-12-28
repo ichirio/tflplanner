@@ -380,17 +380,16 @@
     clean <- setdiff(ids, refused$output_id)
     pb <- if (length(clean) && !is.null(p0)) check(ids = clean, build = TRUE)
     if (is.null(pb)) unbuilt <- clean
-    if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
+    if (!is.null(pb)) p0 <- .ai_check_about(rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE]), p0)
     p0
   }
   if (is.null(probs)) return(NULL)
-  checked <- attr(probs, "ids")
   if (nrow(refused)) {
     # (the columns a newer tflspec adds, `settled_by`: blank for these rows)
     for (m in setdiff(names(probs), names(refused))) refused[[m]] <- ""
-    probs <- rbind(refused[names(probs)], probs)
+    probs <- .ai_check_about(rbind(refused[names(probs)], probs), probs)
     rownames(probs) <- NULL
-    attr(probs, "ids") <- if (!is.null(checked)) union(checked, refused$output_id)
+    if (!is.null(attr(probs, "ids"))) attr(probs, "ids") <- union(attr(probs, "ids"), refused$output_id)
   }
   # (the fix text, the repairs and each report's first problem are made of
   # these: all go to the agent, so they name no subject, 6-6-4-3-2)
@@ -424,6 +423,13 @@
   list(reports = reports, fix = fix, problems = pb, settled = sp$settled)
 }
 
+# `rows` with what the check `of` says beside its rows: the drafts checked,
+# their kinds and folder (rbind() and `[` keep it or not, by the rows)
+.ai_check_about <- function(rows, of) {
+  for (k in c("ids", "kinds", "outputs_dir")) attr(rows, k) <- attr(of, k)
+  rows
+}
+
 # The check's rows (`probs`, tflspec::tfl_check_spec()'s) in two: `rest`, the
 # rows a draft can settle (all of them for a tflspec without the column
 # `settled_by`), and `settled`, the error and warning rows marked
@@ -434,11 +440,7 @@
                      message = character(), stringsAsFactors = FALSE)
   if (!is.data.frame(probs) || !"settled_by" %in% names(probs)) return(list(rest = probs, settled = none))
   user <- probs$settled_by %in% "user" & probs$level %in% c("error", "warning")
-  rest <- probs[!user, , drop = FALSE]
-  attr(rest, "ids") <- attr(probs, "ids")
-  attr(rest, "kinds") <- attr(probs, "kinds")
-  attr(rest, "outputs_dir") <- attr(probs, "outputs_dir")
-  list(rest = rest,
+  list(rest = .ai_check_about(probs[!user, , drop = FALSE], probs),
        settled = if (any(user)) unique(probs[user, names(none), drop = FALSE]) else none)
 }
 
