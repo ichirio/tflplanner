@@ -129,7 +129,7 @@ test_that("the files a save writes are the same with the study-only bridge as wi
   speed_fresh_caches()
   local_mocked_bindings(.planner_core = function(body) body,
                         .spec_bridge_base_near = function(key) NULL,
-                        .ard_spec_last = function(ard) .ard_spec(ard),
+                        .ard_spec_last = function(ard, ...) .ard_spec(ard),
                         .env = environment())
   speed_actions(s2$meta$study_id, function() NULL, function() NULL)
   whole <- speed_md5(s2$path)
