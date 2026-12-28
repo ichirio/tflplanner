@@ -114,7 +114,10 @@ test_that("a report on a template and a report in a shared file are refused, nev
   tpl <- .tpl_report_ids(p)
   skip_if(!length(tpl))
   expect_error(set_step_code(p, tpl[[1L]], "content", "x <- 1"), "its content comes from its template", fixed = TRUE)
-  expect_error(set_fig_ard_source(p, tpl[[1L]], "own"), "its content comes from its template", fixed = TRUE)
+  # (the ARD it reads is on its page, the report's own: taken, its template left)
+  a <- set_fig_ard_source(p, tpl[[1L]], "own")
+  expect_identical(.spec_output(a, tpl[[1L]])$page$report$ard_source, "own")
+  expect_identical(.spec_output(a, tpl[[1L]])$template, .spec_output(p, tpl[[1L]])$template)
   rows <- p$sheets$report
   q <- p
   q$spec$where[["F-14-2-2"]] <- q$spec$where[["F-14-2-1"]]

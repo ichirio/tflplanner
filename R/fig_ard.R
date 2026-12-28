@@ -63,7 +63,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
     o$page$report$ard_source <- source
     if (!length(o$page$report)) o$page$report <- NULL
     o
-  })
+  }, content = FALSE)
   if (!is.null(y)) return(y)
   r <- x$sheets$report
   if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_

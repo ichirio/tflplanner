@@ -21,11 +21,12 @@
 
 # `f(o)` put into the report `id`'s object: the new planner.  NULL only for a
 # planner with no SPEC at all (a script's: the rows alone are its facts).  A
-# report that has a template to take its content from, and one in a file
-# shared with others, are refused (.object_refused()).
-.report_object_put <- function(x, id, f) {
+# report in a file shared with others is refused (.object_refused()), and so
+# is one that has a template to take its content from when `f` changes the
+# content (`content`; its page is the report's own).
+.report_object_put <- function(x, id, f, content = TRUE) {
   if (is.null(x$spec)) return(NULL)
-  tp <- .tpl_of(x, id)
+  tp <- if (content) .tpl_of(x, id)
   if (!is.null(tp)) {
     .object_refused(sprintf(paste0("%s: its content comes from its template %s: change the template's arguments, ",
                                    "or turn the report into code first."), id, tp$name))
