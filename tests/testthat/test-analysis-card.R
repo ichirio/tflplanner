@@ -181,7 +181,8 @@ test_that("not written before it is whole and right: said at the field, what is 
     expect_length(shiny::isolate(session$userData$leaving_loses()), 0L)
     expect_length(ac_cards(ac_html(session, output)), 0L)
   })
-  expect_match(paste(ac_file(s), collapse = "\n"), "variables: AGE\n", fixed = TRUE)
+  a <- open_study(s$meta$study_id)$planner$spec$outputs[["T-R1"]]$ard$analyses[[1L]]
+  expect_identical(c(a$id, a$variables), c("AGE1", "AGE"))
   expect_false(any(grepl("NOPE", unlist(lapply(c("T-R1", "T-R2"), function(id) ac_file(s, id))))))
 })
 

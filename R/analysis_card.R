@@ -113,7 +113,7 @@
   k <- match(.method_kw(as.character(item[["method"]] %||% "")[1L]), m$method)
   stats <- .stat_labels(.stat_kinds(if (!is.na(k)) m$kind[k]), t)
   list(objects = list(data = data), vars = function(what) cols(what),
-       stats = stats::setNames(stats$statistic, paste0(stats$statistic, " — ", stats$label)),
+       stats = stats::setNames(stats$statistic, paste0(stats$statistic, " \u2014 ", stats$label)),
        args = item)
 }
 
@@ -160,7 +160,7 @@
   if (is.list(lab)) lab <- lab[[1L]]
   shiny::tagList(shiny::code(.item_id(e)), " ",
                  paste(c(if (length(lab)) t(as.character(lab)[1L]), one("method"), one("data"), one("variables")),
-                       collapse = " · "))
+                       collapse = " \u00b7 "))
 }
 
 # The step's part: the template's analyses (`tpl`) named, the report's in the
@@ -273,10 +273,10 @@
   a <- plan[[length(plan)]]$args
   names_in <- function(x) unique(as.character(unlist(x)))
   if (length(a[["value"]])) {
-    return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, write the content as code (Convert to code)."))
+    return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, write the processing into the report (the button beside the template) and change its content."))
   }
   if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others. If you choose statistics, keep those the cells of the content step name (blank: the method's own)."))
   if ("variable" %in% names_in(a[["cols"]])) return(t("The table has a column for each variable: the result comes as columns of its own."))
-  sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the content as code (Convert to code)."),
+  sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the processing into the report (the button beside the template) and change its content."),
           paste(unique(c(names_in(a[["rows"]]), setdiff(names_in(a[["label"]]), c("FALSE", "TRUE", NA)))), collapse = ", "))
 }
