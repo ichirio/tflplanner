@@ -498,7 +498,7 @@ test_that("a report's ARD program is recorded for its key: a changed series file
   p <- open_study(s$meta$study_id)$planner
   cl <- .study_codelists(p)
   if (is.data.frame(cl) && nrow(cl)) {
-    cl[[names(cl)[ncol(cl)]]][[1L]] <- "changed by a test"
+    cl[[names(cl)[ncol(cl)]]] <- paste0(as.character(cl[[names(cl)[ncol(cl)]]]), "x")
     expect_false(recorded(.ard_rows_by_report(cl)))
   }
   # a file of the series' copy and the study's data catalog changed, one after the other
