@@ -7,5 +7,6 @@
 "Rows per page: a whole number of 1 or more.","1 ページの行数は 1 以上の整数にしてください。"
 "A listing has one row here.","リスト帳票の行は 1 行だけです。"
 "The listing prints the analysis data %s: change its dataset, set, condition and order in the form above or in the analysis data.","この帳票は解析データ %s を印刷します。データセット・解析対象集団・条件・並び順は、上の入力欄か、解析データで変えてください。"
-"The report %s shares its file %s with others: it cannot be changed here.","帳票 %s のファイル %s は、ほかの帳票も使っています。ここでは変えられません。"
+"The report %s shares its file %s with others. Give each report a file of its own to change it here.","帳票 %s のファイル %s は、ほかの帳票も使っています。帳票ごとに 1 つのファイルに分けると、ここで変えられます。"
+"Greyed until a dataset is chosen.","データセットを選ぶと入力できます。"
 "blank_row (a blank row after each record) is TRUE or FALSE.","blank_row（レコードごとの後の空行）は TRUE か FALSE です。"

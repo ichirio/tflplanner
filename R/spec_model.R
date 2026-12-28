@@ -1409,7 +1409,7 @@
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
-    .stop_said("The report %s shares its file %s with others: it cannot be changed here.", output_id, rel)
+    .stop_said("The report %s shares its file %s with others. Give each report a file of its own to change it here.", output_id, rel)
   }
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL

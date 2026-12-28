@@ -188,7 +188,7 @@ test_that("a named data's own facts, a second row and a shared file are refused 
   expect_error(set_lf_rows(p, "listings", "16.2.1", l), class = "tflplanner_said")
 })
 
-test_that("a refused field of the form shows the report's value again and holds up no other", {
+test_that("a refused field of the form keeps what is typed, says why at the field, and holds up no other", {
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE, home = home))
@@ -196,10 +196,18 @@ test_that("a refused field of the form shows the report's value again and holds 
   suppressMessages(save_study(s))
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
+    told <- list()
+    sent <- character()
+    for (f in c("sendCustomMessage", "sendInputMessage")) unlockBinding(f, session)
+    session$sendCustomMessage <- function(type, message) if (type == "rp-field-problem") told[[length(told) + 1L]] <<- message
+    session$sendInputMessage <- function(inputId, message) sent <<- c(sent, inputId)
     session$setInputs(target = "16.2.1", nav = "make", step = "content", content_nav = "content", lf_right = "result")
     output$lf_data_form
     n <- session$userData$lf_env$n
+    at <- function(k) paste0("lf", n, "_", k)
+    words <- "Rows per page: a whole number of 1 or more."
     set <- function(...) {
+      told <<- list()
       v <- list(...)
       names(v) <- paste0("lf", n, "_", names(v))
       do.call(session$setInputs, v)
@@ -208,12 +216,73 @@ test_that("a refused field of the form shows the report's value again and holds 
     }
     base <- .listing_form_row(rv$p, "16.2.1")
     set(type = base$type, dataset = base$dataset, where = base$where, sort = base$sort, max_rows = as.numeric(base$max_rows))
-    set(max_rows = 0)
+    for (v in c(0, -3, 2.5)) {
+      set(max_rows = v)
+      expect_identical(.listing_form_row(rv$p, "16.2.1")$max_rows, base$max_rows)
+      expect_identical(told, list(list(id = at("max_rows"), msg = words)), info = as.character(v))
+    }
+    # (a text the browser reads as no number is not an emptied field)
+    set(max_rows = NA, max_rows__bad = TRUE)
     expect_identical(.listing_form_row(rv$p, "16.2.1")$max_rows, base$max_rows)
+    expect_identical(told[[1L]]$msg, words)
+    set(max_rows__bad = FALSE)
+    expect_true(is.na(.listing_form_row(rv$p, "16.2.1")$max_rows))
+    set(max_rows = as.numeric(base$max_rows))
     # the refused one still in the field, sent with the next: that one goes in
     set(max_rows = 0.5, where = "DCTREAS == \"DEATH\"")
     now <- .listing_form_row(rv$p, "16.2.1")
     expect_identical(now$where, "DCTREAS == \"DEATH\"")
     expect_identical(now$max_rows, base$max_rows)
+    expect_false(any(grepl("^lf", sent)))
+    # the form drawn again (another change of the study, a save): the text is
+    # in its field, and said again
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    n <- session$userData$lf_env$n
+    expect_match(as.character(output$lf_form$html), "value=\"0.5\"", fixed = TRUE)
+    set(type = base$type, dataset = base$dataset, where = now$where, sort = base$sort, max_rows = 0.5)
+    expect_identical(told, list(list(id = at("max_rows"), msg = words)))
+    # right now: written, the message gone
+    set(max_rows = 12)
+    expect_identical(.listing_form_row(rv$p, "16.2.1")$max_rows, "12")
+    expect_identical(told, list(list(id = at("max_rows"), msg = NULL)))
+    # Discard: the field is the report's again
+    set(max_rows = 0)
+    session$setInputs(discard_ok = 1)
+    session$flushReact()
+    expect_match(as.character(output$lf_form$html), paste0("value=\"", base$max_rows, "\""), fixed = TRUE)
+  })
+})
+
+test_that("a condition or an order refused stays in its field with the reason; the shared file's says what to do", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE, home = home))
+  s$planner <- .tpl_to_code(s$planner, "16.2.1")
+  suppressMessages(save_study(s))
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    told <- list()
+    unlockBinding("sendCustomMessage", session)
+    session$sendCustomMessage <- function(type, message) if (type == "rp-field-problem") told[[length(told) + 1L]] <<- message
+    session$setInputs(target = "16.2.1", nav = "make", step = "content", content_nav = "content", lf_right = "result")
+    output$lf_data_form
+    n <- session$userData$lf_env$n
+    set <- function(...) {
+      told <<- list()
+      v <- list(...)
+      names(v) <- paste0("lf", n, "_", names(v))
+      do.call(session$setInputs, v)
+      session$elapse(1000)
+      session$flushReact()
+    }
+    base <- .listing_form_row(rv$p, "16.2.1")
+    set(type = base$type, dataset = base$dataset, where = base$where, sort = base$sort, max_rows = as.numeric(base$max_rows))
+    rv$p$spec$where[["16.2.7"]] <- rv$p$spec$where[["16.2.1"]]
+    set(where = "AGE > 1", sort = "SEX")
+    expect_identical(vapply(told, `[[`, "", "id"), paste0("lf", n, c("_where", "_sort")))
+    expect_match(told[[1L]]$msg, "shares its file spec/outputs/16.2.1.yml with others. Give each report a file of its own", fixed = TRUE)
+    now <- .listing_form_row(rv$p, "16.2.1")
+    expect_identical(c(now$where, now$sort), c(base$where, base$sort))
   })
 })

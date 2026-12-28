@@ -177,6 +177,7 @@
   .o_put_data_items(o, items)
 }
 .lf_no_dataset <- "A listing reads a dataset: choose it first."
+.lf_greyed <- "Greyed until a dataset is chosen."
 # A data's new name where the report's other rows read it, and as the data the
 # listing prints
 .o_data_renamed <- function(o, from, to) {
