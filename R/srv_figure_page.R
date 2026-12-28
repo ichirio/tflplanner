@@ -146,10 +146,15 @@
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
-      # how it is made: a template (its name) or code
+      # how it is made: its template, processing written in the report, or both
       how = vapply(o$output_id, function(id) {
         tp <- .tpl_of(p, id)
-        if (is.null(tp)) t("Code") else paste0(t("Template"), ": ", tp$name)
+        own <- p$spec$outputs[[id]]
+        # (a data row of its set alone is the report's set, no processing)
+        rows <- Filter(function(a) length(setdiff(names(a), c("id", "population"))), .o_data_items(own))
+        adds <- length(own$content) || length(rows) || length(own$ard$analyses)
+        if (is.null(tp)) return(.cell_tip(t("Adds processing"), t("A report with its data, analyses and content written in the report")))
+        htmltools::htmlEscape(paste0(t("Template"), ": ", tp$name, if (adds) t(" + processing")))
       }, "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
@@ -176,7 +181,6 @@
     v$program <- htmltools::htmlEscape(v$program)
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
-    v$how <- htmltools::htmlEscape(v$how)
     names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
                   t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
@@ -447,7 +451,7 @@
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
       shiny::tags$label(`for` = "page_pattern", class = "small mb-0",
-                        with_tip(t("Page from"), t("The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's."))),
+                        with_tip(t("Page from"), t("The definitions this report's page comes from (the study's copy of the series); what this report changes goes over them. A report on a first-level template (page_standard and the like) chooses its style here; any other takes its template's."))),
       if (code) {
         shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
           "page_pattern", NULL, width = "100%", selectize = FALSE,
