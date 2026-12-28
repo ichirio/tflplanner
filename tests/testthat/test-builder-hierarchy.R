@@ -43,3 +43,162 @@ test_that("an order by any statistic of the ARD, or a key of the user's", {
   expect_identical(unname(.sort_key_choices("n", hier = FALSE)), "alpha")
 })
 
+test_that("levels(<key>): plan_levels' values first, written and read back (#447)", {
+  # before the level's own key, after .overall (the any-event row first)
+  s <- .hier_sort(structure(c("freq", "freq"), first = c(TRUE, FALSE)))
+  expect_identical(s, ".overall | levels(group1) | -n@group1 | group1 | .depth | -n | label")
+  back <- .hier_sort_read(s, 2L)
+  expect_identical(as.vector(back), c("freq", "freq"))
+  expect_identical(attr(back, "first"), c(TRUE, FALSE))
+  expect_identical(.hier_sort(back), s)
+  # by name, the innermost level, a column that counts
+  s2 <- .hier_sort(c("alpha", "freq"), "Total", first = c(TRUE, TRUE))
+  expect_identical(s2, ".overall | levels(group1) | group1 | .depth | levels(label) | -n[Total] | label")
+  b2 <- .hier_sort_read(s2, 2L)
+  expect_identical(as.vector(b2), c("alpha", "freq"))
+  expect_identical(attr(b2, "first"), c(TRUE, TRUE))
+  expect_identical(attr(b2, "col"), "Total")
+  # none checked: no attribute, the key as before
+  expect_null(attr(.hier_sort_read(.hier_sort(c("alpha", "freq")), 2L), "first"))
+})
+
+test_that("one order a level: written and read back, three terms too", {
+  # one order a level: written and read back, three terms too
+  expect_identical(.hier_sort(c("alpha", "alpha", "freq")),
+                   ".overall | group1 | .depth | group2 | .depth | -n | label")
+  for (lv in list(c("alpha", "freq"), c("alpha", "alpha"), c("freq", "freq"),
+                  c("alpha", "alpha", "freq"), c("freq", "alpha", "freq"))) {
+    for (col in c(NA, "Total", "Placebo")) {
+      back <- .hier_sort_read(.hier_sort(lv, col), length(lv))
+      expect_identical(as.vector(back), lv)
+      if ("freq" %in% lv) expect_identical(attr(back, "col"), col)
+    }
+  }
+  # an outer level by its own count (-n@group1), counted in one column
+  expect_identical(.hier_sort(c("freq", "freq"), "Total"),
+                   ".overall | -n@group1[Total] | group1 | .depth | -n[Total] | label")
+  # two levels counted in two columns: not the card's
+  expect_identical(.hier_sort_read(".overall | -n@group1[Total] | group1 | .depth | -n | label", 2L), "own")
+  # what the card does not write is the sheets' own
+  for (own in c("group1 | -n", ".overall | group1 | label | x", NA)) {
+    expect_identical(.hier_sort_read(own, 2L), "own", info = own)
+  }
+})
+
+# ---- the sample's SOC / PT table (the finished sample study) as the setup ----
+
+sample_hier <- function() {
+  local_home(parent.frame())
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  p <- s$planner
+  id <- "14.3.1.2"
+  # a copy of the sample's SOC / PT table as a report that adds processing:
+  # the page and style templates, the data and analyses and the table's own
+  # items as the template gave them (a template's table is the template's to
+  # change)
+  o <- .spec_output(p, id)
+  r <- .tpl_resolved(p, id)
+  o$template <- list(name = c("tflspec_v1/page_standard", "tflspec_v1/style_table"))
+  o$ard <- r$ard
+  o$data <- r$data
+  o$content <- Filter(function(it) it$fn %in% c("normalize_ard", "table_plan", "plan_cells", "plan_total",
+                                                "plan_empty", "plan_sort"), r$content)
+  p <- .spec_set_output(p, id, o)
+  list(s = s, p = p, id = id)
+}
+sample_meta <- function(arms = c("Placebo", "Drug A 10 mg", "Drug A 20 mg")) {
+  hier_meta(arms)
+}
+
+test_that("a hierarchy table reads its terms and its order", {
+  skip_on_cran()
+  h <- sample_hier()
+  st <- builder_read(h$p, h$id, sample_meta())
+  expect_identical(st$hierarchy, c("AEBODSYS", "AEDECOD"))
+  expect_identical(st$row_keys, c("AEBODSYS", "AEDECOD"))
+  expect_identical(st$key, "TRT01A")
+  expect_identical(nrow(st$variables), 0L)
+  expect_false(is.null(st$sort))
+  # a summary table has no order of its own
+  expect_null(builder_read(new_planner(), "X", NULL)$sort)
+})
+
+test_that("written back unchanged nothing changes; the order is what it writes", {
+  skip_on_cran()
+  h <- sample_hier()
+  m <- sample_meta()
+  st <- builder_read(h$p, h$id, m)
+  expect_identical(builder_write(h$p, h$id, st, was = st), h$p)
+  alpha <- st
+  alpha$sort <- structure(c("alpha", "alpha"), col = NA_character_)
+  q <- builder_write(h$p, h$id, alpha, was = st)
+  ps <- .builder_args(builder_items(q, h$id, m), "plan_sort")
+  expect_identical(as.character(unlist(ps$keys)), c(".overall", "group1", ".depth", "label"))
+  expect_identical(as.vector(builder_read(q, h$id, m)$sort), c("alpha", "alpha"))
+  # no other card of the report is written
+  fns <- function(p) vapply(.spec_output(p, h$id)$content, function(it) it$fn, "")
+  expect_setequal(setdiff(fns(q), fns(h$p)), character())
+  expect_identical(.builder_args(builder_items(q, h$id, m), "table_plan"),
+                   .builder_args(builder_items(h$p, h$id, m), "table_plan"))
+  # and back
+  r <- builder_write(q, h$id, st, was = alpha)
+  expect_identical(as.vector(builder_read(r, h$id, m)$sort), as.vector(st$sort))
+  # the levels(<key>) box: checked, the key
+  st2 <- st
+  attr(st2$sort, "first") <- c(TRUE, FALSE)
+  q2 <- builder_write(h$p, h$id, st2, was = st)
+  back <- builder_read(q2, h$id, m)$sort
+  expect_identical(attr(back, "first"), c(TRUE, FALSE))
+})
+
+test_that("a hierarchy's header N is its BIGN's, not the hierarchy's denominator", {
+  skip_on_cran()
+  h <- sample_hier()
+  expect_true(.has_group_n(h$p, h$id, "TRT01A"))
+})
+
+test_that("the rows are the table's: the ARD's keys by default, a group outermost, a page each", {
+  skip_on_cran()
+  h <- sample_hier()
+  m <- sample_meta()
+  m$keys$SEX <- c("F", "M")
+  st <- builder_read(h$p, h$id, m)
+  expect_identical(st$row_keys, c("AEBODSYS", "AEDECOD"))
+  expect_setequal(st$row_choices, c("AEBODSYS", "AEDECOD", "SEX"))
+  expect_false(st$row_pages)
+  # a group (an ARD's stratum) outermost: the rows and a new order
+  sx <- st
+  sx$row_keys <- c("SEX", "AEBODSYS", "AEDECOD")
+  q <- builder_write(h$p, h$id, sx, was = st)
+  tp <- .builder_args(builder_items(q, h$id, m), "table_plan")
+  expect_identical(names(tp$rows), c("group1", "group2"))
+  expect_identical(as.character(unlist(tp$rows)), c("SEX", "AEBODSYS"))
+  expect_identical(builder_read(q, h$id, m)$row_keys, c("SEX", "AEBODSYS", "AEDECOD"))
+  # a page each
+  pg <- builder_read(q, h$id, m)
+  pg2 <- pg
+  pg2$row_pages <- TRUE
+  r <- builder_write(q, h$id, pg2, was = pg)
+  expect_true(builder_read(r, h$id, m)$row_pages)
+  # the rows read back: constants and .label are not keys
+  expect_identical(.row_keys_read('PARAM = PARAM | group1 = "Worst"', "label = .label"), "PARAM")
+  expect_identical(.row_keys_read(NA, "label = AEDECOD"), "AEDECOD")
+})
+
+test_that("an ARD read without its hierarchy takes the analysis's: the levels, not variables", {
+  skip_on_cran()
+  h <- sample_hier()
+  expect_identical(.analysis_hierarchy(h$p, h$id), c("AEBODSYS", "AEDECOD"))
+  stale <- sample_meta()
+  stale$keys$AEDECOD <- NULL
+  stale$by <- c("TRT01A", "AEBODSYS")
+  stale$hierarchy <- character()
+  stale$variables <- data.frame(variable = "AEDECOD", kind = "categorical",
+                                levels = "SINUS BRADYCARDIA | NAUSEA", n_levels = 2L,
+                                stats = "n | N | p", label = NA_character_)
+  m <- .meta_with_hierarchy(stale, h$p, h$id)
+  expect_identical(m$hierarchy, c("AEBODSYS", "AEDECOD"))
+  expect_identical(m$by, "TRT01A")
+  expect_identical(nrow(m$variables), 0L)
+  expect_identical(.meta_with_hierarchy(sample_meta(), h$p, h$id), sample_meta())
+})
