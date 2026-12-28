@@ -80,4 +80,17 @@ test_that("the review knows the kind of the study's own method (A05), and does n
   rows <- as.data.frame(review_problems(p, facts = f))
   expect_true("AGE" %in% rows$row[rows$rule == "A05"])
   expect_false(any(grepl("unknown method", rows$message)))
+  # the app's Check tab, another way in: the same rows
+  local_mocked_bindings(review_facts = function(...) f)
+  s$planner <- p
+  a05 <- function() {
+    x <- as.data.frame(study_review(s, ard = FALSE))
+    "AGE" %in% x$row[x$rule == "A05"]
+  }
+  expect_true(a05())
+  # its methods file changed since: not the rows of before
+  g <- file.path(s$path, "spec", "series", "acme_v1", "ard_methods.yml")
+  m <- tflspec::tfl_read_ard_methods(g)
+  tflspec::tfl_write_ard_methods(m[m$method != "acme_summary", ], g)
+  expect_false(a05())
 })
