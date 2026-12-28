@@ -30,3 +30,7 @@
 "No code list yet: the values print as the data has them.","コードリストはまだありません。値はデータのまま出ます。"
 "Used in this report only (the study's code lists are on the Data tab). The program puts them on the data where it is made (set_levels()): each column a factor in the list's order, its values the labels. A value a list does not have stops the program.","この帳票だけで使います（試験のコードリストは「データ」タブにあります）。プログラムは、データを作る所でこのコードリストを付けます（set_levels()）。列はコードリストの順の factor になり、値はラベルになります。コードリストに無い値があると、プログラムは止まります。"
 "Code lists: the columns of %s's data","コードリスト：%s のデータの列"
+"code list %s, value ""%s"": `color` is not a key of a code list's value: write `colour`.","コードリスト %s の値「%s」：`color` はコードリストの値のキーではありません。`colour` と書いてください。"
+"code list %s, value ""%s"": %s ""%s"" is not a colour. Write an R colour name (grey50, steelblue) or ""#RRGGBB"", in quotes.","コードリスト %s の値「%s」：%s の「%s」は色ではありません。R の色の名前（grey50、steelblue など）か ""#RRGGBB"" を、引用符で囲んで書いてください。"
+"code list %s, value ""%s"": shape ""%s"" is not a point shape. Write a number from 0 to 25 or one of: %s.","コードリスト %s の値「%s」：shape の「%s」は点の形ではありません。0 から 25 の数か、次のどれかを書いてください：%s。"
+"code list %s, value ""%s"": linetype ""%s"" is not a line type. Write one of: %s; or a dash pattern such as ""44"".","コードリスト %s の値「%s」：linetype の「%s」は線の種類ではありません。次のどれか：%s、または ""44"" のような破線の型を書いてください。"

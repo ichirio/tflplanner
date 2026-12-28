@@ -259,7 +259,7 @@
   v <- .part_sheets(x, part_id)[[sheet]]
   if (is.null(v) || !nrow(v)) return(d[0L, , drop = FALSE])
   v$output_id <- rep(part_id, nrow(v))
-  v[names(d)]
+  v
 }
 
 # ---- the preview, in part scope ------------------------------------------------

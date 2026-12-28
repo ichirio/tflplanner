@@ -93,26 +93,22 @@
 # or "series <name>", tflspec R/series_codelists.R).  The sheets and the
 # defaults.yml a save writes hold the study's own; a series' list stays in
 # the series.  Lists with no "from" are all the study's.
-.own_codelists <- function(cl) {
-  from <- attr(cl, "from")
-  if (is.null(from) || !length(cl)) return(cl)
-  cl[names(cl)[from[names(cl)] %in% "study"]]
-}
+.own_codelists <- function(cl) .tflspec_fn(".study_own_codelists")(cl)
 
 # The study's code lists (study$codelists: by name, each its codes, named by
 # them when it has labels) as tflspec's study_codelists sheet: a code a row
 # -- the list's name, the code, its label (blank: the list has none), its
-# place -- as tfl_sheets_from_spec() writes it
+# place, its display attributes when a code has one -- as
+# tfl_sheets_from_spec() writes it
 .study_codelists_sheet <- function(cl) {
   rows <- lapply(names(cl), function(nm) {
-    x <- cl[[nm]]
-    codes <- as.character(names(x) %||% unname(x))
-    lab <- if (is.null(names(x))) rep(NA_character_, length(x)) else as.character(unname(x))
-    data.frame(name = rep(nm, length(codes)), value = codes, label = lab,
-               order = as.character(seq_along(codes)), stringsAsFactors = FALSE)
+    d <- .study_codelist_rows(cl, nm)
+    cbind(data.frame(name = rep(nm, nrow(d)), value = d$value, label = d$label,
+                     order = as.character(seq_len(nrow(d))), stringsAsFactors = FALSE),
+          d[setdiff(names(d), c("value", "label"))])
   })
-  do.call(rbind, c(list(data.frame(name = character(), value = character(), label = character(),
-                                   order = character(), stringsAsFactors = FALSE)), rows))
+  do.call(.sheet_rbind, c(list("codelists", data.frame(name = character(), value = character(), label = character(),
+                                                       order = character(), stringsAsFactors = FALSE)), rows))
 }
 
 # The keys study.yml takes, by the map they are keys of ("study", its top

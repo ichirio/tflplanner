@@ -245,6 +245,7 @@ derive:
   use_linetypes: {if: "{linetypes}", then: true}
   linetype_item: {if: "{linetypes}", then: {values: {fn: tfl_group_keys, args: {x: "{linetypes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: linetypes}}}}
   colour_item: {if: "{colours}", then: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours}}}}
+  fill_item: {if: "{colours}", then: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours, fill: true}}}}
   palette_item: {if: "{colours}", else: {palette: treatment}}
 data:
   - id: adsl_sub
@@ -273,7 +274,7 @@ content:
   - scale_colour_tfl: "{palette_item}"
   - scale_fill_tfl: "{palette_item}"
   - scale_colour_manual: "{colour_item}"
-  - scale_fill_manual: "{colour_item}"
+  - scale_fill_manual: "{fill_item}"
   - scale_linetype_manual: "{linetype_item}"
   - scale_x_continuous: {breaks: !r "{x_ticks}", limits: !r "{x_reach}"}
   - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}

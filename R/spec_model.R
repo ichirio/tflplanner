@@ -1632,7 +1632,11 @@
       next
     }
     if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
-    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+    for (s in names(a[[g]])) {
+      # (a column that one report's rows need is no difference of the others')
+      d <- .sheet_optional_even(list(a[[g]][[s]], b[[g]][[s]]), s)
+      if (!one(d[[1L]], d[[2L]])) return(NULL)
+    }
   }
   if (length(ids)) unique(ids)
 }
