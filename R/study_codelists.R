@@ -222,9 +222,9 @@ reset_study_codelist <- function(x, name) {
 # them from it, and the rows of the view made from them.  The save writes it.
 .scl_write <- function(p, name, rows) {
   p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
+  sp <- .spec_now(p)
+  p$spec <- sp
   attr(p, "changed") <- NULL
-  sp <- p$spec
   rel <- tflspec::.study_path("defaults")
   text <- .scl_text_set(as.character(sp$text[[rel]] %||% character()), name, rows,
                         .own_codelists(sp$study$codelists))
