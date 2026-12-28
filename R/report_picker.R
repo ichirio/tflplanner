@@ -41,7 +41,8 @@
 # (the list's mark, for 200 reports at a glance): "error" (the latest run of
 # it failed, later than its last good run), "not run" (no run made it),
 # "outdated" (its program, or a file it sources, is not the run's, or it was
-# made with another study setup, or the ARD it prints changed), "ok".  The
+# made with another study setup, or the ARD it prints changed), "not known"
+# (a later run does not read), "ok".  The
 # same reader as study_status() (.report_run_state()); the ARD's own state is
 # the list's to add (.report_state()), study_status() has it in; it says
 # more (a program edited by hand, a definition not saved yet) by writing
@@ -68,14 +69,19 @@
 }
 
 # One state for a report, from its ARD's and its run's: "error",
-# "outdated" (to make again), "not built", or "ok"
+# "outdated" (to make again), "not built", "not known" (nothing of these is
+# known, and one of the two could not be read: its state says so, or it is
+# NULL, whose reader stopped), or "ok".  An ARD's NA: the report has none
 .report_state <- function(ard, run) {
+  ard <- ard %||% "not known"
+  run <- run %||% "not known"
   ard[is.na(ard)] <- ""
-  run[is.na(run)] <- ""
+  run[is.na(run)] <- "not known"
   ifelse(ard == "error" | run == "error", "error",
          ifelse(ard == "outdated" | run %in% c("outdated", "unsaved"), "outdated",
                 ifelse(ard == "not built" | run %in% c("not run", "no program", "todo"),
-                       "not built", "ok")))
+                       "not built",
+                       ifelse(ard == "not known" | run == "not known", "not known", "ok"))))
 }
 
 # Whether a report is a template report whose template has no argument of
@@ -90,7 +96,7 @@
 
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
-# study_status() or .report_run_light() (either may be NULL).  The screens
+# study_status() or .report_run_light() (either NULL: not read).  The screens
 # pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
 # the reports to give a row, in the list's order.
 .report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
@@ -127,8 +133,8 @@
     v <- paste(unique(stats::na.omit(v)), collapse = " | ")
     if (!nzchar(v) && !is.na(toc_ds[i])) toc_ds[i] else v
   }, "")
-  st <- .report_state(if (!is.null(ard)) ard$state[match(ids, ard$output_id)] else NA,
-                      if (!is.null(run)) run$status[match(ids, run$output_id)] else NA)
+  st <- .report_state(if (!is.null(ard)) ard$state[match(ids, ard$output_id)],
+                      if (!is.null(run)) run$status[match(ids, run$output_id)])
   data.frame(output_id = ids,
              title = vapply(ids, function(id) .report_short_title(x, id), ""),
              type = unname(type),
@@ -189,11 +195,13 @@
 }
 
 .report_state_marks <- c(ok = "\u25cf", outdated = "\u27f3", `not built` = "\u25cb",
-                         error = "!")
+                         error = "!", `not known` = "?")
 .report_state_class <- c(ok = "text-success", outdated = "text-warning",
-                         `not built` = "text-muted", error = "text-danger")
+                         `not built` = "text-muted", error = "text-danger",
+                         `not known` = "text-muted")
 .report_state_words <- c(ok = "Made", outdated = "To make again",
-                         `not built` = "Not made yet", error = "Error")
+                         `not built` = "Not made yet", error = "Error",
+                         `not known` = "Not known: its run or its ARD could not be read")
 # (added to a report's tooltip: a preview is a design aid, apart from the
 # state, which is the latest official run's)
 .preview_error_words <- "The last preview failed (see Preview)."

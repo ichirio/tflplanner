@@ -1613,7 +1613,7 @@
     DT::formatStyle(
       .dt(v, selection = "single"), names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
-                             c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+                             c("#15803d", "#b45309", "#6b7280", "#b91c1c", "#6b7280")))
   }
   output$ard_state <- DT::renderDT(ard_state_view())
   # the reports' ARDs' errors and warnings, read again when a file changes

@@ -27,6 +27,8 @@
 #'   it is about and no others.  A change of the data marks no report: a run
 #'   is the result of the data and the definition of its time, and its
 #'   folder is never touched.
+#' * `not known` -- a later run than the one that made the report (or its
+#'   ARD's record) cannot be read
 #' * `ok`
 #'
 #' The report's result is the one of the latest official run that made it
@@ -72,8 +74,8 @@ study_status <- function(study) {
   run <- .report_run_state(study, ids)
   # (a table's program holds nothing of its analyses: its ARD's state says
   # whether they changed since the run, as the report list reads it)
-  ard <- tryCatch(.ard_status(study, "run"), error = function(e) NULL)
-  ard <- ard$state[match(ids, ard$output_id)]
+  ard <- unname(.run_ard_states(study, ids))
+  run$state[run$state %in% "ok" & ard %in% "not known"] <- "not known"
   k <- run$state %in% "ok" & ard %in% c("outdated", "error")
   run$state[k] <- ard[k]
   run$why[k] <- paste0("ard:", ids[k])
@@ -101,7 +103,7 @@ study_status <- function(study) {
       if (pstate == "generated") "unsaved" else
       if (pstate == "todo") "todo" else
         switch(run$state[k], `not run` = "not run", error = "error",
-               outdated = "outdated", "ok")
+               outdated = "outdated", ok = "ok", "not known")
     why <- if (status == "outdated") run$why[k] else ""
     t_run <- run$finished[k]
     fmt <- function(t) if (is.na(t)) NA_character_ else

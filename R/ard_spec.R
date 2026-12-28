@@ -783,7 +783,8 @@ study_ard_rows <- function(study, output_id) {
 #' left), the design aids' view.  `from = "run"` reads the official runs
 #' (`runs/`): each output's row is the `ard_status.csv` of the latest run
 #' that made its ARD without error (`not built` where there is none), and
-#' it is `error` when a later run's ARD program for it failed.  The
+#' it is `error` when a later run's ARD program for it failed, `not known`
+#' when a later run or that record cannot be read.  The
 #' `outdated` / `built` test is the same.  (A report's ARD is its own file,
 #' `output/ard/report/<id>.rds`, with its record `<id>.csv`; a run's
 #' `ard_status.csv` is those records collected.)
@@ -822,6 +823,7 @@ ard_status <- function(study, from = c("working", "run")) {
     idx <- .run_index(study)
     ok <- .latest_ok(study, ids, "ard", idx)
     att <- .latest_attempt(study, ids, "ard", idx)
+    lost <- .not_known_since(att, idx)
     seen <- list()
   }
   rows <- lapply(seq_along(ids), function(i) {
@@ -832,7 +834,11 @@ ard_status <- function(study, from = c("working", "run")) {
     } else {
       pth <- ok$path[i]
       r <- if (is.na(pth)) .ard_status_empty()[1L, ] else {
-        if (is.null(seen[[pth]])) seen[[pth]] <<- .read_ard_status(study, root = pth)
+        # (the run's record does not read: any error is that)
+        if (is.null(seen[[pth]])) seen[[pth]] <<- tryCatch(
+          .read_ard_status(study, root = pth),
+          error = function(e) structure(.ard_status_empty(), unread = TRUE))
+        if (isTRUE(attr(seen[[pth]], "unread"))) lost[i] <<- TRUE
         seen[[pth]][seen[[pth]]$output_id == id, , drop = FALSE][1L, ]
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
@@ -841,7 +847,8 @@ ard_status <- function(study, from = c("working", "run")) {
     # (a failure of what has changed since: to be made again, not an error)
     changed <- failed && length(.changed_since_attempt(study, id, att[i, ], id)) > 0L
     if (changed) failed <- FALSE
-    state <- if (changed) "outdated" else if (failed) "error" else
+    state <- if (!identical(from, "working") && lost[i]) "not known" else
+      if (changed) "outdated" else if (failed) "error" else
       .ard_row_state(study, r, now)
     err <- if (changed) "" else if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"

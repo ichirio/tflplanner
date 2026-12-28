@@ -67,9 +67,13 @@ tfl_run_index <- function(study_dir) {
   id <- as.character(id)[[1L]]
   rows <- lapply(list.dirs(root, full.names = FALSE, recursive = FALSE),
                  function(d) .run_index_one(file.path(root, d), d, id))
+  unread <- vapply(rows, isTRUE, NA)
+  ends <- lapply(rows[unread], attr, "finished")
+  rows <- rows[!unread]
   out <- do.call(rbind, c(list(.empty_run_index()), rows))
   out <- out[order(out$started, out$run, decreasing = TRUE), , drop = FALSE]
   rownames(out) <- NULL
+  if (length(ends)) attr(out, "unread") <- max(do.call(c, ends))
   out
 }
 
@@ -84,7 +88,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
              finished = r$finished, md5 = r$md5, stringsAsFactors = FALSE)
 }
 
-# one batch folder's rows, or NULL when it does not count
+# one batch folder's rows, or NULL when it does not count; TRUE for an official
+# run that counts and whose run.csv does not read: what it made is not known
 .run_index_one <- function(path, run, study_id) {
   bt <- file.path(path, "batch.txt")
   csv <- file.path(path, "run.csv")
@@ -102,10 +107,12 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       any(grepl("^Re-run\\s*:", lines))) {
     return(NULL)
   }
+  # (cut short, or held by another program: any error is "it does not read")
   r <- tryCatch(tflspec::.csv_read(csv, colClasses = "character"),
                 error = function(e) NULL)
+  if (is.null(r)) return(structure(TRUE, finished = fin))
   need <- c("part", "program", "output_id", "status", "md5")
-  if (is.null(r) || !nrow(r) || !all(need %in% names(r))) return(NULL)
+  if (!nrow(r) || !all(need %in% names(r))) return(NULL)
   data.frame(run = run, started = .as_time(field("Started")),
              finished = fin, r[need],
              path = normalizePath(path, winslash = "/", mustWork = FALSE),
@@ -127,16 +134,27 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 .run_index_memo <- new.env(parent = emptyenv())
 
 # Every finished run of the study, newest first (tfl_run_index()), read
-# again only when a run ended since; the empty index when it cannot be read.
+# again only when a run ended since.  Its attribute `unread`: the end of the
+# latest run that does not read (Inf: none does), whose reports are not known
+# (.not_known_since()); such an index is not kept, but read again when asked.
 .run_index <- function(study) {
   path <- study$path
   key <- .run_index_stamp(path)
   hit <- .run_index_memo[[path]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$idx)
-  idx <- tryCatch(tfl_run_index(path), error = function(e) NULL)
-  if (!is.data.frame(idx)) idx <- .empty_run_index()
-  .run_index_memo[[path]] <- list(key = key, idx = idx)
+  # (a file or the folder out of reach: any error is "it does not read")
+  idx <- tryCatch(tfl_run_index(path), error = function(e)
+    structure(.empty_run_index(), unread = as.POSIXct(Inf)))
+  if (is.null(attr(idx, "unread"))) .run_index_memo[[path]] <- list(key = key, idx = idx)
   idx
+}
+
+# Is it not known what the runs made of each row of `att` (.latest_attempt()):
+# a run later than it, or than none, does not read
+.not_known_since <- function(att, idx) {
+  end <- attr(idx, "unread")
+  if (is.null(end)) return(rep(FALSE, nrow(att)))
+  is.na(att$finished) | att$finished < end
 }
 
 # The latest run that made each id without error, from the index read once
@@ -170,8 +188,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   i <- match(ids, x$output_id)
   out <- data.frame(output_id = ids, status = x$status[i], path = x$path[i],
                     finished = x$finished[i], program = x$program[i],
-                    md5 = x$md5[i], log = NA_character_,
-                    note = NA_character_, stringsAsFactors = FALSE)
+                    md5 = x$md5[i], log = rep(NA_character_, length(ids)),
+                    note = rep(NA_character_, length(ids)), stringsAsFactors = FALSE)
   for (pth in unique(stats::na.omit(out$path))) {
     r <- tryCatch(utils::read.csv(file.path(pth, "run.csv"), colClasses = "character"),
                   error = function(e) NULL)
@@ -312,13 +330,24 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   ids[vapply(ids, function(id) any(vapply(.report_ard_ids(study$planner, id), bad, NA)), NA)]
 }
 
+# The state of each of `ids`' ARD by the latest official runs (.ard_status()),
+# named by id: NA where it has none, "not known" where it cannot be read
+.run_ard_states <- function(study, ids) {
+  # (it reads the runs' records and hashes the definitions: whatever stops
+  # it, the state is not known, never no state)
+  a <- tryCatch(.ard_status(study, "run", only = ids), error = function(e) NULL)
+  s <- if (is.null(a)) rep("not known", length(ids)) else a$state[match(ids, a$output_id)]
+  stats::setNames(s, ids)
+}
+
 # Each report's state from the latest official run, for study_status() and
 # the report list alike (one reader, so the two cannot drift): a data frame,
 # one row per id, with
 #   `state`   "error" (the latest attempt failed, is newer than the last
 #             OK run, if any, and nothing of it has changed since), "not
 #             run" (no OK run), "outdated" (see `why`; also a failed attempt
-#             with something changed since), "ok"
+#             with something changed since), "not known" (a later run, or
+#             the ARD it prints, does not read), "ok"
 #   `why`     for "outdated": "program" (its md5 is not the run's, or a file
 #             it sources is newer than the run), "setup" (the study setup
 #             is not the run's), "ard:<id>" (the ARD it prints is not the
@@ -334,6 +363,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   idx <- .run_index(study)
   ok <- .latest_ok(study, ids, "tfl", idx)
   att <- .latest_attempt(study, ids, "tfl", idx)
+  lost <- .not_known_since(att, idx)
   now <- .report_setup_hash(root)
   # (a figure's own run folder: its ARD's status and its record are read there)
   ard_why <- .fig_ard_why(study, ids, roots = stats::setNames(ok$path, ids))
@@ -343,7 +373,9 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   why <- rep("", n)
   log <- rep(NA_character_, n)
   for (k in seq_len(n)) {
-    if (.attempt_failed(att[k, ], ok[k, ])) {
+    if (lost[k]) {
+      state[k] <- "not known"
+    } else if (.attempt_failed(att[k, ], ok[k, ])) {
       log[k] <- att$log[k]
       # (the ARDs it prints: a figure's, the official run's decision -- a
       # table's ARD it reads too; else its own)
@@ -378,8 +410,12 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   })
   ard_of <- rep(NA_character_, n)
   if (length(unlist(other))) {
-    a <- tryCatch(.ard_status(study, "run", only = unique(unlist(other))), error = function(e) NULL)
-    failed <- a$output_id[a$state %in% "error"]
+    of <- unique(unlist(other))
+    a <- .run_ard_states(study, of)
+    for (k in which(state == "ok" & vapply(other, function(o) any(a[o] %in% "not known"), NA))) {
+      state[k] <- "not known"
+    }
+    failed <- of[a[of] %in% "error"]
     for (k in which(vapply(other, function(o) any(o %in% failed), NA))) {
       ard_of[k] <- intersect(other[[k]], failed)[1L]
       state[k] <- "error"

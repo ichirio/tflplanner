@@ -113,7 +113,7 @@
           search = list(search = .report_dt_search(shiny::isolate(input$status_q)))),
       names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
-                             c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+                             c("#15803d", "#b45309", "#6b7280", "#b91c1c", "#6b7280")))
   })
   # a report's Open: the RTF its latest good run made, in this computer's
   # program for it

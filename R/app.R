@@ -102,14 +102,15 @@
 # the sheets whose tab offers help of its own above the grid
 .assisted <- c("tables", "variables", "cells", "col_header")
 
-# a report's ARD, in the same four words everywhere (ard_status()'s states)
+# a report's ARD, in the same words everywhere (ard_status()'s states)
 .ard_state_labels <- c(built = "Made", outdated = "Outdated",
-                       `not built` = "Not made", error = "Error")
+                       `not built` = "Not made", error = "Error",
+                       `not known` = "Not known")
 
-# a report's run status in the four words (the status says why)
+# a report's run status in those words (the status says why)
 .run_state <- c(ok = "built", outdated = "outdated", unsaved = "outdated",
                 todo = "not built", "not run" = "not built",
-                "no program" = "not built", error = "error")
+                "no program" = "not built", error = "error", "not known" = "not known")
 
 # why a report is to be made again (study_status()'s `why`), for the runs
 # table: ": its program changed; T-14-2-2's ARD changed"
@@ -129,7 +130,7 @@
 .status_labels <- c(
   "no program" = "Not written (save)", unsaved = "Unsaved (save)",
   todo = "TODO (data part)", "not run" = "Not run", error = "Error",
-  outdated = "Rerun needed", ok = "OK")
+  outdated = "Rerun needed", "not known" = "Its last run cannot be read", ok = "OK")
 
 #' Start the tflplanner app
 #'
