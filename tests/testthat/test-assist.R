@@ -62,8 +62,9 @@ test_that("fill_variables() and fill_tables() fill from the metadata", {
   expect_equal(v$levels[v$variable == "SEX"], "F | M")
 
   # rows already there keep what they say; only blanks are filled
-  p <- .builder_item_write(p, "DM", "plan_levels", c(
-    list(variable = list("AGE", "AGEGR1", "SEX")), list(SEX = list("M", "F"))))
+  lv <- .builder_args(builder_items(p, "DM", m), "plan_levels")
+  lv$SEX <- list("M", "F")
+  p <- .builder_item_write(p, "DM", "plan_levels", lv)
   p <- fill_variables(p, "DM", m)
   expect_equal(attr(p, "changed"), 0L)
   v <- sheet_rows(p, "variables", "DM")

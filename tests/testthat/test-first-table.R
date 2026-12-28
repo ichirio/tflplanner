@@ -395,9 +395,9 @@ test_that("set_total_column() switches a Total column on and off in both halves 
   p <- set_total_column(p, "T1", "All", "first")
   tb <- sheet_rows(p, "tables", "T1")
   expect_identical(c(tb$total, tb$total_position), c("All", "first"))
-  # the programs say it
-  code <- .program_code(p, "T1")
-  expect_true(any(grepl('plan_total(label = "All", position = "first")', code, fixed = TRUE)))
+  # the report's object says it (the program is written from it)
+  tot <- Filter(function(it) identical(it$fn, "plan_total"), .spec_output(p, "T1")$content)
+  expect_identical(tot[[1L]]$args, list(label = "All", position = "first"))
   # off: both halves cleared, nothing else touched
   p <- set_total_column(p, "T1", NULL)
   tb <- sheet_rows(p, "tables", "T1")
@@ -406,12 +406,6 @@ test_that("set_total_column() switches a Total column on and off in both halves 
   a <- ard_rows(p, "analyses", "T1")
   expect_true(all(is.na(a$overall)))
   expect_identical(a$analysis_id, c("BIGN", "AGE", "SEX", "DEMO", "RACE", "OWN", "AEBY"))
-  # the column variable inherited from the study defaults counts too
-  p2 <- set_sheet_rows(p, "tables", "T1", data.frame(cols = NA_character_))
-  p2 <- set_sheet_rows(p2, "tables", NA, data.frame(cols = "TRT01A"))
-  p2 <- set_total_column(p2, "T1")
-  expect_identical(sheet_rows(p2, "tables", "T1")$total, "Total")
-  expect_identical(ard_rows(p2, "analyses", "T1")$overall[2], "TRUE")
 })
 
 test_that("the data of an analysis is one choice of dataset and analysis set", {

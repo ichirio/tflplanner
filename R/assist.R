@@ -701,7 +701,7 @@ fill_tables <- function(x, output_id, meta) {
   if (length(h)) {
     outer <- h[-length(h)]
     sug$rows <- if (length(outer)) as.list(stats::setNames(outer, paste0("group", seq_along(outer))))
-    sug$label <- h[length(h)]
+    sug$label <- list(label = h[length(h)])
     sort <- c(".overall", "group1", ".depth", "-n", "label")
   } else {
     sug$rows <- list(group = "variable")

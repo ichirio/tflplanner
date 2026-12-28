@@ -7,6 +7,14 @@
 # written as the rows of every sheet that says them (datasets, populations,
 # analyses, tables, variables).  Everything stays editable in the grids.
 
+# the level of a study data folder
+.folder_level <- function(folder) {
+  lay <- study_layout()
+  if (identical(folder, lay[["adam"]])) return("ADaM")
+  if (identical(folder, lay[["sdtm"]])) return("SDTM")
+  NA_character_
+}
+
 .data_exts <- c("rds", "rda", "rdata", "csv", "xpt", "sas7bdat", "parquet")
 
 # a dataset's name from its file: data/adam/adsl.rds -> ADSL
