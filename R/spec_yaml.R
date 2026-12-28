@@ -83,6 +83,18 @@
                                            unique(unlist(.study_keys)))),
               planner = planner, ard = p$ard, listing = p$lf,
               figures = p$fig_designs %||% list(), study = study)
+  # (a `program:` the study's file says -- the retired default too -- is the object's, not blank
+  # because the view shows the default row blank: the bridge writes it, so the program of a report
+  # is the same by the spec's way and by the view's)
+  pr <- p$spec$study$study$settings$program
+  r <- out$table$report
+  if (is.character(pr) && length(pr) == 1L && !is.na(pr) && nzchar(pr) && is.data.frame(r) && "program" %in% names(r)) {
+    i <- which(is.na(r$output_id))[1L]
+    if (!is.na(i) && is.na(r$program[i])) {
+      r$program[i] <- pr
+      out$table$report <- r
+    }
+  }
   if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
   if (length(company)) out$study_options <- list(tokens = company)
   out
