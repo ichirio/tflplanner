@@ -241,4 +241,3 @@
   if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
 }
-
