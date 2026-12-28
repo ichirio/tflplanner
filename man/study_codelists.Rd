@@ -32,8 +32,9 @@ when no define says it); \code{n}, how many values it has; \code{from}, where it
 comes from: \code{"series"} (as the series has it), \code{"changed"} (the
 series', written in the study), \code{"added"} (the study's own, no list of
 the series) or \code{"define"} (read only); \code{used_by}, the reports that name
-the list, and \code{own_list}, the reports with a list of their own for the
-variable (\code{" | "} between them; \code{NA}: none).
+the list or take it by their variable's name, and \code{own_list}, the reports
+with a list of their own for the variable (\code{" | "} between them; \code{NA}:
+none).
 \code{study_codelist()}: a data frame, a row a value in the list's order:
 \code{value}, \code{label}, and \code{in_series}, whether the series' list has the
 value (\code{NA}: the series has no such list).
