@@ -98,3 +98,10 @@ ap_same <- function(x, y) {
   num <- function(v) if (is.character(v) && !anyNA(suppressWarnings(as.numeric(v)))) stats::setNames(as.numeric(v), names(v)) else v
   isTRUE(all.equal(num(x), num(y), tolerance = 1e-6))
 }
+
+# the names of a figure's legend, as its colour scale writes them
+ap_legend <- function(p) {
+  s <- Filter(function(s) "colour" %in% s$aesthetics, p$scales$scales)
+  x <- c("Drug X", "Control")
+  if (length(s) && is.function(s[[1L]]$labels)) stats::setNames(s[[1L]]$labels(x), x)
+}

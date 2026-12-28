@@ -114,6 +114,11 @@ ap_card_row <- function(session, output, r, own) {
   for (k in setdiff(names(r), "id")) {
     def <- .arg_def(defs, k)
     v <- r[[k]]
+    # (`derive:` is read as one line, `NAME = value | ...`: typed as its rows)
+    if (k == "derive" && is.character(v) && is.null(names(v))) {
+      w <- tflspec::.split_bar(as.character(unclass(v)))
+      v <- stats::setNames(lapply(sub("^[^=]*= *", "", w), tflspec::tfl_r), trimws(sub("=.*$", "", w)))
+    }
     x <- if (identical(.def_input(def), "table")) {
       sp <- .tbl_spec(def$type, def, value = v)
       if (is.null(sp) || !.tbl_holds(sp, v)) NULL else .tbl_state(sp, v)
@@ -182,12 +187,13 @@ ap_run <- function(s, ids) {
     sprintf("ids <- c(%s)", paste0("\"", ids, "\"", collapse = ", ")),
     # (the plot as the program places it, kept: an rtfplot has its picture only)
     "rtfplot <- function(p, ...) { drawn <<- p; rtfreporter::rtfplot(p, ...) }",
+    paste(c("legend_of <-", deparse(ap_legend)), collapse = "\n"),
     "for (id in ids) {",
     "  drawn <- NULL",
     "  e <- new.env(parent = globalenv())",
     "  r <- tryCatch({",
     "    for (f in file.path('programs', c('ard', 'tfl'), paste0(id, '.R'))) if (file.exists(f)) suppressMessages(suppressWarnings(sys.source(f, e)))",
-    "    list(content = drawn)",
+    "    list(content = drawn, legend = legend_of(drawn))",
     "  }, error = function(err) list(error = conditionMessage(err)))",
     "  saveRDS(r, paste0('ap_', id, '.rds'))",
     "}"), f)
