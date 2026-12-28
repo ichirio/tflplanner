@@ -148,6 +148,18 @@ test_that("another session's run on the same study is left alone: each writes it
   expect_true(dir.exists(w$dir))
 })
 
+test_that("while another R counts the places, a run waits; a lock left behind is taken over", {
+  home <- withr::local_tempdir()
+  free <- .trial_slot_lock(home)
+  expect_false(is.null(free))
+  expect_null(.trial_slot_lock(home))
+  free()
+  again <- .trial_slot_lock(home)
+  expect_false(is.null(again))
+  Sys.sleep(1.1)
+  expect_false(is.null(.trial_slot_lock(home, old = 1)))
+})
+
 test_that("a process that ended without a word holds no place", {
   home <- withr::local_tempdir()
   px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", "Sys.sleep(60)"))

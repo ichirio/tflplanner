@@ -81,7 +81,7 @@ test_that("the ARD result kept for one report is not shown under another", {
     expect_match(info(), "T1: [0-9]+ rows", perl = TRUE)
     session$setInputs(target = "T2")
     expect_false(grepl("T1: ", info(), fixed = TRUE))
-    expect_match(info(), "Trial run to see the ARD", fixed = TRUE)
+    expect_match(info(), "Trial run shows the ARD", fixed = TRUE)
     session$setInputs(target = "T1")
     expect_match(info(), "T1: [0-9]+ rows", perl = TRUE)
   })

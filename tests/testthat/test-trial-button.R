@@ -264,7 +264,10 @@ test_that("five reports in a row: two runs at a time, the others wait their turn
   s <- open_study(id)
   withr::defer(.trial_end())
   five <- c("T-14-1-3", "T-14-1-1", "T-14-1-2", "L-16-2-7", "F-14-2-3")
-  for (r in five) .trial_start(s, r, NULL)
+  # (no place while the five are asked for: a start takes seconds, and the
+  # first run can be through before the fifth has asked)
+  withr::with_options(list(tflplanner.trial_max = 0L),
+                      for (r in five) .trial_start(s, r, NULL))
   states <- function() vapply(five, function(r) .trial_state(s, r)$state, "")
   now <- states()
   expect_identical(sum(now == "running"), 2L)

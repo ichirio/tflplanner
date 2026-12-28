@@ -211,7 +211,7 @@ test_that("Add from a template writes the report with its template, the argument
     expect_match(add_text(output$tpl_code_expanded$html), "plan_cells(", fixed = TRUE)
     # (the new table's first preview has made its ARD: the pane shows it, not "Trial run")
     pane <- add_text(output$tpl_ard_pane$html)
-    expect_false(grepl("Trial run to see the ARD", pane, fixed = TRUE))
+    expect_false(grepl("Trial run shows the ARD", pane, fixed = TRUE))
     expect_match(pane, "A run saves it in the study's ARD", fixed = TRUE)
     expect_match(output$tpl_ard_code, "programs/ard/T-ZZ-5.R", fixed = TRUE)
     expect_match(add_text(output$tpl_ard_code_head$html), "programs/ard/T-ZZ-5.R", fixed = TRUE)

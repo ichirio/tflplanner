@@ -127,6 +127,7 @@
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(set_job(x$id, "failed"))
     }
+    # safe: x$ard is the ARD the preview made, not a planner's ard table
     .trial_start(current_study(), x$id, x$ard, x$ard_id %||% x$id)
     set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)

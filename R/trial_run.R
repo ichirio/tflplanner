@@ -183,6 +183,22 @@
                  file.path(.trial_slot_dir(home), paste0(pid, ".dcf")))
 }
 
+# The places' lock: counting them and taking one is one step, over every R
+# that uses this computer's places.  A folder, made in one step; NULL when
+# another R holds it (a waiting run is looked at again shortly), one left by
+# an R that ended (older than `old` seconds) is taken over.  Else the function
+# that lets it go.
+.trial_slot_lock <- function(home = tflplanner_home(), old = 60) {
+  dir.create(.trial_slot_dir(home), recursive = TRUE, showWarnings = FALSE)
+  lock <- file.path(.trial_slot_dir(home), ".lock")
+  if (!dir.create(lock, showWarnings = FALSE)) {
+    age <- difftime(.ai_decisions_now(dirname(lock)), file.mtime(lock), units = "secs")
+    if (!is.na(age) && age > old) unlink(lock, recursive = TRUE)
+    if (!dir.create(lock, showWarnings = FALSE)) return(NULL)
+  }
+  function() unlink(lock, recursive = TRUE)
+}
+
 .trial_slot_drop <- function(pid, home = tflplanner_home()) {
   unlink(file.path(.trial_slot_dir(home), paste0(pid, ".dcf")))
 }
@@ -562,6 +578,9 @@
     return(invisible())
   }
   if (!isTRUE(e$waiting)) return(invisible())
+  free <- .trial_slot_lock()
+  if (is.null(free)) return(invisible())
+  on.exit(free())
   if (.trial_slots() >= .trial_max()) return(invisible())
   px <- processx::process$new(
     file.path(R.home("bin"), "Rscript"),
