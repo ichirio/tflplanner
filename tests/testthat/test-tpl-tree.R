@@ -131,8 +131,8 @@ test_that("2-4-7, 2-4-7-2, 2-4-7-4: the templates picked as one name; those that
   # two series
   expect_match(.tpl_pick(c("tflspec_v1/page_small", "other/style_table"))$error, "one series", fixed = TRUE)
   # shown without the series, "a + b"
-  expect_identical(.tpl_name_shown("tflspec_v1/page_small+style_table"), "page_small + style_table")
-  expect_identical(.tpl_name_shown("tflspec_v1/t_summary"), "t_summary")
+  expect_identical(.tpl_name_shown("tflspec_v1/page_small+style_table"), "tflspec_v1/page_small + style_table")
+  expect_identical(.tpl_name_shown("tflspec_v1/t_summary"), "tflspec_v1/t_summary")
 })
 
 test_that("2-4-7-1: a style is picked like a template; the list takes several", {

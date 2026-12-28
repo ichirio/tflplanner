@@ -10,3 +10,4 @@
 "The templates picked come from two series (%s): pick them from one series.","選んだテンプレートのシリーズが 2 つあります（%s）。1 つのシリーズから選んでください。"
 "These templates cannot be picked together.","これらのテンプレートは一緒に選べません。"
 "tflspec's message","tflspec のメッセージ"
+"Series","シリーズ"

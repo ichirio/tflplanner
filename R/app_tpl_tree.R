@@ -5,8 +5,9 @@
 # (search, and what a screen reader reads).  While a search is typed the
 # lines are flat, each with its path: a hit's parent may be no hit.  The
 # styles are shown but not chosen yet (spec 2-4-7).  `desc(name)`: a
-# template's one line.
-.tpl_tree_input <- function(input_id, label, tree, kind, t, desc, selected = NULL) {
+# template's one line; `firsts`: of several series, the template each one's
+# list is opened with (.tpl_series_input()).
+.tpl_tree_input <- function(input_id, label, tree, kind, t, desc, selected = NULL, firsts = character()) {
   # (the templates with processing above, the styles at the bottom, 2-4-7-1)
   heads <- c(stats::setNames(t(.type_labels[[kind]]), kind), other = t("Other"),
              page_look = t("Page and look"))
@@ -31,7 +32,7 @@
       value = r$name, txt, selected = if (identical(r$name, selected)) NA,
       `data-data` = jsonlite::toJSON(list(
         value = r$name, text = txt, path = r$path, name = short, desc = d,
-        depth = r$depth, warn = w, tip = w, bn = r$by_name,
+        depth = r$depth, warn = w, tip = w, bn = r$by_name, first = r$name %in% firsts,
         style = identical(r$group, "page_look")), auto_unbox = TRUE))
   }
   groups <- lapply(names(heads), function(g) {
@@ -62,6 +63,25 @@
          display: inline-block; margin-left: .35em; padding: 0 .3em; color: inherit;
          text-decoration: none; border-left: 1px solid rgba(0, 0, 0, .2); }")))
 }
+
+# The series whose templates the lists hold (spec 2-4-7-1-5): a field above
+# them when the study has several (`series`), NULL for one.  The lists hold
+# every series' lines, and show the chosen one's (.tpl_tree_init_js): the
+# page needs nothing of the server.  Another series: what was picked is
+# taken away, and its usual template is the pick.
+.tpl_series_input <- function(series, selected, t) {
+  if (length(series) < 2L) return(NULL)
+  shiny::tagList(
+    shiny::selectInput("modal_tpl_series", t("Series"), series, selected = selected,
+                       selectize = FALSE, width = "100%"),
+    shiny::tags$script(shiny::HTML(.tpl_series_js)))
+}
+
+.tpl_series_js <- "
+$(document).off('change.rptplseries').on('change.rptplseries', '#modal_tpl_series', function() {
+  $('select').each(function() { if (this.selectize && this.selectize.rpTplTree) this.selectize.rpSeries(); });
+});
+"
 
 # The order of the template lists (spec 2-4-7-1-3): the tree of what each
 # extends, or the names' order -- one switch for the lists of every kind,
@@ -107,6 +127,24 @@
     return draw.call(s, name, d);
   };
   s.rpTplTree = true;
+  // the lines of the series chosen (.tpl_series_input()); one series: all
+  var find = s.search;
+  var mine = function(v) {
+    var ser = $('#modal_tpl_series').val();
+    return !ser || String(v).indexOf(ser + '/') === 0;
+  };
+  s.search = function(q) {
+    var r = find.call(s, q);
+    r.items = r.items.filter(function(i) { return mine(i.id); });
+    return r;
+  };
+  s.rpSeries = function() {
+    s.clear(true);
+    s.lastQuery = null;
+    s.clearCache('option');
+    var v = Object.keys(s.options).filter(function(k) { return s.options[k].first && mine(k); });
+    if (v.length) s.addItem(v[0]); else s.updateOriginalInput();
+  };
   s.rpOrder = function(s) {
     s.rpByName = $('input[name=modal_tpl_order]:checked').val() === 'name';
     s.settings.sortField = s.rpByName ? [{field: 'bn', direction: 'asc'}] : '$order';

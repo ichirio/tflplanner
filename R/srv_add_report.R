@@ -246,9 +246,17 @@
     # (the dialog asks no argument: they are put in the builder after the
     # report is added, spec 2-4-1 -- 2026-12-22)
     lines <- lapply(trees, function(tr) tr$name[tr$selectable])
+    # (of several series the open report's first, else the first by name:
+    # none is the study's main one)
+    series <- sort(unique(sub("/.*$", "", unlist(lines, use.names = FALSE))))
+    now <- if (length(series) > 1L) shiny::isolate(if (shiny::isTruthy(input$target)) tryCatch(
+      .report_series(rv$p, input$target), tflplanner_several_series = function(e) NULL))
+    now <- c(intersect(now, series), series)[1L]
+    of <- function(kind, s) .tpl_tree_first(lines[[kind]][startsWith(lines[[kind]], paste0(s, "/"))], kind)
     # (the list's heading once, its order's switch under it, then the list
     # of the kind shown)
     shiny::tagList(
+      .tpl_series_input(series, now, t),
       shiny::tags$label(class = "control-label mb-0", t("Template (template)")),
       .tpl_tree_order_input(t), lapply(report_types(), function(kind) {
       shiny::conditionalPanel(
@@ -256,7 +264,9 @@
         if (!length(lines[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind."))
-        } else .tpl_tree_input(tpl_input(kind), NULL, trees[[kind]], kind, t, desc = desc))
+        } else .tpl_tree_input(tpl_input(kind), NULL, trees[[kind]], kind, t, desc = desc,
+                               selected = of(kind, now),
+                               firsts = if (length(series) > 1L) vapply(series, of, "", kind = kind)))
     }),
     shiny::uiOutput("modal_tpl_error"))
   }

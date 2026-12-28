@@ -158,9 +158,10 @@
   t("These templates cannot be picked together.")
 }
 
-# A report's template name as the screens show it (2-4-7-1-4, 2-4-7-4): no
-# series, several joined by " + " ("page_small + style_table")
-.tpl_name_shown <- function(name) gsub("+", " + ", sub("^[^/]*/", "", name), fixed = TRUE)
+# A report's template name as the report shows it (2-4-7-4): with its series,
+# as the SPEC writes it ("tflspec_v1/t_summary"), several joined by " + "
+# ("tflspec_v1/page_small + style_table")
+.tpl_name_shown <- function(name) gsub("+", " + ", name, fixed = TRUE)
 
 # The layout template a report template is made on (spec 2-4-5): the last
 # one with processing of the chain of its `extends:`, up from `name`; NULL
