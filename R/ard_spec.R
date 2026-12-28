@@ -119,17 +119,27 @@
                          methods = .std_ard_methods())
 }
 
-# The reports' code lists: a report's ARD program makes each listed column
-# its analyses read a factor in their order before the analyses, so the ARD
-# keeps the order and counts a value no record has (0) (tflspec picks a
-# report's rows by output_id).  The codelists sheet's rows (an old workbook's
-# rows with no report are left out): a report's own lists only.  The study's
-# code lists (defaults.yml codelists:) are study$codelists, which a report
-# names where it uses one, and the ADaM levels come from study$adam_meta
-# (tflspec#857): no layer gives a report a list.  NULL when there are none.
+# The reports' code lists as the ARD programs, the page, the preview and the
+# ARD's fingerprint all read them: what tflspec gives for the study and its
+# reports as objects (.report_codelists(), the function tfl_ard_program() is
+# written with) -- each report's own lists, a reference to one of the study's
+# lists as its rows, and the study's own lists (defaults.yml `codelists:`) by
+# a variable's name where the report does not define the variable (rows
+# flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
+# rows of the reports.  NULL when there are none.
 .study_codelists <- function(p) {
-  cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
-  cl <- .codelists_of_reports(cl)
+  if (is.null(p$spec)) {
+    cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
+    cl <- .codelists_of_reports(cl)
+  } else {
+    sp <- .spec_now(p)
+    rows <- tflspec::tfl_sheets_from_spec(sp$study, sp$outputs, templates = "expand")$table$codelists
+    # (an ARD definition that is not valid has no variables to read the study's
+    # lists for: the lists are the reports' own then, and what writes or checks
+    # the program says why the definition stops)
+    spec <- if (!is.null(p$ard)) tryCatch(.ard_spec(p$ard), tflspec_spec_error = function(e) NULL)
+    cl <- tflspec::.report_codelists(sp$study, sp$outputs, rows, spec = spec)
+  }
   if (is.null(cl) || !nrow(cl)) return(NULL)
   cl <- cl[!is.na(cl$variable) & !is.na(cl$value), , drop = FALSE]
   if (nrow(cl)) cl
