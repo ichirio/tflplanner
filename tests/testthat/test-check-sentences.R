@@ -36,7 +36,14 @@ test_that("a Japanese sentence fills with the values of its row, with no warning
     n_records_group = c("2", "6", "s", "Drug X", "12", "8", "USUBJID", "TRT01A"),
     n_records_rows = c("2", "6", "s", "12", "8", "USUBJID", "none"),
     K36 = c("SEX == \"U\"", "SEX", "\"U\"", "\"F\", \"M\""),
-    K36_more = c("SEX == \"U\"", "SEX", "\"U\"", "\"F\", \"M\", \"A\", \"B\", \"C\""))
+    K36_more = c("SEX == \"U\"", "SEX", "\"U\"", "\"F\", \"M\", \"A\", \"B\", \"C\""),
+    reads_all = c("adae_rows", "ADAE", "adsl_saf", "adsl_saf"),
+    no_set_listing = character(), no_set_figure = character(),
+    toc_only = c("SAF", "SAF"))
+  # (a group with no record: one sentence for each ending, and one more naming the value)
+  for (k in grep("^group_gone_", names(en), value = TRUE)) {
+    args[[k]] <- c("Drug Z", "TRT01A", "41", "s", if (grepl("_slip$", k)) c("TRT01A", "\"Drug A 10mg\""))
+  }
   expect_setequal(names(args), names(en))
   for (k in names(en)) {
     ja <- tr(en[[k]], "ja")
