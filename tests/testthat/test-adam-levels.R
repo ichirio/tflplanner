@@ -19,12 +19,19 @@ adam_folder <- function(env = parent.frame()) {
 # and the kept files' text
 fake_levels <- function(source = NA_character_, file = NA_character_, applied = NA_character_,
                         rows = 0L, kept = list()) {
-  p <- new_planner()
-  p$study[c("adam_levels", "adam_levels_file", "adam_levels_applied")] <- c(source, file, applied)
-  p$spec <- list(study = list(adam_meta = list(
+  # (a planner with its object: the settings are the object's, written by the study's writer)
+  p <- .spec_ensure(new_planner(), list(study_id = "AL-1"))
+  # (put into the object and the view as an old study file holds them: the writer stops on an old value)
+  v <- stats::setNames(as.list(c(source, file, applied)), .adam_levels_keys)
+  v <- v[!vapply(v, is.na, NA)]
+  p$spec$study$study$settings[.adam_levels_keys] <- NULL
+  p$spec$study$study$settings[names(v)] <- v
+  p$study[.adam_levels_keys] <- c(source, file, applied)
+  p$spec$base <- .planner_body(p)
+  p$spec$study$adam_meta <- list(
     variables = data.frame(dataset = rep("ADSL", rows), variable = rep("SEX", rows)),
-    codelists = data.frame(codelist = rep("CL.SEX", rows)))),
-    text = kept)
+    codelists = data.frame(codelist = rep("CL.SEX", rows)))
+  p$spec$text[names(kept)] <- kept
   p
 }
 
@@ -59,7 +66,7 @@ test_that("the status: what is applied, then the file, when and how much; none o
                      "data/adam/define.xml, applied 2026-11-22 10:15, 3 variables, 1 code lists"))
   ja <- .adam_levels_status_text(.adam_levels_state(p), function(x) tr(x, "ja"), .adam_levels_counts(p))
   expect_identical(ja[2L], "data/adam/define.xml\u30fb2026-11-22 10:15 \u9069\u7528\u30fb3 \u5909\u6570\u30fb1 \u30b3\u30fc\u30c9\u30ea\u30b9\u30c8")
-  p$study[["adam_levels"]] <- "define_spec"
+  p <- .spec_set_study_values(p, list(c("settings", "adam_levels")), list("define_spec"))
   expect_match(.adam_levels_status_text(.adam_levels_state(p))[1L], "^The levels of a Define Spec")
   expect_identical(tr("No levels are applied", "ja"), "\u5024\u3092\u5f53\u3066\u3066\u3044\u307e\u305b\u3093")
 })

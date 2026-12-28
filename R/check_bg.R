@@ -88,8 +88,8 @@
                                     keep_data = data && i < length(todo)))),
         error = function(e) .rv_row("S01", output_id = if (own) NA_character_ else id,
                                     args = conditionMessage(e), level = "error", template = "%s"))
-      # (what stops the code; the check's notes are the review's own rules')
-      kept$rows[[id]] <- r[r$level %in% "error", , drop = FALSE]
+      # (what stops the code, and what the check warns of: .check_shown())
+      kept$rows[[id]] <- .check_shown(r)
       kept$key[[id]] <- key[[id]]
       if (difftime(Sys.time(), last, units = "secs") >= every) {
         say(length(todo) - i)
@@ -129,13 +129,90 @@
   paste(r$output_id, r$sheet, r$row, r$field, sep = "\r")
 }
 
+# Which of tflspec's rows the Check screen lists (4-2-1-2-4, 4-2-1-2-5).  A row
+# of tfl_check_findings() is "error" (stops the report's code), or "check": a
+# warning or a note of the check, told apart by its rule -- the check's own
+# K-number or "CHECKW" for a warning, "CHECK" for a note.  One named list, the
+# reason beside each kind; a kind that is not in it is not shown.
+.check_kinds <- list(
+  error = list(shown = TRUE, why = "it stops the report's code"),
+  warning = list(shown = TRUE, why = "a warning of the check (a K-number, or CHECKW): the person decides"),
+  not_checked = list(shown = TRUE, why = "K42 (a condition the check could not run) and K44 (a break in the check's own code): without them silence reads as sound"),
+  note = list(shown = FALSE, why = "K38 (a blank asked for that the data do not have) and the other notes say what is so, nothing to decide: the review's own rules say what is to be done"))
+
+# The kind of each row of tfl_check_findings()
+.check_kind <- function(r) {
+  ifelse(r$level %in% "error", "error",
+         ifelse(r$rule %in% c("K42", "K44"), "not_checked",
+                ifelse(r$level %in% "check" & !r$rule %in% "K38" &
+                         (r$rule %in% "CHECKW" | grepl("^K[0-9]+$", r$rule)),
+                       "warning", "note")))
+}
+
+# The values of a not-checked row (K42, K44) in the screen's language: the names
+# of the checks (the first, joined by ", ") and, of the reasons (the last, joined
+# by "; "), the one tflspec words itself.  R's own words of an error stay.
+.not_checked_words <- function(a, lang) {
+  n <- length(a)
+  if (!n) return(a)
+  names <- strsplit(a[[1L]], ", ", fixed = TRUE)[[1L]]
+  a[[1L]] <- paste(vapply(names, tr, "", lang = lang), collapse = if (identical(lang, "ja")) "\u3001" else ", ")
+  if (n < 2L) return(a)
+  why <- strsplit(a[[n]], "; ", fixed = TRUE)[[1L]]
+  rx <- "^it uses (.*), which the check does not know$"
+  own <- grepl(rx, why)
+  why[own] <- sprintf(tr("it uses %s, which the check does not know", lang), sub(rx, "\\1", why[own]))
+  a[[n]] <- paste(why, collapse = "; ")
+  a
+}
+
+# The rows of `r` (tfl_check_findings()) the screen lists
+.check_shown <- function(r) {
+  if (!NROW(r)) return(r)
+  shown <- vapply(.check_kinds, function(k) isTRUE(k$shown), NA)
+  r[shown[.check_kind(r)], , drop = FALSE]
+}
+
+# The pairs of a check's row and the review's own rule for the same matter:
+# one matter is one row.  `keep` says which stands: "review" (the check's row
+# of that report is dropped when the review has the rule's row for it),
+# "check" (the review's row is dropped where the check's is at the same
+# place: .check_drop_same()), "both" (they say different things of the
+# same place: both stand).  `why` is the reason.
+.check_pairs <- data.frame(
+  check = c("K42", "A01", "R01", "CHECKW", "CHECK", "CHECK", "CHECK"),
+  review = c("A02", "A01", "R01", "A13", "R05", "C02", "C03"),
+  keep = c("review", "check", "check", "both", "both", "both", "both"),
+  why = c(
+    "A02 says the report's condition cannot be evaluated, in the review's words; the check's note says the same of its own run",
+    "the check's row names the column meant (the place is the same)",
+    "the check's row says the report has no label, which is its title",
+    "A13 reads the spec (the subjects counted twice); the check reads the data (n counts records, not subjects): different things of one place",
+    "R05 reads the populations sheet; the check's row says what its program does with the set: different things",
+    "C02 is the study's code list against the data; the check's rows are the report's own list and its groups: different lists",
+    "C03 is the study's code list against the data; the check's rows are the report's own list and its groups: different lists"),
+  stringsAsFactors = FALSE)
+
+# The check's rows that the review's rule has said already, dropped
+# (`keep` "review" of .check_pairs)
+.check_drop_said <- function(r) {
+  if (!NROW(r)) return(r)
+  p <- .check_pairs[.check_pairs$keep %in% "review", , drop = FALSE]
+  drop <- rep(FALSE, nrow(r))
+  for (i in seq_len(nrow(p))) {
+    said <- unique(r$output_id[r$rule %in% p$review[i] & !is.na(r$output_id)])
+    drop <- drop | (r$rule %in% p$check[i] & r$output_id %in% said)
+  }
+  if (any(drop)) r[!drop, , drop = FALSE] else r
+}
+
 # The review's rows `r` and `more` (a list of rows), as one review; `places`:
 # those of the check (.check_drop_same())
 .review_with <- function(r, more, places = NULL) {
   if (is.null(r) || !(length(places) || sum(vapply(more, NROW, 1L)))) return(r)
   keep <- attributes(r)
   keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
-  r <- .review_bind(c(list(.check_drop_same(r, places)), more))
+  r <- .check_drop_said(.review_bind(c(list(.check_drop_same(r, places)), more)))
   # (a report whose file does not read, .check_files(): that row alone -- no rule
   # judges a report from a file that was not read)
   file <- r$rule %in% "S01" & r$sheet %in% "file"

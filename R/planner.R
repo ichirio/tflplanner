@@ -385,17 +385,22 @@ output_ids <- function(x) {
 # The report of the list an ID is the same as: the same letters, upper and
 # lower case alike (the files of two IDs that differ in case are one file on
 # Windows), whatever the kind (Table 14.2.1 and Figure 14.2.1 are one ID).
-# NA when the ID is free.
-.id_taken <- function(x, id) {
+# NA when the ID is free: one the TOC plans (an entry, no file yet) is, in
+# the TOC's own letters.
+.id_taken <- function(x, id, except = NULL) {
   have <- as.character(x$outputs$output_id)
+  planned <- setdiff(.toc_ids(x$spec$study$toc$outputs), c(have, trimws(id)))
+  have <- setdiff(c(have, planned), except)
   hit <- have[!is.na(have) & tolower(have) == tolower(trimws(id))]
   if (length(hit)) hit[[1L]] else NA_character_
 }
 # Stops with a sentence that names the ID in the list, its kind too, when the
 # ID is taken (R and the Add dialog have the one rule)
 .check_id_free <- function(x, id, except = NULL) {
-  hit <- .id_taken(x, id)
-  if (is.na(hit) || identical(hit, except)) return(invisible(id))
+  hit <- .id_taken(x, id, except)
+  if (is.na(hit)) return(invisible(id))
+  # safe: only which reports there are is read
+  if (!hit %in% x$outputs$output_id) .stop_said(.id_planned_msg, id, hit)
   kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
   kind <- .type_labels[[kind]] %||% kind
   stop(if (identical(hit, id)) {
@@ -405,13 +410,19 @@ output_ids <- function(x) {
   }, call. = FALSE)
 }
 
+.id_planned_msg <- "The TOC plans '%s' as '%s': write the ID in the same letters."
+
 #' Edit the report list
 #'
 #' `add_output()` puts a report on the list; `copy_output()` gives a new
-#' report every row of an existing one (the quickest start for a report
+#' report the definition of an existing one (the quickest start for a report
 #' like one already defined); `rename_output()` changes an id everywhere;
-#' `remove_output()` takes a report and all its rows out;
-#' `sort_outputs()` puts the list in its ids' order.
+#' `remove_output()` takes a report's definition and its entry of the TOC
+#' out; `sort_outputs()` puts the list in its ids' order.
+#'
+#' A report copied or renamed onto an id the TOC plans (an entry, no report
+#' yet) keeps the planned title and section and has its own analysis set; a
+#' message says what was kept.
 #'
 #' The list's order is the order the reports are made in (the official run
 #' too).  A new report goes where its id sorts among the others -- by the
@@ -454,7 +465,6 @@ output_ids <- function(x) {
 #' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
 #' p <- add_output(p, "T-14-1-2")
 #' p$outputs$output_id
-#' sort_outputs(add_output(p, "T-14-0-1", at = "end"))$outputs$output_id
 #' @export
 add_output <- function(x, output_id, description = NA_character_,
                        type = "table",
@@ -494,13 +504,11 @@ add_output <- function(x, output_id, description = NA_character_,
 #' @rdname add_output
 #' @export
 sort_outputs <- function(x) {
-  o <- x$outputs
-  if (NROW(o) < 2L) return(x)
-  o <- o[order(.natural_key(o$output_id), method = "radix"), , drop = FALSE]
-  rownames(o) <- NULL
-  x$outputs <- o
-  x
+  ids <- x$outputs$output_id
+  to <- .natural_order(ids)
+  if (identical(ids, to)) x else .set_list_order(x, to)
 }
+.natural_order <- function(ids) ids[order(.natural_key(ids), method = "radix")]
 
 # An id's key for its natural order: the numbers in it first, as numbers
 # ("T-14-1-2" before "T-14-1-10", and "T-14-0-1" before "F-14-2-1": the
@@ -523,159 +531,6 @@ sort_outputs <- function(x) {
   if (!length(ids)) return(1L)
   later <- which(.natural_key(ids) > .natural_key(id))
   if (length(later)) later[1L] else length(ids) + 1L
-}
-
-#' @rdname add_output
-#' @export
-copy_output <- function(x, from, to) {
-  to <- .check_id(to)
-  if (!from %in% output_ids(x)) stop("No report '", from, "'.", call. = FALSE)
-  .check_id_free(x, to)
-  kept <- .spec_own_report(x, from)
-  x <- kept$p
-  for (s in names(x$sheets)) {
-    d <- x$sheets[[s]]
-    own <- d[!is.na(d$output_id) & d$output_id == from, , drop = FALSE]
-    own$output_id <- rep(to, nrow(own))
-    d <- rbind(d, own)
-    rownames(d) <- NULL
-    x$sheets[[s]] <- d
-  }
-  # its analysis data and its rows of the ARD sheets (a report's own)
-  for (sh in c("analysis_data", .ard_report_sheets)) {
-    an <- x$ard[[sh]]
-    if (is.null(an) || !nrow(an)) next
-    own <- an[!is.na(an$output_id) & an$output_id == from, , drop = FALSE]
-    own$output_id <- rep(to, nrow(own))
-    x$ard[[sh]] <- rbind(an, own)
-    rownames(x$ard[[sh]]) <- NULL
-  }
-  for (sh in names(x$lf)) {
-    d <- x$lf[[sh]]
-    own <- d[!is.na(d$output_id) & d$output_id == from, , drop = FALSE]
-    own$output_id <- rep(to, nrow(own))
-    x$lf[[sh]] <- rbind(d, own)
-    rownames(x$lf[[sh]]) <- NULL
-  }
-  x <- .set_fig_list(x, to, .fig_list(x, from))
-  src <- x$outputs[x$outputs$output_id == from, , drop = FALSE]
-  # the copy is the same kind of report (its report row was copied above)
-  x <- add_output(x, to,
-                  description = if (nrow(src)) src$description else NA,
-                  process_code = if (nrow(src)) src$process_code else NA,
-                  section = if (nrow(src)) src$section %||% NA_character_ else NA_character_,
-                  population = if (nrow(src)) src$population %||% NA else NA,
-                  type = report_info(x, from)$type)
-  # (and its datasets: those a step of its own code reads)
-  if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
-  .spec_put_own_report(x, kept, to)
-}
-
-#' @rdname add_output
-#' @export
-rename_output <- function(x, from, to) {
-  to <- .check_id(to)
-  if (identical(from, to)) return(x)
-  # (the same report in other letters is allowed: its own case changed)
-  .check_id_free(x, to, except = from)
-  kept <- .spec_own_report(x, from)
-  x <- kept$p
-  for (s in names(x$sheets)) {
-    i <- !is.na(x$sheets[[s]]$output_id) & x$sheets[[s]]$output_id == from
-    x$sheets[[s]]$output_id[i] <- to
-  }
-  x$outputs$output_id[x$outputs$output_id == from] <- to
-  for (sh in c("analysis_data", .ard_report_sheets)) {
-    if (is.null(x$ard[[sh]]) || !nrow(x$ard[[sh]])) next
-    i <- !is.na(x$ard[[sh]]$output_id) & x$ard[[sh]]$output_id == from
-    x$ard[[sh]]$output_id[i] <- to
-  }
-  for (sh in names(x$lf)) {
-    i <- !is.na(x$lf[[sh]]$output_id) & x$lf[[sh]]$output_id == from
-    x$lf[[sh]]$output_id[i] <- to
-  }
-  d <- .fig_list(x, from)
-  x <- .set_fig_list(.set_fig_list(x, from, NULL), to, d)
-  # a table renamed: the figures that read its ARD read it under the new id
-  x <- .rename_fig_ard_refs(x, from, to)
-  .spec_put_own_report(x, kept, to)
-}
-
-# A report copied or renamed keeps its file under the new id: the SPEC says
-# more than the sheets do.  A template report's rows hold its template's
-# items expanded, its template and arguments gone (#1203 G7); a code
-# report's say no `conditions:` of an analysis not theirs, no step of its
-# data the sheets have no column for, no comment.
-# .spec_own_report(): the planner with its view's edits in its spec, the
-# report's SPEC and its file's lines (both NULL: a planner without a spec, a
-# report it has none of, or one whose rows say all its file does);
-# .spec_put_own_report(): that written as `to`.
-.spec_own_report <- function(x, id) {
-  if (is.null(x$spec) || .rows_say_all(x, id)) return(list(p = x))
-  x <- .spec_in_step(x)
-  rel <- if (id %in% names(x$spec$where)) x$spec$where[[id]]
-  list(p = x, output = x$spec$outputs[[id]], text = if (length(rel)) x$spec$text[[rel]])
-}
-
-# Do a report's rows alone give its file, line by line (one not in the spec yet
-# has nothing but its rows)?  Its copy then needs no more than the rows: only
-# this report is bridged, not the study twice
-.rows_say_all <- function(x, id) {
-  sp <- x$spec
-  if (!id %in% names(sp$where)) return(is.null(sp$outputs[[id]]))
-  if (!is.null(.tpl_of(x, id))) return(FALSE)
-  b <- tryCatch(.spec_bridge(.planner_body(x), sp$meta, sp$study$study$settings$style,
-                             .own_codelists(sp$study$codelists %||% list()), sp$study$options$tokens,
-                             .planner_series(x), only = id), error = function(e) NULL)
-  if (is.null(b)) return(FALSE)
-  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
-  rel <- sp$where[[id]]
-  identical(b$text[[rel]], sp$text[[rel]])
-}
-
-.spec_put_own_report <- function(x, kept, to) {
-  output <- kept$output
-  if (is.null(output)) return(x)
-  output$id <- to
-  x <- .spec_set_output(x, to, output)
-  # (the file's own lines, with the new id: its comments and its layout too,
-  # where they read as the same report)
-  lines <- kept$text
-  at <- grep("^id:", lines)
-  if (length(at) != 1L) return(x)
-  lines[at] <- grep("^id:", x$spec$text[[x$spec$where[[to]]]], value = TRUE)[1L]
-  f <- tempfile("tflplanner-output", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(enc2utf8(lines), f, useBytes = TRUE)
-  back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
-  if (identical(back, output)) x$spec$text[[x$spec$where[[to]]]] <- lines
-  x
-}
-
-#' @rdname add_output
-#' @export
-remove_output <- function(x, output_id) {
-  for (s in names(x$sheets)) {
-    d <- x$sheets[[s]]
-    d <- d[is.na(d$output_id) | d$output_id != output_id, , drop = FALSE]
-    rownames(d) <- NULL
-    x$sheets[[s]] <- d
-  }
-  x$outputs <- x$outputs[x$outputs$output_id != output_id, , drop = FALSE]
-  rownames(x$outputs) <- NULL
-  for (sh in c("analysis_data", .ard_report_sheets)) {
-    an <- x$ard[[sh]]
-    if (is.null(an) || !nrow(an)) next
-    x$ard[[sh]] <- an[is.na(an$output_id) | an$output_id != output_id, , drop = FALSE]
-    rownames(x$ard[[sh]]) <- NULL
-  }
-  for (sh in names(x$lf)) {
-    d <- x$lf[[sh]]
-    x$lf[[sh]] <- d[is.na(d$output_id) | d$output_id != output_id, ,
-                    drop = FALSE]
-    rownames(x$lf[[sh]]) <- NULL
-  }
-  .set_fig_list(x, output_id, NULL)
 }
 
 # The rows of a sheet one filter shows: "" = every row, NA = the defaults,

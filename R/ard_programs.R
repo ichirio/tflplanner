@@ -168,10 +168,24 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   every <- which(is.na(o) | !nzchar(o) | startsWith(o, "@"))
   own <- split(seq_along(o), o)
   function(id) {
-    x <- d[sort(union(every, own[[id]])), , drop = FALSE]
-    rownames(x) <- NULL
-    x
+    .rows_at(d, sort(union(every, own[[id]])))
   }
+}
+
+# d[i, , drop = FALSE] with its rows numbered anew, `i` row numbers: the same
+# value column by column (a sheet is cut for every report at each drawing of
+# the report list, and a data frame's own way takes four times as long)
+.rows_at <- function(d, i) {
+  if (any(vapply(d, function(v) !is.null(dim(v)), NA))) {
+    x <- d[i, , drop = FALSE]
+    rownames(x) <- NULL
+    return(x)
+  }
+  x <- lapply(unclass(d), `[`, i)
+  a <- attributes(d)
+  a$row.names <- .set_row_names(length(i))
+  attributes(x) <- a
+  x
 }
 
 # The ARD definition as one report's program reads it, by output ID: its
@@ -294,7 +308,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   put(ard_autoexec_code(spec), .ard_autoexec_file)
   if (!is.null(look)) return(out)
   keep <- c(.ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
-  for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
+  for (f in .save_unused(dir, list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")
     chk <- sub("^#  Checksum   : *", "",

@@ -170,11 +170,11 @@ test_that("the report list shows a report's report sets; they are made on the Ru
   p <- set_batch(bs_planner(), "Topline", "DM")
   new_study("B2", planner = p)
   # one report's names: checked, " | " between them, none NA
-  q <- .set_report_batches(p, "VS", c("Final", " Topline ", ""))
+  q <- .set_report_batches(p, list(VS = c("Final", " Topline ", "")))
   expect_identical(q$outputs$batches[q$outputs$output_id == "VS"], "Final | Topline")
   expect_identical(batch_sets(q)$Topline, c("DM", "VS"))
-  expect_true(is.na(.set_report_batches(q, "VS", character())$outputs$batches[2]))
-  expect_error(.set_report_batches(p, "VS", "Top/line"), "letters, digits")
+  expect_true(is.na(.set_report_batches(q, list(VS = character()))$outputs$batches[2]))
+  expect_error(.set_report_batches(p, list(VS = "Top/line")), "letters, digits")
   shiny::testServer(server_for("B2"), {
     rv <- session$userData$rv
     session$setInputs(nav = "outputs", target = "VS")
