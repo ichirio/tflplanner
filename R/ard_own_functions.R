@@ -115,7 +115,7 @@ use_company_ard_function <- function(study, name, home = tflplanner_home()) {
       st$key[k] <- "source"
     }
     st$value[k] <- v
-    study$planner$ard$study <- st
+    study$planner <- set_ard_rows(study$planner, "study", "", st)
   }
   study
 }

@@ -12,6 +12,7 @@
   root <- study$path
   lay <- study_layout()
   dirs <- unique(c(dirname(lay[["programs_tfl"]]), lay[["spec"]], lay[["logs_preview"]], lay[["tfl"]]))
+  # safe: only read: the files a mark depends on
   own <- study$planner$ard$study
   own <- if (is.data.frame(own) && all(c("key", "value") %in% names(own))) {
     unlist(lapply(own$value[own$key %in% "source" & !is.na(own$value)], .split_bar))
@@ -40,6 +41,7 @@
   ids <- character()
   if (!identical(a, b)) {
     # (any error: it cannot be told, so all)
+    # safe: NULL means "cannot be told": every row is worked out
     ids <- tryCatch(.body_changed_reports(a, b), error = function(e) NULL)
     if (is.null(ids)) return(NULL)
   }
@@ -59,6 +61,7 @@
 # `ver`: what else the caller says must be the same (the study's fields are).
 .report_marks_next <- function(study, ard = TRUE, ver = NULL, was = NULL) {
   p <- study$planner
+  # safe: only which reports there are is read
   all <- p$outputs$output_id
   ver <- list(ver, study$meta)
   files <- .marks_files(study)
@@ -67,6 +70,7 @@
   at <- .files_stamp(src)
   # (rows of analyses that do not read as a definition, half edited: nothing
   # is kept of such a pass; a report whose sources cannot be told reads itself)
+  # safe: NULL: nothing of the pass is kept
   makes <- tryCatch(.ard_report_ids(p), error = function(e) NULL)
   reads <- function(ids) lapply(stats::setNames(nm = ids), function(i)
     tryCatch(.report_ard_ids(p, i, makes), error = function(e) i))
