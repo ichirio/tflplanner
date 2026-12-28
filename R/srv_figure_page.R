@@ -146,11 +146,7 @@
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
-      # how it is made: a template (its name) or code
-      how = vapply(o$output_id, function(id) {
-        tp <- .tpl_of(p, id)
-        if (is.null(tp)) t("Code") else paste0(t("Template"), ": ", tp$name)
-      }, "", USE.NAMES = FALSE),
+      how = vapply(o$output_id, function(id) .report_how(p$spec$outputs[[id]], t), "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
       data = .cell_tip(data, data_tip),
@@ -176,7 +172,6 @@
     v$program <- htmltools::htmlEscape(v$program)
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
-    v$how <- htmltools::htmlEscape(v$how)
     names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
                   t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
@@ -319,6 +314,19 @@
              shiny::updateTextAreaInput)
     }
   })
+  # What a field's editor wrote, taken in when the report's object takes it; a report that cannot
+  # (one on a template, one in a file shared with others) says why, once, quietly (one note, the
+  # same id each time: no new toast at each pause of the typing); TRUE: taken in.  Any other
+  # error is said as one too: an observer that stops ends the session, the unsaved work with it
+  put_field <- function(p) {
+    tryCatch({ rv$p <- p; TRUE }, error = function(e) {
+      said <- inherits(e, "tflplanner_said")
+      if (!said) message("tflplanner: ", conditionMessage(e))
+      shiny::showNotification(.error_text(e, t), type = if (said) "message" else "error", id = "obj_refused",
+                              duration = 8)
+      FALSE
+    })
+  }
   set_field <- function(input_id, value) {
     owner <- edit_of(input_id, value)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
@@ -328,13 +336,14 @@
     i <- which(rv$p$outputs$output_id == owner$id)
     if (length(i) && startsWith(field, "step:")) {
       step <- sub("^step:", "", field)
-      if (!identical(step_code(rv$p, owner$id, step), value)) {
-        rv$p <- set_step_code(rv$p, owner$id, step, value)
-      }
+      if (!identical(step_code(rv$p, owner$id, step), value)) put_field(set_step_code(rv$p, owner$id, step, value))
       return()
     }
     if (length(i) && !identical(rv$p$outputs[[field]][i], value)) {
-      rv$p$outputs[[field]][i] <- value
+      # (the rework is the report's object's: its data steps)
+      if (identical(field, "process_code")) {
+        if (!put_field(set_report_process_code(rv$p, owner$id, value))) return()
+      } else rv$p$outputs[[field]][i] <- value
       # the other editors of the same field show it too
       for (e in setdiff(names(editors)[vapply(names(editors), field_of, "") == field],
                         input_id)) {
@@ -357,9 +366,9 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    if (!identical(rv$p$setup, set_study_setup_text(rv$p, input$setup)$setup)) {
-      rv$p <- set_study_setup_text(rv$p, input$setup)
-    }
+    p2 <- guarded(set_study_setup_text(rv$p, input$setup))
+    # safe: the setup line is read only to see whether the study changed
+    if (!is.null(p2) && !identical(rv$p$setup, p2$setup)) rv$p <- p2
   }, ignoreInit = TRUE)
 
   program_text <- shiny::reactive({
@@ -447,7 +456,7 @@
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
       shiny::tags$label(`for` = "page_pattern", class = "small mb-0",
-                        with_tip(t("Page from"), t("The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's."))),
+                        with_tip(t("Page from"), t("The definitions this report's page comes from (the study's copy of the series); what this report changes goes over them. A report on a first-level template (page_standard and the like) chooses its style here; any other takes its template's."))),
       if (code) {
         shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
           "page_pattern", NULL, width = "100%", selectize = FALSE,

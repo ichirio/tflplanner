@@ -1229,6 +1229,7 @@ toc_apply_extras <- function(x, result, last = NULL) {
   if (!nrow(r) || !.toc_has_item(result, "topline")) return(x)
   name <- result$rule_set$settings$topline_batch
   on <- result$batches$output_id
+  sets <- list()
   for (id in intersect(r$output_id, x$outputs$output_id)) {
     i <- match(id, x$outputs$output_id)
     have <- .split_bar(x$outputs$batches[i] %||% NA_character_)
@@ -1238,9 +1239,9 @@ toc_apply_extras <- function(x, result, last = NULL) {
     } else if (was) {
       have <- setdiff(have, name)
     } else next
-    x <- .set_report_batches(x, id, have)
+    sets[[id]] <- have
   }
-  x
+  if (length(sets)) .set_report_batches(x, sets) else x
 }
 
 # The snapshot of a TOC read by the rules: toc_snapshot()'s, with each

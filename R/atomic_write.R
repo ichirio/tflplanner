@@ -49,6 +49,25 @@
        call. = FALSE)
 }
 
+# The files `have` of a folder a save leaves without a use: those not in
+# `keep`, the paths it has written.  A kept one the folder has under other
+# letters (T-1.yml for t-1.yml, one file where the folder ignores case) is in
+# use, and gets its new letters.  Every removal of a save asks here
+.save_unused <- function(root, have, keep) {
+  gone <- setdiff(have, keep)
+  for (k in setdiff(keep, have)) {
+    # (the folder says it: there by its new name, and listed under another)
+    was <- gone[tolower(gone) == tolower(k)]
+    if (length(was) != 1L || !file.exists(file.path(root, k))) next
+    tmp <- file.path(root, paste0(k, ".tmp-", Sys.getpid()))
+    .rename_retry(file.path(root, was), tmp)
+    .save_step("name")
+    .rename_retry(tmp, file.path(root, k))
+    gone <- setdiff(gone, was)
+  }
+  gone
+}
+
 # Lines written to a text file of the study as UTF-8, each ended by "\n" on
 # every system.  writeLines() to a path opens the file as text, which on
 # Windows ends each line "\r\n": a file that came with "\n" (from the package,

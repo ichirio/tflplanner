@@ -2,6 +2,12 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_ard_own <- function() {
+  # a report's ARD source put on its object: a report that takes its content from a
+  # template, or sits in a shared file, says why not (guarded()), the others go on
+  use_ard <- function(id, file) {
+    p <- guarded(use_imported_ard(rv$p, id, file))
+    if (!is.null(p)) rv$p <- p
+  }
 
   # ---- ARD functions of one's own ------------------------------------------
   # The company's and the study's side by side (a study's copy wins); one
@@ -484,7 +490,7 @@
       touched <- res$moved
     }
     if (!identical(m$mode, "replace") && isTRUE(input[[imp_id("use_it")]]) && !bad) {
-      for (id in outs) rv$p <- use_imported_ard(rv$p, id, res$row$file)
+      for (id in outs) use_ard(id, res$row$file)
       touched <- outs
     }
     if (length(touched)) imp_save(touched)
@@ -519,7 +525,7 @@
     if (identical(r$state, "removed")) {
       return(notify(t("This ARD was taken out: take it in again to use it."), "warning"))
     }
-    rv$p <- use_imported_ard(rv$p, current(), r$file)
+    use_ard(current(), r$file)
     imp_save(current())
     imp_ver(imp_ver() + 1L)
     notify(sprintf(t("%s now uses %s."), current(), r$file))
@@ -540,7 +546,7 @@
     r <- imp_row()
     shiny::req(r)
     used <- .imports_used_by(rv$p$sheets$report, r$file)
-    for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
+    for (id in used) use_ard(id, NULL)
     imp_save(used)
     imp_ver(imp_ver() + 1L)
   })
@@ -565,7 +571,7 @@
     if (is.null(guarded(remove_imported_ard(rv$study, r$import_id)))) return()
     used <- .imports_used_by(rv$p$sheets$report, r$file)
     if (isTRUE(input$imp_remove_back) && length(used)) {
-      for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
+      for (id in used) use_ard(id, NULL)
       imp_save(used)
     }
     imp_ver(imp_ver() + 1L)

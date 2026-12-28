@@ -39,7 +39,7 @@
   if (is.null(root) || !.has_yaml_spec(root)) {
     return(NULL)
   }
-  rels <- .spec_files_yaml(root)
+  rels <- sort(.spec_files_yaml(root), method = "radix")
   text <- stats::setNames(lapply(rels, function(r)
     readLines(file.path(root, r), encoding = "UTF-8", warn = FALSE)), rels)
   # the reports, in tfl_read_outputs()'s order (its files' list)
@@ -139,6 +139,8 @@
   if (is.null(p)) return(NULL)
   p$spec <- NULL
   attr(p, "not_converted") <- NULL
+  # (what a writer tells the screen: the datasets made, the records left -- no part of the view)
+  attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL
   p
 }
 
@@ -739,12 +741,24 @@
           # a block by hand, a settings: key no sheet holds ...):
           # .keep_study_yml_keys()
           mine <- new$study$study
-          if (length(old_text)) {
-            k <- .keep_study_yml_keys(sp$text[[r]], old_text)
-            sp$text[[r]] <- k$lines
-            mine <- .keep_study_yml_values(mine, sp$study$study, k$kept)
+          was_st <- if (length(old_text) && !is.null(sp$study$study)) was_study()$study
+          if (!is.null(was_st)) {
+            # (the object is the file's: what the writer changed between the base's study.yml and
+            # the view's is put onto it, key by key, and the file's lines of the rest stay -- a
+            # key the view leaves out, as the retired `program:` default, is the object's still)
+            sp$study["study"] <- list(.list_apply_diff(sp$study$study, was_st, mine))
+            x <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old_text)$lines,
+                                     old_text)
+            attr(x, "unmerged") <- NULL
+            sp$text[[r]] <- x
+          } else {
+            if (length(old_text)) {
+              k <- .keep_study_yml_keys(sp$text[[r]], old_text)
+              sp$text[[r]] <- k$lines
+              mine <- .keep_study_yml_values(mine, sp$study$study, k$kept)
+            }
+            sp$study["study"] <- list(mine)
           }
-          sp$study["study"] <- list(mine)
         },
         # (a file of the study's copy of its series: never the bridge's, which
         # writes nothing into the copy, tflspec#1078 -- the spec's own edit of
@@ -1103,7 +1117,7 @@
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
   # a report's file no longer in the definition
-  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file()))) {
+  for (r in .save_unused(root, .spec_files_yaml(root), c(names(text), .study_file()))) {
     if (isTRUE(own(r))) {
       unlink(file.path(root, r))
       files[nrow(files) + 1L, ] <- list(file.path(root, r), "removed")
@@ -1376,35 +1390,6 @@
   if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else tflspec::.rounding_default()
 }
 
-# The study's rounding set: spec/options.yml `rounding:` (NA: none,
-# options(rtfreporter.rounding)), set by tflspec::tfl_study_rounding() and
-# written straight into its options.yml in tflspec's one form
-# (tflspec::tfl_write_study_part(); the file's company tokens kept), and
-# the view's study row with it, in
-# the view and in the base.  Never study.yml's settings, never a card of
-# the defaults' content (both are old forms that stop, canon 11-10 :369).
-.spec_set_rounding <- function(p, value) {
-  v <- if (length(value) == 1L && !is.na(value) && nzchar(value)) as.character(value) else NA_character_
-  if (!is.na(v) && !v %in% c("sas", "r")) {
-    stop("The study's rounding is \"sas\" or \"r\" (spec/options.yml `rounding:`), not \"", v, "\".",
-         call. = FALSE)
-  }
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
-  sp <- p$spec
-  sp$study <- tflspec::tfl_study_rounding(sp$study, if (is.na(v)) NULL else v)
-  rel <- tflspec::.study_path("options")
-  # (no rounding and no company tokens: no options.yml)
-  sp$text[[rel]] <- if (length(.options_kept(sp$study$options, sp$study$options))) {
-    .study_part_lines(sp$study, "options")
-  }
-  p$spec <- sp
-  p$study[["rounding"]] <- v
-  if (!is.null(p$spec$base)) p$spec$base$study[["rounding"]] <- v
-  p
-}
-
 # ... and the report's own `k`-th item of `fn` taken away: the layers' again
 # (none: the verb is gone from the report's plan)
 .spec_revert_item <- function(p, output_id, fn, k = 1L) {
@@ -1429,7 +1414,7 @@
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
-    .stop_said("The report %s shares its file %s with others: it cannot be changed here.", output_id, rel)
+    .stop_said("The report %s shares its file %s with others. Give each report a file of its own to change it here.", output_id, rel)
   }
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
@@ -1516,8 +1501,8 @@
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {
-    new <- lf_rows(v, s, output_id)
-    if (!same_rows(lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
+    new <- .view_lf_rows(v, s, output_id)
+    if (!same_rows(.view_lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
   }
   fd <- .fig_list(v, output_id)
   if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)

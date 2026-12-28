@@ -345,6 +345,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   # (a figure's own run folder: its ARD's status and its record are read there)
   ard_why <- .fig_ard_why(study, ids, roots = stats::setNames(ok$path, ids))
   # (a definition that does not read, half edited: each reads its own)
+  # safe: a status only: with a definition half edited each report reads its own
   makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
   n <- length(ids)
   state <- rep("", n)

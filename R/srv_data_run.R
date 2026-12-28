@@ -417,7 +417,9 @@
   shiny::observeEvent(input$batch_delete_ok, {
     s <- chosen_set()
     shiny::removeModal()
-    rv$p <- remove_batch(rv$p, s)
+    p <- guarded(remove_batch(rv$p, s))
+    if (is.null(p)) return()
+    rv$p <- p
     bump()
     shiny::updateSelectInput(session, "batch_set", selected = ".all")
   })
