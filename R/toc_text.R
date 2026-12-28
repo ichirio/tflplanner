@@ -31,7 +31,8 @@
 .toc_take <- function(mine, was, now) {
   if (is.null(mine) || is.null(was) || is.null(now)) return(now)
   out <- .keys_changed(mine, was, now, "outputs")
-  e <- list(mine = mine$outputs, was = was$outputs, now = now$outputs)
+  # (a study with no report yet: its TOC has no `outputs`)
+  e <- lapply(list(mine = mine, was = was, now = now), function(x) x$outputs %||% list())
   id <- lapply(e, .toc_ids)
   if (anyNA(unlist(id)) || any(vapply(id, anyDuplicated, 0L) > 0L)) return(now)
   e <- Map(stats::setNames, e, id)
