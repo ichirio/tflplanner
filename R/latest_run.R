@@ -238,14 +238,16 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
                            if (setup) .study_setup_present(root) else character())
 }
 
-# The ARD `ard_id`'s definition now is not the one the run at `run_path`
-# recorded (FALSE: no record of it)
+# The ARD `ard_id`'s definition now, or its program or setup, is not the one
+# of the run at `run_path` (FALSE: no record of it)
 .ard_changed_since <- function(study, ard_id, run_path) {
   r <- .read_ard_status(study, root = run_path)
-  was <- r$definition[match(ard_id, r$output_id)]
+  r <- r[match(ard_id, r$output_id), ]
+  was <- r$definition
   if (is.na(was) || !nzchar(was)) return(FALSE)
   now <- .ard_hash_accepted(study, ard_id)
-  !all(is.na(now)) && !was %in% now
+  !all(is.na(now)) &&
+    (!was %in% now || .ard_made_other(study, ard_id, r, .ard_made_now(study, ard_id, stats::setNames(list(now), ard_id)), run_path))
 }
 
 # The study setup is not the one of the failed attempt: the one its report

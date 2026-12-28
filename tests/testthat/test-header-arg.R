@@ -170,6 +170,8 @@ test_that("a series of one's own whose template has a col_header and no automati
     "  - plan_cells: {categorical: \"{n} ({p}%)\"}",
     "  - plan_col_header: {header: \"{col_header}\"}", "    id: header"),
     file.path(dir, "templates", "t_baseline.yml"))
+  # (its cells write statistics, {n} ({p}%): the part files a series has)
+  file.copy(file.path(tflspec::tfl_series_dir("tflspec_v1"), c("ard_methods.yml", "ard_statistics.yml")), dir)
   id <- "own_series/t_baseline"
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   writeLines(c("spec_version: 3", "id: T-OWN", "kind: table", "label: Baseline", "template:", paste("  name:", id),
