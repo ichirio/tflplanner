@@ -402,7 +402,8 @@ test_that("a study's lists (defaults.yml) reach the pages the app's saved progra
   p <- e2e_tpl_code(s$planner, "T-STUDY", "tflspec_v1/t_summary", args)
   p <- e2e_tpl_code(p, "T-OWN", "tflspec_v1/t_summary", args)
   o <- .spec_output(p, "T-OWN")
-  o$codelists <- list(RACE = list(list(value = "WHITE", label = "Own White"), list(value = "ASIAN", label = "Own Asian")))
+  o$codelists <- list(RACE = list(list(value = "WHITE", label = "Own White"), list(value = "ASIAN", label = "Own Asian"),
+                                    list(value = "BLACK OR AFRICAN AMERICAN", label = "Own Black"), list(value = "OTHER", label = "Own Other")))
   p <- .spec_set_output(p, "T-OWN", o)
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))

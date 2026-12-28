@@ -130,18 +130,41 @@
 .study_codelists <- function(p) {
   if (is.null(p$spec)) {
     cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
-    cl <- .codelists_of_reports(cl)
-  } else {
-    sp <- .spec_now(p)
-    rows <- tflspec::tfl_sheets_from_spec(sp$study, sp$outputs, templates = "expand")$table$codelists
-    # (an ARD definition that is not valid stops here with its own error: no list
-    # is made up for it; what only shows or fingerprints reads "not known")
-    spec <- if (!is.null(p$ard)) .ard_spec(p$ard)
-    cl <- tflspec::.report_codelists(sp$study, sp$outputs, rows, spec = spec)
+    return(.cl_rows_or_null(.codelists_of_reports(cl)))
   }
+  sp <- .spec_now(p)
+  rows <- tflspec::tfl_sheets_from_spec(sp$study, sp$outputs, templates = "expand")$table$codelists
+  one <- function(ids) {
+    spec <- if (!is.null(p$ard)) .ard_spec(.ard_of_reports(p$ard, ids))
+    tflspec::.report_codelists(sp$study, sp$outputs[names(sp$outputs) %in% ids],
+                               if (is.data.frame(rows) && "output_id" %in% names(rows)) rows[rows$output_id %in% ids, , drop = FALSE] else rows,
+                               spec = spec)
+  }
+  ids <- names(sp$outputs)
+  cl <- tryCatch(one(ids), tflspec_spec_error = function(e) {
+    # (one report's definition that is not valid is its own fault: its lists
+    # are left out, its program and its status say the error; the others'
+    # lists are as they are)
+    parts <- lapply(ids, function(id) tryCatch(one(id), tflspec_spec_error = function(e) NULL))
+    do.call(rbind, parts[!vapply(parts, is.null, NA)])
+  })
+  .cl_rows_or_null(cl)
+}
+
+.cl_rows_or_null <- function(cl) {
   if (is.null(cl) || !nrow(cl)) return(NULL)
   cl <- cl[!is.na(cl$variable) & !is.na(cl$value), , drop = FALSE]
   if (nrow(cl)) cl
+}
+
+# The ARD definition of some reports only (its tables with a report column
+# cut to them; what the study shares stays)
+.ard_of_reports <- function(ard, ids) {
+  for (n in names(ard)) {
+    x <- ard[[n]]
+    if (is.data.frame(x) && "output_id" %in% names(x)) ard[[n]] <- x[x$output_id %in% ids, , drop = FALSE]
+  }
+  ard
 }
 
 # The app's own reading of a row, for its forms (the engine reads them the
