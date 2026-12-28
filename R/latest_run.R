@@ -170,8 +170,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   i <- match(ids, x$output_id)
   out <- data.frame(output_id = ids, status = x$status[i], path = x$path[i],
                     finished = x$finished[i], program = x$program[i],
-                    md5 = x$md5[i], log = NA_character_,
-                    note = NA_character_, stringsAsFactors = FALSE)
+                    md5 = x$md5[i], log = rep(NA_character_, length(ids)),
+                    note = rep(NA_character_, length(ids)), stringsAsFactors = FALSE)
   for (pth in unique(stats::na.omit(out$path))) {
     r <- tryCatch(utils::read.csv(file.path(pth, "run.csv"), colClasses = "character"),
                   error = function(e) NULL)
