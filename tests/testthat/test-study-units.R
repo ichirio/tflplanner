@@ -76,5 +76,5 @@ test_that("a report added, one taken out and the list's order come over; both or
   }
   m <- .un_merge(s, mine, turned(s, rev(ids)))
   expect_identical(m$study$planner$outputs$output_id, rev(ids))
-  expect_identical(.un_merge(s, turned(s, ids[c(2:length(ids), 1L)]), turned(s, rev(ids)))$clash, "order:report list")
+  expect_identical(.un_merge(s, turned(s, ids[c(2:length(ids), 1L)]), turned(s, rev(ids)))$clash, .order_unit)
 })

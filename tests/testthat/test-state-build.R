@@ -163,8 +163,8 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
-    expect_setequal(rv$study$spec$parts, c("report list", "sheet:tables"))
-    session$setInputs(adopt_parts = "report list", adopt_ok = 1)
+    expect_setequal(rv$study$spec$parts, c("entry:T-14-1-2", "report:T-14-1-3"))
+    session$setInputs(adopt_parts = "entry:T-14-1-2", adopt_ok = 1)
     expect_false(is.null(rv$spec_merge))
     # the question open, time passes (the draft's own pause is 2 s)
     session$elapse(10000)

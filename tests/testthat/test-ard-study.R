@@ -154,8 +154,7 @@ test_that("the definition is saved, reopened and run", {
   export_spec_files("A1", d)
   expect_true(file.exists(file.path(d, "spec", "outputs", "DM.yml")))
   g2 <- import_spec_files("A1", file.path(d, "spec"))
-  expect_identical(.study_parts(g2)[grep("^ard:", names(.study_parts(g2)))],
-                   .study_parts(g)[grep("^ard:", names(.study_parts(g)))])
+  expect_identical(.changed_units(.study_units(g), .study_units(g2)), character())
 })
 
 test_that("the study's analyses are exported as CDISC ARS", {

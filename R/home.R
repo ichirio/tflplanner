@@ -610,6 +610,7 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 .state_of <- function(study) {
+  text <- .spec_now(study$planner)$text
   list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        made_by = .made_by(),
@@ -618,7 +619,8 @@ studies_root <- function(home = tflplanner_home()) {
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner),
-       text = .spec_now(study$planner)$text)
+       # (in one order: the folder's list and a save's differ in it)
+       text = text[order(names(text), method = "radix")])
 }
 
 # A planner's sheets as the state keeps them (.planner_from_state() reads

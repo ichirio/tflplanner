@@ -1,7 +1,6 @@
 # The branches of R/spec_source.R no other test reaches: a study folder
 # that is not there, problems that name no sheet, a study not registered,
-# where each kind of file of a copy goes, a copy in a zip, an unsaved spec
-# that cannot be kept, and an adoption taken in part.
+# where each kind of file of a copy goes, a copy in a zip, and an adoption taken in part.
 
 cov_src_study <- function(id = "CS-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
@@ -24,16 +23,6 @@ test_that("a problem whose message names no sheet has no sheet and no row", {
   expect_identical(c(p$sheet, p$row), c("cells", "12"))
   expect_false(.has_errors(p))
   expect_false(.has_errors(NULL))
-})
-
-test_that("a changed part with no output_id column touches no report", {
-  a <- list(meta = list(), planner = new_planner())
-  b <- a
-  a$planner$ard$datasets <- data.frame(dataset = "ADSL", path = "a.rds")
-  b$planner$ard$datasets <- data.frame(dataset = "ADSL", path = "b.rds")
-  expect_identical(.changed_outputs(a, b, "ard:datasets"), character())
-  # a figure's design names its report
-  expect_identical(.changed_outputs(a, b, "fig:F-1"), "F-1")
 })
 
 test_that("a study that is not registered: each function that reads one says so", {
@@ -123,16 +112,23 @@ test_that("an earlier tflplanner's workbook goes where its sheets say", {
   expect_identical(.old_book_name(book("t.xlsx", "cells")), .table_file)
 })
 
-test_that("a part in a few words: none, a long text cut, a design, a vector", {
-  cur <- list(meta = list(title = NULL, compound = paste(rep("x", 50), collapse = "")),
-              planner = new_planner())
-  cur$planner$fig_designs <- list(F1 = list(a = 1))
-  inc <- list(meta = list(title = "New", compound = "short"), planner = new_planner())
-  inc$planner$fig_designs <- list(F1 = list(a = 2))
-  s <- .part_summary(cur, inc, c("meta:title", "meta:compound", "fig:F1"))
+test_that("a part in a few words: none, a long text cut, a report", {
+  local_home()
+  cur <- cov_src_study()
+  cur$meta$title <- NULL
+  cur$meta$compound <- strrep("x", 50)
+  inc <- cur
+  inc$meta$title <- "New"
+  inc$meta$compound <- "short"
+  o <- inc$planner$spec$outputs[["T-1"]]
+  o$note <- "A note"
+  inc$planner <- .spec_set_output(inc$planner, "T-1", o)
+  s <- .part_summary(cur, inc, c("meta:title", "meta:compound", "report:T-1"))
   expect_identical(s[1], "none \u2192 New")
   expect_identical(s[2], paste0(strrep("x", 37), "... \u2192 short"))
   expect_identical(s[3], "its settings \u2192 its settings")
+  expect_identical(.part_labels(c("report:T-1", "entry:T-1", .order_unit)),
+                   c("report T-1", "report T-1", "the order of the report list"))
 })
 
 test_that("a copy in a zip is read like a folder", {
@@ -145,32 +141,6 @@ test_that("a copy in a zip is read like a folder", {
   expect_true(pv$ok)
   expect_identical(pv$parts, character())
   expect_true(any(startsWith(pv$files, "spec/outputs/")))
-})
-
-test_that("a report's unsaved spec that cannot be set is said in a warning, the merge going on", {
-  base <- list(spec = list(outputs = list(A = list(x = 1))))
-  mine <- list(spec = list(outputs = list(A = list(x = 2))))
-  now <- list(spec = list(outputs = list(A = list(x = 1))),
-              outputs = data.frame(output_id = "A"))
-  local_mocked_bindings(.spec_set_output = function(...) stop("bad template"))
-  expect_warning(out <- .merge_spec_outputs(base, mine, now),
-                 "The report A's unsaved spec could not be kept: bad template", fixed = TRUE)
-  expect_identical(out, now)
-  # a side with no spec: `now` as it is
-  expect_identical(.merge_spec_outputs(base, list(), now), now)
-})
-
-test_that("keeping my changes: nothing to do without a spec; a spec that cannot be set is said", {
-  keep <- list(planner = list(spec = NULL))
-  expect_identical(.keep_mine_outputs(keep, list(planner = list()), list(), "fig:A"), keep)
-  keep <- list(planner = list(spec = list(outputs = list(A = list(x = 1)))))
-  mine <- list(planner = list(spec = list(outputs = list(A = list(x = 2)))))
-  now <- list(planner = list(spec = list(outputs = list(A = list(x = 1)))))
-  local_mocked_bindings(.spec_set_output = function(...) stop("bad template"),
-                        .tpl_of = function(...) "tpl")
-  expect_warning(out <- .keep_mine_outputs(keep, mine, now, "fig:A"),
-                 "could not be kept: bad template", fixed = TRUE)
-  expect_identical(out, keep)
 })
 
 test_that("a change taken in part: the parts taken stay, the others go back, the files kept first", {
