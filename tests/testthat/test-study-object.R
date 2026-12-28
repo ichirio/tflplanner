@@ -74,13 +74,13 @@ test_that("the rounding is options.yml's: its other lines stay", {
 test_that("a dataset's path is the study's object: data.yml's own line changes", {
   s <- so_study()
   d <- ard_rows(s$planner, "datasets", "")
-  d$path[d$dataset == "ADLB"] <- "data/adam/adlb2.xpt"
+  d$path[d$dataset == "ADVS"] <- "data/adam/advs2.rds"
   r <- so_cycle(s, function(p) set_ard_rows(p, "datasets", "", d))
   expect_identical(r$changed, "spec/data.yml")
-  expect_identical(ard_rows(r$again$planner, "datasets", "")$path[d$dataset == "ADLB"], "data/adam/adlb2.xpt")
+  expect_identical(ard_rows(r$again$planner, "datasets", "")$path[d$dataset == "ADVS"], "data/adam/advs2.rds")
   # (the other datasets' lines as they were)
   gone <- setdiff(r$before[["spec/data.yml"]], r$after[["spec/data.yml"]])
-  expect_identical(gone, "    path: data/adam/adlb.xpt")
+  expect_identical(gone, "    path: data/adam/advs.rds")
 })
 
 test_that("the study's view facts are made from the object, and nobody in R/ assigns them", {

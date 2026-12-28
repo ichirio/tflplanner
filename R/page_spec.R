@@ -758,6 +758,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # report; then the report sheets' study rows (blank and @<configuration>).
 .spec_set_study_part <- function(p, part = .study_object_parts) {
   sp <- p$spec
+  files <- names(sp$text)
   for (k in part) {
     if (!k %in% .study_object_parts) stop("A study part is study, data or options.", call. = FALSE)
     rel <- if (identical(k, "study")) .study_file() else tflspec::.study_path(k)
@@ -776,7 +777,8 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
       x
     }
   }
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
+  # (the files in the order they were, unless one is new or gone)
+  if (!setequal(files, names(sp$text))) sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
   p <- .spec_view_study_page(p)
   .spec_view_study(p)
