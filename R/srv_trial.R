@@ -95,6 +95,9 @@
   }
 
   shiny::observeEvent(input$trial_run, {
+    # (its files not read, 8-4-8-1: nothing is run or written; what is wrong
+    # in them is shown, as for the official run)
+    if (identical(rv$study$spec$status, "invalid")) return(spec_modal())
     # (an edit made just before the press is in it too)
     .waiting_take(session)
     id <- current()

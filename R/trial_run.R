@@ -428,6 +428,7 @@
 }
 
 .trial_begin <- function(study, id, ard, ard_id, key) {
+  .check_spec_read(study)
   p <- .trial_planner(study)
   if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
   root <- study$path
