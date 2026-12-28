@@ -217,9 +217,12 @@
 
 # Whether a table's content has a function of a series that makes the whole
 # plan (tflspec_v1's sample_dm_table()): its table has no table_plan() of its
-# own, and tflspec refuses a content with both
+# own, and tflspec refuses a content with both.  A plan_*() verb is never
+# that, whatever its stage: plan_empty() is a mapping step, and a report with
+# one was taken for a series function's table, its new rows never written.
 .content_makes_plan <- function(its) {
-  any(vapply(setdiff(.content_fns(its), .plan_verbs), function(fn) {
+  fns <- setdiff(.content_fns(its), .plan_verbs)
+  any(vapply(fns[!startsWith(fns, "plan_")], function(fn) {
     e <- .schema_entry_of(fn)
     identical(e$stage, "mapping") && is.null(e$figure)
   }, NA))
