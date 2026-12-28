@@ -47,6 +47,7 @@ test_that("copy, rename, delete, order and sets change their own lines of the TO
   i <- match("14.1.3.2", q$outputs$output_id)
   expect_identical(q$outputs$description[i], p$outputs$description[p$outputs$output_id == "14.1.3"])
   expect_identical(q$outputs$output_id[i - 1L], "14.1.3")
+  expect_identical(report_population(q, "14.1.3.2"), report_population(p, "14.1.3"))
 
   q <- rename_output(p, "14.1.3", "14.1.9")
   rl_holds(q, "rename")
