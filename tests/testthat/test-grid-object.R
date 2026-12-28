@@ -800,6 +800,27 @@ test_that("a study with kept rows stops a refused save as one without them does"
   g$s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
   expect_null(g$s$planner$kept)
   expect_true(.unsaved(list(planner = stopped$planner, meta = g$s$meta), g$s))
+  # a study open as last saved, its files not read, is not saved over them:
+  # its kept rows stay unsaved with it
+  f <- file.path(g$s$path, "spec", "outputs", "F-14-2-3.yml")
+  y <- readLines(f)
+  writeLines(append(y, "  gone_arg: yes", grep("^  name: ", y)[1L]), f)
+  # (the line recorded as another session's: the study opens as last saved,
+  # its files not read)
+  st <- .read_state("SAMPLE-01", g$home)
+  st$made_by$tflspec <- "0.0.1"
+  rel <- "spec/outputs/F-14-2-3.yml"
+  st$files[[rel]] <- as.list(.spec_fingerprints(g$s$path)[[rel]])
+  writeLines(enc2utf8(.json(st)), .state_file("SAMPLE-01", g$home), useBytes = TRUE)
+  last <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(last$spec$status, "invalid")
+  last$planner <- .grid_write(last$planner, "titles", "", rbind(
+    .grid_rows(last$planner, "titles", ""),
+    stats::setNames(data.frame(t(c(rep(NA_character_, 2L), "no report yet",
+                                   rep(NA_character_, length(sheet_columns("titles")) - 3L)))),
+                    sheet_columns("titles"))))$p
+  expect_error(suppressMessages(save_study(last, home = g$home)), class = "tflplanner_spec_invalid")
+  expect_false(is.null(last$planner$kept))
 })
 
 # kept_study() with both bands off, saved and opened

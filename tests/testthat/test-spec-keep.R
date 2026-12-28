@@ -57,8 +57,12 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   # the page and the report: settings the app draws no field for
   p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "landscape",
                                                   margin_top_in = "1.25", markup = "TRUE"))
-  p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
-                                                    page_header = "FALSE"))
+  # (the header switched off by the writer the report grid uses: its lines are kept)
+  p <- .spec_ensure(p)
+  r <- .grid_rows(p, "report", "T1")
+  r$watermark <- "DRAFT"
+  r$page_header <- "FALSE"
+  p <- .grid_write(p, "report", "T1", r)$p
   new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
