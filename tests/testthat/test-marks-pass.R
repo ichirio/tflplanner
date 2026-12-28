@@ -50,12 +50,16 @@ test_that("the fingerprints are worked out in one go for all reports; one that c
   want <- .fig_ard_why(s, ids, roots = stats::setNames(rep(s$path, length(ids)), ids))
   expect_identical(n, 1L)
   expect_named(want, ids)
-  # (all are NA when one stops, .ard_hashes(): then each is asked for alone)
-  testthat::local_mocked_bindings(.ard_hash_variants = function(study, ids) {
-    n <<- n + 1L
-    if (length(ids) > 1L) return(stats::setNames(as.list(rep(NA_character_, length(ids))), ids))
-    real(study, ids)
+  # (all are NA when one stops, .ard_hashes(): then each is worked out alone,
+  # and is what it was)
+  all <- real(s, ids)
+  expect_false(anyNA(unlist(all)))
+  hashes <- .ard_hashes
+  testthat::local_mocked_bindings(.ard_hashes = function(ard, ids, ...) {
+    if (length(ids) > 1L) stop("one cannot be worked out")
+    hashes(ard, ids, ...)
   })
+  expect_identical(real(s, ids), all)
   n <- 0L
   expect_identical(.fig_ard_why(s, ids, roots = stats::setNames(rep(s$path, length(ids)), ids)), want)
   expect_identical(n, 1L + length(ids))
