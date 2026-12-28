@@ -2,9 +2,6 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_ard_make <- function() {
-  shiny::observeEvent(input$fetch, do_preview())
-  shiny::observeEvent(input$page_fetch, do_preview())
-  shiny::observeEvent(input$fetch2, do_preview())
   # the R a preview runs in, started as the study opens (and again after
   # each preview): its wait is not the person's (R/preview_worker.R)
   # -- and what a first preview reads once, read once the page is drawn:

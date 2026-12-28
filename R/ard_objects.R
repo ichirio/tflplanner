@@ -4,14 +4,14 @@
 #  The result of a template report's data and analysis steps shows one
 #  object the step's program makes at a time -- the ARD or any other: a
 #  dataset of its data section, an analysis's own ARD -- chosen from a
-#  list.  The analysis program runs once, at Update preview (fetch_ard(),
+#  list.  The analysis program runs once, at Trial run (fetch_ard(),
 #  run_ard()); there each object is glanced at in the R that ran it: a
 #  data frame's first rows, anything else as it prints, cut at a size.  A
 #  pick only shows another one, in the browser (8-7-7: one wait).
 #
 #    .analysis_object_names() the objects a program's code leaves, in order
 #    .glance_lines()          the R that glances at them where they were made
-#    .ard_objects_kept()      what Update preview kept for a report
+#    .ard_objects_kept()      what Trial run kept for a report
 #    .tpl_obj_body()          one object as the result shows it
 #    .tpl_objs_ui()           the objects, one at a time
 # ============================================================================
@@ -62,7 +62,7 @@
     "}, error = function(e) NULL)")
 }
 
-# What Update preview kept of a report's analysis objects (fetch_ard()):
+# What Trial run kept of a report's analysis objects (fetch_ard()):
 # the list .glance_lines() saved, NULL when none was kept
 .ard_objects_kept <- function(study, output_id, home = tflplanner_home()) {
   f <- sub("[.]rds$", "_objects.rds", .meta_file(study, output_id, home))
@@ -83,10 +83,10 @@
 # One object of a step's result: a data frame's size and first rows (a
 # data part's dataset: with its subjects, .report_data_glance(); an
 # analysis program's: its class, .glance_lines()), anything else as it
-# prints; NULL `x`: not kept (no Update preview since)
+# prints; NULL `x`: not kept (no Trial run since)
 .tpl_obj_body <- function(name, x, t = tr) {
   if (is.null(x)) {
-    return(shiny::p(class = "small text-muted", sprintf(t("Update preview to see %s."), name)))
+    return(shiny::p(class = "small text-muted", sprintf(t("Trial run shows %s."), name)))
   }
   cls <- if (length(x$class)) paste0(" (", paste(x$class, collapse = ", "), ")")
   if (identical(x$kind, "text")) {

@@ -1,0 +1,185 @@
+# app_server(): the report builder's one button, "Trial run" (4-1-7).  Run in
+# app_server()'s environment (.srv_part()); what it makes is copied back
+# there for the parts after it (.srv_keep()).
+#
+# A press makes the preview first (the report's own kind's, as the panes show
+# it), then, once that is on the page, starts the report's program in the
+# background on the same ARD (R/trial_run.R).  The line beside the button
+# says where that stands, and offers the RTF.  A preview the app makes by
+# itself makes no RTF: only the button does.
+
+# the button's (i)
+.trial_tip <- paste("Makes the preview, then the RTF with the report's own program, from the",
+                    "screen as it is (nothing need be saved). The files go to the study's trial/",
+                    "folder; the study's definition and programs are not changed.")
+
+# The line beside the button: `st` a report's .trial_state() (NULL: no
+# report), `busy` what the button is doing for it ("preview", "rtf",
+# "failed" or NULL), `changed` whether the RTF was made from another
+# definition, `local` whether the app runs on the person's own computer,
+# `previewed` a preview of the report is there
+.trial_line_ui <- function(st, busy, changed, local, t, previewed = FALSE) {
+  spin <- function(words) shiny::span(
+    class = "rp-trial-busy text-primary",
+    shiny::span(class = "spinner-border spinner-border-sm me-1", role = "status"), words)
+  if (identical(busy, "preview")) return(spin(t("Making the preview")))
+  if (is.null(st)) return(NULL)
+  failed <- identical(busy, "failed")
+  running <- identical(busy, "rtf") || st$state %in% c("waiting", "running")
+  rtf <- !is.na(st$rtf)
+  shiny::tagList(
+    if (running) spin(t("Making the RTF")),
+    if (!running && !failed && isTRUE(previewed) && identical(st$state, "none"))
+      shiny::span(class = "text-muted rp-trial-none", t("Preview only, no RTF yet")),
+    if (rtf) shiny::span(
+      class = "d-inline-flex flex-wrap align-items-center gap-2 rp-trial-rtf",
+      if (isTRUE(local)) .btn("trial_open", t("Open RTF"), class = "btn-sm btn-outline-primary py-0"),
+      shiny::downloadButton("trial_download", t("Download"), class = "btn-sm btn-outline-primary py-0"),
+      shiny::span(class = "text-muted", sprintf(t("RTF made %s"), substr(st$made, 1L, 16L))),
+      if (isTRUE(changed)) shiny::span(class = "badge text-bg-warning rp-trial-changed", t("Changed since"))),
+    # (the preview's own error is in its pane, said there)
+    if (!running && failed) shiny::span(class = "text-danger rp-trial-skipped", t("RTF not made")),
+    if (!running && !failed && identical(st$state, "error")) shiny::div(
+      class = "alert alert-danger py-1 px-2 mb-0 w-100 rp-trial-error",
+      shiny::strong(t("The RTF could not be made:")), " ", t(st$message)))
+}
+
+.srv_trial <- function() {
+  # what the button is doing: list(id, step = "preview" | "rtf" | "failed")
+  trial_job <- shiny::reactiveVal(NULL)
+  # the step to take next, with what it needs (the preview's ARD)
+  trial_next <- shiny::reactiveVal(NULL)
+  trial_ver <- shiny::reactiveVal(0L)
+  trial_presses <- 0L
+  # a step taken once what the one before drew is on the page
+  trial_after <- function(x, wait) {
+    session$onFlushed(function() {
+      later::later(function() if (!session$isClosed()) trial_next(x), wait)
+    }, once = TRUE)
+  }
+
+  # The preview of the report, as its kind's panes show it: list(ok), and for
+  # one that reads an ARD the ARD it was made from (`ard`, of report `ard_id`)
+  trial_preview <- function(id) {
+    kind <- report_kind()
+    if (identical(kind, "figure")) {
+      # (a figure of its own code is drawn by Run the code, in its step)
+      if (is.null(.tpl_of(rv$p, id))) return(list(ok = TRUE))
+      tpl_fig_draw()
+      r <- tpl_fig()
+      if (is.null(r) || !is.null(r$error)) return(list(ok = FALSE))
+      src <- .fig_ard_source(rv$p, id)
+      if (!src$kind %in% c("own", "table")) return(list(ok = TRUE))
+      return(list(ok = TRUE, ard = tpl_fig_made()$ard, ard_id = src$id))
+    }
+    if (identical(kind, "listing")) {
+      lf_show_preview(id)
+      return(list(ok = is.null(lf_pv()$error)))
+    }
+    if (!isTRUE(do_preview(id))) return(list(ok = FALSE))
+    # (the rows the preview keeps with their ids, the run's own ARD; a report
+    # whose data are its own code, or an ARD taken in: its program makes them)
+    ard <- if (.report_uses_ard(rv$p, id) && .ard_from_definition(rv$p, id)) {
+      ard_raw(current_study(), id, rows = TRUE)
+    }
+    list(ok = TRUE, ard = ard, ard_id = id)
+  }
+
+  shiny::observeEvent(input$trial_run, {
+    # (an edit made just before the press is in it too)
+    .waiting_take(session)
+    id <- current()
+    if (is.null(id)) return(notify(t("Choose a report"), "warning"))
+    trial_presses <<- trial_presses + 1L
+    trial_job(list(id = id, step = "preview"))
+    trial_after(list(id = id, step = "preview", n = trial_presses), 0.05)
+  })
+  shiny::observeEvent(trial_next(), {
+    x <- trial_next()
+    # (a later press takes the earlier one's place)
+    if (x$n != trial_presses) return()
+    failed <- function() trial_job(list(id = x$id, step = "failed"))
+    if (identical(x$step, "preview")) {
+      if (!identical(x$id, current())) return(trial_job(NULL))
+      pv <- tryCatch(trial_preview(x$id), error = function(e) {
+        notify(.error_text(e, t), "error")
+        list(ok = FALSE)
+      })
+      if (!isTRUE(pv$ok)) return(failed())
+      trial_job(list(id = x$id, step = "rtf"))
+      # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
+      return(trial_after(list(id = x$id, step = "rtf", n = x$n, ard = pv$ard, ard_id = pv$ard_id), 0.4))
+    }
+    # (a table's pane says its own error: no RTF from a preview with one)
+    if (identical(x$id, current()) && identical(report_kind(), "table") &&
+        !is.null(preview_now()$error)) {
+      return(failed())
+    }
+    .trial_start(current_study(), x$id, x$ard, x$ard_id %||% x$id)
+    trial_job(NULL)
+    trial_ver(trial_ver() + 1L)
+  })
+
+  # where the report's trial stands (looked at again while it runs)
+  trial_state <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    trial_ver()
+    id <- current()
+    if (is.null(id) || !has_study()) return(trial_state(NULL))
+    st <- .trial_state(shiny::isolate(current_study()), id)
+    # (a run of another report still waiting for its place is started from
+    # here too)
+    waiting <- isTRUE(.trial_reg[[.trial_key()]]$waiting)
+    if (waiting) .trial_pump()
+    if (waiting || st$state %in% c("waiting", "running")) shiny::invalidateLater(700)
+    trial_state(c(st, list(id = id)))
+  })
+  # (the study opened: its data as they are now)
+  shiny::observeEvent(rv$study$path, .trial_look(current_study()))
+  # was the RTF made from what is on the screen? (not known: said as changed)
+  trial_edited <- shiny::debounce(shiny::reactive(list(rv$p, rv$meta)), 300)
+  trial_changed <- shiny::reactive({
+    st <- trial_state()
+    trial_edited()
+    if (is.null(st) || is.na(st$rtf)) return(FALSE)
+    !isFALSE(.trial_changed(shiny::isolate(current_study()), st$id))
+  })
+
+  # is a preview of the report there?  (a table's: its ARD as the panes have
+  # it; a figure's and a listing's: the one drawn)
+  trial_previewed <- function(id) {
+    switch(report_kind(),
+           table = identical(preview_state(id), "current"),
+           figure = identical(tpl_fig()$id, id) && !is.null(tpl_fig()$png),
+           listing = identical(lf_pv()$id, id) && !is.null(lf_pv()$pages),
+           FALSE)
+  }
+  output$trial_btn <- shiny::renderUI({
+    id <- current()
+    shiny::req(id)
+    # (held while a required value of the template is empty: the panes say which)
+    tpl_hold_btn(.btn("trial_run", t("Trial run"), class = "btn-sm btn-primary"), id)
+  })
+  output$trial_line <- shiny::renderUI({
+    id <- current()
+    if (is.null(id)) return(NULL)
+    job <- trial_job()
+    step <- if (identical(job$id, id)) job$step
+    st <- trial_state()
+    if (!identical(st$id, id)) st <- NULL
+    .trial_line_ui(st, step, trial_changed(), app_local(), t, previewed = trial_previewed(id))
+  })
+  shiny::observeEvent(input$trial_open, {
+    f <- trial_state()$rtf
+    if (!isTRUE(app_local()) || is.null(f) || is.na(f)) return()
+    why <- if (!file.exists(f)) t("The file is no longer there.") else
+      .ai_open_file(normalizePath(f), getOption("tflplanner.open_folder", .external_browser))
+    if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, f), "warning")
+  })
+  output$trial_download <- shiny::downloadHandler(
+    filename = function() basename(trial_state()$rtf),
+    content = function(file) {
+      if (!file.copy(trial_state()$rtf, file, overwrite = TRUE)) stop("The RTF could not be copied.", call. = FALSE)
+    })
+  .srv_keep(environment())
+}

@@ -923,16 +923,16 @@
         error = function(e) NA_character_) else NA_character_
       # what the state means, and the next step (the Preview button makes
       # this report's ARD)
-      words <- if (identical(ran, "built")) t("made by an official run (Update preview makes the working one)") else
+      words <- if (identical(ran, "built")) t("made by an official run (Trial run makes the working one)") else
         if (identical(ran, "outdated")) t("made by an official run, before its definition changed") else
         switch(s0,
         outdated = t("needs making again (its definition has changed)"),
         `not built` = t("not made yet (nothing to show)"),
         t(.ard_state_labels[[s0]]))
-      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Update preview makes the working ARD this step shows.") else switch(s0,
-        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
-        `not built` = t("This report's ARD has not been made yet. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
-        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Update preview or start an official run (Runs)."),
+      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Trial run makes the working ARD this step shows.") else switch(s0,
+        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Trial run (it makes the working ARD to look at), or start an official run (Runs)."),
+        `not built` = t("This report's ARD has not been made yet. Press Trial run (it makes the working ARD to look at), or start an official run (Runs)."),
+        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Trial run or start an official run (Runs)."),
         NULL)
       shiny::div(
         class = "small mb-1", title = why,
@@ -1452,10 +1452,6 @@
   })
   output$ard_result_pane <- shiny::renderUI({
     shiny::tagList(
-    shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-center",
-      preview_button("ard_preview", ard_target(), "btn-sm btn-primary"),
-      help_tip(t(.preview_tip))),
     shiny::uiOutput("ard_run_info"),
     shiny::div(class = "rp-resize",
                DT::DTOutput("ard_table", height = "auto", fill = FALSE)))
@@ -1503,10 +1499,6 @@
                missing = "No file yet. Saving writes it.",
                generated = "The definition has changed: saving rewrites the program as below.")))
   })
-  shiny::observeEvent(input$ard_preview, {
-    if (is.null(ard_target())) return(notify(t("Choose a report"), "warning"))
-    if (isTRUE(do_preview(ard_target()))) bslib::nav_select("ard_right", "result")
-  })
   # making the study ARD: always the saved programs (programs/ard/), so
   # what is built is what anyone rerunning autoexec_ard.R gets
   ard_log_ver <- shiny::reactiveVal(0L)
@@ -1521,7 +1513,7 @@
     r <- ard_res_here()
     if (is.null(r)) {
       return(shiny::p(class = "small text-muted mt-2",
-                      t("Update preview to see the ARD this report's analyses make.")))
+                      t("Trial run shows the ARD this report's analyses make.")))
     }
     if (isTRUE(r$none)) {
       return(shiny::p(class = "small text-muted mt-2", t("This report uses no ARD.")))

@@ -415,7 +415,7 @@ test_that("4-1-2-4 the SPEC, as written and expanded, read only, each with a cop
   expect_true(grepl("[data-copy-pre]", .result_tabs_js, fixed = TRUE))
 })
 
-test_that("4-1-2-5 a step's objects: their names, a glance kept at Update preview, one shown at a time", {
+test_that("4-1-2-5 a step's objects: their names, a glance kept at Trial run, one shown at a time", {
   code <- c("# ---- the functions the program calls ----",
             "helper <- function(x) x",
             "report_id <- \"T-1\"",
@@ -439,7 +439,7 @@ test_that("4-1-2-5 a step's objects: their names, a glance kept at Update previe
   # one object: its rows and first rows, or the printed text
   expect_match(as.character(.tpl_obj_body("d", g$d, tr)), "80 rows (data.frame)", fixed = TRUE)
   expect_match(as.character(.tpl_obj_body("m", g$m, tr)), "a b c", fixed = TRUE)
-  expect_match(as.character(.tpl_obj_body("gone", NULL, tr)), "Update preview", fixed = TRUE)
+  expect_match(as.character(.tpl_obj_body("gone", NULL, tr)), "Trial run", fixed = TRUE)
   # (a data part's dataset: its subjects)
   expect_match(as.character(.tpl_obj_body("adsl", list(rows = 5L, subjects = 3L, head = data.frame(a = 1)), tr)),
                "5 rows, 3 subjects", fixed = TRUE)
@@ -615,7 +615,7 @@ test_that("the listing preview's guard is for a listing of rows: a template list
   s <- .listing_tpl_study()
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL")
-    session$setInputs(lf_preview = 1)
+    press_preview(session)
     html <- as.character(output$lf_preview_out$html)
     expect_false(grepl("has no columns yet", html, fixed = TRUE))
     expect_match(html, "pages")
@@ -624,13 +624,12 @@ test_that("the listing preview's guard is for a listing of rows: a template list
   expect_false(grepl("Start the listing from the data", t("The listing has no columns yet: add them to the table of columns (below the form)."), fixed = TRUE))
 })
 
-test_that("a template figure and listing have Update preview above their tabs, one label; a listing in rows keeps its button (#514)", {
+test_that("the report builder has one button, above the steps; no preview button in the panes (4-1-7)", {
   html <- as.character(app_ui())
-  for (o in c("tpl_fig_bar", "tpl_lf_bar")) expect_true(grepl(sprintf('id="%s"', o), html, fixed = TRUE), info = o)
-  # the bar is above the tabs, in the pane that stays in view
-  expect_true(grepl('rp-tpl-right[^<]*">\\s*<div id="tpl_fig_bar"', html, perl = TRUE))
-  # the listing's own button is for a listing in rows only
-  expect_true(grepl('rp-code-only">\\s*<button[^>]*id="lf_preview"', html, perl = TRUE))
+  expect_true(grepl('id="trial_btn"', html, fixed = TRUE))
+  for (id in c("page_fetch", "lf_preview", "tpl_fig_bar", "tpl_lf_bar", "fetch")) {
+    expect_false(grepl(sprintf('id="%s"', id), html, fixed = TRUE), info = id)
+  }
   expect_true(grepl("tpl_ard_of", paste(deparse(.srv_add_report), collapse = " "), fixed = TRUE))
 })
 

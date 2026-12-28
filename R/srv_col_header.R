@@ -441,16 +441,10 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    # Update preview: needed only when the ARD is missing or outdated
-    # (its mark), the cards' changes are shown without it
-    btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                      preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
-                      help_tip(t(.preview_tip)))
     # (a template report's: in its analysis step's result, #1290)
-    if (!is.null(.tpl_of(rv$p, id))) return(btn)
-    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
+    if (!is.null(.tpl_of(rv$p, id))) return(NULL)
+    .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t)
   })
-  shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
     id <- current()
     shiny::req(!is.null(id))
@@ -540,7 +534,7 @@
     }
     # a template report whose ARD is outdated (the badge's idea of it,
     # preview_state()): no new table from the old ARD -- an edit that needs a
-    # new ARD would only draw an error; Update preview makes it
+    # new ARD would only draw an error; Trial run makes it
     if (!is.null(.tpl_of(rv$p, id)) && identical(preview_state(id), "outdated")) {
       return(c(last_pv[[id]], list(id = id, stale = TRUE)))
     }
@@ -561,7 +555,7 @@
         }
         objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
         if (!length(objs)) {
-          return(list(id = id, error = t("No data to show yet: Update preview makes this table's ARD.")))
+          return(list(id = id, error = t("No data to show yet: Trial run makes this table's ARD.")))
         }
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
@@ -575,7 +569,7 @@
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
       return(list(id = id, error = ard_data_error(rv$study, id) %||%
-                    t("No data to show yet: Update preview makes this table's ARD.")))
+                    t("No data to show yet: Trial run makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
              error = function(e) list(id = id, error = .error_text(e, t)))

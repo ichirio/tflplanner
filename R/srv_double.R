@@ -489,15 +489,6 @@
   shiny::observeEvent(current(), {
     if (!identical(lf_pv()$id, current())) lf_pv(NULL)
   })
-  shiny::observeEvent(input$lf_preview, {
-    # (an edit made just before the press is in the preview too)
-    .waiting_take(session)
-    id <- current()
-    if (!identical(lf_type(), "listing")) {
-      return(notify(t("Choose a Listing report"), "warning"))
-    }
-    lf_show_preview(id)
-  })
   lf_show_preview <- function(id) {
     # (a template listing's columns are the template's `columns` argument,
     # not rows of the table: its definition says when they are missing)
@@ -529,7 +520,7 @@
     r <- lf_pv()
     if (is.null(r)) {
       return(run_made_note(id) %||% shiny::p(class = "small text-muted",
-                      t("Preview the listing to see its first pages with the data.")))
+                      t("Trial run shows the listing's first pages.")))
     }
     if (!is.null(r$error)) {
       return(shiny::div(class = "alert alert-danger py-1 small",
@@ -537,7 +528,7 @@
     }
     shiny::tagList(
       if (!is.null(r$key) && !identical(r$key, lf_def_key(r$id))) {
-        shiny::p(class = "small text-warning mb-1", t("Changed: preview again"))
+        shiny::p(class = "small text-warning mb-1", t("Changed since this preview"))
       },
       shiny::p(class = "small text-muted",
                sprintf(t("%d pages"), length(r$pages))),

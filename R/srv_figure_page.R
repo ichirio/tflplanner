@@ -7,7 +7,7 @@
 # line saying so, and the last one dimmed
 .stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
 .stale_ui <- function(last, t) {
-  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Trial run"))
   if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
 }
 .srv_figure_page <- function() {

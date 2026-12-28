@@ -112,16 +112,16 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   js("(() => { $('#nav a[data-value=\"make\"]').tab('show'); return true; })()")
   Sys.sleep(1)
   js("(() => { $('#step a[data-value=\"content\"]').tab('show'); return true; })()")
-  wait_for("$('.tab-pane.active').text().indexOf('T-14-2-2') >= 0 && ($('.rp-cv').length > 0 || $('.rp-pv-mark.text-bg-secondary').length > 0)", 60)
-  # (4) no ARD yet (the mark's class, not its text: the app runs in ja): prob / time said, read only
-  if (isTRUE(js("$('.rp-pv-mark.text-bg-secondary').length > 0"))) {
-    # (the mark comes before the read-only summary: waited for by the
+  wait_for("$('.tab-pane.active').text().indexOf('T-14-2-2') >= 0 && ($('.rp-cv').length > 0 || $('.rp-ard-card.text-muted').length > 0)", 60)
+  # (4) no ARD yet (the card's class, not its text: the app runs in ja): prob / time said, read only
+  if (isTRUE(js("$('.rp-ard-card.text-muted').length > 0"))) {
+    # (the card comes before the read-only summary: waited for by the
     # variable names it lists, which no language changes)
     wait_for("$('.rp-cv-sum').text().indexOf('prob') >= 0", 30)
     ro <- js("$('.rp-cv-sum').text()")
     check("(4) no ARD yet: the own templates read only", grepl("prob", ro %||% "") && grepl("time", ro %||% ""), ro %||% "")
     idle()
-    click("#b_preview")
+    click("#trial_run")
   }
   check("the plan_cells() card's table", wait_for("$('.rp-cv-row[data-var=time]').length > 0", 240))
   idle()
@@ -197,8 +197,8 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   # (they once took a variable's conditions away)
   js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
   idle()
-  wait_for("$('.rp-cv-addsel').length > 0 || $('.rp-pv-mark.text-bg-secondary').length > 0", 60)
-  if (isTRUE(js("$('.rp-pv-mark.text-bg-secondary').length > 0"))) click("#b_preview")
+  wait_for("$('.rp-cv-addsel').length > 0 || $('.rp-ard-card.text-muted').length > 0", 60)
+  click("#trial_run")
   wait_for("$('.rp-cv-addsel').length > 0", 240)
   idle()
   js("(() => { const s = document.querySelector('.rp-cv-addsel'); s.value = 'SEX';

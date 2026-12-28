@@ -142,7 +142,7 @@
     msg <- switch(builder_case(),
       none = t("Choose a report above, or in the list on the left (> opens it)."),
       type = t("The builder is for Tables; Listings and Figures are made in their data code."),
-      # (Update preview is the one above the right-hand tabs, with the mark
+      # (Trial run is the one above the right-hand tabs, with the mark
       # "No ARD yet": one button for it on this tab, not three)
       meta = run_made_note(id) %||% t("This table has no ARD yet: the builder is built from it."),
       NULL)
@@ -727,7 +727,7 @@
     rv$p <- p2
     rv$btouched <- TRUE
     rv$bver <- rv$bver + 1L
-    notify(t("The part is written: update the preview to see its rows."))
+    notify(t("The part is written: Trial run shows its rows."))
   })
   # the Total column's switch: its card's
   total_on_id <- function() paste0(card_id("plan_total"), "__on")
@@ -1119,7 +1119,7 @@
     if (!is.null(cur) && !identical(id, cur) && !is.null(.tpl_of(rv$p, cur))) {
       bform$added_by[[cur]] <- unique(c(bform$added_by[[cur]] %||% character(), fn))
       bform$off_by[[cur]] <- setdiff(bform$off_by[[cur]] %||% character(), fn)
-      notify(sprintf(t("The card %s is shown once the ARD is made (Update preview)."), fn))
+      notify(sprintf(t("The card %s is shown once the ARD is made (Trial run)."), fn))
       return()
     }
     shiny::req(length(fn) == 1L, nzchar(fn), !is.null(id), identical(id, bcur()))

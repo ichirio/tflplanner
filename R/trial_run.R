@@ -5,7 +5,7 @@
 # (unsaved changes included), so that the RTF, the R program, the ARD and the
 # log are there some seconds later.  The screen knows four functions only:
 #
-#   .trial_start(study, id, ard)     start (ends this session's older run)
+#   .trial_start(study, id, ard, ard_id)  start (ends this session's older run)
 #   .trial_state(study, id)          what there is: state, made, started ...
 #   .trial_changed(study, id)        is the RTF out of date for the screen
 #   .trial_files(study, id, what, run)  the files for a download
@@ -25,7 +25,7 @@
 # at the next start or when the study is opened).  A failed or killed run
 # leaves the last good RTF as it is, with the error beside it.
 #
-# Not here: the ARD's record, taking output/ away, the screen.
+# Not here: the ARD's record, taking output/ away; the screen: R/srv_trial.R.
 
 # ---- names and folders ------------------------------------------------------
 
@@ -105,8 +105,11 @@
 # page included), so an edit is answered at once
 .trial_print <- function(study, id) {
   p <- study$planner
-  list(def = .with_study_context(study$path, .program_def_md5(p, id)),
-       setup = .trial_obj_md5(list(p$setup, study$meta)),
+  # (the program's key is of the view; .preview_print() has the report's own
+  # object, the study's and the data files)
+  list(def = .with_study_context(study$path, .trial_obj_md5(list(.program_def_md5(p, id),
+                                                                .preview_print(study, id)))),
+       setup = .trial_obj_md5(list(p$setup, study$meta[.study_fields()])),  # (not the time of a save)
        series = .trial_obj_md5(p$series_edits),
        pkgs = paste(vapply(c("tflspec", "tflplanner", "rtfreporter"), function(k) {
          if (requireNamespace(k, quietly = TRUE)) as.character(utils::packageVersion(k)) else "-"
@@ -346,19 +349,32 @@
 
 # ---- start ---------------------------------------------------------------------
 
-.trial_start <- function(study, id, ard = NULL) {
+# `ard`: the preview's ARD of report `ard_id` (a figure may print a table's
+# numbers); NULL: the ARD programs run
+.trial_start <- function(study, id, ard = NULL, ard_id = id) {
   key <- .trial_key()
   tag <- .trial_tag(study, id)
   rm(list = intersect(tag, ls(.trial_failed, all.names = TRUE)), envir = .trial_failed)
-  tryCatch(.trial_begin(study, id, ard, key), error = function(e) {
+  tryCatch(.trial_begin(study, id, ard, ard_id, key), error = function(e) {
     msg <- trimws(strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1L]][1L])
     assign(tag, list(message = msg, since = .trial_time()), envir = .trial_failed)
   })
   invisible(.trial_state(study, id))
 }
 
-.trial_begin <- function(study, id, ard, key) {
+# The planner a trial is made from: its object with every unsaved edit, the
+# study's fields on the screen too, as a save takes them in (nothing is
+# written to the study)
+.trial_planner <- function(study) {
   p <- study$planner
+  if (is.null(p$spec)) return(p)
+  meta <- study$meta[.study_fields()]
+  p$spec <- if (identical(.spec_meta(meta), p$spec$meta)) .spec_now(p) else .spec_now(p, meta)
+  p
+}
+
+.trial_begin <- function(study, id, ard, ard_id, key) {
+  p <- .trial_planner(study)
   if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
   # an older run of this session ends (its folder goes when it can)
   .trial_end(key)
@@ -383,11 +399,11 @@
   on.exit(done(), add = TRUE)
   made <- .with_study_context(root, {
     reads <- .trial_reads(p, id)
-    need <- if (is.null(ard)) reads else setdiff(reads, id)
+    need <- if (is.null(ard)) reads else setdiff(reads, ard_id)
     ards <- list()
     # (an ARD given: its own program is made too, for the populations it
     # tags with; it is not run)
-    a <- .save_ard(p, root, ids = union(need, intersect(reads, id)), look = function(code, f) {
+    a <- .save_ard(p, root, ids = union(need, intersect(reads, ard_id)), look = function(code, f) {
       ards[[basename(f)]] <<- code
       invisible()
     })
@@ -397,7 +413,7 @@
     si <- .study_setup_inputs(p, spec = attr(a, "spec"))
     list(report = program_code(p, id),
          ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
-         pops = .trial_populations(ards[[.ard_prog_name(id)]]),
+         pops = .trial_populations(ards[[.ard_prog_name(ard_id)]]),
          setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
          helpers = study_helpers_code())
   })
@@ -417,7 +433,7 @@
   }
   copy <- unique(c(copy, inp))
   rtf <- info$file
-  ard_rds <- file.path(.trial_layout("ard"), "report", paste0(id, ".rds"))
+  ard_rds <- file.path(.trial_layout("ard"), "report", paste0(ard_id, ".rds"))
   prog_ards <- file.path("programs", "ard", names(made$ards))
   logs <- file.path("logs", c("tfl", rep("ard", length(prog_ards))),
                     c(sub("[.][Rr]$", ".log", basename(prog)), sub("[.][Rr]$", ".log", names(made$ards))))
@@ -432,6 +448,11 @@
       stop("The file ", f, " could not be copied into the trial's folder.", call. = FALSE)
     }
   }
+  # study.yml and the study's spec files as the object has them, over the
+  # copies (the series: copied above, the card's values written below)
+  own <- Filter(function(r) !identical(.spec_part(r)$kind, "series"), names(p$spec$text))
+  .trial_path_check(run, own)
+  texts <- c(texts[setdiff(names(texts), own)], p$spec$text[own])
   for (f in names(texts)) {
     dir.create(file.path(run, dirname(f)), recursive = TRUE, showWarnings = FALSE)
     writeLines(texts[[f]], file.path(run, f), useBytes = FALSE)
@@ -445,7 +466,7 @@
              file.path(run, "run_paths.R"))
   if (!is.null(ard)) {
     dir.create(file.path(run, dirname(ard_rds)), recursive = TRUE, showWarnings = FALSE)
-    saveRDS(.trial_ard_file(ard, id, made$pops), file.path(run, ard_rds))
+    saveRDS(.trial_ard_file(ard, ard_id, made$pops), file.path(run, ard_rds))
   }
   writeLines(.trial_driver(c(prog_ards, prog), rtf), file.path(run, "go.R"))
   pr <- .trial_print(study, id)
@@ -465,17 +486,6 @@
 }
 
 .trial_layout <- function(k) study_layout()[[k]]
-
-# The environment of the trial's R: this session's libraries, as every R the
-# app starts has them (.child_r_env(): a site profile that sets .libPaths()
-# does not replace them).  Until that is in this branch: R_LIBS, as run_batch()
-# did.
-.trial_child_env <- function() {
-  if (exists(".child_r_env", mode = "function")) {
-    return(.child_r_env(site_libs = TRUE))
-  }
-  c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
-}
 
 # Start a waiting run of the session when a place is free
 .trial_pump <- function(key = .trial_key()) {
@@ -498,7 +508,7 @@
     # .Renviron, the library paths this R's
     c("--no-init-file", "--no-environ", "go.R"),
     wd = e$dir, stdout = file.path(e$dir, "run.out"), stderr = file.path(e$dir, "run.err"),
-    env = .trial_child_env(),
+    env = .child_r_env(site_libs = TRUE),
     cleanup = TRUE, cleanup_tree = TRUE)
   pid <- px$get_pid()
   created <- .proc_created(pid)

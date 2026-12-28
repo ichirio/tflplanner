@@ -28,7 +28,7 @@ utils::globalVariables(c(
   "method_note", "need_current", "notify", "on_list", "output_digits_ui",
   "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "p_part", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
-  "preview_button", "preview_now", "program_text", "read_grid",
+  "preview_now", "program_text", "read_grid",
   "refresh_marks", "report_kind", "review_counts", "review_hold",
   "review_jump", "review_now", "run_marks", "session", "st_arg_default",
   "st_conditions", "st_default", "st_drawn", "st_id", "st_kind",
@@ -36,5 +36,6 @@ utils::globalVariables(c(
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",
   "start_first_table", "step_is_code", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
+  "tpl_fig_draw", "tpl_hold_btn", "tpl_missing_items",
   "tpl_iid", "tpl_names", "tpl_ver", "tpl_write", "uc_res"
 ))

@@ -209,9 +209,9 @@ test_that("Add from a template writes the report with its template, the argument
     session$setInputs(step = "content", tpl_spec_show = 1)
     expect_match(add_text(output$tpl_code_expanded$html), "The content's code expanded", fixed = TRUE)
     expect_match(add_text(output$tpl_code_expanded$html), "plan_cells(", fixed = TRUE)
-    # (the new table's first preview has made its ARD: the pane shows it, not "Update preview")
+    # (the new table's first preview has made its ARD: the pane shows it, not "Trial run")
     pane <- add_text(output$tpl_ard_pane$html)
-    expect_false(grepl("Update preview to see the ARD", pane, fixed = TRUE))
+    expect_false(grepl("Trial run to see the ARD", pane, fixed = TRUE))
     expect_match(pane, "A run saves it in the study's ARD", fixed = TRUE)
     expect_match(output$tpl_ard_code, "programs/ard/T-ZZ-5.R", fixed = TRUE)
     expect_match(add_text(output$tpl_ard_code_head$html), "programs/ard/T-ZZ-5.R", fixed = TRUE)
@@ -325,7 +325,7 @@ test_that("a template listing: its preview, then its processing written into the
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
     # the preview button of the listing: it refreshes, the tab shown stays (#1234)
-    session$setInputs(lf_preview_tpl = 1)
+    press_preview(session)
     expect_true(is.na(add_nav(shown, "lf_right")))
     # Go to the card, then its processing written into the report
     session$setInputs(nav = "make")

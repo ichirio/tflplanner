@@ -305,9 +305,7 @@
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center",
       shiny::strong("ARD"),
-      shiny::span(class = paste("small", if (st$need) "text-muted"), st$text),
-      preview_button("fetch2", current(), "btn-sm btn-outline-primary"),
-      help_tip(t(.preview_tip)))
+      shiny::span(class = paste("small", if (st$need) "text-muted"), st$text))
   })
   # the preview's ARD of a report: missing, outdated, current
   # (ard_preview_state(): what it was made from against now)
@@ -334,25 +332,8 @@
       onclick = "Shiny.setInputValue('status_open', this.dataset.id, {priority: 'event'}); return false;",
       t("Open the RTF of this run"))
     shiny::div(class = "small text-muted rp-run-made",
-               sprintf(t("This report has been run (%s). Update preview makes its preview here, from the definition as it is now."),
+               sprintf(t("This report has been run (%s). Trial run makes its preview here, from the definition as it is now."),
                        format(at, "%Y-%m-%d %H:%M")), open)
-  }
-  # Update preview, and when it would make the ARD, why: none yet, or
-  # outdated (its mark beside it); current: the button only redraws
-  preview_button <- function(input_id, id, class = "btn-sm btn-primary") {
-    # (a template report with a required value empty: no ARD to make yet --
-    # the button held, no mark; the panes say what is empty, 2-4-1)
-    if (length(tpl_missing_items(id))) {
-      return(htmltools::tagAppendAttributes(.btn(input_id, t("Update preview"), class = class), disabled = NA))
-    }
-    st <- preview_state(id)
-    mark <- switch(st %||% "",
-      missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark",
-                            if (isTRUE(run_made(id))) t("Not previewed yet") else t("No ARD yet")),
-      outdated = shiny::span(class = "badge text-bg-warning rp-pv-mark", t("ARD outdated")),
-      NULL)
-    shiny::span(class = "d-inline-flex align-items-center gap-1",
-                .btn(input_id, t("Update preview"), class = class), mark)
   }
   # A report's ARD in one word -- not made, outdated (its definition has
   # changed), made (when), error -- and whether a Preview is wanted.
@@ -460,7 +441,7 @@
   need_meta <- function() {
     m <- meta_of(current())
     if (is.null(m)) {
-      notify(t("Update preview first: it makes this table's ARD."), "warning")
+      notify(t("Press Trial run first: it makes this table's ARD."), "warning")
     }
     m
   }
@@ -493,7 +474,7 @@
     after_fill(guarded(add_preset(rv$p, current(), input$header_preset)),
                "col_header", "col_header")
   })
-  # Update preview (#428): the one action that makes a report's ARD for its
+  # Trial run (#428): the one action that makes a report's ARD for its
   # preview, the same from the ARD, Tables and Reports tabs -- only when it
   # is needed: none kept yet, or what it is made from has changed since
   # (ard_preview_state()).  It is made in an R of its own, in a folder of

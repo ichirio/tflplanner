@@ -199,7 +199,7 @@ test_that("the sample's hazard ratio reports name broom.helpers, and its figures
   expect_match(conditionMessage(e), "The report 14.3.6.1 needs the patchwork package", fixed = TRUE)
 })
 
-test_that("Update preview: an ARD that fails for want of a package says the package, in English and Japanese", {
+test_that("Trial run: an ARD that fails for want of a package says the package, in English and Japanese", {
   skip_on_cran()
   skip_if_not_installed("cardx")
   s <- .user_sample()
@@ -221,7 +221,7 @@ test_that("Update preview: an ARD that fails for want of a package says the pack
     notes <- character()
     suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
       session$setInputs(target = "14.2.4", nav = "make", step = "content", content_nav = "content")
-      session$setInputs(b_preview = 1L)
+      press_preview(session)
     }))
     said <- paste(notes, collapse = " | ")
     want <- if (lang == "en") "The report 14.2.4 needs the ratesci package, which is not installed." else
