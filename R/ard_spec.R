@@ -108,6 +108,20 @@
   d
 }
 
+# ... those of some kinds, each once, its label in the app's language
+# ("stat-label:<label>" in the translations; as it is when there is none)
+.stat_labels <- function(kinds, t = identity) {
+  d <- .std_ard_statistics(kinds)
+  d <- d[!duplicated(d$statistic), , drop = FALSE]
+  d$label <- vapply(d$label, function(l) {
+    if (is.na(l)) return(l)
+    k <- paste0("stat-label:", l)
+    v <- t(k)
+    if (identical(v, k)) l else v
+  }, "", USE.NAMES = FALSE)
+  d
+}
+
 # the engine, with the company standards' catalogs
 .ard_spec <- function(x) {
   tflspec::tfl_ard_spec(x, statistics = .std_ard_statistics(),
