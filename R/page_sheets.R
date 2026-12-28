@@ -47,15 +47,24 @@
 # the band's sheet rows with a blank output_id, numbered as tflspec's
 # sheets number them (.cfg_numbers(): first from 1, last ending at 99).  The
 # copy as saved (the Page tab's unsaved edits not yet in it).  None when
-# the planner has no spec to read it from.
-.study_band_rows <- function(x, band) {
+# the planner has no spec to read it from.  `series`: a report's own
+# (.report_series()); NULL, the study's one (a study of several: a stop,
+# unless their lines are the same, .study_band_same()).
+.study_band_rows <- function(x, band, series = NULL) {
   out <- .normalize_sheet(NULL, band)
   if (!band %in% .study_bands) return(out)
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(out)
+  if (is.null(series)) {
+    all <- .pgs_series_all(sp$study)
+    if (length(all) > 1L) {
+      return(.study_band_same(lapply(all, function(s) .study_band_rows(x, band, s)), all))
+    }
+    series <- all
+  }
   fn <- function(n) .tflspec_fn(n)
   rows <- tryCatch({
-    cb <- fn(".page_config_band")(fn(".study_default_page")(sp$study)[[band]], band,
+    cb <- fn(".page_config_band")(fn(".study_default_page")(sp$study, series)[[band]], band,
                                   "the page configuration") %||% list()
     # (the fixed lines' numbers come from the configuration alone: first
     # from 1, last ending at 99 -- tflspec#1116; the reports' own lines do
@@ -84,13 +93,25 @@
   .normalize_sheet(rows, band)
 }
 
+# What the study's series each say (`each`, one a series), when it is the same;
+# else a stop: what is asked of the whole study at once -- a TOC taken in, a
+# title every report's header prints -- has no one answer
+.study_band_same <- function(each, series) {
+  if (length(unique(each)) == 1L) return(each[[1L]])
+  stop(structure(class = c("tflplanner_several_series", "error", "condition"), list(
+    message = sprintf(paste("The study's series %s have different page headers, footers or titles: this reads them for",
+                            "all its reports at once. Keep them the same in the series, or add the reports",
+                            "one by one from their templates."), paste(series, collapse = ", ")),
+    call = NULL)))
+}
+
 # A band's study lines: the sheet's rows with a blank output_id (a view
 # made before tflspec#1078, or one built in memory), else the study's copy
 # of its series (.study_band_rows())
-.study_band <- function(x, band) {
+.study_band <- function(x, band, series = NULL) {
   d <- x$sheets[[band]]
   d <- if (is.null(d)) NULL else d[is.na(d$output_id), , drop = FALSE]
-  if (NROW(d)) d else .study_band_rows(x, band)
+  if (NROW(d)) d else .study_band_rows(x, band, series)
 }
 
 # The levels a report's page is read from, nearest first: its own rows,

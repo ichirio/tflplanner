@@ -888,7 +888,7 @@ inherited_rows <- function(x, sheet, output_id) {
   # (a band's study lines: its copy of its series' standard page -- the
   # sheets hold reports only, tflspec#1078; .study_band_rows())
   if (!nrow(def) && sheet %in% .study_bands) {
-    s <- .study_band_rows(x, sheet)
+    s <- .study_band_rows(x, sheet, .report_series(x, output_id))
     if (nrow(s) && all(names(d) %in% names(s))) def <- s[names(d)]
   }
   own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]

@@ -1114,7 +1114,7 @@ test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on
   expect_false(is.null(y$adam_meta))
 })
 
-test_that(".planner_series() stops naming the series when a study copies several, and says how to copy one", {
+test_that(".planner_series() gives every series a study copies, and says how to copy one", {
   d <- tempfile("two-series-")
   dir.create(d)
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
@@ -1123,7 +1123,14 @@ test_that(".planner_series() stops naming the series when a study copies several
     writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
   }
   p <- list(spec = list(study = list(dir = d)))
-  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  expect_identical(.planner_series(p)[c("series", "own")], list(series = c("acme_v1", "tflspec_v1"), own = TRUE))
+  # (the bridge has both copies, and names none to the converter)
+  to <- tempfile("two-to-")
+  on.exit(unlink(to, recursive = TRUE), add = TRUE)
+  expect_null(.bridge_seed(p, to)$series)
+  expect_setequal(list.files(.series_copy_root(to)), c("acme_v1", "tflspec_v1"))
+  # what names no series is said, never guessed
+  expect_error(.only_series(.planner_series(p)$series), "several series (acme_v1, tflspec_v1)", fixed = TRUE)
   e <- tempfile("no-series-")
   dir.create(e)
   on.exit(unlink(e, recursive = TRUE), add = TRUE)

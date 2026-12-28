@@ -306,7 +306,8 @@
                         vapply(m2, paste, "", collapse = ", ")), collapse = "; ")))
       }),
       shiny::p(class = "small text-muted mb-1",
-               if (.study_header_says(rv$p, "OUTPUT_TITLE")) {
+               # (several series that differ: the TOC's table says so, toc_spec())
+               if (tryCatch(.study_header_says(rv$p, "OUTPUT_TITLE"), tflplanner_several_series = function(e) FALSE)) {
                  t("The population goes in the header ({OUTPUT_TITLE}), after the first title.")
                } else t("The population becomes the last title line.")),
       shiny::p(class = "small text-muted mb-1",
@@ -393,7 +394,12 @@
   # the TOC as the study takes it: without what its reports print already
   toc_spec <- shiny::reactive({
     sp <- toc_read()
-    if (inherits(sp, "error")) sp else .toc_as_taken(rv$p, sp)
+    if (inherits(sp, "error")) return(sp)
+    # (a study of several series whose pages differ is not taken in: said)
+    tryCatch({
+      toc_title_offset(rv$p)
+      .toc_as_taken(rv$p, sp)
+    }, tflplanner_several_series = function(e) e)
   })
   toc_offset <- shiny::reactive(toc_title_offset(rv$p))
   # the TOC's analysis sets: each text it uses, the study's set it is

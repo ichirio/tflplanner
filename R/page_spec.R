@@ -196,27 +196,22 @@
   get0(name, envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
 }
 
-# The series the study's page comes from: its one copied series (tflspec's
-# .report_fold_series()), else tflspec's own (a study not saved, or with no
-# copy).  A study that copies several stops: there is no main series
-# (canon 12-04), the series is named, never guessed
-.pgs_study_series <- function(st) {
-  dir <- if (is.list(st)) st$dir
-  if (is.character(dir) && length(dir) == 1L && !is.na(dir) && dir.exists(dir)) {
-    root <- .series_copy_root(dir)
-    have <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-    have <- have[file.exists(tflspec::.series_spec_file(file.path(root, have)))]
-    if (length(have) > 1L) {
-      stop("The study copies ", length(have), " series (", paste(have, collapse = ", "),
-           "): name the series (<series>/<template>); a study has no main series.", call. = FALSE)
-    }
-  }
+# The series the pages of the study's reports come from: the ones it has
+# copied, else the one tflspec's .report_fold_series() says, else tflspec's
+# own (a study not saved, or with no copy)
+.pgs_series_all <- function(st) {
+  have <- .study_series_copy_of(list(spec = list(study = st)))$series
+  if (length(have)) return(have)
   f <- .pgs_tflspec_fn(".report_fold_series")
   s <- if (is.function(f) && is.list(st)) tryCatch(f(st), error = function(e) NULL)
   if (is.character(s) && length(s) == 1L && !is.na(s) && nzchar(s)) return(s)
   d <- get0(".style_series_default", envir = asNamespace("tflspec"), inherits = FALSE)
   if (is.character(d) && length(d) == 1L) d else "tflspec_v1"
 }
+
+# The one the study's page comes from (`target`: the report that names
+# none); several: a stop naming them (.only_series())
+.pgs_study_series <- function(st, target = NULL) .only_series(.pgs_series_all(st), target)
 
 # Whether the study has a copy of the series (spec/series/<series>/series.yml)
 .pgs_copied <- function(st, series) {
@@ -229,7 +224,7 @@
 # report's template (a bare name: of the study's series), a definition
 # target's own, NA's page_standard
 .pgs_def_id <- function(sp, target) {
-  ser <- function() .pgs_study_series(sp$study)
+  ser <- function() .pgs_study_series(sp$study, if (!is.na(target)) target)
   if (is.na(target)) return(paste0(ser(), "/", .page_style_main))
   if (.is_pattern_id(target)) return(substring(target, 2L))
   o <- sp$outputs[[target]]
@@ -1003,16 +998,22 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   }, NA)]
 }
 
-# The style definitions of the study's series that give a page
+# The style definitions of a series (the study's) that give a page
 # (tflspec::tfl_styles(): the copy's, else the installed series'),
 # page_standard first
-.pgs_style_names <- function(sp) {
-  s <- .pgs_study_series(sp$study)
+.pgs_style_names <- function(sp, series = .pgs_study_series(sp$study)) {
+  s <- series
   d <- tryCatch(tflspec::tfl_styles(sp$study, s), error = function(e) NULL)
   nm <- if (is.data.frame(d) && "name" %in% names(d)) d$name else character()
   # (the ones that give a page: a look, style_table, gives none)
   nm <- nm[vapply(nm, function(x) .pgs_has_page(.pgs_chain(sp$study, paste0(s, "/", x))), NA)]
   c(intersect(.page_style_main, nm), sort(setdiff(nm, .page_style_main)))
+}
+
+# ... of each of the study's series, by the series
+.pgs_style_names_all <- function(sp) {
+  s <- .pgs_series_all(sp$study)
+  stats::setNames(lapply(s, function(x) .pgs_style_names(sp, x)), s)
 }
 
 # A code report's page style: its template is a page style and a look of
@@ -1028,7 +1029,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     stop("The report ", id, " takes its page from its template's style: no style to choose.",
          call. = FALSE)
   }
-  if (!style %in% .pgs_style_names(sp)) stop("No style ", style, ".", call. = FALSE)
+  if (!style %in% .pgs_style_names(sp, ch$series)) stop("No style ", style, ".", call. = FALSE)
   # (a style that gives a page: a look gives none)
   sc <- .pgs_chain(sp$study, paste0(ch$series, "/", style))
   if (!.pgs_has_page(sc)) {
@@ -1052,15 +1053,14 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .spec_set_output(p, id, o, page_only = TRUE)
 }
 
-# The study's copy of its series, made at the user's click (never without
+# The study's copy of a series, made at the user's click (never without
 # one, decision 12-03): tfl_copy_templates() of the whole series into the
 # saved study's folder
-.pgs_copy_series <- function(sp) {
+.pgs_copy_series <- function(sp, series = .pgs_study_series(sp$study)) {
   dir <- sp$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir)) {
     stop("Save the study first: its copy of the series goes into its folder.", call. = FALSE)
   }
-  s <- .pgs_study_series(sp$study)
-  tfl_copy_templates(dir, series = s)
+  tfl_copy_templates(dir, series = series)
   invisible(TRUE)
 }

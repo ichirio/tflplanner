@@ -394,7 +394,8 @@
   # one's): the bar and the dialog are drawn again only when they change (or
   # the report does) -- a select drawn again while one edits would send its
   # first choice and change the report's style
-  def_names <- shiny::reactiveVal(character())
+  # (by the study's series: a report's are its own series')
+  def_names <- shiny::reactiveVal(list())
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
   # (read again only when the study's copy of its series changes: every
@@ -414,7 +415,7 @@
     # (no spec this time, a view that cannot be bridged: asked again at the
     # next edit, the key not kept)
     if (!is.null(sp)) names_key <<- key
-    v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
+    v <- if (!is.null(sp)) .pgs_style_names_all(sp) else list()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out
@@ -433,20 +434,25 @@
       sprintf(t("The study has no copy of the series %s: its page is the installed series' (read only)."), ch$series), " ",
       .btn("pg_copy_series", t("Copy the series into the study"), class = "btn-sm btn-outline-secondary"))
   }
+  # the definition the page shown comes from: the report's; with none, the
+  # study's page standard, NULL when the study has several series (no one's)
+  page_def <- function(sp, id) {
+    if (is.null(id) && length(.pgs_series_all(sp$study)) > 1L) return(NULL)
+    .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
+  }
   output$page_pattern_bar <- shiny::renderUI({
     def_names()
     copy_ver()
     id <- page_report_now()
     sp <- .pgs_spec(shiny::isolate(rv$p))
     if (is.null(sp)) return(NULL)
+    ch <- page_def(sp, id)
     if (is.null(id)) {
-      ch <- .pgs_chain(sp$study, .pgs_def_id(sp, NA_character_))
       return(shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
         .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
         copy_note(sp, ch)))
     }
-    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, id))
     code <- !is.null(ch) && identical(ch$chain[[1L]], ch$style)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
@@ -455,7 +461,7 @@
       if (code) {
         shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
           "page_pattern", NULL, width = "100%", selectize = FALSE,
-          choices = stats::setNames(def_names(), def_names()), selected = ch$chain[[1L]]), id))
+          choices = def_names()[[ch$series]] %||% character(), selected = ch$chain[[1L]]), id))
       },
       if (!is.null(ch)) shiny::span(class = "small text-muted", shiny::code(paste(ch$chain, collapse = " > "))),
       .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
@@ -464,7 +470,10 @@
   shiny::observeEvent(input$pg_copy_series, {
     sp <- .pgs_spec(rv$p)
     if (is.null(sp)) return()
-    r <- guarded(.pgs_copy_series(sp))
+    r <- guarded({
+      ch <- page_def(sp, page_report())
+      .pgs_copy_series(sp, if (is.null(ch)) .pgs_study_series(sp$study) else ch$series)
+    })
     if (is.null(r)) return()
     notify(t("The series is copied into the study."), "message")
     copy_ver(copy_ver() + 1L)
@@ -474,12 +483,15 @@
   shiny::observeEvent(input$pat_edit, {
     sp <- .pgs_spec(rv$p)
     shiny::req(!is.null(sp))
-    id <- page_report()
-    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
-    pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch))
-            else NA_character_)
+    ch <- guarded(list(page_def(sp, page_report())))
+    if (is.null(ch)) return()
+    ch <- ch[[1L]]
+    # (no report and several series: the first style of the list, each named
+    # with its series, to choose from)
+    first <- unlist(lapply(names(def_names()), function(s) paste0(s, "/", def_names()[[s]])))[1L]
+    pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch)) else first %||% NA_character_)
     shiny::showModal(shiny::modalDialog(
-      title = paste(t("Editing the study's series"), if (!is.null(ch)) ch$series),
+      title = t("Editing the study's series"),
       size = "xl", easyClose = TRUE,
       shiny::uiOutput("pat_head"),
       shiny::uiOutput("pat_form"),
@@ -492,12 +504,11 @@
     copy_ver()
     now <- pat_now()
     shiny::req(!is.na(now))
-    s <- sub("/.*$", "", now)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-end mb-2",
-      shiny::div(style = "width: 14rem", shiny::selectInput(
-        "pat_pick", t("Style"), width = "100%", selected = sub("^[^/]*/", "", now), selectize = FALSE,
-        choices = stats::setNames(nms, nms))),
+      shiny::div(style = "width: 20rem", shiny::selectInput(
+        "pat_pick", t("Style"), width = "100%", selected = now, selectize = FALSE,
+        choices = unlist(lapply(names(nms), function(s) paste0(s, "/", nms[[s]]))))),
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
                help_tip(c(t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
@@ -514,10 +525,8 @@
                         length(.pgs_def_reports(sp, now))))
   })
   shiny::observeEvent(input$pat_pick, {
-    now <- pat_now()
-    if (!is.na(now) && input$pat_pick %in% def_names()) {
-      pat_now(paste0(sub("/.*$", "", now), "/", input$pat_pick))
-    }
+    x <- strsplit(input$pat_pick, "/", fixed = TRUE)[[1L]]
+    if (!is.na(pat_now()) && length(x) == 2L && x[[2L]] %in% def_names()[[x[[1L]]]]) pat_now(input$pat_pick)
   }, ignoreInit = TRUE)
   # the texts typed in a page field and not written (a size that is no
   # number): kept in the field, marked, and said by the preview.  Gone with

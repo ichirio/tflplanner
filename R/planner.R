@@ -476,6 +476,9 @@ add_output <- function(x, output_id, description = NA_character_,
     o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
     return(.spec_add_template(x, o, label = description, section = section, population = population))
   }
+  # (its kind's usual styles are a series': of several, said before anything
+  # is added)
+  .only_series(.study_series_copy_of(x)$series, id)
   if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
   row <- data.frame(
     output_id = id, description = as.character(description),

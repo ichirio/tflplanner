@@ -147,11 +147,11 @@ test_that("a study that copies two series: the series is named, never guessed (c
     writeLines("name: x", file.path(d, "spec", "series", s, "series.yml"))
   }
   st <- list(dir = d)
-  expect_error(.pgs_study_series(st), "copies 2 series (acme_v1, tflspec_v1)", fixed = TRUE)
+  expect_error(.pgs_study_series(st), "several series (acme_v1, tflspec_v1)", fixed = TRUE)
   sp <- list(study = st, outputs = list(`T-1` = list(template = "style_table"),
                                         `T-2` = list(template = "acme_v1/page_standard")))
   # (a bare name and the study-wide target stop; a named one is as written)
-  expect_error(.pgs_def_id(sp, "T-1"), "no main series", fixed = TRUE)
-  expect_error(.pgs_def_id(sp, NA_character_), "no main series", fixed = TRUE)
+  expect_error(.pgs_def_id(sp, "T-1"), "name the template of T-1 with its series", fixed = TRUE)
+  expect_error(.pgs_def_id(sp, NA_character_), "none is its main one", fixed = TRUE)
   expect_identical(.pgs_def_id(sp, "T-2"), "acme_v1/page_standard")
 })

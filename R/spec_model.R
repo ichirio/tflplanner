@@ -242,8 +242,9 @@
     readLines(file.path(tmp, r), encoding = "UTF-8", warn = FALSE)), rel))
 }
 
-# The series a planner's study holds its copy of: the one its folder has
-# copied (spec/series/<series>/), else the one it was made for (`series`,
+# The series a planner's study holds its copies of: the ones its folder has
+# copied (spec/series/<series>/; one a report: .report_series()), else the
+# one it was made for (`series`,
 # a planner of a study not yet written: create_study()), else the option
 # tflplanner.series (a planner of no study, e.g. a test's).  The bridge
 # names it (tflspec's tfl_yaml_from_sheets(series = ): the style a report
@@ -256,13 +257,6 @@
   have <- .study_series_copy_of(planner)
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
     have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
-  }
-  # (several series in one study are on hold, canon 12-05, not designed out:
-  # the sheets' bridge takes one series, so it stops here, naming them)
-  if (length(have$series) > 1L) {
-    stop("The study copies several series (", paste(have$series, collapse = ", "),
-         "): the planner works with a study of one series for now. Keep the copy the ",
-         "reports use under spec/series/ and move the others out of the study.", call. = FALSE)
   }
   if (length(have$series)) {
     return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
@@ -319,9 +313,10 @@
     normalizePath(dir, "/", mustWork = FALSE) %in% .spec_view_dirs$dirs
 }
 
-# The bridge's folder `to` given the planner's copy of its series
+# The bridge's folder `to` given the planner's copies of its series
 # (spec/series/<series>/, a plain file copy): list(series, the name for
-# tfl_yaml_from_sheets(series = ); own, TRUE when the copy is the study's).
+# tfl_yaml_from_sheets(series = ), NULL when there are several: every
+# report's template names its own; own, TRUE when the copy is the study's).
 # `s`: .planner_series() of the planner with its spec -- the bridge is given
 # the body (.planner_body(), no spec), which knows no study folder
 .bridge_seed <- function(planner, to, s = NULL) {
@@ -329,9 +324,10 @@
   root <- .series_copy_root(to)
   dir.create(root, recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(all(file.copy(s$from, root, recursive = TRUE)))) {
-    stop("Could not copy the series ", s$series, " for the bridge (", s$from, ").", call. = FALSE)
+    stop("Could not copy the series ", paste(s$series, collapse = ", "), " for the bridge (",
+         paste(s$from, collapse = ", "), ").", call. = FALSE)
   }
-  s[c("series", "own")]
+  list(series = if (length(s$series) == 1L) s$series, own = s$own)
 }
 
 # The sheets with the study's rows and the rows of reports `only` (NULL:
