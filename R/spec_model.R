@@ -1496,8 +1496,8 @@
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {
-    new <- lf_rows(v, s, output_id)
-    if (!same_rows(lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
+    new <- .view_lf_rows(v, s, output_id)
+    if (!same_rows(.view_lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
   }
   fd <- .fig_list(v, output_id)
   if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)

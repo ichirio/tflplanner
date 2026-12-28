@@ -11,16 +11,7 @@
   rows$output_id <- rep(output_id, nrow(rows))
   now <- was
   now[[sheet]] <- .normalize_lf_sheet(rows, sheet)
-  a <- was$listings
-  b <- now$listings
-  if (nrow(b) > max(1L, nrow(a))) .stop_said(.lf_one_row_words)
-  # (the row of a listing that prints a named data leaves that data's own
-  # facts empty: the form shows them and changes them)
-  own <- c("dataset", "population_id", "where", "sort")
-  if (is.null(.tpl_of(x, output_id)) && nrow(a) && nrow(b) && !is.na(a$data[1L]) &&
-        !identical(as.list(a[1L, own]), as.list(b[1L, own]))) {
-    .stop_said(.lf_named_words, a$data[1L])
-  }
+  if (nrow(now$listings) > max(1L, nrow(was$listings))) .stop_said(.lf_one_row_words)
   .set_listing(x, output_id, was, now)
 }
 .listing_rows <- function(x, output_id) {
@@ -37,8 +28,20 @@
   }
   o <- x$spec$outputs[[output_id]]
   if (is.null(o)) stop("No report '", output_id, "'.", call. = FALSE)
-  .spec_set_report(x, output_id, .o_put_listing(o, was, now, .listing_set(x, output_id), x$ard$populations$population_id))
+  named <- !all(is.na(c(was$listings$data, now$listings$data)))
+  .spec_set_report(x, output_id, .o_put_listing(o, was, now, .listing_set(x, output_id), x$ard$populations$population_id,
+                                                if (named) .listing_subjects(x, output_id)))
 }
+# The data rows an edit made for a listing that prints a named data
+# (.o_row_put()): `after` against `before`
+.listing_rows_made <- function(before, after, output_id) {
+  if (!any(!is.na(lf_rows(before, "listings", output_id)$data))) return(NULL)
+  ids <- function(x) vapply(.o_data_items(x$spec$outputs[[output_id]]), .item_id, "")
+  a <- ids(before)
+  b <- ids(after)
+  if (length(b) > length(a)) setdiff(b, a)
+}
+.lf_own_row_words <- "The listing has a data row of its own now: %s"
 # The set a listing's first data row takes: the report's; with no data yet it
 # is on the TOC line alone (report_population() says what the file has, as
 # the program reads it)
@@ -51,26 +54,32 @@
   NA_character_
 }
 .lf_one_row_words <- "A listing has one row here."
-.lf_named_words <- "The listing prints the analysis data %s: change its dataset, set, condition and order in the form above or in the analysis data."
 .lf_code_words <- "%s: the content is its own R code. Change the columns and the settings there."
 .lf_tpl_words <- "%s: the listing's data and columns are the template's. Change them in the report's template arguments."
 
-# The listing's row as its form shows it: one that prints a named data of the
-# report (`data`) with that data's dataset, condition and order, which the
-# sheet's row leaves out
-.listing_form_row <- function(x, output_id) {
-  l <- lf_rows(x, "listings", output_id)
-  rownames(l) <- NULL
+# The listing's row `l` as its form and its table show it: one that prints a
+# named data of the report (`data`) with that data's own facts, which the
+# view's row leaves out (its set: its own, else that of the subjects it keeps)
+.named_data_shown <- function(x, output_id, l) {
   if (!nrow(l) || is.na(l$data[1L]) || !is.null(.tpl_of(x, output_id))) return(l)
   a <- tflspec::.listing_row(x$spec$outputs[[output_id]])
   if (is.null(a)) return(l)
   one <- function(v) if (length(v)) as.character(v)[1L] else NA_character_
   l$dataset[1L] <- one(unlist(a$from))
+  subjects <- .listing_subjects(x, output_id)
+  items <- .o_data_items(x$spec$outputs[[output_id]])
+  s <- match(subjects[a$id], vapply(items, .item_id, ""))
+  l$population_id[1L] <- one(unlist(a$population %||% if (!is.na(s)) items[[s]]$population))
   # (a condition that has no R text of its own is not shown; it is not
-  # changed either, as the form gives back the same empty field)
+  # changed either, as the same empty cell comes back)
   l$where[1L] <- if (is.null(a$where)) NA_character_ else one(tryCatch(.where_value_r(a$where), error = function(e) NULL))
   l$sort[1L] <- if (length(a$arrange)) paste(vapply(a$arrange, as.character, ""), collapse = " | ") else NA_character_
-  l
+  .normalize_lf_sheet(l, "listings")
+}
+# The subjects each data row of a report keeps, by its name
+.listing_subjects <- function(x, output_id) {
+  ad <- .adata_rows(x, output_id)
+  stats::setNames(.adata_subjects(ad), ad$data_id)
 }
 # The form's changed fields (`values`, a list by the row's columns) written
 .set_listing_form <- function(x, output_id, values) {
@@ -82,7 +91,6 @@
   }
   x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
-  was$listings <- .normalize_lf_sheet(.listing_form_row(x, output_id), "listings")
   now <- was
   if (!nrow(now$listings)) now$listings[1L, ] <- NA
   now$listings[names(values)] <- values
@@ -92,8 +100,10 @@
 }
 
 # Report `o`, a listing, with its rows `was` changed to `now`.  `population`:
-# the set of a data row made new; `sets`: the study's
-.o_put_listing <- function(o, was, now, population = NA_character_, sets = character()) {
+# the set of a data row made new; `sets`: the study's; `subjects`: whose
+# subjects each data row keeps (.listing_subjects(); only for a listing that
+# prints a named data)
+.o_put_listing <- function(o, was, now, population = NA_character_, sets = character(), subjects = NULL) {
   cell <- function(d, k) if (NROW(d) && k %in% names(d)) as.character(d[[k]][1L]) else NA_character_
   a <- was$listings
   b <- now$listings
@@ -103,7 +113,7 @@
   # its data: which row it prints, and that row's own keys
   if (moved("data")) o$data <- .put_key(o$data %||% list(source = "dataset"), "data", .na_null(cell(b, "data")), "source")
   if (any(vapply(c("dataset", "population_id", "where", "sort"), moved, NA))) {
-    o <- .o_put_listing_data(o, moved, function(k) cell(b, k), population, sets)
+    o <- .o_put_listing_data(o, moved, function(k) cell(b, k), population, sets, subjects)
   }
   cols <- .rows_differ(was$listing_cols, now$listing_cols)
   if (!cols && !any(vapply(c("type", "wrap", "align", "record", "max_rows", "blank_row"), moved, NA))) return(o)
@@ -129,7 +139,7 @@
 
 # Its data row with the changed cells: the row's one key each.  A listing
 # with none gets one, its dataset's records (`adae_sub`), in the report's set
-.o_put_listing_data <- function(o, moved, value, population, sets = character()) {
+.o_put_listing_data <- function(o, moved, value, population, sets = character(), subjects = NULL) {
   keys <- c(dataset = "from", population_id = "population", where = "where", sort = "arrange")
   order <- c("id", "label", "from", "population", "subjects_in", "subjects_by", "add", "derive", "where", "arrange")
   # (its data as a list of rows -- a set given before a dataset made its
@@ -157,7 +167,6 @@
     o$data <- .put_key(o$data %||% list(source = "dataset"), "data", row$id, "source")
     return(.o_put_data_items(o, c(items, list(row))))
   }
-  at <- match(row$id, ids)
   was_id <- row$id
   # (a row named after its dataset takes the new one's name)
   if (moved("dataset")) {
@@ -166,23 +175,85 @@
     # have been changed since)
     of <- as.character(row$from)
     if (row$id %in% c(paste0(tolower(of), "_sub"), vapply(sets, function(s) .adata_default_name(of, s), ""))) {
-      ids <- ids[-at]
+      ids <- setdiff(ids, row$id)
       row$id <- new_id(value("dataset"))
     }
   }
-  for (k in names(keys)) if (moved(k)) row <- .put_key(row, keys[[k]], as_key(k, row[[keys[[k]]]]), order)
-  if (!identical(row$id, was_id)) o <- .o_data_renamed(o, was_id, row$id)
+  edit <- Filter(moved, names(keys))
+  # (the set of the subjects it keeps is on their row: changed there, when the
+  # row is the only one to keep them and no other reads it; a row has no set of
+  # its own beside another's subjects)
+  subj <- unname(subjects[was_id])
+  keeps <- NULL
+  if ("population_id" %in% edit && is.null(row$population) && length(subj) && !is.na(subj)) {
+    r <- .o_row_put(o, subj, function(a) .put_key(a, "population", as_key("population_id"), order), subjects,
+                    by = if (!.o_row_read(o, was_id, subjects)) was_id)
+    o <- r$o
+    edit <- setdiff(edit, "population_id")
+    if (!identical(r$id, subj)) keeps <- r$id
+    if (!length(edit) && is.null(keeps)) return(o)
+  }
+  r <- .o_row_put(o, was_id, function(a) {
+    for (k in edit) a <- .put_key(a, keys[[k]], as_key(k, a[[keys[[k]]]]), order)
+    if ("population_id" %in% edit) a$subjects_in <- NULL
+    if (!is.null(keeps)) a <- .put_key(a, "subjects_in", keeps, order)
+    a
+  }, subjects)
+  o <- r$o
+  if (!identical(r$id, was_id)) {
+    o$data$data <- r$id
+  } else if (!identical(row$id, was_id)) o <- .o_data_renamed(o, was_id, row$id)
+  o
+}
+# Data row `id` of `o` changed by `f`: in its place when only the listing that
+# prints it (or its data row `by`) reads it; else a copy of it, changed, below
+# it, so that what else reads it stays.  list(o, id of the row changed).  With
+# no `subjects`, always in its place
+.o_row_put <- function(o, id, f, subjects = NULL, by = NULL) {
   items <- .o_data_items(o)
-  items[[at]] <- row
-  .o_put_data_items(o, items)
+  ids <- vapply(items, .item_id, "")
+  at <- match(id, ids)
+  row <- f(items[[at]])
+  if (is.null(subjects) || !.o_row_read(o, id, subjects, by)) {
+    items[[at]] <- row
+  } else {
+    row$id <- utils::tail(make.unique(c(ids, paste0(id, "_lst")), sep = ""), 1L)
+    items <- append(items, list(row), at)
+  }
+  list(o = .o_put_data_items(o, items), id = row$id)
+}
+# Does anything of `o` read its data row `id`, but the listing's own `data:`
+# and row `by`?  Any key that names it -- another row's, an analysis', a
+# card's --, and R code with its name in it
+.o_row_read <- function(o, id, subjects, by = NULL) {
+  if (id %in% subjects[!names(subjects) %in% c(id, by)]) return(TRUE)
+  word <- paste0("(^|[^A-Za-z0-9_.])", gsub(".", "[.]", id, fixed = TRUE), "($|[^A-Za-z0-9_.])")
+  names_it <- function(v, code = FALSE) {
+    if (is.list(v)) {
+      k <- names(v) %||% rep("", length(v))
+      return(any(vapply(seq_along(v), function(i) names_it(v[[i]], k[i] == "code"), NA)))
+    }
+    if (code || inherits(v, "tfl_r")) return(any(grepl(word, as.character(v))))
+    is.character(v) && id %in% v
+  }
+  # (only a row below it reads it: `from: adae` on the row `adae` itself, or
+  # above it, is the dataset)
+  rows <- .o_data_items(o)
+  rows <- rows[seq_along(rows) > match(id, vapply(rows, .item_id, ""))]
+  rows <- lapply(rows, function(a) a[setdiff(names(a), c("id", if (identical(.item_id(a), by)) "subjects_in"))])
+  o$ard$analysis_data <- NULL
+  if (.o_data_rows_in_data(o)) o$data <- NULL
+  if (is.list(o$data)) o$data$data <- NULL
+  names_it(list(rows, unclass(o)[setdiff(names(o), c("id", "label"))]))
 }
 .lf_no_dataset <- "A listing reads a dataset: choose it first."
 .lf_greyed <- "Greyed until a dataset is chosen."
-# A data's new name where the report's other rows read it, and as the data the
-# listing prints
+# A data's new name on its row, where the report's other rows read it, and as
+# the data the listing prints
 .o_data_renamed <- function(o, from, to) {
   if (identical(as.character(unlist(o$data$data)), from)) o$data$data <- to
   items <- lapply(.o_data_items(o), function(a) {
+    if (identical(.item_id(a), from)) a$id <- to
     for (k in intersect(c("from", "subjects_in"), names(a))) if (identical(as.character(unlist(a[[k]])), from)) a[[k]] <- to
     a
   })

@@ -329,7 +329,7 @@
     lf_env$n <- lf_env$n + 1L
     lf_drawn(lf_env$n)
     lf_env$id <- id
-    l <- .listing_form_row(p, id)
+    l <- lf_rows(p, "listings", id)
     lv <- function(k, d = "") if (nrow(l) && !is.na(l[[k]][1L])) l[[k]][1L] else d
     lt <- listing_types()
     # a value the choices do not have (a type of one's own, a dataset not
@@ -445,8 +445,15 @@
     if ("dataset" %in% names(new)) for (k in c("where", "sort")) {
       session$sendCustomMessage("rp-disable", list(id = lf_id(k), on = !nzchar(new$dataset)))
     }
-    if (!identical(p2, rv$p)) rv$p <- p2
+    if (identical(p2, rv$p)) return()
+    lf_row_note(rv$p, p2, id)
+    rv$p <- p2
   })
+  # (a data row made for the listing by an edit: said)
+  lf_row_note <- function(before, after, id) {
+    n <- .listing_rows_made(before, after, id)
+    if (length(n)) notify(sprintf(t(.lf_own_row_words), paste(n, collapse = ", ")))
+  }
   output$lf_cols_box <- shiny::renderUI({
     shiny::req(identical(lf_type(), "listing"))
     shiny::div(
@@ -511,6 +518,7 @@
       # (a grid drawn again says its spare row as an edit: written and drawn
       # once more for it, it would never come to rest)
       if (identical(p2, rv$p)) return()
+      lf_row_note(rv$p, p2, current())
       rv$p <- p2
       lf_edits$took(h, rv$p, current())
       bump()
