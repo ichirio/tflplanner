@@ -385,6 +385,30 @@ test_that("a message that lists values of the data: the shared ones named, the o
   expect_identical(.ai_values_said(c("nothing to say", NA), "x"), c("nothing to say", NA))
 })
 
+test_that("a study's code list taken by name: a value of one subject in its sentences is only counted", {
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames())
+  tpl <- getFromNamespace(".check_sentences", "tflspec")
+  values <- "\"Headache\", \"Bite\", \"Nausea\", \"Fall\", \"Sneeze\""
+  told <- "\"Headache\", \"Nausea\" and 3 values, not listed"
+  for (k in c("K31_unlisted", "K31_unlisted_more", "K31_none", "K31_none_more")) {
+    args <- if (grepl("_none", k)) c("AEDECOD", "AEDECOD", values) else c("AEDECOD", values, "AEDECOD")
+    message <- do.call(sprintf, c(list(tpl[[k]]), as.list(args)))
+    said <- .ai_values_said(message, "x")
+    more <- if (grepl("_more$", k)) " and others" else ""
+    expect_identical(said, sub(paste0(values, more), paste0(told, more), message, fixed = TRUE), info = k)
+    expect_no_match(said, "Bite|Fall|Sneeze", info = k)
+    # two of them on one line, after a report's id
+    two <- .ai_values_said(paste0("T-1: ", message, " ", message), "x")
+    expect_no_match(two, "Bite|Fall|Sneeze", info = k)
+    # free text: numbers alone; a variable nothing is known of: the same
+    for (var in c("AETERM", "NOSUCH")) {
+      none <- .ai_values_said(gsub("AEDECOD", var, message, fixed = TRUE), "x")
+      expect_match(none, "5 values, not listed", fixed = TRUE, info = k)
+      expect_no_match(none, "Headache|Nausea|Bite", info = k)
+    }
+  }
+})
+
 test_that("the other messages with values: a build's list, a level of the worst, what one subject has here and there", {
   testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames(), .ai_subject_ids = function(study_dir) .ai_no_ids,
                                   .ai_known_words = function(study_dir) "")

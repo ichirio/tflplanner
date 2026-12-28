@@ -366,7 +366,8 @@
 # may hold several.
 .ai_values_said <- function(msg, study_dir) {
   msg <- as.character(msg)
-  rx <- "The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of "
+  rx <- paste0("The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of ",
+               "|that the study's code list |has none of the data's values \\(")
   hit <- which(!is.na(msg) & grepl(rx, msg, perl = TRUE))
   if (!length(hit)) return(msg)
   facts <- NULL
@@ -386,7 +387,30 @@
     said <- if (length(var) == 2L) .ai_values_text(values(var[2L]), quote) else "not listed"
     paste0(head, said, if (end > 0L) substring(rest, end) else ".")
   }
+  # (a sentence that names values of the data and not all of the variable's,
+  # tflspec's of a study's code list taken by a variable's name: those the AI
+  # may have are named, the others only counted.  Groups of `rx`: the text
+  # before the values, the variable, the values, the text after)
+  named_in <- function(s, rx) {
+    for (a in regmatches(s, gregexpr(rx, s, perl = TRUE))[[1L]]) {
+      p <- regmatches(a, regexec(rx, a, perl = TRUE))[[1L]]
+      more <- grepl(" and others$", p[4L])
+      v <- strsplit(gsub('^"|"$', "", sub(" and others$", "", p[4L])), '", "', fixed = TRUE)[[1L]]
+      x <- values(p[3L])
+      told <- v[v %in% c(x$shown, x$codes)]
+      rest <- length(v) - length(told)
+      said <- c(if (length(told)) paste0('"', told, '"', collapse = ", "),
+                if (rest) sprintf("%s%d %s, not listed", if (length(told)) "and " else "", rest,
+                                  if (rest == 1L) "value" else "values"),
+                if (more) "and others")
+      s <- sub(a, paste0(p[2L], paste(said, collapse = " "), p[5L]), s, fixed = TRUE)
+    }
+    s
+  }
   one <- function(s) {
+    s <- named_in(s, "((\\S+): the data have )(.*?)( that the study's code list )")
+    s <- named_in(s, paste0("((\\S+): the study's code list \\S+ \\(spec/defaults\\.yml\\) has none of the data's values \\()",
+                            "(.*?)(\\); it is not applied)"))
     s <- list_in(s, "code list of (\\S+) have no ", "The values there are ", ". Change it with", TRUE)
     s <- list_in(s, "is not a value of (\\S+); its values are $", "its values are ", ". A value no subject has", FALSE)
     # (the two values of the first subject of the header N's difference; the
