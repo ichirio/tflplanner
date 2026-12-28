@@ -485,7 +485,8 @@ test_that("a report's ARD program is recorded for its key: a changed series file
   recorded <- function(lists_of = NULL) {
     hashes_fresh()   # (a new session: nothing kept in memory)
     p <- open_study(s$meta$study_id)$planner
-    id <- .ard_report_ids(p)[[1L]]
+    ids <- .ard_report_ids(p)
+    id <- ids[file.exists(file.path(s$path, study_layout()[["programs_ard"]], vapply(ids, .ard_prog_name, "")))][[1L]]
     obj <- .ard_hand_over(p)
     lo <- lists_of %||% .ard_rows_by_report(.study_codelists(p))
     .with_study_code(.code_hash_pass(.ard_program_recorded(obj, id, s$path, lo, .ard_src_md5(obj, id, s$path))))
