@@ -20,8 +20,7 @@
     k <- which(rows$variable == v)
     cells <- unique(cell[k])
     if (length(cells) == 1L && !is.na(cells)) {
-      ref <- .cl_ref_parse(cells)
-      out[[v]] <- if (length(ref$codes)) list(list = ref$list, codes = as.list(ref$codes)) else list(list = ref$list)
+      out[[v]] <- tflspec::.cl_ref_from_cell(cells, paste("variable", v))
       next
     }
     k <- k[!is.na(rows$value[k])]

@@ -9,15 +9,6 @@
 # (.spec_codelist_refs()), so the programs written from the rows (the ARD,
 # the listings, the ARD's hash) never use a list the study no longer has.
 
-# A `list` cell as the reference it is: list(list = <name>, codes = <the
-# codes picked, or NULL: all>) -- tflspec's reading of the cell
-# (.cl_ref_from_cell(): the name before the first ":", the codes after it
-# split at "|")
-.cl_ref_parse <- function(cell) {
-  codes <- if (grepl(":", cell, fixed = TRUE)) .split_bar(sub("^[^:]*:", "", cell))
-  list(list = trimws(sub(":.*$", "", cell)), codes = codes[nzchar(codes)])
-}
-
 # The variables of a report's rows that are references (a `list` cell)
 .cl_ref_vars <- function(rows) {
   if (is.null(rows) || !nrow(rows) || !"list" %in% names(rows)) return(character())
@@ -105,15 +96,15 @@
 }
 
 # The name of the study's list a `list` cell refers to ("SEX: M | F": SEX)
-.cl_ref_name <- function(cell) .cl_ref_parse(cell)$list
+.cl_ref_name <- function(cell) tflspec::.cl_ref_from_cell(cell)$list
 
 # One line of a reference for the refs line over the grid: the variable
 # <- the study's list (and the codes picked, when it takes some)
 .cl_ref_line <- function(variable, cell, t) {
-  ref <- .cl_ref_parse(cell)
+  ref <- tflspec::.cl_ref_from_cell(cell)
   if (length(ref$codes)) {
     sprintf(t("%s \u2190 study list %s (%s)"), variable, ref$list,
-            paste(ref$codes, collapse = ", "))
+            paste(unlist(ref$codes), collapse = ", "))
   } else {
     sprintf(t("%s \u2190 study list %s"), variable, ref$list)
   }
