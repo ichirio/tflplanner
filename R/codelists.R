@@ -263,8 +263,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     }
     if (identical(.normalize_sheet(d, "codelists")[names(shown_now)],
                   .normalize_sheet(shown_now, "codelists")[names(shown_now)])) return()
-    cand <- guarded(set_sheet_rows(rv$p, "codelists", id,
-                                   rbind(keep, d[names(keep)])))
+    cand <- guarded(.spec_put_codelists(rv$p, id, rbind(keep, d[names(keep)])))
     if (!is.null(cand) &&
         !identical(cand$sheets$codelists, rv$p$sheets$codelists)) rv$p <- cand
   })
@@ -347,37 +346,6 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
   c(if (old(p$ard$analysis_data)) "analysis_data",
     if (old(p$sheets$codelists)) "codelists")
 }
-
-# The code list of `variable` (an earlier form of the variables' headings:
-# its values the variables' names): the variables sheet's labels now (a
-# label there wins), and out of the code lists -- the code lists say what
-# the data's values become.  The planner keeps how many it moved
-# (attribute "moved_headings"), for the app to say so once.
-.move_heading_rows <- function(p) {
-  cl <- p$sheets$codelists
-  if (is.null(cl) || !nrow(cl)) return(p)
-  k <- !is.na(cl$variable) & cl$variable == "variable"
-  if (!any(k)) return(p)
-  v <- p$sheets$variables
-  for (i in which(k & !is.na(cl$label))) {
-    hit <- which(v$variable %in% cl$value[i] & v$output_id %in% cl$output_id[i])
-    if (!length(hit)) {
-      v[nrow(v) + 1L, ] <- NA
-      hit <- nrow(v)
-      v$output_id[hit] <- cl$output_id[i]
-      v$variable[hit] <- cl$value[i]
-    }
-    if (is.na(v$label[hit[1L]])) v$label[hit[1L]] <- cl$label[i]
-  }
-  p$sheets$variables <- v
-  p$sheets$codelists <- cl[!k, , drop = FALSE]
-  attr(p, "moved_headings") <- sum(k)
-  p
-}
-
-.moved_headings_msg <- paste(
-  "The code lists' rows of `variable` (the variables' headings) are the table's labels now",
-  "(step %s, a variable's label): moved there.  Save the study to keep it.")
 
 .old_format_msg <- paste(
   "This study is in an old format: its analysis data and code lists are the whole study's, not a report's.",
@@ -530,6 +498,25 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     order = as.character(start + seq_along(values)), stringsAsFactors = FALSE))
 }
 
+# The study's own lists the report takes by a column's name until it writes its
+# own (SR1546: spec/defaults.yml `codelists:`, tflspec's resolved report holds
+# them flagged `open`): list(variable, text, rows), in the study's order.  A
+# report with a list of its own for the column, a data row's `levels:` for it,
+# or a define list on it, has none for that column.
+.codelist_held_lines <- function(p, output_id) {
+  cl <- .tpl_resolved(p, output_id)$codelists
+  held <- Filter(function(x) isTRUE(attr(x, "open")), cl %||% list())
+  lapply(stats::setNames(names(held), names(held)), function(v) {
+    rows <- held[[v]]
+    value <- vapply(rows, function(r) as.character(r$value), "")
+    label <- vapply(rows, function(r) as.character(r$label %||% NA_character_), "")
+    lab <- ifelse(is.na(label) | label == value, "", paste0(" \u2192 ", label))
+    list(variable = v, text = paste0(value, lab, collapse = ", "),
+         rows = data.frame(variable = v, value = value, label = ifelse(is.na(label), value, label),
+                           order = as.character(seq_along(value)), stringsAsFactors = FALSE))
+  })
+}
+
 # The card of a report's code lists: every list it has, what the program
 # makes of the column's values (.codelist_lines()) -- a click opens that
 # column's values and labels in a grid right below (one grid at a time) --
@@ -539,7 +526,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 # whose grid is open; `others`: the report's columns without a list;
 # `tip`: what the card says of the lists.
 .codelist_part_ui <- function(lines, missing, t, ids, tip, open = NULL,
-                              others = character()) {
+                              others = character(), held = list()) {
   pick_js <- function(v) sprintf("Shiny.setInputValue('%s', %s, {priority: 'event'})",
                                  ids[["pick"]], encodeString(v, quote = "'"))
   shiny::div(
@@ -567,6 +554,21 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
                              sprintf(t("study list: %s"), l$ref))),
             shiny::tags$td(l$text))
         }))),
+    # the study's lists the report takes by a column's name: they hold until the
+    # report has a list of its own (one click writes it, to change it)
+    if (length(held)) shiny::tags$table(
+      class = "table table-sm small mb-0 mt-1 rp-cl-held",
+      shiny::tags$tbody(lapply(held, function(l) shiny::tags$tr(
+        shiny::tags$td(class = "fw-semibold text-nowrap", l$variable,
+                       shiny::span(class = "badge text-bg-light border fw-normal ms-1",
+                                   t("study list"))),
+        shiny::tags$td(class = "text-muted", l$text),
+        shiny::tags$td(class = "text-end text-nowrap", shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-outline-primary py-0",
+          title = t("The report keeps its own copy of this list, which you can change; the study's list is no longer used here."),
+          onclick = sprintf("Shiny.setInputValue('%s', %s, {priority: 'event'})",
+                            ids[["own"]], encodeString(l$variable, quote = "'")),
+          t("Write it in this report"))))))),
     # one for another column (the card stays low where there is none yet)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mt-1",
@@ -574,7 +576,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
         class = "rp-cl-new", style = "width: 17rem; max-width: 100%;",
         shiny::selectizeInput(ids[["new"]], NULL, c("", others), width = "100%",
                               options = list(placeholder = t("A code list for another column...")))),
-      if (!length(lines)) shiny::span(
+      if (!length(lines) && !length(held)) shiny::span(
         class = "small text-muted",
         t("No code list yet: the values print as the data has them."))),
     lapply(names(missing), function(v) shiny::div(
@@ -714,9 +716,24 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     n_before <- if (length(at)) at[1L] - 1L else nrow(keep)
     rows <- rbind(keep[seq_len(n_before), , drop = FALSE], mine[names(keep)],
                   keep[setdiff(seq_len(nrow(keep)), seq_len(n_before)), , drop = FALSE])
-    cand <- guarded(set_sheet_rows(rv$p, "codelists", id, rows))
+    cand <- guarded(.spec_put_codelists(rv$p, id, rows))
     if (!is.null(cand) &&
         !identical(cand$sheets$codelists, rv$p$sheets$codelists)) rv$p <- cand
+  })
+  # the study's list the report takes by the column's name, written in the report: the
+  # report's own list then holds, as it is edited (SR1546)
+  shiny::observeEvent(input[[ids[["own"]]]], {
+    v <- input[[ids[["own"]]]]
+    id <- report()
+    shiny::req(has_study(), id, v)
+    l <- .codelist_held_lines(rv$p, id)[[v]]
+    shiny::req(l)
+    p2 <- guarded(set_codelist(rv$p, id, l$rows))
+    if (is.null(p2)) return()
+    rv$p <- p2
+    bump()
+    open(v)
+    notify(sprintf(t("%s's code list of %s: written in this report from the study's list; change it here."), id, v))
   })
   shiny::observeEvent(input[[ids[["add"]]]], {
     v <- input[[ids[["add"]]]]
@@ -743,7 +760,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
   c(edit = edit, add = paste0(stem, "_add"),
     pick = paste0(stem, "_pick"), new = paste0(stem, "_new"),
     close = paste0(stem, "_close"), detail = paste0(stem, "_detail"),
-    hot = paste0(stem, "_hot"))
+    hot = paste0(stem, "_hot"), own = paste0(stem, "_own"))
 }
 
 # The place's columns that have no code list yet (to start one)

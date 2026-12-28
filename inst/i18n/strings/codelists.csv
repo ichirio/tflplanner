@@ -30,3 +30,7 @@
 "No code list yet: the values print as the data has them.","コードリストはまだありません。値はデータのまま出ます。"
 "Used in this report only (the study's code lists are on the Data tab). The program puts them on the data where it is made (set_levels()): each column a factor in the list's order, its values the labels. A value a list does not have stops the program.","この帳票だけで使います（試験のコードリストは「データ」タブにあります）。プログラムは、データを作る所でこのコードリストを付けます（set_levels()）。列はコードリストの順の factor になり、値はラベルになります。コードリストに無い値があると、プログラムは止まります。"
 "Code lists: the columns of %s's data","コードリスト：%s のデータの列"
+"study list","試験のコードリスト"
+"The report keeps its own copy of this list, which you can change; the study's list is no longer used here.","この帳票に、このリストの写しを持たせます。写しは変更できます。この帳票では、試験のコードリストは使われなくなります。"
+"Write it in this report","この帳票に書き出す"
+"%s's code list of %s: written in this report from the study's list; change it here.","%s の %s のコードリスト：試験のコードリストから、この帳票に書き出しました。ここで変更できます。"

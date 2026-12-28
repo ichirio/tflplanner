@@ -145,7 +145,7 @@ set_codelist <- function(x, output_id, rows) {
   for (k in setdiff(names(old), names(rows))) {
     rows[[k]] <- rep(NA_character_, nrow(rows))
   }
-  set_sheet_rows(x, "codelists", output_id, rbind(old, rows[names(old)]))
+  .spec_put_codelists(x, output_id, rbind(old, rows[names(old)]))
 }
 
 # a code list's columns (the codelists sheet's, without its report and note)

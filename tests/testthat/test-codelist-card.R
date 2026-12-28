@@ -142,3 +142,33 @@ test_that("a template report's rows: its datasets, and what each keeps", {
   k <- .tpl_kept_data(rows, NULL, function(x) d[[x]])
   expect_false(any(vapply(k, function(x) "AESEV" %in% names(x), NA)))
 })
+
+test_that("the study's own list of a column the report reads holds, shown until the report writes its own (SR1546)", {
+  skip_on_cran()
+  local_home()
+  s <- card_study("CARD2")
+  writeLines(c("codelists:", "  SEX:", "    - {value: M, label: Study Male}", "    - {value: F, label: Study Female}"),
+             file.path(s$path, "spec", "defaults.yml"))
+  writeLines(c("id: T1", "kind: table", "template:", "  name: tflspec_v1/t_dm_baseline",
+               "  by: TRT01A", "  categorical: SEX", "label: Fictional table", "data:", "- id: adsl_sub", "  from: ADSL",
+               "  population: SAF"), file.path(s$path, "spec", "outputs", "T1.yml"))
+  s <- reload_from_spec(s)
+  held <- .codelist_held_lines(s$planner, "T1")
+  skip_if(!"SEX" %in% names(held), "this report reads no SEX column here")
+  expect_identical(held$SEX$text, "M → Study Male, F → Study Female")
+  expect_identical(held$SEX$rows$value, c("M", "F"))
+  shiny::testServer(server_for("CARD2"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "data", target = "T1")
+    h <- output$rep_cl$html
+    expect_match(h, "Study Male", fixed = TRUE)
+    expect_match(h, "rep_cl_own", fixed = TRUE)
+    # (writing it: the report's own list, the study's no longer held here)
+    session$setInputs(rep_cl_own = "SEX")
+    cl <- sheet_rows(shiny::isolate(rv$p), "codelists", "T1")
+    expect_identical(cl$value[cl$variable == "SEX"], c("M", "F"))
+    expect_identical(cl$label[cl$variable == "SEX"], c("Study Male", "Study Female"))
+    expect_length(.codelist_held_lines(shiny::isolate(rv$p), "T1"), 0L)
+    expect_false(grepl("rep_cl_own", output$rep_cl$html, fixed = TRUE))
+  })
+})

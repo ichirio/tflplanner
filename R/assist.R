@@ -631,10 +631,15 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #' @export
 fill_variables <- function(x, output_id, meta,
                            max_levels = as.integer(.std_setting("max_levels", "30"))) {
-  rows <- sheet_rows(x, "variables", output_id)
-  rows$output_id <- NULL
+  .stop_part(output_id)
+  its <- builder_items(x, output_id, meta)
+  lv <- .builder_args(its, "plan_levels") %||% list()
+  heads <- .builder_args(its, "plan_labels")[["variable"]] %||% list()
+  heads <- as.list(heads)
+  ord <- unlist(lv[["variable"]])
+  lv[["variable"]] <- NULL
+  was <- list(lv = lv, heads = heads, ord = ord)
   changed <- 0L
-  nxt <- suppressWarnings(max(c(0, as.numeric(rows$order)), na.rm = TRUE))
   # the column keys and the analysis variables; a hierarchy key (SOC, PT)
   # is ordered by the table's sort, not by a list of levels
   by <- meta$keys[intersect(meta$by, names(meta$keys))]
@@ -654,33 +659,31 @@ fill_variables <- function(x, output_id, meta,
       stringsAsFactors = FALSE))
   for (i in seq_len(nrow(want))) {
     w <- want[i, ]
-    j <- which(rows$variable %in% w$variable)
-    if (!length(j)) {
-      new <- rows[0, ][1, ]
-      new$variable <- w$variable
-      new$levels <- w$levels
-      new$label <- w$label
-      if (w$analysis) {
-        nxt <- nxt + 1
-        new$order <- as.character(nxt)
-      }
-      rows <- rbind(rows, new)
-      changed <- changed + 1L
-    } else {
-      j <- j[1L]
-      hit <- FALSE
-      if (is.na(rows$levels[j]) && !is.na(w$levels)) {
-        rows$levels[j] <- w$levels
-        hit <- TRUE
-      }
-      if (is.na(rows$label[j]) && !is.na(w$label)) {
-        rows$label[j] <- w$label
-        hit <- TRUE
-      }
-      changed <- changed + hit
+    v <- w$variable
+    given <- v %in% c(names(lv), names(heads), as.character(ord))
+    hit <- !given
+    if (is.null(lv[[v]]) && !is.na(w$levels)) {
+      lv[[v]] <- as.list(.split_bar(w$levels))
+      hit <- TRUE
     }
+    if (is.null(heads[[v]]) && !is.na(w$label)) {
+      heads[[v]] <- w$label
+      hit <- TRUE
+    }
+    if (!given && w$analysis) ord <- c(ord, v)
+    changed <- changed + hit
   }
-  x <- set_sheet_rows(x, "variables", output_id, rows)
+  set <- list()
+  if (!identical(lv, was$lv) || !identical(ord, was$ord)) {
+    lv <- c(if (length(ord)) list(variable = as.list(ord)), lv)
+    set[[length(set) + 1L]] <- list(fn = "plan_levels", args = lv)
+  }
+  if (!identical(heads, was$heads)) {
+    lb <- .builder_args(its, "plan_labels") %||% list()
+    lb[["variable"]] <- heads
+    set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
+  }
+  if (length(set)) x <- .spec_set_items(x, output_id, set)
   attr(x, "changed") <- changed
   x
 }
@@ -688,29 +691,34 @@ fill_variables <- function(x, output_id, meta,
 #' @rdname fill_variables
 #' @noRd
 fill_tables <- function(x, output_id, meta) {
-  rows <- sheet_rows(x, "tables", output_id)
-  rows$output_id <- NULL
-  if (!nrow(rows)) rows[1, ] <- NA
-  sug <- list(cols = if (length(meta$by)) .join(meta$by))
+  .stop_part(output_id)
+  its <- builder_items(x, output_id, meta)
+  tp <- .builder_args(its, "table_plan") %||% list()
+  as_args <- function(v) if (length(v) == 1L) v else as.list(v)
   h <- meta$hierarchy
+  sug <- list(cols = if (length(meta$by)) as_args(meta$by))
+  sort <- NULL
   if (length(h)) {
     outer <- h[-length(h)]
-    sug$rows <- if (length(outer)) {
-      .join(paste0("group", seq_along(outer), " = ", outer))
-    }
-    sug$label <- paste("label =", h[length(h)])
-    sug$sort <- ".overall | group1 | .depth | -n | label"
+    sug$rows <- if (length(outer)) as.list(stats::setNames(outer, paste0("group", seq_along(outer))))
+    sug$label <- h[length(h)]
+    sort <- c(".overall", "group1", ".depth", "-n", "label")
   } else {
-    sug$rows <- "group = variable"
+    sug$rows <- list(group = "variable")
   }
   changed <- 0L
   for (k in names(sug)) {
-    if (!is.null(sug[[k]]) && is.na(rows[[k]][1L])) {
-      rows[[k]][1L] <- sug[[k]]
+    if (!is.null(sug[[k]]) && is.null(tp[[k]])) {
+      tp[[k]] <- sug[[k]]
       changed <- changed + 1L
     }
   }
-  x <- set_sheet_rows(x, "tables", output_id, rows)
+  set <- if (changed) list(list(fn = "table_plan", args = tp))
+  if (!is.null(sort) && is.null(.builder_args(its, "plan_sort"))) {
+    set <- c(set, list(list(fn = "plan_sort", args = as.list(sort))))
+    changed <- changed + 1L
+  }
+  if (length(set)) x <- .spec_set_items(x, output_id, set)
   attr(x, "changed") <- changed
   x
 }
@@ -801,24 +809,27 @@ header_presets <- function() {
 #'   rows.
 #' @noRd
 add_preset <- function(x, output_id, preset, variable = NULL) {
+  .stop_part(output_id)
   if (preset %in% names(cell_presets())) {
-    sheet <- "cells"
     new <- cell_presets()[[preset]]
     if (!is.null(variable) && nzchar(variable)) new$variable <- variable
-    rows <- sheet_rows(x, sheet, output_id)
-    rows$output_id <- NULL
-    key <- function(d) paste(d$variable, d$context %||% NA, d$row)
-    new <- .normalize_sheet(new, sheet)
-    new$output_id <- NULL
-    rows <- rbind(rows[!key(rows) %in% key(new), , drop = FALSE], new)
-  } else if (preset %in% names(header_presets())) {
-    sheet <- "col_header"
-    rows <- .normalize_sheet(header_presets()[[preset]], sheet)
-    rows$output_id <- NULL
-  } else {
-    stop("No preset '", preset, "'.", call. = FALSE)
+    pc <- .builder_args(builder_items(x, output_id), "plan_cells") %||% list()
+    for (v in unique(new$variable)) {
+      r <- new[new$variable %in% v, , drop = FALSE]
+      rows <- stats::setNames(lapply(seq_len(nrow(r)), function(i)
+        .with_digits(r$template[i], .row_digits(r$template[i], r$digits[i]))), r$row)
+      old <- pc[[v]]
+      keep <- if (is.list(old) && !is.null(names(old)) && all(nzchar(names(old)))) old else list()
+      pc[[v]] <- c(keep[!names(keep) %in% names(rows)], rows)
+    }
+    return(.builder_item_write(x, output_id, "plan_cells", pc))
   }
-  set_sheet_rows(x, sheet, output_id, rows)
+  if (preset %in% names(header_presets())) {
+    rows <- .normalize_sheet(header_presets()[[preset]], "col_header")
+    # (the report's own column header replaces the default one whole)
+    return(.builder_item_write(x, output_id, "plan_col_header", list(header = .header_list(rows))))
+  }
+  stop("No preset '", preset, "'.", call. = FALSE)
 }
 
 # -------------------------------------------------------------- choices

@@ -88,7 +88,6 @@
   if (any(diff$status != "same")) stop(.spec_changed_condition(diff))
   # (its reports' own files too, as when it is opened)
   s <- .spec_attach(.study_from_state(st))
-  s$planner <- .move_heading_rows(s$planner)
   s
 }
 

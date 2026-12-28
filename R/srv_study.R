@@ -398,11 +398,6 @@
       shiny::showNotification(t(.old_format_msg), type = "warning",
                               duration = .note_secs, id = "study_note_old_format")
     }
-    # the variables' headings moved from the code lists: said once
-    if (!is.null(attr(s$planner, "moved_headings"))) {
-      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message",
-                              duration = .note_secs, id = "study_note_headings")
-    }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
     rv$spec <- s$spec
