@@ -942,6 +942,11 @@
                       .error_text(e, t), easyClose = TRUE))
                     NULL
                   },
+                  # (open as last saved, its files not read: what is wrong in them)
+                  tflplanner_spec_invalid = function(e) {
+                    if (leaves) ask_go(.error_text(e, t)) else spec_modal()
+                    NULL
+                  },
                   error = function(e) {
                     said <- .save_refused_text(e, mine, rv$saved, t)
                     if (leaves) ask_go(said) else notify(said, "error", .error_note_id(e))
