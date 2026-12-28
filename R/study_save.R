@@ -106,6 +106,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  # (open as last saved, its files not read: its view has none of their
+  # templates and lines, and written whole it would take them from every report)
+  if (spec == "check" && identical(study$spec$status, "invalid")) {
+    stop(.spec_invalid_condition(study$spec$problems, study$spec))
+  }
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))

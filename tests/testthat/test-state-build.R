@@ -258,6 +258,46 @@ test_that("8-4-8-1: a template report with a required value not given yet is unf
   expect_match(s$spec$problems$message, "gone_arg", fixed = TRUE)
 })
 
+test_that("8-4-8-1: a study open as last saved, its files not read, is not saved over them", {
+  x <- .sb_study()
+  r <- paste0("spec/outputs/", x$id, ".yml")
+  y <- readLines(file.path(x$path, r), encoding = "UTF-8")
+  writeLines(append(y, "  gone_arg: yes", grep("^  name: ", y)[1L]), file.path(x$path, r), useBytes = TRUE)
+  .sb_other(x, r)
+  now <- function() .save_snapshot(x$path)
+  before <- now()
+  s <- .sb_open(x)
+  expect_identical(s$spec$status, "invalid")
+  mine <- s
+  mine$planner$outputs$description[1L] <- "Edited"
+  e <- tryCatch(suppressMessages(save_study(mine, home = x$home, base = s)), error = identity)
+  expect_s3_class(e, "tflplanner_spec_invalid")
+  expect_match(conditionMessage(e), "gone_arg", fixed = TRUE)
+  expect_identical(now(), before)
+  # in the app: the lines to change are shown, the edit stays
+  shown <- character()
+  local_mocked_bindings(showModal = function(ui, ...) shown <<- c(shown, as.character(ui)), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    p <- rv$p
+    p$outputs$description[1L] <- "Edited"
+    rv$p <- p
+    session$flushReact()
+    shown <<- character()
+    session$setInputs(save = 1)
+    expect_match(paste(shown, collapse = ""), "gone_arg", fixed = TRUE)
+    expect_identical(rv$p$outputs$description[1L], "Edited")
+  }))
+  expect_identical(now(), before)
+  # the file put right and read again: saved
+  writeLines(y, file.path(x$path, r), useBytes = TRUE)
+  s <- suppressMessages(reload_from_spec("SAMPLE-01", home = x$home))
+  s$planner$outputs$description[1L] <- "Edited"
+  s <- suppressMessages(save_study(s, home = x$home))
+  expect_identical(.sb_open(x)$planner$outputs$description[1L], "Edited")
+})
+
 test_that("8-4-8-1: files nobody changed, a package OLDER than the study was last opened with: updating is the advice", {
   x <- .sb_study()
   .sb_open(x)
