@@ -127,61 +127,151 @@
 # a variable's name where the report does not define the variable (rows
 # flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
 # rows of the reports.  NULL when there are none.
-.study_codelists <- function(p) {
+# `ids`: these reports' rows only (NULL: every report's).  Each report's rows
+# are kept with what they are made from and made again only when that is no
+# longer identical(): the report's object, its own list rows, what it reads
+# (.report_reads()), the study lists it names, the study's other parts and
+# the series copy.  No ARD definition is made for them.
+.study_codelists <- function(p, ids = NULL) {
   if (is.null(p$spec)) {
     cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
-    return(.cl_rows_or_null(.codelists_of_reports(cl)))
+    cl <- .cl_rows_or_null(.codelists_of_reports(cl))
+    if (!is.null(ids) && !is.null(cl)) cl <- .cl_rows_or_null(cl[cl$output_id %in% ids, , drop = FALSE])
+    return(cl)
   }
   sp <- .spec_now(p)
   # (the rows of the reports' own lists: the view of the object the planner
   # keeps in step with it, .spec_now(); a row's `note` has no place in the object)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
   rows <- rows[setdiff(names(rows), "note")]
-  one <- function(ids) {
-    # (the whole definition: the one read the app keeps; one report's part: read as asked)
-    spec <- if (!is.null(p$ard)) {
-      if (length(ids) == length(sp$outputs)) .ard_spec_last(p$ard) else .ard_spec(.ard_of_reports(p$ard, ids))
-    }
-    tflspec::.report_codelists(sp$study, sp$outputs[names(sp$outputs) %in% ids],
-                               if (is.data.frame(rows) && "output_id" %in% names(rows)) rows[rows$output_id %in% ids, , drop = FALSE] else rows,
-                               spec = spec)
+  of <- function(keep) {
+    if (!is.data.frame(rows) || !"output_id" %in% names(rows)) return(rows)
+    d <- rows[keep(rows$output_id), , drop = FALSE]
+    rownames(d) <- NULL
+    d
   }
-  ids <- names(sp$outputs)
-  # (the same object, rows and definition as the last time: the same lists, kept
-  # for the last few asks -- the page, the programs, the preview and the
-  # fingerprint all ask)
-  key <- rlang::hash(list(sp$study, sp$outputs, rows, if (!is.null(p$ard)) unclass(p$ard)))
-  hit <- .cl_memo$entries[[key]]
-  if (!is.null(hit)) return(hit$value)
-  cl <- tryCatch(one(ids), tflspec_spec_error = function(e) {
-    # (one report's definition that is not valid is its own fault: its lists
-    # are left out, its program and its status say the error; the others'
-    # lists are as they are)
-    parts <- lapply(ids, function(id) tryCatch(one(id), tflspec_spec_error = function(e) NULL))
-    do.call(rbind, parts[!vapply(parts, is.null, NA)])
+  have <- names(sp$outputs)
+  asked <- if (is.null(ids)) have else have[have %in% ids]
+  toc <- sp$study$toc$outputs %||% list()
+  toc_ids <- vapply(toc, function(e) e$id %||% NA_character_, "")
+  asked <- asked[order(match(asked, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(asked))]
+  lists <- sp$study$codelists
+  own_lists <- names(.own_codelists(lists))
+  # (the study but its lists, its TOC and what says when it was saved: each
+  # report takes its own of the first two)
+  study <- sp$study
+  study[c("codelists", "toc")] <- NULL
+  if (is.list(study$study) && !is.data.frame(study$study)) {
+    study$study[c("created", "updated", "tflplanner", "packages")] <- NULL
+  }
+  series <- .program_key_series(p)
+  read_vars <- .tflspec_fn(".ard_read_vars")
+  report_codelists <- .tflspec_fn(".report_codelists")
+  reads <- .report_reads(p, asked, sp$outputs)
+  keys <- stats::setNames(paste(sp$study$dir, asked), asked)
+  inputs <- lapply(stats::setNames(nm = asked), function(id) {
+    o <- sp$outputs[[id]]
+    mine <- of(function(x) x %in% id)
+    a <- reads[[id]]$ard$analyses
+    # (the study's lists the report names: those its own rows or `codelists:`
+    # refer to, and those of a variable it reads and has no list of its own for)
+    refs <- unlist(lapply(names(o$codelists), function(v) {
+      x <- o$codelists[[v]]
+      if (is.list(x) && any(c("list", "codes") %in% names(x))) x$list %||% v
+    }))
+    named <- c(setdiff(read_vars(as.list(a)), c(mine$variable, names(o$codelists))), mine$list, refs)
+    named <- intersect(names(lists), named)
+    list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
   })
-  cl <- .cl_rows_or_null(cl)
-  .cl_memo$entries <- utils::head(c(stats::setNames(list(list(value = cl)), key), .cl_memo$entries), 3L)
-  cl
+  stale <- asked[!vapply(asked, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
+  # (several to make: the whole view read once, which the app keeps; one, or
+  # a view one report's rows stop: that report's rows alone)
+  whole <- if (length(stale) > 1L && !is.null(p$ard)) {
+    tryCatch(.ard_spec_last(p$ard), tflspec_spec_error = function(e) NULL)
+  }
+  # (several to make: one read of them all, then cut by report; a report
+  # that stops it: each alone)
+  cols <- lapply(reads, function(r) r$header_cols)
+  together <- if (length(stale) > 1L && !is.null(whole)) {
+    tryCatch(report_codelists(sp$study, sp$outputs[stale], of(function(x) x %in% stale), spec = whole,
+                              header_cols = cols),
+             tflspec_spec_error = function(e) NULL)
+  }
+  for (id in stale) {
+    .cl_memo$made <- .cl_memo$made + 1L
+    value <- if (!is.null(together)) {
+      d <- together[together$output_id %in% id, , drop = FALSE]
+      rownames(d) <- NULL
+      d
+    } else {
+      # (a report whose definition is not valid is its own fault: its lists
+      # are left out, its program and its status say the error)
+      tryCatch(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
+                                spec = whole %||% if (!is.null(p$ard)) .ard_spec(reads[[id]]$ard),
+                                header_cols = cols),
+               tflspec_spec_error = function(e) NULL)
+    }
+    .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value)
+  }
+  parts <- lapply(asked, function(id) .cl_memo$reports[[keys[[id]]]]$value)
+  # (rows of a report that has no object: kept, last)
+  rest <- of(function(x) !is.na(x) & !x %in% have & (is.null(ids) | x %in% ids))
+  if (NROW(rest)) parts <- c(parts, list(report_codelists(sp$study, list(), rest)))
+  cl <- do.call(rbind, parts)
+  if (!is.null(cl)) rownames(cl) <- NULL
+  .cl_rows_or_null(cl)
 }
 
+# (`reports`: each report's rows with what they were made from; `made`: how
+# many times a report's rows were made, the tests' count)
 .cl_memo <- new.env(parent = emptyenv())
-.cl_memo$entries <- list()
+.cl_memo$reports <- list()
+.cl_memo$made <- 0L
+
+# What the reports `ids` (of the objects `outputs`) read, the templates filled
+# in: the one place that reads the view for their code lists.  Needed of each
+# analysis of a report: `by`, `strata`, `variables`, `args`, `code`, `post`
+# (and an item's `ards`); of its data rows, and those of no report:
+# `output_id`, `data_id`, `levels`; what the study shares, for the rows to
+# read as a definition; and the columns of its column header, noted when its
+# template was filled in (.keep_header_cols()).  The view is made from the
+# object; fed from the object later, the callers do not see it.  By id,
+# list(ard =, the view's ARD sheets cut to the report, NULL with no view;
+# header_cols =, NULL when not noted: tflspec resolves the report for them).
+.report_reads <- function(p, ids, outputs) {
+  series <- .series_copy_md5(p$spec$study$dir)
+  lapply(stats::setNames(nm = ids), function(id) {
+    ard <- p$ard
+    for (n in names(ard)) {
+      x <- ard[[n]]
+      if (is.data.frame(x) && "output_id" %in% names(x)) {
+        x <- x[is.na(x$output_id) | x$output_id %in% id, , drop = FALSE]
+        rownames(x) <- NULL
+        ard[[n]] <- x
+      }
+    }
+    kept <- .header_cols_memo$by[[paste(p$spec$study$dir, id)]]
+    same <- !is.null(kept) && identical(kept$series, series) && identical(kept$of, .header_cols_of(outputs[[id]]))
+    list(ard = ard, header_cols = if (same) kept$cols)
+  })
+}
+
+# The columns of a report's column header as its filled-in template `full` has
+# them, noted with what they come from (the report's object `o` but its page
+# and its added analyses, which no column header reads, and the series copy):
+# the same resolve that makes the view's rows, so none is made again for them
+.keep_header_cols <- function(dir, o, full) {
+  .header_cols_memo$by[[paste(dir, o$id)]] <- list(of = .header_cols_of(o), series = .series_copy_md5(dir),
+                                                  cols = .tflspec_fn(".header_n_cols")(full$content))
+}
+.header_cols_of <- function(o) o[setdiff(names(o), c("page", "ard"))]
+.header_cols_memo <- new.env(parent = emptyenv())
+.header_cols_memo$by <- list()
 
 .cl_rows_or_null <- function(cl) {
   if (is.null(cl) || !nrow(cl)) return(NULL)
   cl <- cl[!is.na(cl$variable) & !is.na(cl$value), , drop = FALSE]
   if (nrow(cl)) cl
-}
-
-# The ARD definition of some reports only (its tables with a report column
-# cut to them; what the study shares stays)
-.ard_of_reports <- function(ard, ids) {
-  for (n in names(ard)) {
-    x <- ard[[n]]
-    if (is.data.frame(x) && "output_id" %in% names(x)) ard[[n]] <- x[x$output_id %in% ids, , drop = FALSE]
-  }
-  ard
 }
 
 # The app's own reading of a row, for its forms (the engine reads them the
@@ -484,7 +574,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
   }
   code <- .ard_spec_code(.with_figures(spec, study$planner), output_id = output_id,
                         save = is.null(output_id), dir = study$path,
-                        codelists = .study_codelists(study$planner))
+                        codelists = .study_codelists(study$planner, output_id))
   if (is.null(output_id)) code <- .ard_no_collect(code)
   tmp <- tempfile("ard")
   dir.create(tmp)
@@ -634,7 +724,7 @@ study_ard_rows <- function(study, output_id) {
 # fingerprint).  NA for one that cannot be worked out.  Kept by each report's
 # own part of the definition (.ard_hashes()).
 .ard_hash_variants <- function(study, ids) {
-  cl <- .study_codelists(study$planner)
+  cl <- .study_codelists(study$planner, ids)
   first <- .ard_fp_spec(study)
   same <- function(x) identical(unclass(x), unclass(first))
   vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),

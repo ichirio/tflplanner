@@ -83,7 +83,10 @@
     # (a code report, which names its kind's style, is its items already:
     # as tflspec's own expanding leaves it, PR-3b)
     if (!.names_template(o, study$dir)) return(o)
-    tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
+    full <- tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) NULL)
+    if (is.null(full)) return(o)
+    .keep_header_cols(study$dir, o, full)
+    full
   })
   # (what the sheets cannot hold is the view's loss only: a save keeps the
   # spec's own text for whatever the edits do not change (.spec_sync()),
