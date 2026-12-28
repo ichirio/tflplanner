@@ -15,9 +15,10 @@
   hda_of <- function(id) {
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp)) return(NULL)
-    prm <- .tpl_params(tp$name)
-    a <- names(prm)[vapply(prm, .tpl_is_header, NA)][1L]
-    if (is.na(a)) return(NULL)
+    # (none too when the template is not there)
+    a <- names(Filter(.tpl_is_header, .tpl_params(tp$name)))
+    if (!length(a)) return(NULL)
+    a <- a[1L]
     list(id = id, name = tp$name, a = a, args = tp$args, iid = tpl_iid(tp$name, a))
   }
   hda_fid <- function(iid) function(x) paste0(iid, "__", x)
