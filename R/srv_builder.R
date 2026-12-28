@@ -1207,10 +1207,9 @@
     it <- bform$items[[at[1L]]]
     shiny::req(isTRUE(it$present) || isTRUE(it$added))
     e <- if (length(e) != 1L || is.na(e) || !nzchar(trimws(e))) NA_character_ else trimws(e)
-    # (the condition as the builder writes it: the same one read back,
-    # written another way, is no change)
+    # (the field's own echo: the text it was given, word for word)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (.cond_echo_same(e, old)) return()
+    if (identical(e, trimws(old))) return()
     args <- it$args %||% list()
     # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
     args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)
