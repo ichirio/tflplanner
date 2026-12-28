@@ -667,7 +667,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 toc_apply <- function(x, spec, changes, use_toc = character(), types = character(),
                       last = changes$last,
                       title_offset = changes$title_offset %||% toc_title_offset(x),
-                      populations = character(), make_data = FALSE, again = FALSE) {
+                      populations = character(), make_data = FALSE, again = FALSE, tick = NULL) {
   spec <- .toc_as_taken(x, spec)
   rep <- changes$reports
   new_ids <- rep$output_id[rep$status == "new"]
@@ -693,7 +693,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     given <- lapply(stats::setNames(nm = new_ids), function(id) {
       c(list(label = tk[[id]]$REPORT_LABEL, section = tk[[id]]$OUTPUT_SECTION), lapply(keys, function(k) k[[id]]))
     })
-    x <- .spec_add_outputs(x, lapply(new_ids, function(id) .new_code_output(x, id, kinds[[id]])), given, at = "end")
+    x <- .spec_add_outputs(x, lapply(new_ids, function(id) .new_code_output(x, id, kinds[[id]])), given, at = "end", tick = tick)
   }
   for (id in new_ids) {
     for (sh in .toc_sheets) {

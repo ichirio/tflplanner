@@ -661,7 +661,10 @@
                  paste(inf$output_id[iuse], "info", inf$name[iuse], sep = "|"))
     off <- toc_offset()
     last <- toc_last_now()
-    p <- guarded(toc_apply(rv$p, sp, ch, use_toc = use_toc,
+    # (the count the page's busy ring shows while the reports are made)
+    tick <- function(i, n) session$sendCustomMessage("rp-count", sprintf("%d / %d", i, n))
+    on.exit(session$sendCustomMessage("rp-count", ""), add = TRUE)
+    p <- guarded(toc_apply(rv$p, sp, ch, use_toc = use_toc, tick = tick,
                            types = types[!is.na(types)],
                            populations = toc_pop_chosen(),
                            make_data = isTRUE(input[[toc_id("make_data")]]),

@@ -121,3 +121,13 @@ test_that("a row that cannot be a report is refused with its reason, and nothing
   expect_identical(ti_files(s2)[["spec/toc.yml"]], ti_files(s)[["spec/toc.yml"]])
   expect_identical(p$outputs$output_id, "T-1")
 })
+
+test_that("a TOC taken in tells how far it is: one count a new report, the last is all of them", {
+  local_home()
+  s <- new_study("TI-TICK", planner = new_planner())
+  sp <- ti_toc(c("T-1,Table,One,,", "T-2,Table,Two,,", "L-1,Listing,Three,,"))
+  seen <- list()
+  p <- toc_apply(s$planner, sp, toc_changes(s$planner, sp), tick = function(i, n) seen[[length(seen) + 1L]] <<- c(i, n))
+  expect_identical(seen, list(c(1L, 3L), c(2L, 3L), c(3L, 3L)))
+  expect_identical(p$outputs$output_id, c("T-1", "T-2", "L-1"))
+})

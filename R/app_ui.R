@@ -89,6 +89,11 @@ body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
   border-radius: 50%; pointer-events: none; visibility: hidden;
   animation: rp-spin .75s linear infinite; }
 html.rp-ring body::before { visibility: visible; }
+/* a count under the ring (a long job says how far it is: data-rp-count on
+   the page, set by the server) */
+html[data-rp-count]:not([data-rp-count='']) body::after { content: attr(data-rp-count);
+  display: flex; align-items: center; justify-content: center; padding-top: 4.5rem;
+  font-size: 1.1rem; color: var(--bs-primary, #0d6efd); }
 /* ... and from the page's load till the session's first screen is drawn
    (rp-starting, .updating_js): nothing to click before what it needs is there */
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
@@ -838,6 +843,8 @@ app_ui <- function(lang = "en") {
                               sub("drag to resize", t("drag to resize"), .split_js, fixed = TRUE))),
                             shiny::tags$style(shiny::HTML(.error_note_css)),
                             shiny::tags$script(shiny::HTML(.error_note_js)),
+                            shiny::tags$script(shiny::HTML(
+                              "Shiny.addCustomMessageHandler('rp-count', function(x) { document.documentElement.setAttribute('data-rp-count', x || ''); });")),
                             shiny::tags$style(shiny::HTML(.result_tabs_css)),
                             shiny::tags$style(shiny::HTML(.preview_col_css)),
                             shiny::tags$style(shiny::HTML(.builder_cards_css)),

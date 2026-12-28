@@ -97,7 +97,9 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 # `outputs` tfl_outputs; `given`, by id, the toc line's keys (label, section,
 # population, file, program, datasets) the report has.  One change of the
 # TOC for all of them.
-.spec_add_outputs <- function(p, outputs, given = list(), at = c("natural", "end")) {
+# `tick(i, n)`, when given, is told after each report's file is made (the
+# screen's count while a long TOC is taken in)
+.spec_add_outputs <- function(p, outputs, given = list(), at = c("natural", "end"), tick = NULL) {
   at <- match.arg(at)
   p <- .spec_in_step(p)
   ids <- vapply(outputs, function(o) o$id, "")
@@ -110,7 +112,10 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
     if (identical(at, "end") && is.null(e[[o$id]])) e[[o$id]] <- entry else e <- .toc_entry_in(e, entry)
   }
   p <- .spec_set_toc(p, e)
-  for (o in outputs) p <- .spec_set_output(p, o$id, o)
+  for (i in seq_along(outputs)) {
+    p <- .spec_set_output(p, outputs[[i]]$id, outputs[[i]])
+    if (!is.null(tick)) tick(i, length(outputs))
+  }
   .list_from_toc(p)
 }
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
