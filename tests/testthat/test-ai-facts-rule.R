@@ -409,6 +409,28 @@ test_that("a study's code list taken by name: a value of one subject in its sent
   }
 })
 
+test_that("a value with a line break in such a sentence: nothing of the values goes, on no line", {
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames())
+  tpl <- getFromNamespace(".check_sentences", "tflspec")
+  values <- "\"Headache\", \"Bitten\nby dog\", \"Rash\r\nafter soap\""
+  k36 <- function(k) sprintf(tpl[[k]], "AETERM == \"COVID\"", "AETERM", "\"COVID\"", values)
+  k31 <- function(k) {
+    args <- if (grepl("_none", k)) c("AETERM", "AETERM", values) else c("AETERM", values, "AETERM")
+    do.call(sprintf, c(list(tpl[[k]]), as.list(args)))
+  }
+  messages <- c(vapply(c("K36", "K36_more"), k36, ""),
+                vapply(c("K31_unlisted", "K31_unlisted_more", "K31_none", "K31_none_more"), k31, ""))
+  for (k in names(messages)) {
+    said <- .ai_values_said(messages[[k]], "x")
+    expect_no_match(said, "Bitten|by dog|Rash|after soap|Headache", info = k)
+    expect_match(said, "not listed", fixed = TRUE, info = k)
+  }
+  # a whole line that stands before the sentence stays
+  two <- .ai_values_said(paste0("Fix the draft:\n", messages[["K31_unlisted"]]), "x")
+  expect_match(two, "^Fix the draft:\n")
+  expect_no_match(two, "Bitten|by dog|Rash|after soap")
+})
+
 test_that("the other messages with values: a build's list, a level of the worst, what one subject has here and there", {
   testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames(), .ai_subject_ids = function(study_dir) .ai_no_ids,
                                   .ai_known_words = function(study_dir) "")
