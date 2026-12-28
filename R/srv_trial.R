@@ -110,9 +110,10 @@
       # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
       return(trial_after(list(id = x$id, step = "rtf", n = x$n, ard = pv$ard, ard_id = pv$ard_id), 0.4))
     }
-    # (a table's pane says its own error: no RTF from a preview with one)
-    if (identical(x$id, current()) && identical(report_kind(), "table") &&
-        !is.null(preview_now()$error)) {
+    # (a table's pane says its own error: no RTF from a preview with one;
+    # preview() and not preview_now(), whose value waits for typing to stop
+    # and may still be the one from before the press)
+    if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(failed())
     }
     .trial_start(current_study(), x$id, x$ard, x$ard_id %||% x$id)

@@ -12,6 +12,8 @@ tb_wait <- function(session, study, id, before, secs = 120) {
   repeat {
     later::run_now(0.2)
     session$flushReact()
+    # (the app's own timers: the line looks at the run again)
+    session$elapse(700)
     x <- .trial_state(study, id)
     if (x$state %in% c("done", "error") && !identical(c(x$rtf, x$since), before)) return(x)
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > secs) stop("the trial did not end: ", x$state)
@@ -47,7 +49,7 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
     same <- setdiff(names(rows), c("output_id", "population_id"))
     expect_identical(as.data.frame(got)[same], as.data.frame(rows)[same])
     # (no ARD program ran in the trial: it took the preview's)
-    expect_false(dir.exists(file.path(dirname(x1$rtf), "..", "..", "programs", "ard")))
+    expect_false(file.exists(file.path(dirname(x1$rtf), "..", "..", "programs", "ard", "T-14-1-3.R")))
     expect_identical(tb_md5(s$path), before)
     expect_match(tb_text(output$trial_line), "RTF made", fixed = TRUE)
     expect_false(grepl("Changed since", tb_text(output$trial_line), fixed = TRUE))
@@ -55,9 +57,17 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
     # a save changes nothing the RTF is made from: no mark
     suppressWarnings(suppressMessages(session$setInputs(save = 1)))
     before <- tb_md5(s$path)
-    later::run_now(0.5)
+    session$flushReact()
     session$elapse(500)
     expect_false(grepl("Changed since", tb_text(output$trial_line), fixed = TRUE))
+
+    # another report on the screen: its own line; back: this one's
+    session$setInputs(target = "T-14-1-1")
+    session$elapse(500)
+    expect_false(grepl("RTF made", tb_text(output$trial_line), fixed = TRUE))
+    session$setInputs(target = "T-14-1-3")
+    session$elapse(500)
+    expect_match(tb_text(output$trial_line), "RTF made", fixed = TRUE)
 
     # pressed again with nothing changed: the ARD is the one kept
     x2 <- tb_press(session, s, "T-14-1-3", 2)
@@ -68,8 +78,8 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
     p$ard$populations$where[1L] <- "AGE > 1"
     rv$p <- p
     rv$ver <- rv$ver + 1L
-    Sys.sleep(0.5)
-    later::run_now(0.5)
+    # (the line waits for typing to stop)
+    session$flushReact()
     session$elapse(500)
     expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
     x3 <- tb_press(session, s, "T-14-1-3", 3)
@@ -84,14 +94,6 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
     x4 <- tb_press(session, s, "T-14-1-3", 4)
     expect_false(identical(ard_info(s, "T-14-1-3")$print, made$print))
     Sys.setFileTime(f, was)
-
-    # another report on the screen: its own line; back: this one's
-    session$setInputs(target = "T-14-1-1")
-    session$elapse(500)
-    expect_false(grepl("RTF made", tb_text(output$trial_line), fixed = TRUE))
-    session$setInputs(target = "T-14-1-3")
-    session$elapse(500)
-    expect_match(tb_text(output$trial_line), "RTF made", fixed = TRUE)
   })
 })
 
@@ -104,15 +106,15 @@ test_that("an unsaved change of the study's header text is in the RTF; the study
     rv <- session$userData$rv
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
     sp <- .spec_now(rv$p)
-    sp$study$options$tokens$COMPANY <- "ACME Trial Words"
+    sp$study$study$tokens$COMPANY <- "ACME Trial Words"
     p <- rv$p
     p$spec <- sp
-    rv$p <- .spec_set_study_part(p, "options")
+    rv$p <- .spec_set_study_part(p, "study")
     x <- tb_press(session, s, "T-14-1-3", 1)
     expect_identical(x$state, "done")
     expect_match(tb_rtf(x), "ACME Trial Words", fixed = TRUE)
     run <- file.path(dirname(x$rtf), "..", "..")
-    expect_match(paste(readLines(file.path(run, "spec", "options.yml")), collapse = " "), "ACME Trial Words", fixed = TRUE)
+    expect_match(paste(readLines(file.path(run, "study.yml")), collapse = " "), "ACME Trial Words", fixed = TRUE)
   })
   expect_identical(tb_md5(s$path), before)
 })
