@@ -16,6 +16,9 @@
 .rf_template_words <- "%s: its content comes from its template %s: change the template's arguments, or turn the report into code first."
 .rf_no_spec_words <- "%s: the report has no SPEC."
 .rf_shared_words <- "The report %s shares its file %s with others: it cannot be changed here."
+.rf_data_rows_words <- "%s: a %s's data cannot be written as code. Write the R in a row of its analysis data."
+.rf_no_rework_words <- "%s: a figure has no rework. Write the R in its analysis data or in its content step."
+.rf_steps_not_r_words <- "%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file."
 
 # `f(o)` put into the report `id`'s object: the new planner.  NULL only for a
 # planner with no SPEC at all (a script's: the rows alone are its facts).  A
@@ -50,8 +53,7 @@
   }
   if (kind %in% c("figure", "listing")) {
     if (is.na(code)) return(o)
-    stop(sprintf(paste0("%s: a %s's data is a list of data rows, not code: the R is a row's `then:` or ",
-                        "`code:` on the analysis_data sheet."), o$id, kind), call. = FALSE)
+    .stop_said(.rf_data_rows_words, o$id, kind)
   }
   if (!is.na(code)) {
     o$data$source <- "code"
@@ -66,11 +68,11 @@
 # A table's or listing's rework (R after the data is read) on the object
 .object_process_code <- function(o, code) {
   if (!(o$kind %||% "table") %in% c("table", "listing")) {
-    stop(sprintf("%s: a figure has no rework.", o$id), call. = FALSE)
+    .stop_said(.rf_no_rework_words, o$id)
   }
   old <- o$data$steps
   if (length(old) && !all(vapply(old, inherits, NA, "tfl_r"))) {
-    stop(sprintf("%s: its data steps are not R; they are changed in the report's file.", o$id), call. = FALSE)
+    .stop_said(.rf_steps_not_r_words, o$id)
   }
   o$data$steps <- if (is.na(code)) NULL else .tflspec_fn(".steps_from_cell")(code)
   o
