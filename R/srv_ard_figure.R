@@ -16,6 +16,12 @@
                         sprintf(t("%s uses an ARD taken in (%s): the analyses here are not used for it."),
                                 id, src$file)))
     }
+    # (a report made from a template takes its ARD from the template: nothing to pick, no button to refuse)
+    tp <- .tpl_of(rv$p, id)
+    if (!is.null(tp)) {
+      return(shiny::div(class = "alert alert-info py-1 small",
+                        sprintf(t("%s takes its ARD from its template %s."), id, tp$name)))
+    }
     shiny::div(
       class = "card card-body py-2 mb-2",
       shiny::h6(class = "mb-1", with_tip(t("Numbers from an ARD (optional)"),

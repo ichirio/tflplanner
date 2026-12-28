@@ -53,3 +53,4 @@
 "Preview of %s: its ARD is up to date (not made again).","%s のプレビュー: ARD は最新です（作り直していません）。"
 "Update preview first: it makes this table's ARD.","先に「プレビューを更新」を押してください。この Table の ARD を作ります。"
 "This report uses no ARD.","この帳票は ARD を使いません。"
+"%s takes its ARD from its template %s.","%s の ARD はテンプレート %s のものです。"
