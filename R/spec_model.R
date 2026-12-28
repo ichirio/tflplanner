@@ -1083,7 +1083,7 @@
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
   # a report's file no longer in the definition
-  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file()))) {
+  for (r in .save_unused(root, .spec_files_yaml(root), c(names(text), .study_file()))) {
     if (isTRUE(own(r))) {
       unlink(file.path(root, r))
       files[nrow(files) + 1L, ] <- list(file.path(root, r), "removed")
