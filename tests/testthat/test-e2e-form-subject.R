@@ -347,7 +347,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   js("document.activeElement.blur(); $('#nav a[data-value=study]').tab('show'); true")
   idle()
   other <- "$('#studies tbody tr').filter((i, e) => /OTHER/.test(e.textContent))[0]"
-  expect_true(wait_for(other))
+  expect_true(wait_for(other), info = js("'the list: ' + $('#studies').text() + ' | a dialog: ' + $('.modal.show').text() + ' | a note: ' + $('.shiny-notification').text()"))
   js(sprintf("%s.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); true", other))
   expect_true(wait_for("$('.modal.show .btn-primary').length"))
   js("$('.modal.show .btn-primary').click(); true")

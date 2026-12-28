@@ -185,8 +185,8 @@ ai_questions_panel <- function(ns, t) {
 
 # A question's text for the row: its number, its request and the default it
 # took are in their own columns
-.ai_questions_label <- function(text) {
-  p <- .ai_api_question_parts(as.character(text)[1L])$question
+.ai_questions_label <- function(text, request = NULL) {
+  p <- .ai_api_question_parts(as.character(text)[1L], ids = character(), request = request)$question
   if (!is.na(p)) return(p)
   x <- sub("\\s*--\\s*default taken:.*$", "", as.character(text), ignore.case = TRUE)
   x <- sub("^\\s*(-\\s*)?Q[0-9]+\\s+(BLOCKER\\s+)?(\\[[^]]*\\]\\s*)?", "", x)
@@ -292,19 +292,27 @@ ai_questions_panel <- function(ns, t) {
        } else if (differs) t("Saved.") else t("Saved. The default as it is."))
 }
 
+# When an answer was given, to the minute; "" where it is not known
+.ai_questions_when <- function(x) ifelse(is.na(x), "", substr(x, 1L, 16L))
+
 # The list "answered before" (6-6-6-4-2): the answers whose question is no
 # longer asked, each with what it answered
-.ai_questions_before <- function(b, t) {
+.ai_questions_before <- function(b, t, input = "") {
   if (is.null(b) || !nrow(b)) return(NULL)
   shiny::tags$details(
     class = "aq-before",
     shiny::tags$summary(sprintf(t("Answered before: %d (kept in ai/decisions.md; the AI goes by them)"), nrow(b))),
+    shiny::div(class = "small text-muted", t("The drafts were made with these answers. After taking one back, send its request again in step 2 to have them follow.")),
     shiny::tags$table(
       class = "table table-sm mb-0",
-      shiny::tags$thead(shiny::tags$tr(lapply(c(t("Request"), t("No."), t("Question then"), t("Answer")), shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(lapply(c(t("Request"), t("No."), t("Question then"), t("Answer"), t("Answered on"), ""), shiny::tags$th))),
       shiny::tags$tbody(lapply(seq_len(nrow(b)), function(i) {
         shiny::tags$tr(shiny::tags$td(b$request[i]), shiny::tags$td(b$id[i]),
-                       shiny::tags$td(.ai_questions_label(b$question[i])), shiny::tags$td(b$answer[i]))
+                       shiny::tags$td(.ai_questions_label(b$question[i], b$request[i])), shiny::tags$td(b$answer[i]),
+                       shiny::tags$td(class = "text-nowrap", .ai_questions_when(b$when[i])),
+                       shiny::tags$td(shiny::tags$button(
+                         type = "button", class = "btn btn-outline-secondary btn-sm py-0 aq-back",
+                         onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", input, b$decision[i]), t("Take back"))))
       }))))
 }
 
@@ -388,7 +396,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     if (is.null(p)) return(read(NULL))
     reads <<- reads + 1L
     read(tryCatch(list(p = p, q = tfl_ai_api_questions(p), send = .ai_api_answered(p)$send,
-                       before = .ai_api_answers_before(p), wrong = .ai_api_answers_misplaced(p)),
+                       before = .ai_api_answers_before(p), newer = .ai_api_answers_newer(p), wrong = .ai_api_answers_misplaced(p)),
                   error = function(e) list(p = p, q = NULL, send = character(), before = NULL)))
   })
 
@@ -398,6 +406,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   is_dirty <- function(r) {
     if (is.null(input[[paste0("q_a_", r$n)]])) return(FALSE)
     v <- field(r$n)
+    # (typed in and the same again: the person says it anew)
+    if (isTRUE(r$touched) && isTRUE(r$answered) && nzchar(v)) return(TRUE)
     !identical(v, r$saved %||% "") && !identical(v, r$sent)
   }
   drop_row <- function(k) {
@@ -409,7 +419,17 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   # the rows' notes and marks, told to the page when they changed
   tell <- function() {
     x <- shiny::isolate(read())
-    st <- lapply(rows, function(r) .ai_questions_state(r, is_dirty(r), x$send %||% character(), t, !nzchar(field(r$n))))
+    st <- lapply(rows, function(r) {
+      y <- .ai_questions_state(r, is_dirty(r), x$send %||% character(), t, !nzchar(field(r$n)))
+      # (an answer's date beside what is said of it)
+      if ("aq-answered" %in% y$cls && !is.na(r$when)) y$note <- paste0(y$note, " (", .ai_questions_when(r$when), ")")
+      # (its question came back: a newer answer may be on the same matter, or not)
+      w <- x$newer$when[x$newer$request %in% r$request & x$newer$id %in% r$id]
+      if ("aq-answered" %in% y$cls && length(w)) {
+        y$note <- paste(y$note, sprintf(t("A newer answer of this request is under \"Answered before\" (%s): if it is on the same matter, the AI goes by it."), .ai_questions_when(w[1L])))
+      }
+      y
+    })
     n_dirty(sum(vapply(st, function(s) "aq-dirty" %in% s$cls, NA)))
     n_gone(sum(vapply(st, function(s) "aq-gone" %in% s$cls, NA)))
     new <- !vapply(names(st), function(k) identical(st[[k]], told[[k]]), NA)
@@ -458,7 +478,8 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
         if (is.null(rows[[k]])) {
           count <<- count + 1L
           rows[[k]] <<- list(n = count, request = q$request[i], id = q$id[i], answered = q$answered[i],
-                             saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
+                             text = q$text[i], saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i],
+                             when = q$answered_at[i],
                              late = q$late[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
           ask_on(count, x$p, q$request[i], q$id[i])
@@ -473,8 +494,10 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
             .text_unless_typed(session, paste0("q_a_", r$n), saved)
             r$sent <- saved
           }
+          if (!identical(r$when, q$answered_at[i]) || !identical(r$saved, saved)) r$touched <- NULL
           r$saved <- saved
           r$answered <- q$answered[i]
+          r$when <- q$answered_at[i]
           r$late <- q$late[i]
           r$gone <- FALSE
           rows[[k]] <<- r
@@ -495,7 +518,10 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   shiny::observe({
     rows_ver()
     for (r in rows) input[[paste0("q_a_", r$n)]]
-    shiny::isolate(tell())
+    shiny::isolate({
+      for (k in names(rows)) if (!isTRUE(rows[[k]]$touched) && is_dirty(rows[[k]])) rows[[k]]$touched <<- TRUE
+      tell()
+    })
   })
 
   output$q_count <- shiny::renderUI({
@@ -519,7 +545,14 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
                    sprintf(t("%d questions need an answer: without it their requests' drafts are not written."), n))
       })
   })
-  output$q_before <- shiny::renderUI(.ai_questions_before(read()$before, t))
+  output$q_before <- shiny::renderUI(.ai_questions_before(read()$before, t, ns("q_back")))
+  # (one of them taken back)
+  shiny::observeEvent(input$q_back, {
+    p <- path()
+    shiny::req(p)
+    guarded(suppressMessages(tfl_ai_api_answer_withdraw(p, input$q_back)))
+    again()
+  })
 
   # what "send again" needs: the count, the connection, and why it is off
   can <- function() {
@@ -572,15 +605,22 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
     ch <- Filter(function(r) !isTRUE(r$gone) && is_dirty(r), rows)
     if (!length(ch)) return()
     a <- data.frame(request = vapply(ch, function(r) r$request, ""), id = vapply(ch, function(r) r$id, ""),
-                    answer = vapply(ch, function(r) field(r$n), ""), stringsAsFactors = FALSE)
+                    answer = vapply(ch, function(r) field(r$n), ""),
+                    # (its words: a reply may have numbered the questions anew just now)
+                    question = vapply(ch, function(r) r$text, ""), stringsAsFactors = FALSE)
     # (an emptied answer is taken back)
     full <- nzchar(a$answer)
     for (part in Filter(any, list(full, !full))) {
       done <- guarded(suppressMessages(
         if (all(full[part])) tfl_ai_api_answer(p, a[part, , drop = FALSE]) else tfl_ai_api_answer_withdraw(p, a[part, , drop = FALSE])))
       if (is.null(done)) return(again())
-      for (i in which(part)) rows[[names(ch)[i]]]$sent <<- a$answer[i]
+      for (i in which(part)) {
+        rows[[names(ch)[i]]]$sent <<- a$answer[i]
+        rows[[names(ch)[i]]]$touched <<- NULL
+      }
     }
+    # (what is read again may be the same as before: the marks then change here alone)
+    tell()
     again()
   })
   # a row of a question gone, its text thrown away

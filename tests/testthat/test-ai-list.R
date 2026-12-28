@@ -49,7 +49,7 @@ test_that("the reports adopted go into their TOC batches, as spec/toc.yml says t
   expect_identical(b$output_id, c("T-1", "T-2", "T-2", "T-3", "T-1"))
   x <- new_planner()
   for (id in c("T-1", "T-2", "T-3", "T-4")) x <- add_output(x, id, process_code = "1")
-  x <- .set_report_batches(x, "T-2", "Mine")
+  x <- .set_report_batches(x, list(`T-2` = "Mine"))
   y <- .ai_apply_toc_batches(x, d, c("T-1", "T-2", "T-3", "T-4"))
   expect_identical(y$outputs$batches, c("Topline | DSUR", "Mine", "DSUR", NA))
   # only the reports adopted

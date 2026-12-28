@@ -970,7 +970,7 @@
     # a program edited by hand: written again from the definition (a
     # program is never edited -- the definition is), the edited one kept
     if (re) notify(sprintf(
-      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a user-code report, a custom analysis, where / derive."),
+      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a report with its own processing, a custom analysis, where / derive."),
       re), "warning")
     TRUE
   }
@@ -2195,15 +2195,10 @@
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
-  # the study's rounding: options.yml's `rounding:` (a study with no spec
-  # yet: its study sheet's key, which the bridge writes there)
+  # the study's rounding: options.yml's `rounding:`
   shiny::observeEvent(input$rounding, {
     v <- input$rounding
     if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
-    if (is.null(rv$p$spec)) {
-      rv$p$study[["rounding"]] <- v
-      return()
-    }
     p2 <- guarded(.spec_set_rounding(rv$p, v))
     if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
@@ -2212,7 +2207,8 @@
     v <- trimws(input$study_treatment)
     v <- if (nzchar(v)) v else NA_character_
     if (!identical(.study_setting(rv$p, "treatment"), v)) {
-      rv$p$study[["treatment"]] <- v
+      p2 <- guarded(.spec_set_study_value(rv$p, c("settings", "treatment"), v))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$study_folder, .open_folder(rv$study$path))

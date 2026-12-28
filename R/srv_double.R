@@ -194,7 +194,8 @@
     shiny::removeModal()
     m <- mode_pending()
     shiny::req(!is.null(m))
-    rv$p <- set_step_code(rv$p, m$id, m$step, NA)
+    p2 <- guarded(set_step_code(rv$p, m$id, m$step, NA))
+    if (!is.null(p2)) rv$p <- p2
     bump()
   })
   # the datasets a step of its own code reads, and its ARD
@@ -248,7 +249,8 @@
     ds <- .report_pick(input$uc_ds_by, id)
     if (is.null(ds)) return()
     if (!identical(sort(toupper(ds)), sort(report_datasets(rv$p, id)))) {
-      rv$p <- set_report_datasets(rv$p, id, ds)
+      p2 <- guarded(set_report_datasets(rv$p, id, ds))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE, ignoreNULL = FALSE)
   # the rules' check of a step's code (tflspec::tfl_check_code()), under it
@@ -323,7 +325,7 @@
     lf_env$n <- lf_env$n + 1L
     lf_drawn(lf_env$n)
     lf_env$id <- id
-    l <- lf_rows(p, "listings", id)
+    l <- .listing_form_row(p, id)
     lv <- function(k, d = "") if (nrow(l) && !is.na(l[[k]][1L])) l[[k]][1L] else d
     lt <- listing_types()
     # a value the choices do not have (a type of one's own, a dataset not
@@ -383,21 +385,36 @@
       max_rows = if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
   # the form's fields into the report's row: only those changed since drawn
-  # (or last written); the row's other columns (blank_row, wrap, the
-  # figure's ard ...) as they are
+  # (or last written); the row's other columns (blank_row, wrap ...) as they are
   .waiting(session, lf_values, ms = 400, drawn = lf_drawn, apply = function(v) {
     id <- lf_env$id
-    row <- lf_rows(rv$p, v$sheet, id)
-    row$output_id <- NULL
-    if (!nrow(row)) row[1L, ] <- NA
-    row <- row[1L, , drop = FALSE]
     last <- lf_env$last
-    for (k in names(v$values)) {
-      if (!identical(v$values[[k]], last[[k]])) row[[k]] <- v$values[[k]]
+    new <- v$values[!vapply(names(v$values), function(k) identical(v$values[[k]], last[[k]]), NA)]
+    # (a condition or an order typed before a dataset is chosen: written with
+    # it, and said so)
+    wait <- if (!nzchar(v$values$dataset) && !nzchar(last$dataset)) intersect(names(new), c("where", "sort"))
+    new <- new[setdiff(names(new), wait)]
+    if (length(wait)) notify(t(.lf_no_dataset), "warning") else shiny::removeNotification("lf_form_error")
+    if (!length(new)) return()
+    # (field by field when they do not go in together: a refused one shows what
+    # the report has again and holds up no other)
+    p2 <- tryCatch(.set_listing_form(rv$p, id, new), tflplanner_said = function(e) NULL)
+    if (is.null(p2)) {
+      p2 <- rv$p
+      for (k in names(new)) {
+        p3 <- guarded(.set_listing_form(p2, id, new[k]), note_id = "lf_form_error")
+        if (!is.null(p3)) {
+          p2 <- p3
+          next
+        }
+        new[[k]] <- NULL
+        if (k %in% c("type", "dataset")) shiny::updateSelectInput(session, lf_id(k), selected = last[[k]])
+        if (k %in% c("where", "sort")) shiny::updateTextInput(session, lf_id(k), value = last[[k]])
+        if (k == "max_rows") shiny::updateNumericInput(session, lf_id(k), value = suppressWarnings(as.numeric(last[[k]])))
+      }
     }
-    lf_env$last <- v$values
-    p2 <- set_lf_rows(rv$p, v$sheet, id, row)
-    if (!identical(p2$lf, rv$p$lf)) rv$p <- .lf_follow_content(p2, id)
+    lf_env$last[names(new)] <- new
+    if (!identical(p2, rv$p)) rv$p <- p2
   })
   output$lf_cols_box <- shiny::renderUI({
     shiny::req(identical(lf_type(), "listing"))
@@ -432,7 +449,9 @@
           .grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
-    guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
+    p2 <- guarded(set_lf_rows(rv$p, "listing_cols", current(), d))
+    # (refused: the table shows the report's own again)
+    if (is.null(p2)) grids_drawn(grids_drawn() + 1L) else rv$p <- p2
   })
   lf_key <- shiny::reactive(paste("lf_listings", input$target, rv$ver, sep = "|"))
   output$hot_lf_listings <- rhandsontable::renderRHandsontable({
@@ -455,8 +474,9 @@
     d <- read_grid(h)
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
-    if (!is.null(p2)) {
-      p2 <- .lf_follow_content(p2, current())
+    if (is.null(p2)) {
+      grids_drawn(grids_drawn() + 1L)
+    } else {
       # (a grid drawn again says its spare row as an edit: written and drawn
       # once more for it, it would never come to rest)
       if (identical(p2, rv$p)) return()

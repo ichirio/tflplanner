@@ -25,10 +25,18 @@
 #' @return `batch_sets()`: a named list of output ids.  `set_batch()`,
 #'   `rename_batch()`, `remove_batch()`: the `tflplanner`.
 #' @examples
-#' p <- add_output(add_output(new_planner(), "DM"), "AE")
-#' p <- set_batch(p, "Topline", "DM")
-#' p <- set_batch(p, "Final", c("DM", "AE"))
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' # (a few seconds: the sample study and its data)
+#' p <- create_sample_study(run = FALSE)$planner
+#' p <- set_batch(p, "Topline", "14.1.1")
+#' p <- set_batch(p, "Final", c("14.1.1", "14.1.2"))
 #' batch_sets(p)
+#' }
+#' options(old)
 #' @export
 batch_sets <- function(x) {
   b <- x$outputs$batches %||% rep(NA_character_, nrow(x$outputs))
@@ -70,17 +78,16 @@ remove_batch <- function(x, name) {
   .batch_members(x, name, rep(FALSE, nrow(x$outputs)))
 }
 
-# One report's batches, as the report list's column holds them (" | "
-# between them; none: NA); each name checked
-.set_report_batches <- function(x, output_id, names) {
-  names <- unique(trimws(as.character(names)))
-  names <- names[!is.na(names) & nzchar(names)]
-  for (n in names) .check_batch_name(n)
-  i <- match(output_id, x$outputs$output_id)
-  if (is.na(i)) stop("No report ", sQuote(output_id), ".", call. = FALSE)
-  if (is.null(x$outputs$batches)) x$outputs$batches <- NA_character_
-  x$outputs$batches[i] <- if (length(names)) paste(names, collapse = " | ") else NA_character_
-  x
+# Reports' batches, `sets` their names by the reports' ids; each checked
+.set_report_batches <- function(x, sets) {
+  bad <- setdiff(names(sets), x$outputs$output_id)
+  if (length(bad)) stop("No report ", sQuote(bad[1L]), ".", call. = FALSE)
+  .set_toc_key(x, "sets", lapply(sets, function(v) {
+    v <- unique(trimws(as.character(v)))
+    v <- v[!is.na(v) & nzchar(v)]
+    for (n in v) .check_batch_name(n)
+    if (length(v)) v
+  }))
 }
 
 # a batch's name: what a batch folder can carry (runs/<stamp>_all_<name>)
@@ -100,14 +107,11 @@ remove_batch <- function(x, name) {
 # the reports `on` have batch `name`; the others have it not
 .batch_members <- function(x, name, on) {
   b <- x$outputs$batches %||% rep(NA_character_, nrow(x$outputs))
-  b <- vapply(seq_along(b), function(i) {
-    v <- if (is.na(b[i])) character() else .split_bar(b[i])
-    v <- setdiff(v, name)
-    if (on[i]) v <- c(v, name)
-    if (length(v)) paste(v, collapse = " | ") else NA_character_
-  }, "")
-  x$outputs$batches <- b
-  x
+  of <- lapply(b, function(v) if (is.na(v)) character() else .split_bar(v))
+  now <- lapply(seq_along(of), function(i) c(setdiff(of[[i]], name), if (on[i]) name))
+  moved <- !vapply(seq_along(of), function(i) setequal(of[[i]], now[[i]]), NA)
+  if (!any(moved)) return(x)
+  .set_toc_key(x, "sets", stats::setNames(lapply(now[moved], function(v) if (length(v)) v), x$outputs$output_id[moved]))
 }
 
 # The ticks of the Runs tab's report list after "Tick the shown" (`mode`

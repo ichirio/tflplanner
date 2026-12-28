@@ -92,7 +92,7 @@
   have <- tfl_ai_decisions_read(study_dir)
   if (any(have$scope == fix$id & have$topic %in% "instruction" & have$decision == fix$instruction)) return(invisible(FALSE))
   tfl_ai_decisions_write(study_dir, data.frame(scope = fix$id, topic = "instruction", decision = fix$instruction,
-                                               source = "person", stringsAsFactors = FALSE))
+                                               source = paste0("person, ", .ai_api_answer_when()), stringsAsFactors = FALSE))
   invisible(TRUE)
 }
 

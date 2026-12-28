@@ -255,7 +255,7 @@
         sprintf("input.modal_type == '%s'", kind),
         if (!length(lines[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
-                     t("No template of this kind: choose Code."))
+                     t("No template of this kind."))
         } else .tpl_tree_input(tpl_input(kind), NULL, trees[[kind]], kind, t, desc = desc))
     }),
     shiny::uiOutput("modal_tpl_error"))
@@ -309,7 +309,7 @@
     id <- current()
     shiny::req(id, !is.null(.tpl_of(rv$p, id)))
     shiny::showModal(shiny::modalDialog(
-      title = sprintf(t("Convert %s to code?"), id),
+      title = sprintf(t("Write the processing of %s into the report?"), id),
       shiny::p(t("The template's items are written into the report, with the study's defaults and this report's settings, and edited on the usual cards from then on.")),
       shiny::div(class = "alert alert-warning py-2 small mb-0",
                  t("This cannot be undone: later changes of the template no longer reach this report.")),
@@ -328,7 +328,7 @@
     tpl_mode_send(FALSE, report_kind(), id = id)
     # (its cards drawn at once: a table's preview makes the ARD they read)
     if (identical(report_kind(), "table")) do_preview(id)
-    notify(sprintf(t("%s is a code report now: its items are on the usual cards (save to keep it)."), id))
+    notify(sprintf(t("The processing of %s is written in the report now: its items are on the usual cards (save to keep it)."), id))
   })
   shiny::observeEvent(input$tpl_goto_card, {
     go(switch(report_kind(), listing = "lf", figure = "content", "tables"))
@@ -1387,7 +1387,7 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-primary",
           onclick = "Shiny.setInputValue('tpl_to_code', Math.random(), {priority: 'event'})",
-          paste0(t("Convert to code"), " (tfl_template_to_spec)")),
+          paste0(t("Write the processing into the report"), " (tfl_template_to_spec)")),
         shiny::div(
           class = "dropdown",
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",

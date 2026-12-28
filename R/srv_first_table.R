@@ -40,29 +40,29 @@
         .btn("remove_ok", t("Delete"), class = "btn-danger"))))
   })
   shiny::observeEvent(input$remove_ok, {
-    rv$p <- remove_output(rv$p, current())
+    p <- guarded(remove_output(rv$p, current()))
+    if (!is.null(p)) rv$p <- p
     shiny::removeModal()
     bump()
   })
   move <- function(by) {
     id <- current()
     if (is.null(id)) return()
-    o <- rv$p$outputs
-    i <- which(o$output_id == id)
+    ids <- rv$p$outputs$output_id
+    i <- match(id, ids)
     j <- i + by
-    if (j < 1L || j > nrow(o)) return()
-    o[c(i, j), ] <- o[c(j, i), ]
-    rownames(o) <- NULL
-    rv$p$outputs <- o
+    if (is.na(i) || j < 1L || j > length(ids)) return()
+    ids[c(i, j)] <- ids[c(j, i)]
+    p <- guarded(.set_list_order(rv$p, ids))
+    if (!is.null(p)) rv$p <- p
   }
   shiny::observeEvent(input$up, move(-1L))
   shiny::observeEvent(input$down, move(1L))
   # the whole list in its ids' order, asked first (the order is the order
   # the reports are made in)
   shiny::observeEvent(input$sort_ids, {
-    o <- rv$p$outputs
-    to <- sort_outputs(rv$p)$outputs$output_id
-    moved <- sum(o$output_id != to)
+    ids <- rv$p$outputs$output_id
+    moved <- sum(ids != .natural_order(ids))
     if (!moved) {
       notify(t("The reports are in their ids' order already."))
       return()
@@ -70,14 +70,15 @@
     shiny::showModal(shiny::modalDialog(
       title = t("Sort the reports by ID?"),
       sprintf(t("%d of %d reports move: the list goes in its ids' order, by the numbers in the id (T-14-1-2 before T-14-1-10, T-14-0-1 before F-14-2-1), then its letters. The list's order is the order the reports are made in; the up and down arrows still move one."),
-              moved, nrow(o)),
+              moved, length(ids)),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         .btn("sort_ids_ok", t("Sort"), class = "btn-primary"))))
   })
   shiny::observeEvent(input$sort_ids_ok, {
     shiny::removeModal()
-    rv$p <- sort_outputs(rv$p)
+    p <- guarded(sort_outputs(rv$p))
+    if (!is.null(p)) rv$p <- p
   })
 
   # -- data ----------------------------------------------------------------

@@ -444,7 +444,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     } else if (identical(type, "figure")) {
       if (is.null(.tpl_of(p, id)) && !length(p$spec$outputs[[id]]$content) &&
           !.is_code_step(p, id, "content")) {
-        add("R06", id, "design", "", "", args = c(id, "no template, no content and no code of its own"))
+        add("R06", id, "design", "", "", args = c(id, "no template and no processing of its own"))
       }
     }
     # R08: a dataset the report list names that the catalog does not have

@@ -45,7 +45,8 @@
   if (!any(ch)) return(list(planner = planner, changed = none))
   changed <- data.frame(dataset = as.character(d$dataset[ch]), from = as.character(d$path[ch]),
                         to = to[ch], stringsAsFactors = FALSE)
-  planner$ard$datasets$path[ch] <- to[ch]
+  d$path[ch] <- to[ch]
+  planner <- set_ard_rows(planner, "datasets", "", d)
   list(planner = planner, changed = changed)
 }
 
@@ -107,7 +108,8 @@
   from <- as.character(d$path[i])
   ch <- is.na(from) | to != from
   if (!any(ch)) return(list(planner = planner, changed = none))
-  planner$ard$datasets$path[i[ch]] <- to[ch]
+  d$path[i[ch]] <- to[ch]
+  planner <- set_ard_rows(planner, "datasets", "", d)
   list(planner = planner,
        changed = data.frame(dataset = pr$dataset[ch], from = from[ch], to = to[ch],
                             stringsAsFactors = FALSE))

@@ -69,7 +69,8 @@ test_that("a grid is not drawn again while a cell of it is typed in, and the old
   hot <- "HTMLWidgets.getInstance(document.getElementById('grid')).hot"
   cell <- function(r, col) js(sprintf("%s.getDataAtCell(%d, %d)", hot, r, col))
   row_of <- function(text) wait_for(sprintf("document.getElementById('grid') && HTMLWidgets.getInstance(document.getElementById('grid')) && %s && %s.getDataAtCell(%s) === '%s'", hot, hot, text[[1L]], text[[2L]]))
-  open_text <- function() js("document.activeElement.value")
+  # (the text of the cell open in the grid, by the grid itself; NULL: none is open)
+  open_text <- function() js(sprintf("(() => { const e = %s.getActiveEditor(); return e && e.isOpened() ? e.getValue() : null; })()", hot))
   clear <- function() js("document.activeElement.select()")
 
   held <- function() js("document.getElementById('sum').textContent")

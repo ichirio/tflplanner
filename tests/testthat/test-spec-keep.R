@@ -223,7 +223,7 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
   # a dataset the catalog does not have; columns the form has no field for
   p <- set_lf_rows(p, "listings", "L1", data.frame(
     type = "multiline", dataset = "ADXX", where = "AESEV == \"SEVERE\"",
-    sort = "USUBJID | -ASTDT", max_rows = "22", blank_row = "USUBJID",
+    sort = "USUBJID | -ASTDT", max_rows = "22", blank_row = "TRUE",
     wrap = "TRUE"))
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(
     vars = "USUBJID | AGE", label = "Subject\nAge", width = "12",
