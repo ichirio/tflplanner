@@ -12,15 +12,15 @@
 }
 
 # The keys of study.yml that are the study's fields, or the save's own notes
-.study_yml_not_units <- function() c(.study_fields(), "spec_version", "created", "updated")
+.study_yml_not_units <- function() c(.study_fields(), "spec_version", "created", "updated", "tflplanner")
 
 # The files a unit of their own: those no object writer has
 .plain_files <- function(sp) {
   own <- c(unname(unlist(sp$where)), .study_file(),
            vapply(c("toc", "data", "options"), tflspec::.study_path, "", USE.NAMES = FALSE))
   f <- setdiff(names(sp$text), own)
-  # (the study's copy of its series: written by its own screen, not merged)
-  f[!startsWith(f, paste0(study_layout()[["spec"]], "/series/"))]
+  # (the study's copy of its series: written by its own screen, .other_edits())
+  f[!.is_series_file(f)]
 }
 
 # A study's units, a named list (`sp`: its spec, read from its files, say).
@@ -54,17 +54,26 @@
 .unit_kind <- function(name) sub(":.*$", "", name)
 .unit_id <- function(name) sub("^[^:]*:", "", name)
 
+.is_report_unit <- function(x) is.list(x) && inherits(x[["output"]], "tfl_output")
+
 # Two values of a unit the same: as they are, or as their file says them (a
-# number typed is a double, the same number read an integer)
-.same_unit <- function(a, b) {
+# number typed is a double, the same number read an integer).  A report's file
+# is the same with its lines and its place too; `meaning`: a file's comments,
+# form and place left out
+.same_unit <- function(a, b, meaning = FALSE) {
   if (identical(a, b)) return(TRUE)
   if (is.null(a) || is.null(b)) return(FALSE)
-  if (is.list(a) && inherits(a$output, "tfl_output") && is.list(b) && inherits(b$output, "tfl_output")) {
-    return(identical(a$output, b$output) || identical(a$text, b$text) ||
-             identical(.output_lines(a$output), .output_lines(b$output)))
+  if (.is_report_unit(a) && .is_report_unit(b)) {
+    if (!meaning && !identical(a[c("text", "file")], b[c("text", "file")])) return(FALSE)
+    return(identical(a$output, b$output) || identical(.output_lines(a$output), .output_lines(b$output)))
+  }
+  # (a file with no object writer: its lines)
+  if (meaning && is.character(a) && length(a) > 1L) {
+    return(identical(.yaml_norm(.yaml_strict(a)), .yaml_norm(.yaml_strict(b))))
   }
   identical(.unit_yaml(a), .unit_yaml(b))
 }
+.same_units <- function(a, b, names, ...) vapply(names, function(n) .same_unit(a[[n]], b[[n]], ...), NA, USE.NAMES = FALSE)
 
 .unit_yaml <- function(x) yaml::as.yaml(x, handlers = tflspec::.yaml_out_handlers())
 
@@ -76,10 +85,10 @@
   readLines(f, encoding = "UTF-8", warn = FALSE)
 }
 
-# The names of the units two studies' units differ in
-.changed_units <- function(a, b) {
+# The names of the units two studies' units differ in (`...`: .same_unit()'s)
+.changed_units <- function(a, b, ...) {
   k <- union(names(a), names(b))
-  k <- k[!vapply(k, function(n) .same_unit(a[[n]], b[[n]]), NA)]
+  k <- k[!.same_units(a, b, k, ...)]
   # (the order of the reports both have)
   ids <- attr(a, "ids")
   now <- attr(b, "ids")
@@ -89,15 +98,35 @@
 # The reports among units' names: a report's own, its entry of the list
 .unit_reports <- function(names) unique(.unit_id(names[.unit_kind(names) %in% c("report", "entry")]))
 
+# What is answered as one thing, a key for each of the units `names`: a report's
+# file and its entry of the list; a report renamed and the one it was
+# (`renamed`: .renames())
+.unit_wholes <- function(names, renamed = NULL) {
+  of <- .unit_kind(names) %in% c("report", "entry")
+  id <- .unit_id(names)
+  key <- stats::setNames(nm = unique(c(id[of], names(renamed), renamed)))
+  # (one report's old id can be another's new one: they go together)
+  for (from in names(renamed)) key[key == key[[renamed[[from]]]]] <- key[[from]]
+  names[of] <- paste0("report:", key[id[of]], recycle0 = TRUE)
+  names
+}
+
 # A unit both sides changed, in different places: both changes; NULL when they
 # changed the same place (or it is no map)
 .both_changes <- function(mine, base, other) {
   if (is.null(mine) || is.null(base) || is.null(other)) return(NULL)
-  if (inherits(mine$output, "tfl_output")) {
+  if (.is_report_unit(mine)) {
     o <- .both_changes(unclass(mine$output), unclass(base$output), unclass(other$output))
-    if (is.null(o)) return(NULL)
+    file <- if (identical(other$file, base$file)) mine$file else if (identical(mine$file, base$file)) other$file
+    if (is.null(o) || is.null(file)) return(NULL)
     class(o) <- class(mine$output)
-    return(list(output = o, text = .output_lines(o), file = mine$file))
+    # (over the lines with the more comments; a comment written on either side
+    # that they would not keep is a change nobody may drop)
+    notes <- lapply(list(mine = mine, base = base, other = other), function(u) .yaml_comments(u$text))
+    text <- .yaml_lines_changed(.output_lines(o), (if (length(notes$other) < length(notes$mine)) mine else other)$text)
+    attr(text, "unmerged") <- NULL
+    if (length(setdiff(setdiff(c(notes$mine, notes$other), notes$base), .yaml_comments(text)))) return(NULL)
+    return(list(output = o, text = text, file = file))
   }
   if (!.is_map(mine) || !.is_map(base) || !.is_map(other)) return(NULL)
   a <- .merge3(mine, base, other)
@@ -108,12 +137,15 @@
 # What `other` changed since `base`, for `mine` (three studies' units): list(
 # take = the units to put into `mine` (a NULL: taken away), clash = the names
 # of those both changed in the same place, `ids` = other's order of the list,
-# `reorder` = its order is another than base's, mine's is not)
-.merge_units <- function(base, mine, other) {
+# `reorder` = its order is another than base's, mine's is not).  What is one
+# thing (.unit_wholes()) is asked about whole: when a part of it clashes, or one
+# side took a part away and the other changed any.
+.merge_units <- function(base, mine, other, renamed = NULL) {
   take <- list()
   clash <- character()
-  for (k in union(names(other), names(base))) {
-    if (.same_unit(other[[k]], base[[k]]) || .same_unit(other[[k]], mine[[k]])) next
+  all <- unique(c(names(other), names(base), names(mine)))
+  theirs <- all[!.same_units(other, base, all)]
+  for (k in theirs[!.same_units(other, mine, theirs)]) {
     if (.same_unit(mine[[k]], base[[k]])) {
       take[k] <- list(other[[k]])
     } else {
@@ -121,11 +153,15 @@
       if (is.null(both)) clash <- c(clash, k) else take[[k]] <- both
     }
   }
-  # (a report and its entry in the list are answered together: its label is in both)
-  asked <- .unit_reports(clash)
-  with <- intersect(names(take), c(paste0("report:", asked, recycle0 = TRUE), paste0("entry:", asked, recycle0 = TRUE)))
-  take[with] <- NULL
-  clash <- c(clash, with)
+  whole <- .unit_wholes(all, renamed)
+  for (w in unique(whole[all %in% theirs])) {
+    k <- all[whole == w]
+    away <- !all(intersect(k, names(base)) %in% intersect(names(mine), names(other)))
+    if (!any(k %in% clash) && !(away && !all(.same_units(mine, base, k)))) next
+    k <- k[!.same_units(other, mine, k)]
+    take[k] <- NULL
+    clash <- union(clash, k)
+  }
   ids <- lapply(list(base = base, mine = mine, other = other), attr, "ids")
   all3 <- Reduce(intersect, ids)
   order_of <- function(x) x[x %in% all3]
@@ -137,8 +173,9 @@
 
 # The study with units put in (`take`: by name, a NULL takes the unit away):
 # each through its object's one writer.  `ids`, `reorder`: where a new entry of
-# the list goes, and whether the list takes that order (.merge_units())
-.put_units <- function(s, take, ids = NULL, reorder = FALSE) {
+# the list goes, and whether the list takes that order (.merge_units());
+# `renamed`: the renames either side has made (.renames())
+.put_units <- function(s, take, ids = NULL, reorder = FALSE, renamed = NULL) {
   if (!length(take) && !reorder) return(s)
   kind <- .unit_kind(names(take))
   of <- function(k) {
@@ -147,7 +184,9 @@
   }
   for (k in names(of("meta"))) s$meta[[k]] <- of("meta")[[k]] %||% NA_character_
   p <- .spec_in_step(s$planner)
+  listed <- names(.toc_entries(p))
   if (length(of("file"))) p <- .put_plain_files(p, of("file"), s$path)
+  reports <- of("report")
   if (any(kind %in% c("study", "data", "options"))) {
     p <- .spec_study_edit(p, function(study) {
       for (part in c("study", "data", "options")) {
@@ -157,8 +196,6 @@
       study
     })
   }
-  listed <- names(.toc_entries(p))
-  reports <- of("report")
   for (id in names(reports)) p <- .put_report_unit(p, id, reports[[id]])
   entries <- of("entry")
   if (length(entries) || length(of("toc")) || reorder) {
@@ -174,9 +211,11 @@
     # (the order of the other: what it does not have stays after the one before it)
     if (reorder) at <- .ids_after(intersect(ids, at), setdiff(at, ids), at)
     p$spec$study$toc <- toc
-    p <- .spec_set_toc(p, e[at])
+    # (an entry renamed, or named as it was again, keeps its lines)
+    to <- c(renamed, stats::setNames(names(renamed), renamed))
+    p <- .spec_set_toc(p, e[at], renamed = to[names(to) %in% setdiff(listed, at) & to %in% setdiff(at, listed)])
   }
-  s$planner <- p
+  s$planner <- .carry_renames(p, renamed)
   s
 }
 
@@ -201,15 +240,51 @@
   p
 }
 
-# Files with no object writer (spec/defaults.yml ...) put in as text, and the
-# study read again with them
+# Files with no object writer (spec/defaults.yml ...) put in as text (NULL: taken
+# away), and the study read again with them, its view too
 .put_plain_files <- function(p, files, root) {
   text <- p$spec$text
   for (f in names(files)) text[[f]] <- files[[f]]
-  new <- .spec_from_text(text, root)
-  new[c("base", "meta")] <- p$spec[c("base", "meta")]
-  p$spec <- new
+  sp <- .spec_from_text(text, root)
+  sp$renamed <- p$spec$renamed
+  .put_other_edits(.planner_of_spec(sp, p$spec$meta), .other_edits(p))
+}
+
+# The planner of a spec read, its view made from it
+.planner_of_spec <- function(sp, meta) {
+  p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
+  attr(p, "not_converted") <- NULL
+  p$spec <- sp
+  .spec_rebase(.spec_codelist_refs(p), meta)
+}
+
+# What a planner holds unsaved that is no unit: the edits its save writes into
+# the study's copy of its series -- the Page tab's, the series card's, and the
+# copy's texts the Study tab changed
+.other_edits <- function(p) {
+  text <- p$spec$text[.is_series_file(names(p$spec$text))]
+  list(style_edits = p$style_edits, series_edits = p$series_edits, text = if (length(text)) text)
+}
+.put_other_edits <- function(p, e) {
+  for (k in c("style_edits", "series_edits")) p[[k]] <- e[[k]]
+  for (f in names(e$text)) p$spec$text[[f]] <- e$text[[f]]
+  if (length(e$text)) p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
+}
+
+# Does the study `now` hold anything `saved` does not?  The one comparison: of
+# the draft's offer, of its writing and of "unsaved changes".  An edit of the view
+# that its spec does not have yet is one: the spec is not worked out for the answer.
+.unsaved <- function(now, saved) {
+  if (!identical(.spec_meta(now$meta), .spec_meta(saved$meta))) return(TRUE)
+  p <- now$planner
+  q <- saved$planner
+  if (identical(p, q)) return(FALSE)
+  if (!identical(.other_edits(p), .other_edits(q))) return(TRUE)
+  view <- function(x) .put_other_edits(.planner_body(x), NULL)
+  in_step <- function(x) !is.null(x$spec$base) && identical(view(x), view(x$spec$base))
+  if (!in_step(p) || !in_step(q)) return(TRUE)
+  length(.changed_units(.study_units(now, p$spec), .study_units(saved, q$spec))) > 0L
 }
 
 # Three states of a study: `mine` (a draft, a session's unsaved changes) and
@@ -218,11 +293,13 @@
 # place, left as `now` has them, mine = the study with `mine`'s of those)
 .merge_studies <- function(base, mine, now) {
   here <- .study_units(mine)
-  m <- .merge_units(.study_units(base), .study_units(now), here)
-  out <- .put_units(now, m$take, m$ids, m$reorder)
+  renamed <- .renames(mine$planner)
+  m <- .merge_units(.study_units(base), .study_units(now), here, renamed)
+  now$planner <- .put_other_edits(now$planner, .other_edits(mine$planner))
+  out <- .put_units(now, m$take, m$ids, m$reorder, renamed)
   keep <- if (length(m$clash)) {
     k <- setdiff(m$clash, .order_unit)
-    .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash)
+    .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash, renamed)
   }
   list(study = out, conflicts = m$clash, mine = keep)
 }
@@ -240,3 +317,5 @@
   out[parts %in% .order_unit] <- tr("the order of the report list")
   unname(out)
 }
+# ... as one text, each once
+.part_names <- function(parts) paste(unique(.part_labels(parts)), collapse = ", ")

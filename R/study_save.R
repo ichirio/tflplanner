@@ -47,11 +47,11 @@ print.rtfstudy <- function(x, ...) {
 #' @param study An `rtfstudy`.
 #' @param home tflplanner's home.
 #' @param base The study as it was opened (or last saved) by whoever saves
-#'   now.  Given it, the save merges: a part (the study fields, the report
-#'   list, each sheet, each sheet of the ARD definition ...) this person did
-#'   not change keeps what is saved now -- someone else may have changed
-#'   it -- and a part both changed differently is a conflict that stops the
-#'   save (class `tflplanner_conflict`).
+#'   now.  Given it, the save merges: a part (a study field, a key of a
+#'   study-wide file, a report) this person did not change keeps what is
+#'   saved now -- someone else may have changed it --, a report both changed
+#'   in different places has both changes, and one both changed in the same
+#'   place is a conflict that stops the save (class `tflplanner_conflict`).
 #'
 #' The definition files are the study's source (#274): a save never writes
 #' over one changed outside tflplanner since it last wrote or read them.
@@ -90,17 +90,24 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # series), done as the save's first write, so that it is put back with it;
 # `stops`: "ask" stops a save that would make programs newly stop
 # (R/save_stops.R); `hold`: a report whose program cannot be written stays as
-# it was saved, the rest is saved (.hold_back(); the result's `held` says which)
+# it was saved, the rest is saved (.hold_back(); the result's `held`)
 .save_study <- function(study, home, base = NULL, spec = "check", fill_widths = FALSE,
                         first = NULL, stops = "save", hold = FALSE) {
   # (a save of this folder that did not finish is put back first; one going
   # on stops this one)
   .check_unfinished_save(study$path)
+  # the state now on disk (another session may have saved since) and its
+  # record of the definition files: one changed outside stops the save before
+  # any is read
+  root <- study$path
+  rec <- .read_state(study$meta$study_id, home)$files
+  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
+  outside <- any(diff$status != "same")
+  if (outside && spec == "check") stop(.spec_changed_condition(diff))
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
-  root <- study$path
   study$held <- NULL
   if (hold) {
     study <- .hold_back(study)
@@ -109,13 +116,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   lay <- study_layout()
-  # the state now on disk (another session may have saved since) and its
-  # record of the definition files
-  st <- .read_state(study$meta$study_id, home)
-  rec <- st$files
-  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
-  outside <- any(diff$status != "same")
-  if (outside && spec == "check") stop(.spec_changed_condition(diff))
   progs <- vapply(p$outputs$output_id, function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,
@@ -263,8 +263,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 
 # The study with each changed report whose program cannot be written as its
 # file has it (one that is new: without it), so that the others are saved.
-# `held`: the errors, by the reports' ids.  When the error is not of a changed
-# report alone, or nothing else changed, the save stops with it as before.
+# `held`: list(why = the errors, by the reports' ids; units, ids, renamed = what
+# was held, for .put_units()).  When the error is not of a changed report alone,
+# or nothing else changed, the save stops with it as before.
 .hold_back <- function(study) {
   root <- study$path
   p <- .spec_in_step(study$planner)
@@ -279,13 +280,16 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   }, error = identity)))
   why <- Filter(Negate(is.null), why)
   if (!length(why)) return(study)
-  there <- .study_units(list(meta = .read_meta(root)), .spec_load(root))
+  # (files that do not read: nothing to keep the report as -- the save stops with its error)
+  there <- tryCatch(.study_units(list(meta = .read_meta(root)), .spec_load(root)), error = function(e) stop(why[[1L]]))
   now <- .study_units(study, sp)
-  k <- as.vector(outer(c("report:", "entry:"), names(why), paste0))
-  k <- intersect(k, .changed_units(there, now))
-  if (setequal(k, .changed_units(there, now))) stop(why[[1L]])
-  study <- .put_units(study, stats::setNames(there[k], k), attr(there, "ids"))
-  study$held <- why
+  renamed <- .renames(p)
+  changed <- .changed_units(there, now)
+  whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)
+  k <- changed[whole[-seq_along(why)] %in% whole[seq_along(why)]]
+  if (setequal(k, changed) && !length(unlist(.other_edits(p)))) stop(why[[1L]])
+  study <- .put_units(study, stats::setNames(there[k], k), attr(there, "ids"), renamed = renamed)
+  study$held <- list(why = why, units = stats::setNames(now[k], k), ids = attr(now, "ids"), renamed = renamed)
   study
 }
 

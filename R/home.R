@@ -412,6 +412,7 @@ studies_root <- function(home = tflplanner_home()) {
   # (the series card's unsaved values: they are in no sheet and no spec
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
+  st$renamed <- as.list(study$planner$spec$renamed)
   # (whole or not at all: R ended while it writes leaves the draft before)
   .write_lines_atomic(.json(st), f)
   # (made from the study as it is now, not from an earlier state)
@@ -446,40 +447,32 @@ studies_root <- function(home = tflplanner_home()) {
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
   files <- .spec_diff(st$files, .spec_fingerprints(s$path))
   changed <- files$file[files$status != "same"]
-  edits <- d$planner[c("style_edits", "series_edits")]
   if (!length(changed)) {
     if (!isTRUE(attr(d, "other_build"))) return(as_is)
-    sp <- d$planner$spec
-    p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
-    attr(p, "not_converted") <- NULL
-    p$spec <- sp
-    d$planner <- .spec_rebase(p, d$meta)
-    out <- list(study = d, conflicts = character())
-  } else {
-    base <- .study_of_state(st, s$path)
-    if (is.null(base)) stop(.old_draft_msg(), call. = FALSE)
-    out <- .merge_studies(base, d, s)
+    d$planner <- .put_other_edits(.planner_of_spec(d$planner$spec, d$meta), .other_edits(d$planner))
+    return(list(study = d, conflicts = character()))
   }
-  # (the unsaved page and series edits are no part and in no sheet)
-  for (k in names(edits)) if (length(edits[[k]])) out$study$planner[[k]] <- edits[[k]]
-  out
+  base <- .study_of_state(st, s$path)
+  if (is.null(base)) stop(.no_text_msg(st, "draft"), call. = FALSE)
+  .merge_studies(base, d, s)
 }
 
 # A draft read back: the study with its spec.  A draft that does not come
 # back whole is no draft to take back -- a part of it only, with nothing said
 # --: the attribute `unread` says why (one an earlier tflplanner wrote has no
-# files' text).
-.read_draft <- function(id, home = tflplanner_home()) {
+# files' text).  `root`: the study's folder now (NULL: where the draft was made)
+.read_draft <- function(id, home = tflplanner_home(), root = NULL) {
   f <- .draft_file(id, home)
   if (!file.exists(f)) return(NULL)
   st <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE),
                  error = function(e) NULL)
   if (!is.list(st)) return(structure(list(), unread = "The file is not whole."))
-  d <- tryCatch(.study_of_state(st), error = function(e) structure(list(), unread = conditionMessage(e)))
-  if (is.null(d)) return(structure(list(), unread = .old_draft_msg()))
+  d <- tryCatch(.study_of_state(st, root %||% st$path), error = function(e) structure(list(), unread = conditionMessage(e)))
+  if (is.null(d)) return(structure(list(), unread = .no_text_msg(st, "draft")))
   if (!is.null(attr(d, "unread"))) return(d)
   d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d$planner$series_edits <- .draft_series_edits(st$series_edits)
+  d$planner$spec$renamed <- unlist(st$renamed)
   attr(d, "other_build") <- .other_build(st)
   d
 }
@@ -511,24 +504,34 @@ studies_root <- function(home = tflplanner_home()) {
   if (length(out)) out
 }
 
-# (its English, the key of its translation: one of .error_templates)
-.old_draft_msg <- function() {
-  .error_templates[startsWith(.error_templates, "They were written by an earlier tflplanner")][[1L]]
+# Why a state or a draft (`st`) does not say what the definition files were, by
+# what that means: a draft not taken back, a last save not written back, files
+# taken in whole (their English, the keys of their translations)
+.no_text_msgs <- list(
+  old = c(
+    draft = "They were written by an earlier tflplanner: the saved study is as it was, and what was not saved has to be made again.",
+    save = "The last save was made by an earlier tflplanner, which kept no copy of the files: they cannot be written back.",
+    adopt = "The last save was made by an earlier tflplanner, which kept no copy of the files, so no part can be left out this time: the study is now as the files say."),
+  unread = c(
+    draft = "The definition files could not be read when they were written: the saved study is as it was, and what was not saved has to be made again.",
+    save = "The definition files could not be read at the last save, so no copy of them was kept: they cannot be written back.",
+    adopt = "The files as they were at the last save cannot be read, so no part can be left out this time: the study is now as the files say."))
+.no_text_msg <- function(st, what) {
+  .no_text_msgs[[if ((st$format %||% 1L) < .state_format) "old" else "unread"]][[what]]
 }
+# Why the files cannot be written back from the last save (`st`: its state), or NULL
+.no_write_back <- function(st) if (!length(st$text)) .no_text_msg(st, "save")
 
 # The spec whose files have these lines (`text`, by their paths in the
-# study), read with the other files of the study's folder `root` -- its copy
-# of the series, the ADaM metadata: what the reader takes from them, tokens and
-# code lists, is the study's too
+# study), read with the copy of its series of the study's folder `root`: the
+# tokens and code lists the reader takes from it are the study's too
 .spec_from_text <- function(text, root) {
   text <- lapply(text, function(x) as.character(unlist(x)))
   tmp <- tempfile("tflplanner-text")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  dir <- file.path(root, study_layout()[["spec"]])
-  if (dir.exists(dir)) {
-    if (!all(file.copy(dir, tmp, recursive = TRUE))) stop("The study's spec/ folder could not be read.")
-    unlink(file.path(tmp, setdiff(.spec_files_yaml(tmp), names(text))))
+  if (!.stage_series(root, tmp) && dir.exists(.series_copy_root(root))) {
+    stop("The study's copy of its series could not be read.", call. = FALSE)
   }
   for (r in names(text)) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
@@ -539,7 +542,7 @@ studies_root <- function(home = tflplanner_home()) {
   # (the texts of the study's copy of its series -- the Study tab's
   # plan_cells: .spec_load() reads no spec/series/ file; review 2026-12-06,
   # finding 4)
-  ser <- names(text)[startsWith(names(text), paste0(study_layout()[["spec"]], "/series/"))]
+  ser <- names(text)[.is_series_file(names(text))]
   if (length(ser)) {
     sp$text[ser] <- text[ser]
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]

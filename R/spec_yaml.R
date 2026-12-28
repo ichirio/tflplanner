@@ -362,9 +362,14 @@
     files <- rbind(files, .style_save_edits(root, p$style_edits))
     p$style_edits <- NULL
   }
+  # (what is saved is what the next renames are renamed from)
+  p$spec$renamed <- NULL
   attr(files, "planner") <- p
   files
 }
+
+# Is a file (its path in the study) one of the study's copy of its series?
+.is_series_file <- function(f) startsWith(as.character(f), paste0(study_layout()[["spec"]], "/series/"))
 
 # The planner without the spec texts of the study's copy of its series
 # (spec/series/...): all of them, or the files `rels` (paths in the study).
@@ -373,8 +378,7 @@
 .spec_drop_series_text <- function(p, rels = NULL) {
   tx <- p$spec$text
   if (is.null(tx)) return(p)
-  pre <- paste0(study_layout()[["spec"]], "/series/")
-  drop <- startsWith(names(tx), pre)
+  drop <- .is_series_file(names(tx))
   if (!is.null(rels)) drop <- drop & names(tx) %in% rels
   if (any(drop)) p$spec$text <- tx[!drop]
   p

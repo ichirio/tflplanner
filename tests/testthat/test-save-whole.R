@@ -1,0 +1,333 @@
+# What a person did is saved, still there to save, or asked about: a report
+# held back, unsaved edits that are no report's, files whose last save says
+# nothing of them (tflplanner#1513, step 7)
+
+skip_on_cran()
+skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
+
+.sw_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  suppressMessages(save_study(s, home = home))
+  suppressMessages(open_study("SAMPLE-01", home = home))
+}
+.sw_file <- function(s, id) file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+.sw_note <- function(p, id, text) {
+  o <- .spec_now(p)$outputs[[id]]
+  o$note <- text
+  .spec_set_output(p, id, o)
+}
+.sw_by_hand <- function(s, id, line = "note: by hand") {
+  f <- .sw_file(s, id)
+  y <- readLines(f, encoding = "UTF-8")
+  writeLines(c(y[!startsWith(y, "note:")], line), f, useBytes = TRUE)
+}
+# the program of `id` cannot be written
+.sw_refuse <- function(id, env = parent.frame()) {
+  real <- .program_code_last
+  local_mocked_bindings(.program_code_last = function(p, output_id, ...) {
+    if (identical(output_id, id)) stop("the program of ", id, " stops") else real(p, output_id, ...)
+  }, .package = "tflplanner", .env = env)
+}
+.sw_old_state <- function(home, change) {
+  f <- .state_file("SAMPLE-01", home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  writeLines(enc2utf8(.json(change(st))), f, useBytes = TRUE)
+}
+.sw_dialogs <- function(env = parent.frame()) {
+  shown <- new.env()
+  local_mocked_bindings(showModal = function(ui, ...) shown$last <- as.character(ui),
+                        showNotification = function(ui, ...) shown$said <- c(shown$said, paste(as.character(ui), collapse = " ")),
+                        .package = "shiny", .env = env)
+  shown
+}
+dm <- "T-14-1-3"
+km <- "F-14-2-3"
+
+test_that("a renamed report held back leaves the old one's file and entry as they are, and is still there to save", {
+  s <- .sw_study()
+  was <- readLines(.sw_file(s, dm))
+  toc <- readLines(file.path(s$path, "spec", "toc.yml"))
+  dlg <- .sw_dialogs()
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p <- .sw_note(rename_output(rv$p, dm, "T-X"), km, "Another's")
+    local({
+      .sw_refuse("T-X")
+      session$setInputs(save = 1)
+    })
+    expect_identical(readLines(.sw_file(s, dm)), was)
+    expect_identical(readLines(file.path(s$path, "spec", "toc.yml")), toc)
+    expect_false(file.exists(.sw_file(s, "T-X")))
+    expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
+    expect_match(paste(dlg$said, collapse = " "), "Report T-X was not saved, the rest was", fixed = TRUE)
+    # nobody else saved
+    expect_false(any(grepl("Changes others saved", dlg$said, fixed = TRUE)))
+    expect_true(session$userData$dirty())
+    # the draft has it at once
+    d <- .read_draft("SAMPLE-01")
+    expect_identical(.renames(d$planner), stats::setNames("T-X", dm))
+    expect_false(dm %in% output_ids(d$planner))
+    session$setInputs(save = 2)
+    expect_false(session$userData$dirty())
+  })
+  expect_false(file.exists(.sw_file(s, dm)))
+  expect_true(file.exists(.sw_file(s, "T-X")))
+})
+
+test_that("what asked for a save does not go on when a report was held back", {
+  s <- .sw_study()
+  suppressMessages(new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second")))
+  .sw_dialogs()
+  .sw_refuse(dm)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Another's")
+    d <- list_studies()
+    session$setInputs(nav = "studies", studies_rows_selected = match("S2", d$study_id), open_study = 1)
+    session$setInputs(open_save = 1)
+    expect_identical(rv$study$meta$study_id, "SAMPLE-01")
+    expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
+    expect_true(session$userData$dirty())
+    expect_identical(.read_draft("SAMPLE-01")$planner$spec$outputs[[dm]]$note, "Mine")
+  })
+})
+
+test_that("a held-back save says that others' changes came in only when they did", {
+  s <- .sw_study()
+  dlg <- .sw_dialogs()
+  .sw_refuse(dm)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    # (a table with no widths: this save gives it the default ones)
+    o <- .drop_widths(.spec_now(rv$p)$outputs[["T-14-1-2"]])
+    o$note <- "Mine"
+    rv$p <- .sw_note(.spec_set_output(rv$p, "T-14-1-2", o), dm, "Held")
+    session$setInputs(save = 1)
+    expect_true(.has_widths(rv$p$spec$outputs[["T-14-1-2"]]))
+    expect_false(any(grepl("Changes others saved", dlg$said, fixed = TRUE)))
+    other <- suppressMessages(open_study("SAMPLE-01"))
+    was <- other
+    other$planner <- .sw_note(other$planner, "T-14-1-1", "Theirs")
+    suppressMessages(save_study(other, base = was))
+    rv$p <- .sw_note(rv$p, "T-14-1-2", "Mine again")
+    session$setInputs(save = 2)
+    expect_true(any(grepl("Changes others saved", dlg$said, fixed = TRUE)))
+    expect_identical(rv$p$spec$outputs[["T-14-1-1"]]$note, "Theirs")
+    expect_identical(rv$p$spec$outputs[[dm]]$note, "Held")
+  })
+})
+
+test_that("page edits alone are a draft, and stay over changed files whatever is answered", {
+  s <- .sw_study()
+  edits <- list("tflspec_v1/page_standard" = list(font = "left unsaved"))
+  a <- s
+  a$planner$style_edits <- edits
+  .write_draft(a)
+  .sw_dialogs()
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    expect_identical(rv$draft$planner$style_edits, edits)
+    session$setInputs(draft_restore = 1)
+    expect_identical(rv$p$style_edits, edits)
+    expect_true(session$userData$dirty())
+  })
+  a$planner <- .sw_note(a$planner, dm, "Mine")
+  for (answer in c("merge_files", "merge_mine")) {
+    .write_draft(a)
+    .sw_by_hand(s, dm, paste("note: by hand", answer))
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      session$setInputs(adopt_parts = rv$spec$parts, adopt_ok = 1)
+      expect_false(is.null(rv$spec_merge))
+      do.call(session$setInputs, stats::setNames(list(1), answer))
+      expect_identical(rv$p$style_edits, edits, info = answer)
+    })
+    suppressMessages(open_study("SAMPLE-01"))
+    a <- suppressMessages(open_study("SAMPLE-01"))
+    a$planner$style_edits <- edits
+    a$planner <- .sw_note(a$planner, dm, paste("Mine", answer))
+  }
+  # read again with unsaved edits
+  .drop_draft("SAMPLE-01")
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p$style_edits <- edits
+    .sw_by_hand(s, dm, "note: once more")
+    session$setInputs(spec_reload = 1)
+    expect_identical(rv$p$spec$outputs[[dm]]$note, "once more")
+    expect_identical(rv$p$style_edits, edits)
+  })
+})
+
+test_that("a merge that stops changes nothing of the session", {
+  s <- .sw_study()
+  .sw_dialogs()
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p <- .sw_note(rv$p, dm, "Mine")
+    was <- list(rv$p, rv$saved, rv$study)
+    .sw_by_hand(s, km)
+    local({
+      local_mocked_bindings(.merge_units = function(...) stop("it stops"))
+      session$setInputs(spec_reload = 1)
+    })
+    expect_identical(list(rv$p, rv$saved, rv$study), was)
+    # (the next save merges the files' change all the same)
+    session$setInputs(save = 1)
+    expect_true("note: by hand" %in% readLines(.sw_file(s, km)))
+    expect_true("note: Mine" %in% readLines(.sw_file(s, dm)))
+  })
+})
+
+test_that("a state with no copy of the files: what is taken in is said, nothing is offered that does not work", {
+  for (kind in c("old", "unread")) {
+    home <- local_home()
+    suppressMessages(sample_study_copy(home))
+    s <- suppressMessages(save_study(suppressMessages(open_study("SAMPLE-01", home = home)), home = home))
+    .sw_old_state(home, function(st) {
+      if (kind == "old") st$format <- 3L
+      st$text <- NULL
+      st
+    })
+    .sw_by_hand(s, dm)
+    dlg <- .sw_dialogs()
+    before <- readLines(.state_file("SAMPLE-01", home))
+    o <- suppressMessages(open_study("SAMPLE-01", home = home))
+    expect_identical(o$spec$status, "adopted")
+    expect_error(.apply_adoption(o, character(), home), "no part can be left out this time", fixed = TRUE)
+    writeLines(before, .state_file("SAMPLE-01", home))
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_match(dlg$last, "no part can be left out this time", fixed = TRUE)
+      expect_identical(grepl("earlier tflplanner", dlg$last), kind == "old")
+      expect_no_match(dlg$last, "adopt_parts|adopt_leave|the rest stay")
+      session$setInputs(adopt_ok = 1)
+      expect_false(rv$adopting)
+      expect_identical(rv$p$spec$outputs[[dm]]$note, "by hand")
+    })
+    # ... and files that do not read: no button to overwrite them, and why
+    writeLines(before, .state_file("SAMPLE-01", home))
+    writeLines("id: [", .sw_file(s, dm))
+    why <- if (kind == "old") "made by an earlier tflplanner" else "could not be read at the last save"
+    expect_error(write_spec("SAMPLE-01", home), why, fixed = TRUE)
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      session$setInputs(nav = "study")
+      for (h in c(dlg$last, output$spec_card$html)) {
+        expect_match(h, why, fixed = TRUE)
+        expect_no_match(h, "spec_writeback|or overwrite the files")
+      }
+    })
+  }
+  for (m in unlist(.no_text_msgs)) expect_match(.error_view(m, function(x) tr(x, "ja")), "[\u3040-\u30ff]")
+})
+
+test_that("a last save of a form tflspec no longer reads does not keep the study from opening", {
+  s <- .sw_study()
+  .sw_by_hand(s, dm)
+  real <- .spec_from_text
+  local_mocked_bindings(.spec_from_text = function(...) {
+    stop(structure(class = c("tflspec_spec_form", "error", "condition"), list(message = "an old form", call = NULL)))
+  })
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  expect_identical(o$spec$status, "adopted")
+  expect_match(o$spec$no_was, "cannot be read", fixed = TRUE)
+})
+
+test_that("taking changes in: one choice a report, its file and entry together, and what changed is said", {
+  s <- .sw_study()
+  was <- lapply(c(.sw_file(s, dm), file.path(s$path, "spec", "toc.yml")), readLines, encoding = "UTF-8")
+  .sw_by_hand(s, dm)
+  toc <- file.path(s$path, "spec", "toc.yml")
+  y <- .set_toc_key(s$planner, "label", stats::setNames(list("By hand"), dm))$spec$text[["spec/toc.yml"]]
+  writeLines(y, toc, useBytes = TRUE)
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  expect_setequal(o$spec$parts, paste0(c("report:", "entry:"), dm))
+  ch <- .adopt_choices(o)
+  expect_length(ch, 1L)
+  expect_match(names(ch), paste0("^report ", dm, ": "))
+  expect_match(names(ch), "By hand", fixed = TRUE)
+  expect_match(names(ch), "by hand", fixed = TRUE)
+  # one part of it given: both taken; none: both back
+  expect_identical(.apply_adoption(o, ch), o)
+  back <- suppressMessages(.apply_adoption(o, character()))
+  expect_identical(readLines(.sw_file(s, dm), encoding = "UTF-8"), was[[1L]])
+  expect_identical(readLines(toc, encoding = "UTF-8"), was[[2L]])
+  # the order, a study-wide file: said in a few words; a comment alone is not asked about
+  f <- file.path(s$path, tflspec::.study_path("defaults"))
+  d <- readLines(f, encoding = "UTF-8")
+  d <- sub("label: Black or African American", "label: Black", d)
+  writeLines(d, f, useBytes = TRUE)
+  rev_toc <- .spec_set_toc(back$planner, rev(.toc_entries(back$planner)))$spec$text[["spec/toc.yml"]]
+  writeLines(rev_toc, toc, useBytes = TRUE)
+  writeLines(c("# checked", was[[1L]]), .sw_file(s, dm), useBytes = TRUE)
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  expect_setequal(o$spec$parts, c("file:spec/defaults.yml", .order_unit))
+  ch <- .adopt_choices(o)
+  expect_true("the order of the report list" %in% names(ch))
+  expect_match(names(ch)[ch == "file:spec/defaults.yml"], "codelists: RACE: .* \u2192 Black$")
+  # (a comment alone: read, nothing to ask)
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  writeLines(c("# checked again", was[[1L]]), .sw_file(s, dm), useBytes = TRUE)
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  expect_identical(o$spec$status, "touched")
+  expect_identical(o$planner$spec$text[[o$planner$spec$where[[dm]]]][1L], "# checked again")
+})
+
+test_that("a save stops before a file is written when a file does not read; a file changed outside is said first", {
+  s <- .sw_study()
+  home <- tflplanner_home()
+  mine <- s
+  mine$planner <- .sw_note(mine$planner, km, "Mine")
+  # (another session's save since: the merge has something to read)
+  other <- s
+  other$planner <- .sw_note(other$planner, "T-14-1-2", "Theirs")
+  suppressMessages(save_study(other, base = s))
+  .sw_by_hand(s, dm, "note: [")
+  save <- function() suppressMessages(.save_study(mine, home, s, hold = TRUE))
+  .sw_refuse(km)
+  expect_error(save(), class = "tflplanner_spec_changed")
+  # recorded as the last save left it, and still not read
+  .sw_old_state(home, function(st) {
+    st$files <- `attr<-`(.spec_fingerprints(s$path), "root", NULL)
+    st
+  })
+  files <- list.files(s$path, recursive = TRUE, full.names = TRUE)
+  md5 <- tools::md5sum(files)
+  expect_error(save(), basename(.sw_file(s, dm)), fixed = TRUE)
+  expect_identical(tools::md5sum(files), md5)
+  # with nobody else's to merge, the held report's own error is the one said
+  expect_error(suppressMessages(.save_study(mine, home, hold = TRUE)), "the program of F-14-2-3 stops", fixed = TRUE)
+})
+
+test_that("a draft is read where the study is now, with what reading needs alone", {
+  s <- .sw_study()
+  a <- s
+  a$planner <- .sw_note(a$planner, dm, "Mine")
+  .write_draft(a)
+  dir.create(file.path(s$path, "spec", ".backup", "x"), recursive = TRUE)
+  writeLines("a", file.path(s$path, "spec", ".backup", "x", "a.yml"))
+  to <- file.path(dirname(s$path), "moved")
+  file.rename(s$path, to)
+  real <- .spec_load
+  seen <- character()
+  local_mocked_bindings(.spec_load = function(root) {
+    seen <<- list.files(root, recursive = TRUE, all.files = TRUE)
+    real(root)
+  })
+  d <- .read_draft("SAMPLE-01", root = to)
+  expect_null(attr(d, "unread"))
+  expect_identical(d$path, to)
+  expect_identical(d$planner$spec$study$series_tokens, s$planner$spec$study$series_tokens)
+  expect_false(any(grepl(".backup", seen, fixed = TRUE)))
+})

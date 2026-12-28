@@ -123,10 +123,10 @@ test_that("a part in a few words: none, a long text cut, a report", {
   o <- inc$planner$spec$outputs[["T-1"]]
   o$note <- "A note"
   inc$planner <- .spec_set_output(inc$planner, "T-1", o)
-  s <- .part_summary(cur, inc, c("meta:title", "meta:compound", "report:T-1"))
+  s <- .part_summary(.study_units(cur), .study_units(inc), c("meta:title", "meta:compound", "report:T-1"))
   expect_identical(s[1], "none \u2192 New")
   expect_identical(s[2], paste0(strrep("x", 37), "... \u2192 short"))
-  expect_identical(s[3], "its settings \u2192 its settings")
+  expect_identical(s[3], "note: none \u2192 A note")
   expect_identical(.part_labels(c("report:T-1", "entry:T-1", .order_unit)),
                    c("report T-1", "report T-1", "the order of the report list"))
 })

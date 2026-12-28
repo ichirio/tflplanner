@@ -136,13 +136,42 @@ rename_output <- function(x, from, to) {
   if (planned) e <- .toc_entry_in(e[names(e) != from], own) else e[[from]] <- own
   p <- .spec_set_toc(.spec_set_output(r$p, from, NULL), e, renamed = if (!planned) stats::setNames(to, from))
   p <- .put_report_as(p, r$output, r$text, to)
-  # a table renamed: the figures that read its ARD read it under the new id
+  # (which report of the study as saved it is: renamed twice, the first one)
+  was <- p$spec$renamed
+  first <- c(names(was)[was == from], from)[1L]
+  was <- c(was[was != from], if (first != to) stats::setNames(to, first))
+  p$spec$renamed <- if (length(was)) was
+  .ard_source_to(p, from, to)
+}
+
+# The figures that read the ARD of the table `from`: of `to`
+.ard_source_to <- function(p, from, to) {
   for (id in names(p$spec$outputs)) {
     o <- p$spec$outputs[[id]]
     if (!identical(o$page$report$ard_source, paste0("table:", from))) next
     o$page$report$ard_source <- paste0("table:", to)
     p <- .spec_set_output(p, id, o, page_only = TRUE)
   }
+  p
+}
+
+# The reports renamed since the study was saved, c(<saved id> = <id now>)
+# (rename_output() writes them, a save clears them)
+.renames <- function(p) p$spec$renamed[p$spec$renamed %in% names(p$spec$outputs)]
+
+# A planner some reports of another state were put into (.put_units()), with the
+# renames (`renamed`: .renames()) as they are in it: one whose report is there
+# is kept, one whose report is named as before is not; the figures that read
+# the table follow
+.carry_renames <- function(p, renamed) {
+  for (from in names(renamed)) {
+    to <- renamed[[from]]
+    there <- c(from, to) %in% names(p$spec$outputs)
+    if (identical(there, c(FALSE, TRUE))) p <- .ard_source_to(p, from, to)
+    if (identical(there, c(TRUE, FALSE))) p <- .ard_source_to(p, to, from)
+  }
+  kept <- renamed[renamed %in% names(p$spec$outputs)]
+  p$spec$renamed <- if (length(kept)) kept
   p
 }
 

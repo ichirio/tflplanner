@@ -278,10 +278,18 @@
     r$spec <- list(status = "same", files = diff)
     return(.spec_said_keys(r))
   }
-  # (what changed, unit by unit; a state of an earlier form does not say what
-  # the files were: the files that changed)
-  was <- .study_of_state(st, s$path)
-  chg <- if (is.null(was)) paste0("file:", changed) else .changed_units(.study_units(was), .study_units(r))
+  # (what changed in meaning, unit by unit, with what is answered together with
+  # it; a state of an earlier form, or whose lines are of a form tflspec no
+  # longer reads, does not say what the files were: the files that changed)
+  was <- tryCatch(.study_of_state(st, s$path), tflspec_spec_form = function(e) NULL)
+  chg <- if (is.null(was)) {
+    paste0("file:", changed)
+  } else {
+    u <- list(.study_units(was), .study_units(r))
+    all <- .changed_units(u[[1L]], u[[2L]])
+    whole <- .unit_wholes(all)
+    all[whole %in% whole[all %in% .changed_units(u[[1L]], u[[2L]], meaning = TRUE)]]
+  }
   outputs <- if (is.null(was)) .files_reports(r, changed) else .unit_reports(chg)
   # checked as an import is: its R cells, its figure designs, the programs of
   # the reports it touches written and parsed
@@ -302,8 +310,10 @@
   }
   r$spec <- list(status = "adopted", files = diff[diff$status != "same", , drop = FALSE],
                  parts = chg, outputs = outputs, problems = if (nrow(problems)) problems,
-                 # the study before: what a part not taken in goes back to
-                 was = was[c("planner", "meta")])
+                 # the study before: what a part not taken in goes back to, or
+                 # why there is none
+                 was = was[c("planner", "meta")],
+                 no_was = if (is.null(was)) .no_text_msg(st, "adopt"))
   .spec_said_keys(r)
 }
 
@@ -410,9 +420,9 @@ write_spec <- function(study, home = tflplanner_home()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
-  s <- .study_of_state(st)
-  if (is.null(s)) stop("The last save was made by an earlier tflplanner, which kept no copy of the files: they cannot be written back.", call. = FALSE)
-  save_study(s, home = home, spec = "overwrite")
+  why <- .no_write_back(st)
+  if (!is.null(why)) stop(why, call. = FALSE)
+  save_study(.study_of_state(st), home = home, spec = "overwrite")
 }
 
 #' @rdname reload_from_spec
@@ -969,7 +979,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   outputs <- character()
   if (!.has_errors(problems)) {
     out <- .read_in_step(r)
-    outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out)))
+    outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out), meaning = TRUE))
   }
   attr(out, "problems") <- problems
   attr(out, "outputs") <- outputs
@@ -1003,18 +1013,23 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 # there is no place to name: a file only one of them has, a text that does
 # not read, a change of comments alone
 .file_changes <- function(a, b, f) {
-  none <- function(note) structure(data.frame(place = character(), before = character(), after = character()),
-                                   note = note)
   have <- file.exists(file.path(c(a, b), f))
-  if (!all(have)) return(none(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
-                                      tr(if (have[2L]) "a new file" else "none"))))
-  x <- .yaml_leaves(file.path(a, f))
-  y <- .yaml_leaves(file.path(b, f))
-  if (is.null(x) || is.null(y)) return(none(tr("the file's text")))
-  k <- union(names(x), names(y))
-  if (identical(f, .study_file())) k <- setdiff(k, "updated")
+  if (!all(have)) return(.no_changes(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
+                                             tr(if (have[2L]) "a new file" else "none"))))
+  lines <- function(root) readLines(file.path(root, f), encoding = "UTF-8", warn = FALSE)
+  .text_changes(lines(a), lines(b), if (identical(f, .study_file())) "updated")
+}
+.no_changes <- function(note) {
+  structure(data.frame(place = character(), before = character(), after = character()), note = note)
+}
+# ... between two texts of a file (`not`: places left out)
+.text_changes <- function(was, now, not = NULL) {
+  x <- .yaml_leaves(was)
+  y <- .yaml_leaves(now)
+  if (is.null(x) || is.null(y)) return(.no_changes(tr("the file's text")))
+  k <- setdiff(union(names(x), names(y)), not)
   k <- k[!vapply(k, function(n) identical(x[n], y[n]), NA)]
-  if (!length(k)) return(none(tr("comments, order or form only")))
+  if (!length(k)) return(.no_changes(tr("comments, order or form only")))
   data.frame(place = k, before = unname(x[k]), after = unname(y[k]), stringsAsFactors = FALSE)
 }
 
@@ -1030,7 +1045,10 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 # A YAML file's values as text, each named by its place ("template: x_label",
 # "codelists: RACE: WHITE: label"): an item of a list by its id, value or
 # name, else by its number.  NULL: the file does not read
-.yaml_leaves <- function(f) {
+.yaml_leaves <- function(lines) {
+  f <- tempfile("tflplanner-leaves", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  .write_lf(lines, f)
   y <- tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
   if (is.null(y)) return(NULL)
   walk <- function(v, at) {
@@ -1049,22 +1067,44 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   out
 }
 
-# What a part is on each side, in a few words -- the rows of a sheet, a
-# value -- so the person importing can tell what taking the copy's version
-# would do (the copy may be older than the study)
-.part_summary <- function(cur, inc, parts) {
-  a <- .study_units(cur)
-  b <- .study_units(inc)
+# What a part is on each side, in a few words -- the places that differ, or the
+# two values --, so that the person can tell what taking it in would do ("":
+# the list's order, which its name says)
+.part_summary <- function(a, b, parts) {
+  lines <- function(x) {
+    if (.is_report_unit(x)) x$text else if (is.list(x)) strsplit(.unit_yaml(x), "\n", fixed = TRUE)[[1L]] else x
+  }
   one <- function(x) {
     if (is.null(x) || (length(x) == 1L && is.na(x))) return(tr("none"))
     if (is.character(x) && length(x) == 1L) {
       return(if (nchar(x) > 40L) paste0(substr(x, 1L, 37L), "...") else x)
     }
-    if (is.list(x)) return(tr("its settings"))
-    paste(x, collapse = ", ")
+    if (is.list(x)) tr("its settings") else paste(x, collapse = ", ")
   }
-  vapply(parts, function(k) sprintf("%s \u2192 %s", one(a[[k]]), one(b[[k]])),
-         "", USE.NAMES = FALSE)
+  vapply(parts, function(k) {
+    if (identical(k, .order_unit)) return("")
+    x <- a[[k]]
+    y <- b[[k]]
+    file <- identical(.unit_kind(k), "file")
+    if (!is.null(x) && !is.null(y) && (file || (is.list(x) && is.list(y)))) return(.file_summary(.text_changes(lines(x), lines(y))))
+    if (file) x <- y <- NULL
+    sprintf("%s \u2192 %s", one(x), one(y))
+  }, "", USE.NAMES = FALSE)
+}
+
+# The choices of the parts to take in, for a study `s` just taken in (its
+# `spec`: .adopt_spec()): one for what is answered together, its value the
+# first of its parts
+.adopt_choices <- function(s) {
+  parts <- s$spec$parts
+  u <- list(.study_units(s$spec$was), .study_units(s))
+  whole <- .unit_wholes(parts)
+  by <- split(parts, factor(whole, unique(whole)))
+  label <- vapply(by, function(k) {
+    sm <- unique(.part_summary(u[[1L]], u[[2L]], k))
+    paste(c(.part_names(k), if (any(nzchar(sm))) paste(sm[nzchar(sm)], collapse = "; ")), collapse = ": ")
+  }, "")
+  stats::setNames(vapply(by, `[[`, "", 1L, USE.NAMES = FALSE), label)
 }
 
 #' @rdname export_spec_files
@@ -1156,22 +1196,25 @@ import_spec_files <- function(study, path, parts = NULL,
 # was opened (status "adopted"): the parts `take` stay, the others go back
 # to what the study was.  The files as they are (the changed ones) are
 # kept in spec/.backup/ first, so nothing is lost either way.  All parts
-# taken: nothing to do.
+# taken: nothing to do.  (A part taken takes what is answered with it.)
 .apply_adoption <- function(s, take, home = tflplanner_home()) {
   was <- s$spec$was
   parts <- s$spec$parts
-  if (is.null(was) || !length(setdiff(parts, take))) return(s)
+  if (!length(setdiff(parts, take))) return(s)
+  if (is.null(was)) stop(s$spec$no_was, call. = FALSE)
+  before <- .study_units(was)
+  whole <- .unit_wholes(parts)
+  take <- parts[whole %in% whole[parts %in% take]]
+  left <- setdiff(parts, take)
+  if (!length(left)) return(s)
   backup <- .back_up_spec(s$path)
   base <- s
   base$spec <- NULL
-  left <- setdiff(parts, take)
-  before <- .study_units(was)
   k <- setdiff(left, .order_unit)
   base <- .put_units(base, stats::setNames(before[k], k), attr(before, "ids"), .order_unit %in% left)
   out <- save_study(base, home = home, spec = "overwrite")
   out$backup <- backup
-  out$spec <- list(status = "imported", parts = intersect(take, parts),
-                   outputs = s$spec$outputs)
+  out$spec <- list(status = "imported", parts = take, outputs = s$spec$outputs)
   out
 }
 
