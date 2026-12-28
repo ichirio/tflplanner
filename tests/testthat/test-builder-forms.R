@@ -435,6 +435,23 @@ test_that("plan_nest(): a variable under a level of another, on its own card", {
                      fixed = TRUE))
 })
 
+test_that("what a card draws and the page sends back unchanged is the item as it was, a template's R too: nothing is written into the report", {
+  # (t_disposition's nest is `!r`: its text alone, written into the report on
+  # drawing, stopped the official run)
+  lev <- tflspec::tfl_r('local("Discontinued")')
+  it <- list(fn = "plan_nest", args = list(DCTREAS = list(EOTSTT = lev), DCSREAS = list(EOSSTT = lev)))
+  vars <- c("EOTSTT", "DCSREAS", "DCTREAS")
+  inp <- stats::setNames(as.list(vapply(vars, function(v) .nest_text(it$args[[v]]) %||% "", "")), paste0("c__nest__", seq_along(vars)))
+  expect_identical(.nest_read(inp, "c", vars, it), it$args)
+  # another level chosen is the person's
+  inp[["c__nest__3"]] <- "EOTSTT: Ongoing"
+  expect_identical(.nest_read(inp, "c", vars, it)$DCTREAS, list(EOTSTT = "Ongoing"))
+  # the texts of a comparison's columns
+  d <- list(diff = tflspec::tfl_r("fmt_diff"), p = "{p}")
+  sent <- list(c__cols = c("diff", "p"), c__position = "last", c__tpl__1 = "fmt_diff", c__tpl__2 = "{p}")
+  expect_identical(.compare_read(sent, "c", d)[c("diff", "p")], d)
+})
+
 test_that("a nest taken away keeps the variable where it was shown (#428)", {
   skip_on_cran()
   p <- sample_planner()

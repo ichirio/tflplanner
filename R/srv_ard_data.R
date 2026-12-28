@@ -171,17 +171,20 @@
       ad$data_id[seq_len(match(old, ad$data_id) - 1L)]
     bar <- function(v) .split_bar(v)
     cands <- adata_subject_cands(old)
-    if (!.is_blank(r$subjects_in) && !r$subjects_in %in% cands) cands <- c(r$subjects_in, cands)
+    # the data whose subjects it keeps, as the program makes it: `none`, and
+    # a row that says nothing (the report's adsl_sub), read as they work
+    keeps <- if (!is.null(old)) .adata_subjects(ad)[match(old, ad$data_id)] else .blank_na(r$subjects_in)
+    if (!is.na(keeps) && !keeps %in% cands) cands <- c(keeps, cands)
     # kept to the report's analysis set's subjects (adsl_<set>), if it is one
     rp_data <- {
       rp <- report_population(p, ard_target() %||% "")
       pds <- p$ard$populations$dataset[match(rp, p$ard$populations$population_id)]
       if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, rp, NA, NA)
     }
-    subj_now <- if (!.is_blank(r$subjects_in)) r$subjects_in else
+    subj_now <- if (!is.na(keeps)) keeps else
       if (!is.na(rp_data) && rp_data %in% cands) rp_data else if (length(cands)) cands[1L] else ""
     # kept to them: as it is; a new one, unless it is itself one row a subject
-    subj_on <- if (!is.null(old) || !is.null(e$name)) !.is_blank(r$subjects_in) else
+    subj_on <- if (!is.null(old) || !is.null(e$name)) !is.na(keeps) else
       length(cands) > 0L && !adata_root(r$from) %in% adata_pop_ds()
     e$cands <- cands
     adata_edit(e)
@@ -341,6 +344,22 @@
     v <- input$adata_subj %||% ""
     if (nzchar(v) && v %in% e$cands) v else e$cands[1L]
   }
+  # ... as the sheet's cell (`subjects_in`): a row that says nothing stays so
+  # while that means what the box says; unticked, a records data says `none`
+  # (nothing written would be read as kept to the report's subjects); one of
+  # an analysis set, or of the subjects' own dataset, says nothing
+  adata_subj_cell <- function(p, subjects, pop, from) {
+    e <- adata_edit()
+    ad <- .adata_rows(p, ard_target())
+    i <- if (is.null(e$old)) NA_integer_ else match(e$old, ad$data_id)
+    if (!is.na(i) && .is_blank(ad$subjects_in[i]) && identical(.adata_subjects(ad)[i], subjects)) return(NA_character_)
+    if (!is.na(subjects)) return(subjects)
+    # (made from another analysis data: that one's subjects)
+    if (!.is_blank(pop) || !length(e$cands) || from %in% ad$data_id || adata_root(from) %in% adata_pop_ds()) {
+      return(NA_character_)
+    }
+    "none"
+  }
   shiny::observeEvent(list(input$adata_subj_on, input$adata_subj), {
     shiny::req(!is.null(adata_edit()))
     s <- adata_subj_value()
@@ -464,6 +483,7 @@
     if (!is.na(code)) {
       pop <- subjects <- where <- add <- derive <- keep <- distinct <- NA
     }
+    if (is.na(code)) subjects <- adata_subj_cell(p, subjects, pop, from)
     p <- set_analysis_data(p, ard_target(), id, from = from, population_id = pop, subjects_in = subjects,
                            where = where, add = add,
                            derive = derive, keep = keep,
@@ -552,7 +572,8 @@
       tmp <- trimws(input$adata_id %||% "")
       if (!nzchar(tmp)) stop("no name")
       ps <- adata_pop_split(adata_subj_value())
-      set_analysis_data(q, ard_target(), tmp, from = one_of(input$adata_from), subjects_in = adata_subj_value(),
+      set_analysis_data(q, ard_target(), tmp, from = one_of(input$adata_from),
+                        subjects_in = adata_subj_cell(q, adata_subj_value(), ps$pop, one_of(input$adata_from)),
                         population_id = ps$pop,
                         where = ps$where, add = one_of(input$adata_add),
                         derive = one_of(adata_derive_now()), keep = one_of(input$adata_keep),

@@ -80,6 +80,26 @@
   })))
 }
 
+# The data whose subjects each of a report's rows (`ad`) keeps, as the
+# program makes it: its `subjects_in`; blank, the report's subjects data
+# adsl_sub for a records row below it (tflspec's one rule, SR0237); `none`:
+# nobody's, every subject (NA)
+.adata_subjects <- function(ad) {
+  if (is.null(ad) || !nrow(ad)) return(character())
+  v <- as.character(tflspec::.adata_subjects_in_default(ad)$subjects_in %||% rep(NA, nrow(ad)))
+  v[.is_blank_v(v) | (v == "none" & !"none" %in% ad$data_id)] <- NA_character_
+  v
+}
+# The rows `ad` with `want` as what each keeps to (.adata_subjects()): the
+# cell written only where it would say otherwise
+.adata_put_subjects <- function(ad, want) {
+  for (i in seq_len(nrow(ad))) {
+    if (identical(.adata_subjects(ad)[i], want[i])) next
+    ad$subjects_in[i] <- if (is.na(want[i])) "none" else want[i]
+  }
+  ad
+}
+
 # the datasets an analysis data is made from: the first one, its analysis
 # set's, and those of the data whose subjects it keeps (in that order)
 .adata_datasets <- function(ad, id, po = NULL, seen = character()) {
@@ -90,7 +110,7 @@
     if (!f %in% ad$data_id) out <- c(out, f)
     p <- ad$population_id[i]
     if (!is.na(p) && !is.null(po)) out <- c(out, po$dataset[match(p, po$population_id)])
-    s <- ad$subjects_in[i] %||% NA
+    s <- .adata_subjects(ad)[i]
     if (!is.na(s) && !s %in% c(seen, d)) out <- c(out, .adata_datasets(ad, s, po, c(seen, d)))
     # (the data a `join` reads: its dataset is read too, t_response's adrs_sub)
     # (and the data its `code` or `then` reads by name: a data made by R of its own)
@@ -108,7 +128,7 @@
     i <- match(d, ad$data_id)
     p <- ad$population_id[i]
     if (!is.na(p)) return(p)
-    s <- ad$subjects_in[i] %||% NA
+    s <- .adata_subjects(ad)[i]
     if (!is.na(s) && !s %in% c(seen, d)) return(.adata_pop(ad, s, c(seen, d)))
   }
   NA_character_
@@ -129,7 +149,8 @@
 .adata_subject_key <- function(x = NULL) tflspec::.subject_key(x$ard)
 
 # Keeps the analysis data `ids` to the subjects of `subj`: those kept to no
-# subjects nor analysis set yet (themselves or the data they are made from).
+# subjects nor analysis set yet (themselves or the data they are made from),
+# and not said to keep every subject (`subjects_in: none`).
 # `subj` moves above the first of them (`subjects_in` names a data above),
 # unless what it is made from is below: then only those below it.  The ids
 # kept are in attribute "kept".
@@ -138,7 +159,8 @@
   k <- match(subj, ad$data_id)
   free <- vapply(ids, function(id) id %in% ad$data_id && id != subj &&
                    !subj %in% .adata_chain(ad, id) && !id %in% .adata_chain(ad, subj) &&
-                   is.na(.adata_subjects_of(ad, id)) && is.na(.adata_pop(ad, id)), NA)
+                   is.na(.adata_subjects_of(ad, id)) && is.na(.adata_pop(ad, id)) &&
+                   !any(ad$subjects_in[match(.adata_chain(ad, id), ad$data_id)] %in% "none"), NA)
   ids <- ids[free]
   # one made from another kept here follows it
   ids <- ids[!vapply(ids, function(id) any(setdiff(.adata_chain(ad, id), id) %in% ids), NA)]
@@ -317,13 +339,15 @@
     if (is.null(tm)) trimws(v) else .cond_join(tm)
   }
   val <- function(v) if (.is_blank(v)) NA_character_ else as.character(v)
+  subj <- .adata_subjects(ad)
+  if (identical(val(subjects), "none")) subjects <- NA
   for (i in seq_len(nrow(ad))) {
     if (!is.null(but) && identical(ad$data_id[i], but)) next
     other <- c("add", "derive", "keep", "distinct", "code")
     if (any(vapply(intersect(other, names(ad)), function(cn) !.is_blank(ad[[cn]][i]), NA))) next
     if (identical(val(ad$from[i]), val(from)) &&
         identical(val(ad$population_id[i]), val(pop)) &&
-        identical(val(ad$subjects_in[i]), val(subjects)) &&
+        identical(subj[i], val(subjects)) &&
         identical(norm(ad$where[i]), norm(where))) {
       return(ad$data_id[i])
     }
@@ -350,7 +374,7 @@
 # above it (NA when none)
 .adata_subjects_of <- function(ad, id) {
   for (d in rev(.adata_chain(ad, id))) {
-    s <- ad$subjects_in[match(d, ad$data_id)] %||% NA
+    s <- .adata_subjects(ad)[match(d, ad$data_id)]
     if (!is.na(s)) return(s)
   }
   NA_character_
@@ -377,9 +401,10 @@
   hit <- (!is.na(d) & d == id) |
     (!is.na(a$denominator) & a$denominator == id)
   ad <- .adata_rows(x, output_id)
+  subj <- .adata_subjects(ad)
   list(analyses = paste(a$output_id[hit], a$analysis_id[hit], sep = " / "),
        data = ad$data_id[(!is.na(ad$from) & ad$from == id) |
-                           (!is.na(ad$subjects_in) & ad$subjects_in == id) |
+                           (!is.na(subj) & subj == id) |
                            vapply(ad[["join"]] %||% rep(NA, nrow(ad)),
                                   function(v) id %in% .adata_join_data(v), NA)])
 }
@@ -462,8 +487,9 @@
 #' @param from A dataset, or an analysis data above.
 #' @param population_id,subjects_in,where,add,derive,keep,distinct The
 #'   other columns (`subjects_in`: an analysis data above whose subjects it
-#'   keeps, instead of `population_id`; `add`, `keep`, `distinct`: several
-#'   columns with `" | "` between them).
+#'   keeps, instead of `population_id`, `"none"`: every subject; not given,
+#'   records keep to those of `adsl_sub` when the report has it above;
+#'   `add`, `keep`, `distinct`: several columns with `" | "` between them).
 #' @param old The name of the one to replace; `NULL`: a new one.  Its
 #'   other columns (`arrange`, `then`, `join`, `levels`) stay as they are.
 #' @param code R that makes the data itself (its value is the data); with
@@ -513,6 +539,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
     # stay as they are; R that makes the whole data has none of them)
     other <- setdiff(names(row), c("output_id", names(formals(set_analysis_data))))
     if (is.na(row$code)) row[other] <- ad[i, other]
+    subj <- .adata_subjects(ad)
     ad[i, ] <- row
     # a new name: what used the old one (in this report) uses it
     if (!identical(old, row$data_id)) {
@@ -523,6 +550,11 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       x$ard$analyses <- a
       ad$from[!is.na(ad$from) & ad$from == old] <- row$data_id
       ad$subjects_in[!is.na(ad$subjects_in) & ad$subjects_in == old] <- row$data_id
+      # (a row that says nothing goes by the name adsl_sub: each other row
+      # keeps the subjects it had)
+      now <- .adata_subjects(ad)
+      now[-i] <- ifelse(subj[-i] %in% old, row$data_id, subj[-i])
+      ad <- .adata_put_subjects(ad, now)
       if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
@@ -567,7 +599,7 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
                                want))) {
     want <- c(want, new)
     at <- match(new, src$data_id)
-    ids <- intersect(c(stats::na.omit(src$subjects_in[at]), .adata_join_data(src[["join"]][at])), src$data_id)
+    ids <- intersect(c(stats::na.omit(.adata_subjects(src)[at]), .adata_join_data(src[["join"]][at])), src$data_id)
   }
   rows <- src[src$data_id %in% want, , drop = FALSE]
   src_ids <- rows$data_id
@@ -586,9 +618,14 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
   ren <- function(v) ifelse(!is.na(v) & v %in% rows$data_id, new_id[match(v, rows$data_id)], v)
   rows$from <- ren(rows$from)
   rows$subjects_in <- ren(rows$subjects_in)
+  subj <- unname(ren(.adata_subjects(src)[src$data_id %in% want]))
   if (!is.null(rows[["join"]])) rows$join <- .adata_join_rename(rows$join, rows$data_id, unname(new_id))
   rows$data_id <- unname(new_id)
-  x <- .adata_set_rows(x, output_id, rbind(.adata_rows(x, output_id), rows))
+  # (each row keeps the subjects it had there, also where it says nothing)
+  rows$output_id <- output_id
+  have <- .adata_rows(x, output_id)
+  ad <- rbind(have, rows)
+  x <- .adata_set_rows(x, output_id, .adata_put_subjects(ad, c(.adata_subjects(ad)[seq_len(nrow(have))], subj)))
   # (a copy copies: each row's condition as its source item holds it)
   x <- .copy_where_forms(x, from_output, output_id, src_ids, unname(new_id))
   attr(x, "copied") <- unname(new_id)
@@ -719,6 +756,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 .adata_words <- function(ad, id, words = list(added = "+ %s", per = "one row per %s")) {
   r <- ad[match(id, ad$data_id), , drop = FALSE]
   if (!nrow(r)) return("")
+  r$subjects_in <- .adata_subjects(ad)[match(id, ad$data_id)]
   src <- paste(c(r$from, if (!is.na(r$population_id)) r$population_id,
                  if (!is.na(r$subjects_in %||% NA)) sprintf(words$subj %||% "%s's subjects", r$subjects_in)),
                collapse = " \u00d7 ")
