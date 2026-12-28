@@ -138,7 +138,10 @@
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
   rows <- rows[setdiff(names(rows), "note")]
   one <- function(ids) {
-    spec <- if (!is.null(p$ard)) .ard_spec(.ard_of_reports(p$ard, ids))
+    # (the whole definition: the one read the app keeps; one report's part: read as asked)
+    spec <- if (!is.null(p$ard)) {
+      if (length(ids) == length(sp$outputs)) .ard_spec_last(p$ard) else .ard_spec(.ard_of_reports(p$ard, ids))
+    }
     tflspec::.report_codelists(sp$study, sp$outputs[names(sp$outputs) %in% ids],
                                if (is.data.frame(rows) && "output_id" %in% names(rows)) rows[rows$output_id %in% ids, , drop = FALSE] else rows,
                                spec = spec)
@@ -412,7 +415,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
   problem <- NULL
-  spec <- tryCatch(.ard_spec(a), error = function(e) {
+  spec <- tryCatch(.ard_spec_last(a), error = function(e) {
     problem <<- conditionMessage(e)
     NULL
   })
