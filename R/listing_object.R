@@ -37,7 +37,18 @@
   }
   o <- x$spec$outputs[[output_id]]
   if (is.null(o)) stop("No report '", output_id, "'.", call. = FALSE)
-  .spec_set_report(x, output_id, .o_put_listing(o, was, now, report_population(x, output_id)))
+  .spec_set_report(x, output_id, .o_put_listing(o, was, now, .listing_set(x, output_id), x$ard$populations$population_id))
+}
+# The set a listing's first data row takes: the report's; with no data yet it
+# is on the TOC line alone (report_population() says what the file has, as
+# the program reads it)
+.listing_set <- function(x, output_id) {
+  pop <- report_population(x, output_id)
+  if (!is.na(pop)) return(pop)
+  for (e in x$spec$study$toc$outputs) {
+    if (identical(as.character(e$id), output_id) && !.is_blank(e$population)) return(as.character(e$population))
+  }
+  NA_character_
 }
 .lf_one_row_words <- "A listing has one row here."
 .lf_named_words <- "The listing prints the analysis data %s: change its dataset, set, condition and order in the form above or in the analysis data."
@@ -81,8 +92,8 @@
 }
 
 # Report `o`, a listing, with its rows `was` changed to `now`.  `population`:
-# the set of a data row made new
-.o_put_listing <- function(o, was, now, population = NA_character_) {
+# the set of a data row made new; `sets`: the study's
+.o_put_listing <- function(o, was, now, population = NA_character_, sets = character()) {
   cell <- function(d, k) if (NROW(d) && k %in% names(d)) as.character(d[[k]][1L]) else NA_character_
   a <- was$listings
   b <- now$listings
@@ -92,7 +103,7 @@
   # its data: which row it prints, and that row's own keys
   if (moved("data")) o$data <- .put_key(o$data %||% list(source = "dataset"), "data", .na_null(cell(b, "data")), "source")
   if (any(vapply(c("dataset", "population_id", "where", "sort"), moved, NA))) {
-    o <- .o_put_listing_data(o, moved, function(k) cell(b, k), population)
+    o <- .o_put_listing_data(o, moved, function(k) cell(b, k), population, sets)
   }
   cols <- .rows_differ(was$listing_cols, now$listing_cols)
   if (!cols && !any(vapply(c("type", "wrap", "align", "record", "max_rows", "blank_row"), moved, NA))) return(o)
@@ -118,7 +129,7 @@
 
 # Its data row with the changed cells: the row's one key each.  A listing
 # with none gets one, its dataset's records (`adae_sub`), in the report's set
-.o_put_listing_data <- function(o, moved, value, population) {
+.o_put_listing_data <- function(o, moved, value, population, sets = character()) {
   keys <- c(dataset = "from", population_id = "population", where = "where", sort = "arrange")
   order <- c("id", "label", "from", "population", "subjects_in", "subjects_by", "add", "derive", "where", "arrange")
   row <- tflspec::.listing_row(o)
@@ -145,9 +156,10 @@
   # (a row named after its dataset takes the new one's name)
   if (moved("dataset")) {
     if (is.na(value("dataset"))) .stop_said(.lf_no_dataset)
-    # (the set's own, made with the report, is named after both)
+    # (the row a set made, with the report, is named after both; its set may
+    # have been changed since)
     of <- as.character(row$from)
-    if (row$id %in% c(paste0(tolower(of), "_sub"), .adata_default_name(of, row$population))) {
+    if (row$id %in% c(paste0(tolower(of), "_sub"), vapply(sets, function(s) .adata_default_name(of, s), ""))) {
       ids <- ids[-at]
       row$id <- new_id(value("dataset"))
     }
