@@ -154,7 +154,8 @@
         rows <- Filter(function(a) length(setdiff(names(a), c("id", "population"))), .o_data_items(own))
         adds <- length(own$content) || length(rows) || length(own$ard$analyses)
         if (is.null(tp)) return(.cell_tip(t("Adds processing"), t("A report with its data, analyses and content written in the report")))
-        htmltools::htmlEscape(paste0(t("Template"), ": ", tp$name, if (adds) t(" + processing")))
+        paste0(htmltools::htmlEscape(paste0(t("Template"), ": ", tp$name)),
+               if (adds) paste0("<span class=\"text-nowrap\">", htmltools::htmlEscape(t(" + processing")), "</span>"))
       }, "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
