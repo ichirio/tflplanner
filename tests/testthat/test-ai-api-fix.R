@@ -82,8 +82,10 @@ test_that("6-6-1-2-2, 6-6-1-2-3, 6-6-1-2-4: the present draft, the findings and 
   expect_identical(st$status, list(`demographics-1` = "ok"))
   expect_identical(tfl_ai_api_jobs(d)$fix[1L], "T-14-1-1")
   dec <- tfl_ai_decisions_read(d)
-  expect_identical(unlist(dec[dec$topic %in% "instruction", c("scope", "decision", "source")], use.names = FALSE),
-                   c("T-14-1-1", "Order: Low, Normal, / High", "person"))
+  expect_identical(unlist(dec[dec$topic %in% "instruction", c("scope", "decision")], use.names = FALSE),
+                   c("T-14-1-1", "Order: Low, Normal, / High"))
+  # (with its date, as an answer: a line without one was written by hand)
+  expect_match(dec$source[dec$topic %in% "instruction"], "^person, 20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9:]{8}$")
   # the same instruction again: once in the file
   writeLines(bad_yml("T-14-1-1"), fix_draft(d, "T-14-1-1"))
   fix_send(d, fix = "T-14-1-1", instruction = "Order: Low, Normal,\nHigh")

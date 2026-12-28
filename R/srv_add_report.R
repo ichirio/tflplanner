@@ -651,7 +651,10 @@
     if (identical(type, "text") && is.character(v) && length(v) == 1L) {
       # (the text as it was shown: no edit; YAML that does not parse: said, and the value stays)
       sh <- .tpl_drawn_value(rv$p, id, tp$args, prm)
-      if (!is.null(sh) && identical(trimws(v), .tpl_show(sh))) return()
+      # (what the card drew, as it came back -- blanks at the edges and all -- is no edit,
+      # whatever the field or its default; one typed past a blank at an edge is the
+      # same text to the field, as it always was)
+      if (!is.null(sh) && (identical(v, .tpl_show(sh)) || identical(trimws(v), .tpl_show(sh)))) return()
       bad <- tryCatch({ .tpl_text_parse(trimws(v)); NULL }, error = function(e) conditionMessage(e))
       if (!is.null(bad)) {
         notify(sprintf(t("%s is not valid YAML, so it is not changed: %s"), a, bad), "error")

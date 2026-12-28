@@ -20,6 +20,7 @@ A12,check,ard,spec,tflplanner,%s reads the analysis set %s; the report's is %s.,
 A13,check,ard,spec,tflplanner,%s counts the subjects per group twice.,Keep one count of the subjects per group.
 A16,check,ard,data,tflplanner,"The derived column %s replaces the column of %s of the same name.",Fine when the column is meant to be replaced; else give it a new name.
 A17,check,ard_run,ard,tflplanner,%s,What the last ARD run said went wrong for this analysis.
+A18,check,ard,spec,tflplanner,"%s runs together with others in %s, and its setting `%s` is not in the program: the numbers are made without it.","Take the analysis out of the stack, or remove the setting."
 T06,check,table,ard,tflplanner,%s,Correct the template or ask the analysis for the statistic.
 T07,check,table,ard,tflplanner,%s,Correct the table definition to what the ARD has.
 T08,check,table,ard,tflplanner,"The levels of %s name %s, which the ARD has no row for.",Correct the level or remove it.
