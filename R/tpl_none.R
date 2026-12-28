@@ -80,10 +80,14 @@
   htmltools::tagList(w, row)
 }
 # (htmltools::tagQuery() walks the whole field, a third of the time of drawing
-# it: only for what is inside it)
+# it: only for what is inside it.  The class goes into the one there is: a second
+# one would have the attributes written in another order)
 .tpl_none_class <- function(w, class) {
-  if (inherits(w, "shiny.tag")) return(htmltools::tagAppendAttributes(w, class = class))
-  htmltools::tagQuery(w)$addClass(class)$allTags()
+  if (!inherits(w, "shiny.tag")) return(htmltools::tagQuery(w)$addClass(class)$allTags())
+  all <- paste(c(htmltools::tagGetAttribute(w, "class"), class), collapse = " ")
+  w$attribs <- w$attribs[!(names(w$attribs) %in% "class" & duplicated(names(w$attribs)))]
+  w$attribs$class <- all
+  w
 }
 
 # A switch drawn for a "(none)" is off, and says FALSE as it is drawn (and
