@@ -121,7 +121,11 @@
       if (is.null(both)) clash <- c(clash, k) else take[[k]] <- both
     }
   }
-  # (a report deleted here is deleted with its entry: the two stand together)
+  # (a report and its entry in the list are answered together: its label is in both)
+  asked <- .unit_reports(clash)
+  with <- intersect(names(take), c(paste0("report:", asked, recycle0 = TRUE), paste0("entry:", asked, recycle0 = TRUE)))
+  take[with] <- NULL
+  clash <- c(clash, with)
   ids <- lapply(list(base = base, mine = mine, other = other), attr, "ids")
   all3 <- Reduce(intersect, ids)
   order_of <- function(x) x[x %in% all3]

@@ -293,7 +293,7 @@
     }
   }
   .keep_draft_base(s$meta$study_id, home)
-  .write_state(r, home)
+  .write_state(r, home, history = length(chg) > 0L)
   # (opened and saved again, copied with other line ends, a comment: the same
   # definition, a new fingerprint)
   if (!length(chg)) {

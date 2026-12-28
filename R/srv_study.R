@@ -631,7 +631,7 @@
     shiny::showModal(shiny::modalDialog(
       title = t("Changes that were not saved"),
       sprintf(t("Both the files and your unsaved changes changed these parts: %s. Keep which?"),
-              paste(.part_labels(parts), collapse = ", ")),
+              paste(unique(.part_labels(parts)), collapse = ", ")),
       footer = shiny::tagList(
         .btn("merge_files", t("Keep the files' version"), class = "btn-outline-secondary"),
         .btn("merge_mine", t("Keep my unsaved changes"), class = "btn-primary")),

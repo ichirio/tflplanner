@@ -78,3 +78,16 @@ test_that("a report added, one taken out and the list's order come over; both or
   expect_identical(m$study$planner$outputs$output_id, rev(ids))
   expect_identical(.un_merge(s, turned(s, ids[c(2:length(ids), 1L)]), turned(s, rev(ids)))$clash, .order_unit)
 })
+
+test_that("a report's entry and file are answered together", {
+  s <- .un_study()
+  mine <- s
+  mine$planner$outputs$description[mine$planner$outputs$output_id == dm] <- "Mine"
+  base <- .study_units(s)
+  now <- base
+  k <- paste0("entry:", dm)
+  now[[k]]$label <- "By hand"
+  m <- .merge_units(base, now, .study_units(mine))
+  expect_setequal(m$clash, paste0(c("entry:", "report:"), dm))
+  expect_length(m$take, 0L)
+})
