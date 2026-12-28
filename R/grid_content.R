@@ -182,11 +182,54 @@
 
 # ---- args: one row a report --------------------------------------------------
 
+# the arguments of a verb some column or cell shows; the others are the
+# tables grid's content_more
+.grid_shown_args <- function(fn, args) {
+  switch(
+    fn,
+    plan_cells = setdiff(names(args), "notes"),
+    plan_labels = names(args)[vapply(names(args), function(k)
+      k == "variable" || .label_is_heading(args[[k]]), NA)],
+    plan_levels = , plan_nest = , plan_compare = , plan_stat_groups = names(args),
+    plan_digits = ".rows",
+    plan_hide = "cols",
+    plan_col_header = c("header", "values", "col_header_align", if (!is.null(args$lines)) c("lines", "span")),
+    plan_columns = c("row_title", "decimal", "sep", "auto_width",
+                     if (!is.null(names(args$widths))) "widths"),
+    plan_cell_style = .grid_style_cols(),
+    unlist(lapply(c("tables", "style", "layout"), function(sheet)
+      vapply(Filter(function(a) a$fn == fn, .grid_args(sheet)), `[[`, "", "arg")), use.names = FALSE))
+}
+
+# the items no column says, whole or in part
 .grid_more_items <- function(its) {
-  Filter(function(it) {
-    !it$fn %in% .grid_verbs ||
-      (it$fn == "plan_digits" && length(setdiff(names(it$args), ".rows")) > 0L)
-  }, its)
+  Filter(Negate(is.null), lapply(its, function(it) {
+    if (!it$fn %in% .grid_verbs) return(it)
+    rest <- setdiff(names(it$args), .grid_shown_args(it$fn, it$args))
+    if (length(rest)) tflspec::tfl_item(it$fn, it$args[rest])
+  }))
+}
+
+# content_more as typed put in: the parts no column says replaced
+.grid_more_put <- function(p, id, text) {
+  new <- .grid_more_read(text)
+  o <- .spec_output(p, id)
+  old <- .grid_more_items(.grid_own(o))
+  # (a verb no column shows: its items whole)
+  o$content <- c(Filter(function(it) it$fn %in% .grid_verbs, .grid_own(o)),
+                 Filter(function(it) !it$fn %in% .grid_verbs, new))
+  p <- .spec_set_output(p, id, o, content_only = TRUE)
+  # (a verb some column shows: the arguments no column says)
+  fns <- unique(Filter(function(fn) fn %in% .grid_verbs, vapply(c(old, new), function(it) it$fn, "")))
+  its <- .grid_effective(p, id)
+  items <- lapply(fns, function(fn) {
+    args <- .builder_args(its, fn) %||% list()
+    for (it in old) if (it$fn == fn) args[names(it$args)] <- NULL
+    for (it in new) if (it$fn == fn) args[names(it$args)] <- it$args
+    list(fn = fn, args = args, drop_empty = TRUE)
+  })
+  if (length(items)) p <- .spec_set_items(p, id, items)
+  p
 }
 
 .grid_more_text <- function(items) {
@@ -244,11 +287,7 @@
       list(fn = fn, args = new[[fn]], drop_empty = !isTRUE(keep[[fn]]))))
   }
   if (sheet == "tables" && !identical(cell(was, "content_more"), cell(now, "content_more"))) {
-    o <- .spec_output(p, id)
-    old <- .grid_more_items(.grid_own(o))
-    kept <- Filter(function(it) !any(vapply(old, identical, NA, it)), .grid_own(o))
-    o$content <- c(kept, .grid_more_read(cell(now, "content_more")))
-    p <- .spec_set_output(p, id, o, content_only = TRUE)
+    p <- .grid_more_put(p, id, cell(now, "content_more"))
   }
   p
 }
@@ -384,7 +423,8 @@
       d <- .grid_entry_rows(entries[[k]])
       at <- .grid_key_parts(k)
       for (i in seq_len(NROW(d))) {
-        add(at[["variable"]], at[["context"]], d$row[i], d$when[i], d$template[i])
+        add(at[["variable"]], at[["context"]], d$row[i], d$when[i], d$template[i],
+            .grid_row_digits(d$template[i], "f"), .grid_row_digits(d$template[i], "s"))
       }
     }
   }
@@ -399,11 +439,88 @@
   .grid_frame("cells", id, stats::setNames(lapply(cols, function(col) as.character(d[[col]])), cols))
 }
 
-# a row's decimals ("1,2") or significant digits put into its template
-.grid_template_digits <- function(template, digits, signif) {
-  if (!is.na(digits)) return(.with_digits(template, .row_digits(template, digits)))
-  if (is.na(signif)) return(template)
-  gsub("[{]([^}:]+)[}]", paste0("{\\1:.", signif, "s}"), template)
+# ---- decimals and significant digits -----------------------------------------
+#
+# A table's decimals are its templates' own ("{mean:.1f}", "{p:.3s}"): the
+# cells and digits tabs hold none of their own.  What is typed there is
+# written into the templates (.grid_digits_set()) and shown read back from
+# them (.grid_digits_read()).
+
+.grid_token <- "[{][^}]+[}]"
+# a format that is a number of digits, or none
+.grid_digits_format <- "^(:[.][0-9]+[fs]%?)?$"
+
+# a template's statistics with the decimals (`f`) and significant digits (`s`)
+# each one says
+.grid_digits_read <- function(template) {
+  tk <- if (length(template) == 1L && !is.na(template)) {
+    regmatches(template, gregexpr(.grid_token, template))[[1L]]
+  } else character()
+  num <- function(type) {
+    rx <- paste0("^[{][^}:]+:[.]([0-9]+)", type, "%?[}]$")
+    ifelse(grepl(rx, tk), sub(rx, "\\1", tk), NA_character_)
+  }
+  data.frame(stat = sub("^[{]([^}:]+).*$", "\\1", tk), f = num("f"), s = num("s"))
+}
+
+# `template` with the digits of its statistics set: `digits` and `signif` one
+# number each, or "1,2" in the statistics' order; NA both: none said.  `stat`:
+# one statistic only.  A format of another kind (a width) stays
+.grid_digits_set <- function(template, digits, signif = NA_character_, stat = NULL) {
+  if (length(template) != 1L || is.na(template)) return(template)
+  m <- gregexpr(.grid_token, template)
+  tk <- regmatches(template, m)[[1L]]
+  if (!length(tk)) return(template)
+  numbers <- function(x) {
+    v <- .split_list(gsub(",", "|", x %||% NA_character_, fixed = TRUE))
+    n <- suppressWarnings(as.integer(v))
+    if (anyNA(n) || any(n < 0L)) .stop_said("The digits are a whole number, not %s.", x)
+    n
+  }
+  f <- numbers(digits)
+  g <- numbers(signif)
+  pick <- function(v, i) v[min(i, length(v))]
+  regmatches(template, m) <- list(vapply(seq_along(tk), function(i) {
+    name <- sub("^[{]([^}:]+).*$", "\\1", tk[i])
+    spec <- sub("^[{][^}:]+", "", sub("[}]$", "", tk[i]))
+    if (!is.null(stat) && name != stat || !grepl(.grid_digits_format, spec)) return(tk[i])
+    format <- if (length(g)) paste0(".", pick(g, i), "s") else if (length(f)) paste0(".", pick(f, i), "f")
+    if (is.null(format)) return(paste0("{", name, "}"))
+    paste0("{", name, ":", format, if (grepl("%[}]$", tk[i])) "%", "}")
+  }, ""))
+  template
+}
+
+# `f` over every template of an entry: its rows, the texts after a
+# condition's `~`
+.grid_map_templates <- function(x, f) {
+  if (is.null(x)) return(x)
+  if (inherits(x, "tfl_call")) {
+    x$args <- .grid_map_templates(x$args, f)
+    return(x)
+  }
+  if (inherits(x, "tfl_r")) {
+    r <- .grid_chain_row(x)
+    if (is.null(r)) return(x)
+    t <- f(r[["template"]])
+    if (identical(t, r[["template"]])) return(x)
+    return(tflspec::tfl_r(sprintf("%s ~ %s", r[["when"]], encodeString(t, quote = "\""))))
+  }
+  if (is.list(x)) {
+    x[] <- lapply(x, .grid_map_templates, f)
+    return(x)
+  }
+  if (is.character(x)) x[] <- vapply(x, f, "")
+  x
+}
+
+# a row's digits / signif cell, read from its template
+.grid_row_digits <- function(template, type) {
+  d <- .grid_digits_read(template)[[type]]
+  if (!length(d) || anyNA(d)) return(NA_character_)
+  if (length(unique(d)) == 1L) return(d[1L])
+  # (several, in the statistics' order; significant digits are one number)
+  if (type == "f") paste(d, collapse = ",") else NA_character_
 }
 
 .grid_cells_put <- function(p, id, was, now) {
@@ -411,7 +528,19 @@
   entries <- .grid_entries(its)
   bare <- is.na(now$template)
   typed <- now[!bare, , drop = FALSE]
-  typed$template <- unname(mapply(.grid_template_digits, typed$template, typed$digits, typed$signif))
+  # (digits are written where they were typed: a template typed over keeps
+  # what it says itself)
+  at <- function(d) paste(d$variable, d$context, d$row, d$when, sep = "\r")
+  for (i in seq_len(nrow(typed))) {
+    j <- match(at(typed)[i], at(was))
+    set <- if (is.na(j)) !is.na(typed$digits[i]) || !is.na(typed$signif[i]) else
+      !identical(typed$digits[i], was$digits[j]) || !identical(typed$signif[i], was$signif[j])
+    if (!set) next
+    # (of the two, the one typed now)
+    signif <- if (!is.na(j) && identical(typed$signif[i], was$signif[j]) &&
+                  !identical(typed$digits[i], was$digits[j])) NA_character_ else typed$signif[i]
+    typed$template[i] <- .grid_digits_set(typed$template[i], typed$digits[i], signif)
+  }
   of <- function(d, k) {
     r <- d[.grid_key(d$variable, d$context) == k, c("row", "when", "template"), drop = FALSE]
     rownames(r) <- NULL
@@ -458,28 +587,67 @@
   p
 }
 
-# ---- digits --------------------------------------------------------------------
+# ---- digits ----------------------------------------------------------------
 
-# A statistic's decimals are its templates': typed here, written into the
-# report's templates (of one variable: into its own entry, made of the
-# continuous one).  The tab holds no row of its own.
-.grid_digits_put <- function(p, id, now) {
-  its <- .grid_effective(p, id)
-  pc <- .builder_args(its, "plan_cells") %||% list()
-  for (i in seq_len(nrow(now))) {
-    d <- suppressWarnings(as.integer(now$digits[i]))
-    if (is.na(d)) .stop_said("The digits are a whole number, not %s.", now$digits[i])
-    dg <- stats::setNames(d, trimws(now$statistic[i]))
-    v <- now$variable[i]
-    if (is.na(v)) {
-      for (k in setdiff(names(pc), c("stats", "value", "na", "notes"))) pc[[k]] <- .cells_redigit(pc[[k]], dg)
-    } else {
-      own <- pc[[v]] %||% pc[["continuous"]]
-      if (is.null(own)) .stop_said("%s has no template to give decimals to.", v)
-      pc[[v]] <- .cells_redigit(own, dg)
+# the statistics' digits as the report's own templates say them: a row a
+# statistic (every template), and one a variable with templates of its own
+.grid_digits_frame <- function(o, id) {
+  entries <- unlist(unname(.grid_entries(.grid_own(o))), recursive = FALSE)
+  keys <- names(entries)
+  d <- do.call(rbind, c(list(data.frame(key = character(), stat = character(), f = character(),
+                                        s = character())),
+    lapply(seq_along(entries), function(i) {
+      t <- .grid_entry_rows(entries[[i]])$template
+      x <- do.call(rbind, lapply(t, .grid_digits_read))
+      if (NROW(x)) cbind(key = .grid_key_parts(keys[i])[["variable"]], x)
+    })))
+  d$key[is.na(d$key)] <- "default"
+  rows <- list()
+  add <- function(variable, x) {
+    for (st in unique(x$stat)) {
+      y <- x[x$stat == st, , drop = FALSE]
+      if (all(is.na(y$f)) && all(is.na(y$s))) next
+      same <- !anyNA(y$f) && length(unique(y$f)) == 1L
+      rows[[length(rows) + 1L]] <<- c(variable, st, if (same) y$f[1L] else NA_character_)
     }
   }
-  .spec_set_items(p, id, list(list(fn = "plan_cells", args = pc, drop_empty = TRUE)))
+  add(NA_character_, d)
+  # (the kinds' defaults are no variable)
+  for (v in setdiff(unique(d$key), c("default", "continuous", "categorical"))) {
+    add(v, d[d$key == v, , drop = FALSE])
+  }
+  col <- function(i) vapply(rows, `[`, "", i)
+  .grid_frame("digits", id, list(variable = col(1L), statistic = col(2L), digits = col(3L)))
+}
+
+# A statistic's digits typed: into the templates that show it (of one
+# variable: into its own entry, made of the continuous one).  A row taken
+# away or blanked: they say none.
+.grid_digits_put <- function(p, id, was, now) {
+  its <- .grid_effective(p, id)
+  pc <- .builder_args(its, "plan_cells") %||% list()
+  key <- function(d) paste(d$variable, d$statistic, sep = "\r")
+  set <- now[!paste(key(now), now$digits) %in% paste(key(was), was$digits), , drop = FALSE]
+  gone <- was[!key(was) %in% key(now) & !is.na(was$digits), , drop = FALSE]
+  gone$digits <- rep(NA_character_, nrow(gone))
+  set <- rbind(gone, set)
+  for (i in seq_len(nrow(set))) {
+    stat <- trimws(set$statistic[i])
+    v <- set$variable[i]
+    if (!is.na(v) && is.null(pc[[v]])) pc[v] <- pc["continuous"]
+    keys <- if (is.na(v)) setdiff(names(pc), c("stats", "value", "na", "notes")) else v
+    shown <- FALSE
+    for (k in keys) {
+      t <- .grid_entry_rows(pc[[k]])$template
+      if (!any(vapply(t, function(x) stat %in% .grid_digits_read(x)$stat, NA))) next
+      shown <- TRUE
+      pc[k] <- list(.grid_map_templates(pc[[k]], function(x) .grid_digits_set(x, set$digits[i], stat = stat)))
+    }
+    if (!shown && !is.na(set$digits[i])) {
+      .stop_said("No template shows the statistic %s: there is nothing to give digits to.", stat)
+    }
+  }
+  .spec_set_items(p, id, list(list(fn = "plan_cells", args = Filter(Negate(is.null), pc), drop_empty = TRUE)))
 }
 
 # ---- columns -------------------------------------------------------------------
@@ -569,15 +737,21 @@
 # ---- the column header ---------------------------------------------------------
 
 .grid_header_rows <- function(args) {
-  if (!is.null(args$header)) return(.header_df(args$header))
-  # (a header written as `lines:`, one map of column = text a line)
+  if (!is.null(args[["header"]])) return(.header_df(args[["header"]]))
+  # (a header written as `lines:`, one map of column = text a line, its
+  # `span:` one word or a map a line; said nothing of: "each", as the plan
+  # reads it; "one" is a blank cell)
   d <- do.call(rbind, lapply(seq_along(args$lines), function(i) {
     l <- unlist(args$lines[[i]])
-    data.frame(line = as.character(i), cols = names(l), text = unname(l))
+    span <- if (is.character(args$span)) rep(args$span[1L], length(l)) else
+      vapply(names(l), function(col) as.character(unlist(args$span[[i]])[col] %||% NA_character_), "")
+    span[is.na(span)] <- "each"
+    data.frame(line = as.character(i), cols = names(l), span = ifelse(span == "one", NA, span),
+               text = unname(l))
   }))
   if (is.null(d)) return(.header_df(NULL))
   for (k in setdiff(.header_cols, names(d))) d[[k]] <- NA_character_
-  d
+  d[.header_cols]
 }
 
 .grid_header_frame <- function(o, id) {
@@ -590,7 +764,88 @@
   args <- .builder_args(.grid_effective(p, id), "plan_col_header") %||% list()
   rows <- now[, setdiff(names(now), c("output_id", "note")), drop = FALSE]
   args["header"] <- list(if (nrow(rows)) .header_list(rows))
-  args$lines <- NULL
+  # (rows are the one form from here)
+  if (!is.null(args$lines)) args$lines <- args$span <- NULL
   .spec_set_items(p, id, list(list(fn = "plan_col_header", args = Filter(Negate(is.null), args),
                                    drop_empty = TRUE)))
+}
+
+# ---- the report grid's treatment column -----------------------------------------
+#
+# The value of the template's one group argument (`role: group` in its
+# definition), written there.  Never to a guessed one: none, several, or a
+# list of variables, and the cell is shown only, with the reason.
+
+.grid_group_words <- c(
+  none = "The report's template has no group argument.",
+  several = "The report's template has several group arguments: set them in step 2.",
+  list = "The group argument holds several variables: set them in step 2.")
+
+# `params`: the template's (.tpl_params()); `args`: what the report says
+.grid_group <- function(params, args) {
+  group <- Filter(function(prm) identical(prm$def$role, "group"), params)
+  held <- function(prm) as.character(unlist(args[[prm$name]]))
+  value <- unlist(lapply(group, held), use.names = FALSE)
+  why <- if (!length(group)) "none" else if (length(group) > 1L) "several" else
+    if (length(value) > 1L) "list"
+  list(value = if (length(value)) paste(value, collapse = " | ") else NA_character_,
+       why = why, prm = if (length(group) == 1L) group[[1L]])
+}
+
+.grid_group_of <- function(p, id) {
+  tpl <- .tpl_of(p, id)
+  if (is.null(tpl)) return(.grid_group(list(), list()))
+  .grid_group(.tpl_params(tpl$name[1L]), tpl$args)
+}
+
+# The treatment cell typed (NULL: the argument taken away)
+.grid_treatment_put <- function(p, id, text) {
+  g <- .grid_group_of(p, id)
+  if (!is.null(g$why)) .stop_said(.grid_group_words[[g$why]])
+  .report_object_put(p, id, function(o) {
+    args <- .tpl_args_of(o$template)
+    value <- if (!is.null(text)) {
+      if (g$prm$multiple) .split_list(text) else text
+    }
+    o$template <- .tpl_write_args(o$template, .tpl_set_arg(args, g$prm, value))
+    o
+  }, content = FALSE)
+}
+
+# ---- what a cell says beside its value ----------------------------------------
+
+# Cells with a hint (`grey`: not typed into): data.frame(row, col, text, grey)
+# of the rows drawn
+.grid_hints <- function(sheet, d, t = identity, p = NULL) {
+  out <- list()
+  add <- function(rows, col, text, grey = FALSE) {
+    if (col %in% names(d) && length(rows)) {
+      out[[length(out) + 1L]] <<- data.frame(row = rows, col = match(col, names(d)), text = text,
+                                             grey = grey)
+    }
+  }
+  none <- function(col) which(is.na(d[[col]]) | !nzchar(d[[col]]))
+  if (sheet == "report") {
+    # (the rows' reports: the grid of one report shows no ID column)
+    ids <- if (!is.null(p$spec)) intersect(d$output_id, names(p$spec$outputs))
+    for (id in ids) {
+      why <- .grid_group_of(p, id)$why
+      if (!is.null(why)) add(which(d$output_id == id), "treatment", t(.grid_group_words[[why]]), TRUE)
+    }
+    for (col in names(.grid_no_place)) {
+      add(seq_len(nrow(d)), col, t("A report has no such setting: its template names its page and look."), TRUE)
+    }
+  }
+  if (sheet == "cells") {
+    shown <- which(!is.na(d$template) & nzchar(d$template))
+    for (col in c("digits", "signif")) {
+      add(intersect(none(col), shown), col,
+          t("The template says no such number, or its statistics differ."))
+    }
+  }
+  if (sheet == "digits") {
+    add(intersect(none("digits"), which(!is.na(d$statistic) & nzchar(d$statistic))), "digits",
+        t("The templates differ, or say no number of decimals."))
+  }
+  do.call(rbind, out)
 }

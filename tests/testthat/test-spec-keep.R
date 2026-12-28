@@ -332,7 +332,7 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
     grid_edit(session, output, "hot_titles", 1L, "left", "\"  Indented title\"")
     session$setInputs(save = 1)
     q <- open_study("S1")$planner
-    expect_identical(sheet_rows(q, "titles", "T1")$left, "\"  Indented title\"")
+    expect_identical(.grid_rows(q, "titles", "T1")$left, "\"  Indented title\"")
     code <- program_code(q, "T1")
     expect_true(any(grepl("\"  Indented title\"", code, fixed = TRUE) &
                       grepl("rtf_titles", code, fixed = TRUE)))

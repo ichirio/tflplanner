@@ -275,16 +275,124 @@ test_that("content grids of several rows: every column of a new row is read back
   }
 })
 
-test_that("digits typed are written into the templates", {
+# the digits tab and the cells tab's two cells show what the templates say:
+# typed, drawn again, saved and opened again, the same number
+test_that("digits and significant digits typed are read back, for every statistic", {
   skip_on_cran()
   g <- grid_study()
   id <- "T-14-1-1C"
-  p <- rows_added(g$s$planner, "digits", id, list(c(statistic = "mean", digits = "3")))$p
+  stats <- unique(unlist(lapply(builder_stats()$template, .template_stats)))
+  expect_gt(length(stats), 8L)
+  typed <- stats::setNames(as.character(seq_along(stats) %% 4L), stats)
+  p <- rows_added(g$s$planner, "cells", id, lapply(stats, function(x)
+    c(variable = "AGE", row = x, template = paste0("{", x, "}"))))$p
+  p <- rows_added(p, "digits", id, lapply(stats, function(x)
+    c(variable = "AGE", statistic = x, digits = typed[[x]])))$p
+  shows <- function(p) {
+    d <- .grid_rows(p, "digits", id)
+    d <- d[d$variable %in% "AGE", , drop = FALSE]
+    expect_identical(stats::setNames(d$digits, d$statistic)[stats], typed)
+    ce <- .grid_rows(p, "cells", id)
+    ce <- ce[ce$variable %in% "AGE", , drop = FALSE]
+    expect_identical(stats::setNames(ce$digits, ce$row)[stats], typed)
+  }
+  shows(p)
+  g <- grid_saved(g, p)
+  shows(g$s$planner)
+  # the cells tab: digits by statistic, significant digits, and a template typed over
+  p <- g$s$planner
+  set <- function(p, row, col, value) {
+    d <- .grid_rows(p, "cells", id)
+    d[[col]][d$row %in% row] <- value
+    .grid_write(p, "cells", id, d)$p
+  }
+  p <- set(p, "Mean (SD)", "digits", "1,2")
+  p <- set(p, "Median", "signif", "3")
+  g <- grid_saved(g, p)
+  d <- .grid_rows(g$s$planner, "cells", id)
+  at <- function(row, col) d[[col]][d$row %in% row & d$variable %in% "continuous"]
+  expect_identical(at("Mean (SD)", "template"), "{mean:.1f} ({sd:.2f})")
+  expect_identical(at("Mean (SD)", "digits"), "1,2")
+  expect_identical(at("Median", "template"), "{median:.3s}")
+  expect_identical(at("Median", "signif"), "3")
+  p <- set(g$s$planner, "Median", "template", "{median:.1f}")
   d <- .grid_rows(p, "cells", id)
-  expect_true(any(grepl("{mean:.3f}", d$template, fixed = TRUE)))
-  p <- rows_added(p, "digits", id, list(c(variable = "AGE", statistic = "sd", digits = "4")))$p
-  d <- .grid_rows(p, "cells", id)
-  expect_true(any(grepl("{sd:.4f}", d$template[d$variable %in% "AGE"], fixed = TRUE)))
+  expect_identical(at("Median", "digits"), "1")
+  expect_identical(at("Median", "signif"), NA_character_)
+  # templates that differ: the digits tab's cell is empty, with a hint
+  d <- .grid_rows(set(p, "Median", "template", "{mean:.3f}"), "digits", id)
+  i <- which(is.na(d$variable) & d$statistic == "mean")
+  expect_identical(d$digits[i], NA_character_)
+  expect_true(any(.grid_hints("digits", d)$row == i))
+})
+
+# the treatment cell: the value of the template's one group argument, over
+# every template tflspec ships
+test_that("treatment: editable where the template has one group argument, else shown with why", {
+  dir <- file.path(system.file(package = "tflspec"), "series", "tflspec_v1", "templates")
+  names <- paste0("tflspec_v1/", sub("[.]yml$", "", list.files(dir, "[.]yml$")))
+  expect_gt(length(names), 20L)
+  seen <- character()
+  for (name in names) {
+    params <- .tpl_params(name)
+    group <- Filter(function(x) identical(x$def$role, "group"), params)
+    g <- .grid_group(params, list())
+    if (!length(group)) {
+      expect_identical(g$why, "none", label = name)
+      seen <- c(seen, "none")
+      next
+    }
+    expect_length(group, 1L)
+    prm <- group[[1L]]
+    expect_true(prm$def$type %in% c("column", "list<column>"), label = name)
+    one <- .grid_group(params, stats::setNames(list("TRT01A"), prm$name))
+    expect_null(one$why, label = name)
+    expect_identical(one$value, "TRT01A", label = name)
+    seen <- c(seen, "one")
+    if (prm$multiple) {
+      two <- .grid_group(params, stats::setNames(list(c("TRT01A", "SEX")), prm$name))
+      expect_identical(two$why, "list", label = name)
+      expect_identical(two$value, "TRT01A | SEX", label = name)
+      seen <- c(seen, "list")
+    }
+    # (no shipped template has two: one made of this one's)
+    second <- prm
+    second$name <- "second"
+    both <- .grid_group(c(params, list(second = second)),
+                        stats::setNames(list("TRT01A", "SEX"), c(prm$name, "second")))
+    expect_identical(both$why, "several", label = name)
+    expect_identical(both$value, "TRT01A | SEX", label = name)
+  }
+  expect_setequal(seen, c("none", "one", "list"))
+})
+
+test_that("treatment typed is the template's group argument in the report's file", {
+  skip_on_cran()
+  g <- grid_study()
+  p <- g$s$planner
+  ids <- p$outputs$output_id
+  open <- Filter(function(id) is.null(.grid_group_of(p, id)$why), ids)
+  shut <- setdiff(ids, open)
+  expect_gt(length(open) + length(shut), 1L)
+  for (id in utils::head(open, 1L)) {
+    prm <- .grid_group_of(p, id)$prm
+    d <- .grid_rows(p, "report", id)
+    d$treatment <- "TRT01P"
+    g <- grid_saved(g, .grid_write(p, "report", id, d)$p)
+    y <- report_yaml(g, id)
+    expect_identical(unlist(y$template[[prm$name]]), "TRT01P")
+    expect_identical(.grid_rows(g$s$planner, "report", id)$treatment, "TRT01P")
+  }
+  # what is shown only is grey, with its reason: pattern and extends on every
+  # row, treatment where the template has no one group argument
+  p <- g$s$planner
+  d <- .grid_rows(p, "report", NA)
+  h <- .grid_hints("report", d, p = p)
+  expect_true(all(h$grey))
+  col <- function(x) h$row[h$col == match(x, names(d))]
+  expect_setequal(col("pattern"), seq_len(nrow(d)))
+  expect_setequal(col("extends"), seq_len(nrow(d)))
+  expect_setequal(d$output_id[col("treatment")], shut)
 })
 
 # a report's file with what no grid shows: a call, code of the report's own,

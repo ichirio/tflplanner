@@ -558,7 +558,7 @@ $(document).on('hidden.bs.modal', function() {
 
 .grid <- function(d, sheet, key, choices, closed = character(),
                   select = FALSE, read_only = character(), spare = 1L,
-                  read_only_rows = integer(), locked_rows = NULL) {
+                  read_only_rows = integer(), locked_rows = NULL, hints = NULL) {
   d <- .na_blank(d)
   if (!nrow(d)) d[1L, ] <- ""
   h <- rhandsontable::rhandsontable(
@@ -600,6 +600,11 @@ $(document).on('hidden.bs.modal', function() {
     h$x$cells <- DT::JS(sprintf(
       "function(row) { return [%s].indexOf(row) < 0 ? {} : {readOnly: true}; }",
       paste(locked_rows - 1L, collapse = ",")))
+  }
+  # (cells with a hint of their own, .grid_hints(): some not typed into)
+  for (i in seq_len(NROW(hints))) {
+    h <- rhandsontable::hot_cell(h, hints$row[i], hints$col[i], comment = hints$text[i],
+                                 readOnly = if (hints$grey[i]) TRUE)
   }
   h
 }

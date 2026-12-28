@@ -197,6 +197,9 @@
       # (and the rows typed with no report or key yet)
       d <- rbind(d, pending[[paste(sh, tg)]][names(d)])
       shown[[sh]] <- d
+      # (cells with a hint, some shown only: counted on the columns drawn)
+      hints <- .grid_hints(sh, d, t, shiny::isolate(rv$p))
+      if (!identical(tg, "") && !is.null(hints)) hints$col <- hints$col - 1L
       if (!identical(tg, "")) d$output_id <- NULL
       ch <- .std_choices(sh)
       gc <- grid_choices(sh, meta_now())
@@ -204,7 +207,8 @@
       grids_drawn()
       # (Study defaults: the sheets hold reports only, tflspec#1078 -- a look
       # sheet is shown, not typed into; of the report sheet, its settings)
-      .grid(d, sh, key(), ch, read_only = .study_rows_read_only(sh, names(d), tg))
+      .grid(d, sh, key(), ch, read_only = .study_rows_read_only(sh, names(d), tg),
+            hints = hints)
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]

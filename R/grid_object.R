@@ -320,6 +320,7 @@
     data_code = text(if (identical(o$data$source, "code")) o$data$code),
     content_code = text(if (inherits(o$content, "tfl_r")) o$content),
     ard_object = text(object),
+    treatment = .grid_group_of(p, id)$value,
     population_label = text(o$tokens$OUTPUT_POPULATION))
   cells <- c(cells, more)
   cols <- setdiff(sheet_columns("report"), c("output_id", "note"))
@@ -388,6 +389,7 @@
     col <- paste0(step, "_code")
     if (col %in% changed) p <- set_step_code(p, id, step, typed(col) %||% NA_character_)
   }
+  if ("treatment" %in% changed) p <- .grid_treatment_put(p, id, typed("treatment"))
   for (key in intersect(c("file", "program"), changed)) {
     p <- .set_toc_key(p, key, stats::setNames(list(typed(key)), id))
   }
@@ -409,7 +411,7 @@
          args = .grid_args_frame(sheet, o, id),
          variables = .grid_variables_frame(p, o, id),
          cells = .grid_cells_frame(o, id),
-         digits = .empty_sheet(sheet),
+         digits = .grid_digits_frame(o, id),
          columns = .grid_columns_frame(o, id),
          styles = .grid_styles_frame(o, id),
          header = .grid_header_frame(o, id),
@@ -449,7 +451,7 @@
          lines = is.na(rows$line),
          variables = is.na(rows$variable),
          cells = is.na(rows$template) & (is.na(rows$row) | blank(c("digits", "signif"))),
-         digits = is.na(rows$statistic) | is.na(rows$digits),
+         digits = is.na(rows$statistic),
          columns = is.na(rows$column),
          styles = blank(c("bold", "italic", "underline", "align", "indent_twips", "color", "background")),
          header = is.na(rows$line),
@@ -527,7 +529,7 @@
          args = return(.grid_args_put(p, sheet, id, was, now)),
          variables = return(.grid_variables_put(p, id, was, now)),
          cells = return(.grid_cells_put(p, id, was, now)),
-         digits = return(if (nrow(now)) .grid_digits_put(p, id, now) else p),
+         digits = return(.grid_digits_put(p, id, was, now)),
          columns = return(.grid_columns_put(p, id, was, now)),
          styles = return(.grid_styles_put(p, id, was, now)),
          header = return(.grid_header_put(p, id, was, now)))
