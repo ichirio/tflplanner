@@ -46,7 +46,7 @@ test_that("the form shows and writes the named data the listing prints", {
   f <- .listing_form_row(p, id)
   expect_identical(c(f$dataset, f$where, f$sort), c("ADSL", "DCTREAS == \"ADVERSE EVENT\"", "TRT01A | USUBJID"))
   q <- .set_listing_form(p, id, list(where = "DCTREAS == \"DEATH\"", sort = "USUBJID"))
-  row <- .o_listing_row(q$spec$outputs[[id]])
+  row <- tflspec::.listing_row(q$spec$outputs[[id]])
   expect_identical(row$id, "lst_sub")
   expect_identical(row$subjects_in, "adsl_sub")
   expect_identical(unlist(row$arrange), "USUBJID")
@@ -54,7 +54,7 @@ test_that("the form shows and writes the named data the listing prints", {
   expect_identical(.listing_form_row(q, id)$where, "DCTREAS == \"DEATH\"")
   # emptied: the key is gone
   q <- .set_listing_form(q, id, list(where = ""))
-  expect_null(.o_listing_row(q$spec$outputs[[id]])$where)
+  expect_null(tflspec::.listing_row(q$spec$outputs[[id]])$where)
   # the file read anew says the same
   g <- tempfile(fileext = ".yml")
   writeLines(lo_text(q, id), g, useBytes = TRUE)
@@ -71,7 +71,7 @@ test_that("a new listing: its dataset makes its data row, in the report's set; a
   p <- set_lf_rows(p, "listing_cols", "16.9.9", data.frame(vars = c("USUBJID", "AEBODSYS | AEDECOD"),
                                                          label = c("Subject", "Class/Term"), width = c("12", "40")))
   o <- p$spec$outputs[["16.9.9"]]
-  row <- .o_listing_row(o)
+  row <- tflspec::.listing_row(o)
   expect_identical(row[c("id", "from")], list(id = "adae_sub", from = "ADAE"))
   expect_identical(unlist(row$arrange), c("USUBJID", "-ASTDT"))
   expect_identical(.content_fns(o$content), c("plan_listing", "plan_blanks", "plan_paginate_rows"))
@@ -81,7 +81,7 @@ test_that("a new listing: its dataset makes its data row, in the report's set; a
   p <- .set_listing_form(p, "16.9.9", list(dataset = "ADLB"))
   o <- p$spec$outputs[["16.9.9"]]
   expect_identical(o$data$data, "adlb_sub")
-  expect_identical(.o_listing_row(o)$from, "ADLB")
+  expect_identical(tflspec::.listing_row(o)$from, "ADLB")
   expect_identical(lf_rows(p, "listings", "16.9.9")$dataset, "ADLB")
   # a column put between two and one taken away: the others' own arguments stay
   d <- lf_rows(p, "listing_cols", "16.9.9")
@@ -103,4 +103,52 @@ test_that("a template's listing and one of its own code are not changed through 
   o$content <- tflspec::tfl_r("content <- 1")
   q <- .spec_set_output(q, "16.2.1", o)
   expect_error(set_lf_rows(q, "listing_cols", "16.2.1", data.frame(vars = "USUBJID", label = "ID")), "its own R code")
+})
+
+test_that("a named data's own facts, a second row and a shared file are refused in words", {
+  skip_on_cran()
+  p <- .tpl_to_code(lo_study(), "16.2.1")
+  l <- lf_rows(p, "listings", "16.2.1")
+  for (k in c("dataset", "where", "sort", "population_id")) {
+    d <- l
+    d[[k]] <- "X"
+    expect_error(set_lf_rows(p, "listings", "16.2.1", d), "prints the analysis data lst_sub")
+  }
+  expect_error(set_lf_rows(p, "listings", "16.2.1", rbind(l, l)), "has one row here")
+  d <- l
+  d$blank_row <- "USUBJID"
+  expect_error(set_lf_rows(p, "listings", "16.2.1", d), "TRUE or FALSE")
+  p$spec$where[["16.2.7"]] <- p$spec$where[["16.2.1"]]
+  l$max_rows <- "30"
+  expect_error(set_lf_rows(p, "listings", "16.2.1", l), class = "tflplanner_said")
+})
+
+test_that("a refused field of the form shows the report's value again and holds up no other", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE, home = home))
+  s$planner <- .tpl_to_code(s$planner, "16.2.1")
+  suppressMessages(save_study(s))
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "16.2.1", nav = "make", step = "content", content_nav = "content", lf_right = "result")
+    output$lf_data_form
+    n <- session$userData$lf_env$n
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("lf", n, "_", names(v))
+      do.call(session$setInputs, v)
+      session$elapse(1000)
+      session$flushReact()
+    }
+    base <- .listing_form_row(rv$p, "16.2.1")
+    set(type = base$type, dataset = base$dataset, where = base$where, sort = base$sort, max_rows = as.numeric(base$max_rows))
+    set(max_rows = 0)
+    expect_identical(.listing_form_row(rv$p, "16.2.1")$max_rows, base$max_rows)
+    # the refused one still in the field, sent with the next: that one goes in
+    set(max_rows = 0.5, where = "DCTREAS == \"DEATH\"")
+    now <- .listing_form_row(rv$p, "16.2.1")
+    expect_identical(now$where, "DCTREAS == \"DEATH\"")
+    expect_identical(now$max_rows, base$max_rows)
+  })
 })

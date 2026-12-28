@@ -11,6 +11,16 @@
   rows$output_id <- rep(output_id, nrow(rows))
   now <- was
   now[[sheet]] <- .normalize_lf_sheet(rows, sheet)
+  a <- was$listings
+  b <- now$listings
+  if (nrow(b) > max(1L, nrow(a))) .stop_said(.lf_one_row_words)
+  # (the row of a listing that prints a named data leaves that data's own
+  # facts empty: the form shows them and changes them)
+  own <- c("dataset", "population_id", "where", "sort")
+  if (is.null(.tpl_of(x, output_id)) && nrow(a) && nrow(b) && !is.na(a$data[1L]) &&
+        !identical(as.list(a[1L, own]), as.list(b[1L, own]))) {
+    .stop_said(.lf_named_words, a$data[1L])
+  }
   .set_listing(x, output_id, was, now)
 }
 .listing_rows <- function(x, output_id) {
@@ -23,17 +33,14 @@
 .set_listing <- function(x, output_id, was, now) {
   if (identical(was, now)) return(x)
   if (!is.null(.tpl_of(x, output_id))) {
-    .lf_stop(.lf_tpl_words, output_id)
+    .stop_said(.lf_tpl_words, output_id)
   }
   o <- x$spec$outputs[[output_id]]
   if (is.null(o)) stop("No report '", output_id, "'.", call. = FALSE)
   .spec_set_report(x, output_id, .o_put_listing(o, was, now, report_population(x, output_id)))
 }
-# (a refusal the screen says in its own language, .error_text())
-.lf_stop <- function(words, ...) {
-  stop(structure(class = c("tflplanner_said", "error", "condition"), list(
-    message = do.call(sprintf, list(words, ...)), call = NULL, words = words, args = list(...))))
-}
+.lf_one_row_words <- "A listing has one row here."
+.lf_named_words <- "The listing prints the analysis data %s: change its dataset, set, condition and order in the form above or in the analysis data."
 .lf_code_words <- "%s: the content is its own R code. Change the columns and the settings there."
 .lf_tpl_words <- "%s: the listing's data and columns are the template's. Change them in the report's template arguments."
 
@@ -44,10 +51,12 @@
   l <- lf_rows(x, "listings", output_id)
   rownames(l) <- NULL
   if (!nrow(l) || is.na(l$data[1L]) || !is.null(.tpl_of(x, output_id))) return(l)
-  a <- .o_listing_row(x$spec$outputs[[output_id]])
+  a <- tflspec::.listing_row(x$spec$outputs[[output_id]])
   if (is.null(a)) return(l)
   one <- function(v) if (length(v)) as.character(v)[1L] else NA_character_
   l$dataset[1L] <- one(unlist(a$from))
+  # (a condition that has no R text of its own is not shown; it is not
+  # changed either, as the form gives back the same empty field)
   l$where[1L] <- if (is.null(a$where)) NA_character_ else one(tryCatch(.where_value_r(a$where), error = function(e) NULL))
   l$sort[1L] <- if (length(a$arrange)) paste(vapply(a$arrange, as.character, ""), collapse = " | ") else NA_character_
   l
@@ -62,22 +71,13 @@
   }
   x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
-  was$listings <- .listing_form_row(x, output_id)
+  was$listings <- .normalize_lf_sheet(.listing_form_row(x, output_id), "listings")
   now <- was
   if (!nrow(now$listings)) now$listings[1L, ] <- NA
   now$listings[names(values)] <- values
   now$listings$output_id <- output_id
   now$listings <- .normalize_lf_sheet(now$listings, "listings")
   .set_listing(x, output_id, was, now)
-}
-
-# The data row a listing prints (`data:` names it); NULL when none
-.o_listing_row <- function(o) {
-  d <- o[["data"]]
-  if (!is.list(d) || is.null(names(d))) return(NULL)
-  id <- as.character(unlist(d[["data"]]))
-  for (a in .o_data_items(o)) if (length(id) && identical(.item_id(a), id[1L])) return(a)
-  NULL
 }
 
 # Report `o`, a listing, with its rows `was` changed to `now`.  `population`:
@@ -88,7 +88,7 @@
   b <- now$listings
   moved <- function(k) !identical(cell(a, k), cell(b, k))
   # (the cards the sheet cannot say are shown there, not changed)
-  if (moved("content_more")) .lf_stop(.lf_more_words)
+  if (moved("content_more")) .stop_said(.lf_more_words)
   # its data: which row it prints, and that row's own keys
   if (moved("data")) o$data <- .put_key(o$data %||% list(source = "dataset"), "data", .na_null(cell(b, "data")), "source")
   if (any(vapply(c("dataset", "population_id", "where", "sort"), moved, NA))) {
@@ -97,7 +97,7 @@
   cols <- .rows_differ(was$listing_cols, now$listing_cols)
   if (!cols && !any(vapply(c("type", "wrap", "align", "record", "max_rows", "blank_row"), moved, NA))) return(o)
   if (inherits(o$content, "tfl_r")) {
-    .lf_stop(.lf_code_words, o$id)
+    .stop_said(.lf_code_words, o$id)
   }
   made <- tflspec::.listing_args(b, now$listing_cols, o$id)
   content <- o$content %||% list()
@@ -108,7 +108,7 @@
   if (cols) args$cols <- .listing_cols_onto(args$cols, was$listing_cols, now$listing_cols, made$cols)
   content[[at]]$args <- args
   o$content <- content
-  if (moved("blank_row")) o$content <- .o_blank_rows(o$content, identical(cell(b, "blank_row"), "TRUE"))
+  if (moved("blank_row")) o$content <- .o_blank_rows(o$content, cell(b, "blank_row"))
   if (moved("max_rows")) o$content <- .o_max_rows(o$content, cell(b, "max_rows"))
   o
 }
@@ -121,7 +121,7 @@
 .o_put_listing_data <- function(o, moved, value, population) {
   keys <- c(dataset = "from", population_id = "population", where = "where", sort = "arrange")
   order <- c("id", "label", "from", "population", "subjects_in", "subjects_by", "add", "derive", "where", "arrange")
-  row <- .o_listing_row(o)
+  row <- tflspec::.listing_row(o)
   as_key <- function(k, old = NULL) {
     v <- .na_null(value(k))
     if (is.null(v)) return(NULL)
@@ -133,7 +133,7 @@
   new_id <- function(dataset) utils::tail(make.unique(c(ids, paste0(tolower(dataset), "_sub")), sep = ""), 1L)
   if (is.null(row)) {
     # (no dataset yet: nothing to put a condition or an order on)
-    if (is.na(value("dataset"))) .lf_stop(.lf_no_dataset)
+    if (is.na(value("dataset"))) .stop_said(.lf_no_dataset)
     row <- list(id = new_id(value("dataset")))
     for (k in names(keys)) row <- .put_key(row, keys[[k]], as_key(k), order)
     if (is.null(row$population) && !is.na(population)) row <- .put_key(row, "population", population, order)
@@ -144,7 +144,7 @@
   was_id <- row$id
   # (a row named after its dataset takes the new one's name)
   if (moved("dataset")) {
-    if (is.na(value("dataset"))) .lf_stop(.lf_no_dataset)
+    if (is.na(value("dataset"))) .stop_said(.lf_no_dataset)
     if (identical(row$id, paste0(tolower(as.character(row$from)), "_sub"))) {
       ids <- ids[-at]
       row$id <- new_id(value("dataset"))
@@ -187,7 +187,10 @@
 }
 
 # A blank row after each record: its card, or none
-.o_blank_rows <- function(content, on) {
+.lf_blank_row_words <- "blank_row (a blank row after each record) is TRUE or FALSE."
+.o_blank_rows <- function(content, value) {
+  on <- toupper(value) %in% "TRUE"
+  if (!on && !toupper(value) %in% c(NA, "FALSE")) .stop_said(.lf_blank_row_words)
   is_it <- vapply(content, function(it) identical(it$fn, "plan_blanks") && identical(it$args, list(where = "records")), NA)
   if (!on) return(content[!is_it])
   if (any(is_it)) return(content)
@@ -199,7 +202,7 @@
 .o_max_rows <- function(content, n) {
   at <- match("plan_paginate_rows", .content_fns(content))
   v <- if (!is.na(n)) suppressWarnings(as.numeric(n))
-  if (length(v) && (is.na(v) || v < 1 || v != round(v))) .lf_stop(.lf_max_rows_words)
+  if (length(v) && (is.na(v) || v < 1 || v != round(v))) .stop_said(.lf_max_rows_words)
   if (is.na(at)) {
     if (is.null(v)) return(content)
     return(c(content, list(tflspec::tfl_item("plan_paginate_rows", list(max_rows = as.integer(v))))))
