@@ -25,6 +25,9 @@
 # first row; a report with none yet: at the end).  An analysis data is a
 # report's: its rows name the report.
 .adata_set_rows <- function(x, output_id, rows) {
+  .ard_edit(x, function(x) .adata_put_rows(x, output_id, rows))
+}
+.adata_put_rows <- function(x, output_id, rows) {
   ad <- .adata_rows(x)
   rows <- .normalize_ard_sheet(as.data.frame(rows, stringsAsFactors = FALSE), "analysis_data")
   rows$output_id <- rep(output_id, nrow(rows))
@@ -485,6 +488,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
                               distinct = NA, old = NULL,
                               subjects_in = NA, keep = NA, code = NA) {
   if (.is_blank(output_id)) stop("An analysis data is a report's: give the report.", call. = FALSE)
+  x0 <- x
   ad <- .adata_rows(x, output_id)
   row <- .normalize_ard_sheet(data.frame(
     output_id = output_id, data_id = data_id, from = from,
@@ -522,7 +526,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
-  .adata_set_rows(x, output_id, ad)
+  .ard_on_object(x0, .adata_put_rows(x, output_id, ad))
 }
 
 #' @rdname set_analysis_data
@@ -595,6 +599,9 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
 #' @noRd
 name_analysis_data <- function(x, output_id, dataset, population_id,
                                data_id) {
+  .ard_edit(x, function(x) .name_adata_rows(x, output_id, dataset, population_id, data_id))
+}
+.name_adata_rows <- function(x, output_id, dataset, population_id, data_id) {
   a <- x$ard$analyses
   if (is.null(a$data)) a$data <- NA_character_
   same <- function(v, w) if (.is_blank(w)) .is_blank_v(v) else !.is_blank_v(v) & v == w

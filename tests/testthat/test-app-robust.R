@@ -832,3 +832,28 @@ test_that("Create report at 992 px and wider (mode c): the cards scroll in their
     expect_false(grepl("window.scrollY", code, fixed = TRUE))
   }
 })
+
+test_that("a grid's edit that is refused: the grid is drawn again from the study at once", {
+  local_home()
+  ard_study()
+  testthat::local_mocked_bindings(set_ard_rows = function(...) stop("not taken"))
+  suppressMessages(shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "ard", target = "T1")
+    before <- rv$p
+    grid <- function() jsonlite::fromJSON(output$hot_ard_analyses, simplifyVector = FALSE)$x
+    w <- grid()
+    hdr <- unlist(w$colHeaders)
+    data <- w$data
+    data[[1L]][[match("label", hdr)]] <- "Changed by hand"
+    drawn <- session$userData$grids_drawn()
+    session$setInputs(hot_ard_analyses = list(
+      data = data,
+      changes = list(event = "afterChange", changes = list(list(0L, "label", NULL, "Changed by hand"))),
+      params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                    rColClasses = w$rColClasses, rDataDim = list(length(data), length(hdr)))))
+    expect_identical(rv$p, before)
+    expect_identical(session$userData$grids_drawn(), drawn + 1L)
+    expect_identical(grid()$data, w$data)
+  }))
+})

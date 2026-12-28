@@ -197,7 +197,7 @@
       # series, the Page tab)
       ro <- .study_rows_read_only(sh, names(d), target())
       if (length(ro) && all(names(d) %in% ro)) return()
-      cand <- guarded(set_sheet_rows(rv$p, sh, target(), d))
+      cand <- grid_write(set_sheet_rows(rv$p, sh, target(), d))
       # (a grid drawn again sends its rows back with no edit: no write then)
       if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand
       # the table's builder shows the sheets: drawn again from them

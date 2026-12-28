@@ -63,7 +63,8 @@ test_that("write_spec() puts back every template report of the study as its file
   expect_gte(sum(grepl("/Z-", names(before))), length(w$templates))
   # the files changed outside: a template report's and a report written as items
   out <- c(file.path(root, "spec", "outputs", "Z-01.yml"), file.path(root, "spec", "outputs", "T-14-1-1.yml"))
-  for (f in out) writeLines(c(readLines(f, encoding = "UTF-8"), "# changed outside"), f)
+  # (written with LF on every system: a text-mode write makes CRLF on Windows, and a file keeps its own line end)
+  for (f in out) .write_lf(c(readLines(f, encoding = "UTF-8"), "# changed outside"), f)
   suppressMessages(write_spec(w$s, home = w$home))
   after <- spec_text_md5(root)
   # every file is what it was: the template, its arguments, the report's own label

@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_by_visit.yml
 # Purpose: To summarise a BDS dataset (ADLB, ADVS, ADEG, an efficacy
 # dataset ...) by parameter and visit: the statistics of the value and of
@@ -306,6 +307,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
   empty_text:
     type: string
     input: text
@@ -409,7 +424,7 @@ content:
     id: empty
   - plan_hide: {cols: [param]}
     id: page_hide
-  - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", heading: "{page_heading}", heading_at: title}
+  - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
   titles: ~

@@ -557,7 +557,7 @@ test_that("t_response, whose analyses are code of their own, sends its rows; one
     expect_identical(r$rtf_problem, NA_character_)
     readLines(file.path(d, sub("[.]rtf$", "-facts.txt", r$rtf)), encoding = "UTF-8")
   }
-  x <- facts(c("template: {name: tflspec_v1/t_response, population: ITT, param: BOR, by: TRT01P, ref_group: Control, stats: [rate, diff, odds_ratio, pvalue]}"))
+  x <- facts(c("template: {name: tflspec_v1/t_response, population: ITT, param: BOR, by: TRT01P, ref_group: Control, rows: [rate, diff, odds_ratio, pvalue]}"))
   expect_false(.ai_rows_hidden %in% x)
   expect_true("Rows:" %in% x)
   expect_true(any(grepl("Responders, n (%) | ", x, fixed = TRUE)))

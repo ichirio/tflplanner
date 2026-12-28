@@ -627,10 +627,15 @@
       # (the reports' TOC entries as the cut bridge writes them: taken into
       # the spec's TOC below, its file left to the caller -- a report's
       # description, file or program read from the TOC, #1203 G1 review)
-      toc_rel <- names(now$text)[vapply(names(now$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
-      cut_toc <- if (length(toc_rel)) tryCatch(
-        yaml::yaml.load(paste(now$text[[toc_rel[1L]]], collapse = "\n"))$outputs,
-        error = function(e) NULL)
+      # (what differs from the base's alone, .keys_changed())
+      toc_of <- function(b) {
+        rel <- names(b$text)[vapply(names(b$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
+        e <- if (length(rel)) tryCatch(
+          yaml::yaml.load(paste(b$text[[rel[1L]]], collapse = "\n"))$outputs, error = function(e) NULL)
+        stats::setNames(e, .toc_ids(e))
+      }
+      cut_toc <- toc_of(now)
+      cut_was <- toc_of(was)
       for (b in c("now", "was")) {
         x <- get(b)
         x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
@@ -728,6 +733,13 @@
         {
           mine <- new$study[[part$kind]]
           styles_kept <- FALSE
+          if (identical(part$kind, "toc")) {
+            # (spec/toc.yml: what the list changed; a planned report, a key
+            # or a comment only the file has stays)
+            sp$text[[r]] <- old_text
+            sp <- .spec_put_toc(sp, .toc_take(sp$study$toc, was_study()$toc, mine))
+            next
+          }
           if (identical(part$kind, "options")) {
             # (spec/options.yml: the rounding is the bridge's, the study
             # sheet's key `rounding`; the company tokens are the spec's --
@@ -777,15 +789,12 @@
     for (e in cut_toc) {
       if (!isTRUE(e$id %in% only)) next
       i <- match(e$id, ids)
-      if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+      if (!is.na(i)) sp$study$toc$outputs[[i]] <- .keys_changed(sp$study$toc$outputs[[i]], cut_was[[e$id]], e)
     }
     # (its file written from it, as .spec_set_toc_population() does: the
     # spec's TOC and its text the same)
     if (!identical(toc_was, sp$study$toc)) {
-      f <- tempfile("tflplanner-toc", fileext = ".yml")
-      on.exit(unlink(f), add = TRUE)
-      tflspec::tfl_write_study_part(sp$study, "toc", f)
-      sp$text[[tflspec::.study_path("toc")]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      sp <- .spec_put_toc(sp, sp$study$toc)
       changed <- union(changed, tflspec::.study_path("toc"))
     }
   }
@@ -1114,11 +1123,10 @@
   out
 }
 
-# The line end a spec file is written with: a style file of a series copy
-# (spec/series/<series>/templates/) that the folder has with CRLF keeps it
-# (the series' files are CRLF in some studies); every other file LF
+# The line end a spec file is written with: the one the folder's file has
+# (CRLF where it has any CR; a new file LF)
 .spec_line_end <- function(to, rel) {
-  if (!file.exists(to) || !grepl("(^|/)series/[^/]+/templates/style_[^/]+[.]yml$", rel)) return("\n")
+  if (!file.exists(to)) return("\n")
   if (any(readBin(to, "raw", file.size(to)) == as.raw(13L))) "\r\n" else "\n"
 }
 
@@ -1399,7 +1407,10 @@
     f <- tempfile("tflplanner-output", fileext = ".yml")
     on.exit(unlink(f), add = TRUE)
     tflspec::tfl_write_output(output, f)
-    sp$outputs[[output_id]] <- output
+    # (as its file gives it: the object in the study and the one of the study
+    # opened again are the same, and what is made from it -- a program's
+    # record -- too)
+    sp$outputs[[output_id]] <- tflspec::tfl_read_output(f)
     sp$where[[output_id]] <- rel
     sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
   }
@@ -1466,7 +1477,7 @@
     o <- p$ard[[s]]
     old <- if (!is.null(o)) o[!is.na(o$output_id) & o$output_id == output_id, , drop = FALSE]
     if (is.null(old) || !identical(`rownames<-`(no_id(old), NULL), `rownames<-`(no_id(new), NULL))) {
-      p <- set_ard_rows(p, s, output_id, no_id(new))
+      p <- .put_ard_rows(p, s, output_id, no_id(new))
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {

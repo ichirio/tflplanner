@@ -783,7 +783,7 @@
 }
 
 # What an input gives, as the argument's value (NULL: none -- the default)
-.tpl_value <- function(v, type, prm = NULL) {
+.tpl_value <- function(v, type, prm = NULL, keep_blanks = FALSE) {
   if (is.null(v)) return(NULL)
   # ("(none)" on an argument that may be left out, .tpl_none_ok(): `!unset`; among other
   # items of a many-valued field it is just not one of them)
@@ -813,11 +813,23 @@
       if (nzchar(v)) tflspec::tfl_r(v)
     },
     {
-      v <- trimws(paste(as.character(v), collapse = "\n"))
+      raw <- paste(as.character(v), collapse = "\n")
+      v <- trimws(raw)
       # (YAML flow or `!r`: what .tpl_show() writes; a text that does not parse is kept as typed --
       # the card checks it first with .tpl_text_parse())
-      if (nzchar(v)) tryCatch(.tpl_text_parse(v), error = function(e) v) else NULL
+      if (!nzchar(v)) return(NULL)
+      out <- tryCatch(.tpl_text_parse(v), error = function(e) v)
+      # (a text whose blank at an edge matters -- the argument's default has one:
+      # cont_label " (Cont.)" -- comes back as typed, a plain text only)
+      if (keep_blanks && identical(out, v)) raw else out
     })
+}
+
+# A text with a blank at an edge (a default such as " (Cont.)", whose blank is
+# what sets the text off the heading it follows): such a text is kept as typed
+.tpl_edge_blank <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && is.null(names(x)) &&
+    !inherits(x, "tfl_r") && nzchar(trimws(x)) && !identical(x, trimws(x))
 }
 
 # What a field drawn with `shown` (tpl_widget()) sends before anyone touches
@@ -862,7 +874,8 @@
     if (.tpl_none_ok(prm) && trimws(txt) %in% .none_texts()) return(tflspec::tfl_unset())
     v <- .tpl_yaml_read(txt)
   } else {
-    v <- .tpl_value(raw, type, prm)
+    v <- .tpl_value(raw, type, prm, keep_blanks = identical(type, "text") &&
+                      (.tpl_edge_blank(prm$default) || .tpl_edge_blank(shown)))
   }
   if (.is_unset(v)) return(v)
   if (identical(type, "table")) v <- .tbl_keep_entries(v, shown)
@@ -1365,6 +1378,8 @@
   }
   # (a send with no key, 6-6-3-3: the button to press, not R's names)
   if (inherits(e, "tflplanner_ai_api_error") && identical(e$stage, "no_key")) return(.ai_settings_no_key_text(e, t))
+  if (inherits(e, "tflplanner_said")) return(do.call(sprintf, c(list(t(e$words)), e$args)))
+  if (inherits(e, "tflplanner_template_rows")) return(sprintf(t(.tpl_rows_words), paste(e$output_id, collapse = ", ")))
   if (inherits(e, "tflspec_template_refused")) return(.error_view(.tpl_refused_of(e)$text, t))
   .error_view(conditionMessage(e), t)
 }
