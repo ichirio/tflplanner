@@ -41,6 +41,44 @@ ap_echo <- function(session, h, re) {
 }
 ap_set <- function(session, id, v) do.call(session$setInputs, stats::setNames(list(v), id))
 
+# a first-level listing's own form (the data it reads: dataset, condition, order; the columns' grid): the rows of the
+# case that it has fields for; what it has none for is returned (the subjects row is the report's set; derive and
+# then are the data step's rework, in R)
+ap_form_listing <- function(session, output, o, w) {
+  printed <- Filter(function(r) !is.null(r$from) && is.null(r$population), w$data)[[1L]]
+  h <- paste(ap_html(output$lf_data_form), ap_html(output$lf_form))
+  n <- sub("^lf([0-9]+)_dataset$", "\\1", regmatches(h, regexpr("lf[0-9]+_dataset", h)))
+  ap_echo(session, h, "lf[0-9]+_[a-z_]*")
+  f <- function(x) paste0("lf", n, "_", x)
+  ap_set(session, f("dataset"), printed$from)
+  if (!is.null(printed$where)) ap_set(session, f("where"), ap_text(printed$where))
+  if (!is.null(printed$arrange)) ap_set(session, f("sort"), paste(ap_text(printed$arrange), collapse = " | "))
+  session$elapse(1000)
+  c(if (length(setdiff(names(printed), c("id", "from", "where", "arrange")))) paste0(printed$id, ": ", paste(setdiff(names(printed), c("id", "from", "where", "arrange")), collapse = ",")))
+}
+
+# a first-level listing's columns typed in its columns' grid (the input the page sends, what the grid's edit calls)
+ap_form_columns <- function(session, output, cols) {
+  w <- jsonlite::fromJSON(output$hot_lf_cols, simplifyVector = FALSE)$x
+  hdr <- unlist(w$colHeaders)
+  cls <- unlist(w$rColClasses)
+  cell <- function(v, k) if (identical(unname(cls[k]), "numeric")) suppressWarnings(as.numeric(v)) else v
+  data <- lapply(seq_along(cols), function(i) {
+    lapply(seq_along(hdr), function(k) {
+      v <- cols[[i]]$args[[hdr[k]]]
+      if (is.null(v)) NULL else cell(paste(ap_text(v), collapse = " | "), k)
+    })
+  })
+  ch <- list()
+  for (i in seq_along(cols)) for (k in seq_along(hdr)) if (!is.null(data[[i]][[k]])) ch[[length(ch) + 1L]] <- list(i - 1L, hdr[k], "", data[[i]][[k]])
+  session$setInputs(hot_lf_cols = list(
+    data = data, changes = list(event = "afterChange", changes = ch),
+    params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                  rColClasses = w$rColClasses, rDataDim = list(length(data), length(hdr)))))
+  session$elapse(500)
+  invisible()
+}
+
 # a data row in step 1's form (a report of level 1); what it has no field for: returned
 ap_form_row <- function(session, output, r, n) {
   session$setInputs(ard_adata_new = n)
@@ -100,7 +138,11 @@ ap_card_row <- function(session, output, r, own) {
     ids <- sub('^id="(.*)__id"$', "\\1", ids)
     stats::setNames(ids, vapply(ids, function(i) shown_value(h, paste0(i, "__id")) %||% "", ""))
   }
+  # (a card the page has drawn already is not sent again: the cards seen are kept for the report)
+  seen <- session$userData$ap_cards <- session$userData$ap_cards %||% new.env()
+  rid <- shiny::isolate(session$userData$current())
   c0 <- card()
+  if (length(c0)) seen[[rid]] <- c0 else c0 <- seen[[rid]] %||% c0
   if (r$id %in% names(c0)) cid <- c0[[r$id]] else {
     k <- .dcard_kinds(defs)
     ap_set(session, if ("records" %in% k) "tpl_dc_add__records" else "tpl_dc_add", stats::runif(1L))
@@ -108,6 +150,7 @@ ap_card_row <- function(session, output, r, own) {
     cid <- unname(c1[!c1 %in% c0])[1L]
     if (is.na(cid)) return("the row (no card came)")
     ap_set(session, paste0(cid, "__id"), r$id)
+    seen[[rid]] <- c(c0, stats::setNames(cid, r$id))
     card()
   }
   no <- character()
@@ -161,17 +204,10 @@ ap_sheet <- function(p, id, parts) {
   p
 }
 
-# a listing's columns, by the write of its columns' grid
-ap_columns <- function(p, id, cols) {
-  one <- function(k) vapply(cols, function(x) paste(x$args[[k]], collapse = " | "), "")
-  .lf_follow_content(set_lf_rows(p, "listing_cols", id, data.frame(vars = one("vars"), label = one("label"), width = one("width"))), id)
-}
-
-# the content by its cards' own write (a table's), its columns' grid (a listing's), or as own R
+# the content by its cards' own write (.builder_item_write(), what the content step's cards call), or as own R
 ap_content <- function(p, id, content) {
   if (is.null(content)) return(p)
   if (inherits(content, "tfl_r")) return(set_step_code(p, id, "content", as.character(unclass(content))))
-  if ("plan_listing" %in% vapply(content, function(it) as.character(it$fn), "")) return(ap_columns(p, id, content[[1L]]$args$cols))
   for (it in content) p <- .builder_item_write(p, id, as.character(it$fn), it$args)
   p
 }
@@ -183,27 +219,29 @@ ap_content <- function(p, id, content) {
 # its ARD, its content (a figure) and its RTF's rows; or what stopped
 ap_run <- function(s, ids) {
   f <- file.path(s$path, "ap_run.R")
+  # (one R for each report: the study's setup keeps state in an R)
   writeLines(c(
-    sprintf("ids <- c(%s)", paste0("\"", ids, "\"", collapse = ", ")),
+    "id <- commandArgs(TRUE)[1L]",
     # (the plot as the program places it, kept: an rtfplot has its picture only)
     "rtfplot <- function(p, ...) { drawn <<- p; rtfreporter::rtfplot(p, ...) }",
     paste(c("legend_of <-", deparse(ap_legend)), collapse = "\n"),
-    "for (id in ids) {",
-    "  drawn <- NULL",
-    "  e <- new.env(parent = globalenv())",
-    "  r <- tryCatch({",
-    "    for (f in file.path('programs', c('ard', 'tfl'), paste0(id, '.R'))) if (file.exists(f)) suppressMessages(suppressWarnings(sys.source(f, e)))",
-    "    list(content = drawn, legend = legend_of(drawn))",
-    "  }, error = function(err) list(error = conditionMessage(err)))",
-    "  saveRDS(r, paste0('ap_', id, '.rds'))",
-    "}"), f)
+    "drawn <- NULL",
+    "e <- new.env(parent = globalenv())",
+    "r <- tryCatch({",
+    "  for (f in file.path('programs', c('ard', 'tfl'), paste0(id, '.R'))) if (file.exists(f)) suppressMessages(suppressWarnings(sys.source(f, e)))",
+    "  list(content = drawn, legend = legend_of(drawn))",
+    "}, error = function(err) list(error = conditionMessage(err)))",
+    "saveRDS(r, paste0('ap_', id, '.rds'))"), f)
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
-  out <- processx::run(file.path(R.home("bin"), "Rscript"), basename(f), wd = s$path, error_on_status = FALSE,
-                       stderr_to_stdout = TRUE)$stdout
+  outs <- lapply(stats::setNames(nm = ids), function(id) {
+    unlink(file.path(s$path, paste0("ap_", id, ".rds")))
+    processx::run(file.path(R.home("bin"), "Rscript"), c(basename(f), id), wd = s$path, error_on_status = FALSE,
+                  stderr_to_stdout = TRUE)$stdout
+  })
   lapply(stats::setNames(nm = ids), function(id) {
     if (!file.exists(file.path(s$path, "programs", "tfl", paste0(id, ".R")))) return(list(error = "no program written"))
     g <- file.path(s$path, paste0("ap_", id, ".rds"))
-    r <- if (file.exists(g)) readRDS(g) else list(error = utils::tail(strsplit(out, "\n")[[1L]], 5L))
+    r <- if (file.exists(g)) readRDS(g) else list(error = utils::tail(strsplit(outs[[id]], "\n")[[1L]], 5L))
     a <- file.path(s$path, .report_ard_rel(id))
     if (file.exists(a)) r$ard <- readRDS(a)
     r$rows <- ap_rows(list.files(file.path(s$path, "output"), paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L])

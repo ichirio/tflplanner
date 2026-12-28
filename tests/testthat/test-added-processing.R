@@ -12,6 +12,8 @@ ap_cases <- function() {
   stats::setNames(x, vapply(x, `[[`, "", "id"))
 }
 
+ap_sheet_open <- c("L1-row" = "a listing's columns are the grid's, not a sheet of rows", "L1-derive" = "the same", "L1-then" = "the same")
+
 # (a report whose rows are its template's has no sheet: its cards only)
 test_that("by the sheet: a report of a page and a style adds data rows, analyses and content", {
   cases <- ap_cases()
@@ -33,53 +35,53 @@ test_that("by the sheet: a report of a page and a style adds data rows, analyses
     x <- cases[[id]]
     is <- ap_read(x, got[[id]])
     want <- ap_plain(x, z$adam)
-    # (`open:` a case tflspec has wrong today: right here too when it is there; `warns:` the numbers are right)
-    if (is.null(x$open) || length(x$warns)) {
+    # (tflspec's `open:` lines name what was wrong before the mends merged here: right now is what counts;
+    # a first-level listing's columns are the form's grid, not a sheet of rows: its sheet cases stop)
+    if (!id %in% names(ap_sheet_open)) {
       expect(ap_same(is, want), sprintf("%s (%s): %s\nplain R: %s", id, x$added, ap_say(is), ap_say(want)))
     } else {
-      expect(!ap_same(is, want), sprintf("%s is right now: take its `open:` line out of tflspec's cases.yml", id))
+      expect(!ap_same(is, want), sprintf("%s is right now: take it out of ap_sheet_open", id))
     }
   }
 })
 
-# (`open`: wrong in the app today, and the branch that mends it; right again, its line goes)
-test_that("by the forms: the data step's cards of a report on a second-level template", {
-  open <- c("L2-derive" = "a listing's data cards vanish after one edit (linux/data-card-derive)")
-  cases <- ap_cases()[c("T2-where", "T2-derive", "F2-km-where", "L2-derive")]
-  local_home()
-  z <- ap_app_study()
-  s <- z$s
-  outs <- lapply(cases, ap_output)
-  for (id in names(cases)) s$planner <- .spec_add_output(s$planner, ap_base(outs[[id]]), label = id, population = "SAF")
-  s <- suppressMessages(save_study(s))
-  kept <- new.env()
-  shiny::testServer(server_for(s$meta$study_id), {
-    for (id in names(cases)) {
-      open_report(session, id, nav = "make", step = "data")
-      tpl_reopen(session, id)
-      for (r in ap_parts(outs[[id]])$data) ap_card_row(session, output, r)
-    }
-    kept$p <- session$userData$rv$p
-  })
-  s$planner <- kept$p
-  suppressMessages(save_study(s))
-  got <- ap_run(open_study(s$meta$study_id), names(cases))
-  for (id in names(cases)) {
-    x <- cases[[id]]
-    is <- ap_read(x, got[[id]])
-    want <- ap_plain(x, z$adam)
-    right <- identical(kept$p$spec$outputs[[id]], outs[[id]]) && ap_same(is, want)
-    if (id %in% names(open)) {
-      expect(!right, sprintf("%s is right now: take it out of `open`", id))
+# By the forms, saved with Save, the study opened again, the app's programs run (ap_drive()).  What a form has no
+# field for is listed (`nofield`): the case is right only where the sheet takes that part, or not made by the form.
+# `open`: wrong in the app today; right again, its line goes.
+ap_form_nofield <- c("T1-then" = "adae_x: then", "T1-many-total" = "ADDED: overall",
+                     "L1-derive" = "adae_x: derive", "L1-then" = "adae_x: then")
+ap_form_open <- c("L1-derive" = "derive and then have no field of the listing's form",
+                  "L1-then" = "derive and then have no field of the listing's form")
+ap_form_check <- function(ids) {
+  res <- ap_drive(ap_cases_all()[ids])
+  for (id in ids) {
+    r <- res[[id]]
+    expect_identical(unname(r$nofield), unname(ap_form_nofield[id][!is.na(ap_form_nofield[id])]), label = paste(id, "fields the form lacks"))
+    if (id %in% names(ap_form_open)) {
+      expect(!r$same, sprintf("%s is right now: take it out of ap_form_open", id))
     } else {
-      expect(right, sprintf("%s (%s): %s\nplain R: %s", id, x$added, ap_say(is), ap_say(want)))
+      expect(r$same, sprintf("%s: %s\nplain R: %s", id, ap_say(r$is), ap_say(r$want)))
     }
   }
+}
+
+test_that("by the forms: a listing and a table on a second-level template, the data step's cards (about 3 min)", {
+  local_home()
+  ap_form_check(c("L2-derive", "L2-join", "T2-derive", "T2-event-row"))
 })
 
-# A saved `derive:` on the data card: its table has the name and the value.
-# Wrong today (linux/data-card-derive: a blank name, the whole text the value);
-# the mend turns expect_false() to expect_true().
+# (about 30 min: every case by the forms, one study; TFLPLANNER_HEAVY=true)
+test_that("by the forms: every case driven (heavy)", {
+  skip_if_not(identical(Sys.getenv("TFLPLANNER_HEAVY"), "true"), "heavy: TFLPLANNER_HEAVY=true")
+  local_home()
+  cs <- ap_cases_all()
+  ids <- names(cs)[grepl("^(T1|L1|F1)-", names(cs))]
+  ids <- c(ids, "T2-where", "T2-then", "T2-event-where", "T2-hier-where", "T2-hier-then", "T2-many-heads", "T2-event-many",
+           "T3-dm-where", "T3-dm-derive", "T3-ae-where", "F2-km-where", "F2-trend-where", "F2-trend-then", "L2-where")
+  ap_form_check(ids)
+})
+
+# A saved `derive:` on the data card: its table has the name and the value (mended: data-card-derive)
 test_that("a saved derive: is shown as its name and its value", {
   r <- ap_parts(ap_output(ap_cases()[["T2-derive"]]))$data[[1L]]
   def <- .arg_def(.dcard_defs(), "derive")
