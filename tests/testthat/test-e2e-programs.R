@@ -191,6 +191,9 @@ test_that("tables from templates converted to code and a listing of l_records ru
   e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR", "F-LAE")))
 })
 
+# a converted template report as an AI's draft: without plan_empty()'s `records_none()`, which a draft may not call
+e2e_draft_content <- function(o) Filter(function(it) !identical(it$fn, "plan_empty"), o$content)
+
 test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_skip()
   home <- local_home()
@@ -203,6 +206,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   # the AI's draft of another report: that report's file under a new id
   o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
   o$id <- "A-DM"
+  o$content <- e2e_draft_content(o)
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", "A-DM.yml"))
   invisible(suppressMessages(tfl_ai_adopt(st$path, "A-DM")))
@@ -225,6 +229,7 @@ test_that("an adopted draft without a label: the list's title fills it, and a re
   # two drafts of that report with no `label:`; the list of reports has a title for one
   o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
   o$label <- NA_character_
+  o$content <- e2e_draft_content(o)
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   for (id in c("A-TITLED", "A-NONE")) {
     o$id <- id
