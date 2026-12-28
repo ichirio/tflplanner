@@ -102,11 +102,13 @@
     n <- (trial_presses[[id]] %||% 0L) + 1L
     trial_presses[[id]] <<- n
     set_job(id, "preview")
-    trial_after(list(id = id, step = "preview", n = n), 0.05)
+    trial_after(list(id = id, step = "preview", n = n, path = rv$study$path), 0.05)
   })
   trial_step <- function(x) {
     # (a later press of the report takes the earlier one's place)
     if (x$n != trial_presses[[x$id]]) return()
+    # (another study opened meanwhile: the preview's ARD is not its)
+    if (!identical(x$path, rv$study$path)) return(set_job(x$id, NULL))
     if (identical(x$step, "preview")) {
       if (!identical(x$id, current())) return(set_job(x$id, NULL))
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
@@ -116,7 +118,8 @@
       if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
       set_job(x$id, "rtf")
       # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
-      return(trial_after(list(id = x$id, step = "rtf", n = x$n, ard = pv$ard, ard_id = pv$ard_id), 0.4))
+      return(trial_after(list(id = x$id, step = "rtf", n = x$n, path = x$path,
+                              ard = pv$ard, ard_id = pv$ard_id), 0.4))
     }
     # (a table's pane says its own error: no RTF from a preview with one;
     # preview() and not preview_now(), whose value waits for typing to stop

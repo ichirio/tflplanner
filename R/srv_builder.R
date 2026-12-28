@@ -142,8 +142,7 @@
     msg <- switch(builder_case(),
       none = t("Choose a report above, or in the list on the left (> opens it)."),
       type = t("The builder is for Tables; Listings and Figures are made in their data code."),
-      # (Trial run is the one above the right-hand tabs, with the mark
-      # "No ARD yet": one button for it on this tab, not three)
+      # (the button is Trial run, above the steps)
       meta = run_made_note(id) %||% t("This table has no ARD yet: the builder is built from it."),
       NULL)
     # (plan_cells()' variables of their own, read only, until the ARD is

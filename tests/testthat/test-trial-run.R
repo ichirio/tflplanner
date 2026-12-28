@@ -110,6 +110,44 @@ test_that("a new start of a report ends its older run; the limit makes it wait",
   expect_identical(.trial_state(s, tr_id)$state, "running")
 })
 
+test_that("another session's run on the same study is left alone: each writes its own folder", {
+  skip_on_cran()
+  other <- list(token = "other", onSessionEnded = function(f) invisible())
+  in_other <- function(x) shiny::withReactiveDomain(other, x)
+  withr::defer({
+    .trial_end()
+    .trial_end("other")
+  })
+  s <- tr_study()
+  rd <- file.path(s$path, "trial", tr_id)
+  .trial_start(s, tr_id, NULL)
+  a <- .trial_runs()[[1L]]
+  # the other session presses the same report: the first run goes on, its
+  # folder stays, the new one is its own
+  in_other(.trial_start(s, tr_id, NULL))
+  b <- .trial_runs("other")[[1L]]
+  expect_true(a$px$is_alive())
+  expect_true(dir.exists(a$dir))
+  expect_false(identical(a$dir, b$dir))
+  # and a press of the first again ends its own run alone
+  .trial_start(s, tr_id, NULL)
+  expect_false(a$px$is_alive())
+  expect_true(b$px$is_alive())
+  expect_true(dir.exists(b$dir))
+  expect_identical(tr_wait(s)$state, "done")
+  expect_identical(in_other(tr_wait(s))$state, "done")
+  # one that waits is not said to have failed, nor taken away
+  .trial_end()
+  .trial_end("other")
+  unlink(rd, recursive = TRUE, force = TRUE)
+  withr::local_options(tflplanner.trial_max = 0L)
+  in_other(.trial_start(s, tr_id, NULL))
+  w <- .trial_runs("other")[[1L]]
+  expect_identical(.trial_state(s, tr_id)$state, "waiting")
+  .trial_start(s, tr_id, NULL)
+  expect_true(dir.exists(w$dir))
+})
+
 test_that("a process that ended without a word holds no place", {
   home <- withr::local_tempdir()
   px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", "Sys.sleep(60)"))

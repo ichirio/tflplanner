@@ -77,6 +77,8 @@
 
 .trial_dcf <- function(f) {
   if (!file.exists(f)) return(NULL)
+  # (a record that cannot be read -- cut off by a full disk or a killed R --
+  # counts as none: its run is shown as not there)
   tryCatch(as.list(read.dcf(f)[1L, ]), error = function(e) NULL)
 }
 
@@ -89,10 +91,21 @@
 
 .trial_time <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%S")
 
+# Is the folder's run still going -- this session's or another one's on the
+# same study?  Waiting: the R that is to start it lives; running: its process
+.trial_busy <- function(dir) {
+  if (file.exists(file.path(dir, "end.dcf"))) return(FALSE)
+  st <- .trial_dcf(file.path(dir, "start.dcf"))
+  if (is.null(st)) return(FALSE)
+  if (identical(st$state, "waiting")) return(.trial_alive(st$owner %||% "", st$owner_created %||% ""))
+  .trial_alive(st$pid, st$created)
+}
+
 # Take away the report's folders that are not `keep`, when that can be done
-# (one held open, an RTF in Word, stays)
+# (one held open, an RTF in Word, stays; so does one whose run is going)
 .trial_tidy <- function(rd, keep = integer()) {
   for (n in setdiff(.trial_numbers(rd), keep)) {
+    if (.trial_busy(file.path(rd, n))) next
     suppressWarnings(unlink(file.path(rd, n), recursive = TRUE, force = TRUE))
   }
   invisible()
@@ -147,6 +160,7 @@
 .trial_alive <- function(pid, created) {
   if (is.na(suppressWarnings(as.integer(pid))) || is.na(suppressWarnings(as.numeric(created)))) return(FALSE)
   if (!.run_alive(list(pid = pid, created = created))) return(FALSE)
+  # (NA: it ended between the two looks, or the system won't say)
   st <- tryCatch(ps::ps_status(ps::ps_handle(as.integer(pid))), error = function(e) NA_character_)
   !isTRUE(st %in% c("zombie", "dead"))
 }
@@ -198,7 +212,7 @@
 # The study's own text of the report's ARD source -- the reports whose ARD
 # program the run makes
 .trial_reads <- function(p, id) {
-  r <- tryCatch(.batch_reads_one(p, id)$reads, error = function(e) character())
+  r <- .batch_reads_one(p, id)$reads
   unique(r[!is.na(r)])
 }
 
@@ -206,6 +220,7 @@
 # tag_ard() calls read (the analysis id, `population =`, the ids of a stack's
 # `analyses =`), a named character vector; NA for one with no population
 .trial_populations <- function(code) {
+  # (a program that does not parse: no tags here; its error is the run's)
   ex <- tryCatch(parse(text = paste(code, collapse = "\n"), keep.source = FALSE),
                  error = function(e) NULL)
   out <- character()
@@ -261,17 +276,22 @@
       writeLines(p$spec$text[[r]], file.path(mir, r), useBytes = FALSE)
     }
   }
-  .series_save_edits(mir, p$series_edits)
-  .series_override$root <- file.path(mir, "spec", "series")
-  .series_override$spec <- .spec_load(mir)
-  .trial_forget_programs()
-  function() {
+  back <- function() {
     .series_override$root <- NULL
     .series_override$spec <- NULL
     .trial_forget_programs()
     unlink(tmp, recursive = TRUE, force = TRUE)
     invisible()
   }
+  # (a stop below leaves no other session reading the mirror)
+  ok <- FALSE
+  on.exit(if (!ok) back())
+  .series_save_edits(mir, p$series_edits)
+  .series_override$root <- file.path(mir, "spec", "series")
+  .series_override$spec <- .spec_load(mir)
+  .trial_forget_programs()
+  ok <- TRUE
+  back
 }
 
 # the programs and specs made in memory: not those of the series as they were
@@ -462,6 +482,11 @@
   if (!dir.create(run, showWarnings = FALSE)) stop("The folder ", run, " cannot be made.", call. = FALSE)
   ok <- FALSE
   on.exit(if (!ok) suppressWarnings(unlink(run, recursive = TRUE, force = TRUE)), add = TRUE)
+  # (said at once, with the R that is to run it: another session's tidying
+  # leaves the folder alone)
+  owner <- list(owner = Sys.getpid(), owner_created = format(.proc_created(Sys.getpid()), digits = 15))
+  .trial_put_dcf(c(list(state = "waiting", started = .trial_time()), owner),
+                 file.path(run, "start.dcf"))
   for (f in copy) {
     dir.create(file.path(run, dirname(f)), recursive = TRUE, showWarnings = FALSE)
     if (!file.copy(file.path(root, f), file.path(run, f), copy.date = TRUE)) {
@@ -492,7 +517,7 @@
   writeLines(.trial_driver(c(prog_ards, prog), rtf), file.path(run, "go.R"))
   pr <- .trial_print(study, id)
   .trial_put_dcf(c(list(state = "waiting", started = .trial_time(), id = id, prog = prog,
-                        rtf = rtf, pid = "", created = "", files = .trial_look(study)), pr),
+                        rtf = rtf, pid = "", created = "", files = .trial_look(study)), owner, pr),
                  file.path(run, "start.dcf"))
   ok <- TRUE
   .trial_run_put(key, tag, list(dir = run, id = id, px = NULL, waiting = TRUE))
@@ -570,6 +595,7 @@
     if (is.null(e)) next
     if (!is.null(e$px)) {
       pid <- e$px$get_pid()
+      # (an error here: the process has ended already)
       try(e$px$kill_tree(), silent = TRUE)
       .trial_slot_drop(pid)
     }
@@ -602,7 +628,7 @@
     r <- file.path(dir, st$rtf)
     out$rtf <- if (identical(end$state, "done") && file.exists(r)) r else NA_character_
   } else if (identical(st$state, "waiting")) {
-    if (!isTRUE(live)) {
+    if (!isTRUE(live) && !.trial_busy(dir)) {
       out$state <- "error"
       out$message <- "The run was not started."
     }
@@ -688,6 +714,7 @@
 # ---- changed ----------------------------------------------------------------------
 
 .trial_changed <- function(study, id) {
+  # (NA, not known, when anything stops: the screen says it as changed)
   tryCatch({
     rd <- .trial_rd(study, id)
     lat <- .trial_latest(rd)
