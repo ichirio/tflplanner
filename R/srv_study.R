@@ -870,7 +870,6 @@
     f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
     f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
   }
-  # The study saved: TRUE; FALSE when it, or a report of it, was not (it has said why)
   do_save <- function(stops = "ask") {
     if (identical(stops, "ask")) closing$on <- FALSE
     .waiting_take(session)
