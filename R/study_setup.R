@@ -200,10 +200,16 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 # setup_code) when somebody has changed it and `series` does not have it: a
 # new study is made with its series' and does not use it, which is said once
 # (`t`: the app's translator).  character() else
+# The sheet comes into a home with the whole workbook -- one a person exported
+# and installed, or written when a TOC's columns are remembered
+# (remember_toc_map()) -- so it may hold what was shipped then, changed by
+# nobody: `.setup_code_shipped`, the .md5_lines() of every text shipped so
+# far.  A new one: its md5 added, the old ones kept (a test asks for it)
+.setup_code_shipped <- "43b0ee0df921e7410cab82cda2800471"
 .home_setup_left <- function(series, std = company_standards(), t = identity) {
-  own <- std$setup_code$code
-  same <- function(code) identical(trimws(own, "right"), trimws(code, "right"))
-  if (!length(own) || same(.builtin_standards()$setup_code$code) || same(setup_code(series = series))) {
+  own <- trimws(std$setup_code$code, "right")
+  if (!length(own) || .md5_lines(own) %in% .setup_code_shipped ||
+      identical(own, trimws(setup_code(series = series), "right"))) {
     return(character())
   }
   sprintf(t("The setup code of the company standards (sheet setup_code) is not used: a study starts with its series' own. Put your lines into %s of the series %s."),
