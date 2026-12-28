@@ -1,11 +1,6 @@
-# From data files to a first table, without knowing the sheets.
-#
 # catalog_add_files(): the files put in the study's data folders become the
-# ARD definition's datasets (name, level, path), so nobody types them.
-# first_table(): the few answers a summary table needs -- which data, which
-# analysis set, which group for the columns, which variables for the rows --
-# written as the rows of every sheet that says them (datasets, populations,
-# analyses, tables, variables).  Everything stays editable in the grids.
+# ARD definition's datasets (name, level, path), so nobody types them.  With it
+# what a report's Total column and column header need.
 
 # the level of a study data folder
 .folder_level <- function(folder) {
