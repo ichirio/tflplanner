@@ -50,8 +50,7 @@ test_that("by the sheet: a report of a page and a style adds data rows, analyses
 # `open`: wrong in the app today; right again, its line goes.
 ap_form_nofield <- c("T1-then" = "adae_x: then", "T1-many-total" = "ADDED: overall",
                      "L1-derive" = "adae_x: derive", "L1-then" = "adae_x: then")
-ap_form_open <- c("L1-row" = "the listing prints subjects outside the report's set (the form has no field for the set)",
-                  "L1-derive" = "derive and then have no field of the listing's form",
+ap_form_open <- c("L1-derive" = "derive and then have no field of the listing's form",
                   "L1-then" = "derive and then have no field of the listing's form")
 ap_form_check <- function(ids) {
   res <- ap_drive(ap_cases_all()[ids])
