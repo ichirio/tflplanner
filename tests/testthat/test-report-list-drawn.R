@@ -80,4 +80,9 @@ test_that("how each report is made: its template, of any level, and the processi
   expect_identical(.report_how(o("tflspec_v1/t_summary", content = item)), paste0("Template: tflspec_v1/t_summary", plus))
   expect_identical(.report_how(o(c("tflspec_v1/page_standard", "tflspec_v1/style_table"), content = item)),
                    paste0("Template: tflspec_v1/page_standard", plus))
+  # (none, or a report not in the SPEC yet: said, no empty name)
+  expect_identical(.report_how(NULL), "No template")
+  bare <- o("tflspec_v1/t_summary", content = item)
+  bare$template <- NULL
+  expect_identical(.report_how(bare), paste0("No template", plus))
 })

@@ -72,12 +72,16 @@ The updated \code{tflplanner}.
 }
 \description{
 \code{add_output()} puts a report on the list; \code{copy_output()} gives a new
-report every row of an existing one (the quickest start for a report
+report the definition of an existing one (the quickest start for a report
 like one already defined); \code{rename_output()} changes an id everywhere;
-\code{remove_output()} takes a report and all its rows out;
-\code{sort_outputs()} puts the list in its ids' order.
+\code{remove_output()} takes a report's definition and its entry of the TOC
+out; \code{sort_outputs()} puts the list in its ids' order.
 }
 \details{
+A copy under an id the TOC plans (an entry, no report yet) keeps the
+planned title and section and has the copied report's analysis set; a
+message says what was kept.
+
 The list's order is the order the reports are made in (the official run
 too).  A new report goes where its id sorts among the others -- by the
 numbers in the id, as numbers (\code{T-14-1-2} after \code{T-14-1-1} and before

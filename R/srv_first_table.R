@@ -11,7 +11,9 @@
     id <- trimws(input$modal_id)
     # (pressed twice: the second is the same copy again)
     if (identical(dlg_made$id, id)) return()
-    after_id_change(guarded(copy_output(rv$p, current(), id)), id)
+    p <- withCallingHandlers(guarded(copy_output(rv$p, current(), id)),
+                             tflplanner_plan_note = function(n) notify(.plan_note_text(n$notes, t)))
+    after_id_change(p, id)
   })
   shiny::observeEvent(input$rename, {
     if (need_current() && !leave_stop()) ask_id(sprintf(t("Rename %s"), current()),
@@ -31,7 +33,7 @@
     readers <- .figs_reading_table(rv$p, current())
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Delete %s"), current()),
-      t("The report's rows are deleted from every sheet (on save; its program and outputs stay on disk)."),
+      t("Its definition, its ARD program and its line in the TOC go when you save. Its report program and outputs stay on disk."),
       if (length(readers)) shiny::p(class = "text-danger mt-2 mb-0",
         sprintf(t("%s print numbers from its ARD: they will have none until their step %s names another table."),
                 paste(readers, collapse = ", "), .step_no("ard"))),
