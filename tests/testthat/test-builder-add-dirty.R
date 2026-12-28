@@ -168,6 +168,41 @@ test_that("plan_filter()'s condition: an edit made just before a save, Close or 
   })
 })
 
+test_that("plan_filter()'s condition written as R is kept as it is typed: != and !( %in% ) keep other records", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  one <- "!(TRT01A %in% \"Placebo\")"
+  two <- "TRT01A != \"Placebo\""
+  where <- function(p) {
+    .filter_where_text(.builder_args(builder_items(p, "T-AD"), "plan_filter")$where)
+  }
+  for (had in c(one, two)) {
+    typed <- setdiff(c(one, two), had)
+    s$planner <- .builder_item_write(s$planner, "T-AD", "plan_filter", list(where = tflspec::tfl_r(had)))
+    save_study(s)
+    shiny::testServer(server_for("BS"), {
+      add_dirty_open(session, "T-AD")
+      rv <- session$userData$rv
+      session$elapse(1000)
+      # opened, and its text looked at: nothing changed
+      expect_identical(where(rv$p), had)
+      session$setInputs(`b_filter_cond-to_raw` = 1)
+      session$elapse(1000)
+      html <- as.character(output[["b_filter_cond-body"]]$html)
+      shown <- gsub("&quot;", "\"", sub("(?s).*<textarea[^>]*>(.*?)</textarea>.*", "\\1", html, perl = TRUE), fixed = TRUE)
+      expect_identical(shown, had)
+      session$setInputs(`b_filter_cond-raw` = shown)
+      session$elapse(1000)
+      expect_identical(where(rv$p), had)
+      # typed in the other form: written
+      session$setInputs(`b_filter_cond-raw` = typed)
+      session$elapse(1000)
+      expect_identical(where(rv$p), typed)
+    })
+  }
+})
+
 test_that("plan_filter()'s condition typed while its form is drawn again is in a save pressed at once; a revert's first values are not", {
   skip_on_cran()
   local_home()
