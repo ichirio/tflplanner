@@ -78,7 +78,7 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
 
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+    name: ${{ matrix.config.os }} (${{ matrix.config.r }})${{ matrix.config.part && format(', tests {0}', matrix.config.part) || '' }}
 
     strategy:
       fail-fast: false
@@ -88,7 +88,13 @@ jobs:
           - {os: ubuntu-latest,  r: 'release'}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
           - {os: ubuntu-latest,  r: '4.3'}
-          - {os: macos-latest,   r: 'release'}
+          # (the whole check three times, each with a third of the test files,
+          # by their minutes: with half of them it needed 5 h 33 min of the 6
+          # hours a job may run; the check named "macos-latest (release)" is
+          # the job `macos` below)
+          - {os: macos-latest,   r: 'release', part: '1/3'}
+          - {os: macos-latest,   r: 'release', part: '2/3'}
+          - {os: macos-latest,   r: 'release', part: '3/3'}
           - {os: windows-latest, r: 'release'}
 
     env:
@@ -98,6 +104,10 @@ jobs:
       # collects the results grew until the runner was lost)
       # (the tests' workers, tests/testthat.R; the macOS runner has 3 cores)
       TFLPLANNER_TEST_WORKERS: ${{ matrix.config.os == 'macos-latest' && 3 || 4 }}
+      TFLPLANNER_TEST_PART: ${{ matrix.config.part }}
+      TFLPLANNER_CI_DIR: ${{ github.workspace }}/.github
+      # (the examples of --run-donttest once: in the first part)
+      _R_CHECK_DONTTEST_EXAMPLES_: ${{ (!matrix.config.part || startsWith(matrix.config.part, '1/')) && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -120,6 +130,17 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+  # The required check of macOS: green only when all the parts above are (the
+  # matrix's result is not success as soon as one of its jobs failed, was
+  # cancelled or did not run)
+  macos:
+    name: macos-latest (release)
+    needs: R-CMD-check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.R-CMD-check.result }}" = success
 
   # The minimum environment: R at DESCRIPTION's `Depends` and every direct
   # dependency at the minimum DESCRIPTION names (`pkg@<minimum>`); the

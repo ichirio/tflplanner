@@ -76,7 +76,7 @@
   if (is.na(at)) .ai_api_stop("The study has no request ", q$request, " any more: its questions cannot be asked about.")
   ai <- file.path(study_dir, "ai")
   first <- paste(c(
-    .ai_api_file_block(ai, file.path("requests", paste0(q$request, ".md")), must = TRUE),
+    .ai_api_request_block(study_dir, q$request),
     .ai_prompt_file("ask"),
     paste0("\nReply in ", .ai_language_name(.ai_api_study_ai(study_dir)$language), ".\n"),
     paste0("=== THE QUESTION (request ", q$request, ") ===\n", q$text, "\n")), collapse = "\n")
