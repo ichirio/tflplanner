@@ -6,7 +6,7 @@
 
 # The module's server.  `rv` the app's values (rv$study: the study open);
 # `has_study()`, `dirty()` (unsaved changes), `reload_now()` (the study
-# read again from its files; FALSE when it was not), `adopt(study)` (a new
+# read again from its files, saved too if asked: FALSE when not, .saved_but()), `adopt(study)` (a new
 # study registered: listed and opened), `open_report(id)` (a report in
 # Make a report), `go(where)` (a top tab), `notify(msg, type)`,
 # `guarded(expr)` the app's.  Gives list(requests, collected, prepared,
@@ -1087,7 +1087,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         done <<- x$changed
         x$planner
       })
-      if (!isTRUE(ok)) return()
+      but <- .saved_but(ok, t)
+      if (!isTRUE(ok) && is.null(but)) return()
+      if (!is.null(but)) notify(but, "warning")
       if (is.null(done) || !nrow(done)) return(notify(t("spec/data.yml already points at the files given.")))
       notify(sprintf(t("spec/data.yml updated: %s."),
                      paste(sprintf("%s %s -> %s", done$dataset, done$from, done$to), collapse = ", ")))

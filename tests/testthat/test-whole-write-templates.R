@@ -85,9 +85,8 @@ test_that("a template report the view changed is written from the view; the othe
   root <- w$s$path
   before <- spec_text_md5(root)
   st <- .read_state(w$s$meta$study_id, w$home)
-  expect_true(all(sprintf("Z-%02d", seq_along(w$templates)) %in% names(st$spec_text)))
   # the study as the state has it, one report's rows changed in the view
-  s <- .study_from_state(st)
+  s <- .study_of_state(st)
   s$planner$outputs$description[s$planner$outputs$output_id == "Z-02"] <- "Changed in the app"
   s <- suppressMessages(save_study(s, home = w$home, spec = "overwrite"))
   after <- spec_text_md5(root)
@@ -116,17 +115,3 @@ test_that("an import of definition files leaves every template report as its fil
                    "spec/outputs/T-14-1-1.yml")
 })
 
-test_that("a sheet's column order, or a column another report brings, changes no report", {
-  d <- function(...) list(ard = list(conditions = data.frame(..., stringsAsFactors = FALSE)))
-  a <- d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"), where = c("x", "y"))
-  # the same rows, the columns in another order
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), where = c("x", "y"), subgroup = c("SEX", "AGE"))),
-                   character())
-  # B alone has the new column: A is as it was
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"),
-                                          where = c("x", "y"), order = c(NA, "1"))), "B")
-  # another value, a row more
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "RACE"), where = c("x", "y"))), "B")
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B", "A"), subgroup = c("SEX", "AGE", "SEX"),
-                                          where = c("x", "y", "z"))), "A")
-})

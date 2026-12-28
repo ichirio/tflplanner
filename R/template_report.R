@@ -1392,9 +1392,13 @@
 # puts the files back, R/save_journal.R), the report it stopped at and the
 # argument as its card's heading names it, then the error.  `p`: the
 # planner that was not saved, `was`: as last saved.
-.save_refused_text <- function(e, p, was = NULL, t = identity) {
+.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL) {
   at <- .save_refused_at(conditionMessage(e), p, was)
-  lead <- if (is.null(at)) {
+  lead <- if (!is.null(held)) {
+    # (`held`: this report alone was not saved, .hold_back())
+    if (is.null(at$field)) sprintf(t("Report %s was not saved, the rest was:"), held) else
+      sprintf(t("Report %s was not saved, the rest was. %s:"), held, .tpl_arg_heading(at$field, t))
+  } else if (is.null(at)) {
     t("Nothing was saved.")
   } else if (is.null(at$field)) {
     sprintf(t("Nothing was saved. Report %s:"), at$report)
