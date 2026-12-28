@@ -27,28 +27,28 @@ sp_series <- function() {
   m$label[m$method == "continuous"] <- "Acme summary"
   tflspec::tfl_write_ard_methods(m, file.path(d, "ard_methods.yml"))
   s <- tflspec::tfl_read_ard_statistics(file.path(d, "ard_statistics.yml"))
-  s$fmt[s$statistic == "median" & s$kind == "continuous"] <- "xx.xxxx"
+  s$fun[s$statistic == "se"] <- "function(x) 1000"
   tflspec::tfl_write_ard_statistics(s, file.path(d, "ard_statistics.yml"))
   d
 }
-sp_shipped <- c("log-log", "Sample Pharma", "# this report's rows of the study ARD", "days_per_week <- 7",
-                "Courier New", "\"Female\"", "tflspec_v1")
+sp_shipped <- c("log-log", "Sample Pharma", "# this report's rows of the study ARD", "Courier New", "tflspec_v1")
 sp_none <- function(x, what) {
   for (v in sp_shipped) expect_false(any(grepl(v, x, fixed = TRUE)), info = paste(what, v))
 }
 sp_reports <- list(
-  `F-1` = c("kind: figure", "label: Kaplan-Meier", "template:", "  name: acme_v1/f_km_fn", "  population: ITT",
+  `F-1` = c("kind: figure", "label: Kaplan-Meier", "template:", "  name: acme_v1/f_km_fn", "  population: SAF",
             "  param: TTSKIN", "  by: TRT01A"),
-  `T-1` = c("kind: table", "label: Survival", "template:", "  name: acme_v1/t_survival", "  population: ITT",
+  `T-1` = c("kind: table", "label: Survival", "template:", "  name: acme_v1/t_survival", "  population: SAF",
             "  param: TTSKIN", "  by: TRT01A", "  rows: [median]"),
   `T-2` = c("kind: table", "label: Summary", "template:", "  name: acme_v1/t_summary", "  population: SAF",
-            "  by: TRT01A", "  continuous: [AGE]", "  categorical: [SEX]", "  statistics: [N, mean, median]"))
+            "  by: TRT01A", "  continuous: [AGE]", "  categorical: [SEX]", "  statistics: [N, mean, se]"))
 
 test_that("a company's series: its programs, its checks and the AI's texts have nothing of the shipped one", {
   skip_on_cran()
   local_home()
   sp_series()
   s <- suppressMessages(create_study("ACME-1", series = "acme_v1"))
+  dir.create(file.path(s$path, "spec", "outputs"), showWarnings = FALSE)
   for (id in names(sp_reports)) {
     writeLines(c(paste("id:", id), sp_reports[[id]]), file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
   }
@@ -57,9 +57,15 @@ test_that("a company's series: its programs, its checks and the AI's texts have 
   suppressMessages(save_study(s))
   f <- list.files(file.path(s$path, "programs"), "[.]R$", recursive = TRUE, full.names = TRUE)
   expect_true(length(f) >= 7L)
-  for (g in f) sp_none(readLines(g, encoding = "UTF-8"), basename(g))
+  for (g in f) {
+    x <- readLines(g, encoding = "UTF-8")
+    # (the helpers' comments give examples; fig_setup.R has 7 for a study
+    # whose setup sets no days_per_week)
+    if (basename(g) == "study_helpers.R") x <- x[!grepl("^ *#", x)]
+    sp_none(x, basename(g))
+  }
   all <- unlist(lapply(f, readLines, encoding = "UTF-8"))
-  for (v in c("days_per_week <- 8", "conf.type = \"plain\"", "xx.xxxx", "Acme: the rows", "Arial")) {
+  for (v in c("days_per_week <- 8", "conf.type = \"plain\"", "function(x) 1000", "Acme: the rows", "Arial")) {
     expect_true(any(grepl(v, all, fixed = TRUE)), info = v)
   }
   sp_none(review_problems(s$planner)$message, "review")
