@@ -370,6 +370,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   # named; the others are written)
   ids <- intersect(.ard_report_ids(p), ids)
   with_rows <- character()
+  bad <- character()
   # (a report whose program on disk is the one recorded for its key held when
   # it was recorded: its definition is not made again to see)
   lists_of <- .ard_rows_by_report(.study_codelists(p))
@@ -383,12 +384,13 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     if (inherits(one, "error")) {
       problem <- c(problem, paste0(id, ": ", conditionMessage(one)))
       ids <- setdiff(ids, id)
+      bad <- c(bad, id)
       next
     }
     if (nrow(one$analyses)) with_rows <- c(with_rows, id)
   }
   if (length(with_rows)) {
-    progs <- .save_ard_programs(obj, root, .study_codelists(p), ids = ids, look = look, src = src)
+    progs <- .save_ard_programs(obj, root, .study_codelists(p), ids = ids, look = look, src = src, keep_ids = bad)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }

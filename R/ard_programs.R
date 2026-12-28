@@ -288,7 +288,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   !is.null(h) && identical(.program_file_hash(file.path(root, study_layout()[["programs_ard"]], .ard_prog_name(id))), h)
 }
 
-.save_ard_programs <- function(obj, root, codelists = NULL, ids, look = NULL, src = NULL) {
+.save_ard_programs <- function(obj, root, codelists = NULL, ids, look = NULL, src = NULL, keep_ids = character()) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
   out <- data.frame(file = character(), status = character(),
@@ -344,7 +344,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   if (length(no_ard)) attr(out, "no_ard") <- paste(unlist(no_ard), collapse = "\n")
   put(ard_autoexec_code(obj), .ard_autoexec_file)
   if (!is.null(look)) return(out)
-  keep <- c(.ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
+  keep <- c(.ard_autoexec_file, vapply(c(ids, keep_ids), .ard_prog_name, ""))
   for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")

@@ -53,7 +53,9 @@ test_that("a report whose definition does not hold gets no ARD program and is na
   problem <- attr(out, "problem")
   expect_match(problem, id, fixed = TRUE)
   # (one report named, not the others)
-  expect_length(strsplit(problem, "\n", fixed = TRUE)[[1L]], 1L)
+  lines <- strsplit(problem, "\n", fixed = TRUE)[[1L]]
+  expect_identical(sum(vapply(setdiff(.ard_report_ids(p), id), function(i) any(startsWith(lines, paste0(i, ": "))), NA)), 0L)
   expect_gt(nrow(out), 1L)
-  expect_false(any(grepl(.ard_prog_name(id), out$file, fixed = TRUE)))
+  # (its old program stays as it is: not written, not removed)
+  expect_false(any(grepl(.ard_prog_name(id), out$file[out$status != "unchanged"], fixed = TRUE)))
 })
