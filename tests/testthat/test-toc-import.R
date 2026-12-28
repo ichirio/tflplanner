@@ -10,29 +10,8 @@ toc_file <- function(rows) {
 toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
              population = "Population", footnote = "Footnotes")
 
-# A study whose header says no report's own tokens ({OUTPUT_LABEL},
-# {OUTPUT_TITLE}, <{OUTPUT_POPULATION}>), so a TOC's titles stay title
-# lines.  A study's header is its copy of its series' standard page
-# (tflspec#1078); the test series' says them: its lines that do are taken
-# out of the copy.
-toc_study <- function(study_id) {
-  s <- new_study(study_id, planner = new_planner())
-  pg <- .style_page_get(s$path, test_series, "page_standard")
-  own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
-  pg$header$first <- Filter(Negate(own), pg$header$first)
-  .style_page_set(s$path, test_series, "page_standard", pg)
-  invisible(s)
-}
-
-# ... and a planner of no study with such a header
-toc_planner <- function() {
-  set_sheet_rows(new_planner(), "header", NA, data.frame(line = "1", left = "{COMPANY}"))
-}
-
 test_that("a TOC taken in the first time adds its reports, after the study's title lines", {
-  x <- new_planner()
-  x <- set_sheet_rows(x, "titles", NA, data.frame(line = c("1", "2"),
-                                                  center = c("Sponsor", "Protocol")))
+  x <- toc_planner(titles = c("Sponsor", "Protocol"))
   expect_identical(toc_title_offset(x), 2L)
   sp <- tflspec::tfl_read_toc(toc_file(c(
     "T-14-1-1,Table,Demographics,Safety Population,N: subjects",

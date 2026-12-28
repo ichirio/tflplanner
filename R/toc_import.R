@@ -698,7 +698,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   for (id in new_ids) {
     for (sh in .toc_sheets) {
       d <- .toc_lines(spec, sh, id, title_offset)
-      if (!is.null(d) && nrow(d)) x <- .pgs_set_lines(x, id, sh, d)
+      if (!is.null(d) && nrow(d)) x <- .toc_put_lines(x, id, sh, d)
     }
   }
   # the reports' analysis sets, as the TOC says them (one value with the
@@ -728,7 +728,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   x <- .set_toc_keys(x, lapply(keys, function(k) k[setdiff(names(k), new_ids)]))
   if (length(ds)) {
     for (id in intersect(names(ds), new_ids)) {
-      v <- .split_bar(ds[[id]])
+      v <- unlist(ds[[id]])
       if (!length(v) || !identical(report_info(x, id)$type, "listing")) next
       r <- lf_rows(x, "listings", id)
       if (!nrow(r)) r <- data.frame(dataset = v[1L])
@@ -755,7 +755,6 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       }, first = TRUE)
     }
   }
-  if (length(made)) attr(x, "made") <- unique(made)
   # the lines of the reports already there
   ln <- rbind(changes$lines, changes$kept)
   for (id in unique(ln$output_id)) {
@@ -768,7 +767,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
         for (cn in .toc_cells) rows[[cn]][i] <- m$alt[[k]][[cn]]
       }
       rows$.place <- NULL
-      x <- .pgs_set_lines(x, id, sh, rows)
+      x <- .toc_put_lines(x, id, sh, rows)
     }
   }
   # the report's information (its label, title, analysis set text, section):
@@ -808,10 +807,26 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       x <- .pgs_set_line(x, un$output_id[k], "footnotes", un$line[k], omit = TRUE)
     }
   }
+  attr(x, "made") <- if (length(made)) unique(made)
   attr(x, "set_moved") <- if (nrow(moved)) moved
   attr(x, "of_template") <- if (length(of_tpl)) of_tpl
   attr(x, "left") <- if (length(left)) left
   x
+}
+
+# A report's own lines of a band made `rows` of the sheets' numbering: a number
+# the template's or the page style's fixed lines have is that line (`first:n`,
+# `last:n`), another is a line of the report's own
+.toc_put_lines <- function(x, id, sh, rows) {
+  fx <- if (identical(sh, "footnotes")) .toc_fixed_numbers(x, id)
+  n <- suppressWarnings(as.integer(rows$line))
+  key <- as.character(rows$line)
+  if (!is.null(fx)) {
+    key <- ifelse(n %in% fx$first, paste0("first:", n),
+                  ifelse(n %in% fx$last, paste0("last:", n - (99L - length(fx$last))), key))
+  }
+  rows$line <- key
+  .pgs_set_lines(x, id, sh, rows)
 }
 
 # The kind of each new report (`ids`), by its id: the one chosen (`types`),

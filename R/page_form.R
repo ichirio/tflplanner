@@ -457,27 +457,9 @@ $(document).on('shiny:value', function(e) {
                          t("Add"))))
 }
 
-# A report's information changed (NA: back to its default), on the sheets
-# (the TOC import): the label, title and analysis set text are its rows of
-# the tokens sheet; the section is the report list's (a row of the tokens
-# sheet the TOC wrote before goes, so there is one)
-.set_report_info <- function(x, id, name, value) {
-  if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
-  if (.is_blank(value)) value <- NA_character_
-  if (identical(name, "OUTPUT_SECTION")) {
-    i <- match(id, x$outputs$output_id)
-    if (is.null(x$outputs$section)) x$outputs$section <- NA_character_
-    x$outputs$section[i] <- value
-    if ("OUTPUT_SECTION" %in% sheet_rows(x, "tokens", id)$name) {
-      x <- set_page_token(x, id, "OUTPUT_SECTION", NA_character_)
-    }
-    return(x)
-  }
-  set_page_token(x, id, name, value)
-}
-
-# ... from step 3's form: the label, title and analysis set text are the
-# report's page.tokens in its YAML; the section the report list's, as above
+# A report's information changed (NA: back to its default): the label, title
+# and analysis set text are the report's page.tokens in its YAML; the section
+# a line of its entry in the TOC (a token of its own that would win over it goes)
 .set_report_info_spec <- function(x, id, name, value) {
   if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
   if (identical(name, "OUTPUT_SECTION")) {

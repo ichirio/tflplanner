@@ -42,18 +42,18 @@ test_that("a TOC taken into an empty study: its reports, titles and footnotes ar
 })
 
 test_that("one intake is one change of the TOC's text, and the reports it does not speak of stay as they are, comments too", {
-  local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  home <- local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
   f <- file.path(s$path, "spec", "toc.yml")
   y <- readLines(f, encoding = "UTF-8")
-  at <- grep("id: 14.1.3$", y)
+  at <- grep("id: T-14-1-2$", y)
   y <- append(y, c("    # asked for by the medical writer", "    owner: planning"), at)
   writeLines(y, f, useBytes = TRUE)
-  s <- suppressMessages(open_study(s$path))
+  s <- suppressMessages(open_study(s$path, home = home))
   p <- s$planner
   before <- p$spec$text[["spec/toc.yml"]]
   ids <- p$outputs$output_id
-  sp <- ti_toc(c("14.1.3,Table,Demographics (changed),Safety Population,",
+  sp <- ti_toc(c("T-14-1-2,Table,Demographics (changed),Safety Population,",
                  "NEW-1,Table,A new table,Safety Population,Note A",
                  "NEW-2,Listing,A new listing,,"))
   n <- 0L
@@ -73,9 +73,12 @@ test_that("one intake is one change of the TOC's text, and the reports it does n
   expect_true(all(grepl("label: ", gone)))
   expect_identical(q$outputs$output_id, c(ids, "NEW-1", "NEW-2"))
   # the reports it does not name are the same objects
-  other <- setdiff(ids, "14.1.3")
+  other <- setdiff(ids, "T-14-1-2")
   expect_identical(q$spec$outputs[other], p$spec$outputs[other])
-  expect_identical(q$outputs$description[q$outputs$output_id == "14.1.3"], "Demographics (changed)")
+  # (a label the report has stays when no TOC was taken in before; a new report's label is the TOC's)
+  expect_identical(q$outputs$description[q$outputs$output_id == "T-14-1-2"], p$outputs$description[p$outputs$output_id == "T-14-1-2"])
+  expect_identical(q$outputs$description[q$outputs$output_id == "NEW-1"], "A new table")
+  expect_identical(sheet_rows(q, "footnotes", "NEW-1")$left, "Note A")
 })
 
 test_that("a report's own page is kept; a title the TOC changed is changed on the page, one edited here stays", {

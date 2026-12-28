@@ -193,9 +193,12 @@ test_that("a TOC taken in: the reports' analysis sets, their data made", {
   # taken in again with another set: the report's changes (its analyses with it)
   q2 <- toc_apply(q, sp, toc_changes(q, sp), populations = c(T1 = "ITT"))
   expect_identical(report_population(q2, "T1"), "ITT")
-  # T1's own adsl_itt (T2's is T2's: an analysis data is a report's)
-  expect_identical(attr(q2, "made"), "adsl_itt")
-  expect_true("adsl_itt" %in% .adata_rows(q2, "T1")$data_id)
+  # T1's own row reads the new set (its name stays: the SPEC's row is kept, not made again);
+  # T2's is untouched (an analysis data is a report's)
+  expect_identical(.adata_rows(q2, "T1")$population_id, "ITT")
+  expect_identical(.adata_rows(q2, "T2")$population_id, "ITT")
+  expect_identical(.adata_rows(q2, "T2")$data_id, "adsl_itt")
+  expect_match(q2$spec$text[["spec/outputs/T1.yml"]], "    population: ITT", fixed = TRUE, all = FALSE)
 })
 
 test_that("the Add dialog gives a new report its analysis set", {

@@ -104,20 +104,6 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
   expect_true(any(grepl("n (%) of the subjects", code, fixed = TRUE)))
 })
 
-test_that("a report's information: one store each, back to its default", {
-  p <- add_output(new_planner(), "T1", population = "SAF")
-  p <- .set_report_info(p, "T1", "OUTPUT_TITLE", "Demographics")
-  expect_identical(page_tokens_from(p, "T1")$value, "Demographics")
-  p <- .set_report_info(p, "T1", "OUTPUT_TITLE", "")
-  expect_false("OUTPUT_TITLE" %in% page_tokens_from(p, "T1")$name)
-  # the section: the report list's; a row the TOC wrote before goes
-  p <- set_page_token(p, "T1", "OUTPUT_SECTION", "14.1")
-  p <- .set_report_info(p, "T1", "OUTPUT_SECTION", "14.1 Demographics")
-  expect_identical(p$outputs$section, "14.1 Demographics")
-  expect_false("OUTPUT_SECTION" %in% page_tokens_from(p, "T1")$name)
-  expect_error(.set_report_info(p, "T1", "PAGE", "1"), "Not a report's information")
-})
-
 test_that("a token added and removed from the form; the veil only for the user's work", {
   local_home()
   new_study("S1", planner = pg_reports_planner())
