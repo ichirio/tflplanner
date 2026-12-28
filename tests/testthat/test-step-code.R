@@ -318,6 +318,12 @@ test_that("a figure of its own code has its analysis set's subjects, adsl_sub, b
   p0 <- p
   p0$outputs$population[match("F-14-2-1", p0$outputs$output_id)] <- NA_character_
   expect_null(.code_subjects_lines(p0, "F-14-2-1"))
+  # a records row with no `subjects_in` is kept to the set's subjects here too
+  # (SR0237), as in the report's program
+  p1 <- set_ard_rows(p, "analysis_data", "F-14-2-1", data.frame(
+    data_id = c("adsl_sub", "adtte_sub"), from = c("ADSL", "ADTTE"), population_id = c("SAF", NA),
+    stringsAsFactors = FALSE))
+  expect_match(paste(.code_subjects_lines(p1, "F-14-2-1", "adtte_sub"), collapse = "\n"), "inner_join(", fixed = TRUE)
 })
 
 test_that("a step's code editor and the whole app UI build (in English and Japanese)", {
