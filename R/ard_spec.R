@@ -133,7 +133,10 @@
     return(.cl_rows_or_null(.codelists_of_reports(cl)))
   }
   sp <- .spec_now(p)
-  rows <- tflspec::tfl_sheets_from_spec(sp$study, sp$outputs, templates = "expand")$table$codelists
+  # (the rows of the reports' own lists: the view of the object the planner
+  # keeps in step with it, .spec_now(); a row's `note` has no place in the object)
+  rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
+  rows <- rows[setdiff(names(rows), "note")]
   one <- function(ids) {
     spec <- if (!is.null(p$ard)) .ard_spec(.ard_of_reports(p$ard, ids))
     tflspec::.report_codelists(sp$study, sp$outputs[names(sp$outputs) %in% ids],
@@ -141,6 +144,12 @@
                                spec = spec)
   }
   ids <- names(sp$outputs)
+  # (the same object, rows and definition as the last time: the same lists, kept
+  # for the last few asks -- the page, the programs, the preview and the
+  # fingerprint all ask)
+  key <- rlang::hash(list(sp$study, sp$outputs, rows, if (!is.null(p$ard)) unclass(p$ard)))
+  hit <- .cl_memo$entries[[key]]
+  if (!is.null(hit)) return(hit$value)
   cl <- tryCatch(one(ids), tflspec_spec_error = function(e) {
     # (one report's definition that is not valid is its own fault: its lists
     # are left out, its program and its status say the error; the others'
@@ -148,8 +157,13 @@
     parts <- lapply(ids, function(id) tryCatch(one(id), tflspec_spec_error = function(e) NULL))
     do.call(rbind, parts[!vapply(parts, is.null, NA)])
   })
-  .cl_rows_or_null(cl)
+  cl <- .cl_rows_or_null(cl)
+  .cl_memo$entries <- utils::head(c(stats::setNames(list(list(value = cl)), key), .cl_memo$entries), 3L)
+  cl
 }
+
+.cl_memo <- new.env(parent = emptyenv())
+.cl_memo$entries <- list()
 
 .cl_rows_or_null <- function(cl) {
   if (is.null(cl) || !nrow(cl)) return(NULL)
