@@ -168,6 +168,10 @@ test_that("the study's own list of a column the report reads holds, shown until 
     cl <- sheet_rows(shiny::isolate(rv$p), "codelists", "T1")
     expect_identical(cl$value[cl$variable == "SEX"], c("M", "F"))
     expect_identical(cl$label[cl$variable == "SEX"], c("Study Male", "Study Female"))
+    # (and in the report's object, where the list lives: the sheet is its view)
+    o <- .spec_output(shiny::isolate(rv$p), "T1")$codelists$SEX
+    expect_identical(vapply(o, function(r) r$value, ""), c("M", "F"))
+    expect_identical(vapply(o, function(r) r$label, ""), c("Study Male", "Study Female"))
     expect_length(.codelist_held_lines(shiny::isolate(rv$p), "T1"), 0L)
     expect_false(grepl("rep_cl_own", output$rep_cl$html, fixed = TRUE))
   })

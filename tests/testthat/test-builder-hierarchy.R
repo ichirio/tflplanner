@@ -1,5 +1,5 @@
 # The builder with a hierarchy table (SOC / PT): read and written back, it
-# changes nothing; its order (tables$sort) is the one thing of its own it
+# changes nothing; its order (plan_sort()) is the one thing of its own it
 # writes; a summary table's rows are never written into it
 
 hier_meta <- function(arms = c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose")) {
@@ -87,8 +87,8 @@ test_that("one order a level: written and read back, three terms too", {
 
 # ---- the sample's SOC / PT table (the finished sample study) as the setup ----
 
-sample_hier <- function() {
-  local_home(parent.frame())
+sample_hier <- function(env = parent.frame()) {
+  local_home(env)
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
   id <- "14.3.1.2"
@@ -201,4 +201,166 @@ test_that("an ARD read without its hierarchy takes the analysis's: the levels, n
   expect_identical(m$by, "TRT01A")
   expect_identical(nrow(m$variables), 0L)
   expect_identical(.meta_with_hierarchy(sample_meta(), h$p, h$id), sample_meta())
+})
+
+# ---- the builder's page on the sample's SOC / PT table (testServer) ----
+
+# the sample study saved with its SOC / PT table as sample_hier() makes it, the
+# ARD's meta (arms, SOC, PT) kept as a read of the data leaves it; `edit`
+# changes the report's object before it is saved
+hier_server_study <- function(edit = NULL, meta = sample_meta()) {
+  h <- sample_hier(parent.frame())
+  if (!is.null(edit)) h$p <- edit(h$p, h$id)
+  s <- h$s
+  s$planner <- h$p
+  s <- suppressMessages(save_study(s))
+  f <- .meta_file(s, h$id)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(meta, f)
+  list(path = s$path, id = h$id)
+}
+hier_keys <- function(p, id) as.character(unlist(.builder_args(builder_items(p, id), "plan_sort")$keys))
+
+test_that("the builder opens on a hierarchy table, and writes its order into plan_sort()", {
+  skip_on_cran()
+  hs <- hier_server_study()
+  shiny::testServer(server_for(hs$path), {
+    rv <- session$userData$rv
+    session$setInputs(target = hs$id, nav = "make", step = "content", content_nav = "content",
+                      table_nav = "builder")
+    expect_no_match(output$builder_note$html %||% "", "summary tables for now", fixed = TRUE)
+    h <- output$builder_form$html
+    expect_match(h, "Row layers", fixed = TRUE)
+    expect_match(h, "(rows)", fixed = TRUE)
+    # one order a term; an outer term's count waits for rtfreporter
+    expect_match(h, "Most frequent first (ties by name)", fixed = TRUE)
+    expect_match(h, "Counted in", fixed = TRUE)
+    expect_no_match(h, "Rows: variables in order", fixed = TRUE)
+    # the header N is the report's BIGN: no warning about the subjects per group
+    expect_no_match(h, "reads its N from BIGN", fixed = TRUE)
+    bf <- session$userData$bform
+    b <- function(x) paste0("b", bf$n, "_", x)
+    v <- list()
+    v[[b("key")]] <- "TRT01A"
+    v[[b("value")]] <- "stat"
+    v[[b("cat")]] <- bf$st$cat_format
+    v[[b("sort1")]] <- "alpha"
+    v[[b("sort2")]] <- "freq"
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    before <- rv$p
+    v[[b("sort2")]] <- "alpha"
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_identical(hier_keys(rv$p, hs$id), c(".overall", "group1", ".depth", "label"))
+    # the variables' cards are not touched
+    for (fn in c("plan_levels", "plan_labels")) {
+      expect_identical(.builder_args(builder_items(rv$p, hs$id), fn),
+                       .builder_args(builder_items(before, hs$id), fn))
+    }
+    # SOC by its own count too, counted in Placebo's column
+    v[[b("sort1")]] <- "freq"
+    v[[b("sort2")]] <- "freq"
+    v[[b("sort_col")]] <- "Placebo"
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_identical(hier_keys(rv$p, hs$id),
+                     c(".overall", "-n@group1[Placebo]", "group1", ".depth", "-n[Placebo]", "label"))
+    # the values plan_levels() names first (#447)
+    expect_match(output$builder_form$html, "(levels(group1))", fixed = TRUE)
+    v[[b("sort_first1")]] <- TRUE
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_identical(hier_keys(rv$p, hs$id),
+                     c(".overall", "levels(group1)", "-n@group1[Placebo]", "group1", ".depth",
+                       "-n[Placebo]", "label"))
+  })
+})
+
+test_that("an order the card does not write is kept, and the card's order is one click away", {
+  skip_on_cran()
+  own <- function(p, id) {
+    ps <- .builder_args(builder_items(p, id), "plan_sort") %||% list()
+    ps$keys <- c("group1", "-n")
+    .spec_set_items(p, id, list(list(fn = "plan_sort", args = ps)))
+  }
+  hs <- hier_server_study(own)
+  shiny::testServer(server_for(hs$path), {
+    rv <- session$userData$rv
+    session$setInputs(target = hs$id, nav = "make", step = "content", content_nav = "content",
+                      table_nav = "builder")
+    expect_identical(hier_keys(rv$p, hs$id), c("group1", "-n"))
+    expect_match(output$builder_form$html, "Order: as the sheets say", fixed = TRUE)
+    session$setInputs(b_sort_reset = 1)
+    expect_identical(hier_keys(rv$p, hs$id), c(".overall", "group1", ".depth", "-n", "label"))
+  })
+})
+
+test_that("the hierarchy's levels are fixed chips, the last the label; normalize_ard() has the overall row", {
+  skip_on_cran()
+  hs <- hier_server_study()
+  shiny::testServer(server_for(hs$path), {
+    rv <- session$userData$rv
+    session$setInputs(target = hs$id, nav = "make", step = "content", content_nav = "content",
+                      table_nav = "builder")
+    h <- output$builder_form$html
+    bf <- session$userData$bform
+    lay <- paste0("b", bf$n, "_layers")
+    # no x on a level, and the page refuses to remove one
+    expect_match(h, sprintf('#%s ~ .selectize-control .item[data-value="AEBODSYS"] .remove', lay),
+                 fixed = TRUE)
+    expect_match(h, "onDelete", fixed = TRUE)
+    expect_match(h, '[\\"AEBODSYS\\",\\"AEDECOD\\"]', fixed = TRUE)
+    # AEDECOD is the hierarchy's last level, the rows' text; not a variable
+    expect_match(h, "AEDECOD (label)", fixed = TRUE)
+    expect_no_match(h, "Analysis variables (variable)", fixed = TRUE)
+    expect_match(h, "are the ARD analysis", fixed = TRUE)
+    # normalize_ard(): first, its hierarchy read only, its overall row
+    expect_match(h, 'data-fn="normalize_ard"', fixed = TRUE)
+    expect_lt(regexpr('data-fn="normalize_ard"', h), regexpr('data-fn="table_plan"', h))
+    expect_match(h, "(overall)", fixed = TRUE)
+    expect_match(h, paste0('id="b', bf$n, '_card_normalize_ard__overall"'), fixed = TRUE)
+    # its overall row is written into the report's normalize_ard()
+    v <- list()
+    v[[paste0("b", bf$n, "_key")]] <- "TRT01A"
+    v[[paste0("b", bf$n, "_card_normalize_ard__overall")]] <- "Any adverse event"
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_identical(.builder_args(builder_items(rv$p, hs$id), "normalize_ard")$overall,
+                     "Any adverse event")
+  })
+})
+
+test_that("opening the builder on an ARD just read writes nothing: the study stays saved", {
+  skip_on_cran()
+  stale <- sample_meta()
+  stale$keys$AEDECOD <- NULL
+  stale$by <- c("TRT01A", "AEBODSYS")
+  stale$hierarchy <- character()
+  stale$variables <- data.frame(variable = "AEDECOD", kind = "categorical",
+                                levels = "SINUS BRADYCARDIA", n_levels = 1L,
+                                stats = "n | N | p", label = NA_character_)
+  hs <- hier_server_study(meta = stale)
+  shiny::testServer(server_for(hs$path), {
+    rv <- session$userData$rv
+    session$setInputs(target = hs$id, nav = "make", step = "content", content_nav = "content",
+                      table_nav = "builder")
+    bf <- session$userData$bform
+    b <- function(x) paste0("b", bf$n, "_", x)
+    # the form's inputs as the page sends them when drawn
+    st <- bf$st
+    v <- list()
+    v[[b("key")]] <- st$key
+    v[[b("layers")]] <- st$row_keys
+    v[[b("value")]] <- st$value
+    v[[b("cat")]] <- st$cat_format
+    v[[b("pct")]] <- st$pct_decimals
+    v[[b("overall")]] <- st$overall_label %||% ""
+    for (i in seq_along(st$row_keys)) v[[b(paste0("sort", i))]] <- st$sort[i]
+    v[[b("sort_col")]] <- ""
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_identical(bf$st$hierarchy, c("AEBODSYS", "AEDECOD"))
+    expect_false(session$userData$dirty())
+  })
 })
