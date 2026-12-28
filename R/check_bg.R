@@ -156,7 +156,7 @@
   n <- length(a)
   if (!n) return(a)
   names <- strsplit(a[[1L]], ", ", fixed = TRUE)[[1L]]
-  a[[1L]] <- paste(vapply(names, tr, "", lang = lang), collapse = tr(", ", lang))
+  a[[1L]] <- paste(vapply(names, tr, "", lang = lang), collapse = if (identical(lang, "ja")) "\u3001" else ", ")
   if (n < 2L) return(a)
   why <- strsplit(a[[n]], "; ", fixed = TRUE)[[1L]]
   rx <- "^it uses (.*), which the check does not know$"
