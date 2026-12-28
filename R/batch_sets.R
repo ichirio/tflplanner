@@ -76,11 +76,8 @@ remove_batch <- function(x, name) {
   names <- unique(trimws(as.character(names)))
   names <- names[!is.na(names) & nzchar(names)]
   for (n in names) .check_batch_name(n)
-  i <- match(output_id, x$outputs$output_id)
-  if (is.na(i)) stop("No report ", sQuote(output_id), ".", call. = FALSE)
-  if (is.null(x$outputs$batches)) x$outputs$batches <- NA_character_
-  x$outputs$batches[i] <- if (length(names)) paste(names, collapse = " | ") else NA_character_
-  x
+  if (!output_id %in% x$outputs$output_id) stop("No report ", sQuote(output_id), ".", call. = FALSE)
+  .set_toc_key(x, "sets", stats::setNames(list(if (length(names)) as.list(names)), output_id))
 }
 
 # a batch's name: what a batch folder can carry (runs/<stamp>_all_<name>)
@@ -100,14 +97,11 @@ remove_batch <- function(x, name) {
 # the reports `on` have batch `name`; the others have it not
 .batch_members <- function(x, name, on) {
   b <- x$outputs$batches %||% rep(NA_character_, nrow(x$outputs))
-  b <- vapply(seq_along(b), function(i) {
-    v <- if (is.na(b[i])) character() else .split_bar(b[i])
-    v <- setdiff(v, name)
-    if (on[i]) v <- c(v, name)
-    if (length(v)) paste(v, collapse = " | ") else NA_character_
-  }, "")
-  x$outputs$batches <- b
-  x
+  of <- lapply(b, function(v) if (is.na(v)) character() else .split_bar(v))
+  now <- lapply(seq_along(of), function(i) c(setdiff(of[[i]], name), if (on[i]) name))
+  moved <- !mapply(setequal, of, now)
+  if (!any(moved)) return(x)
+  .set_toc_key(x, "sets", stats::setNames(lapply(now[moved], function(v) if (length(v)) as.list(v)), x$outputs$output_id[moved]))
 }
 
 # The ticks of the Runs tab's report list after "Tick the shown" (`mode`

@@ -5,11 +5,24 @@
 
 # The spec `sp` with the TOC `toc`: the object, and the file's text with the
 # lines of what is another now (.toc_text_kept())
-.spec_put_toc <- function(sp, toc) {
+# (`renamed`, c(<old id> = <new id>): that entry's lines are its own still)
+.spec_put_toc <- function(sp, toc, renamed = NULL) {
   rel <- tflspec::.study_path("toc")
+  for (from in names(renamed)) sp$text[[rel]] <- .toc_text_renamed(sp$text[[rel]], from, renamed[[from]])
   sp$study$toc <- toc
   sp$text[[rel]] <- .toc_text_kept(.study_part_lines(sp$study, "toc"), sp$text[[rel]])
   sp
+}
+
+# A TOC's lines with the entry `from` named `to`: its `id:` line alone (what
+# is made of it is read back and compared, .toc_text_kept())
+.toc_text_renamed <- function(lines, from, to) {
+  m <- regmatches(lines, regexec("^( *- +|  +)id:[[:space:]]+([^#]*?)([[:space:]]*(#.*)?)$", lines, perl = TRUE))
+  for (i in which(lengths(m) > 0L)) {
+    if (!identical(gsub("^['\"]|['\"]$", "", m[[i]][3L]), from)) next
+    lines[i] <- paste0(m[[i]][2L], "id: ", if (grepl("^[A-Za-z]|[.][0-9]+[.]", to)) to else paste0("'", to, "'"), m[[i]][4L])
+  }
+  lines
 }
 
 .toc_ids <- function(entries) {
@@ -64,6 +77,8 @@
 # old text has another build than a list of entries, each with its keys on
 # lines of their own.
 .toc_text_kept <- function(new, old) {
+  # (a file that says no version is not written anew for it)
+  if (length(old) && !any(startsWith(old, "spec_version:"))) new <- new[!startsWith(new, "spec_version:")]
   if (!length(old) || identical(new, old)) return(new)
   out <- tryCatch(.toc_text_parts_kept(new, old), error = function(e) NULL)
   if (is.null(out) || !.toc_same(.toc_parse(out), .toc_parse(new))) new else out

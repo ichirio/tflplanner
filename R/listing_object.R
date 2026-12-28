@@ -121,6 +121,12 @@
 .o_put_listing_data <- function(o, moved, value, population) {
   keys <- c(dataset = "from", population_id = "population", where = "where", sort = "arrange")
   order <- c("id", "label", "from", "population", "subjects_in", "subjects_by", "add", "derive", "where", "arrange")
+  # (its data as a list of rows -- a set given before a dataset made its
+  # subjects' row --: its ARD's rows, and the data names the one it prints)
+  if (.o_data_rows_in_data(o)) {
+    o$ard$analysis_data <- c(o$data, o$ard$analysis_data)
+    o$data <- list(source = "dataset")
+  }
   row <- .o_listing_row(o)
   as_key <- function(k, old = NULL) {
     v <- .na_null(value(k))

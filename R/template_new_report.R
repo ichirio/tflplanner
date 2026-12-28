@@ -97,59 +97,23 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 # tfl_output; `label`, `section`, `population` the toc line's.
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
                              population = NA_character_) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
+  p <- .spec_in_step(p)
   id <- output$id
   .check_id_free(p, id)
-  toc <- p$spec$study$toc %||% list()
-  lines <- toc$outputs %||% list()
-  ids <- vapply(lines, function(e) as.character(e$id %||% ""), "")
-  entry <- list(id = id, kind = output$kind)
-  if (length(label) && !is.na(label) && nzchar(label)) entry$label <- label
-  if (length(section) && !is.na(section) && nzchar(section)) entry$section <- section
-  if (length(population) && !is.na(population) && nzchar(population)) entry$population <- population
-  k <- .natural_slot(ids, id)
-  lines <- append(lines, list(entry), after = k - 1L)
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  p <- .spec_set_output(p, id, output)
-  # (the list in the toc's order, in the view and in the base alike)
-  ord <- function(o) {
-    o <- o[order(match(o$output_id, append(ids, id, after = k - 1L), nomatch = length(ids) + 2L),
-                 seq_len(nrow(o))), , drop = FALSE]
-    rownames(o) <- NULL
-    o
-  }
-  p$outputs <- ord(p$outputs)
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- ord(p$spec$base$outputs)
-  p
+  e <- .toc_entries(p)
+  given <- Filter(function(v) length(v) && !is.na(v) && nzchar(v),
+                  list(label = label, section = section, population = population))
+  entry <- c(list(id = id, kind = output$kind), given)
+  p <- .spec_set_toc(p, append(e, list(entry), after = .natural_slot(names(e), id) - 1L))
+  .list_from_toc(.spec_set_output(p, id, output))
 }
 
 # A report's analysis set in its spec/toc.yml line too (the TOC and the
 # header's <OUTPUT_POPULATION> read it): NA, none -- the line's taken out
 .spec_set_toc_population <- function(p, output_id, population = NA_character_) {
-  toc <- p$spec$study$toc
-  lines <- toc$outputs %||% list()
-  k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) return(p)
+  e <- .toc_entries(p)
+  if (is.null(e[[output_id]])) return(p)
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  if (identical(lines[[k]]$population, if (has) population[1L])) return(p)
-  lines[[k]]$population <- if (has) population[1L]
-  toc$outputs <- lines
-  p$spec <- .spec_put_toc(p$spec, toc)
-  # (in the view and the base: written here, nothing for a sync to bridge)
-  put <- function(d) {
-    i <- match(output_id, d$output_id)
-    if (!is.na(i) && !is.null(d$population)) d$population[i] <- if (has) population[1L] else NA
-    d
-  }
-  p$outputs <- put(p$outputs)
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
-  p
+  e[[output_id]] <- .put_key(e[[output_id]], "population", if (has) population[1L], .toc_entry_order)
+  if (identical(e, .toc_entries(p))) p else .spec_set_toc(p, e)
 }
