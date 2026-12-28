@@ -62,9 +62,9 @@
 # tflspec reads them from the files' text (tfl_setup_values()).
 .study_setup_packages <- function(root) {
   f <- .study_setup_run(root)
-  # a study not saved yet: the company's setup code it starts with
+  # a study not saved yet: the setup code of its series, which it starts with
   txt <- tryCatch(if (length(f)) .setup_file_text(f) else
-    list(gsub("{STUDY_ID}", "STUDYID", setup_code(), fixed = TRUE)),
+    list(gsub("{STUDY_ID}", "STUDYID", setup_code(study = root), fixed = TRUE)),
     error = function(e) NULL)
   if (is.null(txt)) return(character())
   tflspec::tfl_setup_values(txt)$attached
