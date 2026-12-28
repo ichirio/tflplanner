@@ -66,12 +66,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
     # the code lists' editor (1-1's dialog): every variable
     session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
-    start <- rv$p
     for (sh in c(names(text_sheets), "page", "report")) {
-      # (each sheet from the study as opened: a code list's edit writes into the
-      # report's object, which does not hold the header sheet's rows the fixture set
-      # through the sheets alone -- the page sheets are step 7)
-      rv$p <- start
       before <- rv$p
       grid_id <- if (sh == "codelists") "cl21_hot" else paste0("hot_", sh)
       d <- sheet_rows(before, sh, "T1")

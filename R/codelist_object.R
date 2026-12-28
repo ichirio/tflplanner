@@ -41,7 +41,7 @@
 
 # The report `id`'s code lists written into its object: `rows` are all of
 # them, as the sheet has them (the lists the report had and `rows` does not
-# have are gone).
+# have are gone).  The view is made again only where the lists change it.
 .spec_put_codelists <- function(p, id, rows) {
   .stop_part(id)
   p <- .spec_ensure(p)
@@ -49,5 +49,5 @@
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
   cl <- .codelists_to_object(rows)
   o$codelists <- if (length(cl)) cl else NULL
-  .spec_set_output(p, id, o)
+  .spec_set_output(p, id, o, changes_only = TRUE)
 }

@@ -291,11 +291,14 @@ set_total_column <- function(x, output_id, label = "Total",
          call. = FALSE)
   }
   # the table's half: the report's plan_total card
+  # (only what the card changes is made again: a note typed on another
+  # sheet of the report has no place in the object and stays)
   x <- if (on) {
-    .builder_item_write(x, output_id, "plan_total", c(
-      list(label = trimws(label)), if (position == "first") list(position = "first")))
+    .spec_set_items(x, output_id, list(list(fn = "plan_total", args = c(
+      list(label = trimws(label)), if (position == "first") list(position = "first")))),
+      changes_only = TRUE)
   } else {
-    .builder_item_revert(x, output_id, "plan_total")
+    .spec_revert_item(x, output_id, "plan_total", changes_only = TRUE)
   }
   # the ARD's half: the report's own analyses by the column variable (a
   # stack's row, not the rows inside it; not what has no by to leave out)

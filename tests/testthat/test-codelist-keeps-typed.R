@@ -1,0 +1,79 @@
+# A code list or the Total column written on the screen makes the report's
+# view again only where it changes it: what was typed elsewhere stays.
+grid_edit2 <- function(session, output, id, row, values) {
+  w <- jsonlite::fromJSON(output[[id]], simplifyVector = FALSE)$x
+  hdr <- unlist(w$colHeaders)
+  data <- w$data
+  changes <- list()
+  for (col in names(values)) {
+    j <- match(col, hdr)
+    changes <- c(changes, list(list(row - 1L, col, data[[row]][[j]], values[[col]])))
+    data[[row]][[j]] <- values[[col]]
+  }
+  v <- list(list(data = data, changes = list(event = "afterChange", changes = changes),
+                 params = list(planner_key = w$planner_key, rClass = "data.frame",
+                               rColHeaders = as.list(hdr), rColClasses = w$rColClasses,
+                               rDataDim = list(length(data), length(hdr)))))
+  names(v) <- id
+  do.call(session$setInputs, v)
+}
+
+# a study of one table with a list of SEX; `typed` is done on the screen,
+# then a label of the list is edited: the report's rows of `sheets` then
+typed_then_code_edit <- function(typed, sheets) {
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = c("F", "M"),
+                                        label = c("Female", "Male"), order = c("1", "2")))
+  new_study("S1", planner = p)
+  got <- NULL
+  shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
+    typed(session, output, rv)
+    session$setInputs(cl21_open = 1, cl21_all = TRUE)
+    grid_edit2(session, output, "cl21_hot", 1L, list(label = "Woman"))
+    got <<- lapply(stats::setNames(nm = c("codelists", sheets)),
+                   function(s) sheet_rows(rv$p, s, "T1"))
+  })
+  expect_identical(got$codelists$label, c("Woman", "Male"))
+  got
+}
+
+test_that("a header row with no line number stays through a code list edit, with a margin and a width", {
+  local_home()
+  got <- typed_then_code_edit(function(session, output, rv) {
+    grid_edit2(session, output, "hot_header", 1L, list(left = "Typed"))
+    grid_edit2(session, output, "hot_page", 1L, list(margin_top_in = "1.75"))
+    # (a width the report's object does not have yet)
+    rv$p <- set_sheet_rows(rv$p, "columns", "T1",
+                           data.frame(column = "row_label", rel_width = "3.5"))
+  }, c("header", "page", "columns"))
+  expect_identical(got$header$left, "Typed")
+  expect_identical(got$page$margin_top_in, "1.75")
+  expect_identical(got$columns$rel_width, "3.5")
+})
+
+test_that("header rows stay through a code list edit while the page header is off", {
+  local_home()
+  got <- typed_then_code_edit(function(session, output, rv) {
+    grid_edit2(session, output, "hot_header", 1L, list(line = "1", left = "Typed"))
+    grid_edit2(session, output, "hot_report", 1L, list(page_header = "FALSE"))
+  }, c("header", "report"))
+  expect_identical(got$header$left, "Typed")
+  expect_identical(got$report$page_header, "FALSE")
+})
+
+test_that("the Total column, on and off, leaves a note typed on another sheet", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  s <- new_study("S1", planner = p)
+  typed <- set_sheet_rows(s$planner, "columns", "T1",
+                          data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  on <- set_total_column(typed, "T1")
+  off <- set_total_column(on, "T1", NULL)
+  expect_identical(sheet_rows(on, "columns", "T1")$note, "Typed")
+  expect_identical(sheet_rows(off, "columns", "T1")$note, "Typed")
+  expect_identical(sheet_rows(on, "tables", "T1")$total, "Total")
+  expect_identical(sheet_rows(off, "tables", "T1")$total, NA_character_)
+})
