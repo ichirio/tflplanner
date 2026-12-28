@@ -1363,9 +1363,6 @@
       if (tg %in% shiny::isolate(rv$p$outputs$output_id)) cur %||% tg else tg
     ard_target(v)
   }, priority = 99)
-  ard_scope_id <- shiny::reactive({
-    if (identical(input$ard_scope, "study")) NULL else ard_target()
-  })
   # another report is open: the analysis data form of the one before is
   # closed (what [Save] writes follows ard_target(), not the form's report)
   # (the server's own choice -- a report added, copied, gone -- is not asked
