@@ -157,6 +157,8 @@
   asked <- asked[order(match(asked, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(asked))]
   lists <- sp$study$codelists
   own_lists <- names(.own_codelists(lists))
+  # safe: the ARD sheets of the view, which .spec_now() above made from the object; read only here
+  view <- p$ard
   # (the study but its lists, its TOC and what says when it was saved: each
   # report takes its own of the first two)
   study <- sp$study
@@ -167,7 +169,7 @@
   series <- .program_key_series(p)
   read_vars <- .tflspec_fn(".ard_read_vars")
   report_codelists <- .tflspec_fn(".report_codelists")
-  reads <- .report_reads(p, asked, sp$outputs)
+  reads <- .report_reads(view, sp$study$dir, asked, sp$outputs)
   keys <- stats::setNames(paste(sp$study$dir, asked), asked)
   inputs <- lapply(stats::setNames(nm = asked), function(id) {
     o <- sp$outputs[[id]]
@@ -186,8 +188,8 @@
   stale <- asked[!vapply(asked, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
   # (several to make: the whole view read once, which the app keeps; one, or
   # a view one report's rows stop: that report's rows alone)
-  whole <- if (length(stale) > 1L && !is.null(p$ard)) {
-    tryCatch(.ard_spec_last(p$ard), tflspec_spec_error = function(e) NULL)
+  whole <- if (length(stale) > 1L && !is.null(view)) {
+    tryCatch(.ard_spec_last(view), tflspec_spec_error = function(e) NULL)
   }
   # (several to make: one read of them all, then cut by report; a report
   # that stops it: each alone)
@@ -207,7 +209,7 @@
       # (a report whose definition is not valid is its own fault: its lists
       # are left out, its program and its status say the error)
       tryCatch(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
-                                spec = whole %||% if (!is.null(p$ard)) .ard_spec(reads[[id]]$ard),
+                                spec = whole %||% if (!is.null(view)) .ard_spec(reads[[id]]$ard),
                                 header_cols = cols),
                tflspec_spec_error = function(e) NULL)
     }
@@ -228,8 +230,9 @@
 .cl_memo$reports <- list()
 .cl_memo$made <- 0L
 
-# What the reports `ids` (of the objects `outputs`) read, the templates filled
-# in: the one place that reads the view for their code lists.  Needed of each
+# What the reports `ids` (of the objects `outputs`, in the study of `dir`) read,
+# the templates filled in, from the ARD sheets `view`: the one place that cuts
+# the view for their code lists.  Needed of each
 # analysis of a report: `by`, `strata`, `variables`, `args`, `code`, `post`
 # (and an item's `ards`); of its data rows, and those of no report:
 # `output_id`, `data_id`, `levels`; what the study shares, for the rows to
@@ -238,10 +241,10 @@
 # object; fed from the object later, the callers do not see it.  By id,
 # list(ard =, the view's ARD sheets cut to the report, NULL with no view;
 # header_cols =, NULL when not noted: tflspec resolves the report for them).
-.report_reads <- function(p, ids, outputs) {
-  series <- .series_copy_md5(p$spec$study$dir)
+.report_reads <- function(view, dir, ids, outputs) {
+  series <- .series_copy_md5(dir)
   lapply(stats::setNames(nm = ids), function(id) {
-    ard <- p$ard
+    ard <- view
     for (n in names(ard)) {
       x <- ard[[n]]
       if (is.data.frame(x) && "output_id" %in% names(x)) {
@@ -250,7 +253,7 @@
         ard[[n]] <- x
       }
     }
-    kept <- .header_cols_memo$by[[paste(p$spec$study$dir, id)]]
+    kept <- .header_cols_memo$by[[paste(dir, id)]]
     same <- !is.null(kept) && identical(kept$series, series) && identical(kept$of, .header_cols_of(outputs[[id]]))
     list(ard = ard, header_cols = if (same) kept$cols)
   })
