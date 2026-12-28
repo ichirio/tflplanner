@@ -92,12 +92,12 @@ test_that("a new start works beside the last folder; a failed run leaves the las
   expect_identical(.trial_files(s, tr_id, "rtf"), x2$rtf)
 })
 
-test_that("a new start ends the session's older run; the limit makes it wait", {
+test_that("a new start of a report ends its older run; the limit makes it wait", {
   skip_on_cran()
   withr::defer(.trial_end())
   s <- tr_study()
   .trial_start(s, tr_id, NULL)
-  px <- .trial_reg[[.trial_key()]]$px
+  px <- .trial_runs()[[1L]]$px
   expect_true(px$is_alive())
   .trial_start(s, tr_id, NULL)
   expect_false(px$is_alive())

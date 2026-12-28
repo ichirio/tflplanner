@@ -97,6 +97,116 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
   })
 })
 
+# the report's analyses by another variable: its ARD is left behind
+tb_change_by <- function(rv, id) {
+  p <- rv$p
+  i <- which(p$ard$analyses$output_id == id & p$ard$analyses$by %in% "TRT01A")
+  p$ard$analyses$by[i] <- "SEX"
+  rv$p <- p
+  rv$ver <- rv$ver + 1L
+}
+
+test_that("a changed `by`: the preview and the RTF both say they are old, before the button", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    x <- tb_press(session, s, "T-14-1-3", 1)
+    expect_identical(x$state, "done")
+    session$elapse(700)
+    expect_false(grepl("Changed since this preview", tb_text(output$builder_preview), fixed = TRUE))
+    tb_change_by(rv, "T-14-1-3")
+    session$flushReact()
+    session$elapse(700)
+    expect_match(tb_text(output$builder_preview), "Changed since this preview", fixed = TRUE)
+    expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
+  })
+})
+
+test_that("a second report pressed at once: each has its own run, state and RTF", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    going <- function(report) {
+      t0 <- Sys.time()
+      repeat {
+        later::run_now(0.2)
+        session$flushReact()
+        if (.trial_state(s, report)$state != "none") break
+        if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("no run of ", report)
+      }
+    }
+    suppressWarnings(suppressMessages(session$setInputs(trial_run = 1)))
+    going("T-14-1-3")
+    session$setInputs(target = "T-14-1-1")
+    suppressWarnings(suppressMessages(session$setInputs(trial_run = 2)))
+    going("T-14-1-1")
+    a <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
+    b <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-1", c(NA_character_, NA_character_))))
+    expect_identical(c(a$state, b$state), c("done", "done"))
+    expect_identical(basename(c(a$rtf, b$rtf)), c("T-14-1-3.rtf", "T-14-1-1.rtf"))
+  })
+})
+
+test_that("a program that stops: the step it stopped in is named, with its log", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  user <- file.path(s$path, "programs", "study_user.R")
+  was <- if (file.exists(user)) readLines(user)
+  withr::defer(if (is.null(was)) unlink(user) else writeLines(was, user))
+  # (the study's own code, stopping in a trial's folder only: in the table's
+  # content, then before any step)
+  writeLines(c(was, "if (grepl(\"/trial/\", getwd(), fixed = TRUE)) plan_labels <- function(...) stop(\"no such column\")"), user)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    x <- tb_press(session, s, "T-14-1-3", 1)
+    expect_identical(c(x$state, x$step), c("error", "content"))
+    expect_true(file.exists(x$log))
+    session$elapse(700)
+    expect_match(tb_text(output$trial_line), "3 content: .*no such column.*Log")
+    expect_match(as.character(output$trial_line$html), "trial_log", fixed = TRUE)
+    writeLines(c(was, "if (grepl(\"/trial/\", getwd(), fixed = TRUE)) stop(\"before any step\")"), user)
+    x <- tb_press(session, s, "T-14-1-3", 2)
+    expect_identical(c(x$state, x$step), c("error", ""))
+    session$elapse(700)
+    expect_false(grepl("3 content:", tb_text(output$trial_line), fixed = TRUE))
+  })
+})
+
+test_that("typing goes on while the RTF is made, and the run is said to be of the state before", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    suppressWarnings(suppressMessages(session$setInputs(trial_run = 1)))
+    # until the run is going
+    t0 <- Sys.time()
+    repeat {
+      later::run_now(0.2)
+      session$flushReact()
+      if (.trial_state(s, "T-14-1-3")$state %in% c("waiting", "running")) break
+      if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("the run did not start")
+    }
+    session$setInputs(step = "page")
+    session$setInputs(description = "Typed while the RTF was made")
+    session$elapse(700)
+    typed <- function() rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"]
+    expect_identical(typed(), "Typed while the RTF was made")
+    x <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
+    expect_identical(x$state, "done")
+    session$elapse(700)
+    expect_identical(typed(), "Typed while the RTF was made")
+    expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
+  })
+})
+
 test_that("an unsaved change of the study's header text is in the RTF; the study's files are as they were", {
   id <- sample_for_add()
   tb_clean(id)
@@ -159,7 +269,7 @@ test_that("closing the session ends the background run", {
     for (i in 1:600) {
       suppressWarnings(suppressMessages(later::run_now(0.2)))
       session$flushReact()
-      px <<- .trial_reg[[.trial_key()]]$px
+      if (length(.trial_runs())) px <<- .trial_runs()[[1L]]$px
       if (!is.null(px)) break
     }
     expect_true(px$is_alive())

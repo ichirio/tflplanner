@@ -1057,7 +1057,7 @@
       t("Required arguments are empty (the preview waits for them):"), " ",
       .tpl_field_links(items, t))
   }
-  # a preview button that would only fail while they are empty: not offered
+  # Trial run, which would only fail while they are empty, is held
   tpl_hold_btn <- function(btn, id) {
     if (length(tpl_missing_items(id))) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
   }
@@ -1783,7 +1783,7 @@
           shiny::p(class = "small text-muted mb-1", t("Trial run shows the ARD this report's analyses make.")), run))
       }
       old <- if (tpl_ard_outdated(id)) {
-        shiny::p(class = "small text-warning mb-1", t("ARD outdated: Trial run"))
+        shiny::p(class = "small text-warning mb-1", t("Changed since this preview"))
       }
       # (the ARD's line, a code report's above its tabs: here, #1290)
       line <- tryCatch({

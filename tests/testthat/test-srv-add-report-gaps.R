@@ -324,7 +324,7 @@ test_that("a template listing: its preview, then its processing written into the
     expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "tflspec_v1/l_records")
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
-    # the preview button of the listing: it refreshes, the tab shown stays (#1234)
+    # the listing previewed again: it refreshes, the tab shown stays (#1234)
     press_preview(session)
     expect_true(is.na(add_nav(shown, "lf_right")))
     # Go to the card, then its processing written into the report

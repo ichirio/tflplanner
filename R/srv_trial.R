@@ -41,20 +41,29 @@
     if (!running && failed) shiny::span(class = "text-danger rp-trial-skipped", t("RTF not made")),
     if (!running && !failed && identical(st$state, "error")) shiny::div(
       class = "alert alert-danger py-1 px-2 mb-0 w-100 rp-trial-error",
-      shiny::strong(t("The RTF could not be made:")), " ", t(st$message)))
+      shiny::strong(t("The RTF could not be made:")), " ",
+      # (the builder's step the program stopped in, when its mark says so)
+      if (isTRUE(st$step %in% names(.step_labels))) paste0(.step_labels[[st$step]], ": "),
+      t(st$message),
+      if (isTRUE(!is.na(st$log) && nzchar(st$log))) shiny::actionLink("trial_log", t("Log"), class = "alert-link ms-2")))
 }
 
 .srv_trial <- function() {
-  # what the button is doing: list(id, step = "preview" | "rtf" | "failed")
-  trial_job <- shiny::reactiveVal(NULL)
-  # the step to take next, with what it needs (the preview's ARD)
-  trial_next <- shiny::reactiveVal(NULL)
+  # what the button is doing, a report each: c(id = "preview" | "rtf" | "failed")
+  trial_job <- shiny::reactiveVal(list())
+  set_job <- function(id, step) {
+    x <- shiny::isolate(trial_job())
+    x[[id]] <- step
+    trial_job(x)
+  }
+  # the steps to take next, each with what it needs (the preview's ARD)
+  trial_next <- shiny::reactiveVal(list())
   trial_ver <- shiny::reactiveVal(0L)
-  trial_presses <- 0L
+  trial_presses <- list()
   # a step taken once what the one before drew is on the page
   trial_after <- function(x, wait) {
     session$onFlushed(function() {
-      later::later(function() if (!session$isClosed()) trial_next(x), wait)
+      later::later(function() if (!session$isClosed()) trial_next(c(shiny::isolate(trial_next()), list(x))), wait)
     }, once = TRUE)
   }
 
@@ -90,23 +99,22 @@
     .waiting_take(session)
     id <- current()
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
-    trial_presses <<- trial_presses + 1L
-    trial_job(list(id = id, step = "preview"))
-    trial_after(list(id = id, step = "preview", n = trial_presses), 0.05)
+    n <- (trial_presses[[id]] %||% 0L) + 1L
+    trial_presses[[id]] <<- n
+    set_job(id, "preview")
+    trial_after(list(id = id, step = "preview", n = n), 0.05)
   })
-  shiny::observeEvent(trial_next(), {
-    x <- trial_next()
-    # (a later press takes the earlier one's place)
-    if (x$n != trial_presses) return()
-    failed <- function() trial_job(list(id = x$id, step = "failed"))
+  trial_step <- function(x) {
+    # (a later press of the report takes the earlier one's place)
+    if (x$n != trial_presses[[x$id]]) return()
     if (identical(x$step, "preview")) {
-      if (!identical(x$id, current())) return(trial_job(NULL))
+      if (!identical(x$id, current())) return(set_job(x$id, NULL))
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
         notify(.error_text(e, t), "error")
         list(ok = FALSE)
       })
-      if (!isTRUE(pv$ok)) return(failed())
-      trial_job(list(id = x$id, step = "rtf"))
+      if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
+      set_job(x$id, "rtf")
       # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
       return(trial_after(list(id = x$id, step = "rtf", n = x$n, ard = pv$ard, ard_id = pv$ard_id), 0.4))
     }
@@ -114,11 +122,17 @@
     # preview() and not preview_now(), whose value waits for typing to stop
     # and may still be the one from before the press)
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
-      return(failed())
+      return(set_job(x$id, "failed"))
     }
     .trial_start(current_study(), x$id, x$ard, x$ard_id %||% x$id)
-    trial_job(NULL)
+    set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)
+  }
+  shiny::observeEvent(trial_next(), {
+    queue <- trial_next()
+    if (!length(queue)) return()
+    trial_next(list())
+    for (x in queue) trial_step(x)
   })
 
   # where the report's trial stands (looked at again while it runs)
@@ -130,7 +144,7 @@
     st <- .trial_state(shiny::isolate(current_study()), id)
     # (a run of another report still waiting for its place is started from
     # here too)
-    waiting <- isTRUE(.trial_reg[[.trial_key()]]$waiting)
+    waiting <- .trial_waiting()
     if (waiting) .trial_pump()
     if (waiting || st$state %in% c("waiting", "running")) shiny::invalidateLater(700)
     trial_state(c(st, list(id = id)))
@@ -164,8 +178,7 @@
   output$trial_line <- shiny::renderUI({
     id <- current()
     if (is.null(id)) return(NULL)
-    job <- trial_job()
-    step <- if (identical(job$id, id)) job$step
+    step <- trial_job()[[id]]
     st <- trial_state()
     if (!identical(st$id, id)) st <- NULL
     .trial_line_ui(st, step, trial_changed(), app_local(), t, previewed = trial_previewed(id))
@@ -176,6 +189,15 @@
     why <- if (!file.exists(f)) t("The file is no longer there.") else
       .ai_open_file(normalizePath(f), getOption("tflplanner.open_folder", .external_browser))
     if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, f), "warning")
+  })
+  shiny::observeEvent(input$trial_log, {
+    f <- trial_state()$log
+    if (is.null(f) || is.na(f)) return()
+    if (!file.exists(f)) return(notify(t("The file is no longer there."), "warning"))
+    shiny::showModal(shiny::modalDialog(
+      title = t("Log"), size = "xl", easyClose = TRUE, footer = shiny::modalButton(t("Close")),
+      shiny::tags$pre(class = "small mb-0 rp-trial-log", style = "white-space: pre-wrap;",
+                      paste(readLines(f, warn = FALSE), collapse = "\n"))))
   })
   output$trial_download <- shiny::downloadHandler(
     filename = function() basename(trial_state()$rtf),

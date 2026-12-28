@@ -582,6 +582,9 @@
     id <- current()
     pv <- preview_d()
     if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
+    # (a table drawn from an ARD its definition has left behind: said as old,
+    # 4-1-7-7)
+    if (!is.null(pv$pages) && identical(preview_state(id), "outdated")) pv$stale <- TRUE
     pv
   })
   # the page step's picture reads it here: a table made again with nothing
