@@ -117,7 +117,7 @@ copy_output <- function(x, from, to) {
   own <- e[[from]][setdiff(names(e[[from]]), c("sets", "program", "file"))]
   own$id <- to
   p <- .spec_set_toc(r$p, .toc_entry_in(e, own))
-  .put_report_as(p, r$output, r$text, to)
+  .kept_follow(.put_report_as(p, r$output, r$text, to), from, to, copy = TRUE)
 }
 
 #' @rdname add_output
@@ -140,7 +140,7 @@ rename_output <- function(x, from, to) {
   # (it is still the report of the study as saved that it was, if it was one)
   if (from %in% names(origin)) names(origin)[names(origin) == from] <- to
   p$spec$origin <- origin
-  .ard_source_to(p, from, to)
+  .kept_follow(.ard_source_to(p, from, to), from, to)
 }
 
 # The figures that read the ARD of the table `from`: of `to`
@@ -189,7 +189,7 @@ remove_output <- function(x, output_id) {
   p <- .spec_in_step(x)
   if (!is.null(p$spec$outputs[[output_id]])) p <- .spec_set_output(p, output_id, NULL)
   e <- .toc_entries(p)
-  .spec_set_toc(p, e[names(e) != output_id])
+  .kept_follow(.spec_set_toc(p, e[names(e) != output_id]), output_id)
 }
 
 # How a report (its object) is made, as the list says it (HTML): its template --

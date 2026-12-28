@@ -135,7 +135,8 @@
       meta <- m[.study_fields()]
     }
   }
-  s$planner <- p
+  # (the files hold no kept row: the study's stay with it)
+  s$planner <- .kept_carry(p, s$planner)
   s$meta <- meta
   if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
   attr(s, "problems") <- problems

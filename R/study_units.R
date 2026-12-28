@@ -263,10 +263,11 @@
 # copy's texts the Study tab changed
 .other_edits <- function(p) {
   text <- p$spec$text[.is_series_file(names(p$spec$text))]
-  list(style_edits = p$style_edits, series_edits = p$series_edits, text = if (length(text)) text)
+  list(style_edits = p$style_edits, series_edits = p$series_edits, text = if (length(text)) text,
+       kept = p$kept)
 }
 .put_other_edits <- function(p, e) {
-  for (k in c("style_edits", "series_edits")) p[[k]] <- e[[k]]
+  for (k in c("style_edits", "series_edits", "kept")) p[[k]] <- e[[k]]
   for (f in names(e$text)) p$spec$text[[f]] <- e$text[[f]]
   if (length(e$text)) p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
@@ -295,8 +296,11 @@
   here <- .study_units(mine)
   renamed <- .renames(mine$planner)
   m <- .merge_units(.study_units(base), .study_units(now), here, renamed)
+  theirs <- now$planner
   now$planner <- .put_other_edits(now$planner, .other_edits(mine$planner))
   out <- .put_units(now, m$take, m$ids, m$reorder, renamed)
+  # (kept rows: by report and sheet, as a save's merge)
+  out$planner <- .kept_merge(base$planner, out$planner, theirs, .spec_now(out$planner))
   keep <- if (length(m$clash)) {
     k <- setdiff(m$clash, .order_unit)
     .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash, renamed)

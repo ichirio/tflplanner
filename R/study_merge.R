@@ -25,11 +25,19 @@
   if (!file.exists(f) || is.null(base$planner$spec) || is.null(study$planner$spec)) return(study)
   there <- .spec_load(study$path)
   if (is.null(there)) return(study)
+  # (kept rows are no unit: merged by report and sheet, after the units, also
+  # when no file of the other session differs)
+  st <- .read_state(study$meta$study_id, home)
+  theirs <- if (!is.null(st)) .planner_from_state(st)
+  merged <- function(s) {
+    s$planner <- .kept_merge(base$planner, s$planner, theirs, .spec_now(s$planner))
+    s
+  }
   base$planner <- .study_spec_keys(base$planner)
   study$planner <- .study_spec_keys(study$planner)
   was <- .spec_now(base$planner)
   # (the files are this session's own: nothing saved since)
-  if (identical(.files_in_order(list(spec = there["text"])), .files_in_order(list(spec = was["text"])))) return(study)
+  if (identical(.files_in_order(list(spec = there["text"])), .files_in_order(list(spec = was["text"])))) return(merged(study))
   renamed <- .renames(study$planner)
   m <- .merge_units(.study_units(base, was), .study_units(study),
                     .study_units(list(meta = .read_meta(study$path)), there), renamed)
@@ -43,5 +51,5 @@
         call = NULL, parts = clash))
     stop(cond)
   }
-  .put_units(study, m$take, m$ids, m$reorder, renamed)
+  merged(.put_units(study, m$take, m$ids, m$reorder, renamed))
 }

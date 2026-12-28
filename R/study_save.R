@@ -300,7 +300,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   changed <- .changed_units(there, now)
   whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)
   k <- changed[whole[-seq_along(why)] %in% whole[seq_along(why)]]
-  if (setequal(k, changed) && !length(unlist(.other_edits(p)))) stop(why[[1L]])
+  # (kept rows are no change that a save could go on with, so they never keep a
+  # refused report from being said)
+  if (setequal(k, changed) && !length(unlist(.other_edits(p)[c("style_edits", "series_edits", "text")]))) {
+    stop(why[[1L]])
+  }
   # (a report with no change of its own is refused for a shared thing)
   shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)]
   if (any(shared)) stop(why[[which(shared)[1L]]])

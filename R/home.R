@@ -637,7 +637,10 @@ studies_root <- function(home = tflplanner_home()) {
        sheets = lapply(p$sheets, .cols_df),
        ard = lapply(p$ard %||% .empty_ard_spec(), .cols_df),
        lf = lapply(p$lf %||% .empty_lf(), .cols_df),
-       fig_designs = if (length(p$fig_designs)) .fig_r_to_state(p$fig_designs))
+       fig_designs = if (length(p$fig_designs)) .fig_r_to_state(p$fig_designs),
+       # (typed rows the SPEC has no place for, grid_kept.R)
+       kept = if (length(p$kept))
+         lapply(stats::setNames(nm = names(p$kept)), function(s) .cols_df(.kept_rows(p, s))))
 }
 
 .json <- function(x) {
@@ -684,6 +687,7 @@ studies_root <- function(home = tflplanner_home()) {
   }
   p <- .old_program_default(p)
   p$fig_designs <- .fig_designs_from_state(ps$fig_designs)
+  for (s in names(ps$kept)) p <- .kept_set(p, s, "", .df_from(ps$kept[[s]], .empty_sheet(s)))
   if (!is.null(ps$ard)) {
     for (s in names(p$ard)) {
       p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
