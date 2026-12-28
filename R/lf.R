@@ -79,6 +79,12 @@
 #' options(old)
 #' @export
 lf_rows <- function(x, sheet, output_id) {
+  d <- .view_lf_rows(x, sheet, output_id)
+  if (identical(sheet, "listings")) .named_data_shown(x, output_id, d) else d
+}
+# the view's rows as they are: a listing that prints a named data has that
+# data's facts in the data's own row
+.view_lf_rows <- function(x, sheet, output_id) {
   d <- (x$lf %||% .empty_lf())[[sheet]]
   d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
 }

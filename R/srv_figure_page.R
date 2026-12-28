@@ -316,10 +316,14 @@
   })
   # What a field's editor wrote, taken in when the report's object takes it; a report that cannot
   # (one on a template, one in a file shared with others) says why, once, quietly (one note, the
-  # same id each time: no new toast at each pause of the typing); TRUE: taken in
+  # same id each time: no new toast at each pause of the typing); TRUE: taken in.  Any other
+  # error is said as one too: an observer that stops ends the session, the unsaved work with it
   put_field <- function(p) {
-    tryCatch({ rv$p <- p; TRUE }, tflplanner_said = function(e) {
-      shiny::showNotification(.error_text(e, t), type = "message", id = "obj_refused", duration = 8)
+    tryCatch({ rv$p <- p; TRUE }, error = function(e) {
+      said <- inherits(e, "tflplanner_said")
+      if (!said) message("tflplanner: ", conditionMessage(e))
+      shiny::showNotification(.error_text(e, t), type = if (said) "message" else "error", id = "obj_refused",
+                              duration = 8)
       FALSE
     })
   }
@@ -362,7 +366,8 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    p2 <- set_study_setup_text(rv$p, input$setup)
+    p2 <- guarded(set_study_setup_text(rv$p, input$setup))
+    # safe: the setup line is read only to see whether the study changed
     if (!is.null(p2) && !identical(rv$p$setup, p2$setup)) rv$p <- p2
   }, ignoreInit = TRUE)
 

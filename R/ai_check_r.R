@@ -46,15 +46,44 @@
 .ai_r_allow_hit <- function(t, name, package) {
   whole <- .ai_r_allow_whole(t)
   rows <- if (is.na(package)) !whole else t$package == package
-  rows & (whole | (t$match == "name" & t$name == name) | (t$match == "prefix" & startsWith(name, t$name)))
+  # (a prefix row takes a function whose whole name is a plain name that the
+  # package has -- not any text that begins so: `ard_x <- file.create(..)`)
+  pre <- t$match == "prefix" & startsWith(name, t$name)
+  if (any(rows & pre)) pre[rows & pre] <- vapply(t$package[rows & pre], .ai_r_pkg_has, NA, name = name)
+  rows & (whole | (t$match == "name" & t$name == name) | pre)
 }
 
-# The table's verdict on one function: "deny", "allow" or "none" (no row)
+# Is `name` a plain function name that package `pkg` has (exports)?  A package
+# that is not installed cannot say: its plain names pass, nothing runs of it
+.ai_r_pkg_has <- function(pkg, name) {
+  if (!grepl("^[A-Za-z.][A-Za-z0-9._]*$", name)) return(FALSE)
+  ex <- .ai_r_exports(pkg)
+  is.null(ex) || name %in% ex
+}
+.ai_r_exports_memo <- new.env(parent = emptyenv())
+.ai_r_exports <- function(pkg) {
+  if (!exists(pkg, envir = .ai_r_exports_memo, inherits = FALSE)) {
+    # (read from the package's installed index: nothing of it is loaded)
+    path <- tryCatch(find.package(pkg, quiet = TRUE), error = function(e) character())
+    got <- NULL
+    if (length(path) == 1L) {
+      # (a package with no index, base among them, has no list: no warning)
+      f <- file.path(path, "Meta", "nsInfo.rds")
+      info <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
+      if (is.list(info) && !length(info$exportPatterns)) got <- as.character(info$exports)
+    }
+    assign(pkg, got, envir = .ai_r_exports_memo)
+  }
+  get(pkg, envir = .ai_r_exports_memo, inherits = FALSE)
+}
+
+# The table's verdict on one function: "deny", "allow", "method" (a method's name
+# only, never a call in R) or "none" (no row)
 # (6-4-5-5: a deny row wins)
 .ai_r_allow_rule <- function(name, package = NA_character_) {
   t <- .ai_r_allow_table()
   hit <- .ai_r_allow_hit(t, name, package)
-  if (any(t$rule[hit] == "deny")) "deny" else if (any(t$rule[hit] == "allow")) "allow" else "none"
+  if (any(t$rule[hit] == "deny")) "deny" else if (any(t$rule[hit] == "allow")) "allow" else if (any(t$rule[hit] == "method")) "method" else "none"
 }
 
 # the deny row's note for a function (why it may not be used)
@@ -102,8 +131,11 @@
 #'   and the table does not allow; a registered one only when the table
 #'   denies it.
 #'
-#' A function named in a string (`method = "coxph", package = "survival"`)
-#' is not checked.
+#' A function named in a text (`fun: median`, `method = "coxph", package =
+#' "survival"`) is held against the same list, and so is a call in the braces
+#' of a text.  A function of the study's own series with a description there may
+#' be used as a listed one, its arguments judged as any other's; one without is
+#' refused.
 #'
 #' @param drafts The drafts: report files (`.yml`), a folder of them, a
 #'   report (`tflspec::tfl_output()`) or a list of reports.
@@ -139,10 +171,16 @@
 #' tfl_ai_check_r(d)[, c("item", "message")]
 #' @export
 tfl_ai_check_r <- function(drafts, study = NULL) {
-  ex <- tflspec::tfl_spec_r_exprs(drafts, study = study)
+  # (the drafts as written, and as their templates make them when the study is
+  # known: what a template takes from its arguments lands in its own R)
+  ex <- if (!is.null(study) && "resolved" %in% names(formals(tflspec::tfl_spec_r_exprs))) {
+    tflspec::tfl_spec_r_exprs(drafts, study = study, resolved = TRUE)
+  } else tflspec::tfl_spec_r_exprs(drafts, study = study)
+  # (the functions of the study's own series: described or not)
+  own <- attr(ex, "own_functions")
   rows <- list(.ai_r_allow_rows_of())
   for (i in seq_len(nrow(ex))) {
-    rows[[length(rows) + 1L]] <- .ai_check_r_row(ex[i, , drop = FALSE])
+    rows[[length(rows) + 1L]] <- .ai_check_r_row(ex[i, , drop = FALSE], own)
   }
   out <- unique(do.call(rbind, rows))
   rownames(out) <- NULL
@@ -150,24 +188,56 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
 }
 
 # The problems of one row of tfl_spec_r_exprs() (6-4-5-3, 6-4-5-12)
-.ai_check_r_row <- function(e) {
+.ai_check_r_row <- function(e, own = NULL) {
   add <- function(kind, message) .ai_r_allow_rows_of(e$output_id, e$part, e$item, kind, message)
   where <- e$item
+  # (a report that cannot be resolved cannot be built either, and says so in its
+  # own checks: nothing runs, so nothing is added here)
+  if (identical(e$kind, "unreadable") && grepl("^the report could not be resolved", e$error)) {
+    return(add(character(), character()))
+  }
   if (identical(e$kind, "unreadable")) {
     # (a file that does not read; else a place it could not go through)
     if (identical(e$part, "file") && grepl("^the YAML cannot be read", e$error)) return(add("file", e$error))
     return(add("walk", sprintf("the R of `%s` could not be checked: %s", where, e$error)))
   }
+  if (identical(e$kind, "name") && grepl(":::", e$text, fixed = TRUE)) {
+    return(add("denied", sprintf("`%s` (a package's internal function) may not be used in an AI-written draft (%s)", e$text, where)))
+  }
   if (identical(e$kind, "name")) {
-    m <- .ai_r_allow_named_problem(e$text, e$package, isTRUE(e$registered))
+    m <- .ai_r_allow_named_problem(e$text, e$package, isTRUE(e$registered), own)
     return(if (is.null(m)) add(character(), character()) else
       add(attr(m, "kind"), sprintf("%s (%s)", m, where)))
+  }
+  # (the name of a data row or an object: a function's would stand for it in the R after it)
+  if (identical(e$kind, "object")) {
+    mine <- e$text %in% names(own)
+    if (!mine && identical(.ai_r_allow_rule(e$text), "none")) return(add(character(), character()))
+    return(add("assign", sprintf("`%s` is the name of a function of %s: give this data row or object another name (%s)",
+                                 e$text, if (mine) "the study's own" else "the list", where)))
+  }
+  # (a field that names columns, a data set or an analysis set holds names only)
+  # (a template argument of text: judged where the template puts it into its R, by the resolved rows)
+  if (identical(e$kind, "plain")) return(add(character(), character()))
+  if (e$kind %in% c("column", "param") && is.null(e$expr[[1L]])) {
+    return(add(e$kind, sprintf("%s (%s)", e$error, where)))
+  }
+  if (identical(e$kind, "text") && is.null(e$expr[[1L]])) {
+    return(add("parse", sprintf("`%s`: %s (%s)", tflspec::.ai_one_line(e$text), e$error, where)))
   }
   if (is.null(e$expr[[1L]])) {
     return(add("parse", sprintf("%s (%s)", .ai_r_bad_message(e$text, e$error, identical(e$kind, "r")), where)))
   }
-  p <- .ai_r_allow_calls(e$expr[[1L]])
-  add(p$kind, if (nrow(p)) sprintf("%s (%s)", p$message, where) else character())
+  # (a described function of the study's series named where a function is
+  # taken by its name: `fun: own_mean`)
+  if (identical(e$kind, "text") && isTRUE(e$registered) && !identical(.ai_r_allow_rule(sub("^.*:::?", "", e$text)), "deny")) {
+    return(add(character(), character()))
+  }
+  p <- .ai_r_allow_calls(e$expr[[1L]], own)
+  # (a text that is run as code in the program -- a title's braces, say -- is named
+  # with the place: the person sees the text refused)
+  said <- if (identical(e$kind, "text") && nrow(p)) sprintf("the text \"%s\" runs code: ", e$text) else ""
+  add(p$kind, if (nrow(p)) sprintf("%s%s (%s)", said, p$message, where) else character())
 }
 
 # The check's rows: `output_id`, `part`, `item`, `level` `error`,
@@ -227,7 +297,7 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
 # function where it is used as a value (6-4-5-13): a function's formal in
 # its body, and a name assigned by a statement (of the text, or of a
 # function's body; not inside another call) in the statements after it.
-.ai_r_allow_calls <- function(ex) {
+.ai_r_allow_calls <- function(ex, own = NULL) {
   kinds <- character()
   out <- character()
   say <- function(k, m) {
@@ -243,17 +313,24 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     if (identical(v, "deny")) {
       say("denied", sprintf("%s may not be used in an AI-written draft (%s)", fn_text(name, package),
                             .ai_r_allow_why(name, package)))
-    } else if (identical(v, "none")) {
+    } else if (identical(v, "method")) {
       say(if (is.na(package)) "call" else "pkg",
-          sprintf("%s is not a function an AI-written draft may call", fn_text(name, package)))
+          sprintf("%s is a function of the function dictionary: name it as an analysis' `method:`; a call of it written in R is not allowed", fn_text(name, package)))
+    } else if (identical(v, "none")) {
+      # (a described function of the study's series, by its bare name)
+      if (is.na(package) && name %in% names(own)[own]) return(invisible())
+      mine <- .ai_r_own_words(name, own)
+      say(if (is.na(package)) "call" else "pkg",
+          if (length(mine)) paste(fn_text(name, package), mine) else
+            sprintf("%s is not a function an AI-written draft may call", fn_text(name, package)))
     }
   }
   # a name given a value (an assignment's left, a formal): not one of the
   # allowed functions' names (6-4-5-11)
   given <- function(nm, how) {
-    if (nzchar(nm) && identical(.ai_r_allow_rule(nm), "allow")) {
-      say("assign", sprintf("%s gives a value to `%s`, the name of a function of the allowed list: use another name",
-                            how, nm))
+    if (nzchar(nm) && (nm %in% names(own) || identical(.ai_r_allow_rule(nm), "allow"))) {
+      say("assign", sprintf("%s gives a value to `%s`, the name of a function of %s: use another name", how, nm,
+                            if (nm %in% names(own)) "the study's own" else "the allowed list"))
     }
   }
   # a name written as a value (6-4-5-10, 6-4-5-13); `column`: where a bare
@@ -321,6 +398,11 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     if (!is.call(e)) return(invisible())
     f <- e[[1L]]
     args <- as.list(e)[-1L]
+    # (`pkg:::name` reaches into a package's internals: not in a draft)
+    if (identical(f, as.name(":::")) || (is_ns(f) && identical(f[[1L]], as.name(":::")))) {
+      say("denied", "`:::` (a package's internal function) may not be used in an AI-written draft")
+      return(invisible())
+    }
     if (is_ns(e)) {
       pkg_value(as.character(e[[3L]]), as.character(e[[2L]]))
       return(invisible())
@@ -377,12 +459,23 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
   unique(data.frame(kind = kinds, message = out, stringsAsFactors = FALSE))
 }
 
+# What is said of a function of the study's own series that has no description
+# (`own`: its functions, TRUE one that has it), or NULL.  A described one is
+# used as any listed function: its description is the person's word
+.ai_r_own_words <- function(name, own) {
+  if (is.null(own) || !name %in% names(own)[!own]) return(NULL)
+  # (its file in the series' R/ folder is wrong: the file's own words)
+  wrong <- attr(own, "wrong")
+  if (name %in% names(wrong)) return(paste("is a function of the study's own, and its file cannot be used:", wrong[[name]]))
+  "is a function of the study's own without a description: describe it, or adopt this part yourself"
+}
+
 # The problem of a field that names a function (`fn` as written; its
 # `package`, NA when not given), or NULL (6-4-5-4).  Registered (tflspec's
 # `registered`: the series, the function dictionary, the ARD methods, its
 # package matched): allowed unless the table denies it.  Else held against
 # the table.
-.ai_r_allow_named_problem <- function(fn, package, registered) {
+.ai_r_allow_named_problem <- function(fn, package, registered, own = NULL) {
   name <- sub("^.*:::?", "", fn)
   shown <- if (is.na(package)) sprintf("`%s()`", name) else sprintf("`%s::%s()`", package, name)
   v <- .ai_r_allow_rule(name, package)
@@ -390,7 +483,9 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     return(structure(sprintf("%s may not be used in an AI-written draft (%s)", shown,
                              .ai_r_allow_why(name, package)), kind = "denied"))
   }
-  if (registered || identical(v, "allow")) return(NULL)
+  if (registered || v %in% c("allow", "method")) return(NULL)
+  mine <- .ai_r_own_words(name, own)
+  if (length(mine)) return(structure(paste(shown, mine), kind = "call"))
   structure(sprintf("%s is not a function an AI-written draft may call: it is not in the function dictionary, the series' functions or the allowed list",
                     shown), kind = "unknown")
 }
@@ -437,8 +532,9 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
     paste("The R of a draft -- `!r` values and the R fields (`where`, `derive`, `then`, `code`,",
           "`args`, `post`) -- may call only these functions; `name*` is every function whose",
           "name starts so. A function of a package may be called with its package",
-          "(`dplyr::filter`) or by its name alone. A card or a `method` may also name a",
-          "function of the series or of the templates' cards."),
+          "(`dplyr::filter`) or by its name alone. A described function of the study's",
+          "series may be used too, by its name; a card or a `method` may also name one of",
+          "the templates' cards."),
     "", lines, "",
     paste("Anything else -- reading or writing files, running commands, the environment",
           "(`Sys.*`), the network, `eval`, `get`, `do.call` -- makes the draft an error: it is",
