@@ -229,16 +229,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   r$output_id[k]
 }
 
-# A table renamed: the figures reading its ARD read it under its new id
-.rename_fig_ard_refs <- function(x, from, to) {
-  r <- x$sheets$report
-  if (is.null(r) || !"ard_source" %in% names(r)) return(x)
-  k <- !is.na(r$ard_source) & r$ard_source == paste0("table:", from)
-  r$ard_source[k] <- paste0("table:", to)
-  x$sheets$report <- r
-  x
-}
-
 # A figure's ARD problems, for the study review and the figure's preview:
 # its source, a table that is not one (F04).  `rule` (the review's), and
 # each problem's sentence (`template`) and values (`args`), for a

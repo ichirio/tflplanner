@@ -980,7 +980,7 @@
     # a program edited by hand: written again from the definition (a
     # program is never edited -- the definition is), the edited one kept
     if (re) notify(sprintf(
-      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a user-code report, a custom analysis, where / derive."),
+      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a report with its own processing, a custom analysis, where / derive."),
       re), "warning")
     TRUE
   }
