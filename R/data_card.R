@@ -269,10 +269,11 @@
 # a plain list of levels, `c("M", "F")` or one text: its values (NULL: other R)
 .dcard_levels_of <- function(txt) {
   e <- tryCatch(str2lang(txt), error = function(e) NULL)
-  if (is.character(e) && length(e) == 1L) return(as.list(e))
-  if (is.call(e) && identical(e[[1L]], as.name("c")) && is.null(names(e)) && length(e) > 1L &&
-      all(vapply(as.list(e)[-1L], is.character, NA))) {
-    return(as.list(vapply(as.list(e)[-1L], identity, "")))
+  if (is.character(e) && length(e) == 1L) {
+    as.list(e)
+  } else if (is.call(e) && identical(e[[1L]], as.name("c")) && is.null(names(e)) && length(e) > 1L &&
+             all(vapply(as.list(e)[-1L], is.character, NA))) {
+    as.list(vapply(as.list(e)[-1L], identity, ""))
   }
 }
 
