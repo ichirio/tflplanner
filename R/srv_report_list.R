@@ -426,6 +426,8 @@
     lost <- length(shiny::isolate(leaving_loses())) > 0L
     if (!(unsaved || lost) || !is.null(tgt_pick())) return(FALSE)
     if (!identical(shiny::isolate(target()), v)) return(FALSE)
+    # (the save for it was refused, and that question is open: it stays)
+    if (isTRUE(save_next$asked)) return(TRUE)
     # (asked already: the question stays until it is answered)
     if (identical(switch_to$v, v)) return(TRUE)
     switch_to$v <- v
@@ -477,7 +479,12 @@
   # stays)
   shiny::observeEvent(input$switch_save, {
     shiny::removeModal()
-    switch_done(isTRUE(do_save()))
+    v <- switch_to$v
+    if (!do_save(leaves = TRUE, then = function() {
+      switch_to$v <- v
+      shiny::updateSelectInput(session, "target", selected = v)
+      switch_done(TRUE)
+    })) switch_done(FALSE)
   })
   # (another report chosen: a new table only drawn, nothing changed, is
   # put back as it was)

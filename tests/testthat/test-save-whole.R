@@ -77,22 +77,126 @@ test_that("a renamed report held back leaves the old one's file and entry as the
   expect_true(file.exists(.sw_file(s, "T-X")))
 })
 
-test_that("what asked for a save does not go on when a report was held back", {
+# the question after a save that held report `id` back
+.sw_asked <- function(dlg, id, said = sprintf("Report %s was not saved, the rest was: ", id)) {
+  expect_match(dlg$last, "held_go", fixed = TRUE)
+  expect_match(dlg$last, said, fixed = TRUE)
+  expect_match(dlg$last, sprintf("the program of %s stops", id), fixed = TRUE)
+  # (once: not in a notification too)
+  expect_false(any(grepl(sprintf("the program of %s stops", id), dlg$said, fixed = TRUE)))
+  dlg$last <- ""
+}
+
+test_that("another study asked for with a report held back: asked, back stays, go on opens it and keeps the change", {
   s <- .sw_study()
   suppressMessages(new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second")))
-  .sw_dialogs()
+  dlg <- .sw_dialogs()
   .sw_refuse(dm)
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
     rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Another's")
-    d <- list_studies()
-    session$setInputs(nav = "studies", studies_rows_selected = match("S2", d$study_id), open_study = 1)
+    session$setInputs(nav = "studies", studies_rows_selected = match("S2", list_studies()$study_id), open_study = 1)
     session$setInputs(open_save = 1)
+    .sw_asked(dlg, dm)
+    # not answered, or "Back": as it was
     expect_identical(rv$study$meta$study_id, "SAMPLE-01")
     expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
     expect_true(session$userData$dirty())
-    expect_identical(.read_draft("SAMPLE-01")$planner$spec$outputs[[dm]]$note, "Mine")
+    session$setInputs(held_back = 1)
+    # (nothing to go on to any more)
+    session$setInputs(held_go = 1)
+    expect_identical(rv$study$meta$study_id, "SAMPLE-01")
+    dlg$said <- NULL
+    # (the rest is saved by now: nothing more was)
+    session$setInputs(open_save = 2)
+    .sw_asked(dlg, dm, "Nothing was saved.")
+    session$setInputs(held_go = 2)
+    expect_identical(rv$study$meta$study_id, "S2")
+    # opened again: the change is offered back
+    session$setInputs(studies_rows_selected = match("SAMPLE-01", list_studies()$study_id), open_study = 2)
+    expect_identical(rv$study$meta$study_id, "SAMPLE-01")
+    expect_identical(rv$draft$planner$spec$outputs[[dm]]$note, "Mine")
+    session$setInputs(draft_restore = 1)
+    expect_identical(rv$p$spec$outputs[[dm]]$note, "Mine")
+  })
+})
+
+test_that("closing with a report held back: asked, also after the question about programs that stop", {
+  s <- .sw_study()
+  dlg <- .sw_dialogs()
+  .sw_refuse(dm)
+  closed <- 0L
+  real <- later::later
+  local_mocked_bindings(later = function(func, ...) {
+    if (any(grepl("stopApp", deparse(func), fixed = TRUE))) closed <<- closed + 1L else real(func, ...)
+  }, .package = "later")
+  stops <- data.frame()
+  local_mocked_bindings(.newly_stopping = function(...) stops)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p <- .sw_note(rv$p, dm, "Mine")
+    rv$p <- .sw_note(rv$p, km, "Another's")
+    session$setInputs(close_app = 1, close_save = 1)
+    .sw_asked(dlg, dm)
+    expect_identical(closed, 0L)
+    # a program that would stop, and the report held back
+    rv$p <- .sw_note(rv$p, km, "Another's again")
+    stops <<- data.frame(id = km, program = "x.R", reason = "no value")
+    session$setInputs(close_save = 2)
+    expect_match(dlg$last, "save_stops_ok", fixed = TRUE)
+    session$setInputs(save_stops_ok = 1)
+    .sw_asked(dlg, dm)
+    expect_identical(closed, 0L)
+    session$setInputs(held_go = 1)
+    expect_identical(closed, 1L)
+  })
+  expect_identical(.read_draft("SAMPLE-01")$planner$spec$outputs[[dm]]$note, "Mine")
+})
+
+test_that("another report asked for with one held back: asked, the change stays whatever is answered", {
+  s <- .sw_study()
+  dlg <- .sw_dialogs()
+  .sw_refuse(dm)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    session$setInputs(target = dm)
+    rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Another's")
+    session$setInputs(target = km)
+    session$setInputs(switch_save = 1)
+    .sw_asked(dlg, dm)
+    expect_identical(session$userData$current(), dm)
+    session$setInputs(held_back = 1)
+    expect_identical(session$userData$current(), dm)
+    # (the page has its chooser back on the open report; asked for again)
+    session$setInputs(target = dm)
+    session$setInputs(target = km)
+    session$setInputs(switch_save = 2)
+    .sw_asked(dlg, dm, "Nothing was saved.")
+    session$setInputs(held_go = 1)
+    expect_identical(session$userData$current(), km)
+    expect_identical(rv$p$spec$outputs[[dm]]$note, "Mine")
+    expect_true(session$userData$dirty())
+  })
+})
+
+test_that("a run needs the reports saved: with one held back it does not start, and nothing is asked", {
+  s <- .sw_study()
+  dlg <- .sw_dialogs()
+  .sw_refuse(dm)
+  ran <- 0L
+  local_mocked_bindings(run_batch = function(...) ran <<- ran + 1L)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Another's")
+    session$setInputs(batch_parts = "all", batch_reports = c(dm, km), batch_run = 1)
+    expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
+    expect_identical(ran, 0L)
+    expect_no_match(paste(dlg$last, ""), "held_go", fixed = TRUE)
+    expect_true(any(grepl(sprintf("Report %s was not saved", dm), dlg$said, fixed = TRUE)))
   })
 })
 

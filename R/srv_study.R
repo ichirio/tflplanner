@@ -849,9 +849,11 @@
     s$meta[.study_fields()] <- rv$meta
     s
   }
-  # (`stops`: "save" once the user has said to save programs that stop;
-  # closing$on: that answer was asked of "Save and close")
-  closing <- new.env(parent = emptyenv())
+  # What a save was asked for, done once it is made: do_save(then = )'s, kept
+  # while the user is asked about the programs that stop (save_stops_ok below)
+  # or a report held back (held_go below; `asked` until it is answered);
+  # another save asked for meanwhile puts its own in its place
+  save_next <- new.env(parent = emptyenv())
   # A report renamed: the files made under its old ID stay in the folder, and
   # the save that writes the rename says which (the ones still there, that no
   # report of the study writes now)
@@ -870,8 +872,19 @@
     f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
     f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
   }
-  do_save <- function(stops = "ask") {
-    if (identical(stops, "ask")) closing$on <- FALSE
+  # The study saved: TRUE; FALSE when it was not (it has said why).  What is to
+  # be done after it goes in `then`, a function: it is done when the save is
+  # made, now or once "Save as it is" is answered.  (`stops`: "save" once the
+  # user has said to save programs that stop; `leaves`: `then` does not need
+  # everything saved, so with a report refused the user is asked whether to go on)
+  do_save <- function(stops = "ask", then = NULL, leaves = FALSE) {
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+    ask_go <- function(refused) {
+      save_next$go <- then
+      save_next$asked <- TRUE
+      shiny::showModal(.save_held_modal(refused, t))
+    }
     .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
@@ -888,6 +901,8 @@
     s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
+                    save_next$go <- then
+                    save_next$leaves <- leaves
                     shiny::showModal(.save_stops_modal(e$stops, t))
                     NULL
                   },
@@ -923,7 +938,8 @@
                     NULL
                   },
                   error = function(e) {
-                    notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
+                    said <- .save_refused_text(e, mine, rv$saved, t)
+                    if (leaves) ask_go(said) else notify(said, "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
@@ -954,10 +970,11 @@
       u <- lapply(list(mine, with_held(saved)), function(p) .study_units(list(meta = s$meta, planner = p)))
       length(.changed_units(u[[1L]], u[[2L]])) > 0L
     } else !.same_planner(.study_spec_keys(mine), saved)
-    for (id in names(kept_back$why)) {
-      e <- kept_back$why[[id]]
-      notify(.save_refused_text(e, now, rv$saved, t, held = id), "error", .error_note_id(e))
-    }
+    refused <- vapply(names(kept_back$why), function(id) {
+      .save_refused_text(kept_back$why[[id]], now, rv$saved, t, held = id)
+    }, "")
+    # (said once: by the question below, or here)
+    if (!leaves) for (id in names(refused)) notify(refused[[id]], "error", .error_note_id(kept_back$why[[id]]))
     if (same) {
       .set_quiet(rv, "study", s)
       .set_quiet(rv, "p", now)
@@ -999,10 +1016,28 @@
     if (re) notify(sprintf(
       t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a report with its own processing, a custom analysis, where / derive."),
       re), "warning")
-    # (what a save was asked for does not go on with a report not saved)
-    if (length(kept_back)) return(FALSE)
+    # (what a save was asked for does not go on by itself with a report not saved)
+    if (length(kept_back)) {
+      if (leaves) ask_go(refused)
+      return(FALSE)
+    }
+    if (is.function(then)) then()
     TRUE
   }
+  # (asked by .save_held_modal(): gone on, what was not saved in the draft)
+  shiny::observeEvent(input$held_go, {
+    shiny::removeModal()
+    go <- save_next$go
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+    if (!is.function(go) || is.null(guarded(.write_draft(current_study())))) return()
+    go()
+  })
+  shiny::observeEvent(input$held_back, {
+    shiny::removeModal()
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+  })
   shiny::observeEvent(input$save, {
     # the button and the state are drawn anew once done, whatever happened
     # (the page made them say "Saving..." and the button unpressable)
@@ -1014,10 +1049,8 @@
   shiny::observeEvent(input$save_stops_ok, {
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     shiny::removeModal()
-    if (has_study()) do_save(stops = "save")
-    # (asked by "Save and close": saved, so closed)
-    if (isTRUE(closing$on) && !isTRUE(shiny::isolate(dirty()))) close_now()
-    closing$on <- FALSE
+    go <- save_next$go
+    if (has_study()) do_save(stops = "save", then = go, leaves = isTRUE(save_next$leaves))
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver
@@ -1207,14 +1240,8 @@
     later::later(function() shiny::stopApp(), 0.5)
   }
   shiny::observeEvent(input$close_save, {
-    do_save()
-    # the save did not go through (it said why): stay open; asked about the
-    # programs that stop, it closes once that is answered with a save
-    if (isTRUE(shiny::isolate(dirty()))) {
-      closing$on <- TRUE
-      return()
-    }
-    close_now()
+    # (a save that did not go through has said why, or asks: it stays open)
+    do_save(then = close_now, leaves = TRUE)
   })
   shiny::observeEvent(input$close_nosave, close_now())
   # no study yet: the ways to start, the sample first
@@ -1746,7 +1773,7 @@
   })
   shiny::observeEvent(input$open_save, {
     shiny::removeModal()
-    if (isTRUE(do_save())) open_now(to_open())
+    do_save(then = function() open_now(to_open()), leaves = TRUE)
   })
   shiny::observeEvent(input$open_discard, {
     shiny::removeModal()
