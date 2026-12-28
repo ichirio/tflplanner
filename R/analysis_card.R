@@ -7,8 +7,7 @@
 #   .acard_own(o)                     the analyses the report itself writes
 #   .acard_template(o, study)         its template's, as they are resolved
 #   .acard_written(e, defs, tpl_ids)  why an item stays in the file (NULL: a card)
-#   .acard_ui(cards, ...)             the step's part: the template's analyses
-#                                     named, the report's cards, the Add button
+#   .acard_ui(cards, ...)             the step's part: the cards, the Add button
 #   .acard_problems(e, ...)           what is missing in an item, what is wrong
 #   .acard_put(o, k, e)               the report with one analysis put or removed
 #   .acard_prints(content, kind)      where the result of an added one goes
@@ -153,34 +152,18 @@
                                            rest = low, fields = lapply(low, field))))
 }
 
-# An analysis in a line: what it is, its method, data and variables
-.acard_line <- function(e, t = identity) {
-  one <- function(k) {
-    v <- e[[k]]
-    if (!is.null(v) && !.is_unset(v)) .dcard_text(v)
-  }
-  lab <- e[["label"]]
-  if (is.list(lab)) lab <- lab[[1L]]
-  shiny::tagList(shiny::code(.item_id(e)), " ",
-                 paste(c(if (length(lab)) t(as.character(lab)[1L]), one("method"), one("data"), one("variables")),
-                       collapse = " \u00b7 "))
-}
-
-# The step's part: the template's analyses (`tpl`) named, the report's in the
-# order of its file -- a card each (`cards`: .acard_card()'s; with `written`,
-# why it is in the file only) --, the Add button, and where a result goes
-# (`prints`).  NULL without the definitions
-.acard_ui <- function(cards, tpl, defs, sources_of, prints = NULL, lang = "en",
+# The step's part: the analyses the report adds (its template's are changed by
+# the arguments above), in the order of its file -- a card each (`cards`:
+# .acard_card()'s; with `written`, why it is in the file only) -- and the Add
+# button; `prints`, where a result goes, in the heading's help.  NULL without
+# the definitions
+.acard_ui <- function(cards, defs, sources_of, prints = NULL, lang = "en",
                       label = function(method, label) label) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
-  line <- function(...) shiny::div(class = "small text-muted", ...)
   shiny::div(
     class = "rp-an mb-2",
-    shiny::h6(class = "mb-1", t("The report's analyses")),
-    if (length(tpl)) shiny::div(
-      class = "mb-2 rp-an-tpl", line(t("The template's analyses (changed by its arguments, not here):")),
-      lapply(tpl, function(e) line(.acard_line(e, t)))),
+    shiny::h6(class = "mb-1 rp-an-head", with_tip(t("Added analyses"), prints)),
     lapply(cards, function(card) {
       if (is.null(card$written)) return(.acard_card(card, defs, sources_of(card$item), lang, label))
       shiny::div(
@@ -188,10 +171,10 @@
         shiny::div(class = "rp-card-head", shiny::span(class = "rp-card-title", .item_id(card$item)),
                    shiny::span(class = "rp-badge", t("Written in the file")),
                    shiny::span(class = "small text-muted", card$written)),
-        shiny::div(class = "rp-card-body", line(t("The form does not show all of it: change it in the report's file. It is kept as it is."))))
+        shiny::div(class = "rp-card-body small text-muted",
+                   t("The form cannot show this analysis. Edit it in the report's file.")))
     }),
-    .btn("tpl_an_add", paste0("+ ", t("Add an analysis")), class = "btn-sm btn-outline-primary"),
-    if (length(prints)) shiny::div(class = "small text-muted mt-1 rp-an-prints", prints))
+    .btn("tpl_an_add", paste0("+ ", t("Analysis")), class = "btn-sm btn-outline-primary"))
 }
 
 # ---- what may be written --------------------------------------------------------
@@ -288,10 +271,12 @@
   a <- plan[[length(plan)]]$args
   names_in <- function(x) unique(as.character(unlist(x)))
   if (length(a[["value"]])) {
-    return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, write the processing into the report (the button beside the template) and change its content."))
+    return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, press Write the processing beside the template and change the content."))
   }
-  if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others."))
+  if ("variable" %in% names_in(a[["rows"]])) {
+    return(t("The result of an added analysis comes in the last rows of the table. Keep the statistics that the cells of the content step use."))
+  }
   if ("variable" %in% names_in(a[["cols"]])) return(t("The table has a column for each variable: the result comes as columns of its own."))
-  sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the processing into the report (the button beside the template) and change its content."),
+  sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, press Write the processing beside the template and change the content."),
           paste(unique(c(names_in(a[["rows"]]), setdiff(names_in(a[["label"]]), c("FALSE", "TRUE", NA)))), collapse = ", "))
 }

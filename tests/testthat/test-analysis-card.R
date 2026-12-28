@@ -48,12 +48,8 @@ test_that("the fields are the definitions' keys the form can say; an item with m
   expect_true(all(c("id", "method", "data", "by", "variables", "statistics", "denominator") %in% defs$name))
   expect_false(any(c("code", "post", "conditions") %in% defs$name))
   h <- as.character(.acard_ui(list(list(cid = "tpl_an1", k = 1L, item = list(id = "A1", method = "continuous", data = "adsl_sub"))),
-                              list(list(id = "BIGN", method = "categorical")), defs,
-                              function(item) .acard_sources(item, "adsl_sub", function(id) c("AGE", "SEX")), lang = "ja"))
+                              defs, function(item) .acard_sources(item, "adsl_sub", function(id) c("AGE", "SEX")), lang = "ja"))
   for (k in defs$name) expect_match(h, sprintf('data-field="tpl_an1__%s"', k), fixed = TRUE)
-  # (the template's is named, no field and no remove)
-  expect_length(gregexpr("__remove", h, fixed = TRUE)[[1L]], 1L)
-  expect_match(h, "BIGN", fixed = TRUE)
   why <- function(...) .acard_written(list(...), defs, "BIGN")
   expect_null(why(id = "A1", method = "continuous", data = "x", by = "TRT01A"))
   expect_identical(why(id = "A1", method = "continuous", data = "x", post = "f()"), "post")
@@ -87,7 +83,7 @@ test_that("the names the template's analyses have in the ARD are taken: a variab
 
 test_that("where the result goes is said by the report's own table plan", {
   plan <- function(...) list(list(fn = "table_plan", args = list(...)))
-  expect_match(.acard_prints(plan(cols = "TRT01A", rows = list(group = "variable"))), "prints the result by itself")
+  expect_match(.acard_prints(plan(cols = "TRT01A", rows = list(group = "variable"))), "last rows of the table")
   expect_match(.acard_prints(plan(cols = c("TRT01A", "variable"), rows = list(p = "PARAMCD"))), "columns of its own")
   expect_match(.acard_prints(plan(cols = "TRT01A", rows = list(g = "AEBODSYS"), label = list(label = "AEDECOD"))),
                "by AEBODSYS, AEDECOD")
@@ -211,6 +207,8 @@ test_that("an edit and a remove leave the other analyses and the template's as t
     expect_identical(names(ac_cards(h)), "ADDED")
     expect_length(gregexpr("rp-an-file", h, fixed = TRUE)[[1L]], 2L)
     cid <- ac_cards(h)[["ADDED"]]
+    # (the template's own analyses are not listed)
+    expect_false(grepl(">CAT<|>SEX</code>", sub("^.*rp-an-head", "", h)))
     # (the page says what was drawn back: no edit)
     do.call(session$setInputs, sent_inputs(h))
     expect_false(shiny::isolate(session$userData$dirty()))

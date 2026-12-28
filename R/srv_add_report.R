@@ -1392,7 +1392,8 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-primary",
           onclick = "Shiny.setInputValue('tpl_to_code', Math.random(), {priority: 'event'})",
-          paste0(t("Write the processing into the report"), " (tfl_template_to_spec)")),
+          title = t("Writes the template's processing into the report, to change it there (tfl_template_to_spec())."),
+          t("Write the processing")),
         shiny::div(
           class = "dropdown",
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",

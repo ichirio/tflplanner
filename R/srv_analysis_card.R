@@ -95,7 +95,7 @@
     if (is.null(st)) return(NULL)
     d <- acard_data(id)
     acard_observe(st)
-    .acard_ui(st$cards, st$tpl, st$defs, function(item) .acard_sources(item, d$ids, d$cols, t),
+    .acard_ui(st$cards, st$defs, function(item) .acard_sources(item, d$ids, d$cols, t),
               prints = .acard_prints(.tpl_resolve_kept(st$o, shiny::isolate(rv$p)$spec$study)$content, kind, t),
               lang = lang, label = method_label)
   }
