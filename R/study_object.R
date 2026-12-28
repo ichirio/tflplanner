@@ -118,7 +118,11 @@
     pos <- if (length(prev)) match(prev[1L], names(res)) else 0L
     res <- append(res, stats::setNames(list(cn[[k]]), k), after = pos)
   }
-  c(head, unlist(res, use.names = FALSE))
+  # (the comment lines after the last key, at the end of the file or the block, are the old text's)
+  last <- co[[length(co)]]
+  at <- match(last[1L], old) + length(last)
+  tail <- if (at <= length(old)) old[at:length(old)]
+  c(head, unlist(res, use.names = FALSE), tail)
 }
 
 .yaml_comment <- function(x) grepl("^[[:space:]]*#", x)
