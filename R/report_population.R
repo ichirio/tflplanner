@@ -656,9 +656,10 @@ set_report_population <- function(x, output_id, population) {
                     "Change the set of each in the analysis data."), id, paste0(names(v), ": ", v, collapse = ", "))
 }
 
-# A stop whose text the screen says in the app's language (.error_text())
-.stop_said <- function(words, ...) {
-  stop(structure(class = c("tflplanner_said", "error", "condition"),
+# A stop whose text the screen says in the app's language (.error_text());
+# `class`: a class of its own, for who catches this one
+.stop_said <- function(words, ..., class = NULL) {
+  stop(structure(class = c(class, "tflplanner_said", "error", "condition"),
                  list(message = sprintf(words, ...), call = NULL, words = words, args = list(...))))
 }
 
