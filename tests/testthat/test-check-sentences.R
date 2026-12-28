@@ -38,6 +38,10 @@ test_that("a Japanese sentence fills with the values of its row, with no warning
     K36 = c("SEX == \"U\"", "SEX", "\"U\"", "\"F\", \"M\""),
     K36_more = c("SEX == \"U\"", "SEX", "\"U\"", "\"F\", \"M\", \"A\", \"B\", \"C\""),
     reads_all = c("adae_rows", "ADAE", "adsl_saf", "adsl_saf"),
+    K37 = c("T-1: data adae_rows", "AESERR", "ADAE", "AESERR == \"Y\""),
+    K37_near = c("T-1: data adae_rows", "AESERR", "ADAE", "AESERR == \"Y\"", "AESER"),
+    K38 = c("T-1: data adae_rows", "AESER", "ADAE", "AESER"),
+    K39 = c("T-1", "where", "TRTEMFL == \"Y\"", "`TRTEMFL`", "where"),
     no_set_listing = character(), no_set_figure = character(),
     toc_only = c("SAF", "SAF"))
   # (a group with no record: one sentence for each ending, and one more naming the value)
