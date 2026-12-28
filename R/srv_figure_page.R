@@ -334,7 +334,9 @@
       return()
     }
     if (length(i) && !identical(rv$p$outputs[[field]][i], value)) {
-      rv$p$outputs[[field]][i] <- value
+      # (the rework is the report's object's: its data steps)
+      if (identical(field, "process_code")) rv$p <- set_report_process_code(rv$p, owner$id, value)
+      else rv$p$outputs[[field]][i] <- value
       # the other editors of the same field show it too
       for (e in setdiff(names(editors)[vapply(names(editors), field_of, "") == field],
                         input_id)) {

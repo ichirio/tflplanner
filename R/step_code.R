@@ -55,6 +55,9 @@ set_step_code <- function(x, output_id, step = c("data", "content"), code) {
     code <- sub("\n+$", "", gsub("\r\n?", "\n", code))
     if (!nzchar(trimws(code))) code <- NA_character_
   }
+  # (a report with its SPEC: the code is its object's, the rows made from it)
+  y <- .report_object_put(x, output_id, function(o) .object_step_code(o, step, code))
+  if (!is.null(y)) return(y)
   r <- x$sheets$report
   cn <- paste0(step, "_code")
   if (!cn %in% names(r)) r[[cn]] <- rep(NA_character_, nrow(r))
@@ -83,6 +86,8 @@ set_report_datasets <- function(x, output_id, datasets) {
   if (is.na(i)) stop("No report ", output_id, ".", call. = FALSE)
   ds <- unique(toupper(trimws(as.character(datasets))))
   ds <- ds[!is.na(ds) & nzchar(ds)]
+  # (a report with its SPEC: its line of the TOC's file)
+  if (!is.null(x$spec) && !is.null(y <- .spec_set_toc_datasets(.spec_in_step(x), output_id, ds))) return(y)
   x$outputs$datasets[i] <- if (length(ds)) paste(ds, collapse = " | ") else NA_character_
   x
 }
