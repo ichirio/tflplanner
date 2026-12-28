@@ -1,0 +1,3 @@
+"en","ja"
+"Not checked: %s. The check could not run %s: %s. Preview the report to see whether it holds.","次の点は確かめていません：%s。チェックの中で %s を実行できませんでした（%s）。プレビューして、止まらないか確かめてください。"
+"An error in the check of %s (not a fault of the report): %s.","%s のチェックの中でエラーが起きました（帳票の誤りではありません）：%s"
