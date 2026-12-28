@@ -119,11 +119,16 @@
     i <- grep(re, x)[1L]
     if (is.na(i)) character() else x[seq(i + 1L, min(end[end > i], length(x) + 1L) - 1L)]
   }
-  w <- strsplit(trimws(c(part("^package +version$"), part("^package +study[.]yml +installed$"))), " +")
+  w <- strsplit(trimws(part("^package +version$")), " +")
   w <- w[lengths(w) >= 2L]
-  if (!length(w)) return(NULL)
-  d <- unique(data.frame(package = vapply(w, `[[`, "", 1L),
-                         version = vapply(w, function(v) v[[length(v)]], ""), stringsAsFactors = FALSE))
+  # (study.yml's packages against those installed: package, study.yml's, installed, DIFFERS or
+  # nothing -- the version the run had is the installed one, whatever study.yml says)
+  w2 <- strsplit(trimws(part("^package +study[.]yml +installed$")), " +")
+  w2 <- w2[lengths(w2) >= 3L & !vapply(w2, function(v) identical(v[[3L]], "(not"), NA)]
+  d <- unique(data.frame(package = c(vapply(w, `[[`, "", 1L), vapply(w2, `[[`, "", 1L)),
+                         version = c(vapply(w, function(v) v[[length(v)]], ""), vapply(w2, `[[`, "", 3L)),
+                         stringsAsFactors = FALSE))
+  if (!nrow(d)) return(NULL)
   libs <- part("^The library paths")
   structure(d, libs = normalizePath(trimws(libs[nzchar(trimws(libs))]), "/", FALSE))
 }

@@ -721,12 +721,23 @@
           # a block by hand, a settings: key no sheet holds ...):
           # .keep_study_yml_keys()
           mine <- new$study$study
-          if (length(old_text)) {
-            k <- .keep_study_yml_keys(sp$text[[r]], old_text)
-            sp$text[[r]] <- k$lines
-            mine <- .keep_study_yml_values(mine, sp$study$study, k$kept)
+          was_st <- if (length(old_text) && !is.null(sp$study$study)) was_study()$study
+          if (!is.null(was_st)) {
+            # (the object is the file's: what the writer changed between the base's study.yml and
+            # the view's is put onto it, key by key, and the file's lines of the rest stay -- a
+            # key the view leaves out, as the retired `program:` default, is the object's still)
+            sp$study["study"] <- list(.list_apply_diff(sp$study$study, was_st, mine))
+            x <- .yaml_lines_changed(.study_object_lines(sp$study, "study"), old_text)
+            attr(x, "unmerged") <- NULL
+            sp$text[[r]] <- x
+          } else {
+            if (length(old_text)) {
+              k <- .keep_study_yml_keys(sp$text[[r]], old_text)
+              sp$text[[r]] <- k$lines
+              mine <- .keep_study_yml_values(mine, sp$study$study, k$kept)
+            }
+            sp$study["study"] <- list(mine)
           }
-          sp$study["study"] <- list(mine)
         },
         # (a file of the study's copy of its series: never the bridge's, which
         # writes nothing into the copy, tflspec#1078 -- the spec's own edit of
