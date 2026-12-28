@@ -72,6 +72,31 @@ test_that("a report kept resolved is made again for another report, study or cop
   expect_identical(ask(), 1L)
 })
 
+test_that("an argument edited in a step drawn after another step's card arrives, in each step", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    arg <- function(a) .tpl_of(rv$p, "T-SW-1")$args[[a]]
+    edit <- function(a, v) do.call(session$setInputs, stats::setNames(list(v), paste0("tpl_tflspec_v1_t_shift__", a)))
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    edit("empty_text", "None here")
+    expect_identical(arg("empty_text"), "None here")
+    session$setInputs(step = "ard")
+    edit("missing_label", "Not done")
+    expect_identical(arg("missing_label"), "Not done")
+    session$setInputs(step = "data")
+    edit("from", "ADLBX")
+    expect_identical(arg("from"), "ADLBX")
+    # back in the first, and the first two are as edited
+    session$setInputs(step = "content")
+    edit("total_label", "All")
+    expect_identical(arg("total_label"), "All")
+    expect_identical(arg("empty_text"), "None here")
+    expect_identical(arg("missing_label"), "Not done")
+  }))
+})
+
 test_that("the column header is read once for a report opened, again for its arguments, not for its title", {
   skip_on_cran()
   home <- local_home()
