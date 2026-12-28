@@ -50,7 +50,9 @@
     rownames(d) <- NULL
     d
   }
+  # safe: the view's report list made again from the TOC's entries
   p$outputs <- put(p$outputs)
+  # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
   p
 }
@@ -74,6 +76,7 @@
 .set_list_order <- function(p, ids) {
   p <- .spec_in_step(p)
   e <- .toc_entries(p)
+  # safe: only the order of the reports is read
   known <- intersect(p$outputs$output_id, names(e))
   toc <- .toc_take(list(outputs = e), list(outputs = e[known]), list(outputs = e[intersect(ids, known)]))
   .spec_set_toc(p, toc$outputs)

@@ -363,6 +363,7 @@
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
     p2 <- set_study_setup_text(rv$p, input$setup)
+    # safe: the setup line is read only to see whether the study changed
     if (!is.null(p2) && !identical(rv$p$setup, p2$setup)) rv$p <- p2
   }, ignoreInit = TRUE)
 

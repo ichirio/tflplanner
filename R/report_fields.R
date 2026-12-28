@@ -79,12 +79,14 @@
 # A table's or listing's rework (the report list's process_code): the object's
 # data steps; a planner with no SPEC of the report has the column only
 set_report_process_code <- function(x, output_id, code) {
+  # safe: only which reports there are is read
   i <- match(output_id, x$outputs$output_id)
   if (is.na(i)) stop("No report ", output_id, ".", call. = FALSE)
   code <- as.character(code %||% NA_character_)[1L]
   if (!is.na(code) && !nzchar(trimws(code))) code <- NA_character_
   y <- .report_object_put(x, output_id, function(o) .object_process_code(o, code))
   if (!is.null(y)) return(y)
+  # safe: a planner with no SPEC of the report has this column only
   x$outputs$process_code[i] <- code
   x
 }
