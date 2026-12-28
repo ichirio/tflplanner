@@ -358,12 +358,7 @@
   }
   # (and its copy of its series, the folder's: a planner read from its
   # state -- an import, write_spec() -- has no spec to say it)
-  # (edits that are some reports' own rows alone: those reports bridged
-  # alone, their files and TOC entries the only ones taken -- a save bridged
-  # every report again, 4-6 s, #1203 G3; .spec_sync() bridges whole itself
-  # when anything else differs)
-  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root,
-                  only = if (!whole) .spec_ahead_reports(p))
+  p <- .spec_sync_ahead(p, meta, codelists = scl, dir = if (whole) root)
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:

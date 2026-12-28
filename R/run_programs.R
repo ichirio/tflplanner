@@ -34,10 +34,8 @@
   }
   .code_hash_pass({
     if (tfl) for (id in ids) {
-      f <- file.path(root, lay[["programs_tfl"]], report_info(p, id)$program)
-      def <- .program_def_md5(p, id)
-      state <- .program_state(p, id, f, def)
-      if (!state %in% c("current", "todo")) look(.program_code_last(p, id), f, state, def, id)
+      x <- .program_due(p, id, root)
+      if (x$due) look(.program_code_last(p, id), x$file, x$state, x$def, id)
     }
     ard <- .save_ard(p, root, ids = ids, look = look)
     if (batch) .save_batch_programs(p, root, look = look)

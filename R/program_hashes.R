@@ -77,16 +77,24 @@
 }
 
 # `expr` evaluated as one pass over a study's programs: what else they are
-# made from (.code_hash_env()) read once for it, then the record written
-# when the pass worked out new checksums
+# made from (.code_hash_env(), the study's copy of its series) read once for it,
+# when first asked for, then the record written when the pass worked out new checksums
 .code_hash_pass <- function(expr) {
   if (!is.null(.code_hash_rec$pass)) return(expr)
-  .code_hash_rec$pass <- list(env = .code_hash_env())
+  .code_hash_forget()
   on.exit({
     .code_hash_rec$pass <- NULL
     .code_hash_flush()
   }, add = TRUE)
   expr
+}
+
+# What a pass has read is read again (it wrote some of it itself)
+.code_hash_forget <- function() .code_hash_rec$pass <- list()
+.code_hash_env_now <- function() {
+  if (is.null(.code_hash_rec$pass)) return(.code_hash_env())
+  if (!"env" %in% names(.code_hash_rec$pass)) .code_hash_rec$pass["env"] <- list(.code_hash_env())
+  .code_hash_rec$pass$env
 }
 
 # The md5 of an R object (its serialized bytes)
@@ -159,10 +167,7 @@
 # its own inputs; NULL when nothing is recorded.  (The environment's md5
 # kept while it is the same.)
 .code_hash_key <- function(kind, id, inputs) {
-  # (a pass over every report -- .code_hash_pass() -- reads the series'
-  # files and the libraries once, not once a report)
-  pass <- .code_hash_rec$pass
-  env <- if (!is.null(pass)) pass$env else .code_hash_env()
+  env <- .code_hash_env_now()
   if (is.null(env)) return(NULL)
   if (!identical(.code_hash_rec$env, env)) {
     .code_hash_rec$env <- env

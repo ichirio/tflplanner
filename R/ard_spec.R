@@ -366,7 +366,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
   problem <- NULL
-  spec <- tryCatch(.ard_spec(a), error = function(e) {
+  spec <- tryCatch(.ard_spec_last(a, say = TRUE), error = function(e) {
     problem <<- conditionMessage(e)
     NULL
   })

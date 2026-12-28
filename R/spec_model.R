@@ -674,7 +674,7 @@
     # updated, by which tflplanner
     sy <- file.path(now$dir, .study_file())
     if (.study_file() %in% changed && file.exists(sy)) {
-      more <- list(created = meta$created %||% format(Sys.Date()),
+      more <- list(created = meta$created %||% sp$study$study$created %||% format(Sys.Date()),
                    updated = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                    tflplanner = as.character(utils::packageVersion("tflplanner")))
       lines <- now$text[[.study_file()]]
@@ -1175,13 +1175,17 @@
 
 # The spec with the view's edits in it (NULL: the planner has none)
 #
-# (read, never saved: a view ahead of its spec by some reports' own rows
-# alone has those reports bridged alone, as .code_spec() -- the page step's
-# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
-# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+  .spec_sync_ahead(p, meta)$spec
+}
+
+# .spec_sync() with only what is ahead bridged: a view ahead of its spec by some
+# reports' own rows alone has those reports bridged alone (the whole study took
+# 3.5 s at each edit or save of one report, #1203); .spec_sync() bridges whole
+# itself when the cut cannot hold.  (`...`: its other arguments)
+.spec_sync_ahead <- function(p, meta, ...) {
+  .spec_sync(p, meta, ..., only = if (identical(.spec_meta(meta), p$spec$meta)) .spec_ahead_reports(p))
 }
 
 # The reports a planner's view is ahead of its spec by, when it is by their

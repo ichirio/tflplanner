@@ -898,8 +898,12 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
-    shown <- tryCatch(.spec_now(.study_spec_keys(mine)), error = function(e) NULL)
-    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
+    # (what the screens show, in step with its spec: the save is given it, so that the
+    # view's edits are taken in once.  One not to be read: the save says why)
+    s <- current_study()
+    shown <- if (!is.null(mine$spec$base)) tryCatch(.spec_in_step(.study_spec_keys(mine)), error = function(e) NULL)
+    if (!is.null(shown)) s$planner <- shown
+    s <- tryCatch(.save_study(s, tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
                     save_next$go <- then
@@ -963,7 +967,7 @@
     # (what the screens show is what was saved: they are not drawn again,
     # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
     # marks and what says "saved" are, below)
-    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown) &&
+    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown$spec) &&
       .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
