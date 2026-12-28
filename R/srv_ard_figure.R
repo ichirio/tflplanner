@@ -180,11 +180,12 @@
   shown <- new.env(parent = emptyenv())
   pending <- new.env(parent = emptyenv())
   shiny::observeEvent(study_open(), rm(list = ls(pending), envir = pending))
+  renumbered <- shiny::reactiveVal(0L)
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
     key <- shiny::reactive(paste(sh, input$target, rv$ver, rv$ard_ver,
-                                 if (sh %in% report_sheets()) page_ver(),
+                                 if (sh %in% report_sheets()) page_ver(), renumbered(),
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
@@ -226,6 +227,8 @@
       pending[[paste(sh, tg)]] <- w$pending
       shown[[sh]] <- .normalize_sheet(.drop_blank_rows(d), sh)
       if (!identical(w$p, rv$p)) rv$p <- w$p
+      # (a line given its number: drawn again, to show it)
+      if (isTRUE(w$numbered)) renumbered(renumbered() + 1L)
       # the table's builder shows the sheets: drawn again from them
       if (sh %in% table_sheets() && identical(active_page(), "builder")) {
         rv$bver <- rv$bver + 1L

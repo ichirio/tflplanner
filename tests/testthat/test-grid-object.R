@@ -130,6 +130,163 @@ test_that("the page grid: every column, edited on the grid, is at its place in t
   expect_identical(y$page$rtf_style$color, "navy")
 })
 
+# (a row typed on a band's grid with no line number once went to the file as
+# `NA: ~`, its text lost)
+test_that("a band line typed without its number is the next line, never NA, and its text is kept", {
+  skip_on_cran()
+  g <- grid_study()
+  id <- "T-14-1-1C"
+  p <- g$s$planner
+  for (band in c("header", "footer", "titles", "footnotes")) {
+    d <- .grid_rows(p, band, id)
+    d[nrow(d) + 1L, ] <- NA_character_
+    d$output_id[nrow(d)] <- id
+    d$left[nrow(d)] <- paste("Typed in", band)
+    w <- .grid_write(p, band, id, d)
+    expect_true(w$numbered)
+    expect_identical(nrow(w$pending), 0L)
+    p <- w$p
+  }
+  g <- grid_saved(g, p)
+  y <- report_yaml(g, id)
+  for (band in c("header", "footer", "titles", "footnotes")) {
+    keys <- names(y$page[[band]])
+    expect_false("NA" %in% keys, label = paste("NA key in", band))
+    expect_true(paste("Typed in", band) %in% unlist(y$page[[band]]), label = band)
+    d <- .grid_rows(g$s$planner, band, id)
+    expect_false(is.na(d$line[d$left %in% paste("Typed in", band)]))
+  }
+  # with every report shown and no report said yet: kept by the grid, nothing written
+  d <- .grid_rows(g$s$planner, "titles", "")
+  d[nrow(d) + 1L, ] <- NA_character_
+  d$left[nrow(d)] <- "Whose line?"
+  w <- .grid_write(g$s$planner, "titles", "", d)
+  expect_identical(w$pending$left, "Whose line?")
+  expect_identical(w$p, g$s$planner)
+})
+
+content_values <- list(
+  tables = c(cols = "TRT01A | SEX", rows = "group1 = variable", label = ".label", stats = "rows",
+             value = "stat_fmt", sep = "~", sort = "TRUE", sort_stat = "n", na = "NE",
+             col_header_values = "table", total = "All", total_position = "first",
+             overall_label = "Any", stat_groups = "n = n, mean", stack = "subgroup = ALL, SEX",
+             stack_sep = "~", stack_nest = "TRUE", compare = "AGE", compare_by = "variable",
+             compare_position = "before", show_keys = "variable", keep_where = "variable == \"AGE\"",
+             keep_any = "FALSE", keep_parents = "drop", content_more = "- plan_empty: {}"),
+  style = c(border = "top | bottom", align_count_pct = "TRUE", auto_width = "TRUE",
+            row_height_twips = "300", row_height_exact = "TRUE", header_row_height_twips = "301",
+            blank_row_height_twips = "120", cell_padding_left_twips = "10",
+            cell_padding_right_twips = "11", cell_padding_top_twips = "12",
+            cell_padding_bottom_twips = "13", font = "Courier New", font_size_half_points = "17",
+            table_align = "left", cell_valign = "top", markup = "none", blank_row_normalize = "TRUE",
+            border_header = "top", border_spanning = "bottom", border_body = "none",
+            border_first_row = "left", border_last_row = "bottom", border_group = "top",
+            header_align = "center", header_bold = "TRUE", header_italic = "TRUE", align = "left",
+            bold = "TRUE", italic = "TRUE", underline = "TRUE", table_width_twips = "9000",
+            table_width_pct = "90", table_width_pct_of_writable = "80", col_header_align = "center"),
+  layout = c(pages_max_rows = "20", pages_split = "TRUE", pages_break_before = "3",
+             pages_min_group_rows = "2", pages_cont_label = "(cont.)", pages_page_by = "variable",
+             pages_heading = "TRUE", pages_heading_at = "top", pages_na_label = "Missing",
+             group_col = "variable", group_mode = "merge", group_collapse = "group",
+             group_page = "TRUE", group_keep = "TRUE", group_heading = "TRUE",
+             group_heading_at = "top", blank_where = "3", blank_first = "TRUE", blank_last = "TRUE",
+             blank_counted = "TRUE", stub_vars = "variable", stub_name = "Stub", stub_indent = "200",
+             stub_summary = "TRUE", stub_before = "TRUE", stub_heading = "Head",
+             colpages_every = "2", colpages_at = "3", colpages_keep = "1", colpages_order = "across",
+             colpages_cut_by = "span", colpages_fit = "TRUE", colpages_allow_span_break = "TRUE"))
+
+# the rows of a grid of several rows: one row per case
+row_values <- list(
+  # (a row nested under another has no place of its own in the order)
+  variables = list(c(variable = "BMI", label = "BMI", levels = "a | b", empty_levels = "hide",
+                     under = "SEX: F"),
+                   c(variable = "HGT", label = "Height", order = "1")),
+  cells = list(c(variable = "AGE", template = "{n}"),
+               c(variable = "HEIGHT", context = "continuous", row = "Mean", when = "n == 0", template = "-"),
+               c(variable = "HEIGHT", context = "continuous", row = "Mean", template = "{mean:.1f}")),
+  columns = list(c(column = "group1", rel_width = "2", row_title = "TRUE", decimal_split = "TRUE",
+                   hide = "TRUE")),
+  cell_styles = list(c(cols = "1", header = "TRUE", where = ".label == \"n\"", bold = "TRUE",
+                       italic = "TRUE", align = "left", color = "red", background = "gray",
+                       underline = "TRUE", indent_twips = "100")),
+  col_header = list(c(line = "1", cols = "1", span = "one", text = "H", align = "left", bold = "TRUE",
+                      border_top = "TRUE", border_bottom = "TRUE"),
+                    c(line = "2", cols = "2", text = "B")))
+
+rows_added <- function(p, sheet, id, rows) {
+  d <- .grid_rows(p, sheet, id)
+  for (r in rows) {
+    d[nrow(d) + 1L, ] <- NA_character_
+    for (k in names(r)) d[[k]][nrow(d)] <- r[[k]]
+  }
+  d$output_id <- id
+  .grid_write(p, sheet, id, d)
+}
+
+test_that("content grids of one row a report: every column, edited, is read back from the files", {
+  skip_on_cran()
+  g <- grid_study()
+  id <- "T-14-1-1C"
+  p <- rows_added(g$s$planner, "cells", id, list(c(variable = "AGE", template = "{n}")))$p
+  for (sheet in names(content_values)) {
+    values <- content_values[[sheet]]
+    expect_identical(setdiff(sheet_columns(sheet), c("output_id", "note")), names(values), label = sheet)
+    for (col in names(values)) {
+      d <- .grid_rows(p, sheet, id)
+      if (!nrow(d)) d[1L, ] <- NA_character_
+      d$output_id <- id
+      d[[col]] <- values[[col]]
+      p <- .grid_write(p, sheet, id, d)$p
+      expect_identical(.grid_rows(p, sheet, id)[[col]], values[[col]], label = paste(sheet, col, "drawn"))
+    }
+  }
+  g <- grid_saved(g, p)
+  for (sheet in names(content_values)) {
+    d <- .grid_rows(g$s$planner, sheet, id)
+    for (col in names(content_values[[sheet]])) {
+      expect_identical(d[[col]], content_values[[sheet]][[col]], label = paste(sheet, col, "read back"))
+    }
+  }
+})
+
+test_that("content grids of several rows: every column of a new row is read back from the files", {
+  skip_on_cran()
+  g <- grid_study()
+  id <- "T-14-1-1C"
+  p <- g$s$planner
+  for (sheet in names(row_values)) {
+    cols <- setdiff(sheet_columns(sheet), c("output_id", "note"))
+    said <- unique(unlist(lapply(row_values[[sheet]], names)))
+    # (digits and signif are put into the template: the tab's own cells stay blank)
+    expect_identical(setdiff(cols, said), if (sheet == "cells") c("digits", "signif") else character(),
+                     label = sheet)
+    w <- rows_added(p, sheet, id, row_values[[sheet]])
+    expect_identical(nrow(w$pending), 0L, label = sheet)
+    p <- w$p
+  }
+  g <- grid_saved(g, p)
+  for (sheet in names(row_values)) {
+    d <- .grid_rows(g$s$planner, sheet, id)
+    for (r in row_values[[sheet]]) {
+      found <- vapply(seq_len(nrow(d)), function(i) all(vapply(names(r), function(k)
+        identical(d[[k]][i], r[[k]]), NA)), NA)
+      expect_true(any(found), label = paste(sheet, "row", paste(r, collapse = " / "), "read back"))
+    }
+  }
+})
+
+test_that("digits typed are written into the templates", {
+  skip_on_cran()
+  g <- grid_study()
+  id <- "T-14-1-1C"
+  p <- rows_added(g$s$planner, "digits", id, list(c(statistic = "mean", digits = "3")))$p
+  d <- .grid_rows(p, "cells", id)
+  expect_true(any(grepl("{mean:.3f}", d$template, fixed = TRUE)))
+  p <- rows_added(p, "digits", id, list(c(variable = "AGE", statistic = "sd", digits = "4")))$p
+  d <- .grid_rows(p, "cells", id)
+  expect_true(any(grepl("{sd:.4f}", d$template[d$variable %in% "AGE"], fixed = TRUE)))
+})
+
 # a report's file with what no grid shows: a call, code of the report's own,
 # keys and a map in braces.  The file is compared as the app itself writes it:
 # two limits are the common file writer's, the same for every form's save and

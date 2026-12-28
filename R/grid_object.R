@@ -9,17 +9,16 @@
 #   lines    a band's line: page.<band>.<line>.<column>
 #   page     a report's own page: page.<function>.<argument>, a column
 #   report   a report's settings: its page's, its object's, its TOC line's
-# (the other grids still go through the view's sheets: .grid_on_object())
+# the content grids' kinds are R/grid_content.R's
 
 # the grids (the code lists have their own screen)
 .grid_sheets <- function() setdiff(c(table_sheets(), report_sheets()), "codelists")
 
 .grid_kind <- function(sheet) {
-  if (sheet == "tokens") "tokens" else if (sheet %in% .pgs_bands) "lines" else
-    if (sheet %in% c("page", "report")) sheet
+  if (sheet %in% c("tokens", "page", "report", "variables", "cells", "digits", "columns")) return(sheet)
+  if (sheet %in% .pgs_bands) return("lines")
+  switch(sheet, tables = , layout = , style = "args", cell_styles = "styles", col_header = "header")
 }
-
-.grid_on_object <- function(sheet) !is.null(.grid_kind(sheet))
 
 # ---- a cell's text and the object's value -----------------------------------
 
@@ -405,7 +404,15 @@
 }
 
 .grid_report_rows <- function(p, sp, id, sheet) {
+  o <- sp$outputs[[id]]
   switch(.grid_kind(sheet),
+         args = .grid_args_frame(sheet, o, id),
+         variables = .grid_variables_frame(p, o, id),
+         cells = .grid_cells_frame(o, id),
+         digits = .empty_sheet(sheet),
+         columns = .grid_columns_frame(o, id),
+         styles = .grid_styles_frame(o, id),
+         header = .grid_header_frame(o, id),
          tokens = .grid_tokens_frame(id, sp$outputs[[id]]$tokens %||% list()),
          lines = .grid_lines_frame(sp, id, sheet),
          page = .grid_page_frame(sp, id),
@@ -420,7 +427,7 @@
 # The rows one grid shows, from the objects: `target` as sheet_rows()'s
 # output_id
 .grid_rows <- function(p, sheet, target = "") {
-  if (is.null(p$spec) || !.grid_on_object(sheet)) return(sheet_rows(p, sheet, target))
+  if (is.null(p$spec)) return(sheet_rows(p, sheet, target))
   sp <- .pgs_spec(p)
   d <- do.call(rbind, c(
     list(.empty_sheet(sheet)),
@@ -433,31 +440,46 @@
 # ---- writing ---------------------------------------------------------------
 
 # What a row must say to be placed; a row lacking it is kept by the grid
-# until it has it (with every report shown, also its report)
-# (a page row is the report's: its key is the report)
-.grid_row_keys <- c(tokens = "name", lines = "line", page = "output_id", report = "output_id")
+# until it has it (with every report shown, also its report).  A report's one
+# row (page, report, tables, style, layout) has only its report to say.
+.grid_row_incomplete <- function(kind, rows) {
+  blank <- function(cols) Reduce(`&`, lapply(rows[cols], is.na), rep(TRUE, nrow(rows)))
+  switch(kind,
+         tokens = is.na(rows$name),
+         lines = is.na(rows$line),
+         variables = is.na(rows$variable),
+         cells = is.na(rows$template) & (is.na(rows$row) | blank(c("digits", "signif"))),
+         digits = is.na(rows$statistic) | is.na(rows$digits),
+         columns = is.na(rows$column),
+         styles = blank(c("bold", "italic", "underline", "align", "indent_twips", "color", "background")),
+         header = is.na(rows$line),
+         rep(FALSE, nrow(rows)))
+}
 
 # The rows of a grid as edited, written into the objects.  `rows`: what the
 # grid holds now.  Returns list(p =, pending =): `pending`, the rows that
 # cannot be placed yet (no report, no key), which the grid keeps.
 .grid_write <- function(p, sheet, target, rows) {
-  if (!.grid_on_object(sheet)) {
-    q <- set_sheet_rows(p, sheet, target, rows)
-    return(list(p = if (identical(q$sheets[[sheet]], p$sheets[[sheet]])) p else q,
-                pending = .empty_sheet(sheet)))
-  }
   p <- .spec_ensure(p)
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   if (!identical(target, "")) rows$output_id <- rep(target, nrow(rows))
   rows <- .normalize_sheet(rows, sheet)
   sp <- .pgs_spec(p)
-  was <- .grid_rows(p, sheet, target)
-  key <- .grid_row_keys[[.grid_kind(sheet)]]
+  # (compared as the grid sends rows back: trimmed, "" as blank)
+  was <- .normalize_sheet(.grid_rows(p, sheet, target), sheet)
+  numbered <- FALSE
+  if (.grid_kind(sheet) == "lines") {
+    n <- .grid_number_lines(rows, names(sp$outputs))
+    numbered <- !identical(n$line, rows$line)
+    rows <- n
+  }
   none <- is.na(rows$output_id)
-  # (the study's own rows: those drawn with no report -- with every report
-  # shown, a row typed without its report yet is not one of them)
-  study <- none & if (identical(target, "")) rows[[key]] %in% was[[key]][is.na(was$output_id)] else TRUE
-  unplaced <- is.na(rows[[key]]) | !(study | rows$output_id %in% names(sp$outputs))
+  # (the study's own rows are its values to insert: those drawn with no
+  # report -- with every report shown, a row typed without its report yet is
+  # not one of them)
+  study <- if (.grid_kind(sheet) != "tokens") rep(FALSE, nrow(rows)) else
+    none & if (identical(target, "")) rows$name %in% was$name[is.na(was$output_id)] else TRUE
+  unplaced <- .grid_row_incomplete(.grid_kind(sheet), rows) | !(study | rows$output_id %in% names(sp$outputs))
   pending <- rows[unplaced, , drop = FALSE]
   rows <- rows[!unplaced, , drop = FALSE]
   if (identical(target, "") || is.na(target)) {
@@ -470,7 +492,20 @@
     rownames(a) <- rownames(b) <- NULL
     if (!identical(a, b)) p <- .grid_put(p, sheet, id, a, b)
   }
-  list(p = p, pending = pending)
+  list(p = p, pending = pending, numbered = numbered)
+}
+
+# A line typed without its number is the report's next one (a line's number
+# is its place in the file: there is none without); one that is no number is
+# refused
+.grid_number_lines <- function(rows, ids) {
+  bad <- rows$line[!is.na(rows$line) & !grepl("^[0-9]+$", rows$line)]
+  if (length(bad)) .stop_said("A line's number is a whole number, not %s.", bad[1L])
+  for (i in which(is.na(rows$line) & rows$output_id %in% ids)) {
+    n <- as.integer(rows$line[.is_id(rows$output_id, rows$output_id[i])])
+    rows$line[i] <- as.character(max(0L, n, na.rm = TRUE) + 1L)
+  }
+  rows
 }
 
 .grid_write_study <- function(p, sheet, was, now) {
@@ -487,7 +522,15 @@
 # One report's rows of one grid, as they were and as they are: the cells that
 # differ written into its object
 .grid_put <- function(p, sheet, id, was, now) {
-  if (.grid_kind(sheet) == "report") return(.grid_report_put(p, id, was, now))
+  switch(.grid_kind(sheet),
+         report = return(.grid_report_put(p, id, was, now)),
+         args = return(.grid_args_put(p, sheet, id, was, now)),
+         variables = return(.grid_variables_put(p, id, was, now)),
+         cells = return(.grid_cells_put(p, id, was, now)),
+         digits = return(if (nrow(now)) .grid_digits_put(p, id, now) else p),
+         columns = return(.grid_columns_put(p, id, was, now)),
+         styles = return(.grid_styles_put(p, id, was, now)),
+         header = return(.grid_header_put(p, id, was, now)))
   sp <- .pgs_spec(p)
   o <- sp$outputs[[id]]
   own <- .pgs_flat_page(o$page %||% list(), FALSE)
