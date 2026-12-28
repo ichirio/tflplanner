@@ -175,6 +175,11 @@
   # (the report sheets' grids again when step 3's form writes them: a grid
   # drawn before cannot write over it)
   page_ver <- shiny::reactiveVal(0L)
+  # each grid's rows as it holds them, and by grid and report the typed rows
+  # that cannot be placed yet (no report, no key)
+  shown <- new.env(parent = emptyenv())
+  pending <- new.env(parent = emptyenv())
+  shiny::observeEvent(study_open(), rm(list = ls(pending), envir = pending))
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
@@ -187,7 +192,10 @@
       # then; closed, the grid is taken away and no old one is left)
       if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
-      d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
+      d <- .grid_rows(shiny::isolate(rv$p), sh, tg)
+      # (and the rows typed with no report or key yet)
+      d <- rbind(d, pending[[paste(sh, tg)]][names(d)])
+      shown[[sh]] <- d
       if (!identical(tg, "")) d$output_id <- NULL
       ch <- .std_choices(sh)
       gc <- grid_choices(sh, meta_now())
@@ -208,9 +216,16 @@
       # series, the Page tab)
       ro <- .study_rows_read_only(sh, names(d), target())
       if (length(ro) && all(names(d) %in% ro)) return()
-      cand <- grid_write(set_sheet_rows(rv$p, sh, target(), d))
-      # (a grid drawn again sends its rows back with no edit: no write then)
-      if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand
+      tg <- target()
+      # (rows as they were drawn, sent back with no edit: nothing to write)
+      if (!identical(tg, "")) d$output_id <- rep(tg, nrow(d))
+      if (identical(.normalize_sheet(.drop_blank_rows(d), sh),
+                    .normalize_sheet(shown[[sh]], sh))) return()
+      w <- grid_write(.grid_write(rv$p, sh, tg, d))
+      if (is.null(w)) return()
+      pending[[paste(sh, tg)]] <- w$pending
+      shown[[sh]] <- .normalize_sheet(.drop_blank_rows(d), sh)
+      if (!identical(w$p, rv$p)) rv$p <- w$p
       # the table's builder shows the sheets: drawn again from them
       if (sh %in% table_sheets() && identical(active_page(), "builder")) {
         rv$bver <- rv$bver + 1L
@@ -259,13 +274,12 @@
       shiny::observeEvent(input[[paste0("band_own_", sh)]], {
         d <- inherited_rows(rv$p, sh, current())
         if (!nrow(d)) return()
-        d$output_id <- NULL
-        guarded(rv$p <- set_sheet_rows(rv$p, sh, current(), d))
+        guarded(rv$p <- .grid_write(rv$p, sh, current(), d)$p)
         bump()
       })
       shiny::observeEvent(input[[paste0("band_study_", sh)]], {
-        guarded(rv$p <- set_sheet_rows(rv$p, sh, current(),
-                                       sheet_rows(rv$p, sh, current())[0L, , drop = FALSE]))
+        guarded(rv$p <- .grid_write(rv$p, sh, current(),
+                                    .grid_rows(rv$p, sh, current())[0L, , drop = FALSE])$p)
         bump()
       })
     }
