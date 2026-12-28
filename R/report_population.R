@@ -680,17 +680,12 @@ set_report_population <- function(x, output_id, population) {
     v <- unique(a$population_id[.is_blank_v(a$parent)])
     if (length(v) == 1L && !.is_blank(v)) old <- v
   }
-  if (is.null(o$population)) o$population <- rep(NA_character_, nrow(o))
-  o$population[i] <- new
-  x$outputs <- o
-  # (a listing's row holds its set: the save writes it onto its data)
-  lr <- x$lf$listings
-  if (!is.null(lr) && "population_id" %in% names(lr)) {
-    mine <- !is.na(lr$output_id) & lr$output_id == output_id
-    if (any(mine)) {
-      lr$population_id[mine] <- new
-      x$lf$listings <- lr
-    }
+  # (a planner with a SPEC: written into the report's file and the TOC by
+  # .write_report_population())
+  if (is.null(x$spec)) {
+    if (is.null(o$population)) o$population <- rep(NA_character_, nrow(o))
+    o$population[i] <- new
+    x$outputs <- o
   }
   before <- .adata_rows(x, output_id)$data_id
   left <- character()

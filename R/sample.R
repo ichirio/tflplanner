@@ -345,8 +345,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     st$key[k] <- "source"
   }
   st$value[k] <- own
-  s$planner$ard$study <- st
-  if (is.na(s$planner$setup)) s$planner$setup <- .sample_setup_code
+  s$planner <- set_ard_rows(s$planner, "study", "", st)
+  if (is.na(s$planner$setup)) s$planner <- set_study_setup_text(s$planner, .sample_setup_code)
   s
 }
 

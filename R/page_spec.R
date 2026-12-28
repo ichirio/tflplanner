@@ -747,16 +747,41 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   append(lines, new, after = pos)
 }
 
-# One study part's file written from the spec (tflspec::tfl_write_study_part()),
-# and the view's study rows (blank and @<configuration>) of the report
-# sheets made again from it
-.spec_set_study_part <- function(p, part) {
+# One study part's (or several parts') file written from the spec's object
+# (`sp$study[[part]]`, changed by the caller: `sp <- .spec_now(p)`), as the lines
+# of what changed -- study.yml's keys the writer does not write kept as they are
+# (.keep_study_yml_keys()), data.yml and options.yml line by line as toc.yml is,
+# every comment as it was (R/study_object.R) -- and the view's study rows of
+# every sheet made again from the object, and the base with them
+# (.spec_view_study(): the study row, the setup code, the ARD's datasets,
+# populations and study sheets, the tokens), as .spec_view_output() does for a
+# report; then the report sheets' study rows (blank and @<configuration>).
+.spec_set_study_part <- function(p, part = .study_object_parts) {
   sp <- p$spec
-  rel <- file.path(study_layout()[["spec"]], paste0(part, ".yml"))
-  sp$text[[rel]] <- .study_part_lines(sp$study, part, old = sp$text[[rel]])
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
+  files <- names(sp$text)
+  for (k in part) {
+    if (!k %in% .study_object_parts) stop("A study part is study, data or options.", call. = FALSE)
+    rel <- if (identical(k, "study")) .study_file() else tflspec::.study_path(k)
+    old <- sp$text[[rel]]
+    lines <- .study_object_lines(sp$study, k, old = old)
+    if (identical(k, "study") && length(old)) lines <- .keep_study_yml_keys(lines, old)$lines
+    sp$text[[rel]] <- if (identical(k, "options") && !length(.options_kept(sp$study$options, sp$study$options))) {
+      # (no rounding and no company tokens: no options.yml)
+      NULL
+    } else {
+      # (a merge that could not be done writes the new lines whole: the comments of the file
+      # before are then copied by the save to spec/.backup/comments-<time>/, which says so,
+      # .keep_commented())
+      x <- .yaml_lines_changed(lines, old)
+      attr(x, "unmerged") <- NULL
+      x
+    }
+  }
+  # (the files in the order they were, unless one is new or gone)
+  if (!setequal(files, names(sp$text))) sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  .spec_view_study_page(p)
+  p <- .spec_view_study_page(p)
+  .spec_view_study(p)
 }
 
 # A study part's file text, as tflspec writes it from the study's spec.

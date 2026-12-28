@@ -831,7 +831,7 @@ add_standard_defaults <- function(x, study_id) {
     new <- std$ard[[sh]]
     new <- new[!new[[key]] %in% x$ard[[sh]][[key]], , drop = FALSE]
     if (nrow(new)) {
-      x$ard[[sh]] <- rbind(x$ard[[sh]], new[names(x$ard[[sh]])])
+      x <- set_ard_rows(x, sh, "", rbind(x$ard[[sh]], new[names(x$ard[[sh]])]))
       added <- c(added, sh)
     }
   }
@@ -868,30 +868,43 @@ add_standard_defaults <- function(x, study_id) {
   d
 }
 
-# A new study's planner with its rounding said: its own, else the company
-# standard's, else tflspec's default (the new study's options.yml always
-# says one, spec 1-1-5)
-.new_study_rounding <- function(p, std = company_standards()) {
-  r <- unname(p$study[["rounding"]] %||% NA_character_)
+# A new study's planner with its rounding said, in its object: its own, else the
+# company standard's, else tflspec's default (the new study's options.yml always
+# says one, spec 1-1-5).  `meta`: the study's fields, for a planner with no spec yet.
+.new_study_rounding <- function(p, std = company_standards(), meta = NULL) {
+  r <- unname(.forced_rounding_of(p))
   if (length(r) == 1L && !is.na(r) && nzchar(r)) return(p)
-  p$study[["rounding"]] <- .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
-  p
+  p <- .spec_ensure(p, meta)
+  .spec_set_rounding(p, .std_setting("rounding", default = tflspec::.rounding_default(), std = std))
+}
+
+# the rounding a planner says (its object's, else its view's), NA for none
+.forced_rounding_of <- function(p) {
+  r <- p$spec$study$options$rounding %||% p$study[["rounding"]]
+  if (is.null(r)) NA_character_ else r
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's
 # analysis sets and data catalog, from the company standards `std`
-# (company_standards() of one home: create_study() gives its home's)
-.standard_planner <- function(study_id, std = company_standards()) {
+# (company_standards() of one home: create_study() gives its home's).  The
+# study's own facts -- rounding, setup code, subject key, analysis sets, data
+# catalog, the company's tokens -- are put into its object at once (`meta`: the
+# study's fields; the object is made from them; `series`: its name, `series_tokens`:
+# the tokens of its series), the report sheets' rows are
+# the planner's.
+.standard_planner <- function(study_id, std = company_standards(), meta = list(study_id = study_id),
+                              series = NULL, series_tokens = list()) {
   s <- std
   p <- new_planner()
-  p <- .new_study_rounding(p, s)
-  su <- s$code_templates$code[match("setup", s$code_templates$name)]
-  if (length(su) && !is.na(su)) {
-    p$setup <- gsub("{STUDY_ID}", study_id, su, fixed = TRUE)
-  }
+  # (the series the study is made with: the bridge copies it, .planner_series())
+  p$series <- series
+  # (the company's words every report may say, and the series' that it gives
+  # a token the standards do not: .std_tokens())
+  tok <- .std_tokens(s, series_tokens)
   # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
   # study's id, canon 12-01)
-  for (sh in c(table_sheets(), report_sheets())) {
+  # (the tokens sheet is the object's: made from options.yml `tokens:` below)
+  for (sh in setdiff(c(table_sheets(), report_sheets()), "tokens")) {
     d <- s[[paste0("default_", sh)]]
     if (is.null(d) || !nrow(d)) next
     d <- .std_study_rows(d, sh)
@@ -900,28 +913,31 @@ add_standard_defaults <- function(x, study_id) {
     p$sheets[[sh]] <- .normalize_sheet(d, sh)
     if (sh == "report") p <- .old_program_default(p)
   }
-  p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
-                                                             tflspec::.subject_key(), std = s)
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
-  p$ard$populations <- .normalize_ard_sheet(po, "populations")
-  p$ard$datasets <- .normalize_ard_sheet(s$datasets, "datasets")
-  p
+  su <- s$code_templates$code[match("setup", s$code_templates$name)]
+  rounding <- .std_setting("rounding", default = tflspec::.rounding_default(), std = s)
+  id <- .std_setting("subject_id", tflspec::.subject_key(), std = s)
+  p <- .spec_ensure(p, meta)
+  .spec_study_edit(p, function(st) {
+    st <- tflspec::tfl_study_rounding(st, rounding)
+    if (length(su) && !is.na(su)) st$study <- .list_set_in(st$study, "setup", gsub("{STUDY_ID}", study_id, su, fixed = TRUE))
+    st$study <- .list_set_in(st$study, c("keys", "id"), id)
+    st <- .study_put_sheet(st, "populations", .normalize_ard_sheet(po, "populations"))
+    st <- .study_put_sheet(st, "datasets", .normalize_ard_sheet(s$datasets, "datasets"))
+    if (length(tok)) st$options$tokens <- tok
+    st
+  })
 }
 
-# A new study's planner with the company standards' default tokens
-# (COMPANY, ANALYSIS_TYPE ...: the standards' tokens sheet) in its spec:
-# spec/options.yml `tokens:`, the company's words every report may say
-# (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
-# row that says the same is not written to study.yml (.planner_sheets()),
-# so a study's own word is only one the study changed.  `meta`: the
-# study's fields and `created`.  `series`: the tokens of the study's series
-# (its options.yml `tokens:`): they take a token the company standards do
-# not give, or give only as the package's built-in default (COMPANY:
-# Company), so a company series' words reach its new study.  Only
-# create_study() calls it.
-.std_tokens_into_spec <- function(p, meta, std = company_standards(), series = list()) {
+# The company standards' default tokens (COMPANY, ANALYSIS_TYPE ...: the
+# standards' tokens sheet), spec/options.yml `tokens:`: the company's words
+# every report may say (canon 12-01).  `series`: the tokens of the study's
+# series (its options.yml `tokens:`): they take a token the company standards
+# do not give, or give only as the package's built-in default (COMPANY:
+# Company), so a company series' words reach its new study.
+.std_tokens <- function(std = company_standards(), series = list()) {
   d <- std$default_tokens
   tok <- list()
   if (!is.null(d) && nrow(d)) {
@@ -934,20 +950,5 @@ add_standard_defaults <- function(x, study_id) {
       tok[[k]] <- as.character(series[[k]])
     }
   }
-  if (!length(tok)) return(p)
-  # (the tokens sheet's study rows say the same: a row that differs from
-  # options.yml would be written to study.yml as the study's own word)
-  for (k in names(tok)) p <- set_study_token(p, k, tok[[k]])
-  p <- .spec_ensure(p, meta)
-  sp <- p$spec
-  sp$study$options$tokens <- tok
-  sp$text[[tflspec::.study_path("options")]] <- .study_part_lines(sp$study, "options")
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
-  # (bridged again with them: study.yml's `tokens:` without the rows that
-  # say the company's words)
-  sp$base <- NULL
-  p$spec <- sp
-  p <- .spec_sync(p, meta)
-  attr(p, "changed") <- NULL
-  p
+  tok
 }
