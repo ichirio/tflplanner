@@ -181,15 +181,55 @@
   list(head = body[seq_len(from[1L] - 1L)], items = Map(function(x, y) body[x:y], from, to), ind = at + 2L)
 }
 
+# an entry's lines with its `- ` as spaces, and back
+.yaml_undash <- function(x, indent) {
+  i <- grep("^ *- ", x)[1L]
+  x[i] <- paste0(strrep(" ", indent), substring(x[i], indent + 1L))
+  x
+}
+.yaml_dash <- function(x, indent) {
+  i <- which(nzchar(trimws(x)) & !grepl("^[[:space:]]*#", x))[1L]
+  x[i] <- paste0(strrep(" ", indent - 2L), "- ", substring(x[i], indent + 1L))
+  x
+}
+
+# A changed key's lines (`new`) with the comment at the end of its old line
+.yaml_with_note <- function(new, old, was) {
+  if (length(new) != 1L || length(old) != 1L || !grepl("[[:space:]]#", old)) return(new)
+  bare <- sub("[[:space:]]+#.*$", "", old)
+  v <- tryCatch(.yaml_strict(trimws(bare))[[1L]], error = function(e) NULL)
+  if (identical(v, was)) paste0(new, substring(old, nchar(bare) + 1L)) else new
+}
+
+# One entry's old lines with its changed keys' lines (`chunks`, the
+# writer's), the keys gone left out and the new ones at its end
+.yaml_item_changed <- function(lines, was, chunks, now, indent) {
+  mine <- .yaml_key_chunks(.yaml_undash(lines, indent), indent)
+  if (!setequal(names(mine), names(was)) || !all(names(now) %in% names(chunks))) .yaml_unmerged("an entry's keys are not one line each")
+  # (the blank and comment lines after the last key: the entry's end)
+  last <- mine[[length(mine)]]
+  n <- max(which(nzchar(trimws(last)) & !grepl("^[[:space:]]*#", last)))
+  end <- last[-seq_len(n)]
+  mine[[length(mine)]] <- last[seq_len(n)]
+  above <- function(x) x[seq_len(which(!grepl("^[[:space:]]*#", x))[1L] - 1L)]
+  keep <- lapply(intersect(names(mine), names(now)), function(k) {
+    if (identical(.yaml_norm(was[k]), .yaml_norm(now[k]))) return(mine[[k]])
+    up <- above(mine[[k]])
+    c(up, .yaml_with_note(chunks[[k]], mine[[k]][setdiff(seq_along(mine[[k]]), seq_along(up))], was[[k]]))
+  })
+  more <- chunks[setdiff(names(now), names(mine))]
+  .yaml_dash(c(unlist(keep), unlist(more, use.names = FALSE), end), indent)
+}
+
 # A list of maps' lines `new` over `old`, entry by entry on the first key of an
 # entry (the id: `id`, `dataset`): an entry with the same value keeps its lines,
 # one that changed keeps its old lines but for the keys that changed
-# (.toc_item()), a new one is its new lines, one that is not in `new` is gone
+# (.yaml_item_changed()), a new one is its new lines, one that is not in `new` is gone
 .yaml_list_changed <- function(new, old) {
   eo <- .yaml_entries(old)
   en <- .yaml_entries(new)
   parse <- function(e) lapply(e$items, function(x) {
-    y <- .yaml_strict(.toc_undash(x[!.yaml_comment(x)], e$ind))
+    y <- .yaml_strict(.yaml_undash(x[!.yaml_comment(x)], e$ind))
     if (!is.list(y) || is.null(names(y))) .yaml_unmerged("an entry that is not a map")
     y
   })
@@ -210,11 +250,11 @@
   }
   items <- lapply(seq_along(kn), function(n) {
     k <- at[n]
-    if (is.na(k)) return(.toc_dash(shift(.toc_undash(en$items[[n]], en$ind)), eo$ind))
+    if (is.na(k)) return(.yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
     if (identical(.yaml_norm(vo[[k]]), .yaml_norm(vn[[n]]))) return(eo$items[[k]])
-    chunks <- lapply(.yaml_key_chunks(.toc_undash(en$items[[n]], en$ind), en$ind), shift)
-    tryCatch(.toc_item(eo$items[[k]], vo[[k]], chunks, vn[[n]], eo$ind),
-             tfl_yaml_unmerged = function(e) .toc_dash(shift(.toc_undash(en$items[[n]], en$ind)), eo$ind))
+    chunks <- lapply(.yaml_key_chunks(.yaml_undash(en$items[[n]], en$ind), en$ind), shift)
+    tryCatch(.yaml_item_changed(eo$items[[k]], vo[[k]], chunks, vn[[n]], eo$ind),
+             tfl_yaml_unmerged = function(e) .yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
   })
   c(eo$head, unlist(items))
 }
