@@ -59,33 +59,82 @@
   ch <- sh[!vapply(sh, function(s) .same_ard_rows(before$ard[[s]], after$ard[[s]]), NA)]
   if (!length(ch)) return(NULL)
   .spec_study_edit(before, function(st) {
-    for (s in ch) st <- .study_put_sheet(st, s, after$ard[[s]])
+    for (s in ch) st <- .study_put_sheet(st, s, after$ard[[s]], before$ard[[s]])
     st
   })
 }
 
-# One study sheet's rows as the study's object: data.yml's `datasets:` and
-# `populations:` (tflspec's own row conversion), study.yml's `keys:` (the ADaM
-# levels' key is a setting)
-.study_put_sheet <- function(st, sheet, rows) {
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  conv <- .tflspec_fn(".conv_rows")
-  none <- function(...) NULL
-  if (identical(sheet, "datasets")) {
-    st$data$datasets <- if (nrow(rows)) conv(rows, none, NA, "datasets")
-  } else if (identical(sheet, "populations")) {
-    st$data$populations <- if (nrow(rows)) {
-      conv(rows, none, NA, "populations", r_cols = c("where", "derive"), rename = c(population_id = "id"))
-    }
+# One study sheet's rows `now` as the study's object (`was`: the rows the object had):
+# each entry (a dataset, a population) is the object's own where its row did not change,
+# its row's changed cells put onto it where one did (what the sheet has no column for --
+# a `where:` map, a key of its own, a comment's line -- stays), a new row is a new entry,
+# a row gone is gone.  data.yml's `datasets:` and `populations:` (tflspec's own row
+# conversion), study.yml's `keys:` (the ADaM levels' key is a setting).
+.study_put_sheet <- function(st, sheet, now, was = NULL) {
+  now <- .drop_blank_rows(as.data.frame(now, stringsAsFactors = FALSE))
+  if (!is.null(was)) was <- .drop_blank_rows(as.data.frame(was, stringsAsFactors = FALSE))
+  if (sheet %in% c("datasets", "populations")) {
+    st$data[[sheet]] <- .study_entries_put(st$data[[sheet]], sheet, was, now)
   } else {
-    ok <- !is.na(rows$key) & nzchar(rows$key) & !is.na(rows$value)
-    v <- stats::setNames(as.list(rows$value[ok]), rows$key[ok])
+    ok <- !is.na(now$key) & nzchar(now$key) & !is.na(now$value)
+    v <- stats::setNames(as.list(now$value[ok]), now$key[ok])
     lv <- v[["adam_levels"]]
     v[["adam_levels"]] <- NULL
     y <- st$study %||% list()
+    # (a key whose value did not change keeps the value the file has)
+    for (k in names(v)) {
+      w <- if (!is.null(was)) was$value[match(k, was$key)] else NA_character_
+      if (!is.na(w) && identical(w, v[[k]]) && !is.null(y$keys[[k]])) v[[k]] <- y$keys[[k]]
+    }
     y$keys <- if (length(v)) v
     st$study <- .list_set_in(y, c("settings", "adam_levels"), lv)
   }
   if (!length(st$data)) st$data <- list()
   st
+}
+
+# The entries `old` of data.yml's `datasets:` / `populations:` for the rows `now`
+# (`was`: the rows the entries made, as the sheet showed them): a row is matched to
+# its entry by its id; one with another id and the same cells otherwise is a renamed
+# entry; the order is `now`'s
+.study_entries_put <- function(old, sheet, was, now) {
+  if (!nrow(now)) return(NULL)
+  id_col <- if (sheet == "datasets") "dataset" else "population_id"
+  id_key <- if (sheet == "datasets") "dataset" else "id"
+  conv <- .tflspec_fn(".conv_rows")
+  make <- function(r) {
+    if (identical(sheet, "datasets")) return(conv(r, function(...) NULL, NA, "datasets")[[1L]])
+    conv(r, function(...) NULL, NA, "populations", r_cols = c("where", "derive"), rename = c(population_id = "id"))[[1L]]
+  }
+  old_ids <- vapply(old %||% list(), function(e) as.character(e[[id_key]] %||% NA_character_)[1L], "")
+  was_ids <- if (!is.null(was)) as.character(was[[id_col]]) else character()
+  used <- rep(FALSE, length(was_ids))
+  from <- rep(NA_integer_, nrow(now))
+  for (r in seq_len(nrow(now))) {
+    k <- match(as.character(now[[id_col]][r]), was_ids)
+    if (!is.na(k) && !used[k]) {
+      from[r] <- k
+      used[k] <- TRUE
+    }
+  }
+  rest <- function(d, i) d[i, setdiff(names(d), id_col), drop = FALSE]
+  for (r in which(is.na(from))) {
+    cand <- which(!used & vapply(seq_along(was_ids), function(k) .same_ard_rows(rest(was, k), rest(now, r)), NA))
+    if (length(cand)) {
+      from[r] <- cand[1L]
+      used[cand[1L]] <- TRUE
+    }
+  }
+  lapply(seq_len(nrow(now)), function(r) {
+    made <- make(now[r, , drop = FALSE])
+    k <- from[r]
+    e <- if (!is.na(k)) old[[match(was_ids[k], old_ids)]]
+    if (is.null(e)) return(made)
+    if (.same_ard_rows(was[k, , drop = FALSE], now[r, , drop = FALSE])) return(e)
+    w <- was[k, , drop = FALSE]
+    n <- now[r, , drop = FALSE]
+    names(w)[names(w) == "population_id"] <- "id"
+    names(n)[names(n) == "population_id"] <- "id"
+    .cells_onto(e, w, n, made)
+  })
 }

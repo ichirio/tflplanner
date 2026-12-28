@@ -44,11 +44,16 @@
   yaml::yaml.load(paste(lines, collapse = "\n"), handlers = h)
 }
 
-# a read YAML with the keys of every map in one order
-.yaml_norm <- function(x) {
+# a read YAML with the keys of every map in one order; in a condition (`where:`) a
+# plain scalar is its text, as tflspec reads it (`SAFFL: Y` and `SAFFL: 'Y'` are one condition)
+.yaml_norm <- function(x, in_where = FALSE) {
   if (is.list(x)) {
-    x <- lapply(x, .yaml_norm)
-    if (!is.null(names(x))) x <- x[order(names(x), method = "radix")]
+    nm <- names(x)
+    x <- lapply(seq_along(x), function(i) .yaml_norm(x[[i]], in_where || isTRUE(nm[i] %in% .where_args)))
+    names(x) <- nm
+    if (!is.null(nm)) x <- x[order(names(x), method = "radix")]
+  } else if (in_where && is.character(x)) {
+    attr(x, "plain") <- NULL
   }
   x
 }
@@ -196,8 +201,15 @@
   kn <- key(vn)
   if (anyNA(ko) || anyNA(kn) || anyDuplicated(ko) || anyDuplicated(kn)) .yaml_unmerged("entries with no one id")
   shift <- function(x) ifelse(nzchar(x), paste0(strrep(" ", eo$ind), substring(x, en$ind + 1L)), x)
+  # (an entry whose id is another and the rest the same is the old one, renamed)
+  at <- match(kn, ko)
+  rest <- function(e) .yaml_norm(e[setdiff(names(e), id)])
+  for (n in which(is.na(at))) {
+    free <- setdiff(seq_along(ko)[vapply(vo, function(e) identical(rest(e), rest(vn[[n]])), NA)], at)
+    if (length(free)) at[n] <- free[1L]
+  }
   items <- lapply(seq_along(kn), function(n) {
-    k <- match(kn[n], ko)
+    k <- at[n]
     if (is.na(k)) return(.toc_dash(shift(.toc_undash(en$items[[n]], en$ind)), eo$ind))
     if (identical(.yaml_norm(vo[[k]]), .yaml_norm(vn[[n]]))) return(eo$items[[k]])
     chunks <- lapply(.yaml_key_chunks(.toc_undash(en$items[[n]], en$ind), en$ind), shift)

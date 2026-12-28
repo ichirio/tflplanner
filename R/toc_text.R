@@ -94,7 +94,7 @@
   mine[[length(mine)]] <- last[seq_len(n)]
   above <- function(x) x[seq_len(which(!grepl("^[[:space:]]*#", x))[1L] - 1L)]
   keep <- lapply(intersect(names(mine), names(now)), function(k) {
-    if (identical(was[[k]], now[[k]])) return(mine[[k]])
+    if (identical(.yaml_norm(was[k]), .yaml_norm(now[k]))) return(mine[[k]])
     up <- above(mine[[k]])
     c(up, .toc_with_note(chunks[[k]], mine[[k]][setdiff(seq_along(mine[[k]]), seq_along(up))], was[[k]]))
   })
