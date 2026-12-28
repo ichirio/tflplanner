@@ -1,0 +1,73 @@
+# From one report to another: what is made for the report opened is made
+# once, and made again only when something it is made from is another
+
+switch_study <- function(home) {
+  s <- suppressMessages(sample_study_copy(home))
+  for (id in c("T-SW-1", "T-SW-2")) {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+      id, "table", label = id,
+      template = list(name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A"))), "SAF")
+    s$planner <- .spec_add_output(s$planner, o, label = id, population = "SAF")
+  }
+  suppressWarnings(suppressMessages(save_study(s, home = home)))
+}
+
+test_that("a report opened is resolved once for all that reads it; an edit resolves and draws it again", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  asked <- character()
+  resolve <- tflspec::tfl_resolve_output
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
+    if (!...length()) asked <<- c(asked, rlang::hash(list(output, study)))
+    resolve(output, study, ...)
+  }, .package = "tflspec")
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    now <- function(id) sum(asked == rlang::hash(list(rv$p$spec$outputs[[id]], rv$p$spec$study)))
+    .resolved_cache$kept <- NULL
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    expect_match(output$tpl_card$html, "tpl_bound_content", fixed = TRUE)
+    expect_identical(now("T-SW-1"), 1L)
+    session$setInputs(target = "T-SW-2")
+    expect_identical(now("T-SW-2"), 1L)
+    session$setInputs(target = "T-SW-1")
+    expect_identical(now("T-SW-1"), 1L)
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "None here")
+    expect_identical(now("T-SW-1"), 1L)
+    expect_match(output$tpl_card$html, 'value="None here"', fixed = TRUE)
+  }))
+})
+
+test_that("a report kept resolved is made again for another report, study or copy of the series", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  n <- 0L
+  resolve <- tflspec::tfl_resolve_output
+  local_mocked_bindings(tfl_resolve_output = function(...) {
+    n <<- n + 1L
+    resolve(...)
+  }, .package = "tflspec")
+  p <- s$planner
+  .resolved_cache$kept <- NULL
+  # (what the card, its rule, its data rows and the cards' scope ask)
+  ask <- function() {
+    was <- n
+    .tpl_rule_missing(p, "T-SW-1")
+    .tpl_filled(p, "T-SW-1")
+    .dcard_tpl(p$spec$outputs[["T-SW-1"]], p$spec$study)
+    .cards_scope_set(p$spec$outputs[["T-SW-1"]], p$spec$study)
+    n - was
+  }
+  withr::defer(.cards_scope_set(NULL))
+  expect_identical(ask(), 1L)
+  expect_identical(ask(), 0L)
+  p$spec$outputs[["T-SW-1"]]$template$args$by <- "TRT01P"
+  expect_identical(ask(), 1L)
+  p$spec$study$study$settings$note <- "another"
+  expect_identical(ask(), 1L)
+  f <- list.files(.series_copy_root(p$spec$study$dir), "^t_shift[.]yml$", recursive = TRUE, full.names = TRUE)
+  expect_length(f, 1L)
+  cat("\n# another\n", file = f, append = TRUE)
+  expect_identical(ask(), 1L)
+})
