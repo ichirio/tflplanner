@@ -64,3 +64,24 @@ test_that("the fingerprints are worked out in one go for all reports; one that c
   expect_identical(.fig_ard_why(s, ids, roots = stats::setNames(rep(s$path, length(ids)), ids)), want)
   expect_identical(n, 1L + length(ids))
 })
+
+test_that("reports with no ARD are no error of a pass: it is kept, and an edit of one reads its row alone", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  new_study("NONE", planner = add_output(p, "T2", type = "table", description = "two"))
+  s <- open_study("NONE")
+  expect_identical(nrow(.latest_attempt(s, character(), "ard")), 0L)
+  expect_identical(NROW(.ard_status(s, "run", only = "T1")), 0L)
+  expect_silent(was <- .report_marks_next(s))
+  expect_false(is.null(was$files))
+  asked <- NULL
+  real <- .report_marks_rows
+  testthat::local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
+    asked <<- ids
+    real(study, ids, ard)
+  })
+  s$planner <- set_sheet_rows(s$planner, "titles", "T1", data.frame(line = "1", center = "A title"))
+  expect_silent(now <- .report_marks_next(s, was = was))
+  expect_identical(asked, "T1")
+  expect_false(is.null(now$files))
+})
