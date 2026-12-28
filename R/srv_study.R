@@ -100,6 +100,13 @@
     }
     d
   }
+  # A grid's edit written: refused, the grids show what the study holds at
+  # once, never the value that was not taken
+  grid_write <- function(expr) {
+    v <- guarded(expr)
+    if (is.null(v)) grids_drawn(grids_drawn() + 1L)
+    v
+  }
   # whether a study is open: what changes is the answer, not each copy of
   # the study a save makes (as a reactive(), a save made every output that
   # asks -- most of them -- be drawn again)

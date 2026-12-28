@@ -153,8 +153,8 @@
     }
     full <- ard_rows(rv$p, "datasets", "")
     shown <- ds_keys(full) %in% ds_shown$keys
-    guarded(rv$p <- set_ard_rows(rv$p, "datasets", "",
-                                 .datasets_put_back(full, d, data_pill(), shown)))
+    if (is.null(grid_write(rv$p <- set_ard_rows(
+      rv$p, "datasets", "", .datasets_put_back(full, d, data_pill(), shown))))) return()
     ds_shown$keys <- ds_keys(d)
     # a row typed whose file is not there: it leaves the list when the list
     # is drawn again (said once a row)

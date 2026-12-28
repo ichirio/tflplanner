@@ -142,13 +142,14 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
   if (identical(lines[[k]]$population, if (has) population[1L])) return(p)
   lines[[k]]$population <- if (has) population[1L]
   toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  i <- match(output_id, p$outputs$output_id)
-  if (!is.na(i) && !is.null(p$outputs$population)) p$outputs$population[i] <- if (has) population[1L] else NA
+  p$spec <- .spec_put_toc(p$spec, toc)
+  # (in the view and the base: written here, nothing for a sync to bridge)
+  put <- function(d) {
+    i <- match(output_id, d$output_id)
+    if (!is.na(i) && !is.null(d$population)) d$population[i] <- if (has) population[1L] else NA
+    d
+  }
+  p$outputs <- put(p$outputs)
+  if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
   p
 }

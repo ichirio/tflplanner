@@ -134,7 +134,8 @@
       if (by_report && !identical(tg, "") && !is.na(tg)) d$output_id <- NULL
       grids_drawn()
       .grid(d, sh, key(), shiny::isolate(ard_choices(sh)),
-            closed = .ard_closed_columns, select = by_report)
+            closed = .ard_closed_columns, select = by_report,
+            locked_rows = if (by_report) which(d$output_id %in% .tpl_report_ids(shiny::isolate(rv$p))))
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]
@@ -145,11 +146,9 @@
       if (is.null(d)) return()
       tg <- tg_of()
       was <- if (by_report) ard_rows(rv$p, sh, tg)$method
-      guarded({
-        rv$p <- set_ard_rows(rv$p, sh, tg, d)
-        # a function chosen whose package is not installed: kept, and said
-        if (by_report) .need_ard_methods(setdiff(d$method, was))
-      })
+      if (is.null(grid_write(rv$p <- set_ard_rows(rv$p, sh, tg, d)))) return()
+      # a function chosen whose package is not installed: kept, and said
+      if (by_report) guarded(.need_ard_methods(setdiff(d$method, was)))
     })
   })
   # 1-1's sheet: the analysis data the report reads, edited in their place
@@ -180,7 +179,7 @@
     if (is.null(d)) return()
     p <- rv$p
     before <- .adata_rows(p, ard_target())
-    if (is.null(guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
+    if (is.null(grid_write(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
     adata_follow(before)
   })
   output$ard_methods <- DT::renderDT({
@@ -231,6 +230,14 @@
   st_say <- function(text, blocks = TRUE, fields = NULL) {
     st_msg(if (!is.null(text)) list(text = text, blocks = blocks, fields = fields))
     invisible()
+  }
+  # the planner with the form's rows in the report's SPEC (`f(p)`: the rows);
+  # NULL when they cannot be written, said in the form
+  st_put <- function(f) {
+    tryCatch(.ard_edit(rv$p, f), error = function(e) {
+      st_say(.error_text(e, t))
+      NULL
+    })
   }
   st_write <- function(p, new_id, redraw = FALSE) {
     if (.same_planner(p, rv$p)) return(FALSE)

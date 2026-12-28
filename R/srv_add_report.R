@@ -73,7 +73,7 @@
     pop <- input$modal_pop %||% ""
     if (!is.null(p2) && nzchar(pop)) {
       p2 <- guarded(set_report_population(p2, id, pop))
-      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
+      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- attr(p2, "left_of") <- NULL
     }
     after_id_change(p2, id)
     # the new report's own tab
@@ -451,7 +451,7 @@
     # below -- styles have no set of their own)
     if (!is.null(p2) && nzchar(pop)) {
       p2 <- guarded(set_report_population(p2, id, pop))
-      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
+      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- attr(p2, "left_of") <- NULL
     }
     after_id_change(p2, id)
     if (!is.null(p2)) {

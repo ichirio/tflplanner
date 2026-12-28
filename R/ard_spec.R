@@ -261,7 +261,9 @@
 #'   or `study`.
 #' @param output_id A report, or `""` / `NA` for every row.
 #' @param rows The rows, edited.
-#' @return `ard_rows()`: a data frame; `set_ard_rows()`: the `tflplanner`.
+#' @return `ard_rows()`: a data frame; `set_ard_rows()`: the `tflplanner`,
+#'   the change written into the report's SPEC.  The analyses of a report
+#'   made from a template are its template's: changing them is an error.
 #' @examples
 #' x <- new_planner()
 #' ard_rows(x, "datasets")  # the datasets of the ARD definition (none yet)
@@ -315,6 +317,11 @@ ard_rows <- function(x, sheet, output_id = "") {
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
+  .ard_edit(x, function(x) .put_ard_rows(x, sheet, output_id, rows))
+}
+
+# ... the rows of the view alone (.spec_view_output(): made from the SPEC)
+.put_ard_rows <- function(x, sheet, output_id = "", rows) {
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   whole <- !sheet %in% c(.ard_report_sheets, "analysis_data") || identical(output_id, "") ||
     is.na(output_id)
