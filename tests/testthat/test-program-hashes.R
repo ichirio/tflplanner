@@ -9,6 +9,9 @@ hashes_fresh <- function() {
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
   .ard_spec_cache$kept <- NULL
+  .own_common$study <- NULL
+  for (e in list(.code_spec_cache, .hand_over_cache)) rm(list = ls(e, all.names = TRUE), envir = e)
+  tflspec:::.ard_inner_memo$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
@@ -468,4 +471,43 @@ test_that("an own ARD function file edited: a save writes the ARD programs with 
   t0 <- file.mtime(prog)
   suppressMessages(save_study(open_study(s$path)))
   expect_identical(file.mtime(prog), t0)
+})
+
+test_that("a report's ARD program is recorded for its key: a changed series file, data.yml, code list or library makes it again in a new session", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  hashes_no_defs(s$path)
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  hashes_title_save(s$meta$study_id)
+  recorded <- function(lists_of = NULL) {
+    hashes_fresh()   # (a new session: nothing kept in memory)
+    p <- open_study(s$meta$study_id)$planner
+    id <- .ard_report_ids(p)[[1L]]
+    obj <- .ard_hand_over(p)
+    lo <- lists_of %||% .ard_rows_by_report(.study_codelists(p))
+    .with_study_code(.code_hash_pass(.ard_program_recorded(obj, id, s$path, lo, .ard_src_md5(obj, id, s$path))))
+  }
+  expect_true(recorded())
+  # a library changed (the record's environment)
+  with_mocked_bindings(expect_false(recorded()), .code_hash_env = function(...) list(changed = TRUE))
+  # a code list changed
+  p <- open_study(s$meta$study_id)$planner
+  cl <- .study_codelists(p)
+  if (is.data.frame(cl) && nrow(cl)) {
+    cl[[names(cl)[ncol(cl)]]][[1L]] <- "changed by a test"
+    expect_false(recorded(.ard_rows_by_report(cl)))
+  }
+  # a file of the series' copy and the study's data catalog changed, one after the other
+  for (f in c(file.path(s$path, "spec", "series", list.files(file.path(s$path, "spec", "series"))[[1L]], "ard_methods.yml"),
+              file.path(s$path, "spec", "data.yml"))) {
+    skip_if_not(file.exists(f))
+    was <- readBin(f, "raw", file.size(f))
+    cat("\n# changed by a test\n", file = f, append = TRUE)
+    expect_false(recorded(), info = basename(f))
+    writeBin(was, f)
+    expect_true(recorded(), info = basename(f))
+  }
 })
