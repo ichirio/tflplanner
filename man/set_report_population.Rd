@@ -19,18 +19,24 @@ added) and \code{left}.
 }
 \description{
 The one value the report list, the TOC and step 1 share: \code{set_report_population()}
-writes it, makes the analysis data of the set's subjects (\verb{adsl_<set>})
-when there is none, and moves the report's analyses from the set it had
-to the new one: the data of the old set's subjects, and the data kept to
-them, to the new set's (found, or made with the same definition); an
-analysis of a dataset and the old set to the new set.  An analysis data
-of another kind (made from another analysis data, written as R) is left
-as it is and named in attribute \code{left}.  Analysis data are the study's:
-none is removed.  The set is written where the report's data keeps it:
+writes it on the report's own analysis data, as step 1's form does: the
+data that carry the set it had take the new one (data of another set, a
+denominator, keep theirs), and the analyses that read them, or name that
+set themselves, follow.  A
+report of no set gets it on its subjects' data -- of several, the one
+\code{BIGN} counts; its other data of all subjects, and the analyses with
+another set of their own, are named in attribute \code{left}.  A report with no analysis data yet has the set's made
+(\verb{adsl_<set>}, attribute \code{made}), and so has a report that is in no SPEC
+file yet, whose analyses move to it.  The set is written where the report's data keeps it:
 a listing's row (its \code{population_id}); in the study's YAML spec, a
 figure's and a listing's data (\code{data: population}), a table's subjects
 rows or its template's set argument (never \verb{common:}), and the report's
 TOC line with it.
+
+Taking the set off (\code{NA}) stops, with nothing changed, when it could not be
+put back as it was -- more than one data or analysis of the report carry it, or the
+report has data of another set too: change the set of each data instead --
+and when the report's template needs a set.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

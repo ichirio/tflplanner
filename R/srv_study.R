@@ -100,6 +100,13 @@
     }
     d
   }
+  # A grid's edit written: refused, the grids show what the study holds at
+  # once, never the value that was not taken
+  grid_write <- function(expr) {
+    v <- guarded(expr)
+    if (is.null(v)) grids_drawn(grids_drawn() + 1L)
+    v
+  }
   # whether a study is open: what changes is the answer, not each copy of
   # the study a save makes (as a reactive(), a save made every output that
   # asks -- most of them -- be drawn again)
@@ -1929,6 +1936,10 @@
     set_study(s)
     if (identical(input$ns_from, "sample")) rv$next_steps <- TRUE
     notify(sprintf(t("Created %s"), s$meta$study_id))
+    # (what the study copied from has and the copy needs, until it is closed)
+    for (m in if (identical(input$ns_from, "study")) .study_copy_left(src$planner, t)) {
+      notify(m, "warning", duration = Inf)
+    }
     bslib::nav_select("nav", "outputs")
   })
   # -- the next steps, once: after the sample is made, where to look ------

@@ -280,7 +280,15 @@ test_that("plan_labels(): the labels of the columns the plan makes are the item'
   # (the report's YAML says it; the data's code lists as they were)
   o <- .spec_output(q, id)
   pl <- Filter(function(x) identical(x$fn, "plan_labels"), o$content)[[1L]]
-  expect_identical(pl$args$subgroup, c(ALL = "All Subjects", SEX = "Sex"))
+  # (held as its file gives it, and the program says the labels as they were)
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  again <- Filter(function(x) identical(x$fn, "plan_labels"), tflspec::tfl_read_output(f)$content)[[1L]]
+  expect_identical(pl$args$subgroup, list(ALL = "All Subjects", SEX = "Sex"))
+  expect_identical(pl$args$subgroup, again$args$subgroup)
+  expect_match(paste(unlist(program_code(q, id)), collapse = "\n"),
+               'subgroup = c(ALL = "All Subjects", SEX = "Sex")', fixed = TRUE)
   cl <- sheet_rows(q, "codelists", id)
   keep <- cl[cl$variable %in% before$variable, names(before)]
   expect_identical(keep$label, before$label)
