@@ -18,14 +18,16 @@
   from <- .store_dir(id, home)
   if (!dir.exists(from)) return(invisible(FALSE))
   if (length(path) == 1L && nzchar(path) && dir.exists(path) &&
-      .copy_store(from, .kept_dir(path))) return(invisible(TRUE))
+      !length(.copy_store(from, .kept_dir(path)))) return(invisible(TRUE))
   to <- .kept_home_dir(id, home)
   if (dir.exists(to)) {
     file.rename(to, tempfile(paste0(id, format(Sys.time(), "-%Y%m%d%H%M%S-")), dirname(to)))
   }
-  invisible(.copy_store(from, to))
+  invisible(!length(.copy_store(from, to)))
 }
 
+# The store copied; the names of the files that are not at `to` whole (by
+# their size): none, all is there
 .copy_store <- function(from, to) {
   unlink(to, recursive = TRUE)
   dir.create(to, recursive = TRUE, showWarnings = FALSE)
@@ -35,7 +37,7 @@
   }
   f <- list.files(from, recursive = TRUE)
   f <- f[!startsWith(f, "ard/")]
-  identical(file.size(file.path(from, f)), file.size(file.path(to, f)))
+  f[!(file.size(file.path(from, f)) == file.size(file.path(to, f))) %in% TRUE]
 }
 
 # The kept store back in the home: its saved state, history and draft.
@@ -51,18 +53,16 @@
                  error = function(e) NULL)
   if (is.null(st) || !identical(st$meta$study_id, id)) return(FALSE)
   to <- .store_dir(id, home)
-  dir.create(file.path(to, "history"), recursive = TRUE, showWarnings = FALSE)
-  for (f in list.files(file.path(from, "history"), full.names = TRUE)) {
-    file.copy(f, file.path(to, "history"), copy.date = TRUE)
-  }
-  if (file.exists(file.path(from, "draft.json"))) {
-    file.copy(file.path(from, "draft.json"), to, copy.date = TRUE)
-  }
-  # the kept state comes back as it was; register_study() then compares
+  # the kept store comes back as it was; register_study() then compares
   # the definition files with its record (#274): an edit made while the
   # study was off the list is read and taken in, the kept state going to
-  # the history
-  file.copy(sf, to, overwrite = TRUE, copy.date = TRUE)
+  # the history.  The old folder goes only once every file is in the home
+  bad <- .copy_store(from, to)
+  if (length(bad)) {
+    unlink(to, recursive = TRUE)
+    stop("Study '", id, "' is not registered: these files of its saved state could not be copied from ",
+         from, " (all of them are still there): ", paste(bad, collapse = ", "), ".", call. = FALSE)
+  }
   unlink(from, recursive = TRUE)
   TRUE
 }

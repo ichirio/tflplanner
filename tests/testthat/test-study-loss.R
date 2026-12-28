@@ -95,6 +95,32 @@ test_that("unregistering a study whose folder is out of reach keeps its history 
   expect_false(dir.exists(.kept_home_dir("UL", home)))
 })
 
+test_that("a kept state that cannot be copied back whole: registering stops, and it is all still there", {
+  skip_on_os("windows")
+  home <- sl_home()
+  s <- suppressMessages(new_study("UC", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
+  s$planner$outputs$description[1] <- "second save"
+  s <- suppressMessages(save_study(s, home = home))
+  s$planner$outputs$description[1] <- "not saved yet"
+  .write_draft(s, home)
+  unregister_study("UC")
+  kept <- .kept_dir(s$path)
+  files <- list.files(kept, recursive = TRUE)
+  f <- file.path(kept, "history", list.files(file.path(kept, "history"))[1L])
+  Sys.chmod(f, "000")
+  on.exit(Sys.chmod(f, "644"), add = TRUE)
+  skip_if(file.access(f, 4L) == 0L, "this user reads every file")
+  expect_error(suppressWarnings(suppressMessages(register_study(s$path))), basename(f), fixed = TRUE)
+  expect_identical(list.files(kept, recursive = TRUE), files)
+  expect_false("UC" %in% list_studies()$study_id)
+  # the file reads again: the study comes back with its history and draft
+  Sys.chmod(f, "644")
+  suppressMessages(register_study(s$path))
+  expect_true(basename(f) %in% list.files(file.path(.store_dir("UC", home), "history")))
+  expect_identical(.read_draft("UC", home)$planner$outputs$description[1], "not saved yet")
+  expect_false(dir.exists(kept))
+})
+
 test_that("a study whose state can be kept nowhere stays registered", {
   home <- sl_home()
   s <- suppressMessages(new_study("UK"))
