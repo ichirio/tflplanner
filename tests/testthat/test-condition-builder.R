@@ -12,14 +12,13 @@ test_that("a condition is read into rows and written back the same", {
             'A %in% c(1, 2)',
             'is.na(DTHDT)')
   for (e in same) expect_identical(.cond_write(.cond_parse(e)), e, info = e)
-  # written another way: the same rows
-  expect_identical(.cond_tidy("SAFFL!='Y'"), '!(SAFFL %in% "Y")')
-  expect_identical(.cond_tidy('SAFFL  ==  "Y"&AGE>=65'), 'SAFFL == "Y" & AGE >= 65')
-  expect_identical(.cond_tidy('PARAMCD %in% "ALT"'), 'PARAMCD == "ALT"')
-  # not equal keeps the blanks: !(x %in% ...)
-  r <- .cond_parse('SAFFL != "Y"')
-  expect_identical(r$op, "!=")
-  expect_identical(.cond_write(r), '!(SAFFL %in% "Y")')
+  # written another way: its own words
+  for (e in c("SAFFL!='Y'", 'SAFFL  ==  "Y"&AGE>=65', 'PARAMCD %in% "ALT"', 'SAFFL != "Y"')) {
+    expect_identical(.cond_write(.cond_parse(e)), e, info = e)
+  }
+  expect_identical(.cond_parse('SAFFL != "Y"')$op, "!=")
+  # not equal made here keeps the blanks: !(x %in% ...)
+  expect_identical(.cond_write(.cond_row(1, "SAFFL", "!=", "Y")), '!(SAFFL %in% "Y")')
   # what the rows cannot hold
   for (e in c('!(A == 1 & B == 2)', 'grepl("x", AETERM)', 'A == B', 'A & (B | C)',
               'A == 1 & (B == 2 | C == 3)', 'A %in% c("a", 1)', 'x <- 1')) {
@@ -163,15 +162,17 @@ test_that("a flag's blank is a value: offered with its count, written NA and \"\
   back <- .cond_parse('SAFFL %in% c("N", NA, "")')
   expect_identical(back$values[[1L]], c("N", "(blank)"))
   expect_identical(.cond_write(back), 'SAFFL %in% c("N", NA, "")')
-  # both forms of a blank read as the same row; the writer has one form (x %in% c("Y", NA, "")), which runs on a date-time too
+  # both forms of a blank read as the same row; a row made here has one form (x %in% c("Y", NA, "")), which runs on a date-time too
   again <- .cond_parse('SAFFL == "N" | is.na(SAFFL) | SAFFL == ""')
   expect_identical(again$values[[1L]], c("N", "(blank)"))
   expect_identical(nrow(again), 1L)
   both <- .cond_parse('(is.na(X) | X == "") & Y == "1"')
   expect_identical(both$op, c("==", "=="))
-  expect_identical(.cond_write(both), 'X %in% c(NA, "") & Y == "1"')
-  expect_identical(.cond_write(.cond_parse('(X == "a" & Y == "1") | (is.na(Z) | Z == "")')),
-                   '(X == "a" & Y == "1") | Z %in% c(NA, "")')
+  both$values[[2L]] <- "2"
+  expect_identical(.cond_write(both), '(is.na(X) | X == "") & Y == "2"')
+  both <- .cond_parse('(X == "a" & Y == "1") | (is.na(Z) | Z == "")')
+  both$values[[3L]] <- c("b", "(blank)")
+  expect_identical(.cond_write(both), '(X == "a" & Y == "1") | Z %in% c("b", NA, "")')
   # a blank and one more value written in the other way round is not "is one of" with a blank
   expect_identical(nrow(.cond_parse('X == "a" | is.na(X)')), 2L)
   expect_identical(.cond_parse('SAFFL == ""')$values[[1L]], "(blank)")
@@ -412,4 +413,70 @@ test_that("the same condition opened again without a word that it was closed: fi
     do.call(session$setInputs, old)
     expect_identical(session$returned()$expr, "AGE >= 65")
   })
+})
+
+test_that("a condition's rows keep its records: a missing value and an empty text apart", {
+  d <- expand.grid(X = c("Y", "N", "Z", NA, ""), Z = c("a", "b", NA), N = c(1, 2, NA), stringsAsFactors = FALSE)
+  kept <- function(e, v = d) which(eval(parse(text = e)[[1L]], v) %in% TRUE)
+  forms <- c('X != "Y"', 'X != "Y" & Z == "a"', 'N != 1', 'X == ""', 'X != ""', 'X != NA', '!(X %in% "")',
+             'X %in% c("Y", NA)', '!(X %in% c("Y", NA))', 'is.na(X) | X == ""', '!is.na(X) & X != "Y"',
+             'X %in% "Y"', '!X %in% "Y"', '(X != "Y" | is.na(X))', "X!='Y'", 'Z == "a" | X == "" | is.na(X)',
+             'X %in% c("Y", "") | N > 1')
+  for (e in forms) {
+    r <- .cond_parse(e)
+    expect_false(is.null(r), info = e)
+    # looked at, and a row with no value yet beside it: word for word
+    expect_identical(.cond_write(r), e, info = e)
+    expect_identical(.cond_write(rbind(r, .cond_row(1L, "", "=="))), e, info = e)
+    # another row added to its last group, and read again
+    more <- .cond_write(rbind(r, .cond_row(max(r$group), "N", "<", "2", "num")))
+    split <- .cond_parse(more)
+    expect_identical(nrow(split), nrow(r) + 1L, info = e)
+    last <- r[r$group == max(r$group), , drop = FALSE]
+    rest <- r[r$group != max(r$group), , drop = FALSE]
+    want <- intersect(kept(.cond_write(last)), kept("N < 2"))
+    if (nrow(rest)) want <- union(want, kept(.cond_write(rest)))
+    expect_setequal(kept(more), want)
+    # the added row taken out again
+    expect_setequal(kept(.cond_write(split[-nrow(split), , drop = FALSE])), kept(e))
+  }
+  # its own value changed: what it does with NA and "" stays
+  blanks <- d$X %in% c(NA, "")
+  for (e in c('X != "Y"', 'X %in% c("Y", NA)', '!(X %in% c("Y", NA))', '!X %in% "Y"', 'X %in% "Y"', 'X == "Y"',
+              'X == "Y" | is.na(X) | X == ""', 'X %in% c("Y", "")', '!(X %in% c("Y", NA, ""))')) {
+    r <- .cond_parse(e)
+    for (new in list("N", c("N", "Z"))) {
+      r$values[[1L]] <- c(new, if ("(blank)" %in% r$read[[1L]]$values) "(blank)")
+      now <- .cond_write(r)
+      expect_identical(intersect(kept(now), which(blanks)), intersect(kept(e), which(blanks)), info = paste(e, now))
+      hit <- !blanks & (d$X %in% new) == (r$op == "==")
+      expect_identical(setdiff(kept(now), which(blanks)), which(hit), info = paste(e, now))
+    }
+  }
+  r <- .cond_parse('X != "Y"')
+  r$values[[1L]] <- "Z"
+  expect_identical(.cond_write(r), 'X != "Z"')
+  # another operator, or another variable: the standard form
+  r <- .cond_parse('X == "Y"')
+  r$op <- "!="
+  expect_identical(.cond_write(r), '!(X %in% "Y")')
+  # a value with a comma, given back by a field typed with commas
+  r <- .cond_parse('X != "A, B"')
+  r$values[[1L]] <- c("A", "B")
+  expect_identical(.cond_write(r), 'X != "A, B"')
+})
+
+test_that("a condition as R and back in rows is the condition as it was written", {
+  for (e in c('SAFFL != "Y" & AGE >= 65', "!(SAFFL %in% c('Y', NA))", 'SAFFL == ""')) {
+    val <- shiny::reactiveVal(e)
+    shiny::testServer(condition_builder_server, args = list(data = shiny::reactive(NULL), value = val), {
+      session$flushReact()
+      expect_identical(session$returned()$expr, e)
+      session$setInputs(to_raw = 1)
+      expect_identical(session$returned()$expr, e)
+      session$setInputs(raw = e)
+      session$setInputs(to_rows = 1)
+      expect_identical(session$returned()$expr, e)
+    })
+  }
 })
