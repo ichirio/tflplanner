@@ -123,6 +123,7 @@ e2e_spec_app <- function(prepare, before = "", env = parent.frame()) {
   # (idle for a second and a half on end: right after a press the app may not have begun on it yet, and what
   # the test does next -- a file mended -- would be seen by the press before)
   idle <- function() {
+    js("window.__idle = null; true")   # (counted from now, not from an earlier call)
     wait_for(sprintf("(() => { if (!(%s)) { window.__idle = null; return false; } window.__idle = window.__idle || Date.now(); return Date.now() - window.__idle > 1500; })()", quiet), secs = 120)
   }
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))

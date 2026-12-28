@@ -8,11 +8,12 @@ held_id <- "T-14-1-3"
 other_id <- "F-14-2-3"
 held_title <- "Not everything was saved"
 
-# the app's R: the program of `held_id` stops
+# the app's R: the program of `held_id` stops as edited here, not as its file has it
 held_code <- sprintf(paste(
   "local({ ns <- asNamespace('tflplanner'); real <- ns$.program_code_last;",
   "unlockBinding('.program_code_last', ns);",
-  "assign('.program_code_last', function(p, output_id, ...) if (identical(output_id, '%1$s'))",
+  "assign('.program_code_last', function(p, output_id, ...) if (identical(output_id, '%1$s') &&",
+  "grepl(' HELD', p$outputs$description[match(output_id, p$outputs$output_id)], fixed = TRUE))",
   "stop('the program of %1$s stops') else real(p, output_id, ...), ns) });"), held_id)
 
 # a second study to open; the sample study is the one the app starts on
@@ -23,6 +24,15 @@ held_two <- function(path) {
 held_file <- function(e, id) file.path(e$path, "spec", "outputs", paste0(id, ".yml"))
 held_label <- function(e, id) tflspec::tfl_read_output(held_file(e, id))$label
 
+# the page Make a report, its list of reports in sight (folded on a narrow screen)
+held_make <- function(e) {
+  e$press("#nav a[data-value=make]")
+  e$idle()
+  if (e$js("$('.bslib-sidebar-layout:has(.rp-picker)').hasClass('sidebar-collapsed')"))
+    e$press(".bslib-sidebar-layout:has(.rp-picker) > .collapse-toggle")
+  expect_true(e$wait_for("$('.rp-picker .rp-item').length > 3"))
+  e$idle()
+}
 # a report chosen, its title's end typed at; `answers`: the buttons of the
 # dialogs that choosing it brings
 held_type <- function(e, id, text, answers = character()) {
@@ -33,21 +43,33 @@ held_type <- function(e, id, text, answers = character()) {
   }
   expect_true(e$wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", id)))
   e$idle()
+  e$press("#step a[data-value=page]")
+  e$idle()
   e$press("#description")
   js <- "(() => { const x = document.getElementById('description'); x.setSelectionRange(x.value.length, x.value.length); return document.activeElement === x; })()"
   expect_true(e$js(js))
   e$b$Input$insertText(text = text)
   e$idle()
 }
-# what the screen says of a report: its row of the list
-held_row <- function(e, id) e$js(sprintf("$('.rp-picker .rp-item[data-id=\"%s\"]').text()", id))
+# the held report's text as the server has it: the report opened (the study's
+# other edits are saved: no question comes but the one of the report held back)
+held_shown <- function(e) {
+  held_make(e)
+  e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", held_id))
+  e$idle()
+  for (a in c("switch_save", "held_go")) if (isTRUE(e$open_dialogs() > 0L)) {
+    e$press(paste0("#", a))
+    e$idle()
+  }
+  expect_true(e$wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", held_id)))
+  e$idle()
+  expect_match(e$js("document.getElementById('description').value"), " HELD", fixed = TRUE)
+}
 
 # both reports edited: the one held back typed in first, then the other
 held_edits <- function(e) {
   e$idle()
-  e$press("#nav a[data-value=make]")
-  expect_true(e$wait_for("$('.rp-picker .rp-item').length > 3"))
-  e$idle()
+  held_make(e)
   held_type(e, held_id, " HELD")
   # (leaving the report asks too: gone on with, its change stays)
   held_type(e, other_id, " OTHER", c("switch_save", "held_go"))
@@ -66,7 +88,7 @@ held_back <- function(e) {
   expect_true(e$wait_for("document.querySelectorAll('.modal.show').length === 0"))
   e$idle()
   expect_match(e$js("$('#open_study_id_go').text()"), basename(e$path), fixed = TRUE)
-  expect_match(held_row(e, held_id), " HELD", fixed = TRUE)
+  held_shown(e)
 }
 
 test_that("another study opened with a report that cannot be saved: Back keeps the text, Go on opens it", {
@@ -99,8 +121,7 @@ test_that("another study opened with a report that cannot be saved: Back keeps t
   expect_true(e$wait_for("$('.modal.show #draft_restore').length"))
   e$press("#draft_restore")
   e$idle()
-  e$press("#nav a[data-value=make]")
-  expect_true(e$wait_for(sprintf("$('.rp-picker .rp-item[data-id=\"%s\"]').text().includes(' HELD')", held_id)))
+  held_shown(e)
   expect_identical(e$twice(), 0L)
 })
 
@@ -152,8 +173,7 @@ test_that("[Save] of a study whose files do not read says so, keeps the text, an
   # (said when the study is opened)
   expect_true(e$dialog_ready(title))
   close()
-  e$press("#nav a[data-value=make]")
-  expect_true(e$wait_for("$('.rp-picker .rp-item').length > 3"))
+  held_make(e)
   held_type(e, held_id, " TYPED")
   files <- function() tools::md5sum(list.files(file.path(e$path, "spec"), all.files = TRUE, recursive = TRUE, full.names = TRUE))
   was <- files()
