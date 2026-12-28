@@ -1,3 +1,6 @@
 "en","ja"
 "%s: its content comes from its template %s: change the template's arguments, or turn the report into code first.","%s: 内容はテンプレート %s のものです。テンプレートの引数を変えるか、先に帳票をコードにしてください。"
 "%s: the report has no SPEC.","%s: この帳票には SPEC がありません。"
+"%s: a %s's data cannot be written as code. Write the R in a row of its analysis data.","%s: %s のデータはコードでは書けません。R は、解析データの行に書いてください。"
+"%s: a figure has no rework. Write the R in its analysis data or in its content step.","%s: figure に後処理の欄はありません。R は、解析データか、コンテンツのコードに書いてください。"
+"%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file.","%s: この帳票のデータの手順は R のコードではないため、ここでは変えられません。帳票のファイルで変えてください。"

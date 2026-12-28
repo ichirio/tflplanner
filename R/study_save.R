@@ -202,7 +202,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                             showWarnings = FALSE)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
-  for (id in p$outputs$output_id) {
+  for (id in names(progs)) {
     x <- .program_due(p, id, root)
     f <- x$file
     if (!x$due) {
@@ -219,6 +219,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     files[nrow(files) + 1L, ] <- list(f, if (x$state == "edited") "rewritten" else "written")
   }
   still_mine()
+  # (a report no longer there: its program stays, the user's to take away)
+  .save_unused(file.path(root, lay[["programs_tfl"]]),
+               list.files(file.path(root, lay[["programs_tfl"]]), "[.][Rr]$"), unname(progs))
   for (d in names(defs)) .program_defs_put(d, defs[[d]])
   ard_files <- .save_ard(p, root)
   .save_step("ard")

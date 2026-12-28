@@ -38,7 +38,7 @@ order.
 \item \code{set_batch()}: the batch \code{name} is these reports (and no other): a new
 name, or one overwritten.
 \item \code{rename_batch()}, \code{remove_batch()}: the name changed, or taken off
-every report (the reports stay).
+every report (the reports stay) and every report the TOC plans.
 }
 }
 \examples{

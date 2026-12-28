@@ -322,9 +322,9 @@ set_report_population <- function(x, output_id, population) {
 # here (codex review 2026-11-26, 3B).  `output_id` the reports, `population`
 # their sets, one each (recycled; NA none).  The set goes where the
 # report's data keeps it:
-# - the planner's own (no `output`): the report list's column, a listing's
-#   rows (`population_id`: a save writes it onto the listing's data), the
-#   set's analysis data made and the report's analyses moved to it
+# - the planner's own (no `output`): the set's analysis data made and the
+#   report's analyses moved to it; with no YAML spec, the report list's
+#   column and a listing's rows (`population_id`) too
 #   (.report_set_view(); attributes `made` and `left`, every report's);
 # - a report the YAML spec has: its file's set as .o_set_population() puts
 #   it (tflspec::tfl_set_report_set(): a figure's and a data map's on the
@@ -333,9 +333,8 @@ set_report_population <- function(x, output_id, population) {
 #   line following it (.spec_set_toc_population()), and the view's rows
 #   made again from the file (.spec_set_output()), so the save does not
 #   take it back.  The planner's own reports the spec has are written after
-#   one sync of the view's edits (the analyses moved); a report new to the
-#   view reaches the spec by the save, from the column and rows set here.
-#   (A report that shares its file with others: the save's, as before.)
+#   one sync of the view's edits (the analyses moved).  A report that shares
+#   its file with others is refused (.spec_set_output()).
 # - a template report whose template takes the set as an argument of its
 #   own (its argument of role population, .tpl_role_arg(): forest_hr,
 #   t_hierarchy ...): that
@@ -663,8 +662,8 @@ set_report_population <- function(x, output_id, population) {
 }
 
 # The planner's own part of .write_report_population() for one report:
-# the report list's column, a listing's rows, the set's data made and the
-# report's analyses moved (attributes `made`, `left`)
+# the set's data made and the report's analyses moved (attributes `made`,
+# `left`); with no YAML spec, the list's column and a listing's rows too
 .report_set_view <- function(x, output_id, population) {
   o <- x$outputs
   i <- match(output_id, o$output_id)
@@ -686,6 +685,11 @@ set_report_population <- function(x, output_id, population) {
     if (is.null(o$population)) o$population <- rep(NA_character_, nrow(o))
     o$population[i] <- new
     x$outputs <- o
+    # (a listing's own set, which report_population() reads first)
+    # safe: a planner with no SPEC has these rows only
+    lr <- x$lf$listings
+    # safe: a planner with no SPEC has these rows only
+    if (!is.null(lr$population_id)) x$lf$listings$population_id[lr$output_id %in% output_id] <- new
   }
   before <- .adata_rows(x, output_id)$data_id
   left <- character()

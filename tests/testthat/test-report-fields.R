@@ -169,3 +169,41 @@ test_that("a plain planner with no SPEC keeps the rows, and nobody else assigns 
   }))
   expect_true(all(sub(":.*", "", hits) %in% c("fig_ard.R", "step_code.R", "report_fields.R", "planner.R")), info = paste(hits, collapse = " "))
 })
+
+# A field the report cannot take says why and leaves the session and the
+# report as they were; a save afterwards works
+test_that("R code typed where a report has none is refused on the screen, not the end of the session", {
+  skip_on_cran()
+  s <- fields_sample()
+  # a table whose data steps are calls: no rework of R over them
+  o <- .spec_output(s$planner, "T-14-1-1")
+  o$data$steps <- list(tflspec::tfl_item("dplyr::slice_head", list(n = 100L)))
+  s$planner <- .spec_set_report(s$planner, "T-14-1-1", o)
+  suppressMessages(save_study(s))
+  words <- new.env()
+  testthat::local_mocked_bindings(showNotification = function(ui, ...) words$said <- paste(ui, collapse = " "),
+                                  .package = "shiny")
+  refused <- function(rv, session, target, step, input, value, why) {
+    open_report(session, target, step = step)
+    session$flushReact()
+    before <- .spec_output(rv$p, target)
+    words$said <- ""
+    do.call(session$setInputs, stats::setNames(list(value), input))
+    expect_match(words$said, why)
+    expect_identical(.spec_output(rv$p, target), before)
+  }
+  shiny::testServer(server_for("SAMPLE-01"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make")
+    refused(rv, session, "T-14-1-1", "content", "process_code", "data <- head(data)", "not R code|R のコードではない")
+    # a figure's analysis data is rows, not code
+    refused(rv, session, "F-14-2-1", "ard", "dc_code", "d <- adsl", "analysis data|解析データ")
+    # the session goes on: another field is taken, and the study saves
+    session$setInputs(description = "typed after the refusals")
+    expect_identical(rv$p$outputs$description[match("F-14-2-1", rv$p$outputs$output_id)],
+                     "typed after the refusals")
+    st <- rv$study
+    st$planner <- rv$p
+    expect_error(suppressMessages(save_study(st)), NA)
+  })
+})

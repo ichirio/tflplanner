@@ -1,6 +1,6 @@
 "en","ja"
 "Rename %s","%s の名前を変更"
-"The report's rows are deleted from every sheet (on save; its program and outputs stay on disk).","全シートからこの帳票の行を削除します（保存時に反映。プログラムと成果物のファイルは残ります）。"
+"Its definition, its ARD program and its line in the TOC go when you save. Its report program and outputs stay on disk.","この帳票の定義、ARD のプログラム、TOC の行を、保存時に削除します。帳票のプログラムと成果物のファイルは残ります。"
 "%d files added to %s","%d ファイルを %s に取り込みました"
 "Replaced in %s: %s","%s のファイルを置き換えました: %s"
 "%s print numbers from its ARD: they will have none until their step %s names another table.","%s はこの Table の ARD の数値を表示しています。手順 %s で別の Table を選ぶまで、数値のソースがなくなります。"

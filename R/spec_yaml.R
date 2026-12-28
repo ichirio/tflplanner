@@ -253,6 +253,7 @@
 # not) do not count
 .study_yml_same <- function(new, old) {
   norm <- function(l) {
+    # safe: a file's own lines, joined to be read; a text that does not read is not "the same"
     y <- tryCatch(yaml::yaml.load(paste(l, collapse = "\n"), handlers = list(r = function(x) as.character(x))),
                   error = function(e) NULL)
     if (!is.list(y)) return(NULL)

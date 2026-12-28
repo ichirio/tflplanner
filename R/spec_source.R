@@ -298,7 +298,7 @@
   # checked as an import is: its R cells, its figure designs, the programs of
   # the reports it touches written and parsed
   if (length(chg)) {
-    problems <- rbind(problems, .check_spec(r, intersect(outputs, r$planner$outputs$output_id)))
+    problems <- rbind(problems, .check_spec(r, intersect(outputs, names(r$planner$spec$outputs))))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
       return(s)
