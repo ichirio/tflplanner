@@ -31,6 +31,7 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
   shiny::testServer(server_for("RV"), {
     review_now <- session$userData$review_now
     session$elapse(2100)
+    session$flushReact()
     r <- review_now()
     expect_s3_class(r, "tfl_review")
     # T2: no analyses; L1: no columns; ADSL: no file (D01);
@@ -216,7 +217,7 @@ test_that("a tab opened: drawn first, the review's counts '...' till the next tu
     # (the flush that draws the tab: no review in it, its counts waiting)
     session$setInputs(nav = "outputs")
     expect_identical(n, 0L)
-    expect_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
+    expect_match(counts$wait, "The reports are being checked", fixed = TRUE)
     # the next turn: made, and the counts are its own
     session$elapse(100)
     expect_gt(n, 0L)
