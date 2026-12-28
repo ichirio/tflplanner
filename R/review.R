@@ -89,7 +89,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   if (identical(study$spec$status, "invalid") && is.null(p$spec)) {
     r <- r[!(r$rule %in% "R06" & r$sheet %in% "design"), , drop = FALSE]
   }
-  more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study),
+  more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study), .rule_p03(study),
                .rules_step_code(study$planner))
   if (inherits(facts, "tfl_data_facts")) {
     more <- c(more, list(.rule_d02(study, attr(facts, "not_read")),
@@ -659,6 +659,17 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
       level = if (f %in% sourced_by && !length(x$ns)) "check" else "error")
   }
   .review_bind(out)
+}
+
+# P03: a report no program can be written for from its definition: a save leaves
+# its program as it was, a run leaves it out
+.rule_p03 <- function(study) {
+  root <- study$path
+  if (is.null(root) || !dir.exists(root)) return(NULL)
+  why <- .code_hash_pass(.programs_refused(study$planner, root))
+  .review_bind(unname(Map(function(id, e) {
+    .rv_row("P03", id, "programs", report_info(study$planner, id)$program, "", args = conditionMessage(e))
+  }, names(why), why)))
 }
 
 # the six tflspec gave up to 0.0.24.9066

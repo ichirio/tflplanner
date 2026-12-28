@@ -228,6 +228,14 @@
   now <- .spec_fingerprints(s$path)
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
+  # (files that do not read: the study as last saved, with the spec of the kept
+  # copy where that one reads -- what is changed meanwhile is merged by it once
+  # the files are mended.  One with none is said when it is needed: do_reload())
+  invalid <- function(problems, ...) {
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
+    s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
+    s
+  }
   if (!full && !length(changed)) {
     # (the files are what the state was saved as: the spec they hold, in
     # step with the state's view.  One of an old form, which this tflspec
@@ -236,9 +244,7 @@
     a <- tryCatch(.spec_attach(s), tflspec_spec_form = function(e) e)
     if (inherits(a, "tflspec_spec_form")) {
       .old_names_check(s$path)
-      s$spec <- list(status = "invalid", files = diff, problems = .old_form_problems(a, s$path),
-                     old_form = TRUE)
-      return(s)
+      return(invalid(.old_form_problems(a, s$path), old_form = TRUE))
     }
     s <- a
     s$spec <- list(status = "same", files = diff)
@@ -255,11 +261,9 @@
   if (.has_errors(problems)) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(s$path)
     # (`not_changed`: the files are as they were, the packages are not)
-    s$spec <- list(status = "invalid", files = diff, problems = problems,
-                   old_form = isTRUE(attr(r, "old_form")),
+    return(invalid(problems, old_form = isTRUE(attr(r, "old_form")),
                    not_changed = length(st$files) > 0L && !length(changed),
-                   packages = .package_changes(st))
-    return(s)
+                   packages = .package_changes(st)))
   }
   r <- .read_in_step(r)
   # Files nobody changed, read by other packages or for a state of an earlier
@@ -269,9 +273,8 @@
   if (!length(changed)) {
     problems <- .unread_templates(r, names(r$planner$spec$outputs))
     if (.has_errors(problems)) {
-      s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = isTRUE(attr(problems, "old_form")),
-                     not_changed = TRUE, packages = .package_changes(st))
-      return(s)
+      return(invalid(problems, old_form = isTRUE(attr(problems, "old_form")),
+                     not_changed = TRUE, packages = .package_changes(st)))
     }
     .keep_draft_base(s$meta$study_id, home)
     .write_state(r, home)
@@ -299,10 +302,7 @@
   # the reports it touches written and parsed
   if (length(chg)) {
     problems <- rbind(problems, .check_spec(r, intersect(outputs, names(r$planner$spec$outputs))))
-    if (.has_errors(problems)) {
-      s$spec <- list(status = "invalid", files = diff, problems = problems)
-      return(s)
-    }
+    if (.has_errors(problems)) return(invalid(problems))
   }
   .keep_draft_base(s$meta$study_id, home)
   .write_state(r, home, history = length(chg) > 0L)

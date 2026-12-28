@@ -693,9 +693,10 @@
       current = "The saved program is the one below.",
       todo = "The saved program is the one below (its data part is a TODO).",
       generated = "The definition has changed: saving rewrites the program as below (a program nobody edited follows the definition).",
+      unwritten = "No program can be written from this definition: the saved one is of an earlier definition.",
       edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/)."))
     shiny::div(class = "mb-2 small",
-               shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
+               shiny::span(class = if (st %in% c("edited", "unwritten")) "text-warning", msg))
   })
 
   # the ID the dialog up now has made its report of: OK pressed twice (the

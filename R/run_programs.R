@@ -11,7 +11,8 @@
 # setup and helpers.  `study`: as on file.
 # state: "missing", "generated" (made from an earlier definition), or for one
 # edited by hand "kept" (the SPEC has not changed for it since it was
-# written), "changed", or "unknown" (that cannot be told).
+# written), "changed", or "unknown" (that cannot be told); "unwritten": the
+# SPEC gives no program (its code stops).
 # Attribute `problem`: why the ARD definition makes no program, or NULL.
 .programs_behind <- function(study, ids, tfl = TRUE, batch = FALSE) {
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
@@ -35,7 +36,12 @@
   .code_hash_pass({
     if (tfl) for (id in ids) {
       x <- .program_due(p, id, root)
-      if (x$due) look(.program_code_last(p, id), x$file, x$state, x$def, id)
+      if (!x$due) next
+      # (why is said by the Check, P03)
+      code <- tryCatch(.program_code_last(p, id), error = function(e) NULL)
+      if (is.null(code)) {
+        behind[[length(behind) + 1L]] <- list(file = x$file, state = "unwritten", id = id)
+      } else look(code, x$file, x$state, x$def, id)
     }
     ard <- .save_ard(p, root, ids = ids, look = look)
     if (batch) .save_batch_programs(p, root, look = look)
@@ -109,7 +115,8 @@
     }
     state <- vapply(behind, `[[`, "", "state")
     files <- vapply(behind, function(b) sub(paste0(s$path, "/"), "", b$file, fixed = TRUE), "")
-    unknown <- state == "unknown"
+    unknown <- state %in% c("unknown", "unwritten")
+    not_run <- lapply(stats::setNames(nm = c("unknown", "unwritten")), function(k) files[state == k])
     of <- lapply(behind, `[[`, "id")
     stopped <- unique(unlist(of[unknown]))
     if (length(stopped)) {
@@ -118,9 +125,9 @@
     }
     # (one every report runs by, or no report left: nothing runs)
     if (any(unknown & vapply(of, is.null, NA)) || (any(unknown) && all(ids %in% stopped))) {
-      stop(.programs_unknown_condition(files[unknown]))
+      stop(.programs_unknown_condition(not_run))
     }
-    write <- !state %in% c("kept", "unknown") &
+    write <- state != "kept" & !unknown &
       !vapply(of, function(id) !is.null(id) && id %in% stopped, NA)
     if (any(write)) {
       tryCatch(.write_programs(s, behind[write], home), error = function(e) {
@@ -137,10 +144,10 @@
     own <- basename(written) %in% c(.batch_file, .autoexec_all_file, .ard_autoexec_file,
                                     .autoexec_report_file, basename(.study_helpers_path()))
     own <- if (length(own) && all(own)) written
-    list(said = .say_programs(list(
+    list(said = .say_programs(c(not_run, list(
       own = own, written = if (is.null(own)) written, changed = files[write & state == "changed"],
-      kept = files[state == "kept"], unknown = files[unknown],
-      stopped = setdiff(intersect(ids, stopped), unlist(of[unknown])))),
+      kept = files[state == "kept"],
+      stopped = setdiff(intersect(ids, stopped), unlist(of[unknown]))))),
       stopped = intersect(ids, stopped), problem = NULL)
   })
 }
@@ -153,6 +160,7 @@
   changed = "Edited by hand, and the SPEC changed since: written again from the SPEC, the edited one kept in programs/.edited/: %s.",
   kept = "Edited by hand, run as it is: %s.",
   unknown = "Not run: %s was edited by hand, and it can't be told whether the SPEC changed since. Save the study with save_study(): the program is written anew, and the edited one is kept in programs/.edited/.",
+  unwritten = "Not run: %s can't be written from the SPEC. The Check tab (study_review()) says why.",
   stopped = "Not run: %s, which reads the ARD of a report that was not run.")
 # (on the screen: the button's name)
 .run_programs_unknown_ui <- "Not run: %s was edited by hand, and it can't be told whether the SPEC changed since. Press [Save]: the program is written anew, and the edited one is kept in programs/.edited/."
@@ -180,7 +188,7 @@
 # (nothing run: an error with the files, said on the screen in its words)
 .programs_unknown_condition <- function(files) {
   structure(class = c("tflplanner_programs_unknown", "error", "condition"),
-            list(message = .run_programs_text(list(unknown = files)), call = NULL, unknown = files))
+            c(list(message = paste(.run_programs_text(files), collapse = "\n"), call = NULL), files))
 }
 
 # Programs written (.programs_behind()'s list), under a save's journal: all

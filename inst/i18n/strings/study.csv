@@ -128,6 +128,7 @@
 "Both the files and your unsaved changes changed these parts: %s. Keep which?","次の部分は、ファイルと未保存の変更の両方で変わっています: %s。どちらを残しますか?"
 "Keep the files' version","ファイルの内容を残す"
 "Keep my unsaved changes","未保存の変更を残す"
+"The program of report %s could not be written and stays as it was; the rest was saved:","帳票 %s のプログラムは書けなかったので、前のままです。ほかは保存しました。理由:"
 "Nothing changed in the definition files.","定義ファイルに変更はありません。"
 "The replaced files were copied to spec/.rejected/.","置き換えたファイルは spec/.rejected/ に残しました。"
 "The definition files were changed outside tflplanner since this study was opened. Read them first; your unsaved changes are kept and merged.","試験を開いた後に、定義ファイルが tflplanner の外で変更されました。先に読み込んでください。未保存の変更は残り、合わせて取り込まれます。"

@@ -675,6 +675,10 @@
     base <- rv$study
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
+    # (the study as last saved has no copy of its files to merge by: said, nothing touched)
+    if (unsaved && is.null(base$planner$spec)) {
+      return(notify(t(.no_text_msg(.read_state(id) %||% list(), "draft")), "error"))
+    }
     s <- tryCatch(reload_from_spec(id), tflplanner_save_unfinished = function(e) {
       unfinished(e)
       NULL
@@ -958,7 +962,12 @@
     # saved, still here and unsaved)
     kept_back <- s$held
     saved <- s$planner_saved %||% s$planner
-    s$held <- s$planner_saved <- NULL
+    # (no edit of these waits: what is saved is all there was)
+    for (id in setdiff(names(s$unwritten), names(kept_back$why))) {
+      notify(paste(sprintf(t("The program of report %s could not be written and stays as it was; the rest was saved:"), id),
+                   .error_text(s$unwritten[[id]], t)), "error", .error_note_id(s$unwritten[[id]]))
+    }
+    s$held <- s$unwritten <- s$planner_saved <- NULL
     with_held <- function(p) {
       if (!length(kept_back)) return(p)
       s$planner <- p
