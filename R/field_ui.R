@@ -162,7 +162,7 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
   # drawn as R -- the definition's type is another, .spec_drawn_as()
   # -- is a value, shown as R source: "AEBODSYS", quotes kept)
   only_r <- .type_only_r(if ("def_type" %in% names(def)) def$def_type else type)
-  if (only_r && !is.null(value)) value <- .only_r_value(value)
+  if (only_r && !is.null(value)) value <- .only_r_value(value, cond = identical(kind, "condition"))
   control <- .field_control(kind, fid, arg, value, def, fc, p)
   .field_frame(fid, arg, kind, def, fc, control,
                st = list(value = value, r_only = r_only, r_ok = r_ok, is_r = is_r, r_text = r_text,
@@ -254,7 +254,7 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
                               placeholder = default, create = isTRUE(def$free)),
     condition = .field_condition(fid, value, default, choices),
     table = .field_table(fid, tbl, value, fixed_rows, lang),
-    .field_r(fid, value, default))
+    .field_r(fid, value, default, cond = arg %in% .where_args))
 }
 
 # The card's frame around a control: the label with its required mark, its
