@@ -71,8 +71,9 @@
 .trial_latest <- function(rd) {
   f <- file.path(rd, "latest")
   if (!file.exists(f)) return(NA_integer_)
-  n <- suppressWarnings(as.integer(readLines(f, n = 1L, warn = FALSE)))
-  if (length(n) != 1L || is.na(n) || !dir.exists(file.path(rd, n))) NA_integer_ else n
+  x <- readLines(f, n = 1L, warn = FALSE)
+  # (nine digits at most: an integer)
+  if (length(x) != 1L || !grepl("^[0-9]{1,9}$", x) || !dir.exists(file.path(rd, x))) NA_integer_ else as.integer(x)
 }
 
 .trial_dcf <- function(f) {
@@ -106,7 +107,7 @@
 .trial_tidy <- function(rd, keep = integer()) {
   for (n in setdiff(.trial_numbers(rd), keep)) {
     if (.trial_busy(file.path(rd, n))) next
-    suppressWarnings(unlink(file.path(rd, n), recursive = TRUE, force = TRUE))
+    unlink(file.path(rd, n), recursive = TRUE, force = TRUE)
   }
   invisible()
 }
@@ -158,7 +159,8 @@
 # a process of ours that is still going: its pid, and the same process (the
 # create time); a zombie (ended, not yet collected) is gone
 .trial_alive <- function(pid, created) {
-  if (is.na(suppressWarnings(as.integer(pid))) || is.na(suppressWarnings(as.numeric(created)))) return(FALSE)
+  # (an empty or cut record names no process)
+  if (!grepl("^[0-9]{1,9}$", pid) || !grepl("^[0-9]+([.][0-9]+)?$", created)) return(FALSE)
   if (!.run_alive(list(pid = pid, created = created))) return(FALSE)
   # (NA: it ended between the two looks, or the system won't say)
   st <- tryCatch(ps::ps_status(ps::ps_handle(as.integer(pid))), error = function(e) NA_character_)
@@ -237,6 +239,7 @@
 # `analyses =`), a named character vector; NA for one with no population
 .trial_populations <- function(code) {
   # (a program that does not parse: no tags here; its error is the run's)
+  # safe: the program the writer made, parsed to read its tags; nothing is run
   ex <- tryCatch(parse(text = paste(code, collapse = "\n"), keep.source = FALSE),
                  error = function(e) NULL)
   out <- character()
@@ -498,7 +501,7 @@
   # (the study as on file is never written: everything below is in `run`)
   if (!dir.create(run, showWarnings = FALSE)) stop("The folder ", run, " cannot be made.", call. = FALSE)
   ok <- FALSE
-  on.exit(if (!ok) suppressWarnings(unlink(run, recursive = TRUE, force = TRUE)), add = TRUE)
+  on.exit(if (!ok) unlink(run, recursive = TRUE, force = TRUE), add = TRUE)
   # (said at once, with the R that is to run it: another session's tidying
   # leaves the folder alone)
   owner <- list(owner = Sys.getpid(), owner_created = format(.proc_created(Sys.getpid()), digits = 15))
@@ -621,7 +624,7 @@
     }
     # (a finished folder stays: it may be the latest RTF)
     if (!file.exists(file.path(e$dir, "end.dcf"))) {
-      suppressWarnings(unlink(e$dir, recursive = TRUE, force = TRUE))
+      unlink(e$dir, recursive = TRUE, force = TRUE)
     }
     .trial_run_put(key, g, NULL)
   }
