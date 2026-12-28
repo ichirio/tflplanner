@@ -104,7 +104,7 @@
 "Study settings","試験設定"
 "No study open","試験を開いていません"
 "studies are chosen on the Study tab","試験は「試験」タブで選びます"
-"%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a user-code report, a custom analysis, where / derive.","手で修正されていた %d 本のプログラムを、定義から書き直しました。修正された版は programs/.edited/ にあります。直したい点は定義に書いてください（データ準備コード、ユーザーコードの帳票、custom の解析、where／derive）。"
+"%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a report with its own processing, a custom analysis, where / derive.","手で修正されていた %d 本のプログラムを、定義から書き直しました。修正された版は programs/.edited/ にあります。直したい点は定義に書いてください（データ準備コード、処理を追加した帳票、custom の解析、where／derive）。"
 "A newer version is installed:","新しい版が入っています："
 "this window runs","この画面は"
 "Save, then Close (top right) and start tflplanner again: until then this window runs the old version.","保存してから、右上の［閉じる］で閉じ、tflplanner を起動し直してください。それまでは、この画面は古い版のままです。"

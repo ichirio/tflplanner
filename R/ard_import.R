@@ -248,17 +248,7 @@ import_ard <- function(study, path, output_id = NULL, source = NA_character_,
 #' options(old)
 #' @export
 use_imported_ard <- function(x, output_id, file = NULL) {
-  r <- x$sheets$report
-  if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    r[nrow(r) + 1L, ] <- NA
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r$ard_source[i] <- if (is.null(file)) NA_character_ else paste0("import:", file)
-  x$sheets$report <- r
-  x
+  .ard_source_put(x, output_id, if (is.null(file)) NULL else paste0("import:", file))
 }
 
 #' Stop using an ARD taken in

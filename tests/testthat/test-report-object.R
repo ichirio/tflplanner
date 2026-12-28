@@ -138,6 +138,34 @@ test_that("a listing's data stays when an analysis data is added; a figure's own
   expect_identical(.adata_rows(q, id)$data_id, c("adsl_sub", "advs_sub"))
 })
 
+test_that("a listing's data rows typed, renamed, added, moved and taken away: it prints its last one, saved and opened again", {
+  skip_on_cran()
+  p <- ro_study()
+  p <- .spec_add_output(p, tflspec::tfl_output("L-9", "listing", label = "New", template = list(name = "tflspec_v1/page_small")),
+                        label = "New", population = "SAF")
+  prints <- function(p) p$spec$outputs[["L-9"]]$data$data
+  p <- set_analysis_data(p, "L-9", "adsl_1", from = "ADSL", population_id = "SAF")
+  p <- set_analysis_data(p, "L-9", "adsl_sub", from = "ADSL", population_id = "SAF", old = "adsl_1")
+  expect_identical(prints(p), "adsl_sub")
+  ro_holds(p, "L-9", "renamed")
+  p <- set_analysis_data(p, "L-9", "adae_1", from = "ADAE")
+  p <- set_analysis_data(p, "L-9", "adae_x", from = "ADAE", where = "AESEV == \"SEVERE\"", old = "adae_1")
+  expect_identical(prints(p), "adae_x")
+  ro_holds(p, "L-9", "a second, renamed")
+  d <- .ard_rows_of(p$ard$analysis_data, "L-9")
+  q <- set_ard_rows(p, "analysis_data", "L-9", d[1L, , drop = FALSE])
+  expect_identical(prints(q), "adsl_sub")
+  ro_holds(q, "L-9", "the last one gone")
+  # a figure's row renamed: its data: and nothing else says it
+  p <- .spec_add_output(p, tflspec::tfl_output("F-9", "figure", label = "New", template = list(name = "tflspec_v1/page_small")),
+                        label = "New", population = "SAF")
+  p <- set_analysis_data(p, "F-9", "adsl_1", from = "ADSL", population_id = "SAF")
+  p <- set_analysis_data(p, "F-9", "adsl_sub", from = "ADSL", population_id = "SAF", old = "adsl_1")
+  p <- set_analysis_data(p, "F-9", "adtte_sub", from = "ADTTE")
+  ro_holds(p, "F-9", "a figure")
+  expect_no_match(ro_file(p, "F-9"), "adsl_1|^analysis:")
+})
+
 test_that("analyses run together, taken out, moved, copied: the file has them in the screen's order", {
   p <- ro_study()
   id <- "T-14-1-1"
@@ -406,29 +434,29 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   only(q, "    label: Changed", "    label: Subject disposition", "label")
   # a report added, one gone, the order
   q <- remove_output(add_output(p, "T-14-9-9", "New", type = "table"), "T-14-1-3")
-  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_true(all(c("T-14-8-1", "T-14-9-9") %in% ids))
   expect_false("T-14-1-3" %in% ids)
   expect_true(all(c("# the TOC of the study", "  # planned", "    programmer: A", "    # agreed on 12-01") %in% toc(q)))
   q <- p
   q$outputs <- q$outputs[rev(seq_len(nrow(q$outputs))), ]
-  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_identical(setdiff(ids, "T-14-8-1"), q$outputs$output_id)
   expect_true("T-14-8-1" %in% ids)
 })
 
-test_that(".toc_text_kept(): another indent, a key added and one gone; a text of another build is the writer's", {
+test_that(".yaml_lines_changed() on a toc.yml: another indent, a key added and one gone; a text of another build is the writer's", {
   old <- c("outputs:", "- id: A", "  kind: table", "  # why", "  population: SAF", "", "- id: B", "  kind: table", "", "note: x")
-  toc <- .toc_parse(old)
+  toc <- .yaml_strict(old)
   w <- function(toc) strsplit(yaml::as.yaml(toc, indent.mapping.sequence = TRUE), "\n")[[1L]]
-  expect_identical(.toc_text_kept(w(toc), old), old)
+  expect_identical(.yaml_lines_changed(w(toc), old), old)
   toc$outputs[[1L]]$population <- NULL
   toc$outputs[[2L]]$label <- "b"
-  expect_identical(.toc_text_kept(w(toc), old),
+  expect_identical(.yaml_lines_changed(w(toc), old),
                    c("outputs:", "- id: A", "  kind: table", "", "- id: B", "  kind: table", "  label: b", "", "note: x"))
   flow <- c("outputs:", "  - {id: A, kind: table}")
   toc <- list(outputs = list(list(id = "A", kind = "figure")))
-  expect_identical(.toc_text_kept(w(toc), flow), w(toc))
+  expect_identical(as.character(.yaml_lines_changed(w(toc), flow)), w(toc))
 })
 
 test_that("a set taken to none and back: the program and the counts are those of before", {

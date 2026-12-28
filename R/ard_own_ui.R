@@ -401,7 +401,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
     st$key[k] <- "source"
   }
   st$value[k] <- paste(c(have, rel), collapse = " | ")
-  study$planner$ard$study <- st
+  study$planner <- set_ard_rows(study$planner, "study", "", st)
   study
 }
 

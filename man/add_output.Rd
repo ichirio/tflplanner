@@ -91,5 +91,4 @@ reports come in the TOC's order).
 p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
 p <- add_output(p, "T-14-1-2")
 p$outputs$output_id
-sort_outputs(add_output(p, "T-14-0-1", at = "end"))$outputs$output_id
 }

@@ -71,3 +71,13 @@ test_that("while the app runs R compiles nothing at its first use; the setting g
   stop_fn()
   expect_identical(compiler::enableJIT(-1), was)
 })
+
+test_that("how each report is made: its template, of any level, and the processing it adds", {
+  o <- function(name, ...) tflspec::tfl_output("T-1", "table", template = list(name = name), ...)
+  plus <- "<span class=\"text-nowrap\"> + processing</span>"
+  item <- list(tflspec::tfl_item("text_plan"))
+  expect_identical(.report_how(o("tflspec_v1/t_summary")), "Template: tflspec_v1/t_summary")
+  expect_identical(.report_how(o("tflspec_v1/t_summary", content = item)), paste0("Template: tflspec_v1/t_summary", plus))
+  expect_identical(.report_how(o(c("tflspec_v1/page_standard", "tflspec_v1/style_table"), content = item)),
+                   paste0("Template: tflspec_v1/page_standard", plus))
+})

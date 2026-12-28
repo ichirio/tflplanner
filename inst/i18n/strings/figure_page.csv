@@ -13,7 +13,7 @@
 "Copy the series into the study","シリーズを試験にコピー"
 "Edit the study's series...","試験のシリーズを直す..."
 "Page from","ページの元"
-"The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's.","この帳票のページの元になる定義（テンプレートの継承の並び、試験のシリーズのコピー）。この帳票で変えたものはその上に重なります。自分のコードの帳票はスタイルを選びます。テンプレートの帳票のスタイルはテンプレートのものです。"
+"The definitions this report's page comes from (the study's copy of the series); what this report changes goes over them. A report on a first-level template (page_standard and the like) chooses its style here; any other takes its template's.","この帳票のページの元になる定義（試験のシリーズのコピー）。この帳票で変えたものはその上に重なります。第 1 階層のテンプレート（page_standard など）を選んだ帳票は、ここでスタイルを選びます。それ以外の帳票は、テンプレートのスタイルを使います。"
 "The series is copied into the study.","シリーズを試験にコピーしました。"
 "Editing the study's series","試験のシリーズの編集"
 "A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page.","値は、その値を決めている定義（バッジ）で変わります。その定義を持つスタイルの帳票すべてに効きます。どの定義も決めていない値は standard に書かれます。試験を保存するまで、プレビューとプログラムは保存済みのページです。"

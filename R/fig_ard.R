@@ -52,6 +52,19 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
       stop("The source is \"own\", \"table:<output_id>\", or NULL.", call. = FALSE)
     }
   }
+  .ard_source_put(x, output_id, source)
+}
+
+# The ARD source on the report's object (`page: report: ard_source`), the
+# report sheet's column made from it; NULL: none.  A planner with no SPEC of
+# the report has the column only.
+.ard_source_put <- function(x, output_id, source = NULL) {
+  y <- .report_object_put(x, output_id, function(o) {
+    o$page$report$ard_source <- source
+    if (!length(o$page$report)) o$page$report <- NULL
+    o
+  }, content = FALSE)
+  if (!is.null(y)) return(y)
   r <- x$sheets$report
   if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_
   i <- which(!is.na(r$output_id) & r$output_id == output_id)
@@ -143,14 +156,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   unique(r$reads[!is.na(r$reads)])
 }
 
-# whether an analysis item of a figure's report (a model or a value, made by
-# its code) reads `ard`
-.fig_objects_read_ard <- function(x, output_id) {
-  an <- x$spec$outputs[[output_id]]$ard$analyses %||% list()
-  any(vapply(an, function(a) is.list(a) && isTRUE(a$type %in% c("model", "value")) &&
-               any(grepl("\\bard\\b", as.character(a$code %||% ""))), NA))
-}
-
 # The figures printing an ARD's numbers that are to be made again because
 # of that ARD (#293): "ard:<id>" when the ARD is not made from its
 # definition now (not made, an error, another definition or study setup),
@@ -221,16 +226,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   k <- !is.na(r$output_id) & !is.na(r$ard_source) &
     r$ard_source == paste0("table:", table_id)
   r$output_id[k]
-}
-
-# A table renamed: the figures reading its ARD read it under its new id
-.rename_fig_ard_refs <- function(x, from, to) {
-  r <- x$sheets$report
-  if (is.null(r) || !"ard_source" %in% names(r)) return(x)
-  k <- !is.na(r$ard_source) & r$ard_source == paste0("table:", from)
-  r$ard_source[k] <- paste0("table:", to)
-  x$sheets$report <- r
-  x
 }
 
 # A figure's ARD problems, for the study review and the figure's preview:

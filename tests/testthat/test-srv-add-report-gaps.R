@@ -192,8 +192,8 @@ test_that("Add from a template writes the report with its template, the argument
     tpl_reopen(session, "T-ZZ-5")
     expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_tflspec_v1_t_summary__missing_row"', fixed = TRUE)
     # the template itself: one card above the steps
-    expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
-    expect_false(grepl("Convert to code", add_text(output$tpl_card$html), fixed = TRUE))
+    expect_match(add_text(output$tpl_card_head$html), "Write the processing into the report", fixed = TRUE)
+    expect_false(grepl("Write the processing into the report", add_text(output$tpl_card$html), fixed = TRUE))
     expect_match(add_text(output$tpl_card_data$html), "Subject-level row", fixed = TRUE)
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
@@ -310,7 +310,7 @@ test_that("a template report made in the dialog writes no extends", {
 
 # ---- a template listing: its data, its conversion to code --------------------------------------
 
-test_that("a template listing: its preview, then Convert to code asks first", {
+test_that("a template listing: its preview, then its processing written into the report asks first", {
   id <- sample_for_add()
   local_cols_listing()
   shown <- watch_add()
@@ -327,18 +327,18 @@ test_that("a template listing: its preview, then Convert to code asks first", {
     # the preview button of the listing: it refreshes, the tab shown stays (#1234)
     session$setInputs(lf_preview_tpl = 1)
     expect_true(is.na(add_nav(shown, "lf_right")))
-    # Go to the card, then Convert to code
+    # Go to the card, then its processing written into the report
     session$setInputs(nav = "make")
     session$setInputs(tpl_goto_card = 1)
     expect_identical(add_nav(shown, "step"), "content")
     session$setInputs(tpl_to_code = 1)
-    expect_match(add_text(add_modal(shown)), "Convert L-ZZ-7 to code? ", fixed = TRUE)
+    expect_match(add_text(add_modal(shown)), "Write the processing of L-ZZ-7 into the report? ", fixed = TRUE)
     expect_match(add_text(add_modal(shown)), "This cannot be undone", fixed = TRUE)
     expect_false(is.null(.tpl_of(rv$p, "L-ZZ-7")))
     session$setInputs(tpl_to_code_ok = 1)
     expect_null(.tpl_of(rv$p, "L-ZZ-7"))
     expect_identical(add_notes(shown)[length(shown$notes)],
-                     "L-ZZ-7 is a code report now: its items are on the usual cards (save to keep it).")
+                     "The processing of L-ZZ-7 is written in the report now: its items are on the usual cards (save to keep it).")
   })
 })
 
