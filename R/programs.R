@@ -690,11 +690,17 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # .spec_now() gives, naming the report.
 .code_spec <- function(x) {
   if (is.null(x$spec) || !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
+  # (the last one kept by the planner it was made for: every caller of
+  # .ard_hand_over() in a save asks for the same)
+  if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) return(.code_spec_cache$spec)
   spec <- .spec_now(x)
   # (the study's page text as its sheets' cells mean it)
   spec$study <- .study_page_text(spec$study)
+  .code_spec_cache$key <- x
+  .code_spec_cache$spec <- spec
   spec
 }
+.code_spec_cache <- new.env()
 
 # What the app hands to tflspec for the study's ARD definition (programs,
 # checks, ARDs, runs, previews, the data form's code): the study and its
@@ -704,10 +710,17 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .ard_hand_over <- function(x) {
   sp <- .code_spec(x)
   if (is.null(sp)) return(.with_figures(.ard_spec_last(x$ard), x))
+  # (the same object for the same spec: the keys kept beside it read it once)
+  if (!is.null(.hand_over_cache$sp) && identical(.hand_over_cache$sp, sp)) return(.hand_over_cache$obj)
   # (`text`, `where`: the reports' files as they are now, for a key of bytes a
   # new session makes the same -- .ard_own_key(); tflspec does not read them)
-  structure(list(study = sp$study, outputs = sp$outputs), text = sp$text, where = sp$where)
+  obj <- structure(list(study = sp$study, outputs = sp$outputs), text = sp$text, where = sp$where)
+  .hand_over_cache$sp <- sp
+  .hand_over_cache$obj <- obj
+  .own_common$study <- NULL
+  obj
 }
+.hand_over_cache <- new.env()
 
 # A report as its file says it, with the study's spec: list(output,
 # study, tokens); NULL when the planner's spec has no such report.

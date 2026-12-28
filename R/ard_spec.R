@@ -362,28 +362,32 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
                     stringsAsFactors = FALSE)
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
+  .own_common$study <- NULL   # (the files are read again at each save)
   obj <- .ard_hand_over(p)
-  problem <- NULL
-  # (each report's own definition, made once and kept: the programs read it again)
+  problem <- character()
+  # (each report's own definition, made once and kept: the programs read it
+  # again.  A report whose definition does not hold gets no program, and is
+  # named; the others are written)
   ids <- intersect(.ard_report_ids(p), ids)
   with_rows <- character()
   for (id in ids) {
     one <- .ard_inner_form_or_error(p, id)
     if (inherits(one, "error")) {
-      problem <- paste0(id, ": ", conditionMessage(one))
-      break
+      problem <- c(problem, paste0(id, ": ", conditionMessage(one)))
+      ids <- setdiff(ids, id)
+      next
     }
     if (nrow(one$analyses)) with_rows <- c(with_rows, id)
   }
-  if (is.null(problem) && length(with_rows)) {
+  if (length(with_rows)) {
     progs <- .save_ard_programs(obj, root, .study_codelists(p), ids = ids, look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
-  if (!is.null(problem)) attr(out, "problem") <- problem
+  if (length(problem)) attr(out, "problem") <- paste(problem, collapse = "\n")
   # (the definition read, NULL when it does not hold: the save writes
   # study_setup.R's ARD section from it, not reading it again -- #738)
-  attr(out, "spec") <- if (is.null(problem)) .ard_setup_spec(p)
+  attr(out, "spec") <- if (!length(problem)) .ard_setup_spec(p)
   out
 }
 

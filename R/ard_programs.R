@@ -182,23 +182,33 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # to ask whether it is the same.  A planner with sheets only: the form.
 .ard_own_key <- function(obj, id) {
   if (!is.list(obj) || is.null(obj$study) || is.null(obj$outputs)) return(.ard_inner_form(obj, id))
-  ns <- asNamespace("tflspec")
-  files <- get0(".ard_inner_files_key", envir = ns, mode = "function", inherits = FALSE)
-  # (the study by the md5 of its files, not where it is read from -- a view
-  # folder differs by session; the report as written out as text, which a new
-  # session makes the same, as an object's serialisation does not)
-  k <- if (!is.null(files)) files(obj$study$dir)
-  # (study.yml says when it was saved and by which versions: no part of what
-  # the definition is made from; its keys are in the study object)
-  if (!is.null(k)) k$md5 <- k$md5[basename(k$files) != "study.yml"]
-  text <- function(x) .code_hash_md5(deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes")))
-  st <- obj$study
-  st[c("dir", "created", "updated", "tflplanner", "packages")] <- NULL
-  if (is.list(st$study) && !is.data.frame(st$study)) st$study[c("created", "updated", "tflplanner", "packages")] <- NULL
+  # (what is the same for every report of one study object -- the study as
+  # text, its files by md5 -- made once; only the report's part for each id)
+  common <- .own_common$value
+  if (is.null(common) || !identical(.own_common$study, obj$study)) {
+    ns <- asNamespace("tflspec")
+    files <- get0(".ard_inner_files_key", envir = ns, mode = "function", inherits = FALSE)
+    # (the study by the md5 of its files, not where it is read from -- a view
+    # folder differs by session)
+    k <- if (!is.null(files)) files(obj$study$dir)
+    # (study.yml says when it was saved and by which versions: no part of what
+    # the definition is made from; its keys are in the study object)
+    if (!is.null(k)) k$md5 <- k$md5[basename(k$files) != "study.yml"]
+    st <- obj$study
+    st[c("dir", "created", "updated", "tflplanner", "packages")] <- NULL
+    if (is.list(st$study) && !is.data.frame(st$study)) st$study[c("created", "updated", "tflplanner", "packages")] <- NULL
+    common <- list(.ard_text_md5(st), k$md5)
+    .own_common$study <- obj$study
+    .own_common$value <- common
+  }
+  # (the report as written out as text, which a new session makes the same,
+  # as an object's serialisation does not)
   rel <- attr(obj, "where")[[id]]
   file_text <- if (!is.null(rel)) attr(obj, "text")[[rel]]
-  list(if (!is.null(file_text)) file_text else text(obj$outputs[[id]]), text(st), k$md5)
+  list(if (!is.null(file_text)) file_text else .ard_text_md5(obj$outputs[[id]]), common[[1L]], common[[2L]])
 }
+.own_common <- new.env()
+.ard_text_md5 <- function(x) .code_hash_md5(deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes")))
 .ard_inner_form_or_error <- function(x, id = NULL) {
   tryCatch(.ard_inner_form(.ard_hand_over(x), id), error = function(e) e)
 }

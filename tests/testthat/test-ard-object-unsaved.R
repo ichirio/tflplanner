@@ -38,3 +38,22 @@ test_that("an unsaved edit of a report's data reaches the ARD program and its fi
   # (the edit undone: the first program and fingerprint again)
   expect_identical(hash(p), base_hash)
 })
+
+test_that("a report whose definition does not hold gets no ARD program and is named; the others are written", {
+  skip_on_cran()
+  local_home()
+  home <- getOption("tflplanner.home")
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  p <- s$planner
+  id <- Filter(function(i) !is.null(.tpl_of(p, i)), .ard_report_ids(p))[[1L]]
+  q <- p
+  q$spec$outputs[[id]]$page$rtf_header <- list(no_such_key = 1)
+  out <- suppressMessages(.save_ard(q, s$path))
+  problem <- attr(out, "problem")
+  expect_match(problem, id, fixed = TRUE)
+  # (one report named, not the others)
+  expect_length(strsplit(problem, "\n", fixed = TRUE)[[1L]], 1L)
+  expect_gt(nrow(out), 1L)
+  expect_false(any(grepl(.ard_prog_name(id), out$file, fixed = TRUE)))
+})
