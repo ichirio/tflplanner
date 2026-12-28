@@ -538,3 +538,39 @@ test_that("a report's ARD program is recorded for its key: a changed series file
   q <- set_study_settings(p, rounding = if (identical(p$spec$study$options$rounding, "r")) "sas" else "r")
   expect_false(.ard_program_recorded(.ard_hand_over(q), id, s$path, lists_of, src))
 })
+
+test_that("one save that changes a population's condition and one report gives the same files as the two edits saved in two sessions (tflplanner#1513, step 0)", {
+  skip_on_cran()
+  local_home()
+  edit_pop <- function(p) {
+    po <- ard_rows(p, "populations")
+    i <- match("SAF", po$population_id)
+    po$where[i] <- paste0(po$where[i], " & !is.na(USUBJID)")
+    set_ard_rows(p, "populations", "", po)
+  }
+  edit_report <- function(p) set_page_cell(p, "page", "paper_size", .ard_report_ids(p)[[1L]], "a4")
+  save_with <- function(id, edit) {
+    s <- open_study(id)
+    s$planner <- edit(s$planner)
+    suppressMessages(suppressWarnings(save_study(s, base = open_study(id), fill_widths = TRUE)))
+  }
+  # both edits, one save
+  s <- hashes_new_copy()
+  hashes_no_defs(s$path)
+  .use_study(s$path)
+  hashes_fresh()
+  save_with(s$meta$study_id, function(p) edit_report(edit_pop(p)))
+  once <- hashes_files(s$path)
+  # the same two edits, each saved in a session of its own
+  s <- hashes_new_copy(s)
+  hashes_no_defs(s$path)
+  hashes_fresh()
+  save_with(s$meta$study_id, edit_pop)
+  hashes_fresh()
+  save_with(s$meta$study_id, edit_report)
+  expect_identical(hashes_files(s$path), once)
+  # (the population's condition did reach the programs)
+  expect_true(any(grepl("!is.na(USUBJID)", unlist(lapply(
+    list.files(file.path(s$path, study_layout()[["programs_ard"]]), pattern = "[.]R$", full.names = TRUE), readLines, warn = FALSE)),
+    fixed = TRUE)))
+})
