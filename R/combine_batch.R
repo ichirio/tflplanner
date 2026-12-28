@@ -245,7 +245,7 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   miss <- res$missing$output_id %||% character()
   line <- sprintf("Combined : %s %s (%d reports%s%s)", format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                   rel, NROW(res$included),
-                  paste0(if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")),
+                  paste0("", if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")),
                          if (length(res$not_run)) paste0("; not run: ", paste(res$not_run, collapse = ", "))),
                   if (identical(spec, "study")) "; titles and numbers of the study's SPEC at this time" else "")
   .write_lf(line, bt, append = TRUE)
