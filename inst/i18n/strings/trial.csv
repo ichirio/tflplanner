@@ -13,3 +13,4 @@
 "The run was not started.","実行は始まりませんでした。"
 "The run was stopped before it finished.","実行は終わる前に止まりました。"
 "Makes the preview, then the RTF with the report's own program, from the screen as it is (nothing need be saved). The files go to the study's trial/ folder; the study's definition and programs are not changed.","画面の今の内容（保存していない変更を含む）から、プレビューを作り、続けて帳票のプログラムで RTF を作ります。作った物は試験の trial/ に置きます。試験の定義とプログラムは変えません。"
+"Waiting for its turn","順番待ち"

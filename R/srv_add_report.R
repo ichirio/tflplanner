@@ -1783,7 +1783,7 @@
           shiny::p(class = "small text-muted mb-1", t("Trial run shows the ARD this report's analyses make.")), run))
       }
       old <- if (tpl_ard_outdated(id)) {
-        shiny::p(class = "small text-warning mb-1", t("Changed since this preview"))
+        shiny::p(class = "small text-warning mb-1", t("Changed since: the ARD is outdated (Trial run makes it again)"))
       }
       # (the ARD's line, a code report's above its tabs: here, #1290)
       line <- tryCatch({

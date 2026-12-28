@@ -116,11 +116,11 @@ test_that("a changed `by`: the preview and the RTF both say they are old, before
     x <- tb_press(session, s, "T-14-1-3", 1)
     expect_identical(x$state, "done")
     session$elapse(700)
-    expect_false(grepl("Changed since this preview", tb_text(output$builder_preview), fixed = TRUE))
+    expect_false(grepl("the ARD is outdated (Trial run makes it again)", tb_text(output$builder_preview), fixed = TRUE))
     tb_change_by(rv, "T-14-1-3")
     session$flushReact()
     session$elapse(700)
-    expect_match(tb_text(output$builder_preview), "Changed since this preview", fixed = TRUE)
+    expect_match(tb_text(output$builder_preview), "the ARD is outdated (Trial run makes it again)", fixed = TRUE)
     expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
   })
 })
@@ -258,6 +258,29 @@ test_that("a listing and a figure make their RTF; a preview with an error starts
   })
 })
 
+test_that("five reports in a row: two runs at a time, the others wait their turn", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  withr::defer(.trial_end())
+  five <- c("T-14-1-3", "T-14-1-1", "T-14-1-2", "L-16-2-7", "F-14-2-3")
+  for (r in five) .trial_start(s, r, NULL)
+  states <- function() vapply(five, function(r) .trial_state(s, r)$state, "")
+  now <- states()
+  expect_identical(sum(now == "running"), 2L)
+  expect_identical(sum(now == "waiting"), 3L)
+  most <- 0L
+  t0 <- Sys.time()
+  while (any(now %in% c("waiting", "running"))) {
+    most <- max(most, sum(vapply(.trial_runs(), function(e) !is.null(e$px) && e$px$is_alive(), NA)))
+    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 400) stop("the runs did not end")
+    Sys.sleep(1)
+    now <- states()
+  }
+  expect_identical(most, 2L)
+  expect_identical(unname(now), rep("done", 5L))
+})
+
 test_that("closing the session ends the background run", {
   id <- sample_for_add()
   tb_clean(id)
@@ -298,4 +321,6 @@ test_that("the line beside the button, state by state", {
   expect_match(text(err, NULL, FALSE, TRUE), "Download.*The RTF could not be made:.*object 'x' not found")
   run <- utils::modifyList(done, list(state = "running"))
   expect_match(text(run, NULL, TRUE, TRUE), "Making the RTF.*Download.*Changed since")
+  expect_match(text(utils::modifyList(done, list(state = "waiting")), NULL, FALSE, TRUE),
+               "Waiting for its turn", fixed = TRUE)
 })

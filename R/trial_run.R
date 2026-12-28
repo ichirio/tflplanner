@@ -1,4 +1,4 @@
-# The trial run (仮実行): what is behind the screen's button.
+# The trial run ("Trial run"): what is behind the screen's button.
 #
 # The report builder's one button makes the preview, then runs the report's
 # own program in the background, on the study as it is on the screen

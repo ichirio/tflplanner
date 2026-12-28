@@ -28,7 +28,7 @@
   running <- identical(busy, "rtf") || st$state %in% c("waiting", "running")
   rtf <- !is.na(st$rtf)
   shiny::tagList(
-    if (running) spin(t("Making the RTF")),
+    if (running) spin(if (identical(st$state, "waiting")) t("Waiting for its turn") else t("Making the RTF")),
     if (!running && !failed && isTRUE(previewed) && identical(st$state, "none"))
       shiny::span(class = "text-muted rp-trial-none", t("Preview only, no RTF yet")),
     if (rtf) shiny::span(
@@ -140,13 +140,14 @@
   shiny::observe({
     trial_ver()
     id <- current()
+    # (a run still waiting for its place is started from here, whatever
+    # report is on the screen, and looked for again)
+    if (.trial_waiting()) .trial_pump()
+    waiting <- .trial_waiting()
+    if (waiting) shiny::invalidateLater(700)
     if (is.null(id) || !has_study()) return(trial_state(NULL))
     st <- .trial_state(shiny::isolate(current_study()), id)
-    # (a run of another report still waiting for its place is started from
-    # here too)
-    waiting <- .trial_waiting()
-    if (waiting) .trial_pump()
-    if (waiting || st$state %in% c("waiting", "running")) shiny::invalidateLater(700)
+    if (!waiting && st$state %in% c("waiting", "running")) shiny::invalidateLater(700)
     trial_state(c(st, list(id = id)))
   })
   # (the study opened: its data as they are now)
