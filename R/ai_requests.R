@@ -1095,7 +1095,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
 .ai_answer_overall <- function(a, language = "en") {
   for (i in seq_along(a$outputs)) {
     o <- a$outputs[[i]]
-    nz <- Filter(function(it) identical(it$fn, "normalize_ard"), o$content %||% list())
+    # (a report whose whole content is R, `content: !r '...'`, has no items)
+    nz <- Filter(function(it) is.list(it) && identical(it$fn, "normalize_ard"), if (is.list(o$content)) o$content else list())
     if (!length(nz) || is.null(nz[[1L]]$args$overall)) next
     an <- o$ard$analyses %||% list()
     hier <- which(vapply(an, function(x) {

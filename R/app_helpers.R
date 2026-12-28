@@ -434,6 +434,11 @@ $(document).on('shiny:connected', function() {
       Shiny.setInputValue('step', first.attr('data-value'));
     }
   });
+  // a field greyed (`on`) or not, what is typed in it kept
+  Shiny.addCustomMessageHandler('rp-disable', function(x) {
+    var el = document.getElementById(x.id);
+    if (el) el.disabled = !!x.on;
+  });
   // the ARD definition of the chosen report: hidden for a figure that has
   // none of its own (it reads none, or a table's)
   Shiny.addCustomMessageHandler('rp-ard-def', function(x) {

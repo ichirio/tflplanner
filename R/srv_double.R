@@ -73,6 +73,10 @@
   lf_env$n <- 0L
   lf_drawn <- shiny::reactiveVal(0L)
   lf_id <- function(x) paste0("lf", lf_env$n, "_", x)
+  # what is typed in a field and refused, by report and field (`value`; `was`,
+  # the report's own then): in the field again when the form is drawn again
+  lf_env$refused <- list()
+  shiny::observeEvent(list(study_open(), rv$discard_ver), lf_env$refused <- list(), priority = 10000)
   # (said again only when it is another: the form hangs on it, and drawn anew
   # at any change of the study it lost an edit that waited to be written)
   lf_type <- shiny::reactiveVal("none")
@@ -325,7 +329,7 @@
     lf_env$n <- lf_env$n + 1L
     lf_drawn(lf_env$n)
     lf_env$id <- id
-    l <- .listing_form_row(p, id)
+    l <- lf_rows(p, "listings", id)
     lv <- function(k, d = "") if (nrow(l) && !is.na(l[[k]][1L])) l[[k]][1L] else d
     lt <- listing_types()
     # a value the choices do not have (a type of one's own, a dataset not
@@ -341,6 +345,15 @@
                         dataset = lv("dataset"), where = lv("where"),
                         sort = lv("sort"),
                         max_rows = if (is.na(mr)) "" else as.character(mr))
+    shown <- function(k) {
+      x <- lf_env$refused[[id]][[k]]
+      if (!is.null(x) && identical(x$was, lf_env$last[[k]])) x$value else lf_env$last[[k]]
+    }
+    lf_env$marked <- character()
+    # (a condition and an order are of a dataset's records)
+    of_data <- function(field) {
+      if (nzchar(lf_env$last$dataset)) field else htmltools::tagQuery(field)$find("input")$addAttrs(disabled = NA)$allTags()
+    }
     list(
       data = shiny::div(
         class = "rp-b-card",
@@ -350,9 +363,9 @@
           shiny::selectInput(lf_id("dataset"), t("Dataset"),
                              c(stats::setNames("", "-"), ds_choices),
                              selected = lv("dataset"), width = "200px")),
-        shiny::textInput(lf_id("where"), t("Condition (R)"), value = lv("where"),
-                         width = "100%",
-                         placeholder = paste(t("e.g."), "AESEV == \"SEVERE\""))),
+        of_data(shiny::textInput(lf_id("where"), with_tip(t("Condition (R)"), t(.lf_greyed)), value = shown("where"),
+                                 width = "100%",
+                                 placeholder = paste(t("e.g."), "AESEV == \"SEVERE\"")))),
       main = shiny::div(
         class = "rp-b-card",
         shiny::h6(with_tip(t("Listing"), sprintf(t("A listing: its data (a dataset of the catalog, a condition, an order) and its columns. Its rework (step %s, Rework the data), if any, changes the data after the condition."), .step_no("data")))),
@@ -360,11 +373,14 @@
           class = "d-flex flex-wrap gap-2",
           shiny::selectInput(lf_id("type"), t("Type"), type_ch,
                              selected = lf_env$last$type, width = "200px"),
-          shiny::numericInput(lf_id("max_rows"), t("Rows per page"),
-                              value = if (is.na(mr)) NULL else mr, min = 1, width = "140px")),
-        shiny::textInput(lf_id("sort"), with_tip(t("Order"), t("| between variables, - for descending; a column with a code list sorts in the list's order")),
-                         value = lv("sort"), width = "100%",
-                         placeholder = paste(t("e.g."), "TRTA | USUBJID | ASTDT"))))
+          # (rp-number: the page says a text the browser cannot read)
+          htmltools::tagQuery(shiny::numericInput(lf_id("max_rows"), t("Rows per page"),
+                                                  value = shown("max_rows"), min = 1, width = "140px"))$
+            find("input")$addClass("rp-number")$allTags()),
+        of_data(shiny::textInput(lf_id("sort"), with_tip(t("Order"), c(
+          t("| between variables, - for descending; a column with a code list sorts in the list's order"), t(.lf_greyed))),
+          value = shown("sort"), width = "100%",
+          placeholder = paste(t("e.g."), "TRTA | USUBJID | ASTDT")))))
   })
   output$lf_form <- shiny::renderUI(lf_form_parts()$main)
   output$lf_data_form <- shiny::renderUI(lf_form_parts()$data)
@@ -382,40 +398,63 @@
     list(sheet = "listings", values = list(
       type = get("type"), dataset = get("dataset") %||% "",
       where = get("where") %||% "", sort = get("sort") %||% "",
-      max_rows = if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
+      # (a text that is no number: refused as one, not an empty field)
+      max_rows = if (isTRUE(get("max_rows__bad"))) "?" else if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
+  # the refused fields (`bad`: value and message) marked, those now right not
+  lf_mark <- function(id, bad) {
+    for (k in union(lf_env$marked, names(bad))) {
+      session$sendCustomMessage("rp-field-problem", list(id = lf_id(k), msg = bad[[k]]$msg))
+    }
+    lf_env$marked <- names(bad)
+    keep <- Filter(function(x) !identical(x$value, "?"), bad)
+    lf_env$refused[[id]] <- if (length(keep)) keep
+  }
   # the form's fields into the report's row: only those changed since drawn
   # (or last written); the row's other columns (blank_row, wrap ...) as they are
   .waiting(session, lf_values, ms = 400, drawn = lf_drawn, apply = function(v) {
     id <- lf_env$id
     last <- lf_env$last
     new <- v$values[!vapply(names(v$values), function(k) identical(v$values[[k]], last[[k]]), NA)]
-    # (a condition or an order typed before a dataset is chosen: written with
-    # it, and said so)
-    wait <- if (!nzchar(v$values$dataset) && !nzchar(last$dataset)) intersect(names(new), c("where", "sort"))
-    new <- new[setdiff(names(new), wait)]
-    if (length(wait)) notify(t(.lf_no_dataset), "warning") else shiny::removeNotification("lf_form_error")
-    if (!length(new)) return()
-    # (field by field when they do not go in together: a refused one shows what
-    # the report has again and holds up no other)
-    p2 <- tryCatch(.set_listing_form(rv$p, id, new), tflplanner_said = function(e) NULL)
+    shiny::removeNotification("lf_form_error")
+    if (!length(new)) return(lf_mark(id, list()))
+    # (field by field when they do not go in together: a refused one keeps what
+    # is typed, says why, and holds up no other; a list shows what the report
+    # has again)
+    bad <- list()
+    # safe: refused or failed all together, each field is tried alone below and says why
+    p2 <- tryCatch(.set_listing_form(rv$p, id, new), error = function(e) NULL)
     if (is.null(p2)) {
       p2 <- rv$p
       for (k in names(new)) {
-        p3 <- guarded(.set_listing_form(p2, id, new[k]), note_id = "lf_form_error")
+        p3 <- if (k %in% c("type", "dataset")) {
+          guarded(.set_listing_form(p2, id, new[k]), note_id = "lf_form_error")
+        } else tryCatch(.set_listing_form(p2, id, new[k]), error = function(e) {
+          bad[[k]] <<- list(value = new[[k]], was = last[[k]], msg = .error_text(e, t))
+          NULL
+        })
         if (!is.null(p3)) {
           p2 <- p3
           next
         }
         new[[k]] <- NULL
         if (k %in% c("type", "dataset")) shiny::updateSelectInput(session, lf_id(k), selected = last[[k]])
-        if (k %in% c("where", "sort")) shiny::updateTextInput(session, lf_id(k), value = last[[k]])
-        if (k == "max_rows") shiny::updateNumericInput(session, lf_id(k), value = suppressWarnings(as.numeric(last[[k]])))
       }
     }
     lf_env$last[names(new)] <- new
-    if (!identical(p2, rv$p)) rv$p <- p2
+    lf_mark(id, bad)
+    if ("dataset" %in% names(new)) for (k in c("where", "sort")) {
+      session$sendCustomMessage("rp-disable", list(id = lf_id(k), on = !nzchar(new$dataset)))
+    }
+    if (identical(p2, rv$p)) return()
+    lf_row_note(rv$p, p2, id)
+    rv$p <- p2
   })
+  # (a data row made for the listing by an edit: said)
+  lf_row_note <- function(before, after, id) {
+    n <- .listing_rows_made(before, after, id)
+    if (length(n)) notify(sprintf(t(.lf_own_row_words), paste(n, collapse = ", ")))
+  }
   output$lf_cols_box <- shiny::renderUI({
     shiny::req(identical(lf_type(), "listing"))
     shiny::div(
@@ -480,6 +519,7 @@
       # (a grid drawn again says its spare row as an edit: written and drawn
       # once more for it, it would never come to rest)
       if (identical(p2, rv$p)) return()
+      lf_row_note(rv$p, p2, current())
       rv$p <- p2
       lf_edits$took(h, rv$p, current())
       bump()

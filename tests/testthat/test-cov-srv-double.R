@@ -163,3 +163,41 @@ test_that("the listing's row: a second edit typed before the table is drawn agai
     expect_false(any(grepl("your last change is not in it", notes(), fixed = TRUE)))
   })
 })
+
+test_that("a listing's condition and order are greyed until a dataset is chosen, and what is in them is kept", {
+  skip_if_quick()
+  local_home()
+  cov_dbl_study()
+  shiny::testServer(server_for("DB-1"), {
+    rv <- session$userData$rv
+    told <- list()
+    unlockBinding("sendCustomMessage", session)
+    session$sendCustomMessage <- function(type, message) if (type == "rp-disable") told[[length(told) + 1L]] <<- message
+    session$setInputs(nav = "make", step = "content", target = "L1")
+    n <- session$userData$lf_env$n
+    greyed <- function(html, k) grepl(sprintf("<input[^>]*id=\"lf%d_%s\"[^>]* disabled", session$userData$lf_env$n, k), html)
+    expect_true(greyed(output$lf_data_form$html, "where"))
+    expect_true(greyed(output$lf_form$html, "sort"))
+    expect_false(greyed(output$lf_form$html, "max_rows"))
+    expect_match(output$lf_data_form$html, "Greyed until a dataset is chosen.", fixed = TRUE)
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("lf", n, "_", names(v))
+      do.call(session$setInputs, v)
+      session$elapse(1000)
+      session$flushReact()
+    }
+    set(type = "multiline", dataset = "", where = "", sort = "", max_rows = NA)
+    # (nothing drawn again: a text in the fields stays)
+    set(dataset = "ADSL")
+    expect_identical(session$userData$lf_env$n, n)
+    expect_identical(told, lapply(c("where", "sort"), function(k) list(id = paste0("lf", n, "_", k), on = FALSE)))
+    set(where = "AGE > 65")
+    expect_identical(lf_rows(rv$p, "listings", "L1")$where, "AGE > 65")
+    # drawn with its dataset: open
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    expect_false(greyed(output$lf_data_form$html, "where"))
+    expect_false(greyed(output$lf_form$html, "sort"))
+  })
+})

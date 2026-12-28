@@ -12,7 +12,8 @@
 #
 # The rows: a data frame, one row a condition: `group` (1, 2, ... the
 # "or" groups), `var`, `op` (one of .cond_ops), `values` (a list column of
-# character vectors), `type` ("chr", "num", "date").
+# character vectors), `type` ("chr", "num", "date"), `read` (a list column:
+# the form a row was read from, NULL for a row made here; .cond_read()).
 
 .cond_ops <- c("==", "!=", "<", "<=", ">", ">=", "is.na", "!is.na")
 .cond_op_labels <- c("==" = "= (any of)", "!=" = "\u2260 (none of)", "<" = "<", "<=" = "\u2264",
@@ -23,14 +24,19 @@
   d <- data.frame(group = integer(), var = character(), op = character(),
                   type = character(), stringsAsFactors = FALSE)
   d$values <- list()
+  d$read <- list()
   d$id <- integer()
   d
 }
 
-.cond_row <- function(group, var, op, values = character(), type = "chr") {
+# `form`: how the R said it ("==", "%in%", "!=", "!%in%"); `blank`: the blanks
+# it named (`NA`, `""`: one of them keeps other records than both)
+.cond_row <- function(group, var, op, values = character(), type = "chr", form = NULL, blank = character()) {
   d <- data.frame(group = as.integer(group), var = var, op = op, type = type,
                   stringsAsFactors = FALSE)
   d$values <- list(as.character(values))
+  d$read <- list(if (!is.null(form)) list(var = var, op = op, values = as.character(values),
+                                           form = form, blank = blank))
   d$id <- NA_integer_
   d
 }
@@ -112,43 +118,72 @@
          .r_string(v))
 }
 
-# The R of the rows: NA for none.  Not equal is written !(x %in% ...), so a
-# blank value counts as "not Y" (x != "Y" would drop it).  A blank among the
-# values of "is" is written x %in% c("Y", NA, "") (the form tflspec writes a
-# blank in)
+# Is a row as it was read?  (Its values as its field gives them back: in
+# any order, and a list typed with commas split at each)
+.cond_untouched <- function(row) {
+  was <- row$read[[1L]]
+  if (is.null(was) || !identical(row$var, was$var) || !identical(row$op, was$op)) return(FALSE)
+  if (row$op %in% c("is.na", "!is.na")) return(TRUE)
+  now <- unique(row$values[[1L]])
+  setequal(now, was$values) ||
+    setequal(now, trimws(strsplit(paste(was$values, collapse = ","), ",", fixed = TRUE)[[1L]]))
+}
+
+# The R of a row, NA for one with no value yet.  A row as it was read is its
+# own text, whatever its neighbours are.  With another value it keeps its
+# form: what it does with a missing value and with "" stays as it was.  A row
+# made here, or with another operator or variable, has the standard form: not
+# equal is !(x %in% ...), so a blank counts as "not Y" (x != "Y" drops it),
+# and a blank among the values is NA and "" (the form tflspec writes a blank in)
+.cond_write_row <- function(row) {
+  if (.cond_untouched(row)) return(row$read[[1L]]$text)
+  nm <- .cond_name(row$var)
+  op <- row$op
+  if (op == "is.na") return(sprintf("is.na(%s)", nm))
+  if (op == "!is.na") return(sprintf("!is.na(%s)", nm))
+  vals <- unique(row$values[[1L]])
+  vals <- vals[!is.na(vals) & nzchar(vals)]
+  if (!length(vals)) return(NA_character_)
+  was <- row$read[[1L]]
+  if (!is.null(was) && !(identical(row$var, was$var) && identical(op, was$op))) was <- NULL
+  has_blank <- .cond_blank %in% vals
+  q <- vapply(setdiff(vals, .cond_blank), .cond_value, "", type = row$type, USE.NAMES = FALSE)
+  # (the blanks the condition named; it named none: both)
+  blank <- if (!has_blank) character() else if (length(was$blank)) intersect(c("NA", '""'), was$blank) else c("NA", '""')
+  is_in <- function(x) sprintf("%s %%in%% %s", nm, if (length(x) == 1L) x else sprintf("c(%s)", paste(x, collapse = ", ")))
+  if (op == "==") {
+    one <- length(q) == 1L && !has_blank && !identical(was$form, "%in%")
+    return(if (one) sprintf("%s == %s", nm, q) else is_in(c(q, blank)))
+  }
+  if (op == "!=") {
+    if (identical(was$form, "!=") && !has_blank) {
+      # (`!=` drops a missing value: so does a list of several with NA in it)
+      return(if (length(q) == 1L) sprintf("%s != %s", nm, q) else sprintf("!(%s)", is_in(c(q, "NA"))))
+    }
+    if (identical(was$form, "!=")) blank <- c("NA", '""')
+    return(sprintf("!(%s)", is_in(c(q, blank))))
+  }
+  if (!length(q)) return(NA_character_)
+  sprintf("%s %s %s", nm, op, q[[1L]])
+}
+
+# The R of the rows: NA for none.  Rows that are all as they were read, none
+# taken out and none added: the condition's own text
 .cond_write <- function(rows) {
   if (is.null(rows) || !nrow(rows)) return(NA_character_)
-  one <- function(i) {
-    v <- rows$var[i]
-    nm <- .cond_name(v)
-    op <- rows$op[i]
-    vals <- rows$values[[i]]
-    vals <- unique(vals[!is.na(vals) & nzchar(vals)])
-    if (op == "is.na") return(c(sprintf("is.na(%s)", nm), "1"))
-    if (op == "!is.na") return(c(sprintf("!is.na(%s)", nm), "1"))
-    if (!length(vals)) return(c(NA_character_, "1"))
-    blank <- .cond_blank %in% vals
-    vals <- setdiff(vals, .cond_blank)
-    q <- vapply(vals, .cond_value, "", type = rows$type[i], USE.NAMES = FALSE)
-    if (op == "==") {
-      # (a blank is `NA` and `""` in one %in%: it runs on text, a factor, a number, a Date and a date-time)
-      if (blank) return(c(sprintf("%s %%in%% c(%s)", nm, paste(c(q, "NA", '""'), collapse = ", ")), "1"))
-      pick <- if (length(q) == 1L) sprintf("%s == %s", nm, q) else sprintf("%s %%in%% c(%s)", nm, paste(q, collapse = ", "))
-      return(c(pick, "1"))
-    }
-    q <- c(q, if (blank) c("NA", '""'))
-    set <- if (length(q) == 1L) q else sprintf("c(%s)", paste(q, collapse = ", "))
-    c(switch(op,
-             "!=" = sprintf("!(%s %%in%% %s)", nm, set),
-             sprintf("%s %s %s", nm, op, q[[1L]])), "1")
-  }
-  made <- vapply(seq_len(nrow(rows)), one, c("", ""))
-  parts <- made[1L, ]
-  or <- made[2L, ] == "or"
+  each <- lapply(seq_len(nrow(rows)), function(i) rows[i, , drop = FALSE])
+  parts <- vapply(each, .cond_write_row, "")
+  # (a row with no value yet says nothing)
   ok <- !is.na(parts)
   if (!any(ok)) return(NA_character_)
+  own <- vapply(each[ok], .cond_untouched, NA)
+  read <- rows$read[ok]
+  if (all(own) && identical(vapply(read, `[[`, 0L, "at"), seq_len(read[[1L]]$of)) &&
+        all(vapply(read, function(r) identical(r$whole, read[[1L]]$whole), NA))) {
+    return(read[[1L]]$whole)
+  }
   g <- rows$group[ok]
-  or <- or[ok]
+  or <- own & vapply(read, function(r) identical(r$form, "or"), NA)
   parts <- parts[ok]
   # (a part that is an "or" of its own is bracketed beside others of its group)
   group <- function(k) {
@@ -168,9 +203,11 @@
   if (is.null(expr) || length(expr) != 1L || is.na(expr) || !nzchar(trimws(expr))) {
     return(.cond_empty())
   }
+  # (what does not read as R is no rows: the field shows it as R)
   e <- tryCatch(parse(text = expr, keep.source = FALSE), error = function(e) NULL)
   if (length(e) != 1L) return(NULL)
   e <- e[[1L]]
+  text_of <- .cond_text_of(expr)
   unparen <- function(x) {
     while (is.call(x) && identical(x[[1L]], as.name("("))) x <- x[[2L]]
     x
@@ -187,7 +224,7 @@
     x <- unparen(x)
     # a blank: NA, or "" (a flag's third value)
     if (identical(x, NA) || identical(x, NA_character_) || identical(x, "")) {
-      return(list(v = .cond_blank, type = NA_character_))
+      return(list(v = .cond_blank, type = NA_character_, blank = if (is.character(x) && !is.na(x)) '""' else "NA"))
     }
     if (is.character(x) && length(x) == 1L) return(list(v = x, type = "chr"))
     if (is.numeric(x) && length(x) == 1L) return(list(v = format(x, digits = 15), type = "num"))
@@ -207,15 +244,21 @@
     if (length(types) > 1L) return(NULL)
     if (!length(types)) types <- "chr"
     if (types != "chr" && any(is.na(vapply(vs, `[[`, "", "type")))) return(NULL)
-    list(v = unique(vapply(vs, `[[`, "", "v")), type = types)
+    list(v = unique(vapply(vs, `[[`, "", "v")), type = types, blank = unique(unlist(lapply(vs, `[[`, "blank"))))
   }
   var_of <- function(x) {
     x <- unparen(x)
     if (is.name(x)) as.character(x) else NULL
   }
+  # one condition as a row, with its own text
   atom <- function(x, group) {
     x <- unparen(x)
-    if (!is.call(x)) return(NULL)
+    r <- if (is.call(x)) read_atom(x, group)
+    if (!is.null(r)) r$read[[1L]]$text <- text_of(x)
+    r
+  }
+  blanks_of <- function(r) unique(unlist(lapply(r$read, function(a) if (a$op == "is.na") "NA" else a$blank)))
+  read_atom <- function(x, group) {
     f <- as.character(x[[1L]])[1L]
     # a blank among the values of "is": is.na(v) | v == "" with the others
     # (v == "Y" | is.na(v) | v == ""), one row of "is" with the blank
@@ -231,31 +274,30 @@
       ty <- unique(r$type[is_eq & !is.na(r$type)])
       if (length(ty) > 1L) return(NULL)
       vals <- unique(c(unlist(r$values[is_eq]), .cond_blank))
-      return(.cond_row(group, r$var[1L], "==", vals, if (length(ty)) ty else "chr"))
+      return(.cond_row(group, r$var[1L], "==", vals, if (length(ty)) ty else "chr", "or", blanks_of(r)))
     }
     if (f == "!" && length(x) == 2L) {
       y <- unparen(x[[2L]])
       if (is.call(y) && identical(y[[1L]], as.name("%in%"))) {
         r <- atom(y, group)
         if (is.null(r)) return(NULL)
-        r$op <- "!="
-        return(r)
+        return(.cond_row(group, r$var, "!=", r$values[[1L]], r$type, "!%in%", r$read[[1L]]$blank))
       }
       if (is.call(y) && identical(y[[1L]], as.name("is.na")) && length(y) == 2L) {
         v <- var_of(y[[2L]])
-        return(if (is.null(v)) NULL else .cond_row(group, v, "!is.na"))
+        return(if (is.null(v)) NULL else .cond_row(group, v, "!is.na", form = "is.na"))
       }
       return(NULL)
     }
     if (f == "is.na" && length(x) == 2L) {
       v <- var_of(x[[2L]])
-      return(if (is.null(v)) NULL else .cond_row(group, v, "is.na"))
+      return(if (is.null(v)) NULL else .cond_row(group, v, "is.na", form = "is.na"))
     }
     if (f == "%in%" && length(x) == 3L) {
       v <- var_of(x[[2L]])
       k <- consts(x[[3L]])
       if (is.null(v) || is.null(k)) return(NULL)
-      return(.cond_row(group, v, "==", k$v, k$type))
+      return(.cond_row(group, v, "==", k$v, k$type, "%in%", k$blank))
     }
     if (f %in% c("==", "!=", "<", "<=", ">", ">=") && length(x) == 3L) {
       v <- var_of(x[[2L]])
@@ -265,14 +307,19 @@
         if (!f %in% c("==", "!=")) return(NULL)
         k$type <- "chr"
       }
-      return(.cond_row(group, v, f, k$v, k$type))
+      return(.cond_row(group, v, f, k$v, k$type, f, k$blank))
     }
     NULL
+  }
+  # (the rows know their place in the condition: whole again, it is its own text)
+  as_read <- function(r) {
+    for (i in seq_len(nrow(r))) r$read[[i]][c("whole", "at", "of")] <- list(expr, i, nrow(r))
+    r
   }
   # (one variable's "is one of" with a blank: one row, not groups of "or")
   if (is.call(unparen(e)) && as.character(unparen(e)[[1L]])[1L] %in% c("|", "||")) {
     r <- atom(e, 1L)
-    if (!is.null(r)) return(r)
+    if (!is.null(r)) return(as_read(r))
   }
   groups <- flatten(e, "|")
   rows <- list()
@@ -291,12 +338,34 @@
   drop <- logical(nrow(out))
   for (i in which(single & out$op == "==" & vapply(out$values, function(v) .cond_blank %in% v, NA))) {
     j <- which(single & out$op == "is.na" & out$var == out$var[i] & !drop)
-    if (length(j)) drop[j[1L]] <- TRUE
+    if (length(j)) {
+      drop[j[1L]] <- TRUE
+      both <- out[c(i, j[1L]), , drop = FALSE]
+      out$read[[i]][c("text", "form", "blank")] <-
+        list(paste(both$read[[1L]]$text, both$read[[2L]]$text, sep = " | "), "or", blanks_of(both))
+    }
   }
   out <- out[!drop, , drop = FALSE]
   out$group <- match(out$group, unique(out$group))
   rownames(out) <- NULL
-  out
+  as_read(out)
+}
+
+# A function that gives a part of the condition `expr` as it is written there
+# (quotes and spaces of its own); one on several lines: as R writes it
+.cond_text_of <- function(expr) {
+  texts <- NULL
+  function(x) {
+    std <- paste(deparse(x, width.cutoff = 500L), collapse = " ")
+    if (grepl(std, expr, fixed = TRUE)) return(std)
+    if (is.null(texts)) {
+      pd <- utils::getParseData(parse(text = expr, keep.source = TRUE))
+      texts <<- utils::getParseText(pd, pd$id[pd$token == "expr"])
+      texts <<- texts[!grepl("\n", texts, fixed = TRUE)]
+    }
+    for (one in texts) if (identical(parse(text = one, keep.source = FALSE)[[1L]], x)) return(one)
+    std
+  }
 }
 
 # The rows as a condition written as a map (`{AESER: Y, AESEV: [A, B]}`), or
@@ -330,31 +399,6 @@
     out[rows$var[i]] <- list(if (blank && !length(v)) NULL else if (blank) c(as.list(v), list(NULL)) else v)
   }
   out
-}
-
-# Does the builder's field read two conditions' R as the same rows (NA:
-# none)?  For its own echo only (the rows it shows are the tidied text, and
-# `!=` and `!(x %in% )` are one row there): is a condition kept as it was
-# written is .cond_same()'s (R/where_map.R), by the records kept
-.cond_echo_same <- function(a, b) {
-  if (is.null(a) || is.null(b) || length(a) != 1L || length(b) != 1L) return(FALSE)
-  if (is.na(a) || is.na(b)) return(is.na(a) && is.na(b))
-  if (identical(a, b)) return(TRUE)
-  ra <- .cond_parse(a)
-  rb <- .cond_parse(b)
-  if (!is.null(ra) && !is.null(rb)) {
-    ra$id <- rb$id <- NULL
-    rownames(ra) <- rownames(rb) <- NULL
-    if (identical(ra, rb)) return(TRUE)
-  }
-  identical(a, .cond_tidy(b))
-}
-
-# a condition's R, tidied: the same condition written the same way
-.cond_tidy <- function(expr) {
-  r <- .cond_parse(expr)
-  if (is.null(r)) return(expr)
-  .cond_write(r)
 }
 
 # A column's values to choose from: the most frequent first, at most `max`;

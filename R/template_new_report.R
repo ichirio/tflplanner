@@ -13,13 +13,15 @@
   tflspec::tfl_report_params(o, study, params = params %||% .report_params(), sample = sample)
 }
 
-# ... added to the spec with its analysis set (`population`, NA: the one its
-# template's default is), written where the report's set lives, never in
+# ... added to the spec with its analysis set (`population`, NA: the one the
+# TOC plans for its id, else its template's default), written where the report's set lives, never in
 # `common:` (A2-T); a set the report has already is not written again
 .spec_add_template <- function(p, o, label = NA_character_, section = NA_character_,
                                population = NA_character_) {
   own <- tryCatch(tflspec::tfl_report_set(o, p$spec$study), error = function(e) NA_character_)
-  pop <- if (.is_blank(population)) own else population
+  # safe: only which populations there are is read
+  planned <- intersect(.toc_entries(p)[[o$id]]$population, p$ard$populations$population_id)
+  pop <- if (!.is_blank(population)) population else if (length(planned)) planned else own
   # (the set in the report's file first, then the report added once: its
   # view is made from a whole report, never from one whose template still
   # lacks its set -- that half-made view warned of a TOC set and template

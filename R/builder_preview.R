@@ -560,7 +560,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
   # (a report that names its kind's style is no template report, PR-3b)
   .names_template(o, sp$study$dir) || identical(tflspec::tfl_content_source(o)$kind, "records") ||
-    any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+    any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
 }
 
 # The objects a table's content reads but its ARD, for the preview: its
@@ -606,7 +606,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
   # the ARD itself, as its program does: not a list of objects)
   objects_for <- function(r) {
     own <- identical(tflspec::tfl_content_source(r)$kind, "records") ||
-      any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+      any(vapply(.content_items(r), function(it) identical(it$fn, "plan_append"), NA))
     if (!own && !is.null(objects$ard)) objects$ard else objects
   }
   # A part that stops the table (whatever its error: a source with no
@@ -622,7 +622,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     list(plan = plan, res = suppressMessages(rtfreporter::plan_apply(plan)))
   }
   made <- tryCatch(run_pages(r), error = function(e) {
-    parts <- which(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+    parts <- which(vapply(.content_items(r), function(it) identical(it$fn, "plan_append"), NA))
     if (!length(parts)) stop(e)
     run_with <- function(keep) {
       r2 <- r
