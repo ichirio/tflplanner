@@ -605,6 +605,8 @@ $(document).on('hidden.bs.modal', function() {
   for (i in seq_len(NROW(hints))) {
     h <- rhandsontable::hot_cell(h, hints$row[i], hints$col[i], comment = hints$text[i],
                                  readOnly = if (hints$grey[i]) TRUE)
+    # (grey and still typed into)
+    if (hints$dim[i]) h$x$cell[[length(h$x$cell)]]$className <- "htDimmed"
   }
   h
 }

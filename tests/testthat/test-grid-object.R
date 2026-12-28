@@ -74,7 +74,7 @@ test_that("band lines: every column of each band, edited on the grid, is at its 
     d$output_id[nrow(d)] <- id
     for (col in cols) d[[col]][nrow(d)] <- line_values[[col]]
     w <- .grid_write(p, band, id, d)
-    expect_identical(nrow(w$pending), 0L)
+    expect_null(w$p$kept)
     p <- w$p
   }
   g <- grid_saved(g, p)
@@ -144,7 +144,7 @@ test_that("a band line typed without its number is the next line, never NA, and 
     d$left[nrow(d)] <- paste("Typed in", band)
     w <- .grid_write(p, band, id, d)
     expect_true(w$numbered)
-    expect_identical(nrow(w$pending), 0L)
+    expect_null(w$p$kept)
     p <- w$p
   }
   g <- grid_saved(g, p)
@@ -161,8 +161,11 @@ test_that("a band line typed without its number is the next line, never NA, and 
   d[nrow(d) + 1L, ] <- NA_character_
   d$left[nrow(d)] <- "Whose line?"
   w <- .grid_write(g$s$planner, "titles", "", d)
-  expect_identical(w$pending$left, "Whose line?")
-  expect_identical(w$p, g$s$planner)
+  expect_identical(.kept_rows(w$p, "titles", NA)$left, "Whose line?")
+  # (nothing of the study's written)
+  q <- w$p
+  q$kept <- NULL
+  expect_identical(q, g$s$planner)
 })
 
 content_values <- list(
@@ -261,7 +264,7 @@ test_that("content grids of several rows: every column of a new row is read back
     expect_identical(setdiff(cols, said), if (sheet == "cells") c("digits", "signif") else character(),
                      label = sheet)
     w <- rows_added(p, sheet, id, row_values[[sheet]])
-    expect_identical(nrow(w$pending), 0L, label = sheet)
+    expect_null(w$p$kept, label = sheet)
     p <- w$p
   }
   g <- grid_saved(g, p)
@@ -386,7 +389,7 @@ test_that("treatment typed is the template's group argument in the report's file
   # what is shown only is grey, with its reason: pattern and extends on every
   # row, treatment where the template has no one group argument
   p <- g$s$planner
-  d <- .grid_rows(p, "report", NA)
+  d <- .grid_rows(p, "report", "")
   h <- .grid_hints("report", d, p = p)
   expect_true(all(h$grey))
   col <- function(x) h$row[h$col == match(x, names(d))]
@@ -465,7 +468,7 @@ test_that("a grid sent back as drawn writes nothing", {
     for (target in list("", "T-14-1-1C")) {
       w <- .grid_write(p, sheet, target, .grid_rows(p, sheet, target))
       expect_identical(w$p, p, label = paste(sheet, "of", target))
-      expect_identical(nrow(w$pending), 0L)
+      expect_null(w$p$kept)
     }
   }
   g <- grid_saved(g, p)
@@ -506,7 +509,10 @@ test_that("a typed row without its report is kept by the grid until it has one, 
     typed <- function(oid) function(data, hdr) c(data, list(a_row(hdr, output_id = oid, name = "TYPED",
                                                                  value = "v")))
     first <- grid_send(session, output, "hot_tokens", typed(""))
-    expect_identical(rv$p, before)
+    expect_identical(.kept_rows(rv$p, "tokens")$name, "TYPED")
+    now <- rv$p
+    now$kept <- NULL
+    expect_identical(now, before)
     # its report typed: written
     grid_send(session, output, "hot_tokens", function(data, hdr) {
       c(first$data, list(a_row(hdr, output_id = id, name = "TYPED", value = "v")))
@@ -548,4 +554,342 @@ test_that("no grid function calls the sheets' converter", {
               "sheets_from_spec")) {
     expect_identical(sum(grepl(w, code)), 0L, label = w)
   }
+})
+
+# ---- kept rows: what a person typed and the SPEC cannot hold (p$kept) -------
+
+kept_study <- function(env = parent.frame()) {
+  g <- grid_study(env)
+  g$id <- "T-14-1-1C"
+  p <- rows_added(g$s$planner, "header", g$id, list(c(left = "Kept \"left\"", right = "007"),
+                                                    c(center = "\"  spaced\"")))$p
+  p <- rows_added(p, "footer", g$id, list(c(left = "Kept foot")))$p
+  g$s$planner <- p
+  g
+}
+
+band <- function(p, sheet, id) {
+  d <- .grid_rows(p, sheet, id)
+  rownames(d) <- NULL
+  d
+}
+
+switch_band <- function(p, id, col, to) {
+  d <- .grid_rows(p, "report", id)
+  d[[col]] <- to
+  .grid_write(p, "report", id, d)$p
+}
+
+test_that("a header switched off keeps its lines, grey, and on again has them", {
+  skip_on_cran()
+  g <- kept_study()
+  id <- g$id
+  p <- g$s$planner
+  lines <- band(p, "header", id)
+  foot <- band(p, "footer", id)
+  off <- switch_band(switch_band(p, id, "page_header", "FALSE"), id, "page_footer", "FALSE")
+  expect_identical(band(off, "header", id), lines)
+  expect_identical(band(off, "footer", id), foot)
+  expect_true(all(.grid_hints("header", lines, p = off)$dim))
+  expect_identical(unique(.grid_hints("footer", foot, p = off)$text), "The footer is off")
+  expect_null(.grid_hints("header", lines, p = p))
+  # on again, word for word; the planner before the switch is the Undo's
+  on <- switch_band(switch_band(off, id, "page_header", NA), id, "page_footer", NA)
+  expect_identical(band(on, "header", id), lines)
+  expect_identical(band(on, "footer", id), foot)
+  expect_null(on$kept)
+  expect_identical(on$spec$outputs[[id]]$page$header, p$spec$outputs[[id]]$page$header)
+  # off, saved, opened again: the file says !unset alone, no program has them
+  g <- grid_saved(g, off)
+  y <- paste(readLines(file.path(g$s$path, "spec", "outputs", paste0(id, ".yml"))), collapse = "\n")
+  expect_match(y, "header: !unset", fixed = TRUE)
+  expect_false(grepl("Kept", y))
+  expect_false(any(grepl("Kept", program_code(g$s$planner, id))))
+  expect_identical(band(g$s$planner, "header", id), lines)
+  all <- .grid_rows(g$s$planner, "header", "")
+  expect_identical(all$left[all$output_id %in% id], lines$left)
+  # a grey line typed into: the kept one changes, the band stays off
+  d <- band(g$s$planner, "header", id)
+  d$left[1L] <- "changed while off"
+  p <- .grid_write(g$s$planner, "header", id, d)$p
+  expect_true(.kept_band_off(p$spec, id, "header"))
+  # (an edit of kept rows alone: unsaved; no program's or check's input)
+  expect_true(.unsaved(list(planner = p, meta = g$s$meta), g$s))
+  expect_identical(.program_key(p, id), .program_key(g$s$planner, id))
+  expect_identical(.review_key(p, NULL, g$s$path), .review_key(g$s$planner, NULL, g$s$path))
+  g <- grid_saved(g, p)
+  on <- switch_band(g$s$planner, id, "page_header", NA)
+  expect_identical(band(on, "header", id)$left[1L], "changed while off")
+  expect_identical(band(on, "header", id)[-1L, ], d[-1L, ])
+})
+
+test_that("a row without its ID is kept, saved and opened again; a study with none as before", {
+  skip_on_cran()
+  g <- grid_study()
+  state <- function(g) .read_state(g$s$meta$study_id, g$home)
+  g <- grid_saved(g, g$s$planner)
+  st <- state(g)
+  expect_null(st$planner$kept)
+  # (a state without the field reads as none, and as the same planner)
+  old <- st
+  old$planner$kept <- NULL
+  expect_identical(.planner_from_state(old), .planner_from_state(st))
+  expect_identical(setdiff(names(st$planner), "kept"),
+                   c("study", "setup", "outputs", "sheets", "ard", "lf", "fig_designs"))
+  expect_false("kept" %in% names(g$s$planner))
+  p <- g$s$planner
+  d <- .grid_rows(p, "variables", "")
+  d[nrow(d) + 1L, ] <- NA_character_
+  d$label[nrow(d)] <- "Typed, no variable yet"
+  p <- .grid_write(p, "variables", "", d)$p
+  g <- grid_saved(g, p)
+  d <- .grid_rows(g$s$planner, "variables", "")
+  expect_identical(d$label[nrow(d)], "Typed, no variable yet")
+  # its ID typed: the object's, and no longer kept
+  d$output_id[nrow(d)] <- "T-14-1-1C"
+  d$variable[nrow(d)] <- "AGEX"
+  p <- .grid_write(g$s$planner, "variables", "", d)$p
+  expect_null(p$kept)
+  expect_identical(sum(.grid_rows(p, "variables", "")$label %in% "Typed, no variable yet"), 1L)
+})
+
+test_that("kept rows follow their report: renamed, copied, taken away", {
+  skip_on_cran()
+  g <- kept_study()
+  p <- switch_band(g$s$planner, g$id, "page_header", "FALSE")
+  lines <- band(p, "header", g$id)
+  said <- function(p, id) band(p, "header", id)[, c("left", "center", "right")]
+  r <- rename_output(p, g$id, "T-NEW")
+  expect_identical(said(r, "T-NEW"), lines[, c("left", "center", "right")])
+  expect_identical(unique(.kept_rows(r, "header")$output_id), "T-NEW")
+  k <- copy_output(p, g$id, "T-COPY")
+  expect_identical(said(k, "T-COPY"), said(k, g$id))
+  expect_null(remove_output(p, g$id)$kept)
+  # (renamed, saved, opened again)
+  g <- grid_saved(g, r)
+  expect_identical(said(g$s$planner, "T-NEW"), lines[, c("left", "center", "right")])
+})
+
+test_that("kept rows and another session's save: each keeps what it changed", {
+  skip_on_cran()
+  g <- kept_study()
+  id <- g$id
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", "FALSE"))
+  # (as the app saves: with the study as it was opened)
+  opened <- new.env()
+  open <- function() {
+    s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+    opened$n <- c(opened$n, list(s))
+    s
+  }
+  save <- function(s) suppressMessages(save_study(s, home = g$home, base = opened$n[[length(opened$n) - 1L]]))
+  foot_off <- function(s) {
+    s$planner <- switch_band(s$planner, id, "page_footer", "FALSE")
+    s
+  }
+  edit <- function(s, text) {
+    d <- band(s$planner, "header", id)
+    d$left[1L] <- text
+    s$planner <- .grid_write(s$planner, "header", id, d)$p
+    s
+  }
+  # the other changes a kept row, this one a report: both
+  a <- open()
+  b <- open()
+  save(edit(b, "theirs"))
+  a$planner <- set_study_token(a$planner, "STUDY", "mine")
+  save(a)
+  expect_identical(band(open()$planner, "header", id)$left[1L], "theirs")
+  # each changes another report's and sheet's: both
+  a <- open()
+  b <- open()
+  save(edit(b, "theirs again"))
+  save(foot_off(a))
+  now <- open()$planner
+  expect_identical(band(now, "header", id)$left[1L], "theirs again")
+  expect_identical(.kept_rows(now, "footer", id)$left, "Kept foot")
+  # both changed the same: the person's own, no question
+  a <- open()
+  b <- open()
+  save(edit(b, "b's"))
+  save(edit(a, "a's"))
+  expect_identical(band(open()$planner, "header", id)$left[1L], "a's")
+  # the file got header lines from outside: the file wins, the kept rows go
+  a <- open()
+  f <- file.path(a$path, "spec", "outputs", paste0(id, ".yml"))
+  y <- readLines(f)
+  y <- sub("header: !unset ''", "header:\n    '1':\n      left: From outside", y, fixed = TRUE)
+  writeLines(y, f)
+  now <- open()
+  expect_identical(band(now$planner, "header", id)$left, "From outside")
+  expect_identical(nrow(.kept_rows(now$planner, "header", id)), 0L)
+  expect_identical(.kept_rows(now$planner, "footer", id)$left, "Kept foot")
+})
+
+test_that("kept rows stay when files changed from outside are taken in", {
+  skip_on_cran()
+  g <- kept_study()
+  id <- g$id
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", "FALSE"))
+  lines <- band(g$s$planner, "header", id)
+  # (a file with no object writer and a report's file, both changed)
+  p <- g$s$planner
+  plain <- .plain_files(p$spec)
+  expect_gt(length(plain), 0L)
+  q <- .put_plain_files(p, stats::setNames(list(c("# from outside", p$spec$text[[plain[1L]]])), plain[1L]),
+                        g$s$path)
+  expect_identical(q$kept, p$kept)
+  for (f in c(file.path("spec", "outputs", paste0(id, ".yml")), plain[1L])) {
+    path <- file.path(g$s$path, f)
+    writeLines(c("# from outside", readLines(path)), path)
+  }
+  now <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(band(now$planner, "header", id), lines)
+})
+
+# what p$kept may hold, and who writes it
+test_that("nothing but a switched-off band's lines and a row without its key is ever kept", {
+  skip_on_cran()
+  g <- kept_study()
+  p <- switch_band(g$s$planner, g$id, "page_header", "FALSE")
+  d <- .grid_rows(p, "titles", "")
+  d[nrow(d) + 1L, ] <- NA_character_
+  d$left[nrow(d)] <- "no line yet"
+  p <- .grid_write(p, "titles", "", d)$p
+  for (sheet in names(p$kept)) {
+    k <- .kept_rows(p, sheet)
+    off <- sheet %in% .kept_bands & k$output_id %in% g$id
+    expect_true(all(off | .grid_row_incomplete(.grid_kind(sheet), k) |
+                    !k$output_id %in% names(p$spec$outputs)), label = sheet)
+  }
+  ns <- asNamespace("tflplanner")
+  writes <- Filter(function(n) {
+    f <- get(n, ns)
+    is.function(f) && any(grepl("(^|[^._a-zA-Z0-9])(p|planner|x|q|s[$]planner)[$]kept(\\[[^]]*\\])? <-",
+                                deparse(f)))
+  }, ls(ns, all.names = TRUE))
+  # (two take it off a copy; .kept_set() is the one writer)
+  expect_setequal(setdiff(writes, c(".planner_body", ".program_key")), ".kept_set")
+})
+
+# (kept rows are no change that could be saved while a report is held back)
+test_that("a study with kept rows stops a refused save as one without them does", {
+  skip_on_cran()
+  g <- grid_study()
+  g <- grid_saved(g, g$s$planner)
+  args <- list(continuous = "AGE", value_labels = list(SEX = "Woman"))
+  bad <- tflspec::tfl_output("T-VL", "table", template = list(name = "tflspec_v1/t_dm_baseline", args = args))
+  said <- function(p) {
+    g$s$planner <- .spec_add_output(p, bad)
+    tryCatch({
+      suppressMessages(save_study(g$s, home = g$home))
+      "saved"
+    }, error = conditionMessage)
+  }
+  kept <- rows_added(g$s$planner, "variables", "T-14-1-1C", list(c(label = "no variable yet")))$p
+  expect_false(is.null(kept$kept))
+  without <- said(g$s$planner)
+  expect_false(identical(without, "saved"))
+  expect_identical(said(kept), without)
+  # a new kept row and a refused report, nothing else changed: the save stops,
+  # the row is there and still unsaved
+  stopped <- g$s
+  stopped$planner <- .spec_add_output(kept, bad)
+  expect_error(suppressMessages(save_study(stopped, home = g$home)), "value_labels")
+  expect_false(is.null(stopped$planner$kept))
+  g$s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_null(g$s$planner$kept)
+  expect_true(.unsaved(list(planner = stopped$planner, meta = g$s$meta), g$s))
+})
+
+# kept_study() with both bands off, saved and opened
+kept_saved <- function(env = parent.frame()) {
+  g <- kept_study(env)
+  grid_saved(g, switch_band(switch_band(g$s$planner, g$id, "page_header", "FALSE"),
+                            g$id, "page_footer", "FALSE"))
+}
+
+kept_left <- function(s, sheet, id) .kept_rows(s$planner, sheet, id)$left
+
+kept_edit <- function(s, sheet, id, text) {
+  d <- band(s$planner, sheet, id)
+  d$left[1L] <- text
+  s$planner <- .grid_write(s$planner, sheet, id, d)$p
+  s
+}
+
+# (the files read anew: Reload, and a backup restored)
+test_that("Reload and a restored backup keep the kept rows", {
+  skip_on_cran()
+  g <- kept_saved()
+  id <- g$id
+  f <- file.path(g$s$path, "spec", "outputs", paste0(id, ".yml"))
+  writeLines(c("# from outside", readLines(f)), f)
+  now <- suppressMessages(reload_from_spec("SAMPLE-01", home = g$home))
+  expect_identical(now$planner$kept, g$s$planner$kept)
+  backup <- basename(.back_up_spec(now$path))
+  writeLines(sub("^label: .*$", "label: changed since the backup", readLines(f)), f)
+  now <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  now <- kept_edit(now, "header", id, "today's")
+  now <- suppressMessages(save_study(now, home = g$home))
+  suppressMessages(restore_spec_backup("SAMPLE-01", backup, home = g$home))
+  now <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(kept_left(now, "header", id)[1L], "today's")
+  expect_identical(kept_left(now, "footer", id), "Kept foot")
+})
+
+# (unsaved changes over a study another session saved since)
+test_that("unsaved kept rows over another save's: each side's own stay", {
+  skip_on_cran()
+  g <- kept_saved()
+  id <- g$id
+  base <- g$s
+  mine <- kept_edit(base, "footer", id, "mine, unsaved")
+  theirs <- kept_edit(base, "header", id, "theirs, saved")
+  m <- .merge_studies(base, mine, theirs)
+  expect_identical(kept_left(m$study, "header", id)[1L], "theirs, saved")
+  expect_identical(kept_left(m$study, "footer", id), "mine, unsaved")
+})
+
+test_that("a new study from a study takes the kept rows of the reports it takes", {
+  skip_on_cran()
+  g <- kept_saved()
+  id <- g$id
+  made <- function(name, p) {
+    suppressMessages(create_study(name, series = "tflspec_v1", planner = p, home = g$home,
+                                  root = file.path(g$home, "studies")))
+    suppressMessages(open_study(name, home = g$home))
+  }
+  all <- made("COPY-1", g$s$planner)
+  expect_identical(all$planner$kept, g$s$planner$kept)
+  one <- made("COPY-2", remove_output(g$s$planner, id))
+  expect_null(one$planner$kept)
+})
+
+test_that("reading the files carries the kept rows alone, of the reports still there", {
+  skip_on_cran()
+  g <- kept_saved()
+  id <- g$id
+  s <- g$s
+  s$planner$style_edits <- list(`x/y` = list(a = 1))
+  # as it is: the kept rows; unsaved style edits are dropped by the reading
+  r <- .read_spec(s, s$path)
+  expect_identical(r$planner$kept, s$planner$kept)
+  expect_null(r$planner$style_edits)
+  # header lines in the file: the kept header rows go, the footer's stay
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  y <- readLines(f)
+  writeLines(sub("header: !unset ''", "header:\n    '1':\n      left: From outside", y, fixed = TRUE), f)
+  r <- .read_spec(s, s$path)
+  expect_identical(nrow(.kept_rows(r$planner, "header", id)), 0L)
+  expect_identical(.kept_rows(r$planner, "footer", id)$left, "Kept foot")
+  # the report gone from the files: its rows go
+  toc <- file.path(s$path, "spec", "toc.yml")
+  unlink(f)
+  t <- yaml::read_yaml(toc)
+  t$outputs <- Filter(function(e) !identical(e$id, id), t$outputs)
+  yaml::write_yaml(t, toc)
+  r <- .read_spec(s, s$path)
+  expect_false(id %in% r$planner$outputs$output_id)
+  expect_null(r$planner$kept)
 })

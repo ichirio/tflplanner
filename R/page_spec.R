@@ -678,6 +678,10 @@
   if (!is.na(target) && !.is_pattern_id(target)) {
     o <- sp$outputs[[target]]
     if (is.null(o)) stop("The spec has no report ", target, ".", call. = FALSE)
+    # (a header or footer switched off keeps its lines, on again has them)
+    moved <- .kept_switch(p, sp, target, old, page %||% list())
+    p <- moved$p
+    page <- moved$page
     # (its tokens are its top-level `tokens:`, not its page's, canon 12-01)
     tk <- page$tokens
     page$tokens <- NULL

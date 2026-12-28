@@ -184,7 +184,8 @@
     # row edited made every report's key new, and a save wrote all their
     # programs again -- 22 s of a 54 s save, #1203 G3)
     q <- p
-    q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- NULL
+    # (and no kept row: no program has one)
+    q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- q$kept <- NULL
     q$study <- .program_key_study(p$study)
     sheets <- p$sheets
     sheets$tokens <- .program_key_token_rows(sheets$tokens)

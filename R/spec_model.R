@@ -138,6 +138,8 @@
 .planner_body <- function(p) {
   if (is.null(p)) return(NULL)
   p$spec <- NULL
+  # (kept rows are no part of the view: unsaved by .other_edits())
+  p$kept <- NULL
   attr(p, "not_converted") <- NULL
   # (what a writer tells the screen: the datasets made, the records left -- no part of the view)
   attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL

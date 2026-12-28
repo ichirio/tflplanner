@@ -62,6 +62,8 @@
 # the save makes its own)
 .save_shows_nothing_new <- function(mine, saved, now = .spec_now(mine)) {
   if (!.same_planner(mine, saved)) return(FALSE)
+  # (kept rows another session's save brought: the grids draw them)
+  if (!identical(mine$kept, saved$kept)) return(FALSE)
   if (is.null(mine$spec) || is.null(saved$spec)) return(identical(mine$spec, saved$spec))
   # (a report whose file is new: some screens read the spec as it is, and
   # had none of it)

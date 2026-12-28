@@ -175,11 +175,8 @@
   # (the report sheets' grids again when step 3's form writes them: a grid
   # drawn before cannot write over it)
   page_ver <- shiny::reactiveVal(0L)
-  # each grid's rows as it holds them, and by grid and report the typed rows
-  # that cannot be placed yet (no report, no key)
+  # each grid's rows as it holds them
   shown <- new.env(parent = emptyenv())
-  pending <- new.env(parent = emptyenv())
-  shiny::observeEvent(study_open(), rm(list = ls(pending), envir = pending))
   renumbered <- shiny::reactiveVal(0L)
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
@@ -194,8 +191,6 @@
       if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
       d <- .grid_rows(shiny::isolate(rv$p), sh, tg)
-      # (and the rows typed with no report or key yet)
-      d <- rbind(d, pending[[paste(sh, tg)]][names(d)])
       shown[[sh]] <- d
       # (cells with a hint, some shown only: counted on the columns drawn)
       hints <- .grid_hints(sh, d, t, shiny::isolate(rv$p))
@@ -228,11 +223,11 @@
                     .normalize_sheet(shown[[sh]], sh))) return()
       w <- grid_write(.grid_write(rv$p, sh, tg, d))
       if (is.null(w)) return()
-      pending[[paste(sh, tg)]] <- w$pending
       shown[[sh]] <- .normalize_sheet(.drop_blank_rows(d), sh)
       if (!identical(w$p, rv$p)) rv$p <- w$p
-      # (a line given its number: drawn again, to show it)
-      if (isTRUE(w$numbered)) renumbered(renumbered() + 1L)
+      # (a line given its number, or a header's or footer's lines kept or put
+      # back: the grids drawn again, to show it)
+      if (isTRUE(w$numbered) || isTRUE(w$moved)) renumbered(renumbered() + 1L)
       # the table's builder shows the sheets: drawn again from them
       if (sh %in% table_sheets() && identical(active_page(), "builder")) {
         rv$bver <- rv$bver + 1L

@@ -428,13 +428,17 @@
 
 # The rows one grid shows, from the objects: `target` as sheet_rows()'s
 # output_id
+# The rows a grid draws: the object's, then the typed rows it cannot hold
 .grid_rows <- function(p, sheet, target = "") {
   if (is.null(p$spec)) return(sheet_rows(p, sheet, target))
   sp <- .pgs_spec(p)
+  kept <- .kept_rows(p, sheet, target)
   d <- do.call(rbind, c(
     list(.empty_sheet(sheet)),
     if (identical(target, "") || is.na(target)) list(.grid_study_frame(sp, sheet)),
-    lapply(.grid_ids(sp, p, target), function(id) .grid_report_rows(p, sp, id, sheet))))
+    lapply(.grid_ids(sp, p, target), function(id) .grid_report_rows(p, sp, id, sheet)),
+    list(kept)))
+  attr(d, "keys") <- NULL
   rownames(d) <- NULL
   d
 }
@@ -462,13 +466,16 @@
 # grid holds now.  Returns list(p =, pending =): `pending`, the rows that
 # cannot be placed yet (no report, no key), which the grid keeps.
 .grid_write <- function(p, sheet, target, rows) {
-  p <- .spec_ensure(p)
+  before <- p <- .spec_ensure(p)
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   if (!identical(target, "")) rows$output_id <- rep(target, nrow(rows))
   rows <- .normalize_sheet(rows, sheet)
   sp <- .pgs_spec(p)
   # (compared as the grid sends rows back: trimmed, "" as blank)
-  was <- .normalize_sheet(.grid_rows(p, sheet, target), sheet)
+  held <- .kept_rows(p, sheet, target)
+  was <- .grid_rows(p, sheet, target)
+  # (the object's: the kept ones stand last)
+  was <- .normalize_sheet(was[seq_len(nrow(was) - nrow(held)), , drop = FALSE], sheet)
   numbered <- FALSE
   if (.grid_kind(sheet) == "lines") {
     n <- .grid_number_lines(rows, names(sp$outputs))
@@ -481,8 +488,13 @@
   # not one of them)
   study <- if (.grid_kind(sheet) != "tokens") rep(FALSE, nrow(rows)) else
     none & if (identical(target, "")) rows$name %in% was$name[is.na(was$output_id)] else TRUE
-  unplaced <- .grid_row_incomplete(.grid_kind(sheet), rows) | !(study | rows$output_id %in% names(sp$outputs))
-  pending <- rows[unplaced, , drop = FALSE]
+  off <- sheet %in% .kept_bands &
+    rows$output_id %in% Filter(function(id) .kept_band_off(sp, id, sheet), names(sp$outputs))
+  unplaced <- off | .grid_row_incomplete(.grid_kind(sheet), rows) |
+    !(study | rows$output_id %in% names(sp$outputs))
+  if (!identical(rows[unplaced, , drop = FALSE], held)) {
+    p <- .kept_set(p, sheet, target, rows[unplaced, , drop = FALSE])
+  }
   rows <- rows[!unplaced, , drop = FALSE]
   if (identical(target, "") || is.na(target)) {
     p <- .grid_write_study(p, sheet, was[is.na(was$output_id), , drop = FALSE],
@@ -494,7 +506,9 @@
     rownames(a) <- rownames(b) <- NULL
     if (!identical(a, b)) p <- .grid_put(p, sheet, id, a, b)
   }
-  list(p = p, pending = pending, numbered = numbered)
+  moved <- sheet == "report" &&
+    !identical(p$kept[.kept_bands], before$kept[.kept_bands])
+  list(p = p, numbered = numbered, moved = moved)
 }
 
 # A line typed without its number is the report's next one (a line's number

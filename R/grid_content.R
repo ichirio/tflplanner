@@ -820,11 +820,24 @@
   out <- list()
   add <- function(rows, col, text, grey = FALSE) {
     if (col %in% names(d) && length(rows)) {
-      out[[length(out) + 1L]] <<- data.frame(row = rows, col = match(col, names(d)), text = text,
-                                             grey = grey)
+      out[[length(out) + 1L]] <<- data.frame(row = rows, col = match(col, names(d)),
+                                             grey = grey, dim = FALSE, text = text)
     }
   }
   none <- function(col) which(is.na(d[[col]]) | !nzchar(d[[col]]))
+  # (the lines kept while the band is off: grey, and typed into all the same)
+  if (sheet %in% .kept_bands && !is.null(p$spec) && "output_id" %in% names(d)) {
+    off <- Filter(function(id) .kept_band_off(p$spec, id, sheet),
+                  intersect(d$output_id, names(p$spec$outputs)))
+    for (col in setdiff(names(d), "output_id")) {
+      rows <- which(d$output_id %in% off)
+      if (length(rows)) {
+        out[[length(out) + 1L]] <- data.frame(
+          row = rows, col = match(col, names(d)), grey = FALSE, dim = TRUE,
+          text = t(if (sheet == "header") "The header is off" else "The footer is off"))
+      }
+    }
+  }
   if (sheet == "report") {
     # (the rows' reports: the grid of one report shows no ID column)
     ids <- if (!is.null(p$spec)) intersect(d$output_id, names(p$spec$outputs))
