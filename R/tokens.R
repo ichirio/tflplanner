@@ -158,9 +158,38 @@ with_token <- function(label, token) {
   v <- f$token_name[f$key == key & f$token]
   if (length(v)) v[[1L]]
 }
+# study.yml's lines without the field copies under `tokens:` (each with the lines
+# of its value), and without `tokens:` itself when nothing is left under it
+.study_field_token_lines_out <- function(lines) {
+  at <- grep("^tokens:[[:space:]]*(#.*)?$", lines)[1L]
+  if (is.na(at)) return(lines)
+  end <- at
+  while (end < length(lines) && grepl("^([ ]|$)", lines[end + 1L])) end <- end + 1L
+  i <- seq_len(end - at) + at
+  key <- paste0("^  [\"']?(", paste(.study_field_tokens(), collapse = "|"), ")[\"']?[[:space:]]*:")
+  gone <- integer()
+  for (k in i[grepl(key, lines[i])]) {
+    j <- k
+    while (j < end && grepl("^   ", lines[j + 1L])) j <- j + 1L
+    gone <- c(gone, k:j)
+  }
+  if (!length(gone)) return(lines)
+  if (all(!grepl("^  [^ #]", lines[setdiff(i, gone)]))) gone <- c(at, gone)
+  lines[-gone]
+}
 .study_field_tokens_out <- function(x) {
+  # (the study's object: each copy's key taken out of study.yml's `tokens:`)
+  for (name in intersect(names(x$spec$study$study$tokens), .study_field_tokens())) {
+    x <- .spec_set_study_value(x, c("tokens", name), NULL)
+  }
+  # (tflspec's reader leaves such a copy out of the object: its line is the
+  # file's alone, and goes from the text the save writes)
+  text <- x$spec$text[[.study_file()]]
+  if (length(text)) x$spec$text[[.study_file()]] <- .study_field_token_lines_out(text)
+  # (a planner with no spec -- one read from a state of an earlier version,
+  # write_spec() -- is written from its sheets: the rows go there)
   d <- x$sheets$tokens
-  if (is.null(d) || !nrow(d)) return(x)
+  if (!is.null(x$spec) || is.null(d) || !nrow(d)) return(x)
   gone <- is.na(d$output_id) & trimws(d$name) %in% .study_field_tokens()
   if (!any(gone)) return(x)
   d <- d[!gone, , drop = FALSE]
