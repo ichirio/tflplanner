@@ -71,3 +71,33 @@ test_that("a report kept resolved is made again for another report, study or cop
   cat("\n# another\n", file = f, append = TRUE)
   expect_identical(ask(), 1L)
 })
+
+test_that("the column header is read once for a report opened, again for its arguments, not for its title", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  read <- character()
+  header <- .header_arg_read
+  local_mocked_bindings(.header_arg_read = function(p, output_id, given) {
+    read <<- c(read, output_id)
+    header(p, output_id, given)
+  })
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    settle <- function() for (i in 1:5) session$elapse(500)
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    settle()
+    read <<- character()
+    session$setInputs(target = "T-SW-2")
+    settle()
+    expect_identical(read, "T-SW-2")
+    p <- rv$p
+    p$outputs$description[p$outputs$output_id == "T-SW-2"] <- "Another title"
+    rv$p <- p
+    settle()
+    expect_identical(read, "T-SW-2")
+    session$setInputs(tpl_tflspec_v1_t_shift__by = c("TRT01A", "SEX"))
+    settle()
+    expect_gt(length(read), 1L)
+  }))
+})
