@@ -381,3 +381,39 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
     expect_identical(e2e_number_cells(rtf(id)), official[[i]], info = id)
   }
 })
+
+# the printed page of a report of a run, as text
+e2e_page_text <- function(s, run, id) {
+  bp <- if (dir.exists(run$batch)) run$batch else file.path(s$path, run$batch)
+  paste(readLines(file.path(bp, "output", "tfl", paste0(id, ".rtf")), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+}
+
+test_that("a study's lists (defaults.yml) reach the pages the app's saved programs print: an arm with no subject a column of N = 0, a category a row of 0; a report that names its own list is not touched (SR1546, SR1548)", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("LISTS-1", "adsl", home)
+  writeLines(c("codelists:", "  TRT01A:", "    - {value: Control, label: Study Comparator}",
+               "    - {value: Placebo, label: Study Placebo}", "    - {value: Drug X, label: Study Active}",
+               "  RACE:", "    - {value: WHITE, label: Study White}", "    - {value: NATIVE, label: Study Native}"),
+             file.path(st$path, "spec", "defaults.yml"))
+  s <- suppressMessages(open_study("LISTS-1", home = home))
+  args <- list(population = "SAF", by = "TRT01A", categorical = "RACE")
+  p <- e2e_tpl_code(s$planner, "T-STUDY", "tflspec_v1/t_summary", args)
+  p <- e2e_tpl_code(p, "T-OWN", "tflspec_v1/t_summary", args)
+  o <- .spec_output(p, "T-OWN")
+  o$codelists <- list(RACE = list(list(value = "WHITE", label = "Own White"), list(value = "ASIAN", label = "Own Asian")))
+  p <- .spec_set_output(p, "T-OWN", o)
+  s$planner <- p
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  run <- e2e_run(s)
+  e2e_expect_ok(e2e_results(s, c("T-STUDY", "T-OWN")))
+  pg <- e2e_page_text(s, run, "T-STUDY")
+  expect_match(pg, "Study Placebo", fixed = TRUE)
+  expect_match(pg, "(N=0)", fixed = TRUE)
+  expect_match(pg, "Study Native", fixed = TRUE)
+  own <- e2e_page_text(s, run, "T-OWN")
+  expect_match(own, "Own White", fixed = TRUE)
+  expect_no_match(own, "Study Native", fixed = TRUE)
+  expect_no_match(own, "Study White", fixed = TRUE)
+})
