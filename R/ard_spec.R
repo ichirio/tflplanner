@@ -593,10 +593,14 @@ study_ard_rows <- function(study, output_id) {
   h <- lapply(seq_along(vs), function(k) tryCatch(
     .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
     error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
-  stats::setNames(lapply(ids, function(id) {
+  out <- stats::setNames(lapply(ids, function(id) {
     x <- vapply(h, function(y) unname(y[[id]]), "")
     if (is.na(x[[1L]])) NA_character_ else unique(x)
   }), ids)
+  # (one that cannot be worked out can make it so for all: each on its own then)
+  k <- if (length(ids) > 1L) which(is.na(vapply(out, `[`, "", 1L)))
+  out[k] <- lapply(ids[k], function(id) .ard_hash_variants(study, id)[[1L]])
+  out
 }
 
 .ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]

@@ -214,15 +214,20 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   is.na(ok$path[1L]) || isTRUE(att$finished[1L] > ok$finished[1L])
 }
 
+# The files a program sources, as it writes them
+.program_sources <- function(prog) {
+  txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
+  src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
+  unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
+}
+
 # Is a file the program sources (programs/tfl/fig_setup.R, a setup of the
 # user's) another one than when the run at `run_path` ended: by the md5 of
 # the run's record (a copied study's files have the time of the copy), by its
 # time when the record has it not.  The program itself is not in it: its md5
 # says whether it changed.  `but`: files left out.
 .program_sources_changed <- function(prog, root, run_path, finished, but = character()) {
-  txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
-  src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
-  src <- unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
+  src <- .program_sources(prog)
   path <- function(f) normalizePath(f, "/", mustWork = FALSE)
   src <- src[!path(file.path(root, src)) %in% path(but)]
   if (!length(src)) return(FALSE)
@@ -367,6 +372,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   now <- .report_setup_hash(root)
   # (a figure's own run folder: its ARD's status and its record are read there)
   ard_why <- .fig_ard_why(study, ids, roots = stats::setNames(ok$path, ids))
+  # (a definition that does not read, half edited: each reads its own)
   makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
   n <- length(ids)
   state <- rep("", n)

@@ -143,3 +143,51 @@ test_that("the base kept for a report's next edit gives what a new one gives", {
   sync(p)
   expect_identical(n, 2L)
 })
+
+test_that("a pass that could not read a run's record is not kept", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study())
+  n <- 0L
+  real <- .report_run_light
+  bad <- TRUE
+  testthat::local_mocked_bindings(.report_run_light = function(study, ids) {
+    n <<- n + 1L
+    if (bad) stop("cannot open the file") else real(study, ids)
+  })
+  expect_message(m <- .report_marks_next(s), "cannot open the file")
+  bad <- FALSE
+  m <- .report_marks_next(s, was = m)
+  expect_identical(n, 2L)
+  expect_equal(m$d, .report_marks_rows(s, s$planner$outputs$output_id, TRUE))
+  n <- 0L
+  .report_marks_next(s, was = m)
+  expect_identical(n, 0L)
+})
+
+test_that("a file a program sources from another folder of the study counts", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study())
+  dir.create(file.path(s$path, "macros"))
+  f <- file.path(s$path, "macros", "x.R")
+  writeLines("x <- 1", f)
+  prog <- list.files(file.path(s$path, study_layout()[["programs_tfl"]]), "[.]R$", full.names = TRUE)
+  if (!length(prog)) {
+    dir.create(file.path(s$path, study_layout()[["programs_tfl"]]), recursive = TRUE, showWarnings = FALSE)
+    prog <- file.path(s$path, study_layout()[["programs_tfl"]], "mine.R")
+  }
+  cat("source(\"macros/x.R\")\n", file = prog[1L], append = TRUE)
+  m <- .report_marks_next(s)
+  n <- 0L
+  real <- .report_marks_rows
+  testthat::local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
+    n <<- length(ids)
+    real(study, ids, ard)
+  })
+  m <- .report_marks_next(s, was = m)
+  expect_identical(n, 0L)
+  writeLines(c("x <- 1", "y <- 2"), f)
+  .report_marks_next(s, was = m)
+  expect_identical(n, nrow(s$planner$outputs))
+})

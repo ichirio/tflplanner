@@ -168,7 +168,8 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   out <- stats::setNames(rep("", length(ids)), ids)
   # (with the run folders: a table too -- its RTF is of the ARD that run made;
   # the working files judge a figure only)
-  # (what is the same for every report is worked out once)
+  # (what is the same for every report is worked out once; a definition that
+  # does not read, half edited, says nothing of what a figure reads)
   makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
   need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, !is.null(roots), makes),
                                             error = function(e) character()))
@@ -177,10 +178,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
   now_of <- .ard_hash_variants(study, unique(unlist(need)))
-  # (one that cannot be worked out can make it so for all: each on its own then)
-  now_of <- lapply(stats::setNames(nm = names(now_of)), function(tb) {
-    if (anyNA(now_of[[tb]])) .ard_hash_accepted(study, tb) else now_of[[tb]]
-  })
   setup <- .study_setup_hash(study$path)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
