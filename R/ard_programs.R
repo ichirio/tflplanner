@@ -270,7 +270,25 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # (`ids`: the reports that have one, .ard_report_ids())
 # (`look`: a function(code, f) given each program in place of the write; no
 # file is written or taken away then, R/run_programs.R)
-.save_ard_programs <- function(obj, root, codelists = NULL, ids, look = NULL) {
+# The part of a report's ARD program's key that is the study's fingerprint of
+# its own function files (a program names it): from the first report's form
+.ard_src_md5 <- function(obj, ids, root) {
+  if (!length(ids)) return(NULL)
+  tryCatch(.ard_source_md5(.ard_inner_form(obj, ids[[1L]]), root), error = function(e) NULL)
+}
+
+# Whether a report's ARD program on disk is the one recorded for what it is
+# made from (its key: the report's file as text, the study's, its files by md5,
+# the code lists, the libraries' versions): it held when it was recorded, and
+# it is not made again
+.ard_program_recorded <- function(obj, id, root, lists_of, src) {
+  if (is.null(src)) return(FALSE)
+  own <- list(.ard_own_key(obj, id), root, lists_of(id), src)
+  h <- .code_hash_get(paste0("ard:", id), .code_hash_key("ard", id, own))
+  !is.null(h) && identical(.program_file_hash(file.path(root, study_layout()[["programs_ard"]], .ard_prog_name(id))), h)
+}
+
+.save_ard_programs <- function(obj, root, codelists = NULL, ids, look = NULL, src = NULL) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
   out <- data.frame(file = character(), status = character(),
@@ -294,7 +312,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   lists_of <- .ard_rows_by_report(codelists)
   # (a program names its report's fingerprint, which holds the content of
   # the study's own function files: one edited, the programs are made again)
-  src <- .ard_source_md5(.ard_inner_form(obj, if (length(ids)) ids[[1L]]), root)
+  if (is.null(src)) src <- .ard_src_md5(obj, ids, root)
   for (id in ids) {
     # (made from what it is kept by: nothing else can change it)
     own <- list(.ard_own_key(obj, id), root, lists_of(id), src)
