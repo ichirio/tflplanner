@@ -583,7 +583,7 @@ test_that("a converted template listing follows an edit of its columns: program,
   d$output_id <- NULL
   d$width[d$vars == "AEDECOD"] <- "41"
   d$label[d$vars == "AEDECOD"] <- "Event term"
-  s$planner <- .lf_follow_content(set_lf_rows(p, "listing_cols", "L-TPL", d), "L-TPL")
+  s$planner <- set_lf_rows(p, "listing_cols", "L-TPL", d)
   expect_true(.is_template_listing(s$planner, "L-TPL"))
   code <- paste(program_code(s$planner, "L-TPL"), collapse = "
 ")

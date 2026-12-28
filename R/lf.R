@@ -86,6 +86,13 @@ lf_rows <- function(x, sheet, output_id) {
 #' @rdname lf_rows
 #' @export
 set_lf_rows <- function(x, sheet, output_id, rows) {
+  if (!identical(sheet, "figures") && !is.null(x$spec)) return(.set_listing_rows(x, sheet, output_id, rows))
+  .put_lf_rows(x, sheet, output_id, rows)
+}
+
+# the view's rows of a report alone: what .spec_view_output() makes from the
+# report's object, and a planner's with no SPEC
+.put_lf_rows <- function(x, sheet, output_id, rows) {
   if (is.null(x$lf)) x$lf <- .empty_lf()
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   rows$output_id <- rep(output_id, nrow(rows))
@@ -118,16 +125,6 @@ set_lf_rows <- function(x, sheet, output_id, rows) {
   cl <- lf_rows(x, "listing_cols", output_id)
   c(items = if (!is.null(l$content_more)) n_yaml(l$content_more) else 0L,
     columns = if (!is.null(cl$more)) sum(!is.na(cl$more) & nzchar(trimws(cl$more))) else 0L)
-}
-# A listing with items its sheets cannot say (`page_by` ...: a template
-# listing converted to code has them) after an edit of its sheets: the
-# spec takes the edit in, so its program and preview are the content with
-# the edit, not the sheets' code without those items (.is_template_listing())
-.lf_follow_content <- function(p, output_id) {
-  if (is.null(p$spec) || !.lf_more_count(p, output_id)[["items"]]) return(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
-  p
 }
 .lf_more_note <- function(x, output_id, t = identity) {
   n <- .lf_more_count(x, output_id)
