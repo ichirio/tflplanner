@@ -700,7 +700,8 @@ studies_root <- function(home = tflplanner_home()) {
 # written without a history entry.
 # (`save`: the save that writes it, its journal's number: always written,
 # as it tells the save finished -- R/save_journal.R)
-.write_state <- function(study, home = tflplanner_home(), save = NULL) {
+# (`history = FALSE`: the one before was a step of the same save)
+.write_state <- function(study, home = tflplanner_home(), save = NULL, history = TRUE) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
@@ -735,7 +736,7 @@ studies_root <- function(home = tflplanner_home()) {
       return(invisible(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
-    file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
+    if (history) file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
   .write_lines_atomic(enc2utf8(nj), f)
   invisible(TRUE)

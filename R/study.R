@@ -360,7 +360,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
-    .write_state(s, home)
+    .write_state(s, home, history = FALSE)
   }
   invisible(s)
 }

@@ -39,7 +39,7 @@
   if (is.null(root) || !.has_yaml_spec(root)) {
     return(NULL)
   }
-  rels <- .spec_files_yaml(root)
+  rels <- sort(.spec_files_yaml(root), method = "radix")
   text <- stats::setNames(lapply(rels, function(r)
     readLines(file.path(root, r), encoding = "UTF-8", warn = FALSE)), rels)
   # the reports, in tfl_read_outputs()'s order (its files' list)

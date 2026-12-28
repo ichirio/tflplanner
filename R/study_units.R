@@ -79,7 +79,11 @@
 # The names of the units two studies' units differ in
 .changed_units <- function(a, b) {
   k <- union(names(a), names(b))
-  k[!vapply(k, function(n) .same_unit(a[[n]], b[[n]]), NA)]
+  k <- k[!vapply(k, function(n) .same_unit(a[[n]], b[[n]]), NA)]
+  # (the order of the reports both have)
+  ids <- attr(a, "ids")
+  now <- attr(b, "ids")
+  c(k, if (!identical(ids[ids %in% now], now[now %in% ids])) .order_unit)
 }
 
 # The reports among units' names: a report's own, its entry of the list
@@ -131,6 +135,7 @@
 # each through its object's one writer.  `ids`, `reorder`: where a new entry of
 # the list goes, and whether the list takes that order (.merge_units())
 .put_units <- function(s, take, ids = NULL, reorder = FALSE) {
+  if (!length(take) && !reorder) return(s)
   kind <- .unit_kind(names(take))
   of <- function(k) {
     x <- take[kind %in% k]
