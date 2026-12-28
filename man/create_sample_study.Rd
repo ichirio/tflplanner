@@ -13,7 +13,8 @@ create_sample_study(
   phase = NULL,
   description = NULL,
   short_title = NULL,
-  home = tflplanner_home()
+  home = tflplanner_home(),
+  series = NULL
 )
 }
 \arguments{
@@ -29,6 +30,10 @@ the study with none.}
 keeps the sample's.}
 
 \item{home}{tflplanner's home.}
+
+\item{series}{Another template series to copy into the study beside
+\code{tflspec_v1}, which the sample's reports use: reports can then be added
+from its templates too.  \code{NULL} (default): none.}
 }
 \value{
 The study, invisibly.

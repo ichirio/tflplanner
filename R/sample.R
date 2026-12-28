@@ -55,6 +55,9 @@
 #' @param title,short_title,compound,phase,description The study's fields; `NULL`
 #'   keeps the sample's.
 #' @param home tflplanner's home.
+#' @param series Another template series to copy into the study beside
+#'   `tflspec_v1`, which the sample's reports use: reports can then be added
+#'   from its templates too.  `NULL` (default): none.
 #' @return The study, invisibly.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
@@ -72,9 +75,10 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
                                 study_id = .sample_id, title = NULL,
                                 compound = NULL, phase = NULL,
                                 description = NULL, short_title = NULL,
-                                home = tflplanner_home()) {
+                                home = tflplanner_home(), series = NULL) {
+  if (!is.null(series)) series <- .check_series(series)
   .sample_make(.sample_id, root, run, study_id, title, compound, phase,
-               description, short_title, home)
+               description, short_title, home, series)
 }
 
 # The study the tests are written on, as create_sample_study() was before
@@ -191,7 +195,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 # One sample study (`kind`: its folder in inst/sample) made in a studies
 # folder
 .sample_make <- function(kind, root, run, study_id, title, compound, phase,
-                         description, short_title, home) {
+                         description, short_title, home, series = NULL) {
   src <- system.file("sample", kind, package = "tflplanner")
   if (!nzchar(src)) stop("The sample study is not installed.", call. = FALSE)
   answer <- identical(kind, .sample_id)
@@ -251,7 +255,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   # together (1-1-2-1), whatever the error says
   s <- tryCatch({
     if (answer) {
-      .sample_series_copy(path)
+      .sample_series_copy(path, series)
     } else {
       invisible(tfl_copy_templates(path))
     }
@@ -259,6 +263,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     if (!answer) s <- .sample_study_words(s)
     save_study(s, home = home)
   }, error = function(e) {
+    # (the series chosen beside it says a file another way: its own words)
+    if (inherits(e, "tflspec_series_differ")) stop(e)
     lang <- .console_language()
     stop(.pair_condition(tr("The installed tflspec does not read tflplanner's own sample study.", lang),
                          detail = conditionMessage(e), lang = lang))
@@ -288,13 +294,15 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 
 # The finished sample's copy of the series (spec/series/tflspec_v1): the
 # installed tflspec's series, copied as every study's is
-# (tfl_copy_templates()) and left as it is.  Nothing of the series is kept
+# (tfl_copy_templates()) and left as it is; `also`, a series copied beside
+# it, for reports to be added from.  Nothing of the series is kept
 # in tflplanner: what the sample's pages need beyond the series stands in
 # its own SPEC.
 .sample_series <- "tflspec_v1"
 
-.sample_series_copy <- function(path) {
-  invisible(tfl_copy_templates(path, series = .sample_series))
+.sample_series_copy <- function(path, also = NULL) {
+  for (s in unique(c(.sample_series, also))) tfl_copy_templates(path, series = s)
+  invisible()
 }
 
 # Remove a sample study that stopped half-way: its registration (if it got

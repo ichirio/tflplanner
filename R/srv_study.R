@@ -1795,15 +1795,18 @@
         shiny::selectInput("ns_src", t("Copy from"),
                            stats::setNames(studies()$study_id,
                                            studies()$study_id))),
-      # (the sample comes with its own copy; a study copied takes the copy of
-      # the study it is copied from, when it has one)
+      # (the sample gets the series beside its own; a study copied takes the
+      # copy of the study it is copied from, when it has one)
+      .series_select_input("ns_series", t, width = "100%"),
       shiny::conditionalPanel(
-        "input.ns_from != 'sample'",
-        .series_select_input("ns_series", t, width = "100%"),
-        shiny::conditionalPanel(
-          "input.ns_from == 'study'",
-          shiny::p(class = "small text-muted",
-                   t("A study with its own copy of the series gives the new study that copy, as it is.")))),
+        "input.ns_from == 'sample'",
+        shiny::p(class = "small text-muted",
+                 sprintf(t("The sample's reports use %s; the series chosen is copied beside it, to add reports from."),
+                         .sample_series))),
+      shiny::conditionalPanel(
+        "input.ns_from == 'study'",
+        shiny::p(class = "small text-muted",
+                 t("A study with its own copy of the series gives the new study that copy, as it is."))),
       shiny::textInput("ns_id",
                        t("Study ID (the folder name: letters, digits . _ -)"),
                        value = switch(from, sample = next_sample_id(),
@@ -1908,7 +1911,7 @@
           root = trimws(input$ns_root), study_id = trimws(input$ns_id),
           title = nz(input$ns_title), compound = nz(input$ns_compound),
           phase = nz(input$ns_phase),
-          description = nz(input$ns_description)))))
+          description = nz(input$ns_description), series = nz(input$ns_series)))))
       out
     } else {
       # "empty": no reports, but the company's study defaults, analysis
