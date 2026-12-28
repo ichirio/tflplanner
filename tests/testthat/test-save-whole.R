@@ -378,16 +378,18 @@ test_that("page edits alone are a draft, and stay over changed files whatever is
 test_that("a merge that stops changes nothing of the session", {
   s <- .sw_study()
   .sw_dialogs()
+  real <- .merge_units
+  stops <- FALSE
+  local_mocked_bindings(.merge_units = function(...) if (stops) stop("it stops") else real(...))
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
     rv$p <- .sw_note(rv$p, dm, "Mine")
     was <- list(rv$p, rv$saved, rv$study)
     .sw_by_hand(s, km)
-    local({
-      local_mocked_bindings(.merge_units = function(...) stop("it stops"))
-      session$setInputs(spec_reload = 1)
-    })
+    stops <<- TRUE
+    session$setInputs(spec_reload = 1)
+    stops <<- FALSE
     expect_identical(list(rv$p, rv$saved, rv$study), was)
     # (the next save merges the files' change all the same)
     session$setInputs(save = 1)
