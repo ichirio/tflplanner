@@ -321,6 +321,7 @@ builder_write <- function(x, output_id, state, was = NULL) {
     })
     # (by line, the cells of a line in their order: the form shows the lines so,
     # a file that lists a later line's cell among an earlier line's is the same header)
+    # safe: a line that is no number sorts last: the order alone
     d <- d[order(suppressWarnings(as.numeric(d$line))), , drop = FALSE]
     rownames(d) <- NULL
     d

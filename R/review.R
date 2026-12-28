@@ -343,6 +343,8 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     }
     loc <- tr(tpl, lang)
     a <- r$args[[i]]
+    # (the names of the checks that did not run, and the reason in tflspec's words)
+    if (r$rule[i] %in% c("K42", "K44")) a <- .not_checked_words(a, lang)
     if (!identical(loc, tpl)) {
       m <- tryCatch(do.call(sprintf, c(list(loc), as.list(a))), error = function(e) NA)
       if (!is.na(m)) r$message[i] <- m
@@ -444,7 +446,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     } else if (identical(type, "figure")) {
       if (is.null(.tpl_of(p, id)) && !length(p$spec$outputs[[id]]$content) &&
           !.is_code_step(p, id, "content")) {
-        add("R06", id, "design", "", "", args = c(id, "no template, no content and no code of its own"))
+        add("R06", id, "design", "", "", args = c(id, "no template and no processing of its own"))
       }
     }
     # R08: a dataset the report list names that the catalog does not have

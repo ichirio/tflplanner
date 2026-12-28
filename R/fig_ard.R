@@ -52,6 +52,19 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
       stop("The source is \"own\", \"table:<output_id>\", or NULL.", call. = FALSE)
     }
   }
+  .ard_source_put(x, output_id, source)
+}
+
+# The ARD source on the report's object (`page: report: ard_source`), the
+# report sheet's column made from it; NULL: none.  A planner with no SPEC of
+# the report has the column only.
+.ard_source_put <- function(x, output_id, source = NULL) {
+  y <- .report_object_put(x, output_id, function(o) {
+    o$page$report$ard_source <- source
+    if (!length(o$page$report)) o$page$report <- NULL
+    o
+  }, content = FALSE)
+  if (!is.null(y)) return(y)
   r <- x$sheets$report
   if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_
   i <- which(!is.na(r$output_id) & r$output_id == output_id)
@@ -135,20 +148,12 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # one taken in: no definition to follow), and for a report that is not a
 # figure (`tables = TRUE`: a table's own ARD too).  run_study() makes these
 # ARDs, and a report is outdated when one is, as the run that made it had it
-.fig_ard_reads <- function(x, output_id, tables = FALSE) {
+.fig_ard_reads <- function(x, output_id, tables = FALSE, makes = .ard_report_ids(x)) {
   type <- report_info(x, output_id)$type
   if (!identical(type, "figure") && !(tables && identical(type, "table"))) return(character())
-  r <- .batch_reads_one(x, output_id)
+  r <- .batch_reads_one(x, output_id, makes)
   if (is.null(r)) return(character())
   unique(r$reads[!is.na(r$reads)])
-}
-
-# whether an analysis item of a figure's report (a model or a value, made by
-# its code) reads `ard`
-.fig_objects_read_ard <- function(x, output_id) {
-  an <- x$spec$outputs[[output_id]]$ard$analyses %||% list()
-  any(vapply(an, function(a) is.list(a) && isTRUE(a$type %in% c("model", "value")) &&
-               any(grepl("\\bard\\b", as.character(a$code %||% ""))), NA))
 }
 
 # The figures printing an ARD's numbers that are to be made again because
@@ -168,21 +173,28 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   out <- stats::setNames(rep("", length(ids)), ids)
   # (with the run folders: a table too -- its RTF is of the ARD that run made;
   # the working files judge a figure only)
-  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, tables = !is.null(roots)),
+  # (what is the same for every report is worked out once; a definition that
+  # does not read, half edited, says nothing of what a figure reads)
+  # safe: a status only: a definition half edited says nothing of what a figure reads
+  makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
+  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, !is.null(roots), makes),
                                             error = function(e) character()))
   is_table <- vapply(ids, function(id) !is.null(roots) && identical(report_info(p, id)$type, "table"), NA)
   if (!length(unlist(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
+  now_of <- .ard_hash_variants(study, unique(unlist(need)))
+  setup <- .study_setup_hash(study$path)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
     st <- .read_ard_status(study, root = rt)
     from <- .report_ard_recorded(rt, ids)
     for (tb in unique(unlist(need[in_rt]))) {
-      now <- .ard_hash_accepted(study, tb)
+      now <- now_of[[tb]]
       r <- st[st$output_id == tb, , drop = FALSE]
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
-        r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
+        r$definition[1L] %in% now &&
+        !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path, setup))
       k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
       # (a table whose run folder has no row of its ARD -- a run of the
       # reports alone: that run did not make it -- or whose row is an error
@@ -221,16 +233,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   k <- !is.na(r$output_id) & !is.na(r$ard_source) &
     r$ard_source == paste0("table:", table_id)
   r$output_id[k]
-}
-
-# A table renamed: the figures reading its ARD read it under its new id
-.rename_fig_ard_refs <- function(x, from, to) {
-  r <- x$sheets$report
-  if (is.null(r) || !"ard_source" %in% names(r)) return(x)
-  k <- !is.na(r$ard_source) & r$ard_source == paste0("table:", from)
-  r$ard_source[k] <- paste0("table:", to)
-  x$sheets$report <- r
-  x
 }
 
 # A figure's ARD problems, for the study review and the figure's preview:

@@ -33,8 +33,11 @@
 .ard_on_object <- function(before, after, first = FALSE) {
   if (.ard_held(after) || is.null(before$spec) || is.null(after$spec)) return(after)
   sheets <- .ard_item_sheets()
+  # (the study's own sheets -- datasets, populations, study keys: the study's object)
+  study <- .study_sheets_put(before, after)
+  all_sheets <- c(sheets, .study_ard_sheets)
   ids <- unique(unlist(lapply(sheets, function(s) .ard_changed_reports(before$ard[[s]], after$ard[[s]]))))
-  if (!length(ids)) return(after)
+  if (!length(ids)) return(if (is.null(study)) after else .rest_of(study, before, after, all_sheets))
   tpl <- ids[vapply(ids, function(id) !is.null(.tpl_of(before, id)), NA)]
   if (length(tpl)) {
     stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
@@ -42,7 +45,7 @@
   }
   # (put into the study as it was before the change, which its SPEC is in step
   # with: nothing of it is bridged for that)
-  x <- before
+  x <- if (is.null(study)) before else study
   new <- if (first) setdiff(ids, names(before$spec$outputs))
   for (id in new) x <- .ard_rows_from(x, after, id)
   x <- .spec_in_step(x)
@@ -55,7 +58,7 @@
   }
   for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
   for (s in sheets) x$ard[[s]] <- .ard_no_report(x$ard[[s]], after$ard[[s]])
-  .rest_of(x, before, after, sheets)
+  .rest_of(x, before, after, all_sheets)
 }
 # A report's SPEC written, and its line of the TOC's file with it when its set
 # is another now (the list on the screen shows the report's; the view and the
@@ -181,6 +184,7 @@
 }
 .o_data_items <- function(o) if (.o_data_rows_in_data(o)) o$data else o$ard$analysis_data
 .o_put_data_items <- function(o, items) {
+  was <- vapply(.o_data_items(o), .item_id, "")
   if (!length(items)) items <- NULL
   if (.o_data_rows_in_data(o) ||
         (identical(o$kind, "figure") && is.null(o[["data"]]) && !length(o$ard$analyses))) {
@@ -188,8 +192,11 @@
   } else {
     o$ard$analysis_data <- items
     # (a listing prints its last data row, as tflspec reads its file: a row renamed,
-    # added below it or taken away is another name there)
-    if (identical(o$kind, "listing") && (is.null(o[["data"]]) || .o_prints_row(o[["data"]]))) {
+    # added below it or taken away is another name there; one that names a row
+    # above the last keeps it)
+    printed <- as.character(unlist(o$data$data))
+    above <- length(printed) == 1L && !printed %in% utils::tail(was, 1L) && printed %in% vapply(items, .item_id, "")
+    if (identical(o$kind, "listing") && !above && (is.null(o[["data"]]) || .o_prints_row(o[["data"]]))) {
       o$data <- if (length(items)) list(source = "dataset", data = as.character(items[[length(items)]]$id))
     }
   }

@@ -56,7 +56,8 @@ test_that("a token set, changed, emptied and removed writes the files the whole 
     expect_identical(fast[[k]]$n[["bridge"]], 0L, label = paste(k, "bridges"))
   }
   # (the whole work was done there, so the comparison says something)
-  expect_gt(whole$changed$n[["bridge"]], 0L)
+  # (a token is the object's: no bridge of the tables in either, which was the old writer's whole work)
+  expect_identical(whole$changed$n[["bridge"]], 0L)
   expect_gt(whole$changed$n[["prog"]], 10L)
   expect_identical(fast$changed$n[["prog"]], 0L)
   # the new value is in the setup, which the reports made with the old one

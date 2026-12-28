@@ -480,7 +480,12 @@ $(document).on('shiny:value', function(e) {
 # report's page.tokens in its YAML; the section the report list's, as above
 .set_report_info_spec <- function(x, id, name, value) {
   if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
-  if (identical(name, "OUTPUT_SECTION")) return(.set_report_info(x, id, name, value))
+  if (identical(name, "OUTPUT_SECTION")) {
+    x <- .set_toc_key(x, "section", stats::setNames(list(if (!.is_blank(value)) value), id))
+    # (a token of the report's own, which would win over it, goes)
+    own <- x$spec$outputs[[id]]$page$tokens[["OUTPUT_SECTION"]]
+    return(if (is.null(own)) x else .pgs_set_token(x, id, name, NULL))
+  }
   .pgs_set_token(x, id, name, if (.is_blank(value)) NULL else value)
 }
 
