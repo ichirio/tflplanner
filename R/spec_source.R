@@ -428,6 +428,12 @@ write_spec <- function(study, home = tflplanner_home()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
+  # (no file changed: they are the last save, and are read, not written over --
+  # one the packages installed now do not read stops the save)
+  if (!is.null(st$files) && all(.spec_diff(st$files, .spec_fingerprints(st$path))$status == "same")) {
+    s <- .adopt_spec(st, home, full = .state_is_old(st) || .other_build(st))
+    return(save_study(s, home = home))
+  }
   why <- .no_write_back(st)
   if (!is.null(why)) stop(why, call. = FALSE)
   save_study(.study_of_state(st), home = home, spec = "overwrite")
@@ -511,6 +517,15 @@ spec_status <- function(study, home = tflplanner_home()) {
       "The definition files do not read:\n",
       paste0("  ", problems$file, ": ", problems$message, collapse = "\n")),
       call = NULL, problems = problems, old_form = isTRUE(old_form), spec = spec))
+}
+
+# A study open as last saved because its files do not read is not written:
+# its view has none of what they say, and would take it from them.  What is
+# wrong in them is the error.
+.check_spec_read <- function(study) {
+  if (identical(study$spec$status, "invalid")) {
+    stop(.spec_invalid_condition(study$spec$problems, study$spec))
+  }
 }
 
 # the open's status ("invalid") a refusal says, with the part of the reading that tells why (see above)
@@ -950,7 +965,8 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
       !identical(.series_copy_md5(s$path), .series_copy_md5(stage))) {
     parts <- c(parts, .series_part)
   }
-  r <- .read_import(s, stage)
+  anew <- .state_is_old(st) || .other_build(st)
+  r <- .read_import(s, stage, anew)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   outputs <- character()
@@ -972,15 +988,17 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
        summary = summary, changes = changes,
        problems = problems, ok = !.has_errors(problems),
        files = attr(stage, "placed"),
-       incoming = r, current = s, stage = as.character(stage))
+       incoming = r, current = s, anew = anew, stage = as.character(stage))
 }
 
 # The study `s` (from its state) as the definition files of `stage` say it,
 # its view and its spec in step: a save writes each file as `stage` has it.
 # What the files do not differ in stays as the state has it.  Attributes:
 # `problems`, as .read_spec() gives them (with an error: `s` as it was), and
-# `outputs`, the reports whose rows differ.
-.read_import <- function(s, stage) {
+# `outputs`, the reports whose rows differ.  `anew`: the state is another
+# build's; a report the packages installed now do not read is a problem then,
+# as it is when the study is opened.
+.read_import <- function(s, stage, anew = FALSE) {
   r <- .read_spec(s, stage, outputs_needed = TRUE)
   problems <- attr(r, "problems")
   out <- s
@@ -988,6 +1006,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   if (!.has_errors(problems)) {
     out <- .read_in_step(r)
     outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out), meaning = TRUE))
+    if (anew) problems <- rbind(problems, .unread_templates(r, outputs))
   }
   attr(out, "problems") <- problems
   attr(out, "outputs") <- outputs
@@ -1141,7 +1160,7 @@ import_spec_files <- function(study, path, parts = NULL,
       unlink(.series_copy_root(pv$stage), recursive = TRUE)
       .stage_series(s$path, pv$stage)
     }
-    r <- .read_import(s, pv$stage)
+    r <- .read_import(s, pv$stage, pv$anew)
     if (.has_errors(attr(r, "problems"))) stop(.spec_invalid_condition(attr(r, "problems")))
   }
   outputs <- union(attr(r, "outputs"), .files_reports(r, take))

@@ -108,6 +108,7 @@
 .programs_in_step <- function(study, ids, tfl = TRUE, batch = FALSE, home = tflplanner_home()) {
   .with_study_context(study$path, {
     s <- .study_on_file(study, home)
+    if (!is.null(s)) .check_spec_read(study)
     behind <- if (!is.null(s)) .programs_behind(s, ids, tfl, batch)
     problem <- attr(behind, "problem")
     if (!length(behind) || !is.null(problem)) {

@@ -201,12 +201,6 @@
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
     if (dirty() && !do_save()) return()
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
-    # the runner that can leave reports out (a study saved by an earlier
-    # tflplanner has an older one)
-    if ((length(exclude) || length(set) || isTRUE(data)) &&
-        is.null(guarded(.save_batch_programs(rv$p, rv$study$path)))) {
-      return()
-    }
     before <- list_batches(rv$study)$batch
     # the programs written again before the run, or edited by hand (5-2-11,
     # 5-2-11-1): said now, and with the run's end
@@ -231,6 +225,11 @@
       # (the files changed since the study was opened: the save's dialog)
       tflplanner_spec_changed = function(e) {
         do_save()
+        NULL
+      },
+      # (its files not read: what is wrong in them)
+      tflplanner_spec_invalid = function(e) {
+        spec_modal()
         NULL
       }))
     if (is.null(px)) return()

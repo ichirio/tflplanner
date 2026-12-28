@@ -508,6 +508,14 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   if ("tfl" %in% parts) {
     .need_report_pkgs(study$planner, .batch_report_ids(study$planner, only, exclude, batch), study = study)
   }
+  # the programs made from the SPEC as it is on file, never from the one
+  # before: looked at once, here, before anything runs
+  step <- .programs_in_step(study, .batch_report_ids(study$planner, only, exclude, batch),
+                            tfl = "tfl" %in% parts, batch = TRUE)
+  if (!is.null(step$problem)) {
+    stop("Not run: the ARD definition does not hold, and the ARD programs there ",
+         "are of the one before:\n", step$problem, call. = FALSE)
+  }
   # leaving reports out, a named batch: the runner that knows how (a study
   # saved by an earlier tflplanner has an older programs/batch.R)
   runner <- readLines(file.path(study$path, "programs", .batch_file), warn = FALSE)
@@ -517,14 +525,6 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     stop("programs/batch.R was written by an earlier tflplanner and cannot leave ",
          "reports out, run a named batch or keep the data: save the study to ",
          "write it again.", call. = FALSE)
-  }
-  # the programs made from the SPEC as it is on file, never from the one
-  # before: looked at once, here, before anything runs
-  step <- .programs_in_step(study, .batch_report_ids(study$planner, only, exclude, batch),
-                            tfl = "tfl" %in% parts, batch = TRUE)
-  if (!is.null(step$problem)) {
-    stop("Not run: the ARD definition does not hold, and the ARD programs there ",
-         "are of the one before:\n", step$problem, call. = FALSE)
   }
   exclude <- c(exclude, step$stopped)
   before <- list_batches(study)$batch
