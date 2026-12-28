@@ -290,7 +290,7 @@ test_that("an order the card does not write is kept, and the card's order is one
     session$setInputs(target = hs$id, nav = "make", step = "content", content_nav = "content",
                       table_nav = "builder")
     expect_identical(hier_keys(rv$p, hs$id), c("group1", "-n"))
-    expect_match(output$builder_form$html, "Order: as the sheets say", fixed = TRUE)
+    expect_match(output$builder_form$html, "Order: the report's own", fixed = TRUE)
     session$setInputs(b_sort_reset = 1)
     expect_identical(hier_keys(rv$p, hs$id), c(".overall", "group1", ".depth", "-n", "label"))
   })
