@@ -602,6 +602,7 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
     ids <- intersect(c(stats::na.omit(.adata_subjects(src)[at]), .adata_join_data(src[["join"]][at])), src$data_id)
   }
   rows <- src[src$data_id %in% want, , drop = FALSE]
+  src_ids <- rows$data_id
   # the names: the same, unless the report's program has them
   taken <- .adata_names_in_use(x, output_id)
   new_id <- vapply(rows$data_id, function(id) {
@@ -625,6 +626,8 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
   have <- .adata_rows(x, output_id)
   ad <- rbind(have, rows)
   x <- .adata_set_rows(x, output_id, .adata_put_subjects(ad, c(.adata_subjects(ad)[seq_len(nrow(have))], subj)))
+  # (a copy copies: each row's condition as its source item holds it)
+  x <- .copy_where_forms(x, from_output, output_id, src_ids, unname(new_id))
   attr(x, "copied") <- unname(new_id)
   x
 }
@@ -777,6 +780,8 @@ copy_analysis_data <- function(x, output_id, data_id) {
   new$data_id <- paste0(data_id, "_", k)
   x <- .adata_set_rows(x, output_id, rbind(ad[seq_len(i), , drop = FALSE], new,
                                            ad[seq_len(nrow(ad)) > i, , drop = FALSE]))
+  # (a copy copies: the condition as its source item holds it)
+  x <- .copy_where_forms(x, output_id, output_id, data_id, new$data_id)
   attr(x, "copied") <- new$data_id
   x
 }

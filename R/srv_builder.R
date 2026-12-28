@@ -1210,9 +1210,10 @@
     # (the condition as the builder writes it: the same one read back,
     # written another way, is no change)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (identical(e, old) || (!is.na(old) && identical(e, .cond_tidy(old)))) return()
+    if (.cond_echo_same(e, old)) return()
     args <- it$args %||% list()
-    args$where <- if (is.na(e)) NULL else tflspec::tfl_r(e)
+    # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
+    args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)
     p2 <- guarded(.builder_item_write(rv$p, bform$id, "plan_filter", args))
     if (is.null(p2)) return()
     rv$p <- p2

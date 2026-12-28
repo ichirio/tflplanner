@@ -775,6 +775,9 @@
             styles_kept <- !identical(sty, new$study$styles)
             sp$study$styles <- sty
           }
+          # (data.yml's conditions: the rows the sheets give as R text are written by the rule of one
+          # condition against the form the study's row had, R/where_map.R)
+          if (identical(part$kind, "data")) mine <- .where_part_rule(mine, sp$study$data)
           sp$study[part$kind] <- list(mine)
           # (defaults.yml has nothing a builder writes -- tflspec's
           # tfl_write_study_part("defaults") stops, PR-3b: its blocks are the
@@ -938,6 +941,16 @@
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
+  # (the listing's grid gives its condition back as typed R: a changed one by the rule of one condition)
+  if (is.list(m$ard$analysis_data) && is.null(names(m$ard$analysis_data)) && length(m$ard$analysis_data)) {
+    old <- spec[[1L]]$ard$analysis_data
+    ids <- vapply(old %||% list(), .item_id, "")
+    m$ard$analysis_data <- lapply(m$ard$analysis_data, function(r) {
+      k <- match(.item_id(r), ids)
+      if (is.na(k)) return(r)
+      .where_item_rule(r, old[[k]], data_row = TRUE)
+    })
+  }
   if (identical(m, now[[1L]])) return(whole)
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
@@ -1339,6 +1352,8 @@
     below <- if (length(at) >= k) r$content[[at[k]]]$below
     args <- w$args %||% list()
     for (a in w$below_args %||% character()) args[a] <- list(below$args[[a]])
+    # (a condition the card gave as typed R: the form by the rule of one condition, R/where_map.R)
+    args <- .where_args_written(args, if (length(at) >= k) r$content[[at[k]]]$args)
     args <- Filter(Negate(is.null), args)
     own <- if (isTRUE(w$drop_empty) && !length(args) && is.null(below)) NULL else
       tflspec::tfl_item_own(tflspec::tfl_item(fn, args), below)
@@ -1414,7 +1429,7 @@
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
-    stop("The report ", output_id, " shares its file ", rel, " with others.", call. = FALSE)
+    .stop_said("The report %s shares its file %s with others: it cannot be changed here.", output_id, rel)
   }
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
@@ -1502,7 +1517,7 @@
   }
   for (s in names(p$lf %||% .empty_lf())) {
     new <- lf_rows(v, s, output_id)
-    if (!same_rows(lf_rows(p, s, output_id), new)) p <- set_lf_rows(p, s, output_id, no_id(new))
+    if (!same_rows(lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
   }
   fd <- .fig_list(v, output_id)
   if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)
