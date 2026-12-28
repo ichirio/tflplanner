@@ -1936,6 +1936,10 @@
     set_study(s)
     if (identical(input$ns_from, "sample")) rv$next_steps <- TRUE
     notify(sprintf(t("Created %s"), s$meta$study_id))
+    # (what the study copied from has and the copy needs, until it is closed)
+    for (m in if (identical(input$ns_from, "study")) .study_copy_left(src$planner, t)) {
+      notify(m, "warning", duration = Inf)
+    }
     bslib::nav_select("nav", "outputs")
   })
   # -- the next steps, once: after the sample is made, where to look ------
