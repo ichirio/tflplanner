@@ -121,8 +121,13 @@ test_that("the set chosen for a new listing stands on the data its form makes, a
   # (from a TOC; from the add dialog)
   for (p in list(.spec_add_output(s$planner, new, label = id, population = "SAF"),
                  set_report_population(.spec_add_template(s$planner, new, label = id), id, "SAF"))) {
-    expect_identical(report_population(p, id), "SAF")
+    expect_identical(toc_set(p), "SAF")
+    # (the dialog's own row, and one whose set was changed before the dataset)
+    other <- setdiff(p$ard$populations$population_id, "SAF")[1L]
+    q <- .set_listing_form(set_report_population(p, id, other), id, list(dataset = "ADAE"))
+    expect_identical(row(q)[c("id", "from", "population")], list(id = "adae_sub", from = "ADAE", population = other))
     p <- .set_listing_form(p, id, list(dataset = "ADAE"))
+    expect_length(.o_data_items(p$spec$outputs[[id]]), 1L)
     expect_identical(row(p)[c("id", "from", "population")], list(id = "adae_sub", from = "ADAE", population = "SAF"))
     got <- printed(p)
     expect_false(out %in% got)
@@ -130,7 +135,6 @@ test_that("the set chosen for a new listing stands on the data its form makes, a
     # another dataset, then another set, then none: the row, the list and the TOC say the same
     q <- .set_listing_form(p, id, list(dataset = "ADLB"))
     expect_identical(row(q)[c("id", "from", "population")], list(id = "adlb_sub", from = "ADLB", population = "SAF"))
-    other <- setdiff(p$ard$populations$population_id, "SAF")[1L]
     q <- set_report_population(p, id, other)
     expect_identical(c(row(q)$population, report_population(q, id), toc_set(q)), rep(other, 3L))
     q <- set_report_population(p, id, NA)
@@ -142,6 +146,17 @@ test_that("the set chosen for a new listing stands on the data its form makes, a
   q <- set_report_population(.spec_add_output(s$planner, new, label = id, population = "SAF"), id, NA)
   q <- .set_listing_form(q, id, list(dataset = "ADAE"))
   expect_null(row(q)$population)
+  # a row the user named keeps its name
+  o <- p$spec$outputs[[id]]
+  o <- .o_data_renamed(.o_put_data_items(o, lapply(.o_data_items(o), function(a) utils::modifyList(a, list(id = "adae")))), "adae_sub", "adae")
+  q <- .set_listing_form(.spec_set_report(p, id, o), id, list(dataset = "ADLB"))
+  expect_identical(row(q)[c("id", "from")], list(id = "adae", from = "ADLB"))
+  # a figure and a table with a set on their TOC line alone: their programs
+  # do not read it, so no screen says it
+  for (k in c("figure", "table")) {
+    n <- tflspec::tfl_output("X-9", k, template = list(name = "tflspec_v1/page_standard"))
+    expect_identical(report_population(.spec_add_output(s$planner, n, label = "X", population = "SAF"), "X-9"), NA_character_)
+  }
 })
 
 test_that("a template's listing and one of its own code are not changed through the rows", {
