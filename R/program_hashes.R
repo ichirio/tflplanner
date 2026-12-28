@@ -86,6 +86,11 @@
     .code_hash_rec$pass <- NULL
     .code_hash_flush()
   }, add = TRUE)
+  # (tflspec reads what is the same for every report -- the series' templates,
+  # the study's files -- once for the pass: the programs and the ARD
+  # definitions of one save are made one report at a time; nothing the save
+  # writes is read by them)
+  if (tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   expr
 }
 
