@@ -275,7 +275,7 @@
   if (length(a[["value"]])) {
     return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, write the content as code (Convert to code)."))
   }
-  if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others."))
+  if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others. If you choose statistics, keep those the cells of the content step name (blank: the method's own)."))
   if ("variable" %in% names_in(a[["cols"]])) return(t("The table has a column for each variable: the result comes as columns of its own."))
   sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the content as code (Convert to code)."),
           paste(unique(c(names_in(a[["rows"]]), setdiff(names_in(a[["label"]]), c("FALSE", "TRUE", NA)))), collapse = ", "))

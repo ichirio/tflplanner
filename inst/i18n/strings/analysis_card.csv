@@ -19,7 +19,7 @@
 "There is no analysis method %s.","解析方法 %s はありません。"
 "The report has no data row %s.","この帳票にデータの行 %s はありません。"
 "Not a column of the data row %s: %s","データの行 %s にない列です: %s"
-"The table prints the result by itself, in rows after the others.","追加した解析の結果は、表のほかの行の後に自動で出ます。"
+"The table prints the result by itself, in rows after the others. If you choose statistics, keep those the cells of the content step name (blank: the method's own).","追加した解析の結果は、表のほかの行の後に自動で出ます。統計量を選ぶ時は、content の手順のセルに書かれた統計量を残してください（空欄: 解析方法のデフォルト）。"
 "The table has a column for each variable: the result comes as columns of its own.","この表の列は変数ごとなので、追加した解析の結果は新しい列として出ます。"
 "The result goes into the ARD.","追加した解析の結果は ARD に入ります。"
 "The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the content as code (Convert to code).","追加した解析の結果は ARD に入ります。この表の行は %s ごとなので、結果の行には見出しが付きません。見出しを付けて出すには、「コードに変換」でcontent をコードにしてください。"
