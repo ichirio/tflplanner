@@ -85,7 +85,7 @@
     }
     tryCatch(
       .cells_vars_ui(pc, m, bform$st, dg = .report_digits(p, id), lang = lang,
-                     diff = tryCatch(.cells_company_diff(p), error = function(e) NULL),
+                     diff = tryCatch(.cells_company_diff(p, series = .report_series(p, id)), error = function(e) NULL),
                      edits = bform$cv_edit[[id]] %||% list()),
       error = function(e) {
         message("tflplanner: builder: ", conditionMessage(e))

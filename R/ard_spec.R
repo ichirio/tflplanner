@@ -21,21 +21,24 @@
 # study removed while it was open).  `part`: "ard_methods", "ard_statistics",
 # "code_templates" or "settings" (the settings sheet of the copy's
 # company_standards.xlsx, tflplanner's own workbook: tflplanner's built-in
-# settings when it has none).
-.study_part <- function(part) {
+# settings when it has none).  `series`: the copy a report's own part is
+# read from (.report_part_series()); NULL, the study's -- of several copies
+# the one they all say, else an error naming them.
+.study_part <- function(part, series = NULL) {
   root <- .code_context$root
   if (is.null(root) || !dir.exists(root)) return(company_standards()[[part]])
-  f <- .study_part_file(root, part)
+  f <- .study_part_file(root, part, series)
   if (is.null(f)) return(.builtin_standards()$settings)
   key <- paste(f, file.mtime(f))
-  hit <- .study_part_cache[[part]]
+  id <- paste(c(part, series), collapse = "/")
+  hit <- .study_part_cache[[id]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
   read <- switch(part, ard_methods = tflspec::tfl_read_ard_methods,
                  ard_statistics = tflspec::tfl_read_ard_statistics,
                  code_templates = tflspec::tfl_read_code_templates,
                  settings = function(f) read_standards(f)$settings)
   value <- read(f)
-  assign(part, list(key = key, value = value), envir = .study_part_cache)
+  assign(id, list(key = key, value = value), envir = .study_part_cache)
   value
 }
 
@@ -45,17 +48,35 @@
 .study_part_names <- c(ard_methods = "methods", ard_statistics = "statistics",
                        code_templates = "code_templates")
 
-# The study's copy of a part file (its series' copy: one series a study):
-# a part SPEC file's path, or an error when the copy has not it (tflspec's
-# reader); the settings' workbook's path, NULL when it has none
-.study_part_file <- function(root, part) {
+# The study's copy of a part file: a part SPEC file's path, or an error
+# when the copy has not it or several copies differ (tflspec's reader); the
+# settings' workbook's path, NULL when it has none
+.study_part_file <- function(root, part, series = NULL) {
   if (part %in% names(.study_part_names)) {
-    return(tflspec::.study_part_file(root, .study_part_names[[part]]))
+    # (named only when it is: a study of one series is read as ever)
+    a <- list(root, .study_part_names[[part]])
+    return(do.call(tflspec::.study_part_file, if (is.null(series)) a else c(a, series = series)))
   }
-  have <- .study_series_copy_of(list(spec = list(study = list(dir = root))))
-  if (!length(have$series)) return(NULL)
-  f <- file.path(.series_copy_root(root), have$series[[1L]], "company_standards.xlsx")
-  if (file.exists(f)) f
+  s <- series %||% .root_series(root)
+  if (!length(s)) return(NULL)
+  f <- file.path(.series_copy_root(root), s, "company_standards.xlsx")
+  read <- function(g) if (file.exists(g)) read_standards(g)$settings else .builtin_standards()$settings
+  if (length(f) > 1L && length(unique(unname(tools::md5sum(f)))) > 1L && length(unique(lapply(f, read))) > 1L) {
+    stop("The study's series ", paste(s, collapse = ", "), " have different settings (company_standards.xlsx), ",
+         "and the study takes one for all its reports. Keep the file the same in the series, or keep one ",
+         "series in the study.", call. = FALSE)
+  }
+  if (file.exists(f[[1L]])) f[[1L]]
+}
+
+# The series the study in the folder `root` has copied
+.root_series <- function(root) .study_series_copy_of(list(spec = list(study = list(dir = root))))$series
+
+# The series a report's own parts (its program's code templates and settings)
+# are read from, while a study of several is open: its template's; else NULL
+.report_part_series <- function(x, output_id) {
+  root <- .code_context$root
+  if (!is.null(root) && !is.na(output_id) && length(.root_series(root)) > 1L) .report_series(x, output_id)
 }
 
 # the catalogs the engine and the app read (.study_part())

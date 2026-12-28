@@ -166,7 +166,8 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
   r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts, .review_coded(p)),
                          facts)
-  r <- .review_no_false_rows(r, .review_figure_ids(p), .cells_study(p))
+  r <- .review_no_false_rows(r, .review_figure_ids(p),
+                             .cells_by_report(p, function(id) .report_series(p, id)))
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p), .rules_study_codes(p)))
 }
 
@@ -222,13 +223,18 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 #   cells     the plan_cells card of the study's copy of its series'
 #             style_table (.cells_study()): no sheet row (tflspec#1078), so
 #             T10 "analyses but no cells row" does not see it; with that
-#             card every table has cells.  Read only when there is a T10
+#             card every table of the series has cells: a function of a
+#             report's id (.cells_by_report()), read only when there is a T10
 .review_no_false_rows <- function(r, figures, cells) {
   if (!is.data.frame(r) || !nrow(r)) return(r)
   rules <- tflspec::tfl_review_rules()
   no <- r$rule %in% rules$rule[rules$area %in% "table"] & r$output_id %in% figures
   t10 <- r$rule %in% "T10" & !no
-  if (any(t10) && length(tryCatch(cells, error = function(e) NULL))) no <- no | t10
+  if (any(t10)) {
+    ids <- unique(r$output_id[t10])
+    has <- ids[vapply(ids, function(i) length(tryCatch(cells(i), error = function(e) NULL)) > 0L, NA)]
+    no <- no | (t10 & r$output_id %in% has)
+  }
   r[!no, , drop = FALSE]
 }
 
@@ -937,14 +943,16 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's
 # number, made from its id when blank: not a title.)
 .title_token_sheets <- function(p) {
-  says <- any(vapply(c("header", "titles"), function(band) {
-    d <- .study_band(p, band)
+  series <- .pgs_series_all(.pgs_spec(p)$study)
+  says <- vapply(series, function(s) any(vapply(c("header", "titles"), function(band) {
+    d <- .study_band(p, band, s)
     !is.null(d) && nrow(d) > 0L &&
       any(grepl("{OUTPUT_TITLE}", unlist(d[intersect(.toc_cells, names(d))]), fixed = TRUE))
-  }, NA))
-  if (!says) return(function(id) FALSE)
+  }, NA)), NA)
+  if (!any(says)) return(function(id) FALSE)
   spec <- NULL
   function(id) {
+    if (!all(says) && !isTRUE(says[.report_series(p, id)])) return(FALSE)
     if (is.null(spec)) {
       spec <<- tryCatch(.spec_object_last(p, c(table_sheets(), report_sheets()),
                                           unique(c(.study_keys$table, .study_keys$report))),

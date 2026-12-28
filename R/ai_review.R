@@ -241,10 +241,10 @@
 # ---- the checks --------------------------------------------------------------------
 
 # `figures`: the ids of reports known to be figures, beside those the
-# workbook's report sheet says are; `cells`: the study's cells
+# workbook's report sheet says are; `cells`: the study's cells, by report
 # (.review_no_false_rows(); a workbook alone knows no study)
 .ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list(),
-                            figures = character(), cells = list(), templates = NULL) {
+                            figures = character(), cells = function(id) NULL, templates = NULL) {
   sheets <- .ai_read_sheets(path)
   known <- .ai_sheet_columns()
   rows <- list()
@@ -617,11 +617,14 @@
   unname(ids[!is.na(ids)])
 }
 
-# The cells of a study folder's copy of its series' style_table, as
-# .cells_study() gives an open study's; none when the folder does not read
+# The cells of a study folder's copies of its series' style_table, as
+# .cells_by_report() gives an open study's; none when the folder does not read
 .ai_folder_cells <- function(dir) {
   st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
-  if (is.null(st)) list() else .cells_study(list(spec = list(study = st)))
+  if (is.null(st)) return(function(id) NULL)
+  outs <- tryCatch(suppressMessages(tflspec::tfl_read_outputs(dir, skip_bad = TRUE)), error = function(e) list())
+  .cells_by_report(list(spec = list(study = st)),
+                   function(id) .output_series(outs[[id]]) %||% .pgs_study_series(st, id))
 }
 
 # The titles a study folder's reports print where the series' header

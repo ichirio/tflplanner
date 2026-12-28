@@ -30,3 +30,5 @@
 "(the study standard has none)","（試験標準に無い）"
 "study standard","試験標準"
 "Copy the ticked items","チェックした項目をコピー"
+"Each series its own: %s","シリーズごと: %s"
+"The study has several series; a report takes the cells of its own template's series. To change them for all its reports, edit the series' copy: spec/series/<series>/templates/style_table.yml.","この試験にはシリーズが複数あります。帳票のセルは、その帳票のテンプレートのシリーズのものです。シリーズの全帳票で変えるには、シリーズのコピー spec/series/<series>/templates/style_table.yml を直します。"

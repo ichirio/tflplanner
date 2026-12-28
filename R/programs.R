@@ -299,8 +299,11 @@ report_info <- function(x, output_id) {
 #' code_templates("table_data")
 #' options(old)
 #' @export
-code_templates <- function(name = NULL) {
-  d <- .study_part("code_templates")
+code_templates <- function(name = NULL) .code_templates_of(NULL, name)
+
+# ... of a series (`series`: a report's own, .report_part_series())
+.code_templates_of <- function(series, name = NULL) {
+  d <- .study_part("code_templates", series)
   out <- stats::setNames(d$code, d$name)
   if (is.null(name)) out else out[name]
 }
@@ -308,7 +311,7 @@ code_templates <- function(name = NULL) {
 # (`ard`: the file `{ARD}` stands for, in place of the report's own ARD file:
 # a preview's ARD made in a folder of its own)
 .fill_template <- function(name, x, output_id = NA, study_id = NA, ard = NULL) {
-  code <- code_templates(name)
+  code <- .code_templates_of(.report_part_series(x, output_id), name)
   if (!length(code) || is.na(code)) return(NA_character_)
   lay <- study_layout()
   sub <- c(
@@ -494,7 +497,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   tk <- if (inherits(v$output, "tfl_output")) co$tokens
   tflspec::tfl_report_program(
     v, study = .code_spec(x)$study,
-    shared = .report_shared(x, output_id), standards = .report_standards(),
+    shared = .report_shared(x, output_id), standards = .report_standards(.report_part_series(x, output_id)),
     attached = ctx$attached, study_code = ctx$study_code,
     series_dir = .program_series_dirs(), layout = study_layout(), date = date,
     generator = .setup_generator(), part = part, todo = todo, tokens = tk)
@@ -518,10 +521,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # The company's inputs a report or ARD program reads: the open study's copy
 # of its series' part files (.study_part(); canon 12-09)
-.report_standards <- function() {
-  list(code_templates = .study_part("code_templates"),
+.report_standards <- function(series = NULL) {
+  list(code_templates = .study_part("code_templates", series),
        ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods(),
-       settings = .study_part("settings"))
+       settings = .study_part("settings", series))
 }
 
 # The values a report's program is made from (tflspec::tfl_report_program()'s

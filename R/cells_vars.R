@@ -342,25 +342,31 @@
 }
 
 # The study's copy of its series' style_table.yml, the study standard
-# (the sheets hold reports only: no study rows, tflspec#1078): the series,
+# (the sheets hold reports only: no study rows, tflspec#1078): `series` (a
+# report's own, .report_series(); the study's one),
 # its copy's folder (`from`), the file's path in the study (`rel`) and its
 # text now -- the spec's unsaved edit (.spec_set_study_cells()), else the
 # copy's file; NULL text: the copy has none
-.study_table_style <- function(p) {
+.study_table_style <- function(p, series = .report_series(p)) {
   s <- .planner_series(p)
-  rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), s$series), "style_table")
-  f <- tflspec::.series_template_file(s$from, "style_table")
+  from <- s$from[match(series, s$series)]
+  if (is.na(from)) stop("The study has no copy of the series ", series, ".", call. = FALSE)
+  rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), series), "style_table")
+  f <- tflspec::.series_template_file(from, "style_table")
   text <- p$spec$text[[rel]]
   if (is.null(text) && file.exists(f)) text <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  list(series = s$series, from = s$from, rel = rel, text = text)
+  list(series = series, from = from, rel = rel, text = text)
 }
 
 # The study standard's items: the cards of the study's copy of
 # style_table.yml (`content:`), as tflspec reads them
 # (.series_style_below()), read from a copy of the series with the text
-# now (`st`: .study_table_style())
-.cells_study_items <- function(p, st = NULL) {
-  if (is.null(st)) st <- tryCatch(.study_table_style(p), error = function(e) NULL)
+# now (`st`: .study_table_style()); none for a study with no copy, a stop
+# for one of several when none is named
+.cells_study_items <- function(p, st = NULL, series = .report_series(p)) {
+  if (is.null(st)) st <- tryCatch(.study_table_style(p, series), error = function(e) {
+    if (inherits(e, "tflplanner_several_series")) stop(e)
+  })
   if (is.null(st$text)) return(list())
   tmp <- tempfile("tflplanner-cells")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -375,19 +381,30 @@
 }
 
 # the study standard's plan_cells()
-.cells_study <- function(p) {
-  cont <- .cells_study_items(p)
+.cells_study <- function(p, series = .report_series(p)) {
+  cont <- .cells_study_items(p, series = series)
   if (inherits(cont, "tfl_r")) return(list())
   at <- which(.content_fns(cont) == "plan_cells")
   if (!length(at)) return(list())
   cont[[at[1L]]]$args %||% list()
 }
 
+# A reader of the study standard's plan_cells() a report takes, its series'
+# (`series_of`, a function of its id), each series read once
+.cells_by_report <- function(p, series_of) {
+  seen <- list()
+  function(id) {
+    s <- series_of(id)
+    if (is.null(seen[[s]])) seen[[s]] <<- list(.cells_study(p, s))
+    seen[[s]][[1L]]
+  }
+}
+
 # Where the study standard differs from the company standard, an item a
 # row: key ("default", "categorical", "continuous:<row>"), label, company,
 # study (NA: the study has none), differs (both have one, not the same)
-.cells_company_diff <- function(p, company = .cells_company()) {
-  sc <- .cells_study(p)
+.cells_company_diff <- function(p, company = .cells_company(), series = .report_series(p)) {
+  sc <- .cells_study(p, series)
   out <- data.frame(key = character(), label = character(), company = character(),
                     study = character(), differs = logical(), stringsAsFactors = FALSE)
   add <- function(key, label, a, b) {

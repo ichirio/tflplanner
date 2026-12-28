@@ -72,8 +72,15 @@
   list(builds = b, r = R.version.string, locale = Sys.getlocale(),
        libs = stats::setNames(as.character(file.mtime(libs)), libs), opts = .code_context$opts,
        layout = study_layout(), generator = .setup_generator(),
-       standards = .report_standards(), ard = .ard_standards(),
+       standards = .all_report_standards(root), ard = .ard_standards(),
        series = series, options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+}
+
+# What the reports' programs take of the standards: of each series, when the
+# study at `root` has several
+.all_report_standards <- function(root) {
+  s <- .root_series(root)
+  if (length(s) > 1L) lapply(s, .report_standards) else .report_standards()
 }
 
 # `expr` evaluated as one pass over a study's programs: what else they are

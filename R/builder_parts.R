@@ -228,16 +228,17 @@
 # over a report of nothing but the part's content): the table sheets' rows,
 # `output_id` the part's id.  A part has no rows in the planner's sheets,
 # so these are what its cards read.  NULL: no such part.  Made again only
-# when its items change.
+# when its items (or its series) change.
 .part_virtual <- new.env()
 .part_sheets <- function(x, part_id) {
   it <- .spec_part_items(x, part_id)
   if (is.null(it)) return(NULL)
-  hit <- .part_virtual$last
-  if (!is.null(hit) && identical(hit$key, it$own)) return(hit$sheets)
   # (a report of the part's items: as a code report, it names a table's
-  # style of the planner's series, PR-3b)
-  ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
+  # style of its report's series, PR-3b)
+  ser <- tryCatch(.report_series(x, .part_parent(part_id)), error = function(e) NULL)
+  key <- list(it$own, ser)
+  hit <- .part_virtual$last
+  if (!is.null(hit) && identical(hit$key, key)) return(hit$sheets)
   o <- tflspec::tfl_output("PART", "table", content = it$own,
                            template = if (!is.null(ser)) list(name = paste0(ser, c("/page_standard", "/style_table"))))
   back <- tryCatch(
@@ -248,7 +249,7 @@
     d <- .normalize_sheet(back$table[[s]], s)
     out[[s]] <- d[!is.na(d$output_id) & d$output_id == "PART", , drop = FALSE]
   }
-  .part_virtual$last <- list(key = it$own, sheets = out)
+  .part_virtual$last <- list(key = key, sheets = out)
   out
 }
 

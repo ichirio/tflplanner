@@ -812,9 +812,10 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
   key <- .adata_subject_key(x)
   sort <- unique(stats::na.omit(c(group, intersect(key, names(data)), start)))
   cols <- unique(c(group, columns))
+  ser <- .report_part_series(x, id)
   x <- set_lf_rows(x, "listings", id, data.frame(
-    type = .copy_setting("listing_type", "multiline"), dataset = cd$dataset,
-    max_rows = .copy_setting("listing_max_rows", NA_character_),
+    type = .copy_setting("listing_type", "multiline", ser), dataset = cd$dataset,
+    max_rows = .copy_setting("listing_max_rows", NA_character_, ser),
     sort = if (length(sort)) paste(sort, collapse = " | ") else NA_character_,
     stringsAsFactors = FALSE))
   lab <- vapply(cols, function(v) {

@@ -766,9 +766,9 @@ company_standards <- function(home = tflplanner_home()) {
 
 # What a new report of the open study starts with: the settings of the study's
 # copy of its series (spec 1-2-9-2), as its programs read them; the company
-# standards' with no study open
-.copy_setting <- function(key, default = NA_character_) {
-  .std_setting(key, default, std = list(settings = .study_part("settings")))
+# standards' with no study open.  `series`: the report's (.report_part_series())
+.copy_setting <- function(key, default = NA_character_, series = NULL) {
+  .std_setting(key, default, std = list(settings = .study_part("settings", series)))
 }
 
 # a grid column's dropdown values from the standards

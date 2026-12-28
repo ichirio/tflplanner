@@ -204,7 +204,13 @@
 # company standard's items it differs in, each to copy (ticked)
 .cells_std_ui <- function(p, lang = "en", company = .cells_company()) {
   t <- function(x) tr(x, lang)
-  sc <- .cells_study(p)
+  # (a study of several series has no one standard)
+  sc <- tryCatch(.cells_study(p), tflplanner_several_series = function(e) e)
+  if (inherits(sc, "error")) {
+    return(shiny::p(class = "small text-muted", with_tip(
+      sprintf(t("Each series its own: %s"), paste(.planner_series(p)$series, collapse = ", ")),
+      t("The study has several series; a report takes the cells of its own template's series. To change them for all its reports, edit the series' copy: spec/series/<series>/templates/style_table.yml."))))
+  }
   d <- .cells_company_diff(p, company)
   now <- if (length(sc)) shiny::tags$dl(
     class = "rp-args-view small mb-2",
