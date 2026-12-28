@@ -88,6 +88,8 @@ test_that("an edit of one report's rows is taken in once, that report alone brid
   y <- readLines(f, encoding = "UTF-8")
   writeLines(sub("^created:.*$", "created: '2020-02-03'", y), f, useBytes = TRUE)
   s <- suppressMessages(open_study("SAMPLE-01"))
+  # (read from its files, changed by hand: in step with the study's fields too)
+  expect_identical(s$planner$spec$meta, .spec_meta(s$meta))
   mine <- s
   mine$planner <- .set_report_info(s$planner, dm, "OUTPUT_LABEL", "Another label")
   whole <- 0L

@@ -348,12 +348,13 @@
 # A study just read from its files (.read_spec()) with its view and its
 # spec in step, as .spec_attach() puts them: its programs are then made
 # from the spec read, not from a spec the bridge writes again from the view
-# (the whole study written to a temporary folder, read back).  A study
-# whose spec is already in step, or that has none, is as it is.
+# (the whole study written to a temporary folder, read back).  Also one the
+# reader has put in step (.planner_from_yaml()): it knows neither the study's
+# fields -- each save then bridged the whole study -- nor the study's lists a
+# report names.  A study with no spec is as it is.
 .read_in_step <- function(s) {
-  p <- s$planner
-  if (is.null(p$spec) || !is.null(p$spec$base)) return(s)
-  s$planner <- .spec_rebase(.spec_codelist_refs(p), s$meta)
+  if (is.null(s$planner$spec)) return(s)
+  s$planner <- .spec_rebase(.spec_codelist_refs(s$planner), s$meta)
   s
 }
 
