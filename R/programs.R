@@ -695,8 +695,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # reads.  One place.
 .ard_hand_over <- function(x) {
   sp <- .code_spec(x)
-  if (is.null(sp)) return(.ard_spec_last(x$ard))
-  list(study = sp$study, outputs = sp$outputs)
+  if (is.null(sp)) return(.with_figures(.ard_spec_last(x$ard), x))
+  # (`text`, `where`: the reports' files as they are now, for a key of bytes a
+  # new session makes the same -- .ard_own_key(); tflspec does not read them)
+  structure(list(study = sp$study, outputs = sp$outputs), text = sp$text, where = sp$where)
 }
 
 # A report as its file says it, with the study's spec: list(output,

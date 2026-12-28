@@ -196,11 +196,11 @@ test_that("saving writes the programs from the definition, an edited one too", {
   expect_match(basename(bk), "^tfl_DM_[0-9]{8}-[0-9]{6}[.]R$")
   expect_equal(utils::tail(readLines(bk), 1), "# mine")
   # an ARD program too
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
-  s$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "DM", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE), "analyses")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
+  s$planner <- set_ard_rows(s$planner, "analyses", "DM", data.frame(
+    analysis_id = "A1", method = "continuous", by = "TRT01A",
+    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE))
   s <- save_study(s)
   fa <- file.path(s$path, "programs", "ard", "DM.R")
   writeLines(c(readLines(fa), "# mine too"), fa)

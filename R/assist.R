@@ -453,10 +453,12 @@ fetch_ard <- function(study, output_id, timeout = 300,
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
     paste(c(.code_inputs(p, output_id), step_code(p, output_id, "data")), collapse = "\n")
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
-  # (with the study's rounding and its adam_meta, .ard_fp_spec())
+  # (with the study's rounding and its adam_meta: .ard_hash_variants())
   defn <- if (.ard_from_definition(p, output_id)) {
     # (one that cannot be worked out is not the same as any)
-    tryCatch(.ard_hash_now(study, output_id), error = function(e) basename(tempfile("untold")))
+    h <- tryCatch(.ard_hash_now(study, output_id), error = function(e) NA_character_)
+    # (one that cannot be worked out is not the same as any: not "current")
+    if (is.na(h)) basename(tempfile("untold")) else h
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]

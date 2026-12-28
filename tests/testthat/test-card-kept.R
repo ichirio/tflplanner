@@ -161,22 +161,24 @@ test_that("a report's ARD fingerprint is tflspec's, and made again only for the 
   p <- s$planner
   ids <- .ard_report_ids(p)
   cl <- .study_codelists(p)
-  spec <- structure(p$ard, class = "tfl_ard_spec")
+  spec <- .ard_hand_over(p)
   whole <- vapply(ids, function(id) tflspec::tfl_ard_spec_hash(spec, id, dir = s$path, codelists = cl), "")
   .ard_hash_cache$of <- NULL
-  expect_identical(.ard_hashes(p$ard, ids, s$path, cl), whole)
+  expect_identical(.ard_hashes(spec, ids, s$path, cl), whole)
   made <- character()
   orig <- tflspec::tfl_ard_spec_hash
   local_mocked_bindings(tfl_ard_spec_hash = function(spec, id, ...) {
     made <<- c(made, id)
     orig(spec, id, ...)
   }, .package = "tflspec")
-  expect_identical(.ard_hashes(p$ard, ids, s$path, cl), whole)
+  expect_identical(.ard_hashes(spec, ids, s$path, cl), whole)
   expect_identical(made, character())
   a <- p$ard
   i <- which(a$analyses$output_id %in% ids)[1L]
   a$analyses$label[i] <- "another"
-  now <- .ard_hashes(a, ids, s$path, cl)
+  q <- p
+  q$ard <- a
+  now <- .ard_hashes(.ard_hand_over(q), ids, s$path, cl)
   expect_identical(made, a$analyses$output_id[i])
   expect_false(identical(now[[made]], whole[[made]]))
   # a source file the definition names: edited, every report's made again
@@ -187,11 +189,12 @@ test_that("a report's ARD fingerprint is tflspec's, and made again only for the 
   a$study$value[nrow(a$study)] <- "programs/own.R"
   f <- file.path(s$path, "programs", "own.R")
   writeLines("f <- 1", f)
-  x1 <- .ard_hashes(a, ids[1:2], s$path, cl)
-  expect_identical(.ard_hashes(a, ids[1:2], s$path, cl), x1)
+  q$ard <- a
+  x1 <- .ard_hashes(.ard_hand_over(q), ids[1:2], s$path, cl)
+  expect_identical(.ard_hashes(.ard_hand_over(q), ids[1:2], s$path, cl), x1)
   expect_identical(made, ids[1:2])
   writeLines("f <- 2 # edited", f)
-  x2 <- .ard_hashes(a, ids[1:2], s$path, cl)
+  x2 <- .ard_hashes(.ard_hand_over(q), ids[1:2], s$path, cl)
   expect_identical(made, rep(ids[1:2], 2L))
   expect_false(any(x1 == x2))
 })

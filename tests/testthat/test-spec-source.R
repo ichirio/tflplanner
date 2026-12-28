@@ -92,14 +92,15 @@ test_that("report files added outside the app: checked in one pass, nothing brid
   n$check <- n$bridge <- n$resolve <- 0L
   check_real <- .check_spec
   output_real <- .code_output
+  bridge_real <- .spec_bridge
   local_mocked_bindings(
     .check_spec = function(...) {
       n$check <- n$check + 1L
       check_real(...)
     },
-    .code_spec_bridged = function(...) {
+    .spec_bridge = function(...) {
       n$bridge <- n$bridge + 1L
-      NULL
+      bridge_real(...)
     },
     .code_output = function(...) {
       n$resolve <- n$resolve + 1L

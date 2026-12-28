@@ -9,10 +9,10 @@ test_that("SR1389: the definition the ARD programs are written from has the stud
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(create_sample_study(run = FALSE))
   p <- s$planner
-  spec <- .with_figures(.ard_spec(p$ard), p)
+  spec <- .ard_inner_form(.ard_hand_over(p), "T-14-1-1C")
   expect_true("RACE" %in% spec$adam_meta$variables$variable)
   # (the program of T-14-1-1C is written with it: its RACE keeps its zero rows)
-  code <- paste(.ard_program_code(.ard_specs_by_report(spec)("T-14-1-1C"), "T-14-1-1C", dir = s$path), collapse = "\n")
+  code <- paste(.ard_program_code(.ard_hand_over(p), "T-14-1-1C", dir = s$path), collapse = "\n")
   expect_match(code, "RACE", fixed = TRUE)
   expect_false(grepl("any_of(\"RACE\") & where(is.factor), droplevels", gsub("\\s+", " ", code), fixed = TRUE))
 })

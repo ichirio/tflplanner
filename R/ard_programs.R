@@ -177,6 +177,28 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # The ARD definition tflspec makes from the object, for one report or (NULL)
 # the whole study: kept there for the last few, so asking again is a lookup.
 # An object that cannot be made stops, naming the report.
+# What a report's ARD definition is made from, as a key (the study, the
+# report, the files besides the reports): the inner form itself is not made
+# to ask whether it is the same.  A planner with sheets only: the form.
+.ard_own_key <- function(obj, id) {
+  if (!is.list(obj) || is.null(obj$study) || is.null(obj$outputs)) return(.ard_inner_form(obj, id))
+  ns <- asNamespace("tflspec")
+  files <- get0(".ard_inner_files_key", envir = ns, mode = "function", inherits = FALSE)
+  # (the study by the md5 of its files, not where it is read from -- a view
+  # folder differs by session; the report as written out as text, which a new
+  # session makes the same, as an object's serialisation does not)
+  k <- if (!is.null(files)) files(obj$study$dir)
+  # (study.yml says when it was saved and by which versions: no part of what
+  # the definition is made from; its keys are in the study object)
+  if (!is.null(k)) k$md5 <- k$md5[basename(k$files) != "study.yml"]
+  text <- function(x) .code_hash_md5(deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes")))
+  st <- obj$study
+  st[c("dir", "created", "updated", "tflplanner", "packages")] <- NULL
+  if (is.list(st$study) && !is.data.frame(st$study)) st$study[c("created", "updated", "tflplanner", "packages")] <- NULL
+  rel <- attr(obj, "where")[[id]]
+  file_text <- if (!is.null(rel)) attr(obj, "text")[[rel]]
+  list(if (!is.null(file_text)) file_text else text(obj$outputs[[id]]), text(st), k$md5)
+}
 .ard_inner_form_or_error <- function(x, id = NULL) {
   tryCatch(.ard_inner_form(.ard_hand_over(x), id), error = function(e) e)
 }
@@ -193,29 +215,28 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # on its own
 .ard_hash_cache <- new.env()
 .ard_hashes <- function(obj, ids, dir, codelists, tag = "", rounding = TRUE, adam_meta = TRUE) {
-  ns <- asNamespace("tflspec")
-  hash <- get0(".ard_output_hash", envir = ns, mode = "function", inherits = FALSE)
   # (the report's ARD definition as tflspec makes it from the object; the
   # variants of the fingerprint leave the study's rounding or its adam_meta out)
-  inner_of <- function(id) {
+  inner_of <- function(id) .ard_own_key(obj, id)
+  inner_form <- function(id) {
     sp <- .ard_inner_form(obj, id)
     if (!rounding && is.data.frame(sp$study)) sp$study <- sp$study[!sp$study$key %in% "rounding", , drop = FALSE]
     if (!adam_meta) sp$adam_meta <- NULL
     sp
   }
   methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
-  of <- list(dir, methods, as.numeric(file.mtime(methods)), .ard_source_md5(.ard_inner_form(obj), dir))
+  of <- list(dir, methods, as.numeric(file.mtime(methods)), .ard_source_md5(.ard_inner_form(obj, if (length(ids)) ids[[1L]]), dir))
   if (!identical(.ard_hash_cache$of, of)) {
     .ard_hash_cache$of <- of
     .ard_hash_cache$by <- list()
   }
   lists_of <- .ard_rows_by_report(codelists)
   vapply(ids, function(id) {
-    own <- list(inner_of(id), lists_of(id))
+    own <- list(list(inner_of(id), rounding, adam_meta), lists_of(id))
     key <- paste(tag, id)
     k <- .ard_hash_cache$by[[key]]
     if (!is.null(k) && identical(k$own, own)) return(k$hash)
-    h <- hash(own[[1L]], id, dir, own[[2L]])
+    h <- tflspec::tfl_ard_spec_hash(inner_form(id), id, dir = dir, codelists = own[[2L]])
     .ard_hash_cache$by[[key]] <- list(own = own, hash = h)
     h
   }, "")
@@ -239,9 +260,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # (`ids`: the reports that have one, .ard_report_ids())
 # (`look`: a function(code, f) given each program in place of the write; no
 # file is written or taken away then, R/run_programs.R)
-.save_ard_programs <- function(obj, root, codelists = NULL,
-                               ids = unique(stats::na.omit(.ard_inner_form(obj)$analyses$output_id)),
-                               look = NULL) {
+.save_ard_programs <- function(obj, root, codelists = NULL, ids, look = NULL) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
   out <- data.frame(file = character(), status = character(),
@@ -265,10 +284,10 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   lists_of <- .ard_rows_by_report(codelists)
   # (a program names its report's fingerprint, which holds the content of
   # the study's own function files: one edited, the programs are made again)
-  src <- .ard_source_md5(.ard_inner_form(obj), root)
+  src <- .ard_source_md5(.ard_inner_form(obj, if (length(ids)) ids[[1L]]), root)
   for (id in ids) {
     # (made from what it is kept by: nothing else can change it)
-    own <- list(.ard_inner_form(obj, id), root, lists_of(id), src)
+    own <- list(.ard_own_key(obj, id), root, lists_of(id), src)
     if (!identical(.ard_prog_cache$own[[id]], own)) {
       .ard_prog_cache$own[[id]] <- own
       .ard_prog_cache$code[[id]] <- NULL

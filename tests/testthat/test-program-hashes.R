@@ -411,11 +411,10 @@ test_that("each ARD program from its report's own rows: the same text; one repor
   lists <- .study_codelists(p)
   ids <- .ard_report_ids(p)
   expect_gt(length(ids), 3L)
-  spec <- .with_figures(.ard_spec(p$ard), p)
-  own <- .ard_specs_by_report(spec)
+  spec <- .ard_hand_over(p)
   own_lists <- .ard_rows_by_report(lists)
   for (id in ids) {
-    expect_identical(.ard_program_or_stop(own(id), id, s$path, own_lists(id)),
+    expect_identical(.ard_program_or_stop(spec, id, s$path, own_lists(id)),
                      .ard_program_or_stop(spec, id, s$path, lists))
   }
   hashes_fresh()
@@ -427,7 +426,9 @@ test_that("each ARD program from its report's own rows: the same text; one repor
     a <- p$ard
     i <- match(ids[2L], a$analyses$output_id)
     a$analyses$label[i] <- text
-    .with_figures(.ard_spec(a), p)
+    q <- p
+    q$ard <- a
+    .ard_hand_over(q)
   }
   .code_hash_pass(.save_ard_programs(edit("An edited label"), s$path, lists, ids))
   made <- count()[["ard"]]

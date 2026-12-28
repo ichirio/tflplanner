@@ -385,8 +385,7 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
   a <- p$ard
   ard <- if (!is.null(a) && is.data.frame(a$analyses) && nrow(a$analyses)) {
     # (a definition that does not hold: none here; the save says why, .save_ard())
-    if (!missing(spec)) spec else tryCatch({ .ard_inner_form(.ard_hand_over(p)); .ard_hand_over(p) },
-                                           error = function(e) NULL)
+    if (!missing(spec)) spec else .ard_setup_spec(p)
   }
   # (the study's spec as its rounding is read, its page text as the
   # reports' programs read it)

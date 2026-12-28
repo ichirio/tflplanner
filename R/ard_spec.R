@@ -364,21 +364,41 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   # passed over (#323) -- the rest of the save is still worth keeping
   obj <- .ard_hand_over(p)
   problem <- NULL
-  inner <- tryCatch(.ard_inner_form(obj), error = function(e) {
-    problem <<- conditionMessage(e)
-    NULL
-  })
-  if (!is.null(inner) && nrow(inner$analyses)) {
-    progs <- .save_ard_programs(obj, root, .study_codelists(p),
-                                ids = intersect(.ard_report_ids(p), ids), look = look)
+  # (each report's own definition, made once and kept: the programs read it again)
+  ids <- intersect(.ard_report_ids(p), ids)
+  with_rows <- character()
+  for (id in ids) {
+    one <- .ard_inner_form_or_error(p, id)
+    if (inherits(one, "error")) {
+      problem <- paste0(id, ": ", conditionMessage(one))
+      break
+    }
+    if (nrow(one$analyses)) with_rows <- c(with_rows, id)
+  }
+  if (is.null(problem) && length(with_rows)) {
+    progs <- .save_ard_programs(obj, root, .study_codelists(p), ids = ids, look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
   if (!is.null(problem)) attr(out, "problem") <- problem
   # (the definition read, NULL when it does not hold: the save writes
   # study_setup.R's ARD section from it, not reading it again -- #738)
-  attr(out, "spec") <- if (!is.null(inner)) obj
+  attr(out, "spec") <- if (is.null(problem)) .ard_setup_spec(p)
   out
+}
+
+# The definition study_setup.R's ARD section is written from: the packages
+# every report's analyses need, so the whole study's.  Made from the sheets
+# the planner holds (cheap: no report is made into its inner form for it);
+# NULL when they do not hold -- the save says why, .save_ard().
+# Still the tables' way: the object's whole-study form costs 0.4 s a report on
+# each edit (tflplanner#1513 step 8: one function for it)
+.ard_setup_spec <- function(p) {
+  a <- p$ard
+  if (is.null(a) || !is.data.frame(a$analyses) || !nrow(a$analyses)) return(NULL)
+  a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
+    .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
+  tryCatch(.with_figures(.ard_spec_last(a), p), error = function(e) NULL)
 }
 
 # the copy in the study folder, read back

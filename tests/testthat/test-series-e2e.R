@@ -331,7 +331,9 @@ test_that("a study opened again and saved with nothing changed keeps every bundl
   women <- function(s) {
     r <- run_ard(s, "T-WOMEN")
     expect_null(r$error)
-    as.integer(unlist(r$ard$stat[r$ard$stat_name == "n"]))
+    # (the report's own analysis: the subjects-with-a-record row, ANY_RECORD, is a row of every ARD)
+    own <- r$ard$stat_name == "n" & !r$ard$analysis_id %in% "ANY_RECORD"
+    as.integer(unlist(r$ard$stat[own]))
   }
   was <- files()
   ard <- s$planner$ard

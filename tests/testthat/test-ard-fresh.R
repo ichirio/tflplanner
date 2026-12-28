@@ -126,7 +126,11 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
   a <- s$planner$ard$analyses
   a <- a[a$output_id %in% a_table, , drop = FALSE]
   a$output_id <- a_figure
-  s$planner$ard$analyses <- rbind(s$planner$ard$analyses, a)
+  ad <- s$planner$ard$analysis_data
+  ad <- ad[ad$output_id %in% a_table, , drop = FALSE]
+  ad$output_id <- a_figure
+  s$planner <- set_ard_rows(s$planner, "analysis_data", a_figure, ad)
+  s$planner <- set_ard_rows(s$planner, "analyses", a_figure, a)
   made <- 0L
   local_mocked_bindings(.run_ard = function(...) {
     made <<- made + 1L
@@ -153,18 +157,15 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
       expect_identical(made, n + 1L, info = paste(id, what))
     }
     s2 <- s
-    i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
-    s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+    rows <- s2$planner$ard$analyses[s2$planner$ard$analyses$output_id %in% id, , drop = FALSE]
+    rows$variables[1L] <- "WEIGHTBL"
+    s2$planner <- set_ard_rows(s2$planner, "analyses", id, rows)
     changed("definition", s2)
+    # (the study's rounding, as its settings hold it: a screen's edit)
     s2 <- s
-    s2$planner$ard$study <- rbind(s2$planner$ard$study, data.frame(key = "rounding", value = "r"))
-    changed("study setting", s2)
-    # (the study's rounding, as its settings hold it)
-    if (!is.null(s$planner$spec$study)) {
-      s2 <- s
-      s2$planner$spec$study$options$rounding <- if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r"
-      changed("rounding", s2)
-    }
+    s2$planner <- set_study_settings(s2$planner,
+      rounding = if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r")
+    changed("rounding", s2)
     f <- .study_setup_present(s$path)[[1L]]
     was <- readBin(f, "raw", file.size(f))
     cat("\n# changed\n", file = f, append = TRUE)
