@@ -251,6 +251,13 @@
     free <- setdiff(seq_along(ko)[vapply(vo, function(e) identical(rest(e), rest(vn[[n]])), NA)], at)
     if (length(free)) at[n] <- free[1L]
   }
+  # (the blank lines after the last entry end the list, not that entry: a new entry
+  # goes before them)
+  n_old <- length(eo$items)
+  last <- eo$items[[n_old]]
+  k_end <- max(which(nzchar(trimws(last))))
+  end <- last[-seq_len(k_end)]
+  eo$items[[n_old]] <- last[seq_len(k_end)]
   items <- lapply(seq_along(kn), function(n) {
     k <- at[n]
     if (is.na(k)) return(.yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
@@ -259,7 +266,7 @@
     tryCatch(.yaml_item_changed(eo$items[[k]], vo[[k]], chunks, vn[[n]], eo$ind),
              tfl_yaml_unmerged = function(e) .yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
   })
-  c(eo$head, unlist(items))
+  c(eo$head, unlist(items), end)
 }
 
 # ---- a change of the study's object -----------------------------------------------
