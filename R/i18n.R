@@ -88,6 +88,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
 # each %s a name), and after it an English sentence the app also knows
 .error_templates <- c(
   "The file is not whole.",
+  "They were written by an earlier tflplanner: the saved study is as it was, and what was not saved has to be made again.",
   "Report '%s' is already on the list (%s): an ID is used once, whatever its kind and its case.",
   "Report '%s' is already on the list as '%s' (%s): an ID is used once, whatever its kind and its case.",
   "A study folder cannot go in %s: the home %s is inside it.",

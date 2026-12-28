@@ -48,6 +48,9 @@
   out
 }
 
+# (the order of the report list: both sides', a unit of its own)
+.order_unit <- "order:list"
+
 .unit_kind <- function(name) sub(":.*$", "", name)
 .unit_id <- function(name) sub("^[^:]*:", "", name)
 
@@ -120,7 +123,7 @@
   order_of <- function(x) x[x %in% all3]
   moved <- !identical(order_of(ids$other), order_of(ids$base))
   mine_moved <- !identical(order_of(ids$mine), order_of(ids$base))
-  if (moved && mine_moved && !identical(order_of(ids$other), order_of(ids$mine))) clash <- c(clash, "order:report list")
+  if (moved && mine_moved && !identical(order_of(ids$other), order_of(ids$mine))) clash <- c(clash, .order_unit)
   list(take = take, clash = clash, ids = ids$other, reorder = moved && !mine_moved)
 }
 
@@ -192,10 +195,39 @@
 # Files with no object writer (spec/defaults.yml ...) put in as text, and the
 # study read again with them
 .put_plain_files <- function(p, files, root) {
-  sp <- p$spec
-  text <- sp$text
+  text <- p$spec$text
   for (f in names(files)) text[[f]] <- files[[f]]
-  p$spec <- .draft_spec_back(list(text = text, gone = setdiff(names(sp$text), names(text)),
-                                  base = .planner_state(sp$base), meta = sp$meta), root)
+  new <- .spec_from_text(text, root)
+  new[c("base", "meta")] <- p$spec[c("base", "meta")]
+  p$spec <- new
   p
+}
+
+# Three states of a study: `mine` (a draft, a session's unsaved changes) and
+# `now` (the definition files taken in) were both made from `base`.  list(study
+# = `now` with what `mine` changed, conflicts = the units both changed in one
+# place, left as `now` has them, mine = the study with `mine`'s of those)
+.merge_studies <- function(base, mine, now) {
+  here <- .study_units(mine)
+  m <- .merge_units(.study_units(base), .study_units(now), here)
+  out <- .put_units(now, m$take, m$ids, m$reorder)
+  keep <- if (length(m$clash)) {
+    k <- setdiff(m$clash, .order_unit)
+    .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash)
+  }
+  list(study = out, conflicts = m$clash, mine = keep)
+}
+
+# The units in words, one each: the report, the field, the key and its file
+.part_labels <- function(parts) {
+  kind <- .unit_kind(parts)
+  name <- .unit_id(parts)
+  file <- c(study = .study_file(), data = "data.yml", options = "options.yml", toc = "toc.yml")
+  out <- ifelse(kind %in% names(file), sprintf("%s (%s)", name, file[kind]), name)
+  # (in the app's language: these are shown on the import screens)
+  rep <- kind %in% c("report", "entry")
+  out[rep] <- sprintf(tr("report %s"), name[rep])
+  out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
+  out[parts %in% .order_unit] <- tr("the order of the report list")
+  unname(out)
 }

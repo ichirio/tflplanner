@@ -596,17 +596,11 @@
     })
     if (is.null(m)) return(invisible())
     if (length(m$conflicts)) {
-      files <- m$study
-      mine <- files
-      for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
-      mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
-      ask_conflict(m$conflicts, files, mine, draft = TRUE)
+      ask_conflict(m$conflicts, m$study, m$mine, draft = TRUE)
       return(invisible())
     }
     d <- m$study
-    if ((is.null(d$planner$spec) || is.null(.draft_spec_of(d))) &&
-        .same_planner(d$planner, s$planner) &&
-        identical(d$meta[.study_fields()], s$meta[.study_fields()])) {
+    if (!length(.changed_units(.study_units(d), .study_units(s)))) {
       .drop_draft(s$meta$study_id)
       return(invisible())
     }
@@ -691,12 +685,9 @@
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
     if (unsaved) {
-      m <- .merge_parts(base, mine, s)
+      m <- .merge_studies(base, mine, s)
       if (length(m$conflicts)) {
-        mine2 <- m$study
-        for (k in m$conflicts) mine2 <- .set_study_part(mine2, k, .study_parts(mine)[[k]])
-        mine2 <- .keep_mine_outputs(mine2, mine, m$study, m$conflicts)
-        ask_conflict(m$conflicts, m$study, mine2)
+        ask_conflict(m$conflicts, m$study, m$mine)
         return()
       }
       rv$p <- .study_spec_keys(m$study$planner)

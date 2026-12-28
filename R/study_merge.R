@@ -1,35 +1,5 @@
-# The parts a study is saved in, each merged on its own.
-# Split from R/study.R by section; no code changed.
-
-# The parts a study is saved in, each merged on its own.
-.study_parts <- function(s) {
-  p <- s$planner
-  c(stats::setNames(lapply(.study_fields(), function(k) s$meta[[k]]),
-                    paste0("meta:", .study_fields())),
-    list(`study keys` = p$study, setup = p$setup,
-         `report list` = p$outputs),
-    stats::setNames(p$sheets, paste0("sheet:", names(p$sheets))),
-    stats::setNames(p$ard, paste0("ard:", names(p$ard))),
-    stats::setNames(p$lf %||% .empty_lf(), paste0("lf:", .lf_sheet_names)),
-    # each figure's list (the sheets' figures: .fig_list())
-    if (length(p$fig_designs))
-      stats::setNames(p$fig_designs, paste0("fig:", names(p$fig_designs))))
-}
-
-.set_study_part <- function(s, part, value) {
-  kind <- sub(":.*$", "", part)
-  name <- sub("^[^:]*:", "", part)
-  switch(kind,
-    meta = s$meta[[name]] <- value,
-    sheet = s$planner$sheets[[name]] <- value,
-    ard = s$planner$ard[[name]] <- value,
-    lf = s$planner$lf[[name]] <- value,
-    fig = s$planner <- .set_fig_list(s$planner, name, value),
-    `study keys` = s$planner$study <- value,
-    setup = s$planner$setup <- value,
-    `report list` = s$planner$outputs <- value)
-  s
-}
+# A save over another session's: what each changed since both opened the
+# study is kept (R/study_units.R)
 
 # A planner with its spec's files in one order: opened, they are as the folder
 # lists them, saved as they were written
