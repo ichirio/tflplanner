@@ -465,10 +465,15 @@
     switch_done(TRUE)
   })
   # (a save that could not be made says why in its own dialog: the report
-  # stays)
+  # stays; asked there and answered "Save as it is", the other one is opened)
   shiny::observeEvent(input$switch_save, {
     shiny::removeModal()
-    switch_done(isTRUE(do_save()))
+    v <- switch_to$v
+    if (!do_save(then = function() {
+      switch_to$v <- v
+      shiny::updateSelectInput(session, "target", selected = v)
+      switch_done(TRUE)
+    })) switch_done(FALSE)
   })
   # (another report chosen: a new table only drawn, nothing changed, is
   # put back as it was)

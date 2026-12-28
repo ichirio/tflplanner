@@ -123,9 +123,8 @@
       .add_source(s, r$study_file)
     if (is.null(s)) return()
     rv$p <- s$planner
-    do_save()
+    do_save(then = function() notify(sprintf(t("%s is loaded by the study's ARD programs: an analysis can name it as its method. Every report's ARD is outdated now (the files the programs load are part of it)."), r$name)))
     own_ver(own_ver() + 1L)
-    notify(sprintf(t("%s is loaded by the study's ARD programs: an analysis can name it as its method. Every report's ARD is outdated now (the files the programs load are part of it)."), r$name))
   })
   own_file_of <- function(r) {
     if (!is.na(r$study_file)) file.path(rv$study$path, r$study_file) else r$company_file
@@ -328,12 +327,12 @@
     s
   }
   # save the reports touched, and their programs (the other unsaved changes
-  # go with them: said so)
-  imp_save <- function(ids = character()) {
+  # go with them: said so); `then` once they are saved
+  imp_save <- function(then = NULL) {
     if (isTRUE(shiny::isolate(dirty()))) {
       notify(t("Saved at once, with the other unsaved changes: the record of ARDs taken in and the reports must agree."))
     }
-    do_save()
+    do_save(then = then)
   }
   imp_data <- shiny::reactive({
     imp_ver()
@@ -487,7 +486,8 @@
       for (id in outs) rv$p <- use_imported_ard(rv$p, id, res$row$file)
       touched <- outs
     }
-    if (length(touched)) imp_save(touched)
+    saved <- shiny::reactiveVal(!length(touched))
+    if (length(touched)) imp_save(function() saved(TRUE))
     imp_done(TRUE)
     imp_ver(imp_ver() + 1L)
     msg <- if (identical(m$mode, "replace")) {
@@ -502,6 +502,8 @@
     output[[imp_id("result")]] <- shiny::renderUI(shiny::tagList(
       shiny::div(class = if (bad) "alert alert-danger py-1 small" else "alert alert-success py-1 small",
                  msg),
+      if (!saved()) shiny::div(class = "alert alert-warning py-1 small", t(
+        "The study is not saved: what changed in its reports is on this screen only. Save it.")),
       if (!is.null(probs) && nrow(probs)) {
         # the check's messages in the session's language (S1's .check_view())
         pv <- .check_view(probs, t)
@@ -520,9 +522,9 @@
       return(notify(t("This ARD was taken out: take it in again to use it."), "warning"))
     }
     rv$p <- use_imported_ard(rv$p, current(), r$file)
-    imp_save(current())
+    id <- current()
+    imp_save(function() notify(sprintf(t("%s now uses %s."), id, r$file)))
     imp_ver(imp_ver() + 1L)
-    notify(sprintf(t("%s now uses %s."), current(), r$file))
   })
   shiny::observeEvent(input$imp_stop, {
     r <- imp_row()
@@ -541,7 +543,7 @@
     shiny::req(r)
     used <- .imports_used_by(rv$p$sheets$report, r$file)
     for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
-    imp_save(used)
+    imp_save()
     imp_ver(imp_ver() + 1L)
   })
   shiny::observeEvent(input$imp_remove, {
@@ -566,7 +568,7 @@
     used <- .imports_used_by(rv$p$sheets$report, r$file)
     if (isTRUE(input$imp_remove_back) && length(used)) {
       for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
-      imp_save(used)
+      imp_save()
     }
     imp_ver(imp_ver() + 1L)
   })

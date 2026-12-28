@@ -199,7 +199,11 @@
   })
   start_batch <- function(parts, code, exclude = NULL, set = NULL, data = FALSE) {
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
-    if (dirty() && !do_save()) return()
+    # (saved first, then run: now, or once the save's question is answered)
+    if (dirty()) return(do_save(then = function() start_saved(parts, code, exclude, set, data)))
+    start_saved(parts, code, exclude, set, data)
+  }
+  start_saved <- function(parts, code, exclude, set, data) {
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
     # the runner that can leave reports out (a study saved by an earlier
     # tflplanner has an older one)

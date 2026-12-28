@@ -266,7 +266,14 @@
   output$cc_check <- shiny::renderUI(code_check_ui("content"))
   # the code run as its program runs it, up to the report: what it left
   uc_res <- shiny::reactiveVal(NULL)
-  shiny::observeEvent(current(), uc_res(NULL))
+  # (of the study, the report and the code it ran: another of these, and the
+  # result goes)
+  uc_of <- .changed_only(function() {
+    id <- current()
+    list(study_open(), id, if (!is.null(id) && has_study()) c(
+      step_code(rv$p, id, "data"), step_code(rv$p, id, "content"), report_datasets(rv$p, id)))
+  })
+  shiny::observeEvent(uc_of(), uc_res(NULL), ignoreNULL = FALSE, priority = 9000)
   uc_run <- function() {
     id <- current()
     shiny::req(!is.null(id))

@@ -686,7 +686,8 @@
     if (was_dirty) {
       notify(t("Saved at once, with the other unsaved changes: the record of TOCs taken in and the reports must agree."))
     }
-    do_save()
+    saved <- shiny::reactiveVal(FALSE)
+    do_save(then = function() saved(TRUE))
     if (isTRUE(input[[toc_id("remember")]])) {
       det <- res$detection
       k <- which(!is.na(det$sheet))[1L]
@@ -704,7 +705,8 @@
     new_ids <- r$output_id[r$status == "new"]
     n_ask <- length(ask) - length(use)
     output[[toc_id("result")]] <- shiny::renderUI(shiny::div(
-      class = "alert alert-success py-1 small",
+      class = if (saved()) "alert alert-success py-1 small" else "alert alert-warning py-1 small",
+      if (!saved()) shiny::div(shiny::strong(t("The study is not saved: what changed in its reports is on this screen only. Save it."))),
       sprintf(t("%s is taken in as %s: new %d, changed %d, not in the TOC %d."),
               paste(basename(paths), collapse = ", "), rec$import_id, length(new_ids),
               sum(r$status == "changed"), sum(r$status == "missing")),
