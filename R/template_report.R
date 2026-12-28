@@ -1725,8 +1725,9 @@ $(document).on('shiny:connected', function() {
     lateT = setInterval(function() {
       var h = document.documentElement.classList;
       if (h.contains('shiny-busy') || h.contains('rp-ring') || $('body').hasClass('rp-switching')) return;
-      // (a click or a key on its way to the server goes first)
-      if (Date.now() - acted < 400) return;
+      // (what the person does goes first: a step not asked for is drawn once
+      // nothing was pressed or typed for 3 s; one opened is drawn at once)
+      if (Date.now() - acted < 3000) return;
       clearInterval(lateT);
       window.rpLate = true;
       Shiny.setInputValue('tpl_step_next', {id: x.id, n: Math.random()}, {priority: 'event'});
