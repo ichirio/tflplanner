@@ -71,6 +71,13 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
   cases <- template_value_cases(s$path, st$data)
   only <- Sys.getenv("TFLPLANNER_SWEEP_ONLY")
   if (nzchar(only)) cases <- Filter(function(cs) grepl(only, cs$short), cases)
+  # (a line a template in TFLPLANNER_SWEEP_LINES, written as each is done: a run cut
+  # goes on with the ones not in the file)
+  lines_f <- Sys.getenv("TFLPLANNER_SWEEP_LINES")
+  if (nzchar(lines_f) && file.exists(lines_f)) {
+    done <- sub("^(OK|DIFF|STOP) ([^ :]*).*$", "\\2", readLines(lines_f))
+    cases <- Filter(function(cs) !cs$short %in% done, cases)
+  }
   for (cs in cases) {
     o <- tflspec::tfl_set_report_set(tflspec::tfl_output(cs$id, cs$kind, label = cs$short,
                                                          template = list(name = cs$name, args = cs$args)), "SAF")
@@ -87,6 +94,7 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
     err <- tryCatch({ suppressWarnings(suppressMessages(sweep_open("SWEEP-1", cs$id))); NULL },
                     error = function(e) conditionMessage(e))
     after <- sweep_files(s, cs$id)
+    n0 <- length(out)
     if (!is.null(err)) out <- c(out, paste0("STOP ", cs$short, ": ", substr(err, 1, 200)))
     for (f in union(names(before), names(after))) {
       if (!identical(before[[f]], after[[f]])) {
@@ -94,6 +102,8 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
         out <- c(out, paste0("DIFF ", cs$short, " ", f), paste0("    ", d))
       }
     }
+    if (nzchar(lines_f)) cat(if (length(out) > n0) out[n0 + seq_len(length(out) - n0)] else paste0("OK ", cs$short), sep = "\n",
+                             file = lines_f, append = TRUE)
   }
   # second pass: the reports' own programs, ARD then TFL, as the official run runs them
   s <- suppressMessages(open_study("SWEEP-1", home = home))
