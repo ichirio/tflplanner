@@ -151,7 +151,7 @@
     ard_methods = tflspec::tfl_ard_methods(),
     ard_statistics = tflspec::tfl_ard_statistics(),
     figure_settings = .tflspec_fig_style()$settings,
-    figure_colors = .tflspec_fig_style()$colors,
+    figure_colours = .tflspec_fig_style()$colours,
     figure_markers = .tflspec_fig_style()$markers,
     # (the core series' code_templates.yml: the report programs tflspec
     # makes write them where a report says none)
@@ -312,7 +312,7 @@
   .df(sheet = c("about", "settings", "choices", "cell_presets",
                 "header_presets", "statistics", "categorical_formats",
                 "ard_methods", "ard_statistics", "figure_settings",
-                "figure_colors", "figure_markers", "code_templates",
+                "figure_colours", "figure_markers", "code_templates",
                 "setup_code", "listing_types", "toc_map", "toc_rules",
                 "ard_fn_keywords",
                 "populations", "datasets", "codelists",
@@ -408,6 +408,10 @@ read_standards <- function(path) .std_notes_once(.read_standards(path))
 .read_standards <- function(path) {
   b <- .builtin_standards()
   have <- readxl::excel_sheets(path)
+  if ("figure_colors" %in% have && !"figure_colours" %in% have) {
+    stop("The standards sheet `figure_colors` is the old name of the colour table: name it `figure_colours` ",
+         "(its rows have `colour`).", call. = FALSE)
+  }
   # a sheet name that is not a standard (a misspelling) is said, not ignored
   unknown <- setdiff(have[!startsWith(have, "_")], names(b))
   if (length(unknown)) {
@@ -784,7 +788,7 @@ company_standards <- function(home = tflplanner_home()) {
 # the company standards' figure style, as tflspec takes it
 .std_fig_style <- function() {
   s <- company_standards()
-  list(settings = s$figure_settings, colors = s$figure_colors,
+  list(settings = s$figure_settings, colours = s$figure_colours,
        markers = s$figure_markers)
 }
 

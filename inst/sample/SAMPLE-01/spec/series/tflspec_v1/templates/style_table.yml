@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/style_table.yml: the look of a table, its
 # cards only (no page, no extends; canon 12-07): blank rows first, last and
 # counted in a page's rows, the stub 40 and each value column 18 (relative

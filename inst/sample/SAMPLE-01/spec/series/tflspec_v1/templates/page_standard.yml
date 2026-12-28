@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/page_standard.yml: the standard page on Letter paper.
 # The series' page styles (canon 12-14) are two, on Letter paper --
 # page_standard, page_small -- the page only (paper, orientation,
@@ -32,3 +33,7 @@ page:
     # the program that ran, by its absolute path (a long one wraps), and when
     last:
       - {left: "{PROGRAM_FULL}       Generated on: {DATETIME}"}
+      # the book's page number, in the middle, below them: a slot, empty in one RTF,
+      # filled when the reports are combined (rtfreporter's {BOOK_PAGE}); `book_page: false`
+      # in a template's or a report's `page:` takes the line out
+      - {center: "{BOOK_PAGE}"}

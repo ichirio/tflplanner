@@ -99,7 +99,9 @@
       i <- grep(paste0("^\\s+", gsub("([.])", "\\\\\\1", kv[2L]), ":( |$)"), lines)
       if (length(i)) {
         old <- lines[i[1L]]
-        new <- paste0(sub("^(\\s+).*$", "\\1", old), kv[3L])
+        # (tflspec names a bare key, a rename: the line keeps its value; a `key: value` is the line itself)
+        new <- if (grepl(":", kv[3L], fixed = TRUE)) paste0(sub("^(\\s+).*$", "\\1", old), kv[3L]) else
+          sub(paste0("^(\\s+)", gsub("([.])", "\\\\\\1", kv[2L]), ":"), paste0("\\1", kv[3L], ":"), old)
       }
     }
     out[[length(out) + 1L]] <- data.frame(id = as.character(y$id %||% sub("[.]ya?ml$", "", basename(f))),
