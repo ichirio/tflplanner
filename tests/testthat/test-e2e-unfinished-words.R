@@ -47,7 +47,9 @@ test_that("8-4-2-1: a column typed and not added is asked about; Cancel keeps it
       q = document.documentElement.classList.contains('shiny-busy') ? 0 : q + 50;
       await new Promise(r => setTimeout(r, 50)); } return true; })()", ms))
   }
+  # (as a person does: what is not drawn yet is waited for, one that never comes is named)
   press <- function(sel) {
+    if (!wait_for(sprintf("$('%s').length > 0", sel))) stop("Not on the page: ", sel)
     js(sprintf("$('%s')[0].click(); true", sel))
     Sys.sleep(0.7)
     idle()
@@ -89,8 +91,10 @@ test_that("8-4-2-1: a column typed and not added is asked about; Cancel keeps it
   expect_match(typed(), "ZQ", fixed = TRUE)
   expect_identical(js("$('#drv_kind_ui input[type=text]:visible')[0].value"), "AGE * 2")
   # the save goes on, and says it
-  press("#save")
-  expect_match(js("$('.shiny-notification').text()"), "It is not in what was saved.", fixed = TRUE)
+  # (the words stand a few seconds only: read when they come, not when the app is quiet again)
+  js("$('#save')[0].click(); true")
+  expect_true(wait_for("$('.shiny-notification').text().includes('It is not in what was saved.')"))
+  idle()
   expect_match(typed(), "ZQ", fixed = TRUE)
   # another report: asked; going on opens it, and the column is nowhere
   put("#adata_id", "adzq")

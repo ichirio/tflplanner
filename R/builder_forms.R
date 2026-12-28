@@ -126,7 +126,8 @@
     i <- match(k, dn)
     v <- if (!is.na(i)) {
       txt <- .input_value(input, paste0(cid, "__tpl__", i))
-      if (!is.null(txt) && nzchar(trimws(txt))) trimws(txt) else drawn[[i]]
+      # (as drawn: the item's own value, a template's `!r` too)
+      if (!is.null(txt) && nzchar(trimws(txt)) && !identical(trimws(txt), trimws(as.character(drawn[[i]])[1L]))) trimws(txt) else drawn[[i]]
     } else paste0("{", k, "}")
     out[[k]] <- v
   }
@@ -270,8 +271,13 @@
   a <- .dots_args("plan_nest", it$args %||% list())
   out <- a[setdiff(names(a), vars)]
   for (i in seq_along(vars)) {
-    v <- .nest_value(.input_value(input, paste0(cid, "__nest__", i)))
+    txt <- .input_value(input, paste0(cid, "__nest__", i))
+    was <- a[[vars[[i]]]]
+    # (the level as it was drawn: the item's own value, a template's `!r` too --
+    # its text alone would be another value, written into the report)
+    v <- if (!is.null(was) && identical(as.character(txt), .nest_text(was))) was else .nest_value(txt)
     if (!is.null(v)) out[[vars[[i]]]] <- v
   }
-  out
+  # (the names in the item's order: only a changed level is a change)
+  out[c(intersect(names(a), names(out)), setdiff(names(out), names(a)))]
 }
