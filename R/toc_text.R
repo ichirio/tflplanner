@@ -8,21 +8,31 @@
 # (`renamed`, c(<old id> = <new id>): that entry's lines are its own still)
 .spec_put_toc <- function(sp, toc, renamed = NULL) {
   rel <- tflspec::.study_path("toc")
-  for (from in names(renamed)) sp$text[[rel]] <- .toc_text_renamed(sp$text[[rel]], from, renamed[[from]])
   sp$study$toc <- toc
-  sp$text[[rel]] <- .toc_text_kept(.study_part_lines(sp$study, "toc"), sp$text[[rel]])
+  new <- .study_part_lines(sp$study, "toc")
+  for (from in names(renamed)) sp$text[[rel]] <- .toc_text_renamed(sp$text[[rel]], from, renamed[[from]], new)
+  sp$text[[rel]] <- .toc_text_kept(new, sp$text[[rel]])
   sp
 }
 
-# A TOC's lines with the entry `from` named `to`: its `id:` line alone (what
-# is made of it is read back and compared, .toc_text_kept())
-.toc_text_renamed <- function(lines, from, to) {
-  m <- regmatches(lines, regexec("^( *- +|  +)id:[[:space:]]+([^#]*?)([[:space:]]*(#.*)?)$", lines, perl = TRUE))
-  for (i in which(lengths(m) > 0L)) {
-    if (!identical(gsub("^['\"]|['\"]$", "", m[[i]][3L]), from)) next
-    lines[i] <- paste0(m[[i]][2L], "id: ", if (grepl("^[A-Za-z]|[.][0-9]+[.]", to)) to else paste0("'", to, "'"), m[[i]][4L])
-  }
-  lines
+# A TOC's lines with the entry `from` named `to`: its `id:` line is the
+# writer's of `to` (in `new`), its other lines are its own
+.toc_text_renamed <- function(lines, from, to, new) {
+  old <- .toc_parts(lines)
+  new <- .toc_parts(new)
+  if (is.null(old) || is.null(new)) return(lines)
+  k <- match(from, .toc_ids(.toc_parse(lines)$outputs))
+  n <- match(to, .toc_ids(.toc_parse(c("outputs:", unlist(new$items)))$outputs))
+  if (is.na(k) || is.na(n)) return(lines)
+  id_at <- function(x, indent) which(startsWith(x, paste0(strrep(" ", indent), "id:")))[1L]
+  mine <- .toc_undash(old$items[[k]], old$indent)
+  its <- .toc_undash(new$items[[n]], new$indent)
+  i <- id_at(mine, old$indent)
+  if (is.na(i)) return(lines)
+  line <- paste0(strrep(" ", old$indent), trimws(its[id_at(its, new$indent)]))
+  mine[i] <- .toc_with_note(line, mine[i], from)
+  old$items[[k]] <- .toc_dash(mine, old$indent)
+  c(old$head, unlist(old$items), old$tail)
 }
 
 .toc_ids <- function(entries) {

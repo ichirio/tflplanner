@@ -96,7 +96,59 @@ test_that("a renamed table is read under its new id by the figure that prints it
   expect_true(any(grepl("ard_source: table:T-14-2-9", q$spec$text[["spec/outputs/F-14-2-2.yml"]], fixed = TRUE)))
   e <- .toc_entries(p)
   e[["T-14-2-2"]]$program <- "mine.R"
+  e[["T-14-2-2"]]$sets <- "Topline"
   q <- copy_output(.spec_set_toc(p, e), "T-14-2-2", "T-14-2-8")
   expect_null(.toc_entries(q)[["T-14-2-8"]]$program)
+  expect_null(.toc_entries(q)[["T-14-2-8"]]$sets)
   expect_identical(.toc_entries(q)[["T-14-2-2"]]$program, "mine.R")
+})
+
+test_that("a copy or a new name takes the entry the TOC plans for that id; one id is one entry", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  one <- function(q, info) {
+    rl_holds(q, info)
+    expect_identical(sum(rl_ids(q) == "14.1.3.1"), 1L, info = info)
+    expect_true("# asked for by the medical writer" %in% trimws(rl_toc(q)), info = info)
+    expect_true("14.1.3.1" %in% q$outputs$output_id, info = info)
+  }
+  one(copy_output(p, "14.1.2", "14.1.3.1"), "copy")
+  q <- rename_output(p, "14.1.2", "14.1.3.1")
+  one(q, "rename")
+  expect_false("14.1.2" %in% rl_ids(q))
+})
+
+test_that("a new name YAML must quote keeps its entry's lines and reads as it was given", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  for (to in c("no", "T 1 #2", "12")) {
+    q <- rename_output(p, "14.1.3", to)
+    rl_holds(q, to)
+    expect_true(to %in% rl_ids(q), info = to)
+    expect_identical(length(setdiff(rl_toc(p), rl_toc(q))), 1L, info = to)
+  }
+})
+
+test_that("a report the TOC does not name is listed, moved, renamed and given a set as any other", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  e <- .toc_entries(p)
+  p$spec <- .spec_put_toc(p$spec, list(outputs = unname(e[names(e) != "14.1.2"])))
+  expect_false("14.1.2" %in% rl_ids(p))
+  q <- set_batch(p, "Topline", "14.1.2")
+  expect_identical(batch_sets(q)$Topline, "14.1.2")
+  # (a report set of one is a word in the file, and in the object)
+  expect_identical(.toc_entries(q)[["14.1.2"]]$sets, "Topline")
+  expect_true("14.1.8" %in% rl_ids(rename_output(p, "14.1.2", "14.1.8")))
+  ids <- setdiff(p$outputs$output_id, "14.1.2")
+  expect_identical(.set_list_order(p, c("14.1.2", ids))$outputs$output_id[1L], "14.1.2")
+})
+
+test_that("the page form's section wins over the report's own token of that name", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  p <- .pgs_set_token(p, "14.1.3", "OUTPUT_SECTION", "Old")
+  q <- .set_report_info_spec(p, "14.1.3", "OUTPUT_SECTION", "14.1 New")
+  expect_identical(q$outputs$section[q$outputs$output_id == "14.1.3"], "14.1 New")
+  expect_null(q$spec$outputs[["14.1.3"]]$page$tokens[["OUTPUT_SECTION"]])
 })

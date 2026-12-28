@@ -104,16 +104,14 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
   given <- Filter(function(v) length(v) && !is.na(v) && nzchar(v),
                   list(label = label, section = section, population = population))
   entry <- c(list(id = id, kind = output$kind), given)
-  p <- .spec_set_toc(p, append(e, list(entry), after = .natural_slot(names(e), id) - 1L))
+  p <- .spec_set_toc(p, .toc_entry_in(e, entry))
   .list_from_toc(.spec_set_output(p, id, output))
 }
 
 # A report's analysis set in its spec/toc.yml line too (the TOC and the
 # header's <OUTPUT_POPULATION> read it): NA, none -- the line's taken out
 .spec_set_toc_population <- function(p, output_id, population = NA_character_) {
-  e <- .toc_entries(p)
-  if (is.null(e[[output_id]])) return(p)
+  if (!output_id %in% names(.toc_entries(p))) return(p)
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  e[[output_id]] <- .put_key(e[[output_id]], "population", if (has) population[1L], .toc_entry_order)
-  if (identical(e, .toc_entries(p))) p else .spec_set_toc(p, e)
+  .toc_key_put(p, "population", stats::setNames(list(if (has) population[1L]), output_id))
 }

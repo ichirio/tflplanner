@@ -3,10 +3,21 @@
 # order the entries' order, a report set its reports' `sets:`.  Each writer
 # changes the SPEC and .list_from_toc() makes the list's rows from it.
 
-# The TOC's entries by their reports' ids
+# The TOC's entries by their reports' ids; a report whose file the TOC does
+# not name has one too, at the end, where the list has it
 .toc_entries <- function(p) {
   e <- p$spec$study$toc$outputs %||% list()
-  stats::setNames(e, .toc_ids(e))
+  e <- stats::setNames(e, .toc_ids(e))
+  for (id in setdiff(names(p$spec$outputs), names(e))) e[[id]] <- list(id = id, kind = p$spec$outputs[[id]]$kind)
+  e
+}
+# The entries `e` with a report's new one: at its id's place, or, the TOC
+# planning that id already, its keys in the planned entry
+.toc_entry_in <- function(e, entry) {
+  id <- entry$id
+  if (is.null(e[[id]])) return(append(e, stats::setNames(list(entry), id), after = .natural_slot(names(e), id) - 1L))
+  for (k in names(entry)) e[[id]] <- .put_key(e[[id]], k, entry[[k]], .toc_entry_order)
+  e
 }
 .toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets")
 
@@ -46,7 +57,10 @@
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
 .set_toc_key <- function(p, key, values) {
-  p <- .spec_in_step(p)
+  .toc_key_put(.spec_in_step(p), key, values)
+}
+# (in a planner whose SPEC is in step for these reports)
+.toc_key_put <- function(p, key, values) {
   e <- .toc_entries(p)
   for (id in names(values)) {
     if (is.null(e[[id]])) stop("No report '", id, "' in the study's TOC.", call. = FALSE)
@@ -100,10 +114,9 @@ copy_output <- function(x, from, to) {
   r <- .report_of_file(x, from)
   e <- .toc_entries(r$p)
   # (a program or a file of its own name would be written by both)
-  own <- e[[from]] %||% list(id = from, kind = r$output$kind)
-  own <- own[setdiff(names(own), c("sets", "program", "file"))]
+  own <- e[[from]][setdiff(names(e[[from]]), c("sets", "program", "file"))]
   own$id <- to
-  p <- .spec_set_toc(r$p, append(e, list(own), after = .natural_slot(names(e), to) - 1L))
+  p <- .spec_set_toc(r$p, .toc_entry_in(e, own))
   .put_report_as(p, r$output, r$text, to)
 }
 
@@ -115,10 +128,13 @@ rename_output <- function(x, from, to) {
   # (the same report in other letters is allowed: its own case changed)
   .check_id_free(x, to, except = from)
   r <- .report_of_file(x, from)
-  p <- .spec_set_output(r$p, from, NULL)
-  e <- .toc_entries(p)
-  e[[from]]$id <- to
-  p <- .spec_set_toc(p, e, renamed = stats::setNames(to, from))
+  e <- .toc_entries(r$p)
+  own <- e[[from]]
+  own$id <- to
+  # (an id the TOC plans already: into the planned entry)
+  planned <- !is.null(e[[to]])
+  if (planned) e <- .toc_entry_in(e[names(e) != from], own) else e[[from]] <- own
+  p <- .spec_set_toc(.spec_set_output(r$p, from, NULL), e, renamed = if (!planned) stats::setNames(to, from))
   p <- .put_report_as(p, r$output, r$text, to)
   # a table renamed: the figures that read its ARD read it under the new id
   for (id in names(p$spec$outputs)) {

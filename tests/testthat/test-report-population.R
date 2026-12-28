@@ -399,8 +399,11 @@ test_that("a listing's analysis set is its data's: the report list and the listi
   to <- setdiff(p$ard$populations$population_id, was)[1L]
   q <- set_report_population(p, "16.2.1", to)
   expect_identical(report_population(q, "16.2.1"), to)
-  expect_identical(lf_rows(q, "listings", "16.2.1")$population_id, to)
-  expect_identical(tflspec::.listing_row(q$spec$outputs[["16.2.1"]])$population, to)
+  expect_identical(.o_population(q$spec$outputs[["16.2.1"]]), to)
+  expect_identical(q$spec$study$toc$outputs[[match("16.2.1", .toc_ids(q$spec$study$toc$outputs))]]$population, to)
+  q2 <- set_report_population(q, "16.2.1", NA)
+  expect_true(is.na(report_population(q2, "16.2.1")))
+  expect_true(is.na(.o_population(q2$spec$outputs[["16.2.1"]])))
   expect_error(set_report_population(q, c("14.1.1", "16.2.1"), was), "One report")
 })
 

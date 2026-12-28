@@ -53,7 +53,8 @@
     j <- i + by
     if (is.na(i) || j < 1L || j > length(ids)) return()
     ids[c(i, j)] <- ids[c(j, i)]
-    rv$p <- .set_list_order(rv$p, ids)
+    p <- guarded(.set_list_order(rv$p, ids))
+    if (!is.null(p)) rv$p <- p
   }
   shiny::observeEvent(input$up, move(-1L))
   shiny::observeEvent(input$down, move(1L))
@@ -61,7 +62,7 @@
   # the reports are made in)
   shiny::observeEvent(input$sort_ids, {
     ids <- rv$p$outputs$output_id
-    moved <- sum(ids != ids[order(.natural_key(ids), method = "radix")])
+    moved <- sum(ids != .natural_order(ids))
     if (!moved) {
       notify(t("The reports are in their ids' order already."))
       return()

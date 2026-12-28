@@ -37,12 +37,13 @@ test_that("copy, rename and remove act on all a report has", {
   local_home()
   p <- .spec_in_step(suppressMessages(.create_sample01(run = FALSE))$planner)
   id <- p$ard$analyses$output_id[1L]
+  p <- .set_toc_key(p, "section", stats::setNames(list("14.1 Demographics"), id))
   rows <- function(q, i) c(vapply(q$sheets, function(d) sum(d$output_id %in% i), 1L),
                            vapply(q$ard[c("analyses", "analysis_data")], function(d) sum(d$output_id %in% i), 1L))
   q <- copy_output(p, id, "T-COPY")
   expect_identical(rows(q, "T-COPY"), rows(p, id))
   expect_error(copy_output(q, id, "T-COPY"), "already on the list")
-  expect_identical(q$outputs$section[q$outputs$output_id == "T-COPY"], p$outputs$section[p$outputs$output_id == id])
+  expect_identical(q$outputs$section[q$outputs$output_id == "T-COPY"], "14.1 Demographics")
   q <- rename_output(q, "T-COPY", "T-NEW")
   expect_false("T-COPY" %in% output_ids(q))
   expect_identical(rows(q, "T-NEW"), rows(p, id))

@@ -651,14 +651,15 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   b <- .ai_toc_batches(p)
   if (!nrow(b) || !length(ids)) return(x)
   have <- x$outputs$batches %||% rep(NA_character_, nrow(x$outputs))
+  sets <- list()
   for (id in intersect(ids, x$outputs$output_id)) {
     i <- match(id, x$outputs$output_id)
     if (!is.na(have[i]) && nzchar(have[i])) next
     n <- b$batch[b$output_id == id]
     n <- n[vapply(n, function(v) !inherits(tryCatch(.check_batch_name(v), error = function(e) e), "error"), NA)]
-    if (length(n)) x <- .set_report_batches(x, id, n)
+    if (length(n)) sets[[id]] <- n
   }
-  x
+  if (length(sets)) .set_report_batches(x, sets) else x
 }
 
 # The AI's reports among `ids` an official run should say before it runs:

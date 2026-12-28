@@ -454,7 +454,6 @@ output_ids <- function(x) {
 #' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
 #' p <- add_output(p, "T-14-1-2")
 #' p$outputs$output_id
-#' sort_outputs(add_output(p, "T-14-0-1", at = "end"))$outputs$output_id
 #' @export
 add_output <- function(x, output_id, description = NA_character_,
                        type = "table",
@@ -495,9 +494,10 @@ add_output <- function(x, output_id, description = NA_character_,
 #' @export
 sort_outputs <- function(x) {
   ids <- x$outputs$output_id
-  to <- ids[order(.natural_key(ids), method = "radix")]
+  to <- .natural_order(ids)
   if (identical(ids, to)) x else .set_list_order(x, to)
 }
+.natural_order <- function(ids) ids[order(.natural_key(ids), method = "radix")]
 
 # An id's key for its natural order: the numbers in it first, as numbers
 # ("T-14-1-2" before "T-14-1-10", and "T-14-0-1" before "F-14-2-1": the

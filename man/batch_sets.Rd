@@ -42,8 +42,16 @@ every report (the reports stay).
 }
 }
 \examples{
-p <- add_output(add_output(new_planner(), "DM"), "AE")
-p <- set_batch(p, "Topline", "DM")
-p <- set_batch(p, "Final", c("DM", "AE"))
+# a home in the temporary folder: used in this R session only, nothing
+# is written to your settings
+old <- options(tflplanner.home = NULL)
+setup_tflplanner(home = tempfile("tflplanner-home"))
+\donttest{
+# (a few seconds: the sample study and its data)
+p <- create_sample_study(run = FALSE)$planner
+p <- set_batch(p, "Topline", "14.1.1")
+p <- set_batch(p, "Final", c("14.1.1", "14.1.2"))
 batch_sets(p)
+}
+options(old)
 }
