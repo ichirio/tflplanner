@@ -134,10 +134,9 @@
   } else {
     sp <- .spec_now(p)
     rows <- tflspec::tfl_sheets_from_spec(sp$study, sp$outputs, templates = "expand")$table$codelists
-    # (an ARD definition that is not valid has no variables to read the study's
-    # lists for: the lists are the reports' own then, and what writes or checks
-    # the program says why the definition stops)
-    spec <- if (!is.null(p$ard)) tryCatch(.ard_spec(p$ard), tflspec_spec_error = function(e) NULL)
+    # (an ARD definition that is not valid stops here with its own error: no list
+    # is made up for it; what only shows or fingerprints reads "not known")
+    spec <- if (!is.null(p$ard)) .ard_spec(p$ard)
     cl <- tflspec::.report_codelists(sp$study, sp$outputs, rows, spec = spec)
   }
   if (is.null(cl) || !nrow(cl)) return(NULL)
