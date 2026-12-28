@@ -247,7 +247,7 @@ report_info <- function(x, output_id) {
 .rework_normalize_sheets <- function(x, output_id) {
   sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
   code <- tryCatch(
-    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_spec_last(x$ard)),
+    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_object(x)),
     error = function(e) tryCatch(tflspec::tfl_table_code(sp, output_id, pipe = "|>"),
                                  error = function(e) NULL))
   i <- match("plan <- ard |>", code)
@@ -588,8 +588,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .report_shared <- function(x, output_id = NULL) {
   list(
     report_setup = function() .uses_page_setup(x),
-    ard = structure(x$ard, class = "tfl_ard_spec"),
-    ard_spec = function() .ard_spec_last(x$ard),
+    ard = function() .ard_object(x),
+    ard_spec = function() .ard_object(x),
     codelists = function() .study_codelists(x),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
@@ -604,7 +604,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # tflspec::tfl_normalize_code()
 .normalize_line <- function(x, output_id) {
   sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  tryCatch(tflspec::tfl_normalize_code(sp, .ard_spec_last(x$ard), output_id),
+  tryCatch(tflspec::tfl_normalize_code(sp, .ard_object(x), output_id),
            error = function(e) "data <- normalize_ard(ard)")
 }
 
@@ -674,81 +674,29 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # ---- the programs from the YAML spec's items (#411) -------------------------
 
-# The study's spec as the programs are written from it: the planner's own
-# when the view is in step with it (a study opened or saved: what
-# save_study() writes the programs from); else, when the view has edits
-# the spec has not taken in yet, the spec the bridge writes from the view
-# (into a temporary study that holds the study's copy of its series, as
-# .spec_sync() does): one report, one program, whichever the view -- the
-# page of a report's template chain and its own page come from the spec
-# (PR-3b).  NULL -- the programs are written from the sheets -- when the
-# planner has no study spec (a new study not yet saved, the company
-# standards, workbooks) or the bridge cannot write the view.  Kept for the
-# next report of the same planner (writing every report's program,
-# study_status()); a bridged spec's folder is removed when it is replaced.
-.code_spec_cache <- new.env()
+# The study's spec as the programs are written from it: the planner's SPEC
+# with its edits in it (.spec_now(): the study and its reports as objects,
+# an edit not saved among them).  NULL only where the planner has no study
+# spec at all (a new study not yet saved, the company standards, workbooks):
+# there is no object to hand over.  A spec that cannot be made is the stop
+# .spec_now() gives, naming the report.
 .code_spec <- function(x) {
-  # (a study's spec is a tfl_study_spec, also with no report yet; anything
-  # else is written from the sheets)
   if (is.null(x$spec) || !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
-  if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) {
-    return(.code_spec_cache$spec)
-  }
-  body <- .planner_body(x)
-  ahead <- is.null(x$spec$base) || !identical(body, x$spec$base)
-  # (a view ahead by the study's own settings alone -- the ADaM levels, the
-  # treatment variable: .planner_core(), #738 -- is the spec as a save takes
-  # it in, study.yml alone: no report bridged again)
-  own <- ahead && !is.null(x$spec$base) &&
-    identical(.planner_core(body), .planner_core(x$spec$base))
-  spec <- if (!ahead) x$spec else {
-    s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
-    # (a view ahead by some reports' own rows alone: those reports bridged
-    # alone, .spec_sync(only =) -- an edit of one report bridged the whole
-    # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
-    # cannot hold)
-    if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
-      ids <- .spec_ahead_reports(x)
-      if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
-                                     error = function(e) NULL)
-    }
-    if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
-  }
+  spec <- .spec_now(x)
   # (the study's page text as its sheets' cells mean it)
-  if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
-  was <- .code_spec_cache$dir
-  if (!is.null(was) && !identical(was, attr(spec, "bridged"))) unlink(was, recursive = TRUE)
-  .code_spec_cache$key <- x
-  .code_spec_cache$spec <- spec
-  .code_spec_cache$dir <- attr(spec, "bridged")
+  spec$study <- .study_page_text(spec$study)
   spec
 }
 
-# The spec of a view ahead of its study's spec, as the bridge writes it
-# (.spec_sync_run()'s inputs: the study's page style, code lists and
-# company tokens, its copy of its series), read from the bridge's folder;
-# attribute `bridged`: that folder.  NULL when the bridge stops.
-.code_spec_bridged <- function(x) {
-  sp <- x$spec
-  # (a spec read with no study fields given, .planner_from_yaml() or
-  # .spec_rebase() with none: its study.yml's -- else {STUDY_ID} ... have
-  # no value in the programs)
-  meta <- sp$meta
-  if (is.null(meta) || all(vapply(meta, function(v) all(is.na(v)), NA))) {
-    meta <- sp$study$study
-  }
-  now <- tryCatch(.spec_bridge(.planner_body(x), meta, sp$study$study$settings$style,
-                               sp$study$codelists %||% list(), sp$study$options$tokens,
-                               .planner_series(x)),
-                  error = function(e) NULL)
-  if (is.null(now)) return(NULL)
-  new <- tryCatch(.spec_load(now$dir), error = function(e) NULL)
-  if (is.null(new) || !inherits(new$study, "tfl_study_spec")) {
-    unlink(now$dir, recursive = TRUE)
-    return(NULL)
-  }
-  attr(new, "bridged") <- now$dir
-  new
+# What the app hands to tflspec for the study's ARD definition (programs,
+# checks, ARDs, runs, previews, the data form's code): the study and its
+# report objects as they are now, list(study =, outputs =); where the planner
+# has no object (no study spec) the sheets, which tflspec's door for sheets
+# reads.  One place.
+.ard_object <- function(x) {
+  sp <- .code_spec(x)
+  if (is.null(sp)) return(.ard_spec_last(x$ard))
+  list(study = sp$study, outputs = sp$outputs)
 }
 
 # A report as its file says it, with the study's spec: list(output,
