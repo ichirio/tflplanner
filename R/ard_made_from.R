@@ -16,6 +16,7 @@
 # the fingerprint its save_ard() names (compared by itself, any of its
 # variants: .ard_hash_variants()).  NA: it does not parse
 .code_md5 <- function(lines) {
+  # safe: NA is no code's md5: a file on disk that does not parse marks its ARD outdated (a setup file: by its bytes)
   e <- tryCatch(parse(text = lines, keep.source = FALSE, encoding = "UTF-8"), error = function(e) NULL)
   if (is.null(e)) return(NA_character_)
   .md5_lines(unlist(lapply(e, function(x) {
@@ -131,6 +132,7 @@
   # (the report's own rows alone: the whole study's take a second, and
   # another report's, half edited, may not hold.  This one's do not: NULL,
   # the Check tab says why; so for a report without analyses)
+  # safe: the Check tab says what does not hold, and a save writes no program; the fingerprint decides the mark
   spec <- tryCatch(.ard_spec(rows$ard), error = function(e) NULL)
   if (NROW(spec$analyses)) .ard_program_or_stop(.with_figures(spec, p), id, root, rows$codelists)
 }
@@ -293,6 +295,7 @@
 }
 .work_ard_made <- function(study, id) {
   f <- .work_ard_kept(study, id)
+  # safe: a record that does not read is none: the ARD is held to the setup it recorded and the program on disk
   was <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
   if (is.null(was$print) || !grepl("|", was$print, fixed = TRUE) ||
       !identical(was$md5, .md5_kept(file.path(study$path, .report_ard_rel(id))))) return(NULL)
