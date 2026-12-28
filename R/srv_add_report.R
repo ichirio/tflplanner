@@ -676,6 +676,7 @@
     if (.tpl_flag_off_drawn(type, val, shown, input[[paste0(tpl_iid(name, a), "__none")]])) return()
     if (.tpl_table_none_drawn(type, val, shown)) return()
     list_key <- function(z) .tpl_list_text(z, prm) %||% .tpl_yaml_block(z)
+    is_cond <- identical(type, "r") && identical(prm$def$input, "condition")
     # (a report's own empty list, `[]`, is drawn as an empty field too)
     empty <- function(z) is.null(z) || (!length(z) && !.is_unset(z))
     same <- if (!is.na(su <- .same_unset(val, shown))) su else if (empty(val) && empty(shown)) {
@@ -687,6 +688,9 @@
     } else if (is.null(val) || is.null(shown)) {
       # (an argument written `~` is drawn empty, and an empty field says so back)
       is.null(val) && is.null(shown)
+    } else if (is_cond) {
+      # (a condition by the records it keeps, a map by its names too: R/where_map.R)
+      .cond_same(val, shown)
     } else identical(as.character(unlist(val)), as.character(unlist(shown)))
     # (a required argument the report does not give yet: the value the field
     # proposes -- the study's, the data's only PARAMCD -- is written when it
@@ -699,7 +703,7 @@
     key <- paste(id, name, a)
     now <- as.numeric(Sys.time())
     as_key <- function(z) if (.is_unset(z)) .none_word else if (identical(type, "table")) .tpl_table_key(z, prm) else
-      if (type %in% c("list", "columns")) list_key(z) else
+      if (type %in% c("list", "columns")) list_key(z) else if (is_cond) .cond_key(z) else
       paste(as.character(unlist(z)), collapse = "\n")
     # (a table field is not drawn again while it is typed in: what it says is
     # what it shows -- a value typed and taken back again is an edit)

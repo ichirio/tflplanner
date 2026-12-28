@@ -35,7 +35,7 @@
   known_ds <- if (!is.null(vars)) unique(vars$dataset)
   bds <- if (!is.null(vars)) unique(vars$dataset[vars$variable %in% "PARAMCD"]) else character()
   par_rx <- "\\bPARAM(CD|N)?\\b"
-  says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
+  says_par <- function(x) any(grepl(par_rx, .ai_cond_words(x)))
   d <- o[["data"]]
   # (the report's data rows; the listing prints the last, spec 9-3)
   # (in the model the rows are the ARD's analysis_data; a flat `data:` list is the same)

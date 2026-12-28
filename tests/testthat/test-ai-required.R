@@ -63,3 +63,21 @@ test_that("an analysis's keys: the ones tflspec reads (a template's `ards:`), no
   p <- req_problems(req_out(lab(colour = "red", where = tflspec::tfl_r('PARAMCD == "ALT"'))))
   expect_true(any(grepl("LB colour", p$where, fixed = TRUE) & grepl("is not a field of analyses", p$problem)))
 })
+
+test_that("a condition written as a map: {PARAMCD: ALT} keeps the parameter, and the value of {AESER: Y} is no variable", {
+  # (a data row's and an analysis's own where, the map as the file reads it)
+  expect_false(any(grepl("keeps no parameter",
+                         req_problems(req_out(lab(where = list(PARAMCD = "ALT"))))$problem)))
+  dd <- list(list(id = "alt", from = "ADLB", where = list(PARAMCD = "ALT")))
+  a <- lab(data = "alt")
+  a$dataset <- NULL
+  expect_false(any(grepl("keeps no parameter", req_problems(req_out(a, data = dd))$problem)))
+  # a map that names no parameter keeps none
+  expect_true(any(grepl("keeps no parameter", req_problems(req_out(lab(where = list(AVAL = "1"))))$problem)))
+  # the keys are the variables; the values are not
+  v <- rbind(req_vars, data.frame(dataset = c("ADAE", "ADAE"), variable = c("USUBJID", "AESER")))
+  p <- .ai_check_table_output(req_out(list(id = "AE", method = "categorical", dataset = "ADAE", by = list("TRT01A"),
+                                           variables = list("AESER"), where = list(AESER = "Y"))),
+                              "outputs[1] T-1", list(populations = "SAF"), v)
+  expect_false(any(grepl("\\bY\\b.*not a variable|Y is not", p$problem)))
+})

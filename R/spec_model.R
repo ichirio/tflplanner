@@ -755,6 +755,9 @@
             styles_kept <- !identical(sty, new$study$styles)
             sp$study$styles <- sty
           }
+          # (data.yml's conditions: the rows the sheets give as R text are written by the rule of one
+          # condition against the form the study's row had, R/where_map.R)
+          if (identical(part$kind, "data")) mine <- .where_part_rule(mine, sp$study$data)
           sp$study[part$kind] <- list(mine)
           # (defaults.yml has nothing a builder writes -- tflspec's
           # tfl_write_study_part("defaults") stops, PR-3b: its blocks are the
@@ -918,6 +921,16 @@
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
+  # (the listing's grid gives its condition back as typed R: a changed one by the rule of one condition)
+  if (is.list(m$ard$analysis_data) && is.null(names(m$ard$analysis_data)) && length(m$ard$analysis_data)) {
+    old <- spec[[1L]]$ard$analysis_data
+    ids <- vapply(old %||% list(), .item_id, "")
+    m$ard$analysis_data <- lapply(m$ard$analysis_data, function(r) {
+      k <- match(.item_id(r), ids)
+      if (is.na(k)) return(r)
+      .where_item_rule(r, old[[k]], data_row = TRUE)
+    })
+  }
   if (identical(m, now[[1L]])) return(whole)
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
@@ -1319,6 +1332,8 @@
     below <- if (length(at) >= k) r$content[[at[k]]]$below
     args <- w$args %||% list()
     for (a in w$below_args %||% character()) args[a] <- list(below$args[[a]])
+    # (a condition the card gave as typed R: the form by the rule of one condition, R/where_map.R)
+    args <- .where_args_written(args, if (length(at) >= k) r$content[[at[k]]]$args)
     args <- Filter(Negate(is.null), args)
     own <- if (isTRUE(w$drop_empty) && !length(args) && is.null(below)) NULL else
       tflspec::tfl_item_own(tflspec::tfl_item(fn, args), below)
