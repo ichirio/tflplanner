@@ -727,7 +727,8 @@
             # the view's is put onto it, key by key, and the file's lines of the rest stay -- a
             # key the view leaves out, as the retired `program:` default, is the object's still)
             sp$study["study"] <- list(.list_apply_diff(sp$study$study, was_st, mine))
-            x <- .yaml_lines_changed(.study_object_lines(sp$study, "study"), old_text)
+            x <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old_text)$lines,
+                                     old_text)
             attr(x, "unmerged") <- NULL
             sp$text[[r]] <- x
           } else {
