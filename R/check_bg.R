@@ -138,14 +138,32 @@
   error = list(shown = TRUE, why = "it stops the report's code"),
   warning = list(shown = TRUE, why = "a warning of the check (a K-number, or CHECKW): the person decides"),
   not_checked = list(shown = TRUE, why = "K42 (a condition the check could not run) and K44 (a break in the check's own code): without them silence reads as sound"),
-  note = list(shown = FALSE, why = "the other notes say what is so, nothing to decide: the review's own rules say what is to be done"))
+  note = list(shown = FALSE, why = "K38 (a blank asked for that the data do not have) and the other notes say what is so, nothing to decide: the review's own rules say what is to be done"))
 
 # The kind of each row of tfl_check_findings()
 .check_kind <- function(r) {
   ifelse(r$level %in% "error", "error",
          ifelse(r$rule %in% c("K42", "K44"), "not_checked",
-                ifelse(r$level %in% "check" & (r$rule %in% "CHECKW" | grepl("^K[0-9]+$", r$rule)),
+                ifelse(r$level %in% "check" & !r$rule %in% "K38" &
+                         (r$rule %in% "CHECKW" | grepl("^K[0-9]+$", r$rule)),
                        "warning", "note")))
+}
+
+# The values of a not-checked row (K42, K44) in the screen's language: the names
+# of the checks (the first, joined by ", ") and, of the reasons (the last, joined
+# by "; "), the one tflspec words itself.  R's own words of an error stay.
+.not_checked_words <- function(a, lang) {
+  n <- length(a)
+  if (!n) return(a)
+  names <- strsplit(a[[1L]], ", ", fixed = TRUE)[[1L]]
+  a[[1L]] <- paste(vapply(names, tr, "", lang = lang), collapse = tr(", ", lang))
+  if (n < 2L) return(a)
+  why <- strsplit(a[[n]], "; ", fixed = TRUE)[[1L]]
+  rx <- "^it uses (.*), which the check does not know$"
+  own <- grepl(rx, why)
+  why[own] <- sprintf(tr("it uses %s, which the check does not know", lang), sub(rx, "\\1", why[own]))
+  a[[n]] <- paste(why, collapse = "; ")
+  a
 }
 
 # The rows of `r` (tfl_check_findings()) the screen lists

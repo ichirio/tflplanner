@@ -30,7 +30,7 @@ ck_given <- function(rows) {
 test_that("a warning, the not-checked note and an error are listed; another note is not", {
   r <- ck_rows(ck_row("CHECK", "error", message = "stops"), ck_row("CHECKW", message = "a warning, no K-number"),
                ck_row("K41", message = "SR1554 case"), ck_row("K42", message = "not checked"),
-               ck_row("CHECK", message = "a note"))
+               ck_row("CHECK", message = "a note"), ck_row("K38", message = "a note with a number"))
   s <- .check_shown(r)
   expect_setequal(s$message, c("stops", "a warning, no K-number", "SR1554 case", "not checked"))
   expect_identical(setdiff(unique(.check_kind(r)), "note"), c("error", "warning", "not_checked"))
@@ -68,12 +68,12 @@ test_that("the not-checked sentence is in Japanese from the app's word lists", {
   tpl <- "Not checked: %s. The check could not run %s: %s. Preview the report to see whether it holds."
   r <- .review_language(ck_row("K42", template = tpl, args = c("N and the counts", "analysis X: `f(a)`", "boom"),
                                message = sprintf(tpl, "N and the counts", "analysis X: `f(a)`", "boom")), "ja")
-  expect_match(r$message, "次の点は確かめていません：N and the counts", fixed = TRUE)
+  expect_match(r$message, "次の点は確認できませんでした：N と件数", fixed = TRUE)
   expect_match(r$message, "プレビューして、止まらないか確かめてください。", fixed = TRUE)
   tpl2 <- "An error in the check of %s (not a fault of the report): %s."
   r2 <- .review_language(ck_row("K42", template = tpl2, args = c("worst value", "boom"),
                                 message = sprintf(tpl2, "worst value", "boom")), "ja")
-  expect_match(r2$message, "worst value のチェックの中でエラーが起きました（帳票の誤りではありません）：boom", fixed = TRUE)
+  expect_match(r2$message, "最も悪い値 のチェックを実行できませんでした（帳票の誤りではありません）：boom", fixed = TRUE)
 })
 
 test_that("pairs: one matter is one row where the review's rule says it, both where they differ", {
@@ -89,4 +89,16 @@ test_that("pairs: one matter is one row where the review's rule says it, both wh
     expect_identical(nrow(.check_drop_said(both)), 2L, info = rv)
     expect_identical(.check_pairs$keep[.check_pairs$review == rv], "both", info = rv)
   }
+})
+
+test_that("the names of the checks and tflspec's own reason are in the screen's language, R's words stay", {
+  a <- .not_checked_words(c("N and the counts, empty groups", "`f(a)`", "it uses `f`, which the check does not know; boom"), "ja")
+  expect_identical(a[1L], "N と件数、レコードの無い群")
+  expect_match(a[3L], "`f`", fixed = TRUE)
+  expect_match(a[3L], "; boom", fixed = TRUE)
+  expect_no_match(a[3L], "does not know", fixed = TRUE)
+  expect_identical(.not_checked_words("a check nobody named", "ja"), "a check nobody named")
+  # every name tflspec has is there in Japanese
+  skip_if_not(exists(".nc_names", envir = asNamespace("tflspec"), inherits = FALSE))
+  for (n in get(".nc_names", envir = asNamespace("tflspec"))) expect_false(identical(tr(n, "ja"), n), info = n)
 })
