@@ -19,7 +19,7 @@
   for (k in names(entry)) e[[id]] <- .put_key(e[[id]], k, entry[[k]], .toc_entry_order)
   e
 }
-.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets")
+.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets", "file", "program")
 
 # The TOC with these entries, in the SPEC, in its file (the lines of what
 # changed alone; `renamed`, c(<old id> = <new id>), keeps its entry's), and in
@@ -57,14 +57,21 @@
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
 .set_toc_key <- function(p, key, values) {
-  .toc_key_put(.spec_in_step(p), key, values)
+  .set_toc_keys(p, stats::setNames(list(values), key))
+}
+# ... several keys, `by_key` a list of such `values` by the key: one change of the TOC
+.set_toc_keys <- function(p, by_key) {
+  .toc_key_put(.spec_in_step(p), by_key)
 }
 # (in a planner whose SPEC is in step for these reports)
-.toc_key_put <- function(p, key, values) {
+.toc_key_put <- function(p, by_key) {
   e <- .toc_entries(p)
-  for (id in names(values)) {
-    if (is.null(e[[id]])) stop("No report '", id, "' in the study's TOC.", call. = FALSE)
-    e[[id]] <- .put_key(e[[id]], key, values[[id]], .toc_entry_order)
+  for (key in names(by_key)) {
+    values <- by_key[[key]]
+    for (id in names(values)) {
+      if (is.null(e[[id]])) stop("No report '", id, "' in the study's TOC.", call. = FALSE)
+      e[[id]] <- .put_key(e[[id]], key, values[[id]], .toc_entry_order)
+    }
   }
   if (identical(e, .toc_entries(p))) p else .spec_set_toc(p, e)
 }

@@ -482,11 +482,15 @@ $(document).on('shiny:value', function(e) {
   if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
   if (identical(name, "OUTPUT_SECTION")) {
     x <- .set_toc_key(x, "section", stats::setNames(list(if (!.is_blank(value)) value), id))
-    # (a token of the report's own, which would win over it, goes)
-    own <- x$spec$outputs[[id]]$page$tokens[["OUTPUT_SECTION"]]
-    return(if (is.null(own)) x else .pgs_set_token(x, id, name, NULL))
+    return(.drop_own_section(x, id))
   }
   .pgs_set_token(x, id, name, if (.is_blank(value)) NULL else value)
+}
+
+# A token of the report's own, which would win over its section, goes
+.drop_own_section <- function(x, id) {
+  own <- x$spec$outputs[[id]]$page$tokens[["OUTPUT_SECTION"]]
+  if (is.null(own)) x else .pgs_set_token(x, id, "OUTPUT_SECTION", NULL)
 }
 
 # rtfreporter's tokens, as it lists them (rtf_text_tokens()): the name, what

@@ -1,0 +1,3 @@
+"en","ja"
+"The report ID %s is in the TOC twice (an ID is used once, whatever its case).","帳票 ID %s が TOC に 2 回あります（ID は、大文字小文字を問わず 1 回だけ使えます）。"
+"%s: '%s' is not a kind of report.","%s: '%s' は帳票の種類ではありません。"

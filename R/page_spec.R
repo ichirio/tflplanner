@@ -907,40 +907,59 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   target <- .pgs_def_target(sp, target, c(band, as.character(line)))
   layers <- .pgs_layers(sp, target)
   line <- as.character(line)
-  value <- if (drop) NULL else if (omit) tflspec::tfl_unset() else {
-    below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
-      m <- l[[band]]
-      if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
-    }))
-    parts <- list(left = left, center = center, right = right)
-    if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) {
-      tflspec::tfl_unset()
-    } else {
-      cells <- list()
-      for (k in names(parts)) {
-        v <- parts[[k]]
-        if (!is.null(v) && !is.na(v) && nzchar(v)) {
-          cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
-        } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
-          cells[k] <- list(tflspec::tfl_unset())
-        }
-      }
-      cells
+  value <- .pgs_line_value(layers, band, line, list(left = left, center = center, right = right), omit, drop)
+  .pgs_write(p, target, .pgs_line_put(layers$own, band, line, value))
+}
+
+# A report's own lines of a band made `rows` (line, left, center, right): each
+# row as .pgs_set_line() has it, the own lines no row has gone; one write
+.pgs_set_lines <- function(p, target, band, rows) {
+  sp <- .pgs_spec(p)
+  layers <- .pgs_layers(sp, target)
+  own <- layers$own
+  lines <- as.character(rows$line)
+  for (k in setdiff(names(own[[band]]), lines)) own <- .pgs_line_put(own, band, k, NULL)
+  for (i in seq_len(nrow(rows))) {
+    cells <- lapply(c(left = "left", center = "center", right = "right"), function(cn) rows[[cn]][i])
+    value <- .pgs_line_value(layers, band, lines[i], cells, FALSE, FALSE)
+    # (a line of no text, that no layer below has: none)
+    own <- .pgs_line_put(own, band, lines[i], if (is.list(value) && !length(value)) NULL else value)
+  }
+  .pgs_write(p, target, own)
+}
+
+# The value of a band's line `line`: NULL (gone), `!unset` (left out) or its cells
+.pgs_line_value <- function(layers, band, line, parts, omit, drop) {
+  if (drop) return(NULL)
+  if (omit) return(tflspec::tfl_unset())
+  below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
+    m <- l[[band]]
+    if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
+  }))
+  if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) return(tflspec::tfl_unset())
+  cells <- list()
+  for (k in names(parts)) {
+    v <- parts[[k]]
+    if (!is.null(v) && !is.na(v) && nzchar(v)) {
+      cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
+    } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
+      cells[k] <- list(tflspec::tfl_unset())
     }
   }
-  own <- layers$own
+  cells
+}
+
+# The page `own` with a band's line `line` set to `value` (NULL: taken out)
+.pgs_line_put <- function(own, band, line, value) {
   m <- own[[band]]
   if (!is.list(m) || .pgs_unset(m)) m <- list()
   if (is.null(value)) m[[line]] <- NULL else m[line] <- list(value)
-  own <- if (length(m)) {
-    o2 <- own
-    o2[band] <- list(m)
-    o2
+  if (length(m)) {
+    own[band] <- list(m)
   } else {
     own[[band]] <- NULL
-    own
   }
-  .pgs_write(p, target, own)
+  own
 }
 
 # A token's text as typed: "(none)" in either language is the token left out

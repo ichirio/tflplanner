@@ -670,20 +670,35 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
                       populations = character(), make_data = FALSE, again = FALSE) {
   spec <- .toc_as_taken(x, spec)
   rep <- changes$reports
-  # new reports
-  for (id in rep$output_id[rep$status == "new"]) {
-    type <- if (id %in% names(types)) types[[id]] else
-      spec$report$type[match(id, spec$report$output_id)]
-    if (is.na(type) || !type %in% report_types()) type <- "table"
-    # (its label, the TOC's first title text, is written with the report's
-    # other information below; none: none, the Check says so)
-    x <- add_output(x, id, type = type, at = "end")
+  new_ids <- rep$output_id[rep$status == "new"]
+  # (what cannot be taken in is said before anything is changed)
+  kinds <- .toc_new_kinds(x, spec, new_ids, types)
+  # the reports' datasets, program and file as the TOC says them: lines of the
+  # report's entry in the TOC (the report list shows the datasets until the ARD
+  # names its own); a new report's with its entry
+  ds <- attr(spec, "datasets")
+  ds <- ds[!is.na(names(ds)) & names(ds) %in% c(x$outputs$output_id, new_ids)]
+  ds <- lapply(ds, function(v) as.list(.split_bar(v)))
+  ds <- ds[lengths(ds) > 0L]
+  in_toc <- rep$output_id[rep$status %in% c("new", "changed", "same")]
+  keys <- list(datasets = ds)
+  for (cn in intersect(c("file", "program"), names(spec$report))) {
+    v <- spec$report[[cn]][match(in_toc, spec$report$output_id)]
+    keys[[cn]] <- as.list(stats::setNames(as.character(v), in_toc)[!is.na(v)])
+  }
+  # new reports, in one change; their titles and footnotes on their pages
+  # (what the TOC says of a new report's label and section is its entry's too)
+  if (length(new_ids)) {
+    tk <- lapply(stats::setNames(nm = new_ids), function(id) .toc_tokens(spec, id))
+    given <- lapply(stats::setNames(nm = new_ids), function(id) {
+      c(list(label = tk[[id]]$REPORT_LABEL, section = tk[[id]]$OUTPUT_SECTION), lapply(keys, function(k) k[[id]]))
+    })
+    x <- .spec_add_outputs(x, lapply(new_ids, function(id) .new_code_output(x, id, kinds[[id]])), given, at = "end")
+  }
+  for (id in new_ids) {
     for (sh in .toc_sheets) {
       d <- .toc_lines(spec, sh, id, title_offset)
-      if (!is.null(d) && nrow(d)) {
-        d$output_id <- NULL
-        x <- set_sheet_rows(x, sh, id, d)
-      }
+      if (!is.null(d) && nrow(d)) x <- .pgs_set_lines(x, id, sh, d)
     }
   }
   # the reports' analysis sets, as the TOC says them (one value with the
@@ -702,33 +717,23 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     x <- .write_report_population(x, ids[go], unname(new_pop[go]))
     made <- c(made, attr(x, "made"))
     left <- attr(x, "left_of")
-    old <- go & !ids %in% rep$output_id[rep$status == "new"]
+    old <- go & !ids %in% new_ids
     moved <- data.frame(output_id = ids[old], from = unname(was[old]), to = unname(new_pop[old]),
                         stringsAsFactors = FALSE)
   }
   attr(x, "made") <- attr(x, "left") <- attr(x, "left_of") <- NULL
-  # the reports' datasets as the TOC says them (the report list shows them
-  # until the ARD names its own); a new listing or figure reads them; the
-  # analysis data of a table's, kept to its set's subjects
-  ds <- attr(spec, "datasets")
-  ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id]
+  # the datasets, program and file of the reports already there; a new
+  # listing or figure reads the datasets; the analysis data of a table's,
+  # kept to its set's subjects
+  x <- .set_toc_keys(x, lapply(keys, function(k) k[setdiff(names(k), new_ids)]))
   if (length(ds)) {
-    o <- x$outputs
-    if (is.null(o$datasets)) o$datasets <- rep(NA_character_, nrow(o))
-    k <- match(names(ds), o$output_id)
-    o$datasets[k] <- unname(ds)
-    x$outputs <- o
-    new_ids <- rep$output_id[rep$status == "new"]
     for (id in intersect(names(ds), new_ids)) {
       v <- .split_bar(ds[[id]])
-      if (!length(v)) next
-      type <- report_info(x, id)$type
-      if (identical(type, "listing")) {
-        r <- lf_rows(x, "listings", id)
-        if (!nrow(r)) r <- data.frame(dataset = v[1L])
-        if (.is_blank(r$dataset[1L])) r$dataset[1L] <- v[1L]
-        x <- set_lf_rows(x, "listings", id, r)
-      }
+      if (!length(v) || !identical(report_info(x, id)$type, "listing")) next
+      r <- lf_rows(x, "listings", id)
+      if (!nrow(r)) r <- data.frame(dataset = v[1L])
+      if (.is_blank(r$dataset[1L])) r$dataset[1L] <- v[1L]
+      x <- .set_listing_rows(x, "listings", id, r)
     }
     if (isTRUE(make_data)) {
       # (all the reports' data in one go: a new report's object is made once,
@@ -751,24 +756,6 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     }
   }
   if (length(made)) attr(x, "made") <- unique(made)
-  # the report sheet's own items the TOC holds (not the type of a report
-  # already there)
-  cols <- intersect(c("program", "file", "note"), names(spec$report))
-  r <- x$sheets$report
-  for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
-    k <- match(id, spec$report$output_id)
-    vals <- spec$report[k, cols, drop = FALSE]
-    vals <- vals[, !is.na(unlist(vals)), drop = FALSE]
-    if (!ncol(vals)) next
-    i <- which(!is.na(r$output_id) & r$output_id == id)
-    if (!length(i)) {
-      r[nrow(r) + 1L, ] <- NA
-      i <- nrow(r)
-      r$output_id[i] <- id
-    }
-    for (cn in names(vals)) r[[cn]][i] <- as.character(vals[[cn]])
-  }
-  x$sheets$report <- r
   # the lines of the reports already there
   ln <- rbind(changes$lines, changes$kept)
   for (id in unique(ln$output_id)) {
@@ -781,7 +768,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
         for (cn in .toc_cells) rows[[cn]][i] <- m$alt[[k]][[cn]]
       }
       rows$.place <- NULL
-      x <- set_sheet_rows(x, sh, id, rows)
+      x <- .pgs_set_lines(x, id, sh, rows)
     }
   }
   # the report's information (its label, title, analysis set text, section):
@@ -791,18 +778,28 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # its default: the TOC's information is the report's from now on -- but
   # the analysis set's text: the one the data's set gives is not written,
   # or the header would go on saying it after the set is changed)
+  # (the label and the section are lines of the report's entry in the TOC:
+  # one change for all)
   prints <- if (any(lengths(attr(spec, "populations")))) .toc_printed(x) else function(id) character()
+  entry <- list(label = list(), section = list())
   for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
     inf <- .toc_info_changes(x, spec, last, id, prints(id)["OUTPUT_POPULATION"])
     for (j in seq_len(nrow(inf))) {
       k <- inf$name[j]
-      if (inf$action[j] %in% c("add", "update") ||
-          paste(id, "info", k, sep = "|") %in% use_toc) {
-        x <- if (identical(k, "REPORT_LABEL")) .set_report_label(x, id, inf$toc[j]) else
-          .set_report_info(x, id, k, inf$toc[j])
+      if (!(inf$action[j] %in% c("add", "update") ||
+            paste(id, "info", k, sep = "|") %in% use_toc)) next
+      v <- if (.is_blank(inf$toc[j])) NULL else inf$toc[j]
+      if (identical(k, "REPORT_LABEL")) {
+        entry$label[id] <- list(v)
+      } else if (identical(k, "OUTPUT_SECTION")) {
+        entry$section[id] <- list(v)
+        x <- .drop_own_section(x, id)
+      } else {
+        x <- .set_report_info_spec(x, id, k, inf$toc[j])
       }
     }
   }
+  x <- .set_toc_keys(x, entry)
   # the template's footnote lines the TOC's footnotes do not have are left
   # out of the report (!unset; spec 2-1-3-1)
   un <- attr(spec, "footnote_unset")
@@ -816,6 +813,25 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   attr(x, "left") <- if (length(left)) left
   x
 }
+
+# The kind of each new report (`ids`), by its id: the one chosen (`types`),
+# else the TOC's, else a table.  What is not a report to make is said, nothing
+# is changed: an ID twice (or one the list has), a kind there is none of.
+.toc_new_kinds <- function(x, spec, ids, types = character()) {
+  low <- tolower(trimws(ids))
+  if (anyDuplicated(low)) .stop_said(.toc_twice_words, ids[anyDuplicated(low)])
+  for (id in ids) .check_id_free(x, .check_id(id))
+  out <- vapply(ids, function(id) {
+    chosen <- if (id %in% names(types)) types[[id]] else NA_character_
+    if (!is.na(chosen) && !chosen %in% report_types()) .stop_said(.toc_kind_words, id, chosen)
+    kind <- if (is.na(chosen)) spec$report$type[match(id, spec$report$output_id)] else chosen
+    # (a kind the TOC does not say: a table, as the Check is to say)
+    if (is.na(kind) || !kind %in% report_types()) "table" else kind
+  }, "")
+  stats::setNames(out, ids)
+}
+.toc_twice_words <- "The report ID %s is in the TOC twice (an ID is used once, whatever its case)."
+.toc_kind_words <- "%s: '%s' is not a kind of report."
 
 # The import summary's lines of the reports already there whose analysis
 # set the TOC moved (toc_apply()'s attribute `set_moved`): "<id>: set <old>

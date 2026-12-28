@@ -90,22 +90,42 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 # built-in ones are written as they are given)
 .tpl_has_forms <- function(name) tflspec::.tpl_is_file_name(name)
 
-# A new report written straight into the spec: its line in spec/toc.yml
-# (in the list's natural order, .natural_slot()) and its own file, the
-# view's rows made from them alone -- not add_output() and the bridge over
-# every report (#440: some 15 s for a study of 17 reports).  `output` a
-# tfl_output; `label`, `section`, `population` the toc line's.
+# New reports written straight into the spec: their lines in spec/toc.yml
+# (in the list's natural order, .natural_slot(), or `at = "end"`) and their own
+# files, the view's rows made from them alone -- not add_output() and the
+# bridge over every report (#440: some 15 s for a study of 17 reports).
+# `outputs` tfl_outputs; `given`, by id, the toc line's keys (label, section,
+# population, file, program, datasets) the report has.  One change of the
+# TOC for all of them.
+.spec_add_outputs <- function(p, outputs, given = list(), at = c("natural", "end")) {
+  at <- match.arg(at)
+  p <- .spec_in_step(p)
+  ids <- vapply(outputs, function(o) o$id, "")
+  if (anyDuplicated(ids)) stop("The report ID ", ids[anyDuplicated(ids)], " is there twice.", call. = FALSE)
+  for (id in ids) .check_id_free(p, id)
+  e <- .toc_entries(p)
+  for (o in outputs) {
+    keys <- Filter(function(v) length(v) && !all(is.na(v)) && !identical(v, ""), given[[o$id]])
+    entry <- c(list(id = o$id, kind = o$kind), keys)
+    if (identical(at, "end") && is.null(e[[o$id]])) e[[o$id]] <- entry else e <- .toc_entry_in(e, entry)
+  }
+  p <- .spec_set_toc(p, e)
+  for (o in outputs) p <- .spec_set_output(p, o$id, o)
+  .list_from_toc(p)
+}
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
                              population = NA_character_) {
-  p <- .spec_in_step(p)
-  id <- output$id
-  .check_id_free(p, id)
-  e <- .toc_entries(p)
-  given <- Filter(function(v) length(v) && !is.na(v) && nzchar(v),
-                  list(label = label, section = section, population = population))
-  entry <- c(list(id = id, kind = output$kind), given)
-  p <- .spec_set_toc(p, .toc_entry_in(e, entry))
-  .list_from_toc(.spec_set_output(p, id, output))
+  .spec_add_outputs(p, list(output), stats::setNames(
+    list(list(label = label, section = section, population = population)), output$id))
+}
+
+# A report that adds processing of its own, as a new one is: its kind's page and
+# look, of the study's series
+.new_code_output <- function(p, id, kind) {
+  ser <- .planner_series(p)$series
+  nm <- switch(kind, table = c("page_standard", "style_table"), figure = c("page_standard", "style_figure"),
+               "page_standard")
+  tflspec::tfl_output(id, kind, template = list(name = paste0(ser, "/", nm)))
 }
 
 # A report's analysis set in its spec/toc.yml line too (the TOC and the
@@ -113,5 +133,5 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 .spec_set_toc_population <- function(p, output_id, population = NA_character_) {
   if (!output_id %in% names(.toc_entries(p))) return(p)
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  .toc_key_put(p, "population", stats::setNames(list(if (has) population[1L]), output_id))
+  .toc_key_put(p, list(population = stats::setNames(list(if (has) population[1L]), output_id)))
 }
