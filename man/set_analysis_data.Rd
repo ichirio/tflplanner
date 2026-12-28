@@ -38,8 +38,9 @@ program).}
 
 \item{population_id, subjects_in, where, add, derive, keep, distinct}{The
 other columns (\code{subjects_in}: an analysis data above whose subjects it
-keeps, instead of \code{population_id}; \code{add}, \code{keep}, \code{distinct}: several
-columns with \code{" | "} between them).}
+keeps, instead of \code{population_id}, \code{"none"}: every subject; not given,
+records keep to those of \code{adsl_sub} when the report has it above;
+\code{add}, \code{keep}, \code{distinct}: several columns with \code{" | "} between them).}
 
 \item{old}{The name of the one to replace; \code{NULL}: a new one.  Its
 other columns (\code{arrange}, \code{then}, \code{join}, \code{levels}) stay as they are.}
