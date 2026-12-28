@@ -62,3 +62,10 @@ test_that("one report whose ARD definition is not valid leaves the others' lists
   expect_identical(key(cl1), key(cl0[keep, , drop = FALSE]))
   expect_identical(.ard_hash_now(s, "14.1.1"), h0)
 })
+
+test_that("the study's facts for a draft say a report takes a list by its variable's name (SR1546)", {
+  local_home()
+  s <- new_study("S1")
+  facts <- paste(.ai_study_facts(s$path), collapse = "\n")
+  expect_match(facts, "takes the list without naming it", fixed = TRUE)
+})
