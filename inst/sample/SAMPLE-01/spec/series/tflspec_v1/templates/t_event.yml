@@ -139,9 +139,10 @@ params:
         description: "The condition, as R (AESER == \"Y\"); none - every record (or subject)."
       data:
         label: {en: "Data", ja: "データ"}
-        type: "enum[rec_sub|adsl_sub]"
+        type: string
         input: pick
-        description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+        choices: objects(data)
+        description: "The data row the condition is on: rec_sub (the records, default), adsl_sub (the subjects) or a row of the report's own."
       indent:
         label: {en: "Indent", ja: "字下げ"}
         type: number
