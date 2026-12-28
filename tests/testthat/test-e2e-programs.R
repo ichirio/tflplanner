@@ -9,8 +9,8 @@
 # tflspec's (its message below) is skipped, so the test runs it again once
 # tflspec is fixed; any other failure fails.
 #
-# Slow (several minutes): not on CRAN; on CI only where TFL_E2E is set (the
-# whole suites before a merge, not each pull request).
+# Slow (several minutes): not on CRAN, and only with TFLPLANNER_HEAVY=true (the
+# whole suites before a merge, the night's run), as the other heavy tests.
 
 # tflspec's known failures, by their message (none now: the four found on
 # 10/29 were fixed in tflspec 45b466be and eb4d6e05; a new one goes here
@@ -19,7 +19,8 @@ e2e_known <- character()
 
 e2e_skip <- function() {
   skip_on_cran()
-  skip_if(isTRUE(as.logical(Sys.getenv("CI", "false"))) && !nzchar(Sys.getenv("TFL_E2E")), "On CI without TFL_E2E")
+  skip_if_not(identical(tolower(Sys.getenv("TFLPLANNER_HEAVY")), "true"),
+              "heavy test: set TFLPLANNER_HEAVY=true")
   skip_if_not_installed("rtfreporter")
 }
 
