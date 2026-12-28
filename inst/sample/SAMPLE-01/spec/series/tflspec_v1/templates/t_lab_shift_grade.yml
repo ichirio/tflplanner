@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_lab_shift_grade.yml -- a report template of its own
 # (spec 3-34-3-10, 3-34-4 to 3-34-4-5): the shift of the laboratory toxicity
 # grade, the grade at baseline (BTOXGR) by the highest grade after it
@@ -184,6 +185,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds (a group's block is not cut); 36 by default, a group of 8 rows.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
   page_heading:
     type: string
     input: text
@@ -279,7 +294,7 @@ content:
     id: empty
   - plan_hide: {cols: [param]}
     id: page_hide
-  - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", heading: "{page_heading}", heading_at: title}
+  - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
   titles: ~

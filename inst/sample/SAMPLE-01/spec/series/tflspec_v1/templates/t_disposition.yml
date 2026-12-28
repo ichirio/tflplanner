@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_disposition.yml -- a report template: the disposition
 # of the subjects as t_summary with its defaults changed (spec 3-34-3-9,
 # SR1460).  Two blocks, each a status with the reasons under its Discontinued

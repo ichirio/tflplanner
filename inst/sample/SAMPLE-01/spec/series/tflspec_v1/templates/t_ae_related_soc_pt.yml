@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_ae_related_soc_pt.yml -- a report template: treatment-related treatment-emergent adverse events by SOC and PT
 # as t_hierarchy with only its defaults changed (spec 3-34-3-5).  It adds no
 # processing: the hierarchy (SOC, PT), the order and the cells are t_hierarchy's.

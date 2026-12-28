@@ -80,3 +80,5 @@
 "The group variable; one column a group (ADSL's, added to adtte_sub).","群の変数。群ごとに 1 列にする（ADSL の変数で、adtte_sub に加える）。"
 "The analysis set whose subjects' records the table summarises (data.yml's populations); no default, give the one the table is of.","表がレコードを要約する解析対象集団（data.yml の解析対象集団）。デフォルトはないので、表の対象となる解析対象集団を指定する。"
 "Time to event summary","時間-イベントの要約表"
+"The text added to a group's heading on the page it goes on to after a page break.","改ページで次のページに続く群の見出しに付ける文字。"
+"The least number of rows of a group kept on a page with its heading; 0 for no such rule.","見出しと同じページに置く群の行の最少の数。0 ならこの規則を使わない。"
