@@ -78,8 +78,8 @@ like one already defined); \code{rename_output()} changes an id everywhere;
 out; \code{sort_outputs()} puts the list in its ids' order.
 }
 \details{
-A copy under an id the TOC plans (an entry, no report yet) keeps the
-planned title and section and has the copied report's analysis set; a
+A report copied or renamed onto an id the TOC plans (an entry, no report
+yet) keeps the planned title and section and has its own analysis set; a
 message says what was kept.
 
 The list's order is the order the reports are made in (the official run

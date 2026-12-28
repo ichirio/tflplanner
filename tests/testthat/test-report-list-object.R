@@ -161,17 +161,25 @@ rl_planned <- function(...) {
   .spec_set_toc(p, e)
 }
 
-test_that("a copy onto a planned id keeps the plan's title and section, has the copied report's set, and says so", {
+test_that("a copy or a new name on a planned id keeps the plan's title and section, has the report's set, and says so", {
   skip_on_cran()
-  p <- rl_planned(section = "14.7 Planned", population = "XX")
+  p <- rl_planned(section = "14.7 Planned", population = "XX", sets = "Topline")
+  p$spec$text[["spec/outputs/14.1.2.yml"]] <- c("# by hand", p$spec$text[["spec/outputs/14.1.2.yml"]])
   set <- report_population(p, "14.1.2")
-  expect_message(q <- copy_output(p, "14.1.2", "14.1.3.1"), paste0(
-    "^14.1.3.1 keeps its planned title and section[.] Its analysis set is the copied report's, ", set, " [(]planned: XX[)][.]\n$"))
-  rl_holds(q, "copy")
-  row <- q$outputs[q$outputs$output_id == "14.1.3.1", ]
-  expect_identical(c(row$description, row$section, row$population), c("Planned only", "14.7 Planned", set))
-  expect_identical(q$spec$outputs[["14.1.3.1"]]$label, "Planned only")
-  expect_identical(.o_population(q$spec$outputs[["14.1.3.1"]], q$spec$study), set)
+  for (how in c("copy", "rename")) {
+    f <- if (how == "copy") copy_output else rename_output
+    expect_message(q <- f(p, "14.1.2", "14.1.3.1"), paste0(
+      "^14.1.3.1 keeps its planned title and section[.] Its analysis set is the report's, ", set, " [(]planned: XX[)][.]\n$"),
+      info = how)
+    rl_holds(q, how)
+    row <- q$outputs[q$outputs$output_id == "14.1.3.1", ]
+    expect_identical(c(row$description, row$section, row$population, row$batches),
+                     c("Planned only", "14.7 Planned", set, "Topline"), info = how)
+    expect_identical(q$spec$outputs[["14.1.3.1"]]$label, "Planned only", info = how)
+    expect_identical(.o_population(q$spec$outputs[["14.1.3.1"]], q$spec$study), set, info = how)
+    expect_identical(q$spec$text[["spec/outputs/14.1.3.1.yml"]][1L], "# by hand", info = how)
+    expect_identical("14.1.2" %in% rl_ids(q), how == "copy", info = how)
+  }
   # (a long title, on two lines of the file: the rest is the copied file's lines)
   long <- paste(rep("A long planned title", 8L), collapse = " ")
   p <- rl_planned(label = long)

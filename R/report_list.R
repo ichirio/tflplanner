@@ -113,10 +113,27 @@
   .list_from_toc(p)
 }
 
-# A copy under an id the TOC plans (`plan`, that entry): what it keeps of the
-# plan, its title and section ...
-.plan_kept <- function(plan) Filter(Negate(.is_blank), plan[intersect(c("label", "section"), names(plan))])
-# ... and the message that says so, with the set when it is not the planned one
+# The report `r` (.report_of_file()), copied or renamed, in the planner `p`
+# under its entry `own`'s id.  One the TOC plans (an entry of `entries`, no
+# file yet) keeps its planned title and section, and has the report's set
+.put_in_toc <- function(p, r, entries, own) {
+  to <- own$id
+  plan <- entries[[to]]
+  kept <- Filter(Negate(.is_blank), plan[intersect(c("label", "section"), names(plan))])
+  own[names(kept)] <- kept
+  # (no set, too)
+  if (!is.null(plan)) entries[[to]]["population"] <- NULL
+  p <- .spec_set_toc(p, .toc_entry_in(entries, own))
+  if (!is.null(kept$label)) r$output$label <- kept$label
+  p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
+  # (a token of the report's page would win over what is kept)
+  over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
+  for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
+  if (!is.null(plan)) .plan_note(p, to, plan, kept)
+  p
+}
+# ... and the message that says what it `kept`, with the set when it is not the
+# planned one
 .plan_note <- function(p, to, plan, kept) {
   set <- report_population(p, to)
   other <- !.is_blank(plan$population) && !identical(set, as.character(plan$population))
@@ -133,8 +150,8 @@
   label_section = "%s keeps its planned title and section.",
   label = "%s keeps its planned title.",
   section = "%s keeps its planned section.",
-  set = "Its analysis set is the copied report's, %s (planned: %s).",
-  no_set = "It has no analysis set, as the copied report (planned: %s).")
+  set = "Its analysis set is the report's, %s (planned: %s).",
+  no_set = "The report has no analysis set (planned: %s).")
 
 #' @rdname add_output
 #' @export
@@ -147,19 +164,7 @@ copy_output <- function(x, from, to) {
   # (a program or a file of its own name would be written by both)
   own <- e[[from]][setdiff(names(e[[from]]), c("sets", "program", "file"))]
   own$id <- to
-  plan <- e[[to]]
-  kept <- .plan_kept(plan)
-  own[names(kept)] <- kept
-  # (the set is the copied report's, none too)
-  if (!is.null(plan)) e[[to]]["population"] <- NULL
-  p <- .spec_set_toc(r$p, .toc_entry_in(e, own))
-  if (!is.null(kept$label)) r$output$label <- kept$label
-  p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
-  # (a token of the copied report's page would win over what is kept)
-  over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
-  for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
-  if (!is.null(plan)) .plan_note(p, to, plan, kept)
-  p
+  .put_in_toc(r$p, r, e, own)
 }
 
 #' @rdname add_output
@@ -173,11 +178,12 @@ rename_output <- function(x, from, to) {
   e <- .toc_entries(r$p)
   own <- e[[from]]
   own$id <- to
-  # (an id the TOC plans already: into the planned entry)
-  planned <- !is.null(e[[to]])
-  if (planned) e <- .toc_entry_in(e[names(e) != from], own) else e[[from]] <- own
-  p <- .spec_set_toc(.spec_set_output(r$p, from, NULL), e, renamed = if (!planned) stats::setNames(to, from))
-  p <- .put_report_as(p, r$output, r$text, to)
+  p <- .spec_set_output(r$p, from, NULL)
+  p <- if (is.null(e[[to]])) {
+    # (its entry in its place, with its own lines)
+    e[[from]] <- own
+    .put_report_as(.spec_set_toc(p, e, renamed = stats::setNames(to, from)), r$output, r$text, to)
+  } else .put_in_toc(p, r, e[names(e) != from], own)
   # a table renamed: the figures that read its ARD read it under the new id
   for (id in names(p$spec$outputs)) {
     o <- p$spec$outputs[[id]]
@@ -205,7 +211,9 @@ remove_output <- function(x, output_id) {
   adds <- length(o$content) || length(rows) || length(o$ard$analyses)
   # (the styles picked with it left out: the template is what it is made by)
   name <- gsub("[+]style_[^+]*", "", c(as.character(o$template$name), "")[[1L]])
-  how <- if (nzchar(name)) paste0(t("Template"), ": ", name) else t("No template")
-  paste0(htmltools::htmlEscape(how),
+  # (every report has a template: none is a fault, its reason on hover)
+  how <- if (nzchar(name)) htmltools::htmlEscape(paste0(t("Template"), ": ", name)) else
+    .cell_tip(t("Template missing"), t("Its file names no template; every report has one."))
+  paste0(how,
          if (adds) paste0("<span class=\"text-nowrap\">", htmltools::htmlEscape(t(" + processing")), "</span>"))
 }

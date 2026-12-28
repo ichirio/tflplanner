@@ -75,7 +75,7 @@ test_that("Copy asks for the new ID, and the copy goes beside its original and i
   })
 })
 
-test_that("Copy to an ID the TOC plans says what of the plan is kept, in the note copy_output() gives", {
+test_that("Copy or Rename to an ID the TOC plans says what of the plan is kept, in the note the R function gives", {
   local_home()
   three_reports_study()
   shown <- watch_screen()
@@ -87,6 +87,13 @@ test_that("Copy to an ID the TOC plans says what of the plan is kept, in the not
     session$setInputs(modal_id = "T-9", copy_ok = 1)
     expect_identical(rv$p$outputs$description[ids(rv$p) == "T-9"], "Planned")
     expect_identical(note_texts(shown)[length(shown$notes)], "T-9 keeps its planned title.")
+    # (a new name, too)
+    p <- .spec_in_step(rv$p)
+    rv$p <- .spec_set_toc(p, c(.toc_entries(p), list(`T-8` = list(id = "T-8", kind = "table", label = "Planned 8"))))
+    session$setInputs(target = "T-1", rename = 1)
+    session$setInputs(modal_id = "T-8", rename_ok = 1)
+    expect_identical(rv$p$outputs$description[ids(rv$p) == "T-8"], "Planned 8")
+    expect_identical(note_texts(shown)[length(shown$notes)], "T-8 keeps its planned title.")
   })
   notes <- list(list(key = .plan_msg[["set"]], args = list("SAF", "FAS")))
   expect_match(.plan_note_text(notes, function(x) tr(x, "ja")), "SAF.*[\u3040-\u30ff].*FAS")

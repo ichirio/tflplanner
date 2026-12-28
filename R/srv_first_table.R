@@ -2,6 +2,10 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_first_table <- function() {
+  # a copy or a new name, with its note of what an ID the TOC plans keeps
+  plan_said <- function(expr) {
+    withCallingHandlers(guarded(expr), tflplanner_plan_note = function(n) notify(.plan_note_text(n$notes, t)))
+  }
   shiny::observeEvent(input$copy, {
     if (need_current() && !leave_stop()) ask_id(sprintf(t("Copy %s"), current()), "copy_ok",
                                paste0(current(), "_2"))
@@ -11,9 +15,7 @@
     id <- trimws(input$modal_id)
     # (pressed twice: the second is the same copy again)
     if (identical(dlg_made$id, id)) return()
-    p <- withCallingHandlers(guarded(copy_output(rv$p, current(), id)),
-                             tflplanner_plan_note = function(n) notify(.plan_note_text(n$notes, t)))
-    after_id_change(p, id)
+    after_id_change(plan_said(copy_output(rv$p, current(), id)), id)
   })
   shiny::observeEvent(input$rename, {
     if (need_current() && !leave_stop()) ask_id(sprintf(t("Rename %s"), current()),
@@ -24,7 +26,7 @@
     id <- trimws(input$modal_id)
     was <- rv$p
     from <- current()
-    p <- guarded(rename_output(was, from, id))
+    p <- plan_said(rename_output(was, from, id))
     if (!is.null(p) && !identical(from, id)) renamed_note(was, from)
     after_id_change(p, id)
   })
