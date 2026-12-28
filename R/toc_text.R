@@ -5,11 +5,34 @@
 
 # The spec `sp` with the TOC `toc`: the object, and the file's text with the
 # lines of what is another now (.toc_text_kept())
-.spec_put_toc <- function(sp, toc) {
+# (`renamed`, c(<old id> = <new id>): that entry's lines are its own still)
+.spec_put_toc <- function(sp, toc, renamed = NULL) {
   rel <- tflspec::.study_path("toc")
   sp$study$toc <- toc
-  sp$text[[rel]] <- .toc_text_kept(.study_part_lines(sp$study, "toc"), sp$text[[rel]])
+  new <- .study_part_lines(sp$study, "toc")
+  for (from in names(renamed)) sp$text[[rel]] <- .toc_text_renamed(sp$text[[rel]], from, renamed[[from]], new)
+  sp$text[[rel]] <- .toc_text_kept(new, sp$text[[rel]])
   sp
+}
+
+# A TOC's lines with the entry `from` named `to`: its `id:` line is the
+# writer's of `to` (in `new`), its other lines are its own
+.toc_text_renamed <- function(lines, from, to, new) {
+  old <- .toc_parts(lines)
+  new <- .toc_parts(new)
+  if (is.null(old) || is.null(new)) return(lines)
+  k <- match(from, .toc_ids(.toc_parse(lines)$outputs))
+  n <- match(to, .toc_ids(.toc_parse(c("outputs:", unlist(new$items)))$outputs))
+  if (is.na(k) || is.na(n)) return(lines)
+  id_at <- function(x, indent) which(startsWith(x, paste0(strrep(" ", indent), "id:")))[1L]
+  mine <- .toc_undash(old$items[[k]], old$indent)
+  its <- .toc_undash(new$items[[n]], new$indent)
+  i <- id_at(mine, old$indent)
+  if (is.na(i)) return(lines)
+  line <- paste0(strrep(" ", old$indent), trimws(its[id_at(its, new$indent)]))
+  mine[i] <- .toc_with_note(line, mine[i], from)
+  old$items[[k]] <- .toc_dash(mine, old$indent)
+  c(old$head, unlist(old$items), old$tail)
 }
 
 .toc_ids <- function(entries) {
@@ -65,6 +88,8 @@
 # old text has another build than a list of entries, each with its keys on
 # lines of their own.
 .toc_text_kept <- function(new, old) {
+  # (a file that says no version is not written anew for it)
+  if (length(old) && !any(startsWith(old, "spec_version:"))) new <- new[!startsWith(new, "spec_version:")]
   if (!length(old) || identical(new, old)) return(new)
   out <- tryCatch(.toc_text_parts_kept(new, old), error = function(e) NULL)
   if (is.null(out) || !.toc_same(.toc_parse(out), .toc_parse(new))) new else out

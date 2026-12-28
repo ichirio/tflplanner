@@ -1103,7 +1103,7 @@
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
   # a report's file no longer in the definition
-  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file()))) {
+  for (r in .save_unused(root, .spec_files_yaml(root), c(names(text), .study_file()))) {
     if (isTRUE(own(r))) {
       unlink(file.path(root, r))
       files[nrow(files) + 1L, ] <- list(file.path(root, r), "removed")
@@ -1429,7 +1429,7 @@
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
-    .stop_said("The report %s shares its file %s with others: it cannot be changed here.", output_id, rel)
+    .stop_said("The report %s shares its file %s with others. Give each report a file of its own to change it here.", output_id, rel)
   }
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
@@ -1516,8 +1516,8 @@
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {
-    new <- lf_rows(v, s, output_id)
-    if (!same_rows(lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
+    new <- .view_lf_rows(v, s, output_id)
+    if (!same_rows(.view_lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
   }
   fd <- .fig_list(v, output_id)
   if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)

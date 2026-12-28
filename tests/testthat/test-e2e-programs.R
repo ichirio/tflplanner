@@ -168,7 +168,7 @@ test_that("tables from templates converted to code and a listing started from th
                                                                  worst_levels = c("MILD", "MODERATE", "SEVERE")))
   p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
                      group = "TRT01A")
-  p <- .set_report_batches(p, "C-DM", "Topline")
+  p <- .set_report_batches(p, list(`C-DM` = "Topline"))
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   # (code reports: no template left in their files, only their style)

@@ -308,7 +308,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   put(ard_autoexec_code(spec), .ard_autoexec_file)
   if (!is.null(look)) return(out)
   keep <- c(.ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
-  for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
+  for (f in .save_unused(dir, list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")
     chk <- sub("^#  Checksum   : *", "",
