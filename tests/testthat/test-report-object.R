@@ -406,29 +406,29 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   only(q, "    label: Changed", "    label: Subject disposition", "label")
   # a report added, one gone, the order
   q <- remove_output(add_output(p, "T-14-9-9", "New", type = "table"), "T-14-1-3")
-  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_true(all(c("T-14-8-1", "T-14-9-9") %in% ids))
   expect_false("T-14-1-3" %in% ids)
   expect_true(all(c("# the TOC of the study", "  # planned", "    programmer: A", "    # agreed on 12-01") %in% toc(q)))
   q <- p
   q$outputs <- q$outputs[rev(seq_len(nrow(q$outputs))), ]
-  ids <- .toc_ids(.toc_parse(toc(q))$outputs)
+  ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_identical(setdiff(ids, "T-14-8-1"), q$outputs$output_id)
   expect_true("T-14-8-1" %in% ids)
 })
 
-test_that(".toc_text_kept(): another indent, a key added and one gone; a text of another build is the writer's", {
+test_that(".yaml_lines_changed() on a toc.yml: another indent, a key added and one gone; a text of another build is the writer's", {
   old <- c("outputs:", "- id: A", "  kind: table", "  # why", "  population: SAF", "", "- id: B", "  kind: table", "", "note: x")
-  toc <- .toc_parse(old)
+  toc <- .yaml_strict(old)
   w <- function(toc) strsplit(yaml::as.yaml(toc, indent.mapping.sequence = TRUE), "\n")[[1L]]
-  expect_identical(.toc_text_kept(w(toc), old), old)
+  expect_identical(.yaml_lines_changed(w(toc), old), old)
   toc$outputs[[1L]]$population <- NULL
   toc$outputs[[2L]]$label <- "b"
-  expect_identical(.toc_text_kept(w(toc), old),
+  expect_identical(.yaml_lines_changed(w(toc), old),
                    c("outputs:", "- id: A", "  kind: table", "", "- id: B", "  kind: table", "  label: b", "", "note: x"))
   flow <- c("outputs:", "  - {id: A, kind: table}")
   toc <- list(outputs = list(list(id = "A", kind = "figure")))
-  expect_identical(.toc_text_kept(w(toc), flow), w(toc))
+  expect_identical(as.character(.yaml_lines_changed(w(toc), flow)), w(toc))
 })
 
 test_that("a set taken to none and back: the program and the counts are those of before", {

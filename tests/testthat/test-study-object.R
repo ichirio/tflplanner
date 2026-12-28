@@ -93,6 +93,6 @@ test_that("the study's view facts are made from the object, and nobody in R/ ass
   code <- code[!grepl("^[^:]*:[0-9]+: *#", code)]
   hit <- grepl("(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]|\\$setup) *<-", code)
   # (the view made from a state or a spec: read in, not a screen's write)
-  allowed <- "^(home|spec_model|standards|planner|study_merge|study_state|sample|spec_yaml|run_programs)[.]R:"
+  allowed <- "^(home|planner|study_merge|sample)[.]R:"
   expect_identical(code[hit & !grepl(allowed, code)], character())
 })

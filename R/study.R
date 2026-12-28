@@ -316,20 +316,23 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
-  p <- .new_study_rounding(.study_spec_keys(planner %||% .standard_planner(study_id, std)), std)
+  # (the study as its object at once: a new one from the company standards, its
+  # rounding, setup code, subject key, analysis sets, data catalog and tokens in
+  # it -- the series' tokens give a token the standards do not, so its words reach
+  # the new study too; a planner's study with its own rounding said, the code
+  # lists and the series being its copy of the series', series.yml `codelists:`,
+  # none written into defaults.yml, 10-1-7, tflspec 5-3-12)
+  fields <- c(.meta_fields(meta)[.study_fields()], created = meta$created)
+  p <- if (is.null(planner)) {
+    .standard_planner(study_id, std, fields, series = series,
+                      series_tokens = .series_options_tokens(.copy_find(series)$path))
+  } else {
+    .new_study_rounding(planner, std, fields)
+  }
+  p <- .study_spec_keys(p)
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
-  # a study made from the company standards takes their tokens; its code
-  # lists are its copy of the series' (series.yml `codelists:`, which
-  # tflspec reads under the study's own): none written into defaults.yml
-  # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
-  if (is.null(planner)) {
-    sdir <- .copy_find(series)$path
-    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
-                                    created = meta$created), std = std,
-                               series = .series_options_tokens(sdir))
-  }
   .make_dir(path)
   for (d in study_layout()) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)

@@ -4,11 +4,14 @@
 # written by hand, a comment.  Those stay as the file has them.
 
 # The spec `sp` with the TOC `toc`: the object, and the file's text with the
-# lines of what is another now (.toc_text_kept())
+# lines of what is another now (.yaml_lines_changed(); a merge that cannot be
+# done writes the new lines whole, the save's comment backup says so)
 .spec_put_toc <- function(sp, toc) {
   rel <- tflspec::.study_path("toc")
   sp$study$toc <- toc
-  sp$text[[rel]] <- .toc_text_kept(.study_part_lines(sp$study, "toc"), sp$text[[rel]])
+  x <- .yaml_lines_changed(.study_part_lines(sp$study, "toc"), sp$text[[rel]])
+  attr(x, "unmerged") <- NULL
+  sp$text[[rel]] <- x
   sp
 }
 
@@ -58,73 +61,6 @@
   out
 }
 
-# The text `new` (the writer's) with every line of `old` whose value is the
-# same: an entry not changed is its old lines, a changed one its old lines
-# but for the changed keys, and the comments stay.  `new` as it is where the
-# old text has another build than a list of entries, each with its keys on
-# lines of their own.
-.toc_text_kept <- function(new, old) {
-  if (!length(old) || identical(new, old)) return(new)
-  out <- tryCatch(.toc_text_parts_kept(new, old), error = function(e) NULL)
-  if (is.null(out) || !.toc_same(.toc_parse(out), .toc_parse(new))) new else out
-}
-.toc_parse <- function(lines) .yaml_strict(lines)
-.toc_same <- function(a, b) {
-  by_key <- function(x) if (is.list(x) && !is.null(names(x))) x[order(names(x))] else x
-  norm <- function(x) {
-    x <- by_key(x)
-    x$outputs <- lapply(x$outputs, by_key)
-    x
-  }
-  identical(norm(a), norm(b))
-}
-
-# A TOC's text in parts: `head` (to the line `outputs:`), `items` (an entry's
-# lines each, the comment lines just above it with it), `tail`, `indent` (its
-# keys' spaces); NULL when it is not built so
-.toc_parts <- function(lines) {
-  at <- grep("^outputs:[[:space:]]*(#.*)?$", lines)
-  if (length(at) != 1L) return(NULL)
-  n <- length(lines)
-  end <- which(seq_len(n) > at & grepl("^[^[:space:]#-]", lines))[1L]
-  end <- if (is.na(end)) n else end - 1L
-  dash <- which(seq_len(n) > at & seq_len(n) <= end & grepl("^ *- ", lines))
-  if (!length(dash)) return(NULL)
-  ind <- nchar(sub("^( *)- .*$", "\\1", lines[dash[1L]]))
-  dash <- dash[startsWith(lines[dash], paste0(strrep(" ", ind), "- "))]
-  from <- vapply(dash, function(i) {
-    while (i - 1L > at && grepl("^[[:space:]]*#", lines[i - 1L])) i <- i - 1L
-    as.integer(i)
-  }, 0L)
-  to <- c(from[-1L] - 1L, end)
-  list(head = lines[seq_len(from[1L] - 1L)],
-       items = Map(function(a, b) lines[a:b], from, to),
-       tail = if (end < n) lines[(end + 1L):n], indent = ind + 2L)
-}
-
-.toc_text_parts_kept <- function(new, old) {
-  po <- .toc_parts(old)
-  pn <- .toc_parts(new)
-  if (is.null(po) || is.null(pn)) return(NULL)
-  vo <- .toc_parse(old)
-  vn <- .toc_parse(new)
-  if (!.toc_same(vo[setdiff(names(vo), "outputs")], vn[setdiff(names(vn), "outputs")])) return(NULL)
-  io <- .toc_ids(vo$outputs)
-  if (length(io) != length(po$items) || length(vn$outputs) != length(pn$items)) return(NULL)
-  shift <- function(x) {
-    ifelse(nzchar(x), paste0(strrep(" ", po$indent), substring(x, pn$indent + 1L)), x)
-  }
-  items <- lapply(seq_along(pn$items), function(n) {
-    e <- vn$outputs[[n]]
-    k <- match(as.character(e$id), io)
-    if (is.na(k)) return(.toc_dash(shift(.toc_undash(pn$items[[n]], pn$indent)), po$indent))
-    if (identical(vo$outputs[[k]], e)) return(po$items[[k]])
-    .toc_item(po$items[[k]], vo$outputs[[k]], lapply(
-      .yaml_key_chunks(.toc_undash(pn$items[[n]], pn$indent), pn$indent), shift), e, po$indent)
-  })
-  c(po$head, unlist(items), po$tail)
-}
-
 # an entry's lines with its `- ` as spaces, and back
 .toc_undash <- function(x, indent) {
   i <- grep("^ *- ", x)[1L]
@@ -141,7 +77,7 @@
 .toc_with_note <- function(new, old, was) {
   if (length(new) != 1L || length(old) != 1L || !grepl("[[:space:]]#", old)) return(new)
   bare <- sub("[[:space:]]+#.*$", "", old)
-  v <- tryCatch(.toc_parse(trimws(bare))[[1L]], error = function(e) NULL)
+  v <- tryCatch(.yaml_strict(trimws(bare))[[1L]], error = function(e) NULL)
   if (identical(v, was)) paste0(new, substring(old, nchar(bare) + 1L)) else new
 }
 

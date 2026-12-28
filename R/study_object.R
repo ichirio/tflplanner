@@ -90,6 +90,13 @@
   if (!length(co) || !length(cn)) .yaml_unmerged("a map with no key on one side")
   # (the lines before the first key are the file's)
   head <- old[seq_len(match(co[[1L]][1L], old) - 1L)]
+  # (the comment at the top of a file stays at the top when the first key is not
+  # the first any more -- `spec_version:` put in front, the first key taken away)
+  n_top <- sum(cumsum(!.yaml_comment(co[[1L]])) == 0L)
+  if (indent == 0L && n_top && !identical(names(cn)[1L], names(co)[1L])) {
+    head <- c(head, co[[1L]][seq_len(n_top)])
+    co[[1L]] <- co[[1L]][-seq_len(n_top)]
+  }
   # one key's value as read, without the indent its lines have
   val <- function(chunk) {
     x <- chunk[!grepl("^[[:space:]]*#", chunk)]

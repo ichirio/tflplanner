@@ -53,3 +53,25 @@ test_that("a new text that cannot be read stops; a merge that cannot be done say
   out <- .yaml_lines_changed(new, old)
   expect_identical(as.character(out), new)
 })
+
+test_that("a comment at the top of the file stays at the top: spec_version put in front, the first key changed or gone (toc.yml, data.yml, study.yml)", {
+  top <- c("# the file's own words", "# on two lines")
+  files <- list(
+    toc = c(top, "outputs:", "  - id: T-1", "    kind: table"),
+    data = c(top, "datasets:", "  - dataset: ADSL", "    path: data/adsl.xpt"),
+    study = c(top, "settings:", "  treatment: TRT01A", "keys:", "  id: USUBJID"))
+  for (n in names(files)) {
+    old <- files[[n]]
+    # (spec_version only being added)
+    out <- .yaml_lines_changed(c("spec_version: 2", old[-(1:2)]), old)
+    expect_identical(out[1:2], top, info = n)
+    expect_identical(out[3L], "spec_version: 2", info = n)
+    expect_identical(out[-(1:3)], old[-(1:2)], info = n)
+    # (the first key changed: its comment stays where it was)
+    new <- sub("T-1|ADSL|TRT01A", "X", old[-(1:2)])
+    out <- .yaml_lines_changed(c("spec_version: 2", new), old)
+    expect_identical(out[1:2], top, info = n)
+  }
+  # (the first key gone)
+  expect_identical(.yaml_lines_changed("b: 2", c(top, "a: 1", "b: 2")), c(top, "b: 2"))
+})
