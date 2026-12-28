@@ -38,16 +38,18 @@ sweep_files <- function(s, id) {
 # one report: opened, its cards drawn and said back as drawn, saved
 sweep_open <- function(sid, id) {
   shiny::testServer(server_for(sid), {
-    open_report(session, id, nav = "make", step = "data")
+    open_report(session, id, nav = "make", step = "data", content_nav = "content", table_nav = "builder")
     tpl_reopen(session, id)
     session$flushReact()
     for (st in c("data", "ard", "content", "page")) {
-      session$setInputs(step = st)
+      session$setInputs(step = st, content_nav = "content", table_nav = "builder")
+      session$elapse(1500)
       session$flushReact()
       for (o in sweep_outputs) {
         h <- tryCatch(paste(as.character(output[[o]]$html), collapse = ""), error = function(e) "")
         inp <- c(sent_inputs(h), sweep_inputs(h))
         inp <- inp[!duplicated(names(inp))]
+        if (nzchar(Sys.getenv("TFLPLANNER_SWEEP_TRACE")) && st == "content") writeLines(h, paste0(Sys.getenv("TFLPLANNER_SWEEP_TRACE"), ".", id, ".", o, ".html"))
         if (nzchar(Sys.getenv("TFLPLANNER_SWEEP_TRACE"))) cat(sprintf("%s %s %s: %d chars, %d inputs\n", id, st, o, nchar(h), length(inp)), file = Sys.getenv("TFLPLANNER_SWEEP_TRACE"), append = TRUE)
         if (length(inp)) do.call(session$setInputs, inp)
       }
@@ -62,6 +64,7 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
   skip_on_cran()
   skip_if_not(identical(tolower(Sys.getenv("TFLPLANNER_HEAVY")), "true"), "heavy test: set TFLPLANNER_HEAVY=true")
   home <- local_home()
+  withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
   st <- e2e_study("SWEEP-1", c("adsl", "adae", "adlb", "adtte", "adrs", "advs", "adex", "adtr"), home)
   s <- suppressMessages(open_study("SWEEP-1", home = home))
   p <- s$planner
@@ -75,6 +78,8 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
   }
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
+  # (the ARD made first: the builder's cards -- a nest's levels -- come from it)
+  suppressMessages(run_batch(s, "ard", wait = TRUE))
   out <- character()
   for (cs in cases) {
     s <- suppressMessages(open_study("SWEEP-1", home = home))
@@ -89,6 +94,18 @@ test_that("a report nobody touched is not changed by drawing its steps, every te
         out <- c(out, paste0("DIFF ", cs$short, " ", f), paste0("    ", d))
       }
     }
+  }
+  # second pass: the reports' own programs, ARD then TFL, as the official run runs them
+  s <- suppressMessages(open_study("SWEEP-1", home = home))
+  suppressMessages(run_batch(s, c("ard", "tfl"), wait = TRUE))
+  res <- study_status(s)
+  res <- res[res$output_id %in% vapply(cases, function(cs) cs$id, ""), c("output_id", "status"), drop = FALSE]
+  for (i in which(!res$status %in% c("ok", "current", "done"))) {
+    lg <- list.files(s$path, paste0("^", res$output_id[i], "[.]log$"), recursive = TRUE, full.names = TRUE)
+    x <- unlist(lapply(lg, readLines, warn = FALSE))
+    e <- grep("Error|error", x)
+    out <- c(out, paste0("RUN ", res$output_id[i], ": ", res$status[i], " ",
+                         if (length(e)) paste(x[e[1L]:min(length(x), e[1L] + 2L)], collapse = " ")))
   }
   of <- Sys.getenv("TFLPLANNER_SWEEP_OUT")
   if (nzchar(of)) writeLines(out, of)
