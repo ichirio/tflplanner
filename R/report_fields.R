@@ -13,16 +13,21 @@
 # with no SPEC of the report (a script's, a test's) has only the rows, which
 # its writers keep setting as before.
 
-# `f(o)` put into the report `id`'s object: the new planner; NULL where the
-# report has no object of its own (no SPEC, or a file shared with others).  A
-# template's report is its template's: refused, with the words of its rows.
+# `f(o)` put into the report `id`'s object: the new planner.  NULL only for a
+# planner with no SPEC at all (a script's: the rows alone are its facts).  A
+# report that has a template to take its content from is refused (the same
+# words as the screen's); a report in a file shared with others is refused by
+# .spec_set_output(), which cannot write one report's text there.
 .report_object_put <- function(x, id, f) {
-  if (is.null(x$spec) || !.has_own_file(x, id)) return(NULL)
-  if (!is.null(.tpl_of(x, id))) {
-    stop(sprintf("%s: the report is made from a template; change its template arguments.", id),
-         call. = FALSE)
+  if (is.null(x$spec)) return(NULL)
+  tp <- .tpl_of(x, id)
+  if (!is.null(tp)) {
+    stop(sprintf(paste0("%s: its content comes from its template %s: change the template's arguments, ",
+                        "or turn the report into code first."), id, tp$name), call. = FALSE)
   }
-  .spec_set_report(x, id, f(.spec_output(x, id)))
+  o <- .spec_output(x, id)
+  if (is.null(o)) stop(sprintf("%s: the report has no SPEC.", id), call. = FALSE)
+  .spec_set_report(x, id, f(o))
 }
 
 # The R code of a step on the object: the content as one `!r`, a table's data
@@ -69,7 +74,7 @@
   toc <- p$spec$study$toc
   lines <- toc$outputs %||% list()
   k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) return(NULL)
+  if (is.na(k)) stop(sprintf("%s: the report has no line in the TOC.", output_id), call. = FALSE)
   datasets <- as.character(datasets)
   lines[[k]]$datasets <- if (length(datasets)) as.list(datasets)
   toc$outputs <- lines

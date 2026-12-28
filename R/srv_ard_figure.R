@@ -69,6 +69,11 @@
         shiny::span(class = "text-muted", sprintf(t("The statistics are %s's: add one to its analysis (its step %s) to print it here."), tb, .step_no("ard"))),
         .btn("fig_ard_open", sprintf(t("Open %s"), tb), class = "btn-sm btn-outline-secondary py-0")))
   }
+  # (a report that takes its content from a template, or in a shared file, says why not)
+  put_source <- function(id, source) {
+    p <- guarded(set_fig_ard_source(rv$p, id, source))
+    if (!is.null(p)) rv$p <- p
+  }
   shiny::observeEvent(input$fig_ard_kind, {
     id <- current()
     shiny::req(id, identical(report_kind(), "figure"))
@@ -86,9 +91,9 @@
       an <- rv$p$ard$analyses
       km <- an$output_id[!is.na(an$code) & grepl("ard_survival_survfit", an$code, fixed = TRUE)]
       tb <- c(intersect(km, tabs), tabs)[1L]
-      rv$p <- set_fig_ard_source(rv$p, id, paste0("table:", tb))
+      put_source(id, paste0("table:", tb))
     } else {
-      rv$p <- set_fig_ard_source(rv$p, id, if (identical(k, "none")) NULL else k)
+      put_source(id, if (identical(k, "none")) NULL else k)
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$fig_ard_table, {
@@ -96,7 +101,7 @@
     shiny::req(id, identical(report_kind(), "figure"))
     src <- .fig_ard_source(rv$p, id)
     if (identical(src$kind, "table") && !identical(src$id, input$fig_ard_table)) {
-      rv$p <- set_fig_ard_source(rv$p, id, paste0("table:", input$fig_ard_table))
+      put_source(id, paste0("table:", input$fig_ard_table))
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$fig_ard_open, {

@@ -87,7 +87,7 @@ set_report_datasets <- function(x, output_id, datasets) {
   ds <- unique(toupper(trimws(as.character(datasets))))
   ds <- ds[!is.na(ds) & nzchar(ds)]
   # (a report with its SPEC: its line of the TOC's file)
-  if (!is.null(x$spec) && !is.null(y <- .spec_set_toc_datasets(.spec_in_step(x), output_id, ds))) return(y)
+  if (!is.null(x$spec)) return(.spec_set_toc_datasets(.spec_in_step(x), output_id, ds))
   x$outputs$datasets[i] <- if (length(ds)) paste(ds, collapse = " | ") else NA_character_
   x
 }
