@@ -102,7 +102,8 @@ test_that("a failed preview sets preview_error, not the status", {
   expect_identical(l$status, c("ok", "not run"))
   expect_identical(l$preview_error, c(TRUE, FALSE))
   # the list shows it in the row's tooltip only: the state is the run's
-  d <- .report_rows(s$planner, .ard_status(s, "run"), l)
+  # (no report has a state of its ARD)
+  d <- .report_rows(s$planner, .ard_status_empty(), l)
   expect_identical(d$state, c("ok", "not built"))
   expect_identical(d$preview_error, c(TRUE, FALSE))
 })
