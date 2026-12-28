@@ -184,10 +184,13 @@
     list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
   })
   stale <- asked[!vapply(asked, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
-  # (several to make: the whole view read once, which the app keeps; one, or
-  # a view one report's rows stop: that report's rows alone)
-  whole <- if (length(stale) > 1L && !is.null(p$ard)) {
-    tryCatch(.ard_spec_last(p$ard), tflspec_spec_error = function(e) NULL)
+  # (several to make: the whole view read once, which the app keeps.  One:
+  # the whole view if the app has read it for this state, else that report's
+  # part, kept -- the whole one takes eight times as long after an edit.  A
+  # view one report's rows stop: each report's rows alone)
+  whole <- if (length(stale) && !is.null(p$ard)) {
+    if (length(stale) > 1L) tryCatch(.ard_spec_last(p$ard), tflspec_spec_error = function(e) NULL)
+    else .ard_spec_kept(p$ard)
   }
   # (several to make: one read of them all, then cut by report; a report
   # that stops it: each alone)
@@ -207,7 +210,7 @@
       # (a report whose definition is not valid is its own fault: its lists
       # are left out, its program and its status say the error)
       tryCatch(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
-                                spec = whole %||% if (!is.null(p$ard)) .ard_spec(reads[[id]]$ard),
+                                spec = whole %||% if (!is.null(p$ard)) .ard_spec_part(reads[[id]]$ard),
                                 header_cols = cols),
                tflspec_spec_error = function(e) NULL)
     }
@@ -227,6 +230,25 @@
 .cl_memo <- new.env(parent = emptyenv())
 .cl_memo$reports <- list()
 .cl_memo$made <- 0L
+.cl_memo$parts <- list()
+
+# The view as read, if the app has read it for this state (.ard_spec_last());
+# NULL if not
+.ard_spec_kept <- function(ard) {
+  key <- list(ard, .std_ard_statistics(), .std_ard_methods())
+  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
+  NULL
+}
+
+# One report's part of the view, read: kept, the last 50 (apart from
+# .ard_spec_last()'s few, which the whole views are)
+.ard_spec_part <- function(ard) {
+  key <- list(ard, .std_ard_statistics(), .std_ard_methods())
+  for (e in .cl_memo$parts) if (identical(e$key, key)) return(e$spec)
+  spec <- .ard_spec(ard)
+  .cl_memo$parts <- c(list(list(key = key, spec = spec)), utils::head(.cl_memo$parts, 49L))
+  spec
+}
 
 # What the reports `ids` (of the objects `outputs`) read, the templates filled
 # in: the one place that reads the view for their code lists.  Needed of each
