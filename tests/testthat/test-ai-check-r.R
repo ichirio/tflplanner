@@ -4,30 +4,6 @@
 # inst/ai/r_allowlist.csv.  The drafts' code would write nothing if it ran:
 # fictional, and it must not run.
 
-# The example study with the demographics request's draft, its AGE analysis
-# given a condition that reads the environment
-ra_study <- function(root, where = 'nchar(Sys.getenv(\"HOME\")) > 0') {
-  ad <- file.path(root, "adam")
-  dir.create(ad, recursive = TRUE)
-  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
-    haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)), file.path(ad, paste0(x, ".xpt")))
-  }
-  d <- file.path(root, "study")
-  copy_init_series(d)
-  tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
-                 adam = normalizePath(ad, winslash = "/"), quiet = TRUE, size = 3L)
-  invisible(tfl_ai_migrate(d))
-  ai_drafts_from_fixtures(d, only = "demographics-1")
-  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
-  y <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
-  y2 <- sub("  - id: AGE\n    method: continuous\n",
-            sprintf("  - id: AGE\n    method: continuous\n    where: !r '%s'\n", where),
-            y, fixed = TRUE)
-  stopifnot(!identical(y, y2))
-  writeLines(y2, f, useBytes = TRUE)
-  d
-}
-
 test_that("6-4-1-4, 6-4-1-6, 6-4-3-1, 6-4-3-2: a draft calling Sys.getenv() is an error, not built, repaired", {
   skip_on_cran()
   skip_if_not_installed("haven")
@@ -122,15 +98,16 @@ test_that("6-4-1-4-1, 6-4-3-1: step 3's check does not build a draft the check r
   skip_on_cran()
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
-  # (MARKER_EVALUATED does not exist: an error naming it would mean the R ran)
-  d <- ra_study(withr::local_tempdir(), where = "nlevels(MARKER_EVALUATED) > 0")
+  # (the condition leaves a file if it runs: nothing of a refused draft is run, by the check or by the build)
+  trace <- file.path(withr::local_tempdir(), "TRACE_RAN")
+  d <- ra_study(withr::local_tempdir(), where = sprintf('file.create(\"%s\") & nlevels(AGE) > 0', trace))
   co <- suppressMessages(.ai_collect(d, build = TRUE))
+  expect_false(file.exists(trace))
   pb <- co$checks$problems
-  expect_false(any(grepl("MARKER_EVALUATED", pb$message, fixed = TRUE)))
   mine <- pb[pb$output_id == "T-14-1-1", , drop = FALSE]
   expect_false(any(mine$part == "build"))
   expect_identical(mine$level[1L], "error")
-  expect_match(mine$message[1L], "`nlevels()`", fixed = TRUE)
+  expect_match(mine$message[1L], "`file.create()`", fixed = TRUE)
   expect_identical(co$checks$reports$level[co$checks$reports$output_id == "T-14-1-1"], "ERROR")
 })
 
@@ -204,7 +181,7 @@ test_that("6-4-5, 6-4-5-1, 6-4-5-3: a draft that uses allowed functions passes; 
   expect_named(r, c("output_id", "part", "item", "level", "message", "kind"))
   a <- .ai_r_allow_table()
   expect_named(a, c("package", "name", "match", "rule", "use", "note"))
-  expect_true(all(a$rule %in% c("allow", "deny")))
+  expect_true(all(a$rule %in% c("allow", "deny", "method")))
 })
 
 test_that("6-4-5-5, 6-4-5-7 ... 6-4-5-12: each kind of problem is an error row with the function and the place", {
@@ -380,4 +357,132 @@ test_that("6-4-5-4, 6-4-5-5: a method's package must be its own; a whole-package
   expect_identical(.ai_r_allow_rule("cat"), "none")
   expect_identical(.ai_r_allow_rule("cat", "base"), "none")
   expect_identical(.ai_r_allow_rule("*"), "allow")
+})
+
+test_that("functions named in a text, models with their formula as a text, and the study's own functions", {
+  skip_on_cran()
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "demo_v1", "R"), recursive = TRUE)
+  writeLines(c("name: demo_v1", "package: demoseries"), file.path(root, "demo_v1", "series.yml"))
+  own <- function(name, doc) {
+    writeLines(c(if (doc) c("#' A fictional function of a study", "#' @section tflspec:", "#' ```yaml",
+                            "#' description: \"A fictional function.\"", "#' stage: mapping", "#' ```"),
+                 paste(name, "<- function(x) x")), file.path(root, "demo_v1", "R", paste0(name, ".R")))
+  }
+  own("own_mean", TRUE)
+  own("own_fmt", FALSE)
+  withr::local_options(tflspec.series_dir = root)
+  d <- withr::local_tempdir()
+  said <- function(...) {
+    writeLines(c("id: F-1", "kind: figure", "label: Fictional figure", "template: {name: demo_v1/demo_figure}",
+                 "data: [{id: adlb_sub, from: ADLB}]",
+                 "content:", "  - ggplot: {data: adlb_sub, mapping: {x: AVISITN, y: AVAL}}", ...), file.path(d, "F-1.yml"))
+    tfl_ai_check_r(d)$message
+  }
+  none <- character()
+  # a listed one passes, by its name in a text or bare
+  expect_identical(said("  - stat_summary: {geom: point, fun: median}"), none)
+  expect_identical(said("  - geom_smooth: {method: glm, method.args: {family: binomial}}"), none)
+  expect_identical(said("  - scale_y_continuous: {labels: percent}", "  - labs: {title: '{n} subjects ({p:.1f%})'}"), none)
+  # one nobody listed does not, nor one in a formula or in braces
+  for (x in c("stat_summary: {geom: point, fun: zz_fn}", "geom_smooth: {method: glm, method.args: {family: zz_fn}}",
+              "geom_smooth: {method: lm, formula: 'y ~ zz_fn(x)'}", "facet_wrap: {facets: 'zz_fn(PARAMCD)'}",
+              "labs: {title: 'by {zz_fn()}'}", "geom_vline: {xintercept: !r 'coef(lm(\"AVAL ~ zz_fn(AGE)\", adlb_sub))'}")) {
+    expect_true(any(grepl("`zz_fn()` is not a function an AI-written draft may call", said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
+  # the study's own: described, where a function's name is taken; else in plain words
+  expect_identical(said("  - stat_summary: {geom: point, fun: own_mean}"), none)
+  expect_identical(said("  - scale_x_continuous: {labels: !r own_mean}"), none)
+  # and in R by its bare name, its arguments judged as any other's
+  expect_identical(said("  - geom_hline: {yintercept: !r own_mean(3)}"), none)
+  expect_match(said("  - geom_hline: {yintercept: !r own_mean(zz_fn(3))}"), "`zz_fn()` is not a function an AI-written draft may call", fixed = TRUE)
+  # (in a table's data row too; its description is whole: title, arguments, section)
+  writeLines(c("#' The age in decades", "#'", "#' @param age The age, in years.", "#' @param digits Decimals.", "#' @section tflspec:", "#' ```yaml",
+               "#' label: {en: Decades}", "#' description: \"The age in decades.\"", "#' stage: mapping", "#' args:", "#'   digits: {type: integer}", "#' ```",
+               "own_decades <- function(age, digits = 1L) round(age / 10, digits)"), file.path(root, "demo_v1", "R", "own_decades.R"))
+  table <- function(derive) {
+    writeLines(c("id: T-1", "kind: table", "template: {name: demo_v1/demo_table}", "label: Fictional table",
+                 sprintf("data: [{id: adsl_sub, from: ADSL, derive: '%s'}]", derive)), file.path(d, "T-1.yml"))
+    on.exit(unlink(file.path(d, "T-1.yml")))
+    tfl_ai_check_r(file.path(d, "T-1.yml"))$message
+  }
+  expect_identical(table("AGE10 = own_decades(AGE, digits = 0L)"), none)
+  expect_match(table("AGE10 = own_decades(zz_fn(AGE))"), "`zz_fn()` is not a function", fixed = TRUE)
+  # not another package's of that name, nor one the draft makes itself
+  expect_match(said("  - geom_hline: {yintercept: !r 'otherpkg::own_mean(3)'}"), "`otherpkg::own_mean()` is not a function", fixed = TRUE)
+  expect_true(any(grepl("gives a value to `own_mean`, the name of a function of the study's own: use another name",
+                        said("  - layer_code: {code: 'own_mean <- zz; p <- p + own_mean(3)'}"), fixed = TRUE)))
+  # one without a description: in plain words, in R, by its name, as a card
+  words <- "is a function of the study's own without a description: describe it, or adopt this part yourself"
+  # (one whose file in the series cannot be used: that file's own words)
+  expect_identical(.ai_r_own_words("own_two", structure(c(own_two = FALSE), wrong = c(own_two = "it defines 2 functions"))),
+                   "is a function of the study's own, and its file cannot be used: it defines 2 functions")
+  for (x in c("geom_hline: {yintercept: !r own_fmt(3)}", "stat_summary: {geom: point, fun: own_fmt}", "own_fmt: {x: 1}")) {
+    expect_true(any(grepl(paste("`own_fmt()`", words), said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
+  # a function that reads a text as code is called with its formula, not given as a value
+  value <- "a function that reads a text as code is given as a value: write it as function(x) ... with the formula written out"
+  for (x in c("scale_y_continuous: {labels: !r stats::lm}", "stat_summary: {geom: point, fun: lm}",
+              "layer_code: {code: 'p <- p + geom_line(data = dplyr::mutate(adlb_sub, m = dplyr::across(AVAL, stats::lm)))'}")) {
+    expect_true(any(grepl(value, said(paste("  -", x)), fixed = TRUE)), info = x)
+  }
+  # nor is a data row or an object named as a listed function, or the study's own
+  named <- function(id) {
+    writeLines(c("id: F-1", "kind: figure", "label: Fictional figure", "template: {name: demo_v1/demo_figure}",
+                 sprintf("data: [{id: %s, from: ADLB}]", id), "content:", "  - ggplot: {data: adlb_sub, mapping: {x: AVISITN, y: AVAL}}"),
+               file.path(d, "F-1.yml"))
+    tfl_ai_check_r(d)$message
+  }
+  expect_identical(named("adlb_sub"), none)
+  expect_match(named("mutate"), "`mutate` is the name of a function of the list: give this data row or object another name", fixed = TRUE, all = FALSE)
+  expect_match(named("own_mean"), "`own_mean` is the name of a function of the study's own", fixed = TRUE, all = FALSE)
+})
+
+test_that("the exports of base, which has no index, are asked for without a warning", {
+  expect_no_warning(r <- .ai_r_exports("base"))
+  expect_null(r)
+  expect_no_warning(.ai_r_exports("stats"))
+})
+
+test_that("the functions the manual names as content cards and verbs pass", {
+  skip_on_cran()
+  m <- readLines(system.file("ai", "tflspec-ai-user-manual.md", package = "tflplanner"), encoding = "UTF-8")
+  # (its section of names that do not exist aside)
+  not <- cumsum(grepl("^## ", m))
+  not <- not == not[grep("^## .*Names that do NOT exist", m)[1L]]
+  gone <- m[not]
+  m <- m[!not]
+  named <- function(re, x = m) unique(unlist(lapply(regmatches(x, gregexpr(re, x, perl = TRUE)), as.character)))
+  # `- plan_cells: {...}`, `plan_cells()`, and the line of the content functions
+  cards <- sub(":$", "", sub("^- ", "", named("(?<![A-Za-z])- [a-z][A-Za-z0-9._]*(?=: *[{])")))
+  verbs <- named("(?<=`)(?:plan_[a-z_]+|table_plan|normalize_ard|rtfplot)(?=\\(\\)`)")
+  fns <- named("(?<=`)[a-z_]+(?=`)", grep("^[*]{2}Figure content functions", m, value = TRUE))
+  expect_true(all(c("km_curves", "forest_hr", "rate_plot") %in% fns))
+  # (`rework:` is a setting of a table's data; plan_apply() runs a plan)
+  names <- setdiff(c(cards, verbs, fns), c("rework", "plan_apply"))
+  expect_gt(length(names), 25L)
+  d <- withr::local_tempdir()
+  for (n in names) {
+    writeLines(c("id: X-1", sprintf("kind: %s", if (n %in% fns || !grepl("^(plan|table|normalize)", n)) "figure" else "table"),
+                 "label: Fictional report", "template: {name: tflspec_v1/page_standard}", "content:", sprintf("  - %s: {}", n)),
+               file.path(d, "X-1.yml"))
+    expect_identical(tfl_ai_check_r(d)$message, character(), info = n)
+  }
+  # a content function with its arguments, as the manual shows them, and with a text that is code
+  one <- function(card) {
+    writeLines(c("id: X-1", "kind: figure", "label: Fictional report", "template: {name: tflspec_v1/page_standard}", "content:", paste("  -", card)),
+               file.path(d, "X-1.yml"))
+    tfl_ai_check_r(d)$message
+  }
+  expect_identical(one("km_curves: {time: AVAL, censor: CNSR, by: TRT01A, time_unit: months, x_label: 'Time ({time_unit})'}"), character())
+  expect_identical(one("forest_hr: {compare: Drug X, favours: [Drug X, Placebo], hr_cell: '{estimate:.2f} ({conf.low:.2f}, {conf.high:.2f})'}"), character())
+  expect_identical(one("rate_plot: {row_var: AEDECOD, ref_group: Placebo, risk_diff_cell: '{estimate:.1f}'}"), character())
+  # (one that does not exist is refused)
+  expect_true(any(grepl("plan_fmt()", gone, fixed = TRUE)))
+  expect_match(one("plan_fmt: {}"), "`plan_fmt()` is not a function an AI-written draft may call", fixed = TRUE)
+  expect_match(one("km_curves: {time: 'zz_fn(AVAL)', by: TRT01A}"), "`time` holds `zz_fn(AVAL)`", fixed = TRUE)
+  expect_match(one("km_curves: {censor: 'zz_fn()', by: TRT01A}"), "`censor` holds", fixed = TRUE)
+  expect_match(one("km_curves: {by: 'x; zz_fn()'}"), "`by` holds", fixed = TRUE)
+  expect_match(one("forest_hr: {x_label: 'HR {zz_fn()}'}"), "`zz_fn()` is not a function", fixed = TRUE)
+  expect_match(one("rate_plot: {empty_text: '{zz_fn()}'}"), "`zz_fn()` is not a function", fixed = TRUE)
 })

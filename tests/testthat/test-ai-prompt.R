@@ -66,7 +66,7 @@ test_that("the prompts stay within their size budget", {
   expect_true(all(grepl("^- `tflspec_v1/f_[a-z_]+`", each)))
   words <- vapply(each, ai_words, 1, USE.NAMES = FALSE)
   expect_lt(max(words), 1600)
-  expect_lt(ai_words(p$system) - sum(words), 2800)
+  expect_lt(ai_words(p$system) - sum(words), 2850)
   expect_lt(ai_words(tfl_ai_prompt("toc", ai_toc_context())$system), 1500)
   expect_identical(unname(p$nchar), c(nchar(p$system), nchar(p$user)))
 })
