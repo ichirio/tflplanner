@@ -768,12 +768,11 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
       # (no rounding and no company tokens: no options.yml)
       NULL
     } else {
+      # (a merge that could not be done writes the new lines whole: the comments of the file
+      # before are then copied by the save to spec/.backup/comments-<time>/, which says so,
+      # .keep_commented())
       x <- .yaml_lines_changed(lines, old)
-      if (!is.null(why <- attr(x, "unmerged"))) {
-        message(sprintf("%s: the comments and the layout of the file could not be kept (%s); it is written as the writer makes it.",
-                        rel, why))
-        attr(x, "unmerged") <- NULL
-      }
+      attr(x, "unmerged") <- NULL
       x
     }
   }
