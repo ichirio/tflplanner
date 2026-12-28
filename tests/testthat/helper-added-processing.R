@@ -88,10 +88,7 @@ ap_form_row <- function(session, output, r, n) {
     return(character())
   }
   session$setInputs(adata_from = r$from)
-  if (isTRUE(getOption("ap.leave_set"))) {
-    h <- ap_html(output$adata_detail)
-    cat("OFFERED SET of row", r$id, ": sent =", format(sent_value(h, "adata_pop")), "| shown =", format(shown_value(h, "adata_pop")), "\n")
-  } else session$setInputs(adata_pop = if (is.null(r$population)) ".none" else paste0("pop:", r$population))
+  session$setInputs(adata_pop = if (is.null(r$population)) ".none" else paste0("pop:", r$population))
   if (identical(as.character(r$subjects_in), "none")) session$setInputs(adata_subj_on = FALSE) else
     if (!is.null(r$subjects_in)) session$setInputs(adata_subj_on = TRUE, adata_subj = as.character(r$subjects_in))
   session$setInputs(adata_id = r$id)
