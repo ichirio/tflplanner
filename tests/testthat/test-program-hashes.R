@@ -11,7 +11,7 @@ hashes_fresh <- function() {
   .ard_spec_cache$kept <- NULL
   .own_common$study <- NULL
   for (e in list(.code_spec_cache, .hand_over_cache)) rm(list = ls(e, all.names = TRUE), envir = e)
-  asNamespace("tflspec")$.ard_inner_memo$kept <- NULL
+  assign("kept", NULL, envir = asNamespace("tflspec")$.ard_inner_memo)
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
