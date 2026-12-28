@@ -32,21 +32,24 @@ test_that("code saved with tflspec's former engine names is read with rtfreporte
   expect_false("data_code" %in% names(st$outputs))
 })
 
-test_that("copy, rename and remove act on every sheet", {
-  p <- books_planner()
-  n <- vapply(p$sheets, function(d) sum(d$output_id %in% "DM"), 1L)
-  q <- copy_output(p, "DM", "DM_ITT")
-  expect_equal(vapply(q$sheets, function(d) sum(d$output_id %in% "DM_ITT"),
-                      1L), n)
-  expect_error(copy_output(q, "DM", "DM_ITT"), "already on the list")
-  # (and the section of the report it is copied from)
-  p$outputs$section[p$outputs$output_id == "DM"] <- "14.1 Demographics"
-  q <- copy_output(p, "DM", "DM_ITT")
-  expect_identical(q$outputs$section[q$outputs$output_id == "DM_ITT"], "14.1 Demographics")
-  q <- rename_output(q, "DM_ITT", "DM2")
-  expect_false("DM_ITT" %in% output_ids(q))
-  q <- remove_output(q, "DM2")
+test_that("copy, rename and remove act on all a report has", {
+  skip_on_cran()
+  local_home()
+  p <- .spec_in_step(suppressMessages(.create_sample01(run = FALSE))$planner)
+  id <- p$ard$analyses$output_id[1L]
+  rows <- function(q, i) c(vapply(q$sheets, function(d) sum(d$output_id %in% i), 1L),
+                           vapply(q$ard[c("analyses", "analysis_data")], function(d) sum(d$output_id %in% i), 1L))
+  q <- copy_output(p, id, "T-COPY")
+  expect_identical(rows(q, "T-COPY"), rows(p, id))
+  expect_error(copy_output(q, id, "T-COPY"), "already on the list")
+  expect_identical(q$outputs$section[q$outputs$output_id == "T-COPY"], p$outputs$section[p$outputs$output_id == id])
+  q <- rename_output(q, "T-COPY", "T-NEW")
+  expect_false("T-COPY" %in% output_ids(q))
+  expect_identical(rows(q, "T-NEW"), rows(p, id))
+  q <- remove_output(q, "T-NEW")
   expect_identical(q$sheets, p$sheets)
+  expect_identical(q$ard, p$ard)
+  expect_identical(q$spec$text, p$spec$text)
   expect_error(add_output(p, "a/b"), "file name")
 })
 

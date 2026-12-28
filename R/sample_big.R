@@ -50,8 +50,7 @@
     if (id %in% output_ids(p)) next
     p <- copy_output(p, from, id)
     word <- .big_words[(k[[sec]] - 1L) %% length(.big_words) + 1L]
-    p$outputs$description[p$outputs$output_id == id] <-
-      paste(.big_sections[[sec]][["topic"]], word, sep = ", ")
+    p <- .set_toc_key(p, "label", stats::setNames(list(paste(.big_sections[[sec]][["topic"]], word, sep = ", ")), id))
   }
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home))
