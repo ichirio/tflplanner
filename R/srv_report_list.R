@@ -469,7 +469,7 @@
   shiny::observeEvent(input$switch_save, {
     shiny::removeModal()
     v <- switch_to$v
-    if (!do_save(leaves = TRUE, then = function() {
+    if (!do_save(leaves = "open", then = function() {
       switch_to$v <- v
       shiny::updateSelectInput(session, "target", selected = v)
       switch_done(TRUE)

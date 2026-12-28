@@ -447,7 +447,9 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #'   keeps the R session's output open until it ends, so a script that
 #'   reads R's output through a pipe waits for the run.
 #' @return `run_batch()`: with `wait = TRUE`, a list: `ok`, `batch` (the
-#'   batch folder), `result` (its run.csv), `output` (what the run
+#'   batch folder), `result` (its run.csv), `left_out` (the
+#'   reports asked for and not run: their program cannot be written from the
+#'   SPEC, say; `output` tells why), `output` (what the run
 #'   printed); otherwise the process.  `list_batches()`: a data frame, one
 #'   row a batch folder, the newest first, with its `state` -- `"done"`
 #'   (every program without error), `"failed"` (`errors` of `programs`),
@@ -547,7 +549,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
     env = c(.child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard"), notify = FALSE),
-            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
+            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n"),
+            TFLPLANNER_RUN_LEFT_OUT = paste(step$stopped, collapse = ", ")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before, out = out),
                   error = function(e) NULL)
@@ -561,7 +564,15 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   list(ok = identical(px$get_exit_status(), 0L), batch = dir,
        result = if (!is.null(csv) && file.exists(csv))
          utils::read.csv(csv, colClasses = "character"),
-       output = c(step$said, txt))
+       left_out = step$stopped, output = c(step$said, txt))
+}
+
+# The reports an official run was asked for and did not run (.programs_in_step()),
+# as its batch.txt says
+.run_left_out <- function(dir) {
+  bt <- file.path(dir, "batch.txt")
+  x <- if (file.exists(bt)) grep("^Not run +: ", readLines(bt, warn = FALSE), value = TRUE)
+  as.character(unlist(strsplit(sub("^Not run +: ", "", x), ", ", fixed = TRUE)))
 }
 
 # The ARD each report reads, by the rules of the code a figure's program runs

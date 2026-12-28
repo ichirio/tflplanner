@@ -312,12 +312,14 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   changed <- .changed_units(there, now)
   whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)
   k <- changed[whole[-seq_along(why)] %in% whole[seq_along(why)]]
-  if (length(k) && setequal(k, changed) && !length(unlist(.other_edits(p)))) stop(why[[1L]])
+  # (the error says whose it is)
+  refuse <- function(i) stop(`[[<-`(why[[i]], "refused_report", names(why)[i]))
+  if (length(k) && setequal(k, changed) && !length(unlist(.other_edits(p)))) refuse(1L)
   study$unwritten <- why[names(why) %in% names(.programs_refused(.planner_of_spec(on_file, file_meta[.study_fields()]), root, names(why)))]
   # (a report with no change of its own, written as the files are: refused for a
   # shared thing changed here)
   shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)] & !names(why) %in% names(study$unwritten)
-  if (any(shared)) stop(why[[which(shared)[1L]]])
+  if (any(shared)) refuse(which(shared)[1L])
   if (!length(k)) return(study)
   study <- .put_units(study, stats::setNames(there[k], k), attr(there, "ids"), renamed = renamed)
   study$held <- list(why = why, units = stats::setNames(now[k], k), ids = attr(now, "ids"), renamed = renamed)

@@ -884,9 +884,11 @@
     }
   }
   old_rerun <- character()
+  left_out <- Sys.getenv("TFLPLANNER_RUN_LEFT_OUT")
   if (rerun) {
     if (file.exists("batch.txt")) {
       old_rerun <- grep("^Re-run", readLines("batch.txt", warn = FALSE), value = TRUE)
+      left_out <- sub("^Not run +: ", "", grep("^Not run +: ", readLines("batch.txt", warn = FALSE), value = TRUE))
     }
     if (file.exists("run.csv") && !file.exists("run_1.csv")) file.copy("run.csv", "run_1.csv")
     if (file.exists("issues.csv") && !file.exists("issues_1.csv")) file.copy("issues.csv", "issues_1.csv")
@@ -894,6 +896,7 @@
     .batch_clear(parts, rep_ids[!is.na(rep_ids)])
     if (length(root_arg)) .batch_lf(.batch_paths_lines(root, paths$study), "run_paths.R")
   }
+  left_out <- as.character(unlist(strsplit(left_out, ", ", fixed = TRUE)))
   # the programs' own R processes find the packages this one does
   libs <- Sys.getenv("R_LIBS", unset = NA)
   Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
@@ -1115,6 +1118,8 @@
       if (nzchar(pkg_differ)) paste("not study.yml's:", pkg_differ) else "as study.yml"),
     paste("Excluded :", if (length(excluded))
       paste(excluded, collapse = ", ") else "none"),
+    # (the reports asked for that tflplanner did not run: why is under "Programs")
+    if (length(left_out)) paste("Not run  :", paste(left_out, collapse = ", ")),
     paste("Result   :", sum(result$status == "OK"), "of", nrow(result),
           "program(s) without error"),
     paste("Errors   :", n_err),
@@ -1128,6 +1133,9 @@
     "batch.txt")
   cat(sprintf("\n%d of %d program(s) ran without error.  %s\n",
               sum(result$status == "OK"), nrow(result), getwd()))
+  if (length(left_out)) {
+    cat(sprintf("%d report(s) not run: %s (batch.txt says why).\n", length(left_out), paste(left_out, collapse = ", ")))
+  }
   if (any(result$status != "OK")) {
     print(result[result$status != "OK", c("program", "note")],
           right = FALSE, row.names = FALSE)

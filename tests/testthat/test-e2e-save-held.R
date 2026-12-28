@@ -1,6 +1,6 @@
 # A report whose program cannot be written, in the browser, by the mouse: asked
-# before the study is left ("Save and open", "Save and close"); Back keeps what
-# was typed, Go on saves the other reports and leaves this one's file as it was.
+# before the study is left ("Save and open", "Save and close"); going back keeps
+# what was typed, going on saves the other reports and leaves this one's file as it was.
 # And [Save] with files that do not read.  Only when asked: TFLPLANNER_E2E=true
 # (e2e_spec_app(), helper-e2e-app.R).
 
@@ -33,15 +33,27 @@ held_make <- function(e) {
   expect_true(e$wait_for("$('.rp-picker .rp-item').length > 3"))
   e$idle()
 }
+# a report pressed in the list.  The review, made in the background, draws the
+# list again when it ends: a press at that moment falls on a row no longer
+# there.  Made once more, and told, until the list keeps its rows when the review ends
+held_pick <- function(e, id) {
+  for (i in 1:2) {
+    e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", id))
+    if (e$heard("rp-pick")) return(invisible())
+    if (i == 1L) message("a second press was needed on the list's row ", id)
+  }
+}
 # a report chosen, its title's end typed at; `answers`: the buttons of the
 # dialogs that choosing it brings
 held_type <- function(e, id, text, answers = character()) {
-  e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", id))
+  held_pick(e, id)
   for (a in answers) {
     expect_true(e$wait_for(sprintf("$('.modal.show #%s').length", a)))
     e$press(paste0("#", a))
   }
-  expect_true(e$wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", id)))
+  # (else what is typed next would go to the report still open)
+  if (!e$wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", id)))
+    stop(id, " was pressed, open is ", e$js("rpForm.subject().report"))
   e$idle()
   e$press("#step a[data-value=page]")
   e$idle()
@@ -55,7 +67,7 @@ held_type <- function(e, id, text, answers = character()) {
 # other edits are saved: no question comes but the one of the report held back)
 held_shown <- function(e) {
   held_make(e)
-  e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", held_id))
+  held_pick(e, held_id)
   e$idle()
   for (a in c("switch_save", "held_go")) if (isTRUE(e$open_dialogs() > 0L)) {
     e$press(paste0("#", a))
@@ -75,10 +87,15 @@ held_edits <- function(e) {
   held_type(e, other_id, " OTHER", c("switch_save", "held_go"))
 }
 # the dialog of a save that held the report back, and what is on file then
-held_asked <- function(e, was) {
+held_asked <- function(e, was, go = "Open anyway") {
   expect_true(e$dialog_ready(held_title))
   expect_match(e$js("$('.modal.show').text()"), sprintf("the program of %s stops", held_id), fixed = TRUE)
+  expect_match(e$js("$('.modal.show').text()"), sprintf("Report %s can't be saved: ", held_id), fixed = TRUE)
+  expect_match(e$js("$('#held_go').text()"), go, fixed = TRUE)
   expect_true(all(e$bound(c("held_back", "held_go"))))
+  # going back is the button at hand, and no busy mark stays over the question
+  expect_true(e$wait_for("document.activeElement.id === 'held_back'"))
+  expect_true(e$wait_for("!document.documentElement.classList.contains('rp-ring')"))
   expect_match(held_label(e, other_id), " OTHER", fixed = TRUE)
   expect_identical(readLines(held_file(e, held_id)), was)
 }
@@ -91,7 +108,7 @@ held_back <- function(e) {
   held_shown(e)
 }
 
-test_that("another study opened with a report that cannot be saved: Back keeps the text, Go on opens it", {
+test_that("another study opened with a report that cannot be saved: Go back keeps the text, going on opens it", {
   e <- e2e_spec_app(held_two, held_code)
   was <- readLines(held_file(e, held_id))
   held_edits(e)
@@ -125,7 +142,7 @@ test_that("another study opened with a report that cannot be saved: Back keeps t
   expect_identical(e$twice(), 0L)
 })
 
-test_that("tflplanner closed with a report that cannot be saved: Back keeps the text, Go on closes it", {
+test_that("tflplanner closed with a report that cannot be saved: Go back keeps the text, going on closes it", {
   e <- e2e_spec_app(held_two, held_code)
   was <- readLines(held_file(e, held_id))
   held_edits(e)
@@ -133,7 +150,7 @@ test_that("tflplanner closed with a report that cannot be saved: Back keeps the 
     e$press("#close_app")
     expect_true(e$dialog_ready("Close tflplanner"))
     e$press("#close_save")
-    held_asked(e, was)
+    held_asked(e, was, "Close anyway")
   }
   save_and_close()
   held_back(e)

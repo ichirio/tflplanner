@@ -36,7 +36,7 @@ dr_study <- function(id = "DR", files = character(), ard = FALSE) {
 }
 
 # a run folder as an official run leaves it (it ended 30 s after its name's time)
-dr_batch <- function(s, name, status = "OK", excluded = NULL) {
+dr_batch <- function(s, name, status = "OK", excluded = NULL, not_run = NULL) {
   d <- file.path(s$path, "runs", name)
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   # (a run of DM as the runner leaves it: its output id, and its study in
@@ -50,6 +50,7 @@ dr_batch <- function(s, name, status = "OK", excluded = NULL) {
   writeLines(c("Batch : test",
                paste("Study :", yaml::read_yaml(file.path(s$path, "study.yml"))$study_id),
                if (!is.null(excluded)) paste("Excluded :", excluded),
+               if (length(not_run)) paste("Not run  :", paste(not_run, collapse = ", ")),
                paste("Finished :", format(end, "%Y-%m-%d %H:%M:%S")),
                # (a run counts with Kind : run and Verified : yes, as the runner writes)
                "Kind : run",
@@ -354,8 +355,9 @@ test_that("an official run that ends is said from its run folder: how many repor
   end_run <- function() px$state$alive <- FALSE
   status <- "OK"
   folder <- "20260102_100000_report"
+  not_run <- NULL
   testthat::local_mocked_bindings(run_batch = function(...) {
-    dr_batch(s, folder, status = status)
+    dr_batch(s, folder, status = status, not_run = not_run)
     px
   })
   notes <- dr_notes()
@@ -380,6 +382,18 @@ test_that("an official run that ends is said from its run folder: how many repor
     session$elapse(1100)
     expect_identical(last()$text,
                      "The official run ended with errors: 1 of 1 programs failed (0:30, 20260103_100000_report).")
+    expect_identical(last()$type, "warning")
+    # one that left reports out is no plain success: how many, and which
+    px <<- dr_proc()
+    status <<- "OK"
+    folder <<- "20260104_100000_report"
+    not_run <<- c("VS", "L1")
+    session$setInputs(batch_run = 3)
+    end_run()
+    session$elapse(1100)
+    expect_identical(last()$text, paste(
+      "The official run is done: 1 reports and 0 ARDs without error (0:30, 20260104_100000_report).",
+      "2 report(s) left out of the run: VS, L1."))
     expect_identical(last()$type, "warning")
   })
 })

@@ -176,6 +176,11 @@
   }, "", USE.NAMES = FALSE)
 }
 
+# (the end of a run, and of its reports combined; NULL: none was left out)
+.left_out_text <- function(ids, t = identity) {
+  if (length(ids)) sprintf(t("%d report(s) left out of the run: %s."), length(ids), paste(ids, collapse = ", "))
+}
+
 # (one message, of class tflplanner_programs with the files: the app says it
 # in its language)
 .say_programs <- function(files) {

@@ -880,7 +880,7 @@
   # attribute `held` when only those reports were not (.saved_but()).  What is to
   # be done after it goes in `then`, a function: it is done when the save is
   # made, now or once "Save as it is" is answered.  (`stops`: "save" once the
-  # user has said to save programs that stop; `leaves`: `then` does not need
+  # user has said to save programs that stop; `leaves`, "close" or "open": `then` does not need
   # everything saved, so with a report refused the user is asked whether to go on)
   do_save <- function(stops = "ask", then = NULL, leaves = FALSE) {
     save_next$go <- NULL
@@ -888,7 +888,7 @@
     ask_go <- function(refused) {
       save_next$go <- then
       save_next$asked <- TRUE
-      shiny::showModal(.save_held_modal(refused, t))
+      shiny::showModal(.save_held_modal(refused, t, leaves))
     }
     .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
@@ -948,12 +948,12 @@
                   },
                   # (open as last saved, its files not read: what is wrong in them)
                   tflplanner_spec_invalid = function(e) {
-                    if (leaves) ask_go(.error_text(e, t)) else spec_modal()
+                    if (is.character(leaves)) ask_go(.error_text(e, t)) else spec_modal()
                     NULL
                   },
                   error = function(e) {
-                    said <- .save_refused_text(e, mine, rv$saved, t)
-                    if (leaves) ask_go(said) else notify(said, "error", .error_note_id(e))
+                    said <- .save_refused_text(e, mine, rv$saved, t, asked = is.character(leaves))
+                    if (is.character(leaves)) ask_go(said) else notify(said, "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
@@ -990,10 +990,10 @@
       length(.changed_units(u[[1L]], u[[2L]])) > 0L
     } else !.same_planner(.study_spec_keys(mine), saved)
     refused <- vapply(names(kept_back$why), function(id) {
-      .save_refused_text(kept_back$why[[id]], now, rv$saved, t, held = id)
+      .save_refused_text(kept_back$why[[id]], now, rv$saved, t, held = id, asked = is.character(leaves))
     }, "")
     # (said once: by the question below, or here)
-    if (!leaves) for (id in names(refused)) notify(refused[[id]], "error", .error_note_id(kept_back$why[[id]]))
+    if (!is.character(leaves)) for (id in names(refused)) notify(refused[[id]], "error", .error_note_id(kept_back$why[[id]]))
     if (same) {
       .set_quiet(rv, "study", s)
       .set_quiet(rv, "p", now)
@@ -1037,7 +1037,7 @@
       re), "warning")
     # (what a save was asked for does not go on by itself with a report not saved)
     if (length(kept_back)) {
-      if (leaves) ask_go(refused)
+      if (is.character(leaves)) ask_go(refused)
       return(structure(FALSE, held = names(refused)))
     }
     if (is.function(then)) then()
@@ -1069,7 +1069,7 @@
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     shiny::removeModal()
     go <- save_next$go
-    if (has_study()) do_save(stops = "save", then = go, leaves = isTRUE(save_next$leaves))
+    if (has_study()) do_save(stops = "save", then = go, leaves = save_next$leaves)
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver
@@ -1260,7 +1260,7 @@
   }
   shiny::observeEvent(input$close_save, {
     # (a save that did not go through has said why, or asks: it stays open)
-    do_save(then = close_now, leaves = TRUE)
+    do_save(then = close_now, leaves = "close")
   })
   shiny::observeEvent(input$close_nosave, close_now())
   # no study yet: the ways to start, the sample first
@@ -1792,7 +1792,7 @@
   })
   shiny::observeEvent(input$open_save, {
     shiny::removeModal()
-    do_save(then = function() open_now(to_open()), leaves = TRUE)
+    do_save(then = function() open_now(to_open()), leaves = "open")
   })
   shiny::observeEvent(input$open_discard, {
     shiny::removeModal()
