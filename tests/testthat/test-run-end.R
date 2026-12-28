@@ -109,7 +109,8 @@ test_that("the report list's ARD marks wait till a tab that shows them is opened
   n <- 0L
   real <- .ard_status
   local_mocked_bindings(.ard_status = function(study, from = "working", only = NULL) {
-    if (identical(from, "run")) n <<- n + 1L
+    # (of one report alone: the open report's own line, not the list's marks)
+    if (identical(from, "run") && length(only) != 1L) n <<- n + 1L
     real(study, from, only)
   })
   shiny::testServer(run_end_server(), {
