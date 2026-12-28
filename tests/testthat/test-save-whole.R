@@ -200,6 +200,27 @@ test_that("a run needs the reports saved: with one held back it does not start, 
   })
 })
 
+test_that("the AI tab's save is told which report was held back", {
+  s <- .sw_study()
+  .sw_dialogs()
+  .sw_refuse(dm)
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  reload <- NULL
+  local_mocked_bindings(ai_server = function(id, reload_now, ...) {
+    reload <<- reload_now
+    NULL
+  })
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    ok <- shiny::isolate(reload(save = TRUE, after = function(p) .sw_note(.sw_note(p, dm, "Mine"), km, "Another's")))
+    expect_false(isTRUE(ok))
+    expect_match(.saved_but(ok), paste0("but not report ", dm, ":"), fixed = TRUE)
+    expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
+    expect_null(.saved_but(shiny::isolate(reload())))
+  })
+})
+
 test_that("no copy of the files at the last save, files and unsaved changes of one part: asked which to keep", {
   no_copy <- function() .sw_old_state(tflplanner_home(), function(st) {
     st$format <- 3L
@@ -419,16 +440,51 @@ test_that("a state with no copy of the files: what is taken in is said, nothing 
   for (m in unlist(.no_text_msgs)) expect_match(.error_view(m, function(x) tr(x, "ja")), "[\u3040-\u30ff]")
 })
 
-test_that("a last save of a form tflspec no longer reads does not keep the study from opening", {
+test_that("a last save whose own lines do not read does not keep the study from opening", {
   s <- .sw_study()
+  state <- .state_file("SAMPLE-01", tflplanner_home())
+  before <- readLines(state)
   .sw_by_hand(s, dm)
-  real <- .spec_from_text
-  local_mocked_bindings(.spec_from_text = function(...) {
-    stop(structure(class = c("tflspec_spec_form", "error", "condition"), list(message = "an old form", call = NULL)))
-  })
-  o <- suppressMessages(open_study("SAMPLE-01"))
-  expect_identical(o$spec$status, "adopted")
-  expect_match(o$spec$no_was, "cannot be read", fixed = TRUE)
+  for (class in c("tflspec_spec_form", "simpleError")) {
+    writeLines(before, state)
+    said <- character()
+    local({
+      local_mocked_bindings(.spec_from_text = function(...) {
+        stop(structure(class = c(class, "error", "condition"), list(message = "the old lines", call = NULL)))
+      })
+      withCallingHandlers(o <- open_study("SAMPLE-01"), message = function(m) {
+        said <<- c(said, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      })
+      expect_identical(o$spec$status, "adopted")
+      expect_match(o$spec$no_was, "cannot be read", fixed = TRUE)
+      expect_identical(o$planner$spec$outputs[[dm]]$note, "by hand")
+      expect_true(any(grepl("the old lines", said, fixed = TRUE)))
+    })
+  }
+})
+
+test_that("a new report with the id of one renamed and deleted, held back: the deleted one stays deleted", {
+  s <- .sw_study()
+  toc <- file.path(s$path, "spec", "toc.yml")
+  y <- readLines(toc, encoding = "UTF-8")
+  i <- grep(paste0("id: ", dm, "$"), y)[1L]
+  y[i] <- paste(y[i], "# the old one's")
+  writeLines(y, toc, useBytes = TRUE)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  p <- remove_output(rename_output(s$planner, dm, "T-X"), "T-X")
+  mine <- s
+  mine$planner <- .sw_note(add_output(p, "T-X", process_code = "x <- 1", description = "New"), km, "Another's")
+  .sw_refuse("T-X")
+  out <- suppressMessages(.save_study(mine, tflplanner_home(), s, hold = TRUE))
+  expect_identical(names(out$held$why), "T-X")
+  expect_false(file.exists(.sw_file(s, dm)))
+  expect_false(file.exists(.sw_file(s, "T-X")))
+  on_disk <- readLines(toc, encoding = "UTF-8")
+  expect_false(any(grepl(paste0("id: (", dm, "|T-X)( |$)"), on_disk)))
+  back <- .put_units(out, out$held$units, out$held$ids, renamed = out$held$renamed)$planner
+  expect_true("T-X" %in% names(back$spec$outputs))
+  expect_false(any(grepl("the old one's", back$spec$text[["spec/toc.yml"]], fixed = TRUE)))
 })
 
 test_that("taking changes in: one choice a report, its file and entry together, and what changed is said", {

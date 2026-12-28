@@ -159,7 +159,7 @@ test_that("a report renamed is one thing: the files' version has the old one alo
   # a draft keeps it, a save clears it
   .write_draft(mine)
   expect_identical(.renames(.read_draft("SAMPLE-01")$planner), stats::setNames("T-Y", dm))
-  expect_null(suppressMessages(save_study(mine))$planner$spec$renamed)
+  expect_length(.renames(suppressMessages(save_study(mine))$planner), 0L)
 })
 
 test_that("comments alone: taken from the one side that wrote them; with another change both, or asked", {
@@ -245,4 +245,34 @@ test_that("what is unsaved: units, the page and series edits, the series copy's 
   local_mocked_bindings(.spec_bridge_run = function(...) stop("the spec was worked out"))
   e$planner$outputs$description[1L] <- "typed"
   expect_true(.unsaved(e, s))
+})
+
+test_that("a report that takes the id of one renamed or deleted since the save is no report of the save", {
+  p <- .un_study()$planner
+  new <- function(p, id) add_output(p, id, process_code = "x <- 1", description = "New")
+  # the renamed one deleted, another of its new id
+  x <- new(remove_output(rename_output(p, dm, "T-X"), "T-X"), "T-X")
+  expect_length(.renames(.spec_in_step(x)), 0L)
+  # another of the old id, renamed too; one deleted, and its id used again
+  x <- rename_output(new(rename_output(p, dm, "T-X"), dm), dm, "T-Z")
+  expect_identical(.renames(x), stats::setNames("T-X", dm))
+  x <- rename_output(new(remove_output(p, dm), dm), dm, "T-Z")
+  expect_length(.renames(x), 0L)
+  # two that change ids
+  x <- rename_output(rename_output(rename_output(p, dm, "T-X"), km, dm), "T-X", km)
+  expect_mapequal(.renames(x), stats::setNames(c(km, dm), c(dm, km)))
+})
+
+test_that("lines that cannot be merged are asked about, not an error", {
+  s <- .un_study()
+  a <- .un_out(s, dm, note = "by # hand")
+  rel <- a$planner$spec$where[[dm]]
+  y <- a$planner$spec$text[[rel]]
+  # (by hand: the note on two lines, the second looks like a comment)
+  i <- grep("^note:", y)
+  a$planner$spec$text[[rel]] <- c(y[seq_len(i - 1L)], "note: \"by", "  # hand\"", y[-seq_len(i)])
+  m <- .merge_studies(s, .un_out(s, dm, label = "Mine"), a)
+  expect_identical(m$conflicts, paste0("report:", dm))
+  expect_identical(m$mine$planner$spec$outputs[[dm]]$label, "Mine")
+  expect_identical(m$study$planner$spec$text[[rel]], a$planner$spec$text[[rel]])
 })

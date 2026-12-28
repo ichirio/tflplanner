@@ -719,7 +719,7 @@
   # wrote some (the AI drafts' check, its reports' files): taken in as they
   # are, their fingerprints recorded.  Never over unsaved changes (those
   # are merged by Reload above): FALSE, and nothing changed.
-  # (`save`: saved at once after -- reports adopted from the AI's area get
+  # (`save`: saved at once after, do_save()'s answer given back -- reports adopted from the AI's area get
   # their programs and batch.R, so a run has them; the study had nothing
   # unsaved, so the save writes only what the files now say)
   # (`after`: a change made to the planner read, before that save -- the
@@ -756,7 +756,7 @@
     bump()
     # (the save made here would take the place of a draft that waits)
     if (isTRUE(rv$draft_waits)) if (isTRUE(save)) draft_aside() else offer_draft(s)
-    if (isTRUE(save)) return(isTRUE(do_save()))
+    if (isTRUE(save)) return(do_save())
     TRUE
   }
   if (.ai_drafts_on()) {
@@ -872,7 +872,8 @@
     f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
     f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
   }
-  # The study saved: TRUE; FALSE when it was not (it has said why).  What is to
+  # The study saved: TRUE; FALSE when it was not (it has said why), with the
+  # attribute `held` when only those reports were not (.saved_but()).  What is to
   # be done after it goes in `then`, a function: it is done when the save is
   # made, now or once "Save as it is" is answered.  (`stops`: "save" once the
   # user has said to save programs that stop; `leaves`: `then` does not need
@@ -1019,7 +1020,7 @@
     # (what a save was asked for does not go on by itself with a report not saved)
     if (length(kept_back)) {
       if (leaves) ask_go(refused)
-      return(FALSE)
+      return(structure(FALSE, held = names(refused)))
     }
     if (is.function(then)) then()
     TRUE

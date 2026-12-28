@@ -279,9 +279,13 @@
     return(.spec_said_keys(r))
   }
   # (what changed in meaning, unit by unit, with what is answered together with
-  # it; a state of an earlier form, or whose lines are of a form tflspec no
-  # longer reads, does not say what the files were: the files that changed)
-  was <- tryCatch(.study_of_state(st, s$path), tflspec_spec_form = function(e) NULL)
+  # it; a state of an earlier form, or whose lines do not read any more, does
+  # not say what the files were: the files that changed.  Whatever keeps the
+  # last save's own lines from being read: the files on disk do read)
+  was <- tryCatch(.study_of_state(st, s$path), error = function(e) {
+    message("tflplanner: the files as they were at the last save were not read: ", conditionMessage(e))
+    NULL
+  })
   chg <- if (is.null(was)) {
     paste0("file:", changed)
   } else {

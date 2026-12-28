@@ -412,7 +412,7 @@ studies_root <- function(home = tflplanner_home()) {
   # (the series card's unsaved values: they are in no sheet and no spec
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
-  st$renamed <- as.list(study$planner$spec$renamed)
+  st$origin <- as.list(study$planner$spec$origin)
   # (whole or not at all: R ended while it writes leaves the draft before)
   .write_lines_atomic(.json(st), f)
   # (made from the study as it is now, not from an earlier state)
@@ -472,7 +472,8 @@ studies_root <- function(home = tflplanner_home()) {
   if (!is.null(attr(d, "unread"))) return(d)
   d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d$planner$series_edits <- .draft_series_edits(st$series_edits)
-  d$planner$spec$renamed <- unlist(st$renamed)
+  # (a draft of an earlier build does not say it: its reports are the saved ones)
+  if (!is.null(st$origin)) d$planner$spec$origin <- unlist(st$origin)
   attr(d, "other_build") <- .other_build(st)
   d
 }

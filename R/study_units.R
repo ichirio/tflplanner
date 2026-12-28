@@ -120,12 +120,12 @@
     file <- if (identical(other$file, base$file)) mine$file else if (identical(mine$file, base$file)) other$file
     if (is.null(o) || is.null(file)) return(NULL)
     class(o) <- class(mine$output)
-    # (over the lines with the more comments; a comment written on either side
-    # that they would not keep is a change nobody may drop)
+    # (over the lines with the more comments; lines that do not merge, or that
+    # would lose a comment one side wrote or both have, are for the person)
     notes <- lapply(list(mine = mine, base = base, other = other), function(u) .yaml_comments(u$text))
     text <- .yaml_lines_changed(.output_lines(o), (if (length(notes$other) < length(notes$mine)) mine else other)$text)
-    attr(text, "unmerged") <- NULL
-    if (length(setdiff(setdiff(c(notes$mine, notes$other), notes$base), .yaml_comments(text)))) return(NULL)
+    must <- c(setdiff(c(notes$mine, notes$other), notes$base), intersect(notes$mine, notes$other))
+    if (!is.null(attr(text, "unmerged")) || length(setdiff(must, .yaml_comments(text)))) return(NULL)
     return(list(output = o, text = text, file = file))
   }
   if (!.is_map(mine) || !.is_map(base) || !.is_map(other)) return(NULL)
@@ -246,7 +246,7 @@
   text <- p$spec$text
   for (f in names(files)) text[[f]] <- files[[f]]
   sp <- .spec_from_text(text, root)
-  sp$renamed <- p$spec$renamed
+  sp$origin <- p$spec$origin
   .put_other_edits(.planner_of_spec(sp, p$spec$meta), .other_edits(p))
 }
 

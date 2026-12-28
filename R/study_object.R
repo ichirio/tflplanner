@@ -88,6 +88,12 @@
   out
 }
 
+# A part of a text that reads as a whole: one that does not read by itself (a line of a
+# quoted text that begins with # is taken for a comment) cannot be merged by its parts
+.yaml_part <- function(lines) {
+  tryCatch(.yaml_strict(lines), error = function(e) .yaml_unmerged("lines that do not read by themselves"))
+}
+
 .yaml_merge_level <- function(new, old, indent) {
   cn <- .yaml_key_chunks(new, indent)
   co <- .yaml_key_chunks(old, indent)
@@ -105,7 +111,7 @@
   # one key's value as read, without the indent its lines have
   val <- function(chunk) {
     x <- chunk[!grepl("^[[:space:]]*#", chunk)]
-    .yaml_strict(substring(x, indent + 1L))
+    .yaml_part(substring(x, indent + 1L))
   }
   res <- list()
   for (k in names(co)) {
@@ -229,7 +235,7 @@
   eo <- .yaml_entries(old)
   en <- .yaml_entries(new)
   parse <- function(e) lapply(e$items, function(x) {
-    y <- .yaml_strict(.yaml_undash(x[!.yaml_comment(x)], e$ind))
+    y <- .yaml_part(.yaml_undash(x[!.yaml_comment(x)], e$ind))
     if (!is.list(y) || is.null(names(y))) .yaml_unmerged("an entry that is not a map")
     y
   })

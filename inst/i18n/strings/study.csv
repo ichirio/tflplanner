@@ -310,3 +310,4 @@
 "Not everything was saved","保存していない変更があります"
 "What was not saved stays here as an unsaved change; when this study is opened again, it is offered back. Go on without it, or go back to put it right?","保存していない変更は、未保存の変更として残ります。この試験を次に開いたときにも、戻すかどうかを選べます。このまま続けますか。直すときは「戻る」を選んでください。"
 "Go on","続ける"
+"The study was saved, but not report %s: its change is still unsaved.","試験は保存しましたが、帳票 %s は保存していません。その変更は未保存のままです。"

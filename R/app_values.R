@@ -68,7 +68,7 @@
   if (!setequal(names(mine$spec$where), names(saved$spec$where))) return(FALSE)
   stamps <- c("created", "updated", "tflplanner")
   view <- function(sp) {
-    sp$base <- sp$meta <- sp$renamed <- NULL
+    sp$base <- sp$meta <- sp$origin <- NULL
     if (is.list(sp$study$study)) sp$study$study <- sp$study$study[setdiff(names(sp$study$study), stamps)]
     # (a report with no content: none, or an empty list read back)
     sp$outputs <- lapply(sp$outputs, function(o) {

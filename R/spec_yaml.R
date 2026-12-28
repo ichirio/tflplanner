@@ -393,7 +393,7 @@
     p$style_edits <- NULL
   }
   # (what is saved is what the next renames are renamed from)
-  p$spec$renamed <- NULL
+  p$spec$origin <- .saved_origin(p$spec$outputs)
   attr(files, "planner") <- p
   files
 }

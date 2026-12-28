@@ -107,3 +107,9 @@
       .btn("held_go", t("Go on"), class = "btn-primary")),
     easyClose = FALSE)
 }
+
+# What there is to say of do_save()'s answer `ok` when all but some reports were saved, or NULL
+.saved_but <- function(ok, t = identity) {
+  held <- attr(ok, "held")
+  if (length(held)) sprintf(t("The study was saved, but not report %s: its change is still unsaved."), paste(held, collapse = ", "))
+}

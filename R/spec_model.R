@@ -69,7 +69,7 @@
   kp <- attr(study, "key_problems")
   attr(study, "key_problems") <- NULL
   list(study = study, outputs = outputs, text = text,
-       where = where, base = NULL, meta = NULL, key_problems = kp)
+       where = where, base = NULL, meta = NULL, key_problems = kp, origin = .saved_origin(outputs))
 }
 
 # tflspec::tfl_sheets_from_spec() with the template reports expanded first
@@ -1398,6 +1398,7 @@
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
     sp$where <- sp$where[names(sp$where) != output_id]
+    sp$origin <- sp$origin[names(sp$origin) != output_id]
     sp$text[[rel]] <- NULL
   } else {
     if (!inherits(output, "tfl_output") || !identical(output$id, output_id)) {
