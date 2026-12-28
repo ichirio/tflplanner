@@ -498,6 +498,7 @@ test_that("a report's ARD program is recorded for its key: a changed series file
   p <- open_study(s$meta$study_id)$planner
   cl <- .study_codelists(p)
   if (is.data.frame(cl) && nrow(cl)) {
+    if ("output_id" %in% names(cl)) cl$output_id <- NA_character_   # (rows of every report)
     cl[[names(cl)[ncol(cl)]]] <- paste0(as.character(cl[[names(cl)[ncol(cl)]]]), "x")
     expect_false(recorded(.ard_rows_by_report(cl)))
   }
@@ -515,7 +516,8 @@ test_that("a report's ARD program is recorded for its key: a changed series file
       x[i + 1L] <- paste0(x[i + 1L], " # changed by a test")
       x
     }),
-    rounding = list(file.path(s$path, "spec", "options.yml"), function(x) sub("^rounding: .*$", "rounding: sas", x)))
+    NULL)
+  edits <- Filter(Negate(is.null), edits)
   for (nm in names(edits)) {
     f <- edits[[nm]][[1L]]
     skip_if_not(file.exists(f))
@@ -525,4 +527,14 @@ test_that("a report's ARD program is recorded for its key: a changed series file
     writeBin(was, f)
     expect_true(recorded(), info = nm)
   }
+  # the study's setting (the rounding), changed in the planner, not yet saved
+  # or saved: the key sees it
+  p <- open_study(s$meta$study_id)$planner
+  hashes_fresh()
+  id <- .ard_report_ids(p)[file.exists(file.path(s$path, study_layout()[["programs_ard"]], vapply(.ard_report_ids(p), .ard_prog_name, "")))][[1L]]
+  lists_of <- .ard_rows_by_report(.study_codelists(p))
+  src <- .ard_src_md5(.ard_hand_over(p), id, s$path)
+  expect_true(.ard_program_recorded(.ard_hand_over(p), id, s$path, lists_of, src))
+  q <- set_study_settings(p, rounding = if (identical(p$spec$study$options$rounding, "r")) "sas" else "r")
+  expect_false(.ard_program_recorded(.ard_hand_over(q), id, s$path, lists_of, src))
 })
