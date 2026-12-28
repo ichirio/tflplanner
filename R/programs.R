@@ -475,7 +475,15 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   # (a report of a kind its template does not make: tflspec's message as the
   # program's one line, which stops -- the study still opens, saves and shows
   # the message; the class, not the text, is matched)
+  # (a report whose template cannot be filled in: its reason, the same way)
   tryCatch(.report_program_made(x, output_id, date, part, todo),
+           tflspec_not_expanded = function(e) {
+             if (!todo && !identical(part, "program")) return(NULL)
+             c(paste0("#  Generated  : ", format(date)), "",
+               paste0("stop(", deparse(paste0("tflplanner: the definition of ", output_id,
+                                              " does not hold: ", conditionMessage(e))),
+                      ", call. = FALSE)"))
+           },
            tflspec_kind_mismatch = function(e) {
              if (!todo && !identical(part, "program")) return(NULL)
              # (a banner line the save's checksum goes after, then the stop)

@@ -203,7 +203,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   tryCatch(.ard_inner_form(.ard_hand_over(x), id), error = function(e) e)
 }
 .ard_inner_form <- function(obj, id = NULL) {
-  get0(".ard_given", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)(obj, id, "the ARD programs")$spec
+  get0(".ard_given", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)(obj, id, "the ARD programs", asked = !is.null(id))$spec
 }
 
 # The fingerprint of each report's ARD definition (tflspec's
