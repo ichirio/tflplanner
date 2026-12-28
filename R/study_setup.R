@@ -148,29 +148,72 @@ study_helpers_code <- function(date = Sys.Date()) {
 
 #' The company's setup code
 #'
-#' The code that opens every study's `programs/study_setup.R` (its part
-#' 1): the company standards' sheet `setup_code`, one line of R a row
-#' ([company_standards()]), with `{STUDY_ID}` filled in.  A new study gets
-#' a copy; a later change to the standards does not change a study made
-#' before.
+#' The code every program of a study runs first: `setup_code.yml` of the
+#' series the study is made with, with `{STUDY_ID}` filled in.  A new study
+#' gets a copy (`programs/company_setup.R`); a later change to the series
+#' does not change a study made before.
 #'
 #' @param study_id The study's id (`{STUDY_ID}`); `NA` leaves it.
-#' @param standards The standards ([company_standards()]).
+#' @param study A study's folder: the code of its copy of its series.
+#' @param series The name of a series ([tflspec::tfl_series_list()]): its
+#'   code.  With neither, the code of the series tflspec ships.
 #' @return The code, one element per line.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' setup_code("ABC-1")  # the company's lines, with the study's id in
+#' setup_code("ABC-1")  # the series' lines, with the study's id in
 #' options(old)
 #' @export
-setup_code <- function(study_id = NA, standards = company_standards()) {
-  d <- standards$setup_code
-  code <- if (is.null(d)) character() else d$code
+setup_code <- function(study_id = NA, study = NULL, series = NULL) {
+  code <- .series_setup(study, series)$setup_code$code
   code[is.na(code)] <- ""
   if (!is.na(study_id)) code <- gsub("{STUDY_ID}", study_id, code, fixed = TRUE)
   code
+}
+
+# The setup code of a study's series (`study`: its folder), of the series
+# named `series`, or (neither, or a study with no copy of one) of the one
+# tflspec ships, as tflspec::tfl_setup_program() takes it: `about`, where it
+# is from, and `setup_code`.  A series that has none is an error saying where
+# it belongs, as for its other part files: there is no other source
+.series_setup <- function(study = NULL, series = NULL) {
+  have <- if (!is.null(study)) .study_series_copy_of(list(spec = list(study = list(dir = study))))$series
+  if (length(have)) {
+    f <- .study_part_file(study, "setup_code")
+    series <- have[[1L]]
+  } else {
+    series <- series %||% tflspec::.style_series_default
+    f <- file.path(.copy_find(series)$path, .setup_part_file)
+    if (!file.exists(f)) {
+      stop("The series ", series, " has no setup code, which every program of a study runs first: put its ",
+           .setup_part_file, " at ", f, ".", call. = FALSE)
+    }
+  }
+  list(about = data.frame(key = "name", value = paste("series", series)),
+       setup_code = tflspec::tfl_read_setup_code(f))
+}
+.setup_part_file <- "setup_code.yml"
+
+# The setup code of the home's standards (`std`; the workbook's sheet
+# setup_code) when somebody has changed it and `series` does not have it: a
+# new study is made with its series' and does not use it, which is said once
+# (`t`: the app's translator).  character() else
+# The sheet comes into a home with the whole workbook -- one a person exported
+# and installed, or written when a TOC's columns are remembered
+# (remember_toc_map()) -- so it may hold what was shipped then, changed by
+# nobody: `.setup_code_shipped`, the .md5_lines() of every text shipped so
+# far.  A new one: its md5 added, the old ones kept (a test asks for it)
+.setup_code_shipped <- "43b0ee0df921e7410cab82cda2800471"
+.home_setup_left <- function(series, std = company_standards(), t = identity) {
+  own <- trimws(std$setup_code$code, "right")
+  if (!length(own) || .md5_lines(own) %in% .setup_code_shipped ||
+      identical(own, trimws(setup_code(series = series), "right"))) {
+    return(character())
+  }
+  sprintf(t("The setup code of the company standards (sheet setup_code) is not used: a study starts with its series' own. Put your lines into %s of the series %s."),
+          .setup_part_file, series)
 }
 
 # The setup code of a standards workbook, checked: Excel's curly quotes
@@ -303,7 +346,7 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 #'
 #' 1. `programs/company_setup.R`, the company's code: [setup_code()],
 #'    copied when the study is made (`company_setup_code()`; its first
-#'    line says when, and which standards).  It is the study's after that:
+#'    line says when, and which series).  It is the study's after that:
 #'    tflplanner never writes it again.
 #' 2. `programs/study_setup.R` (`study_setup_code()`), written by
 #'    tflplanner on every save -- do not edit it: the study's folders
@@ -354,7 +397,9 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 #'   ARD section; `NULL`: none.
 #' @param setup The study's setup code (the study's "Setup code"), written
 #'   once after the company's code; `NA`: none.
-#' @param standards The standards to copy the company's code from.
+#' @param series For the company's code: the name of the series it is copied
+#'   from.  With `study`, a study's folder, it is that study's copy of its
+#'   series; with neither, the series tflspec ships ([setup_code()]).
 #' @return The program, one element per line.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
@@ -398,11 +443,8 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
 
 #' @rdname study_setup_code
 #' @export
-company_setup_code <- function(meta, date = Sys.Date(), standards = company_standards()) {
-  # (a standards list without the setup code: no lines, as setup_code() has it)
-  std <- list(about = standards$about,
-              setup_code = standards$setup_code %||% data.frame(code = character()))
-  tflspec::tfl_setup_program("company_setup", meta = meta, standards = std,
+company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = NULL) {
+  tflspec::tfl_setup_program("company_setup", meta = meta, standards = .series_setup(study, series),
                              layout = study_layout(), date = date)
 }
 
@@ -514,7 +556,7 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
   for (k in c("company", "user")) {
     g <- file.path(root, .study_setup_files()[[k]])
     if (!file.exists(g)) {
-      .write_bytes(.lines_text(if (k == "company") company_setup_code(meta) else .study_user_code()), g)
+      .write_bytes(.lines_text(if (k == "company") company_setup_code(meta, study = root) else .study_user_code()), g)
       rows <- c(rows, list(row(g, "written")))
     }
   }
