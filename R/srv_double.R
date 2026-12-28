@@ -323,7 +323,7 @@
     lf_env$n <- lf_env$n + 1L
     lf_drawn(lf_env$n)
     lf_env$id <- id
-    l <- lf_rows(p, "listings", id)
+    l <- .listing_form_row(p, id)
     lv <- function(k, d = "") if (nrow(l) && !is.na(l[[k]][1L])) l[[k]][1L] else d
     lt <- listing_types()
     # a value the choices do not have (a type of one's own, a dataset not
@@ -383,21 +383,23 @@
       max_rows = if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
   # the form's fields into the report's row: only those changed since drawn
-  # (or last written); the row's other columns (blank_row, wrap, the
-  # figure's ard ...) as they are
+  # (or last written); the row's other columns (blank_row, wrap ...) as they are
   .waiting(session, lf_values, ms = 400, drawn = lf_drawn, apply = function(v) {
     id <- lf_env$id
-    row <- lf_rows(rv$p, v$sheet, id)
-    row$output_id <- NULL
-    if (!nrow(row)) row[1L, ] <- NA
-    row <- row[1L, , drop = FALSE]
     last <- lf_env$last
-    for (k in names(v$values)) {
-      if (!identical(v$values[[k]], last[[k]])) row[[k]] <- v$values[[k]]
+    new <- v$values[!vapply(names(v$values), function(k) identical(v$values[[k]], last[[k]]), NA)]
+    # (a condition or an order typed before a dataset is chosen: written with it)
+    if (!nzchar(v$values$dataset)) {
+      wait <- intersect(names(new), c("where", "sort"))
+      new <- new[setdiff(names(new), wait)]
+      v$values[wait] <- last[wait]
     }
+    if (!length(new)) return()
+    p2 <- guarded(.set_listing_form(rv$p, id, new), note_id = "lf_form_error")
+    if (is.null(p2)) return()
+    shiny::removeNotification("lf_form_error")
     lf_env$last <- v$values
-    p2 <- set_lf_rows(rv$p, v$sheet, id, row)
-    if (!identical(p2$lf, rv$p$lf)) rv$p <- .lf_follow_content(p2, id)
+    if (!identical(p2, rv$p)) rv$p <- p2
   })
   output$lf_cols_box <- shiny::renderUI({
     shiny::req(identical(lf_type(), "listing"))
@@ -432,7 +434,7 @@
           .grid_old(h, lf_cols_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
-    guarded(rv$p <- .lf_follow_content(set_lf_rows(rv$p, "listing_cols", current(), d), current()))
+    guarded(rv$p <- set_lf_rows(rv$p, "listing_cols", current(), d))
   })
   lf_key <- shiny::reactive(paste("lf_listings", input$target, rv$ver, sep = "|"))
   output$hot_lf_listings <- rhandsontable::renderRHandsontable({
@@ -456,7 +458,6 @@
     if (is.null(d)) return()
     p2 <- guarded(set_lf_rows(rv$p, "listings", current(), d))
     if (!is.null(p2)) {
-      p2 <- .lf_follow_content(p2, current())
       # (a grid drawn again says its spare row as an edit: written and drawn
       # once more for it, it would never come to rest)
       if (identical(p2, rv$p)) return()
