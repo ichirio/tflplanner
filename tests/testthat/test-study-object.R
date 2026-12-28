@@ -201,7 +201,7 @@ test_that("after each kind of study edit the object is the one the files give, o
         d <- ard_rows(p, "populations", "")
         set_ard_rows(p, "populations", "", so_add(d, population_id = "NEWP", label = "A new set", dataset = "ADSL"))
       },
-      rounding = function(p) set_study_settings(p, rounding = "r"))
+      rounding = function(p) set_study_settings(p, rounding = if (identical(.forced_rounding(p), "r")) "sas" else "r"))
     for (e in names(edits)) {
       r <- so_cycle(s, edits[[e]])
       expect_gt(length(r$changed), 0L, label = paste(s$meta$study_id, e, "files changed"))
