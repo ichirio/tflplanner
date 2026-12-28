@@ -83,6 +83,34 @@ test_that("a dataset's path is the study's object: data.yml's own line changes",
   expect_identical(gone, "    path: data/adam/advs.rds")
 })
 
+test_that("a population: its label changed, then a row emptied and one added; data.yml's own lines change, the screen shows what the file says", {
+  s <- so_study()
+  d <- ard_rows(s$planner, "populations", "")
+  expect_gt(nrow(d), 1L)
+  d$label[1L] <- "A changed label"
+  r <- so_cycle(s, function(p) set_ard_rows(p, "populations", "", d))
+  expect_identical(r$changed, "spec/data.yml")
+  expect_identical(ard_rows(r$again$planner, "populations", "")$label[1L], "A changed label")
+  expect_true(any(grepl("label: A changed label", r$after[["spec/data.yml"]], fixed = TRUE)))
+  # (only the changed line is another: the rest of the file as it was)
+  expect_length(setdiff(r$after[["spec/data.yml"]], r$before[["spec/data.yml"]]), 1L)
+  # a row taken away
+  d2 <- d[-nrow(d), , drop = FALSE]
+  r <- so_cycle(r$again, function(p) set_ard_rows(p, "populations", "", d2))
+  expect_identical(r$changed, "spec/data.yml")
+  expect_identical(nrow(ard_rows(r$again$planner, "populations", "")), nrow(d2))
+  expect_identical(ard_rows(r$again$planner, "populations", ""), ard_rows(r$study$planner, "populations", ""))
+})
+
+test_that("the ADaM levels' setting is the study's object: set, emptied, saved, opened again", {
+  s <- so_study()
+  st <- ard_rows(s$planner, "study", "")
+  st$value[st$key == "adam_levels"] <- NA
+  r <- so_cycle(s, function(p) set_ard_rows(p, "study", "", st))
+  expect_identical(ard_rows(r$again$planner, "study", ""), ard_rows(r$study$planner, "study", ""))
+  expect_true("# a note at the end" %in% r$after[["study.yml"]])
+})
+
 test_that("the study's view facts are made from the object, and nobody in R/ assigns them", {
   src <- list.files(testthat::test_path("..", "..", "R"), "[.]R$", full.names = TRUE)
   src <- src[!basename(src) %in% c("study_object.R")]

@@ -75,3 +75,14 @@ test_that("a comment at the top of the file stays at the top: spec_version put i
   # (the first key gone)
   expect_identical(.yaml_lines_changed("b: 2", c(top, "a: 1", "b: 2")), c(top, "b: 2"))
 })
+
+test_that("a toc.yml with no report: the last one taken away and the first one added", {
+  with <- c("# the TOC", "spec_version: 3", "outputs:", "  - id: T-1", "    kind: table   # note")
+  none <- c("spec_version: 3", "outputs: []")
+  out <- .yaml_lines_changed(none, with)
+  # (the comment above the first key, which is the same, stays)
+  expect_identical(as.character(out), c("# the TOC", none))
+  expect_identical(.yaml_norm(.yaml_strict(out)), .yaml_norm(.yaml_strict(none)))
+  back <- .yaml_lines_changed(with[-1L], none)
+  expect_identical(as.character(back), with[-1L])
+})
