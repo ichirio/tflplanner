@@ -12,6 +12,8 @@
   sp$study$toc <- toc
   new <- .study_part_lines(sp$study, "toc")
   old <- sp$text[[rel]]
+  # (a file that says no version is not written anew for it)
+  if (length(old) && !any(startsWith(old, "spec_version:"))) new <- new[!startsWith(new, "spec_version:")]
   for (from in names(renamed)) old <- .toc_text_renamed(old, from, renamed[[from]], new)
   x <- .yaml_lines_changed(new, old)
   attr(x, "unmerged") <- NULL
