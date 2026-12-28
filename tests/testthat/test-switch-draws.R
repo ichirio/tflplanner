@@ -101,3 +101,49 @@ test_that("the column header is read once for a report opened, again for its arg
     expect_gt(length(read), 1L)
   }))
 })
+
+test_that("the review is not made or told again for a switch, and is for each thing it is made from", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  made <- told <- 0L
+  review <- study_review
+  local_mocked_bindings(study_review = function(...) {
+    made <<- made + 1L
+    review(...)
+  })
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    env <- environment(session$userData$review_waiting)
+    shiny::observe({
+      session$userData$review_now()
+      told <<- told + 1L
+    })
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    session$elapse(5000)
+    count <- function(...) {
+      made <<- told <<- 0L
+      force(list(...))
+      session$flushReact()
+      session$elapse(3000)
+      c(made, told)
+    }
+    title <- function(v) {
+      p <- rv$p
+      p$outputs$description[p$outputs$output_id == "T-SW-2"] <- v
+      rv$p <- p
+    }
+    expect_identical(count(session$setInputs(target = "T-SW-2")), c(0L, 0L))
+    expect_identical(count(title("Another title")), c(1L, 1L))
+    expect_identical(count(rv$status_ver <- rv$status_ver + 1L), c(1L, 1L))
+    expect_identical(count(rv$ard_ver <- rv$ard_ver + 1L), c(1L, 1L))
+    expect_identical(count(env$review_ver(env$review_ver() + 1L)), c(1L, 1L))
+    expect_identical(count(rv$spec <- c(rv$spec, list(again = TRUE))), c(1L, 1L))
+    expect_identical(count(env$review_deep(list(p = rv$p, rows = NULL))), c(1L, 1L))
+    # an edit while a report is being opened: the last review till it is
+    # open, then the edit's
+    env$review_hold(TRUE)
+    expect_identical(count(title("A third title")), c(0L, 0L))
+    expect_identical(count(env$review_hold(FALSE)), c(1L, 1L))
+  }))
+})
