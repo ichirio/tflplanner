@@ -7,4 +7,4 @@
 "%d errors, %d to check, %d to set by hand","エラー %d・要確認 %d・手で設定 %d"
 "The last preview failed (see Preview).","最後のプレビューが失敗しました（プレビューで確かめてください）。"
 "The reports are being checked","帳票をチェックしています"
-"Not known: its run or its ARD could not be read","不明（実行または ARD の記録を読めませんでした）"
+"Not known: its run or its ARD could not be read","不明（実行または ARD を読めませんでした）"
