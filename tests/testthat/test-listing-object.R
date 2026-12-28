@@ -94,6 +94,56 @@ test_that("a new listing: its dataset makes its data row, in the report's set; a
   expect_identical(lf_rows(p, "listing_cols", "16.9.9")$label, c("Site", "Class/Term"))
 })
 
+test_that("the set chosen for a new listing stands on the data its form makes, and leaves out the others' records", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  home <- local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  # (a subject with adverse events, not of the safety set)
+  f <- file.path(s$path, "data/adam", c("adsl.xpt", "adae.xpt"))
+  adsl <- haven::read_xpt(f[1L])
+  adae <- haven::read_xpt(f[2L])
+  out <- adae$USUBJID[1L]
+  adsl$SAFFL[adsl$USUBJID == out] <- "N"
+  haven::write_xpt(adsl, f[1L])
+  inside <- adae$USUBJID %in% adsl$USUBJID[adsl$SAFFL == "Y"]
+  id <- "L-16-9-8"
+  new <- tflspec::tfl_output(id, "listing", template = list(name = "tflspec_v1/page_standard"))
+  row <- function(p) tflspec::.listing_row(p$spec$outputs[[id]])
+  toc_set <- function(p) unlist(lapply(p$spec$study$toc$outputs, function(e) if (identical(e$id, id)) e$population))
+  # the subjects printed, one for each record
+  printed <- function(p) {
+    p <- set_lf_rows(p, "listing_cols", id, data.frame(vars = "USUBJID", label = "Subject", width = "30"))
+    s$planner <- p
+    pages <- preview_listing(s, id)
+    unlist(lapply(pages, function(g) grep("^[0-9A-Z]+-", trimws(unlist(g$data)), value = TRUE)), use.names = FALSE)
+  }
+  # (from a TOC; from the add dialog)
+  for (p in list(.spec_add_output(s$planner, new, label = id, population = "SAF"),
+                 set_report_population(.spec_add_template(s$planner, new, label = id), id, "SAF"))) {
+    expect_identical(report_population(p, id), "SAF")
+    p <- .set_listing_form(p, id, list(dataset = "ADAE"))
+    expect_identical(row(p)[c("id", "from", "population")], list(id = "adae_sub", from = "ADAE", population = "SAF"))
+    got <- printed(p)
+    expect_false(out %in% got)
+    expect_identical(sort(got), sort(as.character(adae$USUBJID[inside])))
+    # another dataset, then another set, then none: the row, the list and the TOC say the same
+    q <- .set_listing_form(p, id, list(dataset = "ADLB"))
+    expect_identical(row(q)[c("id", "from", "population")], list(id = "adlb_sub", from = "ADLB", population = "SAF"))
+    other <- setdiff(p$ard$populations$population_id, "SAF")[1L]
+    q <- set_report_population(p, id, other)
+    expect_identical(c(row(q)$population, report_population(q, id), toc_set(q)), rep(other, 3L))
+    q <- set_report_population(p, id, NA)
+    expect_null(c(row(q)$population, toc_set(q)))
+    expect_identical(report_population(q, id), NA_character_)
+  }
+  expect_length(printed(q), nrow(adae))
+  # none chosen before the data: none on it
+  q <- set_report_population(.spec_add_output(s$planner, new, label = id, population = "SAF"), id, NA)
+  q <- .set_listing_form(q, id, list(dataset = "ADAE"))
+  expect_null(row(q)$population)
+})
+
 test_that("a template's listing and one of its own code are not changed through the rows", {
   skip_on_cran()
   p <- lo_study()

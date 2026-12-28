@@ -15,7 +15,18 @@ report_population <- function(x, output_id) {
   o <- x$outputs
   v <- if (is.null(o$population)) NA_character_ else
     o$population[match(output_id, o$output_id)]
-  if (length(v) != 1L || .is_blank(v)) NA_character_ else v
+  if (length(v) != 1L || .is_blank(v)) .set_without_data(x, output_id) else v
+}
+# The set of a report that has no data yet: the TOC line's, the one place it
+# is in till the first data row takes it (NA: none; a template with an
+# analysis of its own says its set itself)
+.set_without_data <- function(x, output_id) {
+  o <- if (length(output_id) == 1L && !is.na(output_id)) x$spec$outputs[[output_id]]
+  if (is.null(o) || length(.o_data_items(o)) || !is.null(.tpl_of(x, output_id))) return(NA_character_)
+  for (e in x$spec$study$toc$outputs) {
+    if (identical(as.character(e$id), output_id) && !.is_blank(e$population)) return(as.character(e$population))
+  }
+  NA_character_
 }
 # a listing's row's own set (NA: none, or no listing row)
 .listing_row_set <- function(x, output_id) {

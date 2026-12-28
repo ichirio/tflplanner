@@ -145,7 +145,9 @@
   # (a row named after its dataset takes the new one's name)
   if (moved("dataset")) {
     if (is.na(value("dataset"))) .stop_said(.lf_no_dataset)
-    if (identical(row$id, paste0(tolower(as.character(row$from)), "_sub"))) {
+    # (the set's own, made with the report, is named after both)
+    of <- as.character(row$from)
+    if (row$id %in% c(paste0(tolower(of), "_sub"), .adata_default_name(of, row$population))) {
       ids <- ids[-at]
       row$id <- new_id(value("dataset"))
     }
