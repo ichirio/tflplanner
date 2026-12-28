@@ -33,9 +33,11 @@ ac_keys <- function(o) {
 
 ac_study <- function(id = "R1", more = character(), args = "  categorical: [SEX]") {
   z <- ap_app_study()
-  z$s$planner <- .spec_add_output(z$s$planner, ap_output(list(id = paste0("T-", id), report = c(
-    "template:", "  name: tflspec_v1/t_summary", "  population: SAF", "  by: TRT01A", args, more))),
-    label = "Summary", population = "SAF")
+  for (r in c(id, "R2")) {
+    z$s$planner <- .spec_add_output(z$s$planner, ap_output(list(id = paste0("T-", r), report = c(
+      "template:", "  name: tflspec_v1/t_summary", "  population: SAF", "  by: TRT01A", args, if (r == id) more))),
+      label = "Summary", population = "SAF")
+  }
   suppressMessages(save_study(z$s))
 }
 ac_file <- function(s, id = "T-R1") readLines(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
@@ -168,9 +170,19 @@ test_that("not written before it is whole and right: said at the field, what is 
     expect_match(ac_said(output, cid, "variables"), "NOPE", fixed = TRUE)
     expect_match(ac_said(output, cid), "the report keeps the analysis as it was", fixed = TRUE)
     expect_identical(ac_report(session)$ard$analyses[[1L]]$variables, "AGE")
-    ap_set(session, paste0(cid, "__variables"), "AGE")
-    expect_identical(ac_said(output, cid), "")
+    # (another report asked for: Cancel keeps what is typed; going on lets it go)
+    session$setInputs(target = "T-R2")
+    expect_identical(shiny::isolate(session$userData$current()), "T-R1")
+    session$setInputs(switch_cancel = 1L, target = "T-R1")
+    expect_match(ac_said(output, cid, "variables"), "NOPE", fixed = TRUE)
+    session$setInputs(target = "T-R2")
+    session$setInputs(switch_save = 1L)
+    expect_identical(shiny::isolate(session$userData$current()), "T-R2")
+    expect_length(shiny::isolate(session$userData$leaving_loses()), 0L)
+    expect_length(ac_cards(ac_html(session, output)), 0L)
   })
+  expect_match(paste(ac_file(s), collapse = "\n"), "variables: AGE\n", fixed = TRUE)
+  expect_false(any(grepl("NOPE", unlist(lapply(c("T-R1", "T-R2"), function(id) ac_file(s, id))))))
 })
 
 test_that("an edit and a remove leave the other analyses and the template's as they are, byte for byte", {

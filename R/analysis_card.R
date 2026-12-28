@@ -29,10 +29,18 @@
   a <- o$ard$analyses %||% list()
   if (is.list(a) && !is.object(a) && is.null(names(a))) a
 }
+# (... and the report with them: `a`, NULL or none: out)
+.acard_own_set <- function(o, a) {
+  if (!is.list(o$ard)) o$ard <- list()
+  o$ard$analyses <- if (length(a)) a
+  if (!length(o$ard)) o$ard <- NULL
+  o
+}
 # ... those of its template (with its arguments, and the report's data rows);
 # list(): none, or the report does not resolve yet
 .acard_template <- function(o, study) {
-  o$ard$analyses <- NULL
+  # (with none of its own the report as it is: resolved already for its cards)
+  if (length(.acard_own(o))) o <- .acard_own_set(o, NULL)
   Filter(is.list, .tpl_resolve_kept(o, study)$ard$analyses %||% list())
 }
 
@@ -173,7 +181,7 @@
     lapply(cards, function(card) {
       if (is.null(card$written)) return(.acard_card(card, defs, sources_of(card$item), lang, label))
       shiny::div(
-        class = "rp-card rp-an-file mb-2",
+        class = "rp-card rp-card-open rp-an-file mb-2",
         shiny::div(class = "rp-card-head", shiny::span(class = "rp-card-title", .item_id(card$item)),
                    shiny::span(class = "rp-badge", t("Written in the file")),
                    shiny::span(class = "small text-muted", card$written)),
@@ -240,10 +248,7 @@
 .acard_put <- function(o, k, e) {
   a <- .acard_own(o)
   if (is.null(e)) a <- a[-k] else if (is.na(k)) a <- c(a, list(e)) else a[[k]] <- e
-  if (!is.list(o$ard)) o$ard <- list()
-  o$ard$analyses <- if (length(a)) a
-  if (!length(o$ard)) o$ard <- NULL
-  o
+  .acard_own_set(o, a)
 }
 
 # a name no analysis has: A1, A2 ...
