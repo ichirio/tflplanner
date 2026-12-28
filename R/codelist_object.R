@@ -39,15 +39,42 @@
   out
 }
 
+# The lists `new` made from rows, with what those rows do not say kept from the
+# object's lists `old`: a value's (and a reference's) other keys, matched by
+# variable and value, and `label` / `under` when the rows have no such column
+# (`said`: the columns they have).  A value or a list taken away goes with
+# its keys.
+.codelists_keep_keys <- function(new, old, said) {
+  written <- c("value", intersect(c("label", "under"), said))
+  keep <- function(x, was) c(x, was[setdiff(names(was), c(written, names(x)))])
+  for (v in names(new)) {
+    x <- new[[v]]
+    was <- old[[v]]
+    if (tflspec::.cl_is_ref(x)) {
+      if (tflspec::.cl_is_ref(was) && identical(was$list, x$list)) {
+        new[[v]] <- c(x, was[setdiff(names(was), c("list", "codes", names(x)))])
+      }
+      next
+    }
+    values <- vapply(was, function(i) if (is.list(i)) as.character(i$value %||% NA) else NA_character_, "")
+    new[[v]] <- lapply(x, function(it) {
+      k <- match(it$value, values)
+      if (is.na(k)) it else keep(it, was[[k]])
+    })
+  }
+  new
+}
+
 # The report `id`'s code lists written into its object: `rows` are all of
 # them, as the sheet has them (the lists the report had and `rows` does not
-# have are gone).  The view is made again only where the lists change it.
+# have are gone; a key the rows do not say stays, .codelists_keep_keys()).
+# The view is made again only where the lists change it.
 .spec_put_codelists <- function(p, id, rows) {
   .stop_part(id)
   p <- .spec_ensure(p)
   o <- .spec_output(p, id)
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
-  cl <- .codelists_to_object(rows)
+  cl <- .codelists_keep_keys(.codelists_to_object(rows), o$codelists, names(rows))
   o$codelists <- if (length(cl)) cl else NULL
   .spec_set_output(p, id, o, changes_only = TRUE)
 }

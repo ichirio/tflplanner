@@ -59,3 +59,37 @@ test_that("a preset's rows are cards of the report's object", {
   ch <- Filter(function(it) identical(it$fn, "plan_col_header"), .spec_output(p, "T1")$content)
   expect_length(ch, 1L)
 })
+
+test_that("a code list written keeps the keys its rows do not say, by value", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = c("F", "M"),
+                                        label = c("Female", "Male"), order = c("1", "2")))
+  o <- .spec_output(p, "T1")
+  o$codelists$SEX[[1L]]$mark <- "a"
+  o$codelists$SEX[[2L]]$mark <- "b"
+  p <- .spec_set_output(p, "T1", o)
+  keys <- function(p, key) {
+    x <- .spec_output(p, "T1")$codelists$SEX
+    stats::setNames(vapply(x, function(i) as.character(i[[key]] %||% NA), ""),
+                    vapply(x, function(i) i$value, ""))
+  }
+  rows <- sheet_rows(p, "codelists", "T1")
+  rows$output_id <- NULL
+  # a label edited
+  rows$label[rows$value == "F"] <- "Women"
+  p <- set_codelist(p, "T1", rows)
+  expect_identical(keys(p, "mark"), c(F = "a", M = "b"))
+  expect_identical(keys(p, "label"), c(F = "Women", M = "Male"))
+  # a row added, the order changed
+  rows <- rbind(rows, rows[1L, ])
+  rows$value[3L] <- "U"
+  rows$label[3L] <- "Unknown"
+  rows$order <- c("3", "2", "1")
+  p <- set_codelist(p, "T1", rows)
+  expect_identical(keys(p, "mark"), c(U = NA, M = "b", F = "a"))
+  # a value taken away goes with its keys; typed again it has none
+  p <- set_codelist(p, "T1", rows[rows$value != "F", ])
+  p <- set_codelist(p, "T1", rows)
+  expect_identical(keys(p, "mark"), c(U = NA, M = "b", F = NA))
+})
