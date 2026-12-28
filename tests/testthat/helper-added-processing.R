@@ -57,8 +57,30 @@ ap_form_listing <- function(session, output, o, w) {
   c(if (length(setdiff(names(printed), c("id", "from", "where", "arrange")))) paste0(printed$id, ": ", paste(setdiff(names(printed), c("id", "from", "where", "arrange")), collapse = ",")))
 }
 
+# a first-level listing's columns typed in its columns' grid (the input the page sends, what the grid's edit calls)
+ap_form_columns <- function(session, output, cols) {
+  w <- jsonlite::fromJSON(output$hot_lf_cols, simplifyVector = FALSE)$x
+  hdr <- unlist(w$colHeaders)
+  cls <- unlist(w$rColClasses)
+  cell <- function(v, k) if (identical(unname(cls[k]), "numeric")) suppressWarnings(as.numeric(v)) else v
+  data <- lapply(seq_along(cols), function(i) {
+    lapply(seq_along(hdr), function(k) {
+      v <- cols[[i]]$args[[hdr[k]]]
+      if (is.null(v)) NULL else cell(paste(ap_text(v), collapse = " | "), k)
+    })
+  })
+  ch <- list()
+  for (i in seq_along(cols)) for (k in seq_along(hdr)) if (!is.null(data[[i]][[k]])) ch[[length(ch) + 1L]] <- list(i - 1L, hdr[k], "", data[[i]][[k]])
+  session$setInputs(hot_lf_cols = list(
+    data = data, changes = list(event = "afterChange", changes = ch),
+    params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                  rColClasses = w$rColClasses, rDataDim = list(length(data), length(hdr)))))
+  session$elapse(500)
+  invisible()
+}
+
 # a data row in step 1's form (a report of level 1); what it has no field for: returned
-ap_form_row <- function(session, output, r, n, ren = NULL, first = FALSE) {
+ap_form_row <- function(session, output, r, n) {
   session$setInputs(ard_adata_new = n)
   ap_echo(session, ap_html(output$adata_detail), "adata_[a-z_]*")
   if (!is.null(r$code)) {
@@ -66,16 +88,13 @@ ap_form_row <- function(session, output, r, n, ren = NULL, first = FALSE) {
     return(character())
   }
   session$setInputs(adata_from = r$from)
-  session$setInputs(adata_pop = if (is.null(r$population)) ".none" else paste0("pop:", r$population))
+  if (isTRUE(getOption("ap.leave_set"))) {
+    h <- ap_html(output$adata_detail)
+    cat("OFFERED SET of row", r$id, ": sent =", format(sent_value(h, "adata_pop")), "| shown =", format(shown_value(h, "adata_pop")), "\n")
+  } else session$setInputs(adata_pop = if (is.null(r$population)) ".none" else paste0("pop:", r$population))
   if (identical(as.character(r$subjects_in), "none")) session$setInputs(adata_subj_on = FALSE) else
-    if (!is.null(r$subjects_in)) session$setInputs(adata_subj_on = TRUE, adata_subj = as.character(ren[[as.character(r$subjects_in)]] %||% r$subjects_in))
-  # (a listing's or figure's first row keeps the id the form suggests: a changed one leaves its `analysis:`
-  # block on the old id and Save refuses -- said to the coordinator 12-28; `ren` maps the case's id to it)
-  if (!is.null(ren) && first) {
-    sug <- sent_value(ap_html(output$adata_detail), "adata_id")
-    if (!is.null(sug) && !identical(sug, r$id)) ren[[r$id]] <- sug
-  }
-  if (is.null(ren) || is.null(ren[[r$id]])) session$setInputs(adata_id = r$id)
+    if (!is.null(r$subjects_in)) session$setInputs(adata_subj_on = TRUE, adata_subj = as.character(r$subjects_in))
+  session$setInputs(adata_id = r$id)
   if (!is.null(r$where)) {
     session$setInputs(`adata_cond-to_raw` = n)
     session$setInputs(`adata_cond-raw` = ap_text(r$where))

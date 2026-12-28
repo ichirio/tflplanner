@@ -72,7 +72,6 @@ ap_drive <- function(cases, log = NULL, content = TRUE) {
   for (id in names(cases)) s$planner <- .spec_add_output(s$planner, ap_base(ap_early(O[[id]])), label = id, population = "SAF")
   s <- suppressMessages(save_study(s))
   nofield <- new.env()
-  rens <- new.env()
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
     k <- 0L
@@ -87,12 +86,11 @@ ap_drive <- function(cases, log = NULL, content = TRUE) {
         if (L1 && ap_kind(id) == "listing") {
           e <- ap_form_listing(session, output, O[[id]], w)
           no <- c(no, e)
+          ap_form_columns(session, output, w$content[[1L]]$args$cols)
         } else if (L1) {
-          ren <- if (ap_kind(id) != "table") new.env()
-          rens[[id]] <- ren
           for (d in w$data) {
             k <- k + 1L
-            e <- ap_form_row(session, output, d, k, ren = ren, first = identical(d, w$data[[1L]]))
+            e <- ap_form_row(session, output, d, k)
             if (length(e)) no <- c(no, paste0(d$id, ": ", paste(e, collapse = ",")))
           }
           for (a in w$analyses) {
@@ -110,7 +108,7 @@ ap_drive <- function(cases, log = NULL, content = TRUE) {
           if (length(w$analyses)) no <- c(no, "analyses: no place on the screen")
         }
         # the content (the cards' own write: no form of it is driven here), before Save as the page is used
-        if (content && !is.null(w$content) ) rv$p <- ap_content(rv$p, id, w$content)
+        if (content && !is.null(w$content) && !(L1 && ap_kind(id) == "listing")) rv$p <- ap_content(rv$p, id, w$content)
         NULL
       }, error = function(e) conditionMessage(e))
       if (!is.null(r)) no <- c(no, paste("STOPPED:", r))
@@ -133,12 +131,6 @@ ap_drive <- function(cases, log = NULL, content = TRUE) {
     # (a first-level listing's form is its own, with no rows to write again: what it lacks stays missing)
     if (!length(left) || !is.null(.tpl_of(s2$planner, id)) || ap_kind(id) == "listing") next
     w <- ap_parts(O[[id]])
-    # (the first row kept the id the form suggested: the same in the rows written again)
-    w$data <- lapply(w$data, function(r) {
-      if (!is.null(rens[[id]][[r$id]])) r$id <- rens[[id]][[r$id]]
-      if (!is.null(r$subjects_in) && !is.null(rens[[id]][[as.character(r$subjects_in)]])) r$subjects_in <- rens[[id]][[as.character(r$subjects_in)]]
-      r
-    })
     lid <- sub(": .*$", "", left)
     if (any(lid %in% vapply(w$data, function(r) as.character(r$id), ""))) s2$planner <- set_ard_rows(s2$planner, "analysis_data", id, ap_rows_of(w$data, "analysis_data"))
     if (any(lid %in% vapply(w$analyses, function(r) as.character(r$id), ""))) s2$planner <- set_ard_rows(s2$planner, "analyses", id, ap_rows_of(w$analyses, "analyses"))
