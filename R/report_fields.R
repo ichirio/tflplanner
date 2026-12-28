@@ -13,30 +13,27 @@
 # with no SPEC of the report (a script's, a test's) has only the rows, which
 # its writers keep setting as before.
 
-# What a refusal says (a classed error: a caller that goes on says it and leaves the report)
-.object_refused <- function(msg) {
-  stop(structure(class = c("tflplanner_object_refused", "error", "condition"),
-                 list(message = msg, call = NULL)))
-}
+.rf_template_words <- "%s: its content comes from its template %s: change the template's arguments, or turn the report into code first."
+.rf_no_spec_words <- "%s: the report has no SPEC."
+.rf_shared_words <- "The report %s shares its file %s with others: it cannot be changed here."
 
 # `f(o)` put into the report `id`'s object: the new planner.  NULL only for a
 # planner with no SPEC at all (a script's: the rows alone are its facts).  A
-# report in a file shared with others is refused (.object_refused()), and so
+# report in a file shared with others is refused (.stop_said()), and so
 # is one that has a template to take its content from when `f` changes the
 # content (`content`; its page is the report's own).
 .report_object_put <- function(x, id, f, content = TRUE) {
   if (is.null(x$spec)) return(NULL)
   tp <- if (content) .tpl_of(x, id)
   if (!is.null(tp)) {
-    .object_refused(sprintf(paste0("%s: its content comes from its template %s: change the template's arguments, ",
-                                   "or turn the report into code first."), id, tp$name))
+    .stop_said(.rf_template_words, id, tp$name)
   }
   sp <- .spec_now(x)
   o <- sp$outputs[[id]]
-  if (is.null(o)) .object_refused(sprintf("%s: the report has no SPEC.", id))
+  if (is.null(o)) .stop_said(.rf_no_spec_words, id)
   rel <- sp$where[[id]]
   if (!is.null(rel) && sum(sp$where == rel) > 1L) {
-    .object_refused(sprintf("The report %s shares its file %s with others.", id, rel))
+    .stop_said(.rf_shared_words, id, rel)
   }
   .spec_set_report(x, id, f(o))
 }
@@ -77,20 +74,6 @@
   }
   o$data$steps <- if (is.na(code)) NULL else .tflspec_fn(".steps_from_cell")(code)
   o
-}
-
-# `datasets` as the report's line of the TOC says them (a list; none: the
-# line's key is taken out) -- and the rows made again from it
-.spec_set_toc_datasets <- function(p, output_id, datasets = character()) {
-  toc <- p$spec$study$toc
-  lines <- toc$outputs %||% list()
-  k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) stop(sprintf("%s: the report has no line in the TOC.", output_id), call. = FALSE)
-  datasets <- as.character(datasets)
-  lines[[k]]$datasets <- if (length(datasets)) as.list(datasets)
-  toc$outputs <- lines
-  p$spec <- .spec_put_toc(p$spec, toc)
-  .spec_view_output(p, output_id)
 }
 
 # A table's or listing's rework (the report list's process_code): the object's

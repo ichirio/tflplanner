@@ -1,0 +1,3 @@
+"en","ja"
+"%s: its content comes from its template %s: change the template's arguments, or turn the report into code first.","%s: 内容はテンプレート %s のものです。テンプレートの引数を変えるか、先に帳票をコードにしてください。"
+"%s: the report has no SPEC.","%s: この帳票には SPEC がありません。"

@@ -143,7 +143,7 @@ test_that("the refusals are classed errors, and the old-study migration says it 
   q <- s$planner
   q$spec$where[["F-14-2-2"]] <- q$spec$where[["F-14-2-1"]]
   e <- tryCatch(set_step_code(q, "F-14-2-1", "content", "x <- 1"), error = identity)
-  expect_s3_class(e, "tflplanner_object_refused")
+  expect_s3_class(e, "tflplanner_said")
   expect_match(conditionMessage(e), "shares its file")
   expect_message(m <- .migrate_step_code(q, list(`F-14-2-1` = "plot <- ggplot2::ggplot()"), user = "F-14-2-1"),
                  "not moved into the report")

@@ -87,7 +87,7 @@ set_report_datasets <- function(x, output_id, datasets) {
   ds <- unique(toupper(trimws(as.character(datasets))))
   ds <- ds[!is.na(ds) & nzchar(ds)]
   # (a report with its SPEC: its line of the TOC's file)
-  if (!is.null(x$spec)) return(.spec_set_toc_datasets(.spec_in_step(x), output_id, ds))
+  if (!is.null(x$spec)) return(.set_toc_key(x, "datasets", stats::setNames(list(if (length(ds)) as.list(ds)), output_id)))
   x$outputs$datasets[i] <- if (length(ds)) paste(ds, collapse = " | ") else NA_character_
   x
 }
@@ -302,7 +302,7 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
   # report's (what its own code reads)
   # (a report whose object cannot be written -- one in a file shared with others -- is told and
   # left as it is; the others go on)
-  told <- function(p, id, f) tryCatch(f(p), tflplanner_object_refused = function(e) {
+  told <- function(p, id, f) tryCatch(f(p), tflplanner_said = function(e) {
     message(sprintf("The old code of %s is not moved into the report: %s", id, conditionMessage(e)))
     p
   })

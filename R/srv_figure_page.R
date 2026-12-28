@@ -318,8 +318,8 @@
   # (one on a template, one in a file shared with others) says why, once, quietly (one note, the
   # same id each time: no new toast at each pause of the typing); TRUE: taken in
   put_field <- function(p) {
-    tryCatch({ rv$p <- p; TRUE }, tflplanner_object_refused = function(e) {
-      shiny::showNotification(conditionMessage(e), type = "message", id = "obj_refused", duration = 8)
+    tryCatch({ rv$p <- p; TRUE }, tflplanner_said = function(e) {
+      shiny::showNotification(.error_text(e, t), type = "message", id = "obj_refused", duration = 8)
       FALSE
     })
   }
