@@ -71,6 +71,18 @@
   if (!is.null(was) && !identical(.o_population(was, st), set)) x <- .spec_set_toc_population(x, id, set)
   .spec_set_output(x, id, o)
 }
+# A report's description: its line's `label:` in the TOC and its file's own
+# `label:` (the check asks every report file for one); NA or "": both gone.
+# A report planned in the TOC with no file yet has its line alone.
+.set_report_description <- function(x, id, value) {
+  if (.is_blank(value)) value <- NULL
+  x <- .set_toc_key(x, "label", stats::setNames(list(value), id))
+  o <- x$spec$outputs[[id]]
+  label <- value %||% NA_character_
+  if (is.null(o) || identical(o$label, label)) return(x)
+  o$label <- label
+  .spec_set_output(x, id, o)
+}
 # `x` with what else changed from `before` to `after` (a report's line of the
 # list, the study's datasets), and the attributes `after` carries
 .rest_of <- function(x, before, after, sheets) {

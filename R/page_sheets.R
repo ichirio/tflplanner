@@ -170,31 +170,6 @@ page_lines_from <- function(x, sheet, output_id) {
   out
 }
 
-# A report's own line of a band: set (its text), left out ("(none)"), or
-# gone (back to Standard's line of that number)
-# (the sheets' form of it; set_page_line() of R/page_api.R is the one the
-# Page tab calls, on the spec)
-.set_page_line_sheet <- function(x, sheet, output_id, line, left = NA, center = NA,
-                                right = NA) {
-  d <- .normalize_sheet(x$sheets[[sheet]], sheet)
-  mine <- .is_id(d$output_id, output_id) & d$line %in% line
-  row <- d[0L, , drop = FALSE]
-  row[1L, ] <- NA
-  row$output_id <- output_id
-  row$line <- as.character(line)
-  row$left <- left
-  row$center <- center
-  row$right <- right
-  if (any(mine)) {
-    d[which(mine)[1L], c("left", "center", "right")] <- row[1L, c("left", "center", "right")]
-  } else {
-    d <- rbind(d, row)
-  }
-  rownames(d) <- NULL
-  x$sheets[[sheet]] <- d
-  x
-}
-
 # The tokens a report's page has, nearest level first: name, value, from
 page_tokens_from <- function(x, output_id) {
   d <- .normalize_sheet(x$sheets$tokens, "tokens")

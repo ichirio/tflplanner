@@ -169,3 +169,31 @@ test_that("a plain planner with no SPEC keeps the rows, and nobody else assigns 
   }))
   expect_true(all(sub(":.*", "", hits) %in% c("fig_ard.R", "step_code.R", "report_fields.R", "planner.R")), info = paste(hits, collapse = " "))
 })
+
+test_that("a report's description is written into its object: changed, emptied, saved, opened again", {
+  skip_on_cran()
+  s <- fields_sample()
+  id <- "T-14-1-1"
+  p0 <- s$planner
+  of <- function(p) p$outputs$description[match(id, p$outputs$output_id)]
+  toc <- function(p) .toc_entries(p)[[id]]$label
+  p <- .set_report_description(p0, id, "A new description")
+  expect_identical(of(p), "A new description")
+  expect_identical(toc(p), "A new description")
+  expect_identical(.spec_output(p, id)$label, "A new description")
+  # no other report's file is touched
+  expect_identical(texts(p, "T-14-1-1[.]yml|toc[.]yml"), texts(p0, "T-14-1-1[.]yml|toc[.]yml"))
+  r <- saved_again(s, p)
+  expect_identical(of(r$again), "A new description")
+  expect_identical(.spec_output(r$again, id)$label, "A new description")
+  # the same words again: nothing is written
+  expect_identical(.set_report_description(r$again, id, "A new description")$spec$text, r$again$spec$text)
+  # emptied: gone from the line and from the file
+  q <- .set_report_description(r$again, id, "")
+  expect_true(is.na(of(q)))
+  expect_null(toc(q))
+  expect_true(is.na(.spec_output(q, id)$label %||% NA))
+  r2 <- saved_again(r$s, q)
+  expect_true(is.na(of(r2$again)))
+  expect_true(is.na(.spec_output(r2$again, id)$label %||% NA))
+})
