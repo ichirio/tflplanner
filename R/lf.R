@@ -148,8 +148,8 @@ listing_types <- function() company_standards()$listing_types
 # numbers (ard_source table:<id>) -- that table's for the variables it has
 # none of: the figure shows its arms in the table's order and colours
 .fig_codelists <- function(x, output_id) {
-  cl <- .study_codelists(x)
   src <- .fig_ard_source(x, output_id)
+  cl <- .study_codelists(x, c(output_id, if (identical(src$kind, "table")) src$id))
   if (is.null(cl) || !identical(src$kind, "table")) return(cl)
   tb <- cl[cl$output_id %in% src$id & !cl$variable %in%
              cl$variable[cl$output_id %in% output_id], , drop = FALSE]

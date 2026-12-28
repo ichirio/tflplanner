@@ -590,7 +590,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     report_setup = function() .uses_page_setup(x),
     ard = structure(x$ard, class = "tfl_ard_spec"),
     ard_spec = function() .ard_spec_last(x$ard),
-    codelists = function() .study_codelists(x),
+    codelists = function() .study_codelists(x, if (!is.null(output_id)) .program_reads(x, output_id)),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
     sheets = function() .spec_object_last(x, c(table_sheets(), report_sheets()),
