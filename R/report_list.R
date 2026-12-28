@@ -89,21 +89,25 @@
 }
 
 # That report written under the id `to`, with its file's own lines (its
-# comments and layout; `id:` and `label:` the writer's) where they read as
-# the same report
-.put_report_as <- function(p, output, lines, to) {
+# comments and layout; those of `keys`, which are other now, the writer's)
+# where they read as the same report
+.put_report_as <- function(p, output, lines, to, keys = "id") {
   output$id <- to
   p <- .spec_set_output(p, to, output)
   rel <- p$spec$where[[to]]
-  for (k in c("^id:", "^label:")) {
-    at <- grep(k, lines)
-    new <- grep(k, p$spec$text[[rel]], value = TRUE)
-    if (length(at) == 1L && length(new) == 1L) lines[at] <- new
+  # (a key's lines: its own and the indented ones under it, a long text's)
+  at <- function(x, k) {
+    part <- cumsum(!grepl("^( |$)", x))
+    which(part %in% part[startsWith(x, paste0(k, ":"))])
+  }
+  for (k in keys) {
+    i <- at(lines, k)
+    if (length(i)) lines <- append(lines[-i], p$spec$text[[rel]][at(p$spec$text[[rel]], k)], i[1L] - 1L)
   }
   f <- tempfile("tflplanner-output", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeLines(enc2utf8(lines), f, useBytes = TRUE)
-  # (lines that do not read -- a label on several lines, cut --: the writer's)
+  # (lines that do not read, as a text of another build cut: the writer's)
   back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
   if (identical(back, p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
   .list_from_toc(p)
@@ -150,7 +154,7 @@ copy_output <- function(x, from, to) {
   if (!is.null(plan)) e[[to]]["population"] <- NULL
   p <- .spec_set_toc(r$p, .toc_entry_in(e, own))
   if (!is.null(kept$label)) r$output$label <- kept$label
-  p <- .put_report_as(p, r$output, r$text, to)
+  p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
   # (a token of the copied report's page would win over what is kept)
   over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
   for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
