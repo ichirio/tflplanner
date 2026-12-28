@@ -230,7 +230,7 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
   adata <- as.character(adata %||% character())
   # (the report as tflspec's program reads its set: its data's population)
   ctx <- list(report = list(id = output_id, output = list(data = list(population = pop))),
-              shared = list(ard = structure(x$ard, class = "tfl_ard_spec")))
+              shared = list(ard = x$ard))
   lines(make(ctx, data = adata), adata)
 }
 

@@ -320,7 +320,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
       f_make <- file.path(tmp, "make_ard.R")
       f_made <- file.path(tmp, "ard_made.rds")
       f_objs <- file.path(tmp, "objects.rds")
-      code <- .ard_spec_code(.with_figures(.ard_spec_last(p$ard), p), output_id = output_id, save = FALSE,
+      code <- .ard_spec_code(.ard_hand_over(p), output_id = output_id, save = FALSE,
                              dir = study$path, codelists = .study_codelists(p))
       writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", q(f_made)))), f_make,
                  useBytes = TRUE)

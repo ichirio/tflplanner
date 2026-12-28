@@ -389,7 +389,7 @@
   shiny::observeEvent(input$ard_an_as_code, {
     r <- st_row()
     shiny::req(r)
-    v <- tryCatch(tflspec::tfl_ard_as_custom(structure(rv$p$ard, class = "tfl_ard_spec"),
+    v <- tryCatch(tflspec::tfl_ard_as_custom(.ard_hand_over(rv$p),
                                              r$output_id, r$analysis_id),
                   error = function(e) NULL)
     if (is.null(v) || is.na(v$code)) {

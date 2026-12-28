@@ -1462,10 +1462,11 @@
   })
   # what the Code panel shows, as the save would write it
   ard_code_now <- shiny::reactive({
-    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     msg <- function(x) structure(x, msg = TRUE)
     scope <- input$ard_scope %||% "report"
     id <- ard_target()
+    a <- if (scope == "report" && !is.null(id)) .ard_inner_form_or_error(rv$p, id)
+    if (inherits(a, "error")) return(msg(paste(t("The code cannot be written yet:"), .error_text(a, t))))
     if (scope == "report") {
       if (is.null(id)) return(msg(t("Choose a report above, or in the list on the left (> opens it).")))
       if (!any(a$analyses$output_id %in% id)) {
@@ -1473,14 +1474,14 @@
       }
     }
     tryCatch(switch(scope,
-      report = ard_program_code(a, id, dir = rv$study$path,
+      report = ard_program_code(.ard_hand_over(rv$p), id, dir = rv$study$path,
                                 codelists = .study_codelists(rv$p)),
       setup = {
         # (the study's setup, whose ARD section every ARD program uses)
         i <- .study_setup_inputs(rv$p)
         study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)
       },
-      autoexec = ard_autoexec_code(a)),
+      autoexec = ard_autoexec_code(NULL)),
       error = function(e) msg(paste(
         if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
         t("The code cannot be written yet:"), .error_text(e, t))))

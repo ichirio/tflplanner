@@ -193,7 +193,7 @@ own_function_checks <- function(study) {
     output_id = ".try", analysis_id = "TRY", method = "cards::ard_summary",
     dataset = dataset, population_id = population_id, variables = "TRY_",
     stringsAsFactors = FALSE), "analyses")
-  code <- tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"), part = "body")
+  code <- tflspec::tfl_ard_code(a, part = "body")
   stop_at <- match("# ---- analyses ----", code)
   # the analysis pipes its data into the call: `.ard_try <- adsl_saf |>`
   # (`ard_try` before tflspec#867)

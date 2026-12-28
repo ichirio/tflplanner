@@ -324,7 +324,7 @@
   a$analyses <- .normalize_ard_sheet(data.frame(
     output_id = out, analysis_id = "TRY", method = "cards::ard_summary",
     data = id, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
-  tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"), part = "body"),
+  tryCatch(tflspec::tfl_ard_code(a, part = "body"),
            error = function(e) character())
 }
 
@@ -680,7 +680,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   a$analyses <- .normalize_ard_sheet(data.frame(
     output_id = ".try", analysis_id = "TRY", method = "cards::ard_summary",
     data = id, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
-  code <- tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"),
+  code <- tryCatch(tflspec::tfl_ard_code(a,
                                          part = "body"),
                    error = function(e) NULL)
   if (is.null(code)) return(NULL)

@@ -193,7 +193,7 @@
   once <- function(f) { done <- FALSE; val <- NULL; function() { if (!done) { val <<- f(); done <<- TRUE }; val } }
   spec <- once(function() {
     a <- p$ard
-    if (!is.null(a) && NROW(a$analyses)) tryCatch(.with_figures(.ard_spec(a), p), error = function(e) NULL)
+    if (!is.null(a) && NROW(a$analyses)) tryCatch({ .ard_inner_form(.ard_hand_over(p)); .ard_hand_over(p) }, error = function(e) NULL)
   })
   list(study = study,
        spec = spec,

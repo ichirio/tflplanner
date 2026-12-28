@@ -247,7 +247,7 @@ report_info <- function(x, output_id) {
 .rework_normalize_sheets <- function(x, output_id) {
   sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
   code <- tryCatch(
-    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_object(x)),
+    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_hand_over(x)),
     error = function(e) tryCatch(tflspec::tfl_table_code(sp, output_id, pipe = "|>"),
                                  error = function(e) NULL))
   i <- match("plan <- ard |>", code)
@@ -588,8 +588,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .report_shared <- function(x, output_id = NULL) {
   list(
     report_setup = function() .uses_page_setup(x),
-    ard = function() .ard_object(x),
-    ard_spec = function() .ard_object(x),
+    ard = function() .ard_hand_over(x),
+    ard_spec = function() .ard_hand_over(x),
     codelists = function() .study_codelists(x),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
@@ -604,7 +604,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # tflspec::tfl_normalize_code()
 .normalize_line <- function(x, output_id) {
   sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  tryCatch(tflspec::tfl_normalize_code(sp, .ard_object(x), output_id),
+  tryCatch(tflspec::tfl_normalize_code(sp, .ard_hand_over(x), output_id),
            error = function(e) "data <- normalize_ard(ard)")
 }
 
@@ -693,7 +693,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # report objects as they are now, list(study =, outputs =); where the planner
 # has no object (no study spec) the sheets, which tflspec's door for sheets
 # reads.  One place.
-.ard_object <- function(x) {
+.ard_hand_over <- function(x) {
   sp <- .code_spec(x)
   if (is.null(sp)) return(.ard_spec_last(x$ard))
   list(study = sp$study, outputs = sp$outputs)

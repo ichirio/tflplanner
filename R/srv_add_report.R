@@ -1569,9 +1569,10 @@
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
-    code <- if (any(a$analyses$output_id %in% id)) tryCatch(
-      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+    a <- .ard_inner_form_or_error(rv$p, id)
+    code <- if (inherits(a, "error")) paste(t("The code cannot be written yet:"), .error_text(a, t)) else
+      if (any(a$analyses$output_id %in% id)) tryCatch(
+      ard_program_code(.ard_hand_over(rv$p), id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
       error = function(e) paste(t("The code cannot be written yet:"), .error_text(e, t)))
     shiny::req(!is.null(code))
     paste(code, collapse = "\n")
@@ -1608,9 +1609,9 @@
       ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
       prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))
       ard <- if (.report_uses_ard(rv$p, id)) {
-        a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
-        if (any(a$analyses$output_id %in% id)) {
-          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+        a <- .ard_inner_form_or_error(rv$p, id)
+        if (inherits(a, "error")) a else if (any(a$analyses$output_id %in% id)) {
+          tryCatch(ard_program_code(.ard_hand_over(rv$p), id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
                    error = function(e) e)
         }
       }

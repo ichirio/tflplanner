@@ -246,7 +246,7 @@
         paste0(id, ": the report's program does not read as R: ", trimws(msg))))
     }
     if (!is.null(spec) && id %in% ard_ids) {
-      code <- tryCatch(ard_program_code(.with_figures(spec, p), id, codelists = .study_codelists(p)),
+      code <- tryCatch(ard_program_code(.ard_hand_over(p), id, codelists = .study_codelists(p)),
                        error = function(e) e)
       if (inherits(code, "error")) {
         out <- rbind(out, .problem_rows(.sheet_file("ard", "", ard_file, id), "analyses", "", "",

@@ -63,9 +63,8 @@ tfl_data_facts <- function(data, populations = NULL, conditions = NULL,
   }
   names(data) <- toupper(names(data))
   ard <- NULL
-  if (inherits(populations, "tfl_ard_spec") ||
-      (is.list(populations) && !is.data.frame(populations) &&
-       !is.null(populations$populations))) {
+  if (is.list(populations) && !is.data.frame(populations) &&
+      !is.null(populations$populations)) {
     ard <- tflspec::.ard_spec_shaped(populations)
     populations <- ard$populations
   }

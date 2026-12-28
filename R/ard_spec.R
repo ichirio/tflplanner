@@ -358,28 +358,26 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 # (`ids`: these reports' programs only; `look`: .save_ard_programs()'s)
 .save_ard <- function(p, root, ids = .ard_report_ids(p), look = NULL) {
-  a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
-  a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
-    .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
+  obj <- .ard_hand_over(p)
   problem <- NULL
-  spec <- tryCatch(.ard_spec(a), error = function(e) {
+  inner <- tryCatch(.ard_inner_form(obj), error = function(e) {
     problem <<- conditionMessage(e)
     NULL
   })
-  if (!is.null(spec) && nrow(a$analyses)) {
-    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p),
+  if (!is.null(inner) && nrow(inner$analyses)) {
+    progs <- .save_ard_programs(obj, root, .study_codelists(p),
                                 ids = intersect(.ard_report_ids(p), ids), look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
-  if (nrow(a$analyses)) attr(out, "problem") <- problem
+  if (!is.null(problem)) attr(out, "problem") <- problem
   # (the definition read, NULL when it does not hold: the save writes
   # study_setup.R's ARD section from it, not reading it again -- #738)
-  attr(out, "spec") <- spec
+  attr(out, "spec") <- if (!is.null(inner)) obj
   out
 }
 
@@ -429,11 +427,11 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
 .run_ard <- function(study, output_id = NULL, timeout = 600, warm = FALSE) {
   # (a definition tflspec's check refuses -- a function the installed
   # package has not, say: said as the run's error, nothing run)
-  spec <- tryCatch(.ard_spec(study$planner$ard), tflspec_spec_error = function(e) e)
+  spec <- tryCatch(.ard_inner_form(.ard_hand_over(study$planner), output_id), tflspec_spec_error = function(e) e)
   if (inherits(spec, "error")) {
     return(list(ard = NULL, error = conditionMessage(spec), log = "", seconds = 0, code = character()))
   }
-  code <- .ard_spec_code(.with_figures(spec, study$planner), output_id = output_id,
+  code <- .ard_spec_code(.ard_hand_over(study$planner), output_id = output_id,
                         save = is.null(output_id), dir = study$path,
                         codelists = .study_codelists(study$planner))
   if (is.null(output_id)) code <- .ard_no_collect(code)
@@ -556,26 +554,6 @@ study_ard_rows <- function(study, output_id) {
   .bind_ard_parts(c(list(work_of(setdiff(ids, from_run))), unname(runs)))
 }
 
-# The ARD definition as the fingerprint reads it: the planner's own, with
-# what tflspec's .ard_spec_of_study() puts in -- the study's rounding (a
-# `rounding` row on the study sheet) and its adam_meta -- so that an ARD
-# built in the R console beside the app (tfl_build_ard(save = TRUE)) has the
-# fingerprint the app works out (tflplanner#1336).  `rounding`, `adam_meta`:
-# which of the two go in.  A study with no spec has neither.
-.ard_fp_spec <- function(study, rounding = TRUE, adam_meta = TRUE) {
-  a <- study$planner$ard
-  sp <- study$planner$spec$study
-  if (inherits(sp, "tfl_study_spec")) {
-    # (only a rounding the study sets: tflspec's own default is not a row)
-    rnd <- if (rounding && !is.null(sp$options$rounding)) tflspec::tfl_study_rounding(sp)
-    if (!is.null(rnd) && !"rounding" %in% a$study$key) {
-      a$study <- rbind(a$study, data.frame(key = "rounding", value = rnd, stringsAsFactors = FALSE))
-    }
-    if (adam_meta) a$adam_meta <- tflspec::.adam_meta_used(sp)
-  }
-  structure(a, class = "tfl_ard_spec")
-}
-
 # The fingerprints of the outputs' ARD definitions that are "now", by output
 # (a named list): for each the first is the current one (rounding and
 # adam_meta counted, as tflspec's build has them); then those an ARD made by
@@ -586,12 +564,12 @@ study_ard_rows <- function(study, output_id) {
 # own part of the definition (.ard_hashes()).
 .ard_hash_variants <- function(study, ids) {
   cl <- .study_codelists(study$planner)
-  first <- .ard_fp_spec(study)
-  same <- function(x) identical(unclass(x), unclass(first))
-  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
-                                                 .ard_fp_spec(study, FALSE, FALSE))))
+  obj <- .ard_hand_over(study$planner)
+  # (the variants: with the study's rounding and adam_meta counted, then
+  # without the rounding, then without either)
+  vs <- list(list(TRUE, TRUE), list(FALSE, TRUE), list(FALSE, FALSE))
   h <- lapply(seq_along(vs), function(k) tryCatch(
-    .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
+    .ard_hashes(obj, ids, study$path, cl, tag = paste0("v", k), rounding = vs[[k]][[1L]], adam_meta = vs[[k]][[2L]]),
     error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
   stats::setNames(lapply(ids, function(id) {
     x <- vapply(h, function(y) unname(y[[id]]), "")
