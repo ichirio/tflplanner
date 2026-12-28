@@ -49,13 +49,15 @@ test_that("8-4-8-1: a study whose files are not read is written by no function",
     expect_identical(readLines(x$state), state)
   }
   mine <- s
+  # the report itself edited: written whole, its template, the line and the
+  # comment went
+  mine$planner <- .su_edited(s$planner, "F-14-2-3")
+  refused(save_study(mine, home = x$home, base = s))
   mine$planner <- .su_edited(s$planner)
   refused(save_study(mine, home = x$home))
   refused(save_study(mine, home = x$home, base = s))
   refused(save_study(mine, home = x$home, spec = "overwrite"))
-  # the report itself edited; one more report (every report's file is written then)
-  mine$planner <- .su_edited(s$planner, "F-14-2-3")
-  refused(save_study(mine, home = x$home, base = s))
+  # one more report (every report's file is written then)
   mine$planner <- add_output(s$planner, "NEW-1", process_code = "a <- 1", description = "New")
   refused(save_study(mine, home = x$home, base = s))
   mine <- s
@@ -126,6 +128,10 @@ test_that("8-4-8-1: in the app no way in saves a study whose files are not read,
       if (edit) expect_identical(rv$p$outputs$description[1L], "Edited", info = name)
     }
     way("Save", save = 1)
+    # the report not read itself edited: written whole, its template and lines went
+    rv$p <- .su_edited(rv$saved, "F-14-2-3")
+    way("Save of the report itself", save = 2, edit = FALSE)
+    expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "F-14-2-3"], "Edited")
     # another report chosen, "Save" answered
     ids <- rv$p$outputs$output_id
     session$setInputs(target = ids[1L])
@@ -140,7 +146,7 @@ test_that("8-4-8-1: in the app no way in saves a study whose files are not read,
     expect_identical(closed, 0L)
     # Study settings
     rv$meta$title <- "Another title"
-    way("the study's settings", save = 2, edit = FALSE)
+    way("the study's settings", save = 3, edit = FALSE)
     expect_identical(rv$meta$title, "Another title")
     rv$meta <- rv$saved_meta
     # the official run: with an edit it saves first; without, and a report left
@@ -162,7 +168,7 @@ test_that("8-4-8-1: in the app no way in saves a study whose files are not read,
     writeLines(x$good, x$file, useBytes = TRUE)
     session$setInputs(spec_reload = 1)
     expect_identical(rv$p$outputs$description[1L], "Edited")
-    session$setInputs(save = 3)
+    session$setInputs(save = 4)
     expect_false(session$userData$dirty())
   }))
   s <- .su_open(x)

@@ -252,10 +252,9 @@ test_that("8-4-8-1: a template report with a required value not given yet is unf
   y <- readLines(file.path(x$path, r), encoding = "UTF-8")
   writeLines(append(y, "  gone_arg: yes", grep("name: tflspec_v1/f_rate_plot", y)), file.path(x$path, r), useBytes = TRUE)
   .sb_other(x, r)
-  s <- .sb_open(x)
-  expect_identical(s$spec$status, "invalid")
-  expect_identical(s$spec$problems$file, r)
-  expect_match(s$spec$problems$message, "gone_arg", fixed = TRUE)
+  pr <- .unread_templates(.sb_open(x), c("F-RULE", "F-NONE"))
+  expect_identical(pr$file, r)
+  expect_match(pr$message, "gone_arg", fixed = TRUE)
 })
 
 test_that("8-4-8-1: a study open as last saved, its files not read, is not saved over them", {
