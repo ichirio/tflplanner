@@ -355,6 +355,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     tflspec::.ard_stop("tfl_ai_prepare(ars = ): TRUE (the ARS guide in ai/ars/) or FALSE.")
   }
   dry <- isTRUE(dry_run)
+  # (a study of several series: which one the requests are for, before
+  # anything is written)
+  said <- .ai_series_said(dir)
+  if (!is.null(said)) message(said)
   # a study with a spec/data.yml already: its paths against the ADaM given
   # (#515); data.yml's paths are never changed here (its analysis sets:
   # .ai_toc_sets_add())

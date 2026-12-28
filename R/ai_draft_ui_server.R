@@ -139,6 +139,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
 
     # -- the status line ----------------------------------------------------
+    # (a study of several series: the one the requests are for; none of them
+    # one the AI writes for: why, as the requests' own stop says)
+    series_said <- function() {
+      x <- tryCatch(.ai_series_said(path(), t), error = conditionMessage)
+      if (!is.null(x)) paste0(" | ", x)
+    }
     output$status_line <- shiny::renderUI({
       if (!has_study()) {
         return(shiny::span(class = "text-muted", t("No study open: step 1 can make a new one.")))
@@ -147,7 +153,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       sid <- rv$study$meta$study_id
       if (is.null(r) || !nrow(r)) {
         return(shiny::tagList(shiny::tags$b(sid), " ",
-                              shiny::span(class = "text-muted", t("No requests yet: step 1."))))
+                              shiny::span(class = "text-muted", t("No requests yet: step 1.")), series_said()))
       }
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
@@ -161,7 +167,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                 sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
                 if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
               collapse = "  |  "),
-        " | ", .ai_refs_said(path(), t))
+        " | ", .ai_refs_said(path(), t), series_said())
     })
 
     # -- 6-2-7-3: instruction files of another version -----------------------

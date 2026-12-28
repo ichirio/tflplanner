@@ -82,6 +82,18 @@
   out
 }
 
+# ... of the series the AI writes for (.ai_study_series()): what a request
+# offers.  (An answer may name a template of any of the study's copies: a
+# person adds one by hand, .ai_check_template())
+.ai_templates_offered <- function(kinds, study_dir = NULL) {
+  tt <- .ai_templates_shown(kinds, study_dir)
+  s <- .ai_study_series(attr(tt, "study_dir"))
+  if (is.null(s)) return(tt)
+  out <- tt[startsWith(tt$name, paste0(s, "/")), , drop = FALSE]
+  attr(out, "study_dir") <- attr(tt, "study_dir")
+  out
+}
+
 # A series template's parameters (tfl_arg_defs()) as a list: name, type,
 # choices, required, default, doc, group; read
 # from the study's copy when the template is the study's
@@ -194,7 +206,7 @@
 # alone, a request that offers some, NULL for all)
 .ai_templates_list <- function(kinds = report_types(), short = FALSE,
                                study_dir = NULL, only = NULL) {
-  tt <- .ai_templates_shown(kinds, study_dir)
+  tt <- .ai_templates_offered(kinds, study_dir)
   if (length(only)) tt <- tt[tt$name %in% only, , drop = FALSE]
   from <- attr(tt, "study_dir")
   # (not a template the series marks `ai: false`: a sample of the function
@@ -319,7 +331,7 @@
 # Each example template's name in the study's series (.ai_example_templates):
 # a named character vector, tflspec_v1's name -> "<series>/<name>" (or
 # "<series>/<template>" when none fits); NULL when the study's series is
-# tflspec_v1 or it has none, or several (the examples stay as written).  A
+# tflspec_v1 or it has none (the examples stay as written).  A
 # style fits by its name (a series keeps them); a template by its name, else
 # one of the same kind that takes every argument the tflspec_v1 template
 # has (a renamed copy of it), never one that merely shares the example's
@@ -593,7 +605,7 @@
 .ai_templates_likely <- function(titles, task, n = 3L, study_dir = NULL) {
   w <- .ai_tpl_words(titles)
   kinds <- if (identical(task, "figure")) "figure" else if ("listing" %in% w) "listing" else "table"
-  tt <- .ai_templates_shown(kinds, study_dir)
+  tt <- .ai_templates_offered(kinds, study_dir)
   tt <- tt[tt$ai %in% TRUE, , drop = FALSE]
   if (!nrow(tt) || !length(w)) return(character())
   own <- lapply(seq_len(nrow(tt)), function(i) {

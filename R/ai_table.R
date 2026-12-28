@@ -119,7 +119,7 @@
     out$data_yml <- .ai_data_yml_names(rd(tflspec::.study_file("data")))
     out$defaults_yml <- rd(tflspec::.study_file("defaults"))
     # (the study's series, whose styles a report names: Q-A)
-    # (the study's one copied series, from its folder; tflspec's fold
+    # (the study's copied series the AI writes for, from its folder; tflspec's fold
     # gives its default series for a study read without its folder)
     out$series <- .ai_study_series(d) %||%
       tryCatch(tflspec::.report_fold_series(st), error = function(e) NULL)

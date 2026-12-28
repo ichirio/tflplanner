@@ -66,3 +66,4 @@
 "No dataset is ticked under ""Datasets to send"": tick at least one. No request was written.","「送るデータセット」にチェックがありません。1 つ以上にチェックしてください。依頼は書いていません。"
 "%d of them ask for reports that are not in this workbook, and go: %s. To keep them, cancel and tick ""Add to the earlier requests"".","このうち %d 件は、このワークブックに無い帳票の依頼なので、なくなります: %s。残すときは「取消」を押し、「前の依頼に追加する」にチェックしてください。"
 "The request files as they are now are kept in ai/.backup/.","今の依頼のファイルは ai/.backup/ に残します。"
+"Series for the AI: %s","AI が使うシリーズ: %s"

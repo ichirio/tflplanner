@@ -565,22 +565,36 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
 # -- the copy made after gives them (tflspec reads a copy's tokens under
 # the study's own), never another series'
 .ai_standard_token_lines <- function(dir) {
-  s <- .ai_study_series(dir)
-  if (is.null(s)) return(character())
+  s <- .root_series(dir)
+  if (length(s) != 1L) return(character())
   tk <- .series_options_tokens(file.path(tflspec::.study_series_root(dir), s))
   if (!length(tk)) return(character())
   c(sprintf("# the company's tokens: the series %s's (the header says {COMPANY}, {STATUS})", s),
     .ai_yaml_text(list(tokens = tk)))
 }
 
-# The one series a study has a copy of (spec/series/<series>/series.yml);
-# NULL for none, several or no study
+# The series the AI writes a study's reports for: the one it has a copy of
+# (spec/series/<series>/series.yml); of several tflspec's own (a request is
+# for one series, canon 12-04; which one is said, .ai_series_said()), a stop
+# when it is not among them.  NULL for none or no study.  tflspec's facts
+# read the same (.ai_facts_series())
 .ai_study_series <- function(dir) {
   if (is.null(dir)) return(NULL)
-  root <- tflspec::.study_series_root(dir)
-  s <- if (dir.exists(root)) list.dirs(root, full.names = FALSE, recursive = FALSE) else character()
-  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
-  if (length(s) == 1L) s
+  s <- .root_series(dir)
+  if (length(s) > 1L && tflspec::.style_series_default %in% s) return(tflspec::.style_series_default)
+  if (length(s) > 1L) {
+    stop("The study has several series (", paste(s, collapse = ", "), "), and the AI writes for one: ",
+         tflspec::.style_series_default, ", which is not among them. Copy it into the study ",
+         "(tfl_copy_templates()), or keep one series in the study.", call. = FALSE)
+  }
+  if (length(s)) s
+}
+
+# The line saying which series the AI writes for, of a study of several;
+# NULL for one
+.ai_series_said <- function(dir, t = identity) {
+  if (is.null(dir) || length(.root_series(dir)) < 2L) return(NULL)
+  sprintf(t("Series for the AI: %s"), .ai_study_series(dir))
 }
 
 # The `tokens:` of a series folder's options.yml (a named list; none: empty)
