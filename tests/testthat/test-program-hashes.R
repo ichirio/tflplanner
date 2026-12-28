@@ -501,14 +501,28 @@ test_that("a report's ARD program is recorded for its key: a changed series file
     cl[[names(cl)[ncol(cl)]]] <- paste0(as.character(cl[[names(cl)[ncol(cl)]]]), "x")
     expect_false(recorded(.ard_rows_by_report(cl)))
   }
-  # a file of the series' copy and the study's data catalog changed, one after the other
-  for (f in c(file.path(s$path, "spec", "series", list.files(file.path(s$path, "spec", "series"))[[1L]], "ard_methods.yml"),
-              file.path(s$path, "spec", "data.yml"))) {
+  # a file of the series' copy (its methods, a template), the study's data
+  # catalog (its sets, its populations), its settings (the rounding): changed one
+  # after the other, each makes the program again; put back, it is recorded again
+  series <- file.path(s$path, "spec", "series", list.files(file.path(s$path, "spec", "series"))[[1L]])
+  tpl <- list.files(file.path(series, "templates"), full.names = TRUE)[[1L]]
+  edits <- list(
+    ard_methods = list(file.path(series, "ard_methods.yml"), function(x) c(x, "# changed by a test")),
+    template = list(tpl, function(x) c(x, "# changed by a test")),
+    data_yml = list(file.path(s$path, "spec", "data.yml"), function(x) c(x, "# changed by a test")),
+    population = list(file.path(s$path, "spec", "data.yml"), function(x) {
+      i <- grep("^populations:", x)[1L]
+      x[i + 1L] <- paste0(x[i + 1L], " # changed by a test")
+      x
+    }),
+    rounding = list(file.path(s$path, "spec", "options.yml"), function(x) sub("^rounding: .*$", "rounding: sas", x)))
+  for (nm in names(edits)) {
+    f <- edits[[nm]][[1L]]
     skip_if_not(file.exists(f))
     was <- readBin(f, "raw", file.size(f))
-    cat("\n# changed by a test\n", file = f, append = TRUE)
-    expect_false(recorded(), info = basename(f))
+    writeLines(edits[[nm]][[2L]](readLines(f, warn = FALSE)), f)
+    expect_false(recorded(), info = nm)
     writeBin(was, f)
-    expect_true(recorded(), info = basename(f))
+    expect_true(recorded(), info = nm)
   }
 })
