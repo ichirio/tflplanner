@@ -27,7 +27,7 @@
   if (is.null(root) || !dir.exists(root)) return(company_standards()[[part]])
   f <- .study_part_file(root, part)
   if (is.null(f)) return(.builtin_standards()$settings)
-  key <- paste(f, file.mtime(f))
+  key <- paste(f, .md5_kept(f))
   hit <- .study_part_cache[[part]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
   read <- switch(part, ard_methods = tflspec::tfl_read_ard_methods,
@@ -358,11 +358,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 # (`ids`: these reports' programs only; `look`: .save_ard_programs()'s)
 .save_ard <- function(p, root, ids = .ard_report_ids(p), look = NULL) {
-  a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
-  a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
-    .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
+  a <- .ard_sheets_of(p)
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
   problem <- NULL
@@ -375,6 +373,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
                                 ids = intersect(.ard_report_ids(p), ids), look = look)
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
+    if (is.null(look)) .ard_code_keep(p, root, intersect(.ard_report_ids(p), ids))
   }
   if (nrow(a$analyses)) attr(out, "problem") <- problem
   # (the definition read, NULL when it does not hold: the save writes
@@ -540,12 +539,13 @@ study_ard_rows <- function(study, output_id) {
   for (i in which(!is.na(ok$path))) {
     id <- ids[i]
     now <- .ard_hash_accepted(study, id)
+    made <- .ard_made_now(study, id, stats::setNames(list(now), id))
     r <- wst[wst$output_id == id, , drop = FALSE][1L, ]
-    pth <- .ard_run_current(study, id, ok[i, ], now)
+    pth <- .ard_run_current(study, id, ok[i, ], now, made)
     if (is.na(pth)) next
     # (the working ARD first, but for one the previews would not read while
     # the run's is good: .ard_rows_where())
-    if (identical(.ard_row_state(study, r, now), "built") &&
+    if (identical(.ard_row_state(study, r, now, made), "built") &&
         !identical(.ard_rows_where(study, id, data.frame(output_id = id, state = "built")), pth)) next
     b <- tryCatch(.read_study_ard(.run_ard_file(pth)), error = function(e) NULL)
     if (is.null(b) || !"output_id" %in% names(b)) next
@@ -610,15 +610,18 @@ study_ard_rows <- function(study, output_id) {
 
 # The batch folder of the latest OK run of an output's ARD when that was made
 # from the definition as it is now (its ard_status.csv row has the
-# fingerprint), else NA: the design aids read its rows, read only, when the
-# working ARD does not have them
+# fingerprint) by the program and setup of now (.ard_made_other()), else NA:
+# the design aids read its rows, read only, when the working ARD does not
+# have them
 .ard_run_current <- function(study, id, ok = .latest_ok(study, id, "ard"),
-                             now = .ard_hash_accepted(study, id)) {
+                             now = .ard_hash_accepted(study, id),
+                             made = .ard_made_now(study, id, stats::setNames(list(now), id))) {
   pth <- ok$path[1L]
   if (is.na(pth)) return(NA_character_)
   rs <- .read_ard_status(study, root = pth)
   rs <- rs[rs$output_id == id, , drop = FALSE]
-  if (!nrow(rs) || is.na(now[1L]) || !rs$definition[1L] %in% now) NA_character_ else pth
+  if (!nrow(rs) || is.na(now[1L]) || !rs$definition[1L] %in% now ||
+      .ard_made_other(study, id, rs[1L, ], made, pth)) NA_character_ else pth
 }
 
 # An output's ARD rows are there for the design aids to read: the working
@@ -735,12 +738,13 @@ study_ard_rows <- function(study, output_id) {
 
 # One output's state from its row of ard_status.csv (an NA row: none) and the
 # definition's fingerprint now (`now`: the fingerprints that count as now,
-# .ard_hash_accepted())
-.ard_row_state <- function(study, r, now) {
+# .ard_hash_accepted()), and what it would be made with now (`made`,
+# .ard_made_now()); `root`: the folder the row is of
+.ard_row_state <- function(study, r, now, made, root = study$path) {
   if (is.na(r$output_id)) "not built" else
     if (!is.na(r$error) && nzchar(r$error)) "error" else
       if (!r$definition %in% now ||
-          .setup_changed(.ard_recorded_setup(r), study$path)) "outdated" else "built"
+          .ard_made_other(study, r$output_id, r, made, root)) "outdated" else "built"
 }
 
 # One report's record (a one-row data frame with its output_id) into its
@@ -775,8 +779,9 @@ study_ard_rows <- function(study, output_id) {
 #'
 #' For every output the ARD definition has analyses for: `built` (its rows
 #' are in the study ARD, made from the definition as it is now), `outdated`
-#' (made from an earlier definition, or with another
-#' `programs/study_setup.R` than the one there now), `not built`, or
+#' (made from an earlier definition, or by another program or setup than the
+#' definition gives now: the study's copy of the series' methods, statistics
+#' or functions has changed), `not built`, or
 #' `error` (its last
 #' update failed).  Many people may work on one study: the study ARD is
 #' updated output by output ([update_study_ard()]), and a table is made
@@ -820,6 +825,7 @@ ard_status <- function(study, from = c("working", "run")) {
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
   now_of <- .ard_hash_variants(study, ids)
+  made <- .ard_made_now(study, ids, now_of)
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -831,12 +837,14 @@ ard_status <- function(study, from = c("working", "run")) {
   rows <- lapply(seq_along(ids), function(i) {
     id <- ids[i]
     failed <- FALSE
+    root <- study$path
     if (identical(from, "working")) {
       r <- st[st$output_id == id, , drop = FALSE][1L, ]
     } else {
       pth <- ok$path[i]
       r <- if (is.na(pth)) .ard_status_empty()[1L, ] else {
         if (is.null(seen[[pth]])) seen[[pth]] <<- .read_ard_status(study, root = pth)
+        root <- pth
         seen[[pth]][seen[[pth]]$output_id == id, , drop = FALSE][1L, ]
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
@@ -846,7 +854,7 @@ ard_status <- function(study, from = c("working", "run")) {
     changed <- failed && length(.changed_since_attempt(study, id, att[i, ], id)) > 0L
     if (changed) failed <- FALSE
     state <- if (changed) "outdated" else if (failed) "error" else
-      .ard_row_state(study, r, now)
+      .ard_row_state(study, r, now, made, root)
     err <- if (changed) "" else if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"
     } else if (is.na(r$error)) "" else r$error

@@ -1589,7 +1589,7 @@
     if (identical(report_kind(), "table")) return(identical(preview_state(id), "outdated"))
     k <- tpl_fig_ard()
     !is.null(k) && identical(k$id, id) &&
-      !identical(k$print, tryCatch(.ard_print(current_study(), id), error = function(e) NULL))
+      !identical(k$print, tryCatch(.ard_print(current_study(), id, k$print), error = function(e) NULL))
   }
   # The Data tab (#1234): the code that makes the report's data rows, where
   # its programs have it (the report's, its ARD's: .data_rows_code()), and

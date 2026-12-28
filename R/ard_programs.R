@@ -265,7 +265,9 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   # the code lists and the day are the same: a save after an edit of a table
   # writes the same programs, #417.  Its own part: one report's analysis
   # edited made every report's program again, 6 s of a save, #1203 G3)
-  key <- list(root, Sys.Date(), .code_context$opts)
+  # (and the study's copy of its series: its methods and statistics are read
+  # into the code)
+  key <- list(root, Sys.Date(), .code_context$opts, .ard_standards(), .study_series_md5(root))
   if (!identical(.ard_prog_cache$key, key)) {
     .ard_prog_cache$key <- key
     .ard_prog_cache$code <- list()
