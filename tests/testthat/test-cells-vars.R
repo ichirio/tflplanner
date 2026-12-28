@@ -240,7 +240,7 @@ test_that("copying a company item writes the plan_cells card only: the rest of t
   expect_identical(.study_table_style(.spec_set_study_cells(q2, .cells_study(p)))$text, old)
 })
 
-test_that("a style file with CRLF keeps it when the spec is written", {
+test_that("a spec file with CRLF keeps it when the spec is written", {
   root <- withr_tempdir(environment())
   rel <- "spec/series/tflspec_v1/templates/style_table.yml"
   other <- "spec/outputs/T-1.yml"
@@ -251,8 +251,8 @@ test_that("a style file with CRLF keeps it when the spec is written", {
   p <- list(spec = list(text = stats::setNames(list(c("name: style_table", "content: [a]"), c("id: T-2")), c(rel, other))))
   .spec_write(p, root)
   expect_identical(readBin(file.path(root, rel), "raw", 100L), charToRaw("name: style_table\r\ncontent: [a]\r\n"))
-  # (a report's file as before: LF)
-  expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\n"))
+  # (a report's file keeps its own line end too: CRLF here; a file with LF stays LF)
+  expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\r\n"))
 })
 
 test_that("the plan_cells card of a style file: no arguments, a flow content, the file's own indent, a comment", {

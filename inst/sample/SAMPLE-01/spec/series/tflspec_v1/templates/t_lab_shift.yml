@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_lab_shift.yml -- a report template: the shift of the
 # laboratory reference range category (Low, Normal, High: BNRIND by ANRIND) as
 # t_shift with its defaults changed (spec 3-34-3-8).  The tests (`param`) and

@@ -274,6 +274,10 @@ it to these rules (every agent of tflspec#512 tripped on them):
 `label`: its `id` names it; a note is a YAML comment).
 `population` and `subjects_in` are one or the other; with `code`, only `id`,
 `from` and `population`.
+Every data row that is not the subjects' own row (the one with `population`) names its
+subjects: `subjects_in: <the subjects row's id>`, or `subjects_in: none` for every subject
+of the dataset. A row without it is kept to the subjects of `adsl_sub` when the report has
+such a row, else it reads every subject.
 `arrange` is the rows' order, a list of columns (of the data so far, after `derive`),
 `-COL` for descending (`arrange: [USUBJID, -ASTDT]`): write a listing's sort here, in
 the data, not in `code`; `distinct` then keeps the first row in that order.
