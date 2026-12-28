@@ -5,13 +5,16 @@
 
 skip_if_quick()
 
-so_study <- function(env = parent.frame()) {
+so_study <- function(env = parent.frame(), data = NULL) {
   local_home(env)
   s <- suppressMessages(sample_study_copy())
   # comments and a key of the person's own in study.yml and options.yml
   f <- file.path(s$path, "study.yml")
   x <- readLines(f, encoding = "UTF-8", warn = FALSE)
   writeLines(c("# the person's note on the study", x, "# a note at the end"), f, useBytes = TRUE)
+  if (!is.null(data)) writeLines(data, file.path(s$path, "spec", "data.yml"), useBytes = TRUE)
+  # (a file written by hand is taken in by reading the spec again)
+  if (!is.null(data)) return(suppressMessages(reload_from_spec(s$meta$study_id)))
   suppressMessages(open_study(s$meta$study_id))
 }
 
@@ -74,13 +77,85 @@ test_that("the rounding is options.yml's: its other lines stay", {
 test_that("a dataset's path is the study's object: data.yml's own line changes", {
   s <- so_study()
   d <- ard_rows(s$planner, "datasets", "")
-  d$path[d$dataset == "ADLB"] <- "data/adam/adlb2.xpt"
+  d$path[d$dataset == "ADVS"] <- "data/adam/advs2.rds"
   r <- so_cycle(s, function(p) set_ard_rows(p, "datasets", "", d))
   expect_identical(r$changed, "spec/data.yml")
-  expect_identical(ard_rows(r$again$planner, "datasets", "")$path[d$dataset == "ADLB"], "data/adam/adlb2.xpt")
+  expect_identical(ard_rows(r$again$planner, "datasets", "")$path[d$dataset == "ADVS"], "data/adam/advs2.rds")
   # (the other datasets' lines as they were)
   gone <- setdiff(r$before[["spec/data.yml"]], r$after[["spec/data.yml"]])
-  expect_identical(gone, "    path: data/adam/adlb.xpt")
+  expect_identical(gone, "    path: data/adam/advs.rds")
+})
+
+test_that("a population: its label changed, then a row emptied and one added; data.yml's own lines change, the screen shows what the file says", {
+  s <- so_study()
+  d <- ard_rows(s$planner, "populations", "")
+  expect_gt(nrow(d), 1L)
+  d$label[1L] <- "A changed label"
+  r <- so_cycle(s, function(p) set_ard_rows(p, "populations", "", d))
+  expect_identical(r$changed, "spec/data.yml")
+  expect_identical(ard_rows(r$again$planner, "populations", "")$label[1L], "A changed label")
+  expect_true(any(grepl("label: A changed label", r$after[["spec/data.yml"]], fixed = TRUE)))
+  # (only the changed line is another: the rest of the file as it was)
+  expect_length(setdiff(r$after[["spec/data.yml"]], r$before[["spec/data.yml"]]), 1L)
+  # a row taken away
+  d2 <- d[-nrow(d), , drop = FALSE]
+  r <- so_cycle(r$again, function(p) set_ard_rows(p, "populations", "", d2))
+  expect_identical(r$changed, "spec/data.yml")
+  expect_identical(nrow(ard_rows(r$again$planner, "populations", "")), nrow(d2))
+  expect_identical(ard_rows(r$again$planner, "populations", ""), ard_rows(r$study$planner, "populations", ""))
+})
+
+test_that("an entry nobody touched stays as it is: a population's where map, a comment; a renamed id and a new order keep their entry", {
+  # (the sample's data.yml with one population's condition as a map, a comment above a dataset and at the end of a line)
+  by_hand <- function(x) {
+    x <- unlist(lapply(x, function(l) {
+      if (identical(l, "    where: !r SAFFL == \"Y\"")) return(c("    where:", "      SAFFL: Y"))
+      if (identical(l, "  - dataset: ADSL")) return(c("  # the subject-level data", l))
+      if (identical(l, "    label: Safety Analysis Set")) return(paste0(l, "   # the SAP"))
+      l
+    }))
+    x
+  }
+  f <- file.path(testthat::test_path("..", "..", "inst", "sample", "SAMPLE-01", "spec", "data.yml"))
+  txt <- by_hand(readLines(f, encoding = "UTF-8", warn = FALSE))
+  expect_true(all(c("      SAFFL: Y", "  # the subject-level data", "    label: Safety Analysis Set   # the SAP") %in% txt))
+  s <- so_study(data = txt)
+  d <- ard_rows(s$planner, "populations", "")
+  expect_identical(d$population_id, c("SAF", "SCRF", "ENR"))
+  d$label[d$population_id == "SCRF"] <- "Screen failures"
+  r <- so_cycle(s, function(p) set_ard_rows(p, "populations", "", d))
+  after <- r$after[["spec/data.yml"]]
+  expect_identical(setdiff(after, txt), "    label: Screen failures")
+  expect_identical(setdiff(txt, after), "    label: Screen Failures")
+  # (the map where of the one nobody touched, comment and all)
+  expect_true(all(c("    where:", "      SAFFL: Y", "    label: Safety Analysis Set   # the SAP", "  # the subject-level data") %in% after))
+  # a renamed id: its entry, where map and all (not saved: a report still names the old id)
+  p <- r$again$planner
+  d <- ard_rows(p, "populations", "")
+  d$population_id[d$population_id == "SAF"] <- "SAFX"
+  q <- set_ard_rows(p, "populations", "", d)
+  now <- q$spec$text[["spec/data.yml"]]
+  expect_identical(setdiff(now, after), "  - id: SAFX")
+  expect_true(all(c("    where:", "      SAFFL: Y", "    label: Safety Analysis Set   # the SAP") %in% now))
+  # a new order: the same lines, the entries in the new order
+  d <- ard_rows(p, "populations", "")
+  q <- set_ard_rows(p, "populations", "", d[rev(seq_len(nrow(d))), , drop = FALSE])
+  expect_setequal(q$spec$text[["spec/data.yml"]], after)
+  expect_identical(ard_rows(q, "populations", "")$population_id, c("ENR", "SCRF", "SAF"))
+  # a row taken away and one added
+  q <- set_ard_rows(p, "populations", "", rbind(d[-2L, , drop = FALSE], transform(d[1L, , drop = FALSE], population_id = "NEWP", label = "A new set", where = NA)))
+  now <- q$spec$text[["spec/data.yml"]]
+  expect_false(any(grepl("Screen failures", now, fixed = TRUE)))
+  expect_true(all(c("    where:", "      SAFFL: Y", "  - id: NEWP", "    label: A new set") %in% now))
+})
+
+test_that("the ADaM levels' setting is the study's object: set, emptied, saved, opened again", {
+  s <- so_study()
+  st <- ard_rows(s$planner, "study", "")
+  st$value[st$key == "adam_levels"] <- NA
+  r <- so_cycle(s, function(p) set_ard_rows(p, "study", "", st))
+  expect_identical(ard_rows(r$again$planner, "study", ""), ard_rows(r$study$planner, "study", ""))
+  expect_true("# a note at the end" %in% r$after[["study.yml"]])
 })
 
 test_that("the study's view facts are made from the object, and nobody in R/ assigns them", {
