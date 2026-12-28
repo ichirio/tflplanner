@@ -751,6 +751,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     unlink(now$dir, recursive = TRUE)
     return(NULL)
   }
+  # (a `program:` the study's file says -- the retired default too, which the view shows as a
+  # blank row, so the bridge does not write it -- is the object's: one report, one program by
+  # either path.  `[["program"]]`: `$program` would take `program_dir`)
+  new$study$study$settings[["program"]] <- sp$study$study$settings[["program"]]
   attr(new, "bridged") <- now$dir
   new
 }

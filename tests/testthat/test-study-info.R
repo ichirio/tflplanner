@@ -46,6 +46,21 @@ test_that("a new study's company tokens are spec/options.yml's; study.yml says o
   expect_identical(opt2$tokens, opt$tokens)
 })
 
+test_that("a study made before, with a study field's copy in study.yml's tokens, opens, saves and runs", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- file.path(s$path, "study.yml")
+  lines <- readLines(f, encoding = "UTF-8")
+  at <- which(lines == "tokens:")
+  .write_lf(append(lines, "  STUDY_ID: OLD-1", after = at), f)
+  s <- suppressMessages(open_study(s$meta$study_id))
+  s <- suppressMessages(save_study(s))
+  expect_false(any(.study_field_tokens() %in% names(yaml::read_yaml(f)$tokens)))
+  r <- suppressMessages(run_batch(s, only = "T-14-1-1"))
+  expect_true(all(r$status %in% "OK"))
+})
+
 test_that("editing a field or Save does not put up the busy veil", {
   js <- .updating_js
   expect_match(js, "textarea, select", fixed = TRUE)
