@@ -872,7 +872,7 @@
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
     shown <- tryCatch(.spec_now(.study_spec_keys(mine)), error = function(e) NULL)
-    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops),
+    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
                     shiny::showModal(.save_stops_modal(e$stops, t))
@@ -927,7 +927,22 @@
     bnew$ids <- character()
     merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
     s$planner_saved <- NULL
-    if (same) {
+    # (a report held back: saved as it was, the change still here, unsaved)
+    kept_back <- s$held
+    s$held <- NULL
+    if (length(kept_back)) {
+      u <- .study_units(list(meta = s$meta, planner = mine))
+      k <- intersect(as.vector(outer(c("report:", "entry:"), names(kept_back), paste0)), names(u))
+      merged <- length(setdiff(.changed_units(u, .study_units(s)), k)) > 0L
+      mine <- .put_units(s, u[k], attr(u, "ids"))$planner
+      for (id in names(kept_back)) {
+        notify(.save_refused_text(kept_back[[id]], mine, rv$saved, t, held = id), "error", .error_note_id(kept_back[[id]]))
+      }
+    }
+    if (length(kept_back)) {
+      rv$study <- s
+      rv$p <- mine
+    } else if (same) {
       .set_quiet(rv, "study", s)
       .set_quiet(rv, "p", s$planner)
     } else {

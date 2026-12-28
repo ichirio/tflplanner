@@ -89,9 +89,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # `first`: what the caller itself writes in the study's spec/ (an import's
 # series), done as the save's first write, so that it is put back with it;
 # `stops`: "ask" stops a save that would make programs newly stop
-# (R/save_stops.R)
+# (R/save_stops.R); `hold`: a report whose program cannot be written stays as
+# it was saved, the rest is saved (.hold_back(); the result's `held` says which)
 .save_study <- function(study, home, base = NULL, spec = "check", fill_widths = FALSE,
-                        first = NULL, stops = "save") {
+                        first = NULL, stops = "save", hold = FALSE) {
   # (a save of this folder that did not finish is put back first; one going
   # on stops this one)
   .check_unfinished_save(study$path)
@@ -100,6 +101,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
   root <- study$path
+  study$held <- NULL
+  if (hold) {
+    study <- .hold_back(study)
+    p <- study$planner
+  }
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   lay <- study_layout()
@@ -253,6 +259,34 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # the reports with no `ard`, said one a line, or NULL (the app says it)
   study$ard_no_ard <- ard_no_ard
   invisible(study)
+}
+
+# The study with each changed report whose program cannot be written as its
+# file has it (one that is new: without it), so that the others are saved.
+# `held`: the errors, by the reports' ids.  When the error is not of a changed
+# report alone, or nothing else changed, the save stops with it as before.
+.hold_back <- function(study) {
+  root <- study$path
+  p <- .spec_in_step(study$planner)
+  sp <- p$spec
+  changed <- names(sp$where)[!vapply(names(sp$where), function(id) {
+    .spec_file_same(root, sp$where[[id]], sp$text[[sp$where[[id]]]])
+  }, NA)]
+  .use_study(root)
+  why <- .code_hash_pass(lapply(stats::setNames(nm = changed), function(id) tryCatch({
+    .program_code_last(p, id)
+    NULL
+  }, error = identity)))
+  why <- Filter(Negate(is.null), why)
+  if (!length(why)) return(study)
+  there <- .study_units(list(meta = .read_meta(root)), .spec_load(root))
+  now <- .study_units(study, sp)
+  k <- as.vector(outer(c("report:", "entry:"), names(why), paste0))
+  k <- intersect(k, .changed_units(there, now))
+  if (setequal(k, .changed_units(there, now))) stop(why[[1L]])
+  study <- .put_units(study, stats::setNames(there[k], k), attr(there, "ids"))
+  study$held <- why
+  study
 }
 
 # The files a save may write: study.yml, and what is under spec/ and
