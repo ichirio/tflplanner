@@ -125,27 +125,10 @@ set_page_value <- function(x, col, value, output_id = NA_character_) {
   format(v / 2)
 }
 
-# Set a study token (NA or "": no row); only that row changes
+# Set a study token (NA or "": the key is taken away): study.yml's `tokens:`,
+# only that key's line changes (R/study_object.R)
 set_study_token <- function(x, name, value) {
-  d <- x$sheets$tokens
-  i <- which(is.na(d$output_id) & trimws(d$name) == name)
-  if (is.na(value) || !nzchar(trimws(value))) {
-    if (length(i)) d <- d[-i, , drop = FALSE]
-  } else if (length(i)) {
-    d$value[i[1L]] <- value
-  } else {
-    # after the study's other rows, before the reports'
-    at <- sum(is.na(d$output_id))
-    row <- d[0L, , drop = FALSE]
-    row[1L, ] <- NA
-    row$name <- name
-    row$value <- value
-    d <- rbind(d[seq_len(at), , drop = FALSE], row,
-               d[setdiff(seq_len(nrow(d)), seq_len(at)), , drop = FALSE])
-  }
-  rownames(d) <- NULL
-  x$sheets$tokens <- d
-  x
+  .spec_set_study_value(x, c("tokens", name), value)
 }
 
 # A field's label with the token it fills, small and pale after it (fixed,

@@ -11,7 +11,8 @@ hdr_toc_map <- c(output_id = "No.", type = "Kind", label = "Label",
                  title = "Title", population = "Population")
 
 test_that("a study token is one row of the tokens sheet, set and cleared", {
-  x <- new_planner()
+  # (a token is the study's object's: a planner with its spec, not the bare view)
+  x <- .spec_ensure(new_planner(), list(study_id = "ABC-1"))
   expect_identical(study_token(x, "COMPANY"), NA_character_)
   x <- set_study_token(x, "COMPANY", "Acme")
   x <- set_study_token(x, "STUDY_ID", "ABC-1")
