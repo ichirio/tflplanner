@@ -619,8 +619,9 @@ studies_root <- function(home = tflplanner_home()) {
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner),
-       # (in one order: the folder's list and a save's differ in it)
-       text = text[order(names(text), method = "radix")])
+       # (in one order: the folder's list and a save's differ in it; none for
+       # a planner whose files do not read: .study_of_state() then has none)
+       text = if (length(text)) text[order(names(text), method = "radix")])
 }
 
 # A planner's sheets as the state keeps them (.planner_from_state() reads
