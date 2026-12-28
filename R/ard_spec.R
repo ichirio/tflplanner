@@ -447,11 +447,16 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
   # objects it makes glanced at where they were made: the analysis step's
   # list, #1290)
   objs <- file.path(tmp, "objects.rds")
+  # (the study's: each report's working ARD is made by this code, not by its
+  # program on disk; what it is made from is kept as .update_study_ard() does)
+  ids <- if (is.null(output_id)) .ard_report_ids(study$planner)
+  made_from <- lapply(stats::setNames(nm = ids), function(id) tryCatch(.ard_print(study, id), error = function(e) NULL))
   px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f, warm = warm)
   ok <- file.exists(res)
+  for (id in if (ok) ids) .keep_work_ard(study, id, made_from[[id]])
   list(ard = if (ok) readRDS(res),
        objects = if (ok && file.exists(objs)) readRDS(objs),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],
