@@ -974,7 +974,7 @@
                                         width = "100%"),
         levels = shiny::selectizeInput(
           id, lab, c(stats::setNames("", dflt_lab),
-                     unique(c(v, .level_choices(vars, sheet_rows(rv$p, "codelists", current() %||% NA), d)))),
+                     unique(c(v, .level_choices(vars, .study_codelists(rv$p, current() %||% NA), d)))),
           selected = v %||% "", multiple = FALSE, width = "100%",
           options = list(create = TRUE)),
         formula = shiny::div(

@@ -69,6 +69,11 @@ test_that("a level field offers the code lists (as the ARD has them), else the d
   # the labels, which the ARD holds
   cl$label <- c("Male", "Female")
   expect_identical(.level_choices(c("SEX", "RACE"), cl, d), c("Female", "Male", "A", "B"))
+  # a study's list taken by name: its codes in its order, then the data's others
+  cl$open <- TRUE
+  expect_identical(.level_choices("SEX", cl, d), c("F", "M", "U"))
+  cl$order <- c("1", "2")
+  expect_identical(.level_choices("SEX", cl, d), c("M", "F", "U"))
 })
 
 test_that("the form picks a function, fills its arguments and writes args", {
