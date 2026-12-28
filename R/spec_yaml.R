@@ -47,7 +47,9 @@
   }
   p <- .planner_from_spec(sp$study, sp$outputs)
   p$spec <- sp
-  p
+  # (the view made from the object, in step with it: the program of a report is the object's
+  # -- a `program:` its file says is used -- whichever way the planner was made)
+  .spec_ensure(p)
 }
 
 # What tflspec's tfl_yaml_from_sheets() writes the YAML spec from: the
