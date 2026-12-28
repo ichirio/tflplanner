@@ -38,7 +38,7 @@
     cond <- structure(class = c("tflplanner_conflict", "error", "condition"),
       list(message = paste0(
         "Someone else saved changes to the same part(s) since you opened the study: ",
-        paste(clash, collapse = ", "),
+        paste(unique(.part_labels(clash)), collapse = ", "),
         ".  Open the study again to see them (your unsaved changes to those parts would be lost)."),
         call = NULL, parts = clash))
     stop(cond)
