@@ -556,6 +556,13 @@ test_that("a change to study_setup.R's page section marks the reports outdated, 
   # the ARD section changed: the ARD outdated too
   insert_after_line(sp, "# ==== ARD:", "options(digits = 5)")
   expect_false(identical(.study_setup_hash(s$path), ard_fp))
+  # (by hand in the generated file, which the next save writes anew: the ARD
+  # is held to the setup the SPEC gives, R/ard_made_from.R; one made with the
+  # edited file is outdated)
+  expect_equal(ard_status(s)$state, "built")
+  edited <- .read_ard_status(s)
+  edited$setup <- .study_setup_hash(s$path)
+  .write_ard_record(s, edited[c("output_id", "definition", "built", "rows", "error", "setup")])
   expect_equal(ard_status(s)$state, "outdated")
   # a record of study_setup.R alone (made before): held to it alone
   old <- paste(unname(tools::md5sum(.study_setup_present(s$path))), collapse = "+")
