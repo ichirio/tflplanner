@@ -3,7 +3,7 @@
 # that attaches only what programs/study_setup.R attaches and finds the
 # packages through R_LIBS -- every kind of report the app makes: the
 # sample's tables, figures and listing; tables from templates converted to
-# code and a listing started from the data; one report set's run; a report
+# code and a listing of l_records; one report set's run; a report
 # adopted from the AI's draft;
 # every template of the series.  A report that fails for a known reason of
 # tflspec's (its message below) is skipped, so the test runs it again once
@@ -151,7 +151,7 @@ e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$po
   .spec_add_output(p, b, label = name, population = population)
 }
 
-test_that("tables from templates converted to code and a listing started from the data run; a report set's run makes its own", {
+test_that("tables from templates converted to code and a listing of l_records run; a report set's run makes its own", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
@@ -165,11 +165,16 @@ test_that("tables from templates converted to code and a listing started from th
   p <- e2e_tpl_code(p, "C-AEGR", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
                                                                  worst_var = "AESEV",
                                                                  worst_levels = c("MILD", "MODERATE", "SEVERE")))
+  # the listing as the app adds one now: a report of l_records, converted to code
+  p <- e2e_tpl_code(p, "F-LAE", "tflspec_v1/l_records", list(
+    population = "SAF", from = "ADAE",
+    columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV"))),
+    kind = "listing")
   p <- .set_report_batches(p, "C-DM", "Topline")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   # (code reports: no template left in their files, only their style)
-  for (id in c("C-DM", "C-AE", "C-AEGR")) {
+  for (id in c("C-DM", "C-AE", "C-AEGR", "F-LAE")) {
     o <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
     expect_false(.names_template(o, s$path), info = id)
   }
@@ -183,7 +188,7 @@ test_that("tables from templates converted to code and a listing started from th
   expect_true(all(r$status == "OK"))
   # every report
   e2e_run(s)
-  e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR")))
+  e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR", "F-LAE")))
 })
 
 test_that("a report adopted from the AI's draft is in the run and runs", {
@@ -192,8 +197,8 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_libs()
   st <- e2e_study("AI-2", c("adsl"), home)
   s <- suppressMessages(open_study("AI-2", home = home))
-  s$planner <- start_summary_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
-                           group = "TRT01A", variables = c("AGE", "SEX"))
+  s$planner <- e2e_tpl_code(s$planner, "F-DM", "tflspec_v1/t_summary", list(
+    population = "SAF", by = "TRT01A", continuous = "AGE", categorical = "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # the AI's draft of another report: that report's file under a new id
   o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
@@ -214,8 +219,8 @@ test_that("an adopted draft without a label: the list's title fills it, and a re
   e2e_libs()
   st <- e2e_study("AI-3", c("adsl"), home)
   s <- suppressMessages(open_study("AI-3", home = home))
-  s$planner <- start_summary_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
-                           group = "TRT01A", variables = c("AGE", "SEX"))
+  s$planner <- e2e_tpl_code(s$planner, "F-DM", "tflspec_v1/t_summary", list(
+    population = "SAF", by = "TRT01A", continuous = "AGE", categorical = "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # two drafts of that report with no `label:`; the list of reports has a title for one
   o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
@@ -242,7 +247,6 @@ test_that("an adopted draft without a label: the list's title fills it, and a re
   bp <- if (dir.exists(run$batch)) run$batch else file.path(s$path, run$batch)
   iss <- utils::read.csv(file.path(bp, "issues.csv"), colClasses = "character")
   w <- iss[iss$level == "warning" & grepl("has no title", iss$text), , drop = FALSE]
-  # (F-DM, made here with no description, has none either)
   expect_true("A-NONE" %in% w$output_id)
   expect_false("A-TITLED" %in% w$output_id)
   e2e_expect_ok(e2e_results(s, c("F-DM", "A-TITLED", "A-NONE")))
