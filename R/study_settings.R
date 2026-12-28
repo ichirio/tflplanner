@@ -64,17 +64,10 @@ set_study_settings <- function(x, rounding = NULL, treatment = NULL, company = N
   blank <- function(v) length(v) != 1L || is.na(v) || !nzchar(trimws(as.character(v)))
   if (!is.null(rounding)) {
     v <- if (blank(rounding)) NA_character_ else trimws(as.character(rounding))
-    if (is.null(x$spec)) {
-      if (!is.na(v) && !v %in% c("sas", "r")) {
-        stop("The study's rounding is \"sas\" or \"r\", not \"", v, "\".", call. = FALSE)
-      }
-      x$study[["rounding"]] <- v
-    } else {
-      x <- .spec_set_rounding(x, v)
-    }
+    x <- .spec_set_rounding(x, v)
   }
   if (!is.null(treatment)) {
-    x$study[["treatment"]] <- if (blank(treatment)) NA_character_ else trimws(treatment)
+    x <- .spec_set_study_value(x, c("settings", "treatment"), if (blank(treatment)) NA_character_ else trimws(treatment))
   }
   words <- list(COMPANY = company, ANALYSIS_TYPE = analysis_type)
   for (k in names(words)) {
@@ -139,7 +132,6 @@ study_setup_text <- function(x) {
 #' @rdname study_setup_text
 #' @export
 set_study_setup_text <- function(x, code) {
-  x$setup <- if (length(code) != 1L || is.na(code) || !nzchar(trimws(code))) NA_character_ else
-    as.character(code)
-  x
+  .spec_set_study_value(x, "setup", if (length(code) != 1L || is.na(code) || !nzchar(trimws(code)))
+    NA_character_ else as.character(code))
 }

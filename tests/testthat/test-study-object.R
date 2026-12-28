@@ -1,0 +1,98 @@
+# The study's own parts are objects (tflplanner#1513, step 4): a screen changes the
+# study's object, a save writes the lines of what changed, nothing of the file's
+# comments or other keys is lost, and the view's study facts are made from the
+# object.  Each field: changed, emptied, saved, opened again.  Fictional data only.
+
+skip_if_quick()
+
+so_study <- function(env = parent.frame()) {
+  local_home(env)
+  s <- suppressMessages(sample_study_copy())
+  # comments and a key of the person's own in study.yml and options.yml
+  f <- file.path(s$path, "study.yml")
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  writeLines(c("# the person's note on the study", x, "# a note at the end"), f, useBytes = TRUE)
+  suppressMessages(open_study(s$meta$study_id))
+}
+
+so_files <- function(s) {
+  root <- s$path
+  f <- c("study.yml", file.path("spec", c("data.yml", "options.yml", "defaults.yml", "toc.yml")))
+  f <- f[file.exists(file.path(root, f))]
+  stats::setNames(lapply(f, function(r) readLines(file.path(root, r), encoding = "UTF-8", warn = FALSE)), f)
+}
+
+# the study changed by `edit`, saved, and opened again: the files and the study
+so_cycle <- function(s, edit) {
+  before <- so_files(s)
+  s$planner <- edit(s$planner)
+  s <- suppressMessages(save_study(s))
+  after <- so_files(s)
+  again <- suppressMessages(open_study(s$meta$study_id))
+  list(study = s, again = again, before = before, after = after,
+       changed = names(after)[!vapply(names(after), function(n) identical(after[[n]], before[[n]]), NA)])
+}
+
+test_that("a study token: changed, emptied, saved, opened again; only study.yml's lines change, its comments stay", {
+  s <- so_study()
+  r <- so_cycle(s, function(p) set_study_token(p, "COMPANY", "Fictional Pharma"))
+  expect_identical(r$changed, "study.yml")
+  expect_identical(study_token(r$again$planner, "COMPANY"), "Fictional Pharma")
+  expect_true("# the person's note on the study" %in% r$after[["study.yml"]])
+  expect_true("# a note at the end" %in% r$after[["study.yml"]])
+  r2 <- so_cycle(r$again, function(p) set_study_token(p, "COMPANY", NA))
+  expect_true(is.na(study_token(r2$again$planner, "COMPANY")))
+  expect_identical(r2$changed, "study.yml")
+  expect_true("# a note at the end" %in% r2$after[["study.yml"]])
+})
+
+test_that("the treatment variable and the setup code: changed, emptied, saved, opened again", {
+  s <- so_study()
+  r <- so_cycle(s, function(p) set_study_settings(p, treatment = "TRT01P"))
+  expect_identical(r$changed, "study.yml")
+  expect_identical(.study_setting(r$again$planner, "treatment"), "TRT01P")
+  r <- so_cycle(r$again, function(p) set_study_settings(p, treatment = ""))
+  expect_true(is.na(.study_setting(r$again$planner, "treatment")))
+  r <- so_cycle(r$again, function(p) set_study_setup_text(p, "library(dplyr)"))
+  expect_identical(study_setup_text(r$again$planner), "library(dplyr)")
+  expect_true("# a note at the end" %in% r$after[["study.yml"]])
+  r <- so_cycle(r$again, function(p) set_study_setup_text(p, ""))
+  expect_true(is.na(study_setup_text(r$again$planner)))
+})
+
+test_that("the rounding is options.yml's: its other lines stay", {
+  s <- so_study()
+  f <- file.path(s$path, "spec", "options.yml")
+  writeLines(c("# the company's words", "spec_version: 3", "rounding: sas", "tokens:", "  COMPANY: Fictional Pharma"), f)
+  s <- suppressMessages(open_study(s$meta$study_id))
+  r <- so_cycle(s, function(p) set_study_settings(p, rounding = "r"))
+  expect_identical(r$changed, "spec/options.yml")
+  expect_true("# the company's words" %in% r$after[["spec/options.yml"]])
+  expect_identical(.forced_rounding(r$again$planner), "r")
+})
+
+test_that("a dataset's path is the study's object: data.yml's own line changes", {
+  s <- so_study()
+  d <- ard_rows(s$planner, "datasets", "")
+  d$path[d$dataset == "ADLB"] <- "data/adam/adlb2.xpt"
+  r <- so_cycle(s, function(p) set_ard_rows(p, "datasets", "", d))
+  expect_identical(r$changed, "spec/data.yml")
+  expect_identical(ard_rows(r$again$planner, "datasets", "")$path[d$dataset == "ADLB"], "data/adam/adlb2.xpt")
+  # (the other datasets' lines as they were)
+  gone <- setdiff(r$before[["spec/data.yml"]], r$after[["spec/data.yml"]])
+  expect_identical(gone, "    path: data/adam/adlb.xpt")
+})
+
+test_that("the study's view facts are made from the object, and nobody in R/ assigns them", {
+  src <- list.files(testthat::test_path("..", "..", "R"), "[.]R$", full.names = TRUE)
+  src <- src[!basename(src) %in% c("study_object.R")]
+  code <- unlist(lapply(src, function(f) {
+    x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    paste0(basename(f), ":", seq_along(x), ": ", x)
+  }))
+  code <- code[!grepl("^[^:]*:[0-9]+: *#", code)]
+  hit <- grepl("(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]|\\$setup) *<-", code)
+  # (the view made from a state or a spec: read in, not a screen's write)
+  allowed <- "^(home|spec_model|standards|planner|study_merge|study_state|sample|spec_yaml|run_programs)[.]R:"
+  expect_identical(code[hit & !grepl(allowed, code)], character())
+})

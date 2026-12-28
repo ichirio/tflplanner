@@ -68,9 +68,7 @@
   out <- tryCatch(.toc_text_parts_kept(new, old), error = function(e) NULL)
   if (is.null(out) || !.toc_same(.toc_parse(out), .toc_parse(new))) new else out
 }
-.toc_parse <- function(lines) {
-  yaml::yaml.load(paste(lines, collapse = "\n"), handlers = list(r = function(x) x))
-}
+.toc_parse <- function(lines) .yaml_strict(lines)
 .toc_same <- function(a, b) {
   by_key <- function(x) if (is.list(x) && !is.null(names(x))) x[order(names(x))] else x
   norm <- function(x) {
@@ -151,7 +149,7 @@
 # writer's), the keys gone left out and the new ones at its end
 .toc_item <- function(lines, was, chunks, now, indent) {
   mine <- .yaml_key_chunks(.toc_undash(lines, indent), indent)
-  if (!setequal(names(mine), names(was)) || !all(names(now) %in% names(chunks))) stop("not one key a line")
+  if (!setequal(names(mine), names(was)) || !all(names(now) %in% names(chunks))) .yaml_unmerged("an entry's keys are not one line each")
   # (the blank and comment lines after the last key: the entry's end)
   last <- mine[[length(mine)]]
   n <- max(which(nzchar(trimws(last)) & !grepl("^[[:space:]]*#", last)))

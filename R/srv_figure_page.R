@@ -357,9 +357,8 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    if (!identical(rv$p$setup, set_study_setup_text(rv$p, input$setup)$setup)) {
-      rv$p <- set_study_setup_text(rv$p, input$setup)
-    }
+    p2 <- set_study_setup_text(rv$p, input$setup)
+    if (!is.null(p2) && !identical(rv$p$setup, p2$setup)) rv$p <- p2
   }, ignoreInit = TRUE)
 
   program_text <- shiny::reactive({

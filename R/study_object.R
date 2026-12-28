@@ -23,62 +23,84 @@
                                           handlers = .tflspec_fn(".yaml_out_handlers")())), "\n")[[1L]]
 }
 
-# `lines` (YAML) parsed, with an R text (`!r`) as it is
-.yaml_parsed <- function(lines) {
-  yaml::yaml.load(paste(lines, collapse = "\n"), handlers = list(r = function(x) x))
+# ---- the lines of what changed (the one merge of a YAML text, #1513) -----------------
+#
+# A study file's text is the writer's lines of the object where something
+# changed, and the file's own lines where nothing did: a key whose value is the
+# same keeps its lines and its comments; a block is merged key by key, a list of
+# maps entry by entry (by the entry's first key, as toc.yml's reports are).
+# "The same" is the text of each scalar, not what YAML makes of it: Y is not
+# true, 01 is not 1, 1.0 is not 1, ~ is not null.
+
+# `lines` (YAML) read with every scalar kept as its text (marked: a plain `Y` is
+# not the string "Y"), a tag (`!r`) kept as the tag's text
+.yaml_strict <- function(lines) {
+  txt <- function(x) structure(as.character(x), plain = TRUE)
+  h <- list(r = function(x) structure(as.character(x), tag = "r"),
+            unset = function(x) structure("", tag = "unset"))
+  for (n in c("int", "int#hex", "int#oct", "int#na", "float", "float#fix", "float#exp", "float#base60",
+              "float#inf", "float#neginf", "float#nan", "bool#yes", "bool#no", "null",
+              "timestamp", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced")) h[[n]] <- txt
+  yaml::yaml.load(paste(lines, collapse = "\n"), handlers = h)
+}
+
+# a read YAML with the keys of every map in one order
+.yaml_norm <- function(x) {
+  if (is.list(x)) {
+    x <- lapply(x, .yaml_norm)
+    if (!is.null(names(x))) x <- x[order(names(x), method = "radix")]
+  }
+  x
+}
+
+# A merge that cannot be done for a reason that is known (a flow map, keys that are
+# not a line each, a list with no id): the caller writes the new lines of that
+# part and says so
+.yaml_unmerged <- function(why) {
+  stop(structure(class = c("tfl_yaml_unmerged", "error", "condition"), list(message = why, call = NULL)))
 }
 
 # `new` (the writer's text of the object as it is now, with the keys the writer
 # does not write already in it: .keep_study_yml_keys()) over `old` (the file's
 # text): the lines of what changed are new's; what did not change is old's
-# lines, its comments too; a key `old` has that `new` has not is gone.  Nested
-# maps (a block) are merged the same way.  `new` itself when the result would
-# not read as `new` does.
+# lines, its comments too; a key `old` has that `new` has not is gone.  The
+# result read is `new` read (order aside), or it is `new`, with the attribute
+# `unmerged` (why) -- the comments of the old text are then not kept.
 .yaml_lines_changed <- function(new, old) {
   new <- as.character(new)
+  # (a new text that cannot be read is no text to write: it stops here)
+  want <- .yaml_norm(.yaml_strict(new))
   if (!length(old) || identical(as.character(old), new)) return(new)
-  out <- tryCatch(.yaml_merge_level(new, as.character(old), 0L), error = function(e) NULL)
-  if (is.null(out) || !.yaml_covers(out, new)) new else out
-}
-
-# every key of `new` in `out` with its value, and nothing else but what `out` kept
-# from the old text (never a key the change took away)
-.yaml_covers <- function(out, new) {
-  o <- tryCatch(.yaml_parsed(out), error = function(e) NULL)
-  n <- tryCatch(.yaml_parsed(new), error = function(e) NULL)
-  if (is.null(o) && is.null(n)) return(TRUE)
-  if (!is.list(o) || !is.list(n)) return(FALSE)
-  all(names(n) %in% names(o)) && all(vapply(names(n), function(k) identical(o[[k]], n[[k]]), NA))
+  out <- tryCatch(.yaml_merge_level(new, as.character(old), 0L),
+                  tfl_yaml_unmerged = function(e) structure(new, unmerged = conditionMessage(e)))
+  if (!is.null(attr(out, "unmerged"))) return(out)
+  # (the merged text must read as the new one; if it does not, the merge is at fault --
+  # lines of the old file that do not fit the change -- and the new text is written whole)
+  got <- tryCatch(.yaml_norm(.yaml_strict(out)), error = function(e) NULL)
+  if (is.null(got) || !identical(got, want)) {
+    return(structure(new, unmerged = "the old file's lines did not merge with the change"))
+  }
+  out
 }
 
 .yaml_merge_level <- function(new, old, indent) {
   cn <- .yaml_key_chunks(new, indent)
   co <- .yaml_key_chunks(old, indent)
   if (!length(co) && !length(cn)) return(new)
-  if (!length(co) || !length(cn)) stop("no keys")
-  # (the lines before the first key: the file's)
-  first <- function(x, ch) {
-    n <- length(ch[[1L]])
-    at <- match(ch[[1L]][1L], x)
-    if (is.na(at)) 0L else at - 1L
+  if (!length(co) || !length(cn)) .yaml_unmerged("a map with no key on one side")
+  # (the lines before the first key are the file's)
+  head <- old[seq_len(match(co[[1L]][1L], old) - 1L)]
+  # one key's value as read, without the indent its lines have
+  val <- function(chunk) {
+    x <- chunk[!grepl("^[[:space:]]*#", chunk)]
+    .yaml_strict(substring(x, indent + 1L))
   }
-  head <- old[seq_len(first(old, co))]
-  val <- function(chunk) tryCatch(.yaml_parsed(sub("^[[:space:]]+", "", chunk[!grepl("^[[:space:]]*#", chunk)])),
-                                  error = function(e) NULL)
-  keys <- names(co)
   res <- list()
-  for (k in keys) {
-    if (k %in% names(cn)) {
-      a <- co[[k]]
-      b <- cn[[k]]
-      same <- !is.null(vo <- val(a)) && identical(vo, val(b))
-      if (same) {
-        res[[k]] <- a
-      } else {
-        res[[k]] <- .yaml_chunk_changed(b, a, indent)
-      }
-    }
+  for (k in names(co)) {
     # (a key `new` has not: the change takes it away)
+    if (!k %in% names(cn)) next
+    same <- identical(.yaml_norm(val(co[[k]])), .yaml_norm(val(cn[[k]])))
+    res[[k]] <- if (same) co[[k]] else .yaml_chunk_changed(cn[[k]], co[[k]], indent)
   }
   # (a key only the new text has: after the key before it there)
   for (i in seq_along(cn)) {
@@ -92,30 +114,86 @@
   c(head, unlist(res, use.names = FALSE))
 }
 
-# A key's new lines `b` over its old `a`: the comment lines above the old
-# key stay when `b` has none; a block map is merged by its keys, else `b`
+.yaml_comment <- function(x) grepl("^[[:space:]]*#", x)
+
+# A key's new lines `b` over its old `a` (comment lines above the key included):
+# a block map is merged by its keys, a list of maps by its entries, a value of
+# one line keeps the comment at the end of the old line; else `b`
 .yaml_chunk_changed <- function(b, a, indent) {
-  cm <- function(x) grepl("^[[:space:]]*#", x)
-  up_a <- a[seq_len(sum(cumsum(!cm(a)) == 0L))]
-  up_b <- b[seq_len(sum(cumsum(!cm(b)) == 0L))]
+  n_up <- function(x) sum(cumsum(!.yaml_comment(x)) == 0L)
+  up_a <- a[seq_len(n_up(a))]
+  up_b <- b[seq_len(n_up(b))]
   ka <- a[length(up_a) + 1L]
   kb <- b[length(up_b) + 1L]
   body_a <- a[-seq_len(length(up_a) + 1L)]
   body_b <- b[-seq_len(length(up_b) + 1L)]
   above <- if (length(up_b)) up_b else up_a
-  block <- grepl("^[^[:space:]#][^:]*:[[:space:]]*(#.*)?$", sub(paste0("^", strrep(" ", indent)), "", ka)) &&
-    grepl(":[[:space:]]*$", kb) && length(body_a) && length(body_b) && !grepl("^[[:space:]]*-", body_a[1L])
-  if (block) {
-    ind2 <- nchar(sub("^( *).*$", "\\1", body_a[which(nzchar(trimws(body_a)))[1L]]))
-    inner <- tryCatch(.yaml_merge_level(body_b, body_a, ind2), error = function(e) NULL)
+  open <- function(k) grepl(":[[:space:]]*(#.*)?$", k)
+  if (open(ka) && open(kb) && length(body_a) && length(body_b)) {
+    first <- function(x) x[which(nzchar(trimws(x)) & !.yaml_comment(x))[1L]]
+    ind <- function(x) nchar(sub("^( *).*$", "\\1", first(x)))
+    inner <- tryCatch(
+      if (grepl("^ *- ", first(body_a)) && grepl("^ *- ", first(body_b))) {
+        .yaml_list_changed(body_b, body_a)
+      } else if (!grepl("^ *- ", first(body_a)) && !grepl("^ *- ", first(body_b))) {
+        .yaml_merge_level(body_b, body_a, ind(body_a))
+      },
+      tfl_yaml_unmerged = function(e) NULL)
     if (!is.null(inner)) return(c(above, ka, inner))
   }
-  # (a key of one line: its comment at the end of the line stays when the value is another)
+  # (a key of one line: its comment at the end of the line stays)
   if (length(a) == length(up_a) + 1L && length(b) == length(up_b) + 1L && grepl("[[:space:]]#", ka)) {
     bare <- sub("[[:space:]]+#.*$", "", ka)
     return(c(above, paste0(kb, substring(ka, nchar(bare) + 1L))))
   }
   c(above, b)
+}
+
+# The entries of a list of maps (`- id: x`, then the entry's keys): each entry's
+# lines from the comment lines above its dash, `head` the lines before the
+# first, `ind` the column of the keys
+.yaml_entries <- function(body) {
+  dash <- grep("^ *- ", body)
+  if (!length(dash)) .yaml_unmerged("no entry")
+  at <- nchar(sub("^( *)- .*$", "\\1", body[dash[1L]]))
+  dash <- dash[startsWith(body[dash], paste0(strrep(" ", at), "- "))]
+  from <- vapply(dash, function(i) {
+    while (i > 1L && .yaml_comment(body[i - 1L])) i <- i - 1L
+    as.integer(i)
+  }, 0L)
+  to <- c(from[-1L] - 1L, length(body))
+  list(head = body[seq_len(from[1L] - 1L)], items = Map(function(x, y) body[x:y], from, to), ind = at + 2L)
+}
+
+# A list of maps' lines `new` over `old`, entry by entry on the first key of an
+# entry (the id: `id`, `dataset`): an entry with the same value keeps its lines,
+# one that changed keeps its old lines but for the keys that changed
+# (.toc_item()), a new one is its new lines, one that is not in `new` is gone
+.yaml_list_changed <- function(new, old) {
+  eo <- .yaml_entries(old)
+  en <- .yaml_entries(new)
+  parse <- function(e) lapply(e$items, function(x) {
+    y <- .yaml_strict(.toc_undash(x[!.yaml_comment(x)], e$ind))
+    if (!is.list(y) || is.null(names(y))) .yaml_unmerged("an entry that is not a map")
+    y
+  })
+  vo <- parse(eo)
+  vn <- parse(en)
+  id <- names(vo[[1L]])[1L]
+  key <- function(v) vapply(v, function(e) if (is.null(e[[id]])) NA_character_ else as.character(e[[id]])[1L], "")
+  ko <- key(vo)
+  kn <- key(vn)
+  if (anyNA(ko) || anyNA(kn) || anyDuplicated(ko) || anyDuplicated(kn)) .yaml_unmerged("entries with no one id")
+  shift <- function(x) ifelse(nzchar(x), paste0(strrep(" ", eo$ind), substring(x, en$ind + 1L)), x)
+  items <- lapply(seq_along(kn), function(n) {
+    k <- match(kn[n], ko)
+    if (is.na(k)) return(.toc_dash(shift(.toc_undash(en$items[[n]], en$ind)), eo$ind))
+    if (identical(.yaml_norm(vo[[k]]), .yaml_norm(vn[[n]]))) return(eo$items[[k]])
+    chunks <- lapply(.yaml_key_chunks(.toc_undash(en$items[[n]], en$ind), en$ind), shift)
+    tryCatch(.toc_item(eo$items[[k]], vo[[k]], chunks, vn[[n]], eo$ind),
+             tfl_yaml_unmerged = function(e) .toc_dash(shift(.toc_undash(en$items[[n]], en$ind)), eo$ind))
+  })
+  c(eo$head, unlist(items))
 }
 
 # ---- a change of the study's object -----------------------------------------------

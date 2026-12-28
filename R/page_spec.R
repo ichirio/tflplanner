@@ -768,7 +768,13 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
       # (no rounding and no company tokens: no options.yml)
       NULL
     } else {
-      .yaml_lines_changed(lines, old)
+      x <- .yaml_lines_changed(lines, old)
+      if (!is.null(why <- attr(x, "unmerged"))) {
+        message(sprintf("%s: the comments and the layout of the file could not be kept (%s); it is written as the writer makes it.",
+                        rel, why))
+        attr(x, "unmerged") <- NULL
+      }
+      x
     }
   }
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
