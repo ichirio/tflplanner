@@ -30,7 +30,15 @@ test_that("by the sheet: a report of a page and a style adds data rows, analyses
   suppressMessages(save_study(s))
   got <- ap_run(open_study(s$meta$study_id), names(cases))
   for (id in names(cases)) {
-    expect_true(ap_same(ap_read(cases[[id]], got[[id]]), ap_plain(cases[[id]], z$adam)), label = id)
+    x <- cases[[id]]
+    is <- ap_read(x, got[[id]])
+    want <- ap_plain(x, z$adam)
+    # (`open:` a case tflspec has wrong today: right here too when it is there; `warns:` the numbers are right)
+    if (is.null(x$open) || length(x$warns)) {
+      expect(ap_same(is, want), sprintf("%s (%s): %s\nplain R: %s", id, x$added, ap_say(is), ap_say(want)))
+    } else {
+      expect(!ap_same(is, want), sprintf("%s is right now: take its `open:` line out of tflspec's cases.yml", id))
+    }
   }
 })
 

@@ -156,10 +156,17 @@ ap_sheet <- function(p, id, parts) {
   p
 }
 
-# the content by its cards' own write (a table's and a listing's), or as own R
+# a listing's columns, by the write of its columns' grid
+ap_columns <- function(p, id, cols) {
+  one <- function(k) vapply(cols, function(x) paste(x$args[[k]], collapse = " | "), "")
+  .lf_follow_content(set_lf_rows(p, "listing_cols", id, data.frame(vars = one("vars"), label = one("label"), width = one("width"))), id)
+}
+
+# the content by its cards' own write (a table's), its columns' grid (a listing's), or as own R
 ap_content <- function(p, id, content) {
   if (is.null(content)) return(p)
   if (inherits(content, "tfl_r")) return(set_step_code(p, id, "content", as.character(unclass(content))))
+  if ("plan_listing" %in% vapply(content, function(it) as.character(it$fn), "")) return(ap_columns(p, id, content[[1L]]$args$cols))
   for (it in content) p <- .builder_item_write(p, id, as.character(it$fn), it$args)
   p
 }
@@ -173,11 +180,14 @@ ap_run <- function(s, ids) {
   f <- file.path(s$path, "ap_run.R")
   writeLines(c(
     sprintf("ids <- c(%s)", paste0("\"", ids, "\"", collapse = ", ")),
+    # (the plot as the program places it, kept: an rtfplot has its picture only)
+    "rtfplot <- function(p, ...) { drawn <<- p; rtfreporter::rtfplot(p, ...) }",
     "for (id in ids) {",
+    "  drawn <- NULL",
     "  e <- new.env(parent = globalenv())",
     "  r <- tryCatch({",
     "    for (f in file.path('programs', c('ard', 'tfl'), paste0(id, '.R'))) if (file.exists(f)) suppressMessages(suppressWarnings(sys.source(f, e)))",
-    "    list(content = if (inherits(e$content, 'ggplot')) e$content)",
+    "    list(content = drawn)",
     "  }, error = function(err) list(error = conditionMessage(err)))",
     "  saveRDS(r, paste0('ap_', id, '.rds'))",
     "}"), f)

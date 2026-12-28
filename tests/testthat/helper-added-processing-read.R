@@ -1,4 +1,4 @@
-# The readers of tflspec's test-added-processing.R, word for word: what a case's
+# The readers of tflspec's helper-added-processing.R, word for word: what a case's
 # `plain` and `read` are worked out with.
 
 # an RTF's rows of cells, as text (the page's lines with the run's time or the program left out)
@@ -87,6 +87,8 @@ ap_read <- function(case, r) {
   if (!is.null(r$error)) return(paste("stops:", r$error))
   tryCatch(eval(parse(text = case$read), new.env(parent = ap_reader(r))), error = function(e) paste("not read:", conditionMessage(e)))
 }
+
+ap_say <- function(x) paste(utils::head(paste(names(x), unlist(x), sep = " = "), 12L), collapse = "; ")
 
 ap_same <- function(x, y) {
   if (!is.null(names(x)) && !is.null(names(y))) {
