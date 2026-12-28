@@ -356,6 +356,13 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 # spec files).
 .ard_json <- "ard_definition.json"
 
+# The planner's ARD sheets as a save reads them
+.ard_sheets_of <- function(p) {
+  a <- p$ard %||% .empty_ard_spec()
+  stats::setNames(lapply(names(.ard_sheets()), function(s) .normalize_ard_sheet(a[[s]], s)),
+                  names(.ard_sheets()))
+}
+
 # (`ids`: these reports' programs only; `look`: .save_ard_programs()'s)
 .save_ard <- function(p, root, ids = .ard_report_ids(p), look = NULL) {
   out <- data.frame(file = character(), status = character(),

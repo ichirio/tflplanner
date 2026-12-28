@@ -55,7 +55,7 @@
   in_study <- function(expr) if (open) expr else .with_study_context(root, expr)
   libs <- .libPaths()
   env <- list(root, .files_stamp(c(.series_files(root), file.path(root, .study_setup_files()))),
-              study$meta, study$planner$setup, if (open) .code_context$opts, libs, .came_at(libs),
+              study$meta, study_setup_text(study$planner), if (open) .code_context$opts, libs, .came_at(libs),
               .code_hash_rec$builds)
   if (!identical(.ard_made_cache$env, env)) {
     rm(list = ls(.ard_made_cache), envir = .ard_made_cache)
@@ -146,13 +146,6 @@
     if (is.na(md5) || is.na(now[[id]][1L])) next
     .code_hash_put(.ard_code_rec(id), .code_hash_key("ard code", id, list(now[[id]][1L], root)), md5)
   })
-}
-
-# The planner's ARD sheets as a save reads them
-.ard_sheets_of <- function(p) {
-  a <- p$ard %||% .empty_ard_spec()
-  stats::setNames(lapply(names(.ard_sheets()), function(s) .normalize_ard_sheet(a[[s]], s)),
-                  names(.ard_sheets()))
 }
 
 # The R files of the series the study's setup sources, `<series>/R/<file>`
