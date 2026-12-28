@@ -324,7 +324,10 @@
 # The reports `ids` of a study just read (`r`, .read_spec()) whose template
 # tflspec cannot write out, as problems: the report's file and tflspec's
 # reason.  (.sheets_from_spec() passes such a report as it is, its rows
-# then missing in the sheets.)
+# then missing in the sheets.)  A report with only a required value not given
+# yet is read: unfinished, as its card says (.tpl_missing_report()).  tflspec
+# looks for one after the names and the values given, so what is wrong with
+# those is said.
 .unread_templates <- function(r, ids) {
   sp <- r$planner$spec
   old_form <- FALSE
@@ -334,7 +337,7 @@
     tryCatch({
       suppressMessages(suppressWarnings(tflspec::tfl_template_to_spec(o, sp$study)))
       NULL
-    }, error = function(e) {
+    }, tflspec_template_args_missing = function(e) NULL, error = function(e) {
       # (a form of the SPEC tflspec does not read, a name it no longer takes: the report's own lines say what to write)
       if (inherits(e, "tflspec_spec_form")) old_form <<- TRUE
       .spec_problems(unname(sp$where[[id]]), conditionMessage(e))
