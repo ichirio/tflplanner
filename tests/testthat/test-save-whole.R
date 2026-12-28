@@ -200,6 +200,80 @@ test_that("a run needs the reports saved: with one held back it does not start, 
   })
 })
 
+test_that("no copy of the files at the last save, files and unsaved changes of one part: asked which to keep", {
+  no_copy <- function() .sw_old_state(tflplanner_home(), function(st) {
+    st$format <- 3L
+    st$text <- NULL
+    st
+  })
+  note <- function(p) p$spec$outputs[[dm]]$note
+  for (answer in c("merge_files", "merge_mine")) {
+    want <- if (answer == "merge_mine") "Mine" else "by hand"
+    # opened with the files changed, edited, and left; the files changed again: a draft
+    s <- .sw_study()
+    no_copy()
+    .sw_by_hand(s, dm, "note: by hand before")
+    dlg <- .sw_dialogs()
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_match(dlg$last, "no part can be left out this time", fixed = TRUE)
+      session$setInputs(adopt_ok = 1)
+      rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Mine alone")
+      session$flushReact()
+      session$elapse(5000)
+    })
+    .sw_by_hand(s, dm)
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      session$setInputs(adopt_parts = rv$spec$parts, adopt_ok = 1)
+      expect_match(dlg$last, "merge_mine", fixed = TRUE)
+      expect_match(dlg$last, dm, fixed = TRUE)
+      do.call(session$setInputs, stats::setNames(list(1), answer))
+      expect_identical(note(rv$p), want)
+      expect_identical(rv$p$spec$outputs[[km]]$note, "Mine alone")
+    })
+    # an open session: "Read the changed files"
+    s <- .sw_study()
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Mine alone")
+      no_copy()
+      .sw_by_hand(s, dm)
+      session$setInputs(spec_reload = 1)
+      expect_match(dlg$last, "merge_mine", fixed = TRUE)
+      do.call(session$setInputs, stats::setNames(list(1), answer))
+      expect_identical(note(rv$p), want)
+      expect_identical(rv$p$spec$outputs[[km]]$note, "Mine alone")
+      expect_true(session$userData$dirty())
+    })
+  }
+})
+
+test_that("a draft whose study's last save kept no copy of the files: said, and kept as a file", {
+  s <- .sw_study()
+  a <- s
+  a$planner <- .sw_note(a$planner, dm, "Mine")
+  .write_draft(a)
+  .sw_old_state(tflplanner_home(), function(st) {
+    st$format <- 3L
+    st$text <- NULL
+    st
+  })
+  .sw_by_hand(s, dm)
+  dlg <- .sw_dialogs()
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    session$setInputs(adopt_ok = 1)
+    expect_match(paste(dlg$said, collapse = " "), "could not be read back, and none was taken back", fixed = TRUE)
+  })
+  kept <- list.files(dirname(.draft_file("SAMPLE-01", tflplanner_home())), "^draft-unread", full.names = TRUE)
+  expect_length(kept, 1L)
+  expect_true(any(grepl("Mine", readLines(kept, encoding = "UTF-8"), fixed = TRUE)))
+})
+
 test_that("a held-back save says that others' changes came in only when they did", {
   s <- .sw_study()
   dlg <- .sw_dialogs()
