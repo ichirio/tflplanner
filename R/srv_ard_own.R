@@ -486,8 +486,9 @@
       for (id in outs) rv$p <- use_imported_ard(rv$p, id, res$row$file)
       touched <- outs
     }
-    saved <- shiny::reactiveVal(!length(touched))
-    if (length(touched)) imp_save(function() saved(TRUE))
+    saves <- saves_made()
+    saved <- function() !length(touched) || saves_made() > saves
+    if (length(touched)) imp_save()
     imp_done(TRUE)
     imp_ver(imp_ver() + 1L)
     msg <- if (identical(m$mode, "replace")) {

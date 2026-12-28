@@ -877,6 +877,9 @@
   # be done after it goes in `then`, a function: it is done when the save is
   # made, now or once "Save as it is" is answered.  (`stops`: "save" once the
   # user has said to save programs that stop)
+  # how many saves were made: what waits for the study to be saved, by this
+  # save or a later one, compares it
+  saves_made <- shiny::reactiveVal(0L)
   do_save <- function(stops = "ask", then = NULL) {
     save_next$go <- NULL
     .waiting_take(session)
@@ -956,6 +959,7 @@
       rv$p <- s$planner
     }
     rv$saved <- s$planner
+    saves_made(shiny::isolate(saves_made()) + 1L)
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)

@@ -23,21 +23,48 @@ test_that("a TOC taken in whose save is refused is not said to be taken in; save
   real <- .save_study
   refuse <- TRUE
   local_mocked_bindings(.save_study = function(...) if (refuse) stop("the disk is full") else real(...))
-  shiny::testServer(server_for("SA"), {
-    rv <- session$userData$rv
+  take_in <- function(session) {
     session$setInputs(toc_new = 1)
     session$setInputs(toc1_file = data.frame(name = basename(f), datapath = f), toc1_skip = 0)
     session$setInputs(toc1_map_output_id = "No.", toc1_map_type = "Kind", toc1_map_title = "Title",
                       toc1_map_population = "Population", toc1_map_footnote = "Footnotes",
                       toc1_map_program = "", toc1_map_file = "", toc1_map_note = "")
     session$setInputs(toc1_do = 1)
-    html <- function() tryCatch(paste(as.character(output$toc1_result$html), collapse = ""), error = function(e) "")
+  }
+  shiny::testServer(server_for("SA"), {
+    rv <- session$userData$rv
+    take_in(session)
+    html <- function() paste(as.character(output$toc1_result$html), collapse = "")
     expect_true(session$userData$dirty())
     expect_no_match(html(), "alert-success", fixed = TRUE)
     expect_match(html(), "not saved", fixed = TRUE)
     # taken in once: not offered again, the reports are on the screen
     expect_identical(rv$p$outputs$output_id, "T-1")
+    # refused again, then saved by the Save button: the box says it no more,
+    # an edit after it either
+    session$setInputs(save = 1)
+    expect_match(html(), "not saved", fixed = TRUE)
+    refuse <<- FALSE
+    session$setInputs(save = 2)
+    expect_false(session$userData$dirty())
+    expect_no_match(html(), "not saved", fixed = TRUE)
+    expect_match(html(), "alert-success", fixed = TRUE)
+    rv$p$outputs$description[1L] <- "Another title"
+    session$flushReact()
+    expect_true(session$userData$dirty())
+    expect_no_match(html(), "not saved", fixed = TRUE)
   })
+  # saved at once
+  new_study("SA2", planner = new_planner())
+  shiny::testServer(server_for("SA2"), {
+    take_in(session)
+    html <- paste(as.character(output$toc1_result$html), collapse = "")
+    expect_false(session$userData$dirty())
+    expect_match(html, "alert-success", fixed = TRUE)
+    expect_match(html, "My TOC.csv is taken in as", fixed = TRUE)
+    expect_no_match(html, "not saved", fixed = TRUE)
+  })
+  expect_identical(open_study("SA2")$planner$outputs$output_id, "T-1")
 })
 
 test_that("a company's function put to use: said only when the study was saved", {
@@ -80,6 +107,31 @@ test_that("an ARD put to use whose save is refused is not said to be used", {
     session$setInputs(imp_use = 1)
     expect_true(session$userData$dirty())
     expect_false(any(grepl("now uses", notes$said, fixed = TRUE)))
+  })
+})
+
+test_that("an ARD taken in whose save is refused: the box says it till the study is saved", {
+  local_home()
+  new_study("SJ", planner = add_output(new_planner(), "T1", type = "table"))
+  f <- file.path(withr_tempdir(), "cro.rds")
+  saveRDS(cards::ard_continuous(cards::ADSL, by = "TRT01A", variables = "AGE"), f)
+  real <- .save_study
+  refuse <- TRUE
+  local_mocked_bindings(.save_study = function(...) if (refuse) stop("the disk is full") else real(...))
+  shiny::testServer(server_for("SJ"), {
+    session$setInputs(nav = "make", step = "ard", target = "T1")
+    session$setInputs(imp_new = 1)
+    session$setInputs(imp1_file = data.frame(name = "cro.rds", datapath = f, stringsAsFactors = FALSE),
+                      imp1_source = "CRO-A", imp1_outputs = "T1", imp1_use_it = TRUE)
+    session$setInputs(imp1_do = 1)
+    html <- function() paste(as.character(output$imp1_result$html), collapse = "")
+    expect_match(html(), "is taken in as", fixed = TRUE)
+    expect_match(html(), "not saved", fixed = TRUE)
+    refuse <<- FALSE
+    session$setInputs(save = 1)
+    expect_false(session$userData$dirty())
+    expect_match(html(), "is taken in as", fixed = TRUE)
+    expect_no_match(html(), "not saved", fixed = TRUE)
   })
 })
 

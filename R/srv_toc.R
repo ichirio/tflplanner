@@ -686,8 +686,9 @@
     if (was_dirty) {
       notify(t("Saved at once, with the other unsaved changes: the record of TOCs taken in and the reports must agree."))
     }
-    saved <- shiny::reactiveVal(FALSE)
-    do_save(then = function() saved(TRUE))
+    saves <- saves_made()
+    saved <- function() saves_made() > saves
+    do_save()
     if (isTRUE(input[[toc_id("remember")]])) {
       det <- res$detection
       k <- which(!is.na(det$sheet))[1L]
