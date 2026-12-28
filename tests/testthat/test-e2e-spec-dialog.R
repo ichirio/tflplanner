@@ -113,7 +113,11 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     invisible(pos)
   }
   heard <- function(id) isTRUE(wait_for(sprintf("window.__ev.indexOf('%s') >= 0", id), secs = 10))
-  idle <- function() wait_for(quiet, secs = 120)
+  # (idle for a second and a half on end: right after a press the app may not have begun on it yet, and what
+  # the test does next -- a file mended -- would be seen by the press before)
+  idle <- function() {
+    wait_for(sprintf("(() => { if (!(%s)) { window.__idle = null; return false; } window.__idle = window.__idle || Date.now(); return Date.now() - window.__idle > 1500; })()", quiet), secs = 120)
+  }
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))
   dialog_ready <- function(title) {
     ok <- wait_for(sprintf("(() => { const m = Array.from(document.querySelectorAll('.modal.show')); return m.length === 1 && m[0].querySelector('.modal-title').innerText === %s && m[0].classList.contains('show'); })()",
@@ -122,7 +126,8 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     ok
   }
   # one wrapper, one open dialog, the dialog's buttons known to the server's side (Shiny's input binding)
-  bound <- function(ids) vapply(ids, function(i) isTRUE(js(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i))), NA)
+  # (a dialog is on the page a moment before Shiny binds what is in it)
+  bound <- function(ids) vapply(ids, function(i) isTRUE(wait_for(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i), secs = 10)), NA)
   list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, heard = heard, idle = idle,
        titles = titles, dialog_ready = dialog_ready, bound = bound, app = app,
        twice = function() length(js("window.__twice")),

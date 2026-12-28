@@ -138,6 +138,34 @@ test_that("a listing's data stays when an analysis data is added; a figure's own
   expect_identical(.adata_rows(q, id)$data_id, c("adsl_sub", "advs_sub"))
 })
 
+test_that("a listing's data rows typed, renamed, added, moved and taken away: it prints its last one, saved and opened again", {
+  skip_on_cran()
+  p <- ro_study()
+  p <- .spec_add_output(p, tflspec::tfl_output("L-9", "listing", label = "New", template = list(name = "tflspec_v1/page_small")),
+                        label = "New", population = "SAF")
+  prints <- function(p) p$spec$outputs[["L-9"]]$data$data
+  p <- set_analysis_data(p, "L-9", "adsl_1", from = "ADSL", population_id = "SAF")
+  p <- set_analysis_data(p, "L-9", "adsl_sub", from = "ADSL", population_id = "SAF", old = "adsl_1")
+  expect_identical(prints(p), "adsl_sub")
+  ro_holds(p, "L-9", "renamed")
+  p <- set_analysis_data(p, "L-9", "adae_1", from = "ADAE")
+  p <- set_analysis_data(p, "L-9", "adae_x", from = "ADAE", where = "AESEV == \"SEVERE\"", old = "adae_1")
+  expect_identical(prints(p), "adae_x")
+  ro_holds(p, "L-9", "a second, renamed")
+  d <- .ard_rows_of(p$ard$analysis_data, "L-9")
+  q <- set_ard_rows(p, "analysis_data", "L-9", d[1L, , drop = FALSE])
+  expect_identical(prints(q), "adsl_sub")
+  ro_holds(q, "L-9", "the last one gone")
+  # a figure's row renamed: its data: and nothing else says it
+  p <- .spec_add_output(p, tflspec::tfl_output("F-9", "figure", label = "New", template = list(name = "tflspec_v1/page_small")),
+                        label = "New", population = "SAF")
+  p <- set_analysis_data(p, "F-9", "adsl_1", from = "ADSL", population_id = "SAF")
+  p <- set_analysis_data(p, "F-9", "adsl_sub", from = "ADSL", population_id = "SAF", old = "adsl_1")
+  p <- set_analysis_data(p, "F-9", "adtte_sub", from = "ADTTE")
+  ro_holds(p, "F-9", "a figure")
+  expect_no_match(ro_file(p, "F-9"), "adsl_1|^analysis:")
+})
+
 test_that("analyses run together, taken out, moved, copied: the file has them in the screen's order", {
   p <- ro_study()
   id <- "T-14-1-1"
