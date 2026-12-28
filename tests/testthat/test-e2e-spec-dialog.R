@@ -90,11 +90,12 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
       const e = document.elementFromPoint(x, y); return {x: x, y: y, ok: !!(e && (e === b || b.contains(e))), over: e ? (e.id || e.className || e.tagName) + ' in ' + ((e.closest('.modal,.shiny-notification') || {}).className || '-') : 'nothing'}; })()",
                                   jsonlite::toJSON(selector, auto_unbox = TRUE)))
   press <- function(selector) {
-    wait_for(quiet, secs = 120)
+    # (the app may begin on something between the two: both are asked until the button is free)
     pos <- NULL
-    for (i in 1:50) {
-      pos <- where(selector)
-      if (isTRUE(pos$ok)) break
+    until <- Sys.time() + 120
+    repeat {
+      if (wait_for(quiet, secs = 120)) pos <- where(selector)   # (at once when quiet)
+      if (isTRUE(pos$ok) || Sys.time() > until) break
       Sys.sleep(0.2)
     }
     expect_false(is.null(pos), info = paste("no button", selector))
@@ -125,10 +126,18 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     Sys.sleep(1)   # (the fade of the one before has ended)
     ok
   }
+  # the press of a button that draws its dialog again: over when a new dialog stands there, not when the app
+  # looks quiet (on a slow machine it may not have begun yet, and the file mended next would be read by it)
+  press_again <- function(selector, title) {
+    js("document.querySelectorAll('.modal').forEach(m => { m.__before = true; }); true")
+    press(selector)
+    new <- wait_for("Array.from(document.querySelectorAll('.modal.show')).some(m => !m.__before)", secs = 120)
+    new && idle() && dialog_ready(title)
+  }
   # one wrapper, one open dialog, the dialog's buttons known to the server's side (Shiny's input binding)
   # (a dialog is on the page a moment before Shiny binds what is in it)
   bound <- function(ids) vapply(ids, function(i) isTRUE(wait_for(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i), secs = 10)), NA)
-  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, heard = heard, idle = idle,
+  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, press_again = press_again, heard = heard, idle = idle,
        titles = titles, dialog_ready = dialog_ready, bound = bound, app = app,
        twice = function() length(js("window.__twice")),
        wrappers = function() js("document.querySelectorAll('#shiny-modal-wrapper').length"),
@@ -154,10 +163,8 @@ test_that("the dialog 'The definition files do not read', alone: every button wo
   expect_identical(e$wrappers(), 1L)
   expect_true(all(e$bound(c("spec_reload_m", "spec_writeback_m"))))
   # [Read the fixed files again] with the file still broken: the dialog stays, and is drawn bound again
-  e$press("#spec_reload_m")
+  expect_true(e$press_again("#spec_reload_m", spec_title))
   expect_true(e$heard("spec_reload_m"))
-  expect_true(e$idle())
-  expect_true(e$dialog_ready(spec_title))
   expect_true(all(e$bound(c("spec_reload_m", "spec_writeback_m"))))
   # [Close]: the dialog goes, the card on the page keeps both ways out
   e$press(".modal.show .modal-footer button[data-bs-dismiss='modal']")
@@ -237,10 +244,8 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_true(e$bound("spec_reload_m"))
   expect_false(isTRUE(e$js("!!document.getElementById('spec_writeback_m')")))
   # [Read the fixed files again] with the line not mended: the dialog stays, bound
-  e$press("#spec_reload_m")
+  expect_true(e$press_again("#spec_reload_m", spec_title))
   expect_true(e$heard("spec_reload_m"))
-  expect_true(e$idle())
-  expect_true(e$dialog_ready(spec_title))
   expect_true(e$bound("spec_reload_m"))
   # the line mended by hand, then [Read the fixed files again]: the study is read
   rf <- file.path(e$path, "spec", "outputs", "F-14-2-4.yml")

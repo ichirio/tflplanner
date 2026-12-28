@@ -356,9 +356,17 @@ facts_frames <- function() {
 
 test_that("a message that lists values of the data: the shared ones named, the others as a number, by the check's own sentence", {
   testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames())
-  # (the sentence as tflspec makes it: a change there shows here)
-  tpl <- getFromNamespace(".where_value_template", "tflspec")
-  says <- function(var) sprintf(tpl, paste0(var, " == \"COVID\""), var, "\"COVID\"", "\"Bitten by dog\", \"Rash after soap\" and 9 more")
+  # (the sentences as tflspec makes them: a change there shows here)
+  tpl <- getFromNamespace(".check_sentences", "tflspec")
+  says <- function(var, k = "K36_more") {
+    sprintf(tpl[[k]], paste0(var, " == \"COVID\""), var, "\"COVID\"", "\"Bitten by dog\", \"Rash after soap\"")
+  }
+  # (the sentence that lists all the values, and the one that says "and others": the same rule)
+  for (k in c("K36", "K36_more")) {
+    said <- .ai_values_said(says("AETERM", k), "x")
+    expect_match(said, "The values there are 8 values, each of one subject and 2 values, not listed. Change it with", fixed = TRUE)
+    expect_no_match(said, "Bitten|soap", info = k)
+  }
   there <- function(var) sub("[.] Change it with.*$", "", sub("^.*The values there are ", "", .ai_values_said(says(var), "x")))
   expect_identical(there("AEDECOD"), "\"Headache\", \"Nausea\" and 8 values, each of one subject")
   # free text: numbers alone, also for a term two subjects share

@@ -223,7 +223,10 @@ test_that("a planner with no spec is written whole, and gets one", {
   expect_setequal(names(s$planner$spec$outputs), s$planner$outputs$output_id)
   # the sample's files are what the bridge writes of it, but defaults.yml's
   # study-level `codelists:` / `adam_meta:` (the bridge has none: tflspec#857)
-  expect_identical(setdiff(changed_files(m0, spec_md5(s$path)), "spec/defaults.yml"), character())
+  # (and study.yml's own words: the tables' view cannot tell the company's tokens, which
+  # a new study keeps in options.yml, from the study's own, so a planner with no object
+  # writes them to study.yml too -- the object of every planner, step 7, ends that)
+  expect_identical(setdiff(changed_files(m0, spec_md5(s$path)), c("spec/defaults.yml", "study.yml")), character())
 })
 
 test_that("a report's items say where each argument comes from (#417)", {

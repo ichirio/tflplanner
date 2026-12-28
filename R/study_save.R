@@ -214,6 +214,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
     still_mine()
+    # (a report no longer there: its program stays, the user's to take away)
+    .save_unused(file.path(root, lay[["programs_tfl"]]),
+                 list.files(file.path(root, lay[["programs_tfl"]]), "[.][Rr]$"), unname(progs))
     for (d in names(defs)) .program_defs_put(d, defs[[d]])
     ard_files <- .save_ard(p, root)
     .save_step("ard")

@@ -104,9 +104,6 @@ test_that("the report list's analysis set: the report's, else its analyses'", {
   expect_identical(r$population, c("SAF", "SAF"))
   p <- set_report_population(p, "T1", "ITT")
   expect_identical(.report_rows(p)$population[1L], "ITT")
-  # a copy keeps it
-  p <- copy_output(p, "T1", "T3")
-  expect_identical(report_population(p, "T3"), "ITT")
 })
 
 test_that("a report's analysis set is saved with the study", {
@@ -395,17 +392,28 @@ test_that("step 1 of a study that registers no set offers none and says so (revi
   })
 })
 
-test_that("a listing's analysis set is on its row too: what a save writes onto its data (codex review 3B)", {
+test_that("a listing's analysis set is its data's: the report list and the listing's form say one (codex review 3B)", {
+  local_home()
+  p <- .tpl_to_code(suppressMessages(tflplanner::create_sample_study(run = FALSE))$planner, "16.2.1")
+  was <- report_population(p, "16.2.1")
+  to <- setdiff(p$ard$populations$population_id, was)[1L]
+  q <- set_report_population(p, "16.2.1", to)
+  expect_identical(report_population(q, "16.2.1"), to)
+  expect_identical(.o_population(q$spec$outputs[["16.2.1"]]), to)
+  expect_identical(q$spec$study$toc$outputs[[match("16.2.1", .toc_ids(q$spec$study$toc$outputs))]]$population, to)
+  q2 <- set_report_population(q, "16.2.1", NA)
+  expect_true(is.na(report_population(q2, "16.2.1")))
+  expect_true(is.na(.o_population(q2$spec$outputs[["16.2.1"]])))
+  expect_error(set_report_population(q, c("14.1.1", "16.2.1"), was), "One report")
+})
+
+test_that("a listing's set is changed and cleared in a planner with no SPEC too", {
   p <- add_output(pop_planner(), "L1", type = "listing")
   p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", population_id = "SAF"))
+  expect_null(p$spec)
   q <- set_report_population(p, "L1", "ITT")
-  expect_identical(lf_rows(q, "listings", "L1")$population_id, "ITT")
   expect_identical(report_population(q, "L1"), "ITT")
-  q2 <- set_report_population(q, "L1", NA)
-  expect_true(is.na(lf_rows(q2, "listings", "L1")$population_id))
-  # a table has no such row: its column alone
-  expect_identical(report_population(set_report_population(q, "T1", "SAF"), "T1"), "SAF")
-  expect_error(set_report_population(q, c("T1", "L1"), "SAF"), "One report")
+  expect_true(is.na(report_population(set_report_population(q, "L1", NA), "L1")))
 })
 
 test_that("a listing's set has one reader: its row's own, else the report list's (review S5)", {

@@ -152,7 +152,9 @@ tfl_ai_diff <- function(current, answer, task = NULL) {
     if (is.null(t)) return(list())
     c(list(name = t$name), t$args %||% list())
   }
-  items <- function(o) lapply(o$content %||% list(), function(it) c(list(fn = it$fn), it$args))
+  # (a content of R of its own is shown as one piece, the code)
+  items <- function(o) if (inherits(o$content, "tfl_r")) list(list(fn = "R", code = as.character(o$content))) else
+    lapply(.content_items(o), function(it) c(list(fn = it$fn), it$args))
   rows <- function(o) Filter(is.list, o$data %||% list())
   out <- list(
     template = if (length(c(cur$template, new$template))) {
