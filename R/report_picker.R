@@ -47,8 +47,7 @@
 # more (a program edited by hand, a definition not saved yet) by writing
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).
-.report_run_light <- function(study) {
-  ids <- study$planner$outputs$output_id
+.report_run_light <- function(study, ids = study$planner$outputs$output_id) {
   d <- .report_run_state(study, ids)
   data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
              stringsAsFactors = FALSE)
@@ -92,9 +91,9 @@
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
 # study_status() or .report_run_light() (either may be NULL).  The screens
-# pass the ARD of the latest official run (`ard_status(from = "run")`).
-.report_rows <- function(x, ard = NULL, run = NULL) {
-  ids <- x$outputs$output_id
+# pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
+# the reports to give a row, in the list's order.
+.report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),
                       section = character(), population = character(),
@@ -120,7 +119,9 @@
   }, "")
   # the datasets the report reads; until its definition names them, the
   # TOC's
-  toc_ds <- x$outputs$datasets %||% rep(NA_character_, length(ids))
+  at <- match(ids, x$outputs$output_id)
+  toc_ds <- if (is.null(x$outputs$datasets)) rep(NA_character_, length(ids)) else
+    x$outputs$datasets[at]
   ds <- vapply(seq_along(ids), function(i) {
     v <- tryCatch(.report_datasets(x, ids[i], type[i]), error = function(e) character())
     v <- paste(unique(stats::na.omit(v)), collapse = " | ")
@@ -131,7 +132,7 @@
   data.frame(output_id = ids,
              title = vapply(ids, function(id) .report_short_title(x, id), ""),
              type = unname(type),
-             section = .report_section(ids, unname(type), x$outputs$section),
+             section = .report_section(ids, unname(type), x$outputs$section[at]),
              population = pop, datasets = ds, state = st,
              preview_error = if (!is.null(run) && "preview_error" %in% names(run))
                run$preview_error[match(ids, run$output_id)] %in% TRUE else

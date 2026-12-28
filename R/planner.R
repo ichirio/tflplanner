@@ -385,17 +385,21 @@ output_ids <- function(x) {
 # The report of the list an ID is the same as: the same letters, upper and
 # lower case alike (the files of two IDs that differ in case are one file on
 # Windows), whatever the kind (Table 14.2.1 and Figure 14.2.1 are one ID).
-# NA when the ID is free.
-.id_taken <- function(x, id) {
+# NA when the ID is free: one the TOC plans (an entry, no file yet) is, in
+# the TOC's own letters.
+.id_taken <- function(x, id, except = NULL) {
   have <- as.character(x$outputs$output_id)
+  planned <- setdiff(.toc_ids(x$spec$study$toc$outputs), c(have, trimws(id)))
+  have <- setdiff(c(have, planned), except)
   hit <- have[!is.na(have) & tolower(have) == tolower(trimws(id))]
   if (length(hit)) hit[[1L]] else NA_character_
 }
 # Stops with a sentence that names the ID in the list, its kind too, when the
 # ID is taken (R and the Add dialog have the one rule)
 .check_id_free <- function(x, id, except = NULL) {
-  hit <- .id_taken(x, id)
-  if (is.na(hit) || identical(hit, except)) return(invisible(id))
+  hit <- .id_taken(x, id, except)
+  if (is.na(hit)) return(invisible(id))
+  if (!hit %in% x$outputs$output_id) .stop_said(.id_planned_msg, id, hit)
   kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
   kind <- .type_labels[[kind]] %||% kind
   stop(if (identical(hit, id)) {
@@ -405,13 +409,19 @@ output_ids <- function(x) {
   }, call. = FALSE)
 }
 
+.id_planned_msg <- "The TOC plans '%s' as '%s': write the ID in the same letters."
+
 #' Edit the report list
 #'
 #' `add_output()` puts a report on the list; `copy_output()` gives a new
-#' report every row of an existing one (the quickest start for a report
+#' report the definition of an existing one (the quickest start for a report
 #' like one already defined); `rename_output()` changes an id everywhere;
-#' `remove_output()` takes a report and all its rows out;
-#' `sort_outputs()` puts the list in its ids' order.
+#' `remove_output()` takes a report's definition and its entry of the TOC
+#' out; `sort_outputs()` puts the list in its ids' order.
+#'
+#' A report copied or renamed onto an id the TOC plans (an entry, no report
+#' yet) keeps the planned title and section and has its own analysis set; a
+#' message says what was kept.
 #'
 #' The list's order is the order the reports are made in (the official run
 #' too).  A new report goes where its id sorts among the others -- by the

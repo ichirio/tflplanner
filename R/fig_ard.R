@@ -148,10 +148,10 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # one taken in: no definition to follow), and for a report that is not a
 # figure (`tables = TRUE`: a table's own ARD too).  run_study() makes these
 # ARDs, and a report is outdated when one is, as the run that made it had it
-.fig_ard_reads <- function(x, output_id, tables = FALSE) {
+.fig_ard_reads <- function(x, output_id, tables = FALSE, makes = .ard_report_ids(x)) {
   type <- report_info(x, output_id)$type
   if (!identical(type, "figure") && !(tables && identical(type, "table"))) return(character())
-  r <- .batch_reads_one(x, output_id)
+  r <- .batch_reads_one(x, output_id, makes)
   if (is.null(r)) return(character())
   unique(r$reads[!is.na(r$reads)])
 }
@@ -173,21 +173,27 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   out <- stats::setNames(rep("", length(ids)), ids)
   # (with the run folders: a table too -- its RTF is of the ARD that run made;
   # the working files judge a figure only)
-  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, tables = !is.null(roots)),
+  # (what is the same for every report is worked out once; a definition that
+  # does not read, half edited, says nothing of what a figure reads)
+  makes <- tryCatch(.ard_report_ids(p), error = function(e) character())
+  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, !is.null(roots), makes),
                                             error = function(e) character()))
   is_table <- vapply(ids, function(id) !is.null(roots) && identical(report_info(p, id)$type, "table"), NA)
   if (!length(unlist(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
+  now_of <- .ard_hash_variants(study, unique(unlist(need)))
+  setup <- .study_setup_hash(study$path)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
     st <- .read_ard_status(study, root = rt)
     from <- .report_ard_recorded(rt, ids)
     for (tb in unique(unlist(need[in_rt]))) {
-      now <- .ard_hash_accepted(study, tb)
+      now <- now_of[[tb]]
       r <- st[st$output_id == tb, , drop = FALSE]
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
-        r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
+        r$definition[1L] %in% now &&
+        !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path, setup))
       k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
       # (a table whose run folder has no row of its ARD -- a run of the
       # reports alone: that run did not make it -- or whose row is an error
