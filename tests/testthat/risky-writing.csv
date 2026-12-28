@@ -27,6 +27,7 @@ ai_api_transport.R,swallowed,3
 ai_ask_ui.R,swallowed,2
 ai_assumptions.R,suppressed,2
 ai_assumptions.R,swallowed,1
+ai_check_r.R,swallowed,2
 ai_check.R,suppressed,1
 ai_dialog_win.R,suppressed,1
 ai_dialog_win.R,swallowed,1
@@ -69,7 +70,7 @@ ai_prepare.R,swallowed,1
 ai_prepare.R,tables,1
 ai_prompt.R,pasted_code,1
 ai_prompt.R,swallowed,1
-ai_questions_ui.R,suppressed,1
+ai_questions_ui.R,suppressed,2
 ai_requests.R,swallowed,2
 ai_review_depth.R,suppressed,1
 ai_review_depth.R,swallowed,4
@@ -181,7 +182,8 @@ combine_batch.R,suppressed,3
 combine_batch.R,swallowed,5
 combine_batch.R,tables,1
 condition_builder.R,swallowed,3
-data_card.R,swallowed,1
+data_card.R,pasted_code,1
+data_card.R,swallowed,3
 data_paths.R,tables,5
 derive_builder.R,pasted_code,1
 derive_builder.R,suppressed,1
@@ -207,7 +209,10 @@ latest_run.R,tables,3
 launcher.R,suppressed,6
 launcher.R,swallowed,2
 lf.R,swallowed,1
-lf.R,tables,7
+lf.R,tables,6
+listing_object.R,suppressed,1
+listing_object.R,swallowed,1
+listing_object.R,tables,1
 live_runs.R,swallowed,5
 need_pkg.R,swallowed,14
 need_pkg.R,tables,2
@@ -299,9 +304,9 @@ srv_col_header.R,swallowed,7
 srv_col_header.R,tables,1
 srv_data_run.R,swallowed,7
 srv_data_run.R,tables,5
-srv_double.R,suppressed,1
+srv_double.R,suppressed,2
 srv_double.R,swallowed,3
-srv_double.R,tables,5
+srv_double.R,tables,3
 srv_figure_page.R,swallowed,1
 srv_figure_page.R,tables,15
 srv_first_table.R,suppressed,2
@@ -365,7 +370,7 @@ toc_source.R,swallowed,3
 toc_source.R,tables,1
 toc_text.R,pasted_code,1
 toc_text.R,swallowed,2
-toc_text.R,tables,2
+toc_text.R,tables,3
 tokens.R,suppressed,3
 tokens.R,swallowed,2
 tokens.R,tables,8
