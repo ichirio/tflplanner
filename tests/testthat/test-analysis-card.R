@@ -20,6 +20,7 @@ ac_add <- function(session, output, a) {
   ap_set(session, "tpl_an_add", stats::runif(1L))
   now <- ac_cards(ac_html(session, output))
   cid <- unname(now[!now %in% was])
+  expect_length(shiny::isolate(session$userData$leaving_loses()), 0L)
   for (k in names(a)) ap_set(session, paste0(cid, "__", k), ap_text(a[[k]]))
   cid
 }
@@ -66,6 +67,8 @@ test_that("what keeps an analysis out: a key not filled in, an id taken, no such
   is <- function(...) .acard_problems(list(...), defs, ids = c("BIGN", "SEX"), data = c("adsl_sub", "made"),
                                       cols = function(id) if (id == "adsl_sub") c("TRT01A", "AGE"))
   expect_identical(is(id = "A1")$missing, c("method", "data"))
+  expect_identical(is(id = "A1", method = "continuous", data = "adsl_sub")$missing, "variables")
+  expect_length(is(id = "A1", method = "subjects", data = "adsl_sub")$missing, 0L)
   expect_length(is(id = "A1", method = "continuous", data = "adsl_sub", by = "TRT01A", variables = "AGE")$wrong, 0L)
   expect_named(is(id = "SEX", method = "continuous", data = "adsl_sub")$wrong, "id")
   expect_named(is(id = "a b", method = "nothing", data = "x", denominator = "y")$wrong, c("id", "method", "data", "denominator"))
@@ -143,9 +146,10 @@ test_that("not written before it is whole and right: said at the field, what is 
     tpl_reopen(session, "T-R1")
     was <- ac_report(session)
     cid <- ac_add(session, output, list(id = "SEX", method = "continuous"))
-    # (the template has an analysis SEX; the data is not chosen)
+    # (the template has an analysis SEX; no variable is chosen.  The card began with the template's
+    # first data row and its groups)
     expect_match(ac_said(output, cid, "id"), "The report has an analysis SEX already", fixed = TRUE)
-    expect_match(ac_said(output, cid), "Not in the report yet. Still to fill in: Data.", fixed = TRUE)
+    expect_match(ac_said(output, cid), "Not in the report yet. Still to fill in: Analysis variables.", fixed = TRUE)
     expect_identical(ac_report(session), was)
     expect_match(shiny::isolate(session$userData$leaving_loses()), "The analysis SEX is not in the report yet.", fixed = TRUE)
     # (a save goes on without it, and says so; the card keeps what was typed)
@@ -158,13 +162,12 @@ test_that("not written before it is whole and right: said at the field, what is 
     expect_identical(shown_value(h, paste0(cid, "__method")), "missing")
     ap_set(session, paste0(cid, "__method"), "continuous")
     # (whole and right: written at once, nothing more is said)
-    ap_set(session, paste0(cid, "__data"), "adsl_sub")
     ap_set(session, paste0(cid, "__variables"), "AGE")
     ap_set(session, paste0(cid, "__id"), "AGE1")
     expect_identical(ac_said(output, cid), "")
     expect_length(shiny::isolate(session$userData$leaving_loses()), 0L)
     expect_identical(ac_report(session)$ard$analyses,
-                     list(list(id = "AGE1", method = "continuous", data = "adsl_sub", variables = "AGE")))
+                     list(list(id = "AGE1", method = "continuous", data = "adsl_sub", by = "TRT01A", variables = "AGE")))
     # (a written one changed to what cannot be: the report keeps it as it was)
     ap_set(session, paste0(cid, "__variables"), c("AGE", "NOPE"))
     expect_match(ac_said(output, cid, "variables"), "NOPE", fixed = TRUE)

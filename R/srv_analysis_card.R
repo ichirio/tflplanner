@@ -147,7 +147,7 @@
     id <- current()
     st <- acard_state(id)
     if (is.null(st)) return()
-    item <- list(id = .acard_new_id(c(st$ids, unlist(lapply(st$cards, function(x) .acard_ids(x$item))))))
+    item <- .acard_new(c(st$ids, unlist(lapply(st$cards, function(x) .acard_ids(x$item)))), acard_data(id)$ids, st$tpl)
     acard_draft(acard_new_cid(), list(report = id, was = NA_character_, item = item, from = item))
     tpl_ver(tpl_ver() + 1L)
   })

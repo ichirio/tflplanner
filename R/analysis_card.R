@@ -127,6 +127,9 @@
     d <- .acard_def(defs, k, item, label)
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
+    if (identical(k, "statistics")) {
+      help <- paste(help, t("Blank: the method's default. With fewer, a cell may lack a statistic it uses."))
+    }
     f <- arg_field(card$cid, k, d$type, label = .def_label(d), value = item[[k]],
                    default = if (!is.null(b <- .def_blank(d))) tflspec::tfl_r(b),
                    help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources)
@@ -141,7 +144,7 @@
   low <- setdiff(defs$name, up)
   set <- intersect(low, names(item))
   builder_card(card$cid, "analysis", label = .or_na(.item_id(item), "-"), lang = lang, switchable = FALSE,
-               from = "own", absent = isTRUE(card$new), tools = "remove", body = shiny::tagList(
+               from = "own", empty = if (isTRUE(card$new)) "Not in the report yet", tools = "remove", body = shiny::tagList(
                  shiny::uiOutput(paste0(card$cid, "__state")),
                  lapply(up, field),
                  if (length(set)) shiny::div(class = "small text-muted rp-dc-set",
@@ -233,7 +236,13 @@
     ok <- tryCatch(length(parse(text = as.character(e[["where"]]), keep.source = FALSE)) == 1L, error = function(err) FALSE)
     if (!ok) say("where", "The subset is not an R condition: %s", as.character(e[["where"]]))
   }
-  need <- defs$name[vapply(defs$name, function(k) isTRUE(.arg_def(defs, k)$required) && blank(k), NA)]
+  # (a method that summarizes or counts variables needs one; a count of subjects does not)
+  m <- .std_ard_methods()
+  vars <- !isTRUE(m$kind[match(.method_kw(one("method") %||% ""), m$method)] %in% c("none", NA)) &&
+    !.acard_names_row(one("method"))
+  need <- defs$name[vapply(defs$name, function(k) {
+    blank(k) && (isTRUE(.arg_def(defs, k)$required) || (k == "variables" && !blank("method") && vars))
+  }, NA)]
   list(missing = need, wrong = wrong)
 }
 
@@ -251,6 +260,12 @@
   .acard_own_set(o, a)
 }
 
+# A new item: an ID no analysis has, on the first data row and in the groups of
+# the template's analyses
+.acard_new <- function(ids, data, tpl) {
+  by <- Filter(length, lapply(tpl, function(e) if (!.is_unset(e[["by"]])) as.character(unlist(e[["by"]]))))
+  c(list(id = .acard_new_id(ids)), if (length(data)) list(data = data[[1L]]), if (length(by)) list(by = by[[1L]]))
+}
 # a name no analysis has: A1, A2 ...
 .acard_new_id <- function(ids) {
   k <- 1L
@@ -275,7 +290,7 @@
   if (length(a[["value"]])) {
     return(t("The result goes into the ARD. This table is made of records and does not print it: to print it, write the processing into the report (the button beside the template) and change its content."))
   }
-  if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others. If you choose statistics, keep those the cells of the content step name (blank: the method's own)."))
+  if ("variable" %in% names_in(a[["rows"]])) return(t("The table prints the result by itself, in rows after the others."))
   if ("variable" %in% names_in(a[["cols"]])) return(t("The table has a column for each variable: the result comes as columns of its own."))
   sprintf(t("The result goes into the ARD. This table's rows are by %s, so a row of it has no heading: to print it with one, write the processing into the report (the button beside the template) and change its content."),
           paste(unique(c(names_in(a[["rows"]]), setdiff(names_in(a[["label"]]), c("FALSE", "TRUE", NA)))), collapse = ", "))
