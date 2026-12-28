@@ -200,6 +200,13 @@ test_that("comments alone: taken from the one side that wrote them; with another
 
 test_that("a code list of the study taken from another state is in the view too", {
   s <- .un_study()
+  # (a report's list that is the study's: its rows in the view are made of it)
+  r <- file.path(s$path, s$planner$spec$where[["T-14-1-1"]])
+  y <- readLines(r, encoding = "UTF-8")
+  i <- match("  RACE:", y)
+  end <- i + match(TRUE, grepl("^ {0,2}[A-Za-z]", y[-seq_len(i)]))
+  writeLines(c(y[seq_len(i - 1L)], "  RACE: {list: RACE}", y[end:length(y)]), r, useBytes = TRUE)
+  s <- suppressMessages(reload_from_spec("SAMPLE-01"))
   f <- tflspec::.study_path("defaults")
   other <- s
   other$planner$spec$text[[f]] <- sub("label: Black or African American", "label: Black", s$planner$spec$text[[f]])
@@ -208,6 +215,7 @@ test_that("a code list of the study taken from another state is in the view too"
   expect_identical(out$planner$spec$study$codelists$RACE[["BLACK OR AFRICAN AMERICAN"]], "Black")
   writeLines(other$planner$spec$text[[f]], file.path(s$path, f))
   now <- suppressMessages(reload_from_spec("SAMPLE-01"))$planner
+  expect_true("Black" %in% now$sheets$codelists$label)
   expect_identical(.planner_body(out$planner), .planner_body(now))
   expect_identical(.planner_body(out$planner$spec$base), .planner_body(out$planner))
 })
