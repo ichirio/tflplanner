@@ -13,20 +13,30 @@
 # with no SPEC of the report (a script's, a test's) has only the rows, which
 # its writers keep setting as before.
 
+# What a refusal says (a classed error: a caller that goes on says it and leaves the report)
+.object_refused <- function(msg) {
+  stop(structure(class = c("tflplanner_object_refused", "error", "condition"),
+                 list(message = msg, call = NULL)))
+}
+
 # `f(o)` put into the report `id`'s object: the new planner.  NULL only for a
 # planner with no SPEC at all (a script's: the rows alone are its facts).  A
-# report that has a template to take its content from is refused (the same
-# words as the screen's); a report in a file shared with others is refused by
-# .spec_set_output(), which cannot write one report's text there.
+# report that has a template to take its content from, and one in a file
+# shared with others, are refused (.object_refused()).
 .report_object_put <- function(x, id, f) {
   if (is.null(x$spec)) return(NULL)
   tp <- .tpl_of(x, id)
   if (!is.null(tp)) {
-    stop(sprintf(paste0("%s: its content comes from its template %s: change the template's arguments, ",
-                        "or turn the report into code first."), id, tp$name), call. = FALSE)
+    .object_refused(sprintf(paste0("%s: its content comes from its template %s: change the template's arguments, ",
+                                   "or turn the report into code first."), id, tp$name))
   }
-  o <- .spec_output(x, id)
-  if (is.null(o)) stop(sprintf("%s: the report has no SPEC.", id), call. = FALSE)
+  sp <- .spec_now(x)
+  o <- sp$outputs[[id]]
+  if (is.null(o)) .object_refused(sprintf("%s: the report has no SPEC.", id))
+  rel <- sp$where[[id]]
+  if (!is.null(rel) && sum(sp$where == rel) > 1L) {
+    .object_refused(sprintf("The report %s shares its file %s with others.", id, rel))
+  }
   .spec_set_report(x, id, f(o))
 }
 

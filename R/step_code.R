@@ -300,17 +300,23 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
   user <- user[!is.na(user)]
   # a figure with no list: the datasets its figures row names are the
   # report's (what its own code reads)
+  # (a report whose object cannot be written -- one in a file shared with others -- is told and
+  # left as it is; the others go on)
+  told <- function(p, id, f) tryCatch(f(p), tflplanner_object_refused = function(e) {
+    message(sprintf("The old code of %s is not moved into the report: %s", id, conditionMessage(e)))
+    p
+  })
   f <- p$lf$figures
   for (id in setdiff(unique(stats::na.omit(f$output_id)), user)) {
     if (identical(report_info(p, id)$type, "figure") && !isTRUE(has_list(id))) {
-      p <- .move_figures_row(p, id)
+      p <- told(p, id, function(p) .move_figures_row(p, id))
     }
   }
   ids <- union(names(old), user)
   if (!length(ids)) return(p)
-  for (id in ids) {
+  one <- function(p, id) {
     code <- if (id %in% names(old)) old[[id]] else NA_character_
-    if (!id %in% p$outputs$output_id) next
+    if (!id %in% p$outputs$output_id) return(p)
     was_user <- id %in% user
     if (was_user) {
       p <- .set_report_type(p, id, .type_of_id(id))
@@ -319,17 +325,16 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
         p <- set_step_code(p, id, "content", .content_left(code))
         p <- .register_code_datasets(p, id, code)
       }
-      next
+      return(p)
     }
-    if (is.na(code)) next
+    if (is.na(code)) return(p)
     type <- report_info(p, id)$type
     if (identical(type, "table")) {
       p <- set_step_code(p, id, "data", code)
     } else if (identical(type, "listing")) {
       if (nrow(lf_rows(p, "listings", id))) {
-        i <- match(id, p$outputs$output_id)
-        pc <- p$outputs$process_code[i]
-        p$outputs$process_code[i] <- if (is.na(pc)) code else paste(code, pc, sep = "\n\n")
+        pc <- p$outputs$process_code[match(id, p$outputs$output_id)]
+        p <- set_report_process_code(p, id, if (is.na(pc)) code else paste(code, pc, sep = "\n\n"))
       } else {
         p <- set_step_code(p, id, "content", code)
         p <- .register_code_datasets(p, id, code)
@@ -339,7 +344,9 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
       p <- set_step_code(p, id, "content", .content_left(code))
       p <- .register_code_datasets(p, id, code)
     }
+    p
   }
+  for (id in ids) p <- told(p, id, function(p) one(p, id))
   p
 }
 
