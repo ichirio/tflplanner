@@ -207,6 +207,10 @@ test_that("a tab opened: drawn first, the review's counts '...' till the next tu
     real(...)
   })
   shiny::testServer(server_for("RV"), {
+    counts <- NULL
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "rp-review") && identical(message$box, "rp-list")) counts <<- message
+    }
     session$setInputs(nav = "study")
     session$elapse(2100)
     # (the flush that draws the tab: no review in it, its counts waiting)
@@ -216,6 +220,7 @@ test_that("a tab opened: drawn first, the review's counts '...' till the next tu
     # the next turn: made, and the counts are its own
     session$elapse(100)
     expect_gt(n, 0L)
-    expect_no_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
+    expect_null(counts$wait)
+    expect_true("T1" %in% names(counts$n))
   })
 })

@@ -125,6 +125,11 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
     review_now <- session$userData$review_now
     waiting <- session$userData$review_waiting
     rv <- session$userData$rv
+    # (the list's counts, sent into its rows)
+    counts <- NULL
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "rp-review") && identical(message$box, "rp-list")) counts <<- message
+    }
     settle <- function() {
       held <<- FALSE
       on.exit(held <<- TRUE)
@@ -149,7 +154,8 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
     r1 <- review_now()
     expect_s3_class(r1, "tfl_review")
     expect_equal(r1, here())
-    expect_no_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
+    expect_type(counts$n, "list")
+    expect_null(counts$wait)
     # an edit: the review sent once the edits pause, the last rows shown
     # meanwhile
     edits <- .bg_edits(rv$p)
@@ -162,6 +168,27 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
     r2 <- review_now()
     expect_true("R05" %in% r2$rule)
     expect_equal(r2, here())
+    # the worker's rows come while a report is being opened: the counts are
+    # the old ones till it is open, then the new ones
+    hold <- get("review_hold", envir = environment(waiting))
+    rv$p <- edits$datasets(rv$p)
+    session$flushReact()
+    session$elapse(2100)
+    expect_true(waiting())
+    was <- counts
+    hold(TRUE)
+    expect_true(settle())
+    expect_identical(review_now(), r2)
+    expect_identical(counts, was)
+    hold(FALSE)
+    session$flushReact()
+    r3 <- review_now()
+    expect_equal(r3, here())
+    expect_false(identical(r3, r2))
+    n <- .review_counts(r3)
+    n <- n[n$error + n$check + n$hand > 0L, ]
+    expect_setequal(names(counts$n), n$output_id)
+    expect_false(identical(counts, was))
     # a row of the worker's, gone to
     k <- which(r2$rule == "R05")[1L]
     expect_no_error(session$userData$review_jump(r2[k, , drop = FALSE]))

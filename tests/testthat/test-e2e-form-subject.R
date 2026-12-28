@@ -72,7 +72,13 @@ test_that("the old form changes no report, a text typed just before the choice r
   idle(3000)
   js("$('#nav a[data-value=make]').tab('show'); true")
   expect_true(wait_for("$('.rp-picker .rp-item').length > 3"))
+  # (the review ends after the list is drawn: its counts come into these
+  # rows, a click on one is not lost to a new one)
+  js("$('#rp-list .rp-item').each(function() { this.wasThere = true; }); true")
+  expect_true(wait_for("$('#rp-list .rp-review-n .text-muted').length > 0"))
   idle(3000)
+  expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return x.wasThere; })"))
+  expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return $(x).children('.rp-review-n').length < 2; })"))
   reports <- c("T-14-1-1", "T-14-1-3")
 
   # what the screen says of the report open: the field, the list's row, the
