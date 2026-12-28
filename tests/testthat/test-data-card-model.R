@@ -5,81 +5,6 @@
 # back, and the parts nobody touched are the same lines.
 skip_if_quick()
 
-dd_out <- function(id, kind, body) {
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f))
-  writeLines(c("spec_version: 3", paste("id:", id), paste("kind:", kind), paste("label:", id), body), f)
-  tflspec::tfl_read_output(f)
-}
-dd_listing <- function(rows) {
-  dd_out("L-1", "listing", c("template:", "  name: tflspec_v1/l_records", "  population: SAF", "  from: ADAE",
-                             "  sort: [USUBJID, AESEQ]", "  columns:", "    - {vars: USUBJID, label: Subject, width: 30}",
-                             "data:", rows))
-}
-dd_table <- function(rows) {
-  dd_out("T-1", "table", c("template:", "  name: tflspec_v1/t_summary", "  population: SAF", "  by: TRT01A",
-                           "  continuous: [AGE]", "data:", rows))
-}
-dd_figure <- function(rows) {
-  dd_out("F-1", "figure", c("template:", "  name: tflspec_v1/f_km", "  population: SAF", "  param: OS",
-                            "  by: TRT01A", "data:", rows))
-}
-# a fresh sample study holding report `o`
-dd_study <- function(sid, o, env = parent.frame()) {
-  home <- local_home(env)
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = sid))
-  s <- open_study(sid)
-  s$planner <- .spec_add_output(s$planner, o, label = o$id, population = "SAF")
-  invisible(suppressMessages(save_study(s)))
-}
-# the report's SPEC as the study's file holds it (bytes, by lines)
-dd_file <- function(sid, id) {
-  s <- open_study(sid)
-  f <- list.files(s$path, paste0("^", id, "[.]yml$"), recursive = TRUE, full.names = TRUE)
-  f <- f[grepl("outputs", f)]
-  readLines(f[[1L]], warn = FALSE)
-}
-# the report as the model holds it after the study is opened again
-dd_model <- function(sid, id) open_study(sid)$planner$spec$outputs[[id]]
-
-# open the report on its data step, run `edit(session, output)`, save
-dd_session <- function(sid, id, edit = function(session, output) NULL, save = TRUE) {
-  shiny::testServer(server_for(sid), {
-    open_report(session, id, nav = "make", step = "data")
-    tpl_reopen(session, id)
-    session$flushReact()
-    edit(session, output)
-    if (save) session$setInputs(save = 1L)
-  })
-}
-dd_draw <- function(session, output) {
-  h <- paste(as.character(output$tpl_card_data$html), collapse = "")
-  session$flushReact()
-  h
-}
-# a table field's rows as drawn
-dd_rows <- function(h, fid) {
-  st <- sent_value(h, fid)
-  if (is.null(st)) return(NULL)
-  lapply(jsonlite::fromJSON(st, simplifyVector = FALSE)$rows, function(r) as.character(unlist(r)))
-}
-# a table field set to `rows` (a list of c(name, value)), as the page sends it
-dd_send <- function(session, h, fid, rows) {
-  st <- jsonlite::fromJSON(sent_value(h, fid), simplifyVector = FALSE)
-  st$rows <- rows
-  do.call(session$setInputs, stats::setNames(list(as.character(jsonlite::toJSON(st, auto_unbox = TRUE))), fid))
-}
-# the lines of `x` apart from those that start a key in `keys`'s block
-dd_without <- function(x, keys) {
-  out <- character()
-  skip <- FALSE
-  for (l in x) {
-    if (grepl("^ {0,4}(- )?[a-z_]+:", l)) skip <- any(vapply(keys, function(k) grepl(paste0("^ {0,4}(- )?", k, ":"), l), NA))
-    if (!skip) out <- c(out, l)
-  }
-  out
-}
-
 AGEG <- 'AGEG = ifelse(AGE >= 70, "70 or more", "under 70")'
 
 test_that("a listing on l_records: the data step's cards stay after an edit, a second and a third, and after opening again", {
@@ -87,29 +12,31 @@ test_that("a listing on l_records: the data step's cards stay after an edit, a s
   before <- dd_file("DM1", "L-1")
   dd_session("DM1", "L-1", function(session, output) {
     h <- dd_draw(session, output)
-    expect_match(h, "tpl_dc1__where", fixed = TRUE)
-    session$setInputs(tpl_dc1__where = "AESEV == \"MILD\"")
-    h <- dd_draw(session, output)
-    expect_match(h, "tpl_dc1__derive", fixed = TRUE)
-    dd_send(session, h, "tpl_dc1__derive", list(c("DAYS", "as.numeric(AENDT - ASTDT) + 1")))
-    h <- dd_draw(session, output)
-    expect_match(h, "tpl_dc1__derive", fixed = TRUE)
-    session$setInputs(tpl_dc1__keep = c("USUBJID", "DAYS"))
+    cid <- dd_cid(h, "lst_sub")
+    expect_false(is.null(cid))
+    do.call(session$setInputs, stats::setNames(list("AESEV == \"MILD\""), paste0(cid, "__where")))
+    h <- dd_redraw(session, output, "L-1")
+    expect_false(is.null(dd_cid(h, "lst_sub")))
+    dd_send(session, h, paste0(cid, "__derive"), list(c("DAYS", "as.numeric(AENDT - ASTDT) + 1")))
+    h <- dd_redraw(session, output, "L-1")
+    expect_identical(dd_rows(h, paste0(cid, "__derive")), list(c("DAYS", "as.numeric(AENDT - ASTDT) + 1")))
+    do.call(session$setInputs, stats::setNames(list(c("USUBJID", "DAYS")), paste0(cid, "__keep")))
   })
   after <- dd_file("DM1", "L-1")
   expect_true(any(grepl("MILD", after, fixed = TRUE)))
   expect_true(any(grepl("DAYS = as.numeric(AENDT - ASTDT) + 1", after, fixed = TRUE)))
-  expect_identical(dd_without(after, c("data")), dd_without(before, c("data")))
+  expect_identical(dd_without(after, "data"), dd_without(before, "data"))
   m <- dd_model("DM1", "L-1")
   expect_identical(m$ard$analysis_data[[1L]]$id, "lst_sub")
   expect_identical(m$data$source, "dataset")
   # (opened again: the cards are there and a further change works)
   dd_session("DM1", "L-1", function(session, output) {
     h <- dd_draw(session, output)
-    expect_match(h, "tpl_dc1__derive", fixed = TRUE)
-    expect_identical(dd_rows(h, "tpl_dc1__derive"), list(c("DAYS", "as.numeric(AENDT - ASTDT) + 1")))
-    session$setInputs(tpl_dc1__where = "AESEV == \"MODERATE\"")
-    expect_match(dd_draw(session, output), "tpl_dc1__derive", fixed = TRUE)
+    cid <- dd_cid(h, "lst_sub")
+    expect_false(is.null(cid))
+    expect_identical(dd_rows(h, paste0(cid, "__derive")), list(c("DAYS", "as.numeric(AENDT - ASTDT) + 1")))
+    do.call(session$setInputs, stats::setNames(list("AESEV == \"MODERATE\""), paste0(cid, "__where")))
+    expect_false(is.null(dd_cid(dd_redraw(session, output, "L-1"), "lst_sub")))
   })
   last <- dd_file("DM1", "L-1")
   expect_true(any(grepl("MODERATE", last, fixed = TRUE)))
@@ -120,14 +47,14 @@ test_that("a listing with no data row of its own: the first row typed is kept, t
   dd_study("DM2", dd_out("L-1", "listing", c("template:", "  name: tflspec_v1/l_records", "  population: SAF",
                                               "  from: ADAE")))
   dd_session("DM2", "L-1", function(session, output) {
-    h <- dd_draw(session, output)
-    session$setInputs(tpl_dc1__where = "AESEV == \"SEVERE\"")
-    expect_match(dd_draw(session, output), "tpl_dc1__derive", fixed = TRUE)
+    cid <- dd_cid(dd_draw(session, output), "lst_sub")
+    expect_false(is.null(cid))
+    do.call(session$setInputs, stats::setNames(list("AESEV == \"SEVERE\""), paste0(cid, "__where")))
+    expect_false(is.null(dd_cid(dd_redraw(session, output, "L-1"), "lst_sub")))
   })
-  after <- dd_file("DM2", "L-1")
-  expect_true(any(grepl("SEVERE", after, fixed = TRUE)))
+  expect_true(any(grepl("SEVERE", dd_file("DM2", "L-1"), fixed = TRUE)))
   dd_session("DM2", "L-1", function(session, output) {
-    expect_match(dd_draw(session, output), "tpl_dc1__derive", fixed = TRUE)
+    expect_false(is.null(dd_cid(dd_draw(session, output), "lst_sub")))
   }, save = FALSE)
 })
 
@@ -152,8 +79,10 @@ test_that("opened and saved with no change: the report's file is the same, byte 
 })
 
 test_that("two derived columns, one changed: the other and every name are as they were", {
-  dd_study("DM5", dd_table(c("  - id: adsl_sub",
-                            "    derive: {AGEG: !r 'ifelse(AGE >= 70, \"70 or more\", \"under 70\")', `my col`: !r 'AGE * 2', 年齢群: !r 'AGE > 65'}")))
+  o <- dd_table("  - {id: adsl_sub}")
+  # (the model's one text: a name R takes only in backticks, and a Japanese one)
+  o$ard$analysis_data[[1L]]$derive <- paste(AGEG, "`my col` = AGE * 2", "年齢群 = AGE > 65", sep = " | ")
+  dd_study("DM5", o)
   before <- dd_file("DM5", "T-1")
   dd_session("DM5", "T-1", function(session, output) {
     h <- dd_draw(session, output)
@@ -163,10 +92,9 @@ test_that("two derived columns, one changed: the other and every name are as the
     dd_send(session, h, "tpl_dc1__derive", rows)
   })
   after <- dd_file("DM5", "T-1")
-  expect_identical(sub("AGE \\* 3", "AGE * 2", after), before)
-  expect_true(any(grepl("`my col` = AGE * 3", after, fixed = TRUE)))
-  expect_true(any(grepl("年齢群 = AGE > 65", after, fixed = TRUE)))
-  expect_true(any(grepl('AGEG = ifelse(AGE >= 70, "70 or more", "under 70")', after, fixed = TRUE)))
+  expect_identical(dd_without(after, "data"), dd_without(before, "data"))
+  expect_identical(dd_model("DM5", "T-1")$ard$analysis_data[[1L]]$derive,
+                   paste(AGEG, "`my col` = AGE * 3", "年齢群 = AGE > 65", sep = " | "))
 })
 
 test_that("a figure's data row: one field changed, the rest of the file is the same", {
@@ -213,10 +141,48 @@ test_that("a derive text is split by R's reader: names, calls with commas, strin
   expect_identical(names(j), "年齢群")
   expect_identical(as.character(unlist(j)), "ifelse(AGE >= 65, \"高齢\", \"非高齢\")")
   # (what is not read as R, a name twice, a piece with no name: as it is)
-  for (bad in c("A = (", "A = 1 | A = 2", "1 + 2", "A = 1 | B", "")) expect_identical(one(bad), bad)
+  # (one entry with no name, its text as R source: drawn without quotes)
+  for (bad in c("A = (", "A = 1 | A = 2", "1 + 2", "A = 1 | B")) {
+    expect_identical(names(one(bad)), "")
+    expect_identical(as.character(unclass(one(bad)[[1L]])), bad)
+  }
+  expect_identical(one(""), "")
   # (and back: the names quoted when R needs it, in the order)
   expect_identical(.dcard_text_of("derive", s),
                    'A = 1 | B = ifelse(X > 1 | Y == "a=b", "p, q", c(1, 2)) | `x y` = f(a = 1, b = 2)')
   # (a key that is no map is as it is)
   expect_identical(.dcard_shown("where", "A = 1"), "A = 1")
+})
+
+test_that("then: and arrange: have no field of their own: a row keeps them as written when another field is changed", {
+  rows <- c("  - id: adsl_sub", "    where: !r 'AGE >= 65'", "    then: !r 'dplyr::filter(SEX == \"F\")'",
+            "    arrange: [AGE, USUBJID]")
+  for (k in list(list("DM9", dd_table, "T-1"), list("DM10", dd_figure, "F-1"))) {
+    dd_study(k[[1L]], k[[2L]](rows))
+    before <- dd_file(k[[1L]], k[[3L]])
+    dd_session(k[[1L]], k[[3L]], function(session, output) {
+      dd_draw(session, output)
+      session$setInputs(tpl_dc1__where = "AGE >= 60")
+    })
+    after <- dd_file(k[[1L]], k[[3L]])
+    expect_identical(sub("AGE >= 60", "AGE >= 65", after, fixed = TRUE), before)
+    expect_true(any(grepl("dplyr::filter(SEX == \"F\")", after, fixed = TRUE)))
+    expect_true(any(grepl("arrange", after, fixed = TRUE)))
+    # (opened again and changed once more)
+    dd_session(k[[1L]], k[[3L]], function(session, output) {
+      dd_draw(session, output)
+      session$setInputs(tpl_dc1__where = "AGE >= 65")
+    })
+    expect_identical(dd_file(k[[1L]], k[[3L]]), before)
+  }
+  dd_study("DM11", dd_listing(c("  - id: lst_sub", "    where: !r 'AESEV == \"SEVERE\"'",
+                               "    then: !r 'dplyr::filter(AESER == \"Y\")'", "    arrange: [AESEQ]")))
+  before <- dd_file("DM11", "L-1")
+  dd_session("DM11", "L-1", function(session, output) {
+    cid <- dd_cid(dd_draw(session, output), "lst_sub")
+    do.call(session$setInputs, stats::setNames(list("AESEV == \"MILD\""), paste0(cid, "__where")))
+  })
+  after <- dd_file("DM11", "L-1")
+  expect_identical(sub("MILD", "SEVERE", after, fixed = TRUE), before)
+  expect_true(any(grepl("dplyr::filter(AESER == \"Y\")", after, fixed = TRUE)))
 })

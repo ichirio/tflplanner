@@ -222,7 +222,9 @@
   if (.is_unset(a) || .is_unset(b)) return(.is_unset(a) && .is_unset(b))
   ua <- unlist(a)
   ub <- unlist(b)
-  identical(as.character(ua), as.character(ub)) && identical(names(ua), names(ub))
+  # (entries with no name have none)
+  nm <- function(x) if (any(nzchar(names(x) %||% ""))) names(x)
+  identical(as.character(ua), as.character(ub)) && identical(nm(ua), nm(ub))
 }
 
 # ---- a key the model holds as ONE text and its table draws as a map --------
@@ -276,18 +278,23 @@
 
 # The model's value of `key` as its table draws it: derive: a map of the
 # columns to their R (values `tfl_r`), levels: of the variables to their
-# values; any other value, and a text that is not split, as it is
+# values; a text that is not split as one entry with no name (the table's
+# one row with no name); any other value as it is
 .dcard_shown <- function(key, v) {
   if (!key %in% .dcard_map_keys() || !is.character(v) || is.object(v) || length(v) != 1L ||
       !is.null(names(v)) || is.na(v)) {
     return(v)
   }
+  if (!nzchar(trimws(v))) return(v)
+  # (shown whole: one row with no name, its text as R source, which the table
+  # draws without quotes)
+  whole <- list(tflspec::tfl_r(v))
+  names(whole) <- ""
   p <- .dcard_pieces(v)
-  if (is.null(p)) return(v)
+  if (is.null(p)) return(whole)
   if (identical(key, "levels")) {
     p <- lapply(p, .dcard_levels_of)
-    if (any(vapply(p, is.null, NA))) return(v)
-    return(p)
+    return(if (any(vapply(p, is.null, NA))) whole else p)
   }
   lapply(p, tflspec::tfl_r)
 }
