@@ -377,6 +377,10 @@ data_lines <- function(x, output_id, todo = TRUE) {
   if (!length(dc)) NULL else unlist(dc, use.names = FALSE)
 }
 
+# A report's content as its list of items; a content of R of its own (tfl_r,
+# one string) has none
+.content_items <- function(o) if (inherits(o$content, "tfl_r")) list() else o$content %||% list()
+
 # A listing made from a template (`template: {name: listing, ...}`) that is
 # not a code report, or one converted to code from it (content kept): its
 # program and its preview are the content (tflspec::tfl_content_code()),
@@ -392,7 +396,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # style, PR-3b: no template report.)
   from_template <- is.list(o$template) && !is.null(o$template$name) && .names_template(o, sp$study$dir)
   converted <- !is.null(o) && !from_template && identical(tflspec::tfl_content_source(o)$kind, "records") &&
-    any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_listing"), NA)) &&
+    any(vapply(.content_items(o), function(it) identical(it$fn, "plan_listing"), NA)) &&
     any(nzchar(trimws(stats::na.omit(lf_rows(x, "listings", output_id)$content_more))))
   !is.null(o) && !inherits(o$content, "tfl_r") && (from_template || converted) &&
     !.is_code_step(x, output_id, "data") && !.is_code_step(x, output_id, "content")
@@ -407,7 +411,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
     o <- tflspec::tfl_resolve_output(o, study)
   }
   own <- identical(tflspec::tfl_content_source(o)$kind, "records")
-  parts <- any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+  parts <- any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
   if (!own && !parts) return(list())
   tflspec::tfl_data_code(o, study, ard = FALSE)
 }
