@@ -74,7 +74,11 @@
   now <- .drop_blank_rows(as.data.frame(now, stringsAsFactors = FALSE))
   if (!is.null(was)) was <- .drop_blank_rows(as.data.frame(was, stringsAsFactors = FALSE))
   if (sheet %in% c("datasets", "populations")) {
+    old <- st$data
     st$data[[sheet]] <- .study_entries_put(st$data[[sheet]], sheet, was, now)
+    # (a condition that is R text is written by the rule of one condition: a map
+    # where it was one, or is new and fits -- R/where_map.R)
+    if (identical(sheet, "populations")) st$data <- .where_part_rule(st$data, old)
   } else {
     ok <- !is.na(now$key) & nzchar(now$key) & !is.na(now$value)
     v <- stats::setNames(as.list(now$value[ok]), now$key[ok])
@@ -137,4 +141,22 @@
     names(n)[names(n) == "population_id"] <- "id"
     .cells_onto(e, w, n, made)
   })
+}
+
+# `obj` (a map) with what changed from `was` to `now` put onto it, key by key (a map
+# in a map the same way); a key `now` has not is taken away, the other keys of `obj`
+# stay as they are
+.list_apply_diff <- function(obj, was, now) {
+  if (!is.list(obj) || !is.list(was) || !is.list(now)) return(now)
+  for (k in union(names(was), names(now))) {
+    if (identical(was[[k]], now[[k]])) next
+    if (is.list(was[[k]]) && is.list(now[[k]]) && is.list(obj[[k]]) && !is.null(names(now[[k]]))) {
+      obj[[k]] <- .list_apply_diff(obj[[k]], was[[k]], now[[k]])
+    } else if (is.null(now[[k]])) {
+      obj[[k]] <- NULL
+    } else {
+      obj[k] <- list(now[[k]])
+    }
+  }
+  obj
 }

@@ -245,13 +245,43 @@
   mine
 }
 
+# Do two study.yml texts say the same?  What a person or the writer says apart from
+# the stamps (packages, created, updated, tflplanner), the retired `program:` default
+# and blank fields; the order of the keys and the spelling of a setup code (`!r` or
+# not) do not count
+.study_yml_same <- function(new, old) {
+  norm <- function(l) {
+    y <- tryCatch(yaml::yaml.load(paste(l, collapse = "\n"), handlers = list(r = function(x) as.character(x))),
+                  error = function(e) NULL)
+    if (!is.list(y)) return(NULL)
+    y <- y[setdiff(names(y), c("packages", "created", "updated", "tflplanner"))]
+    y$settings$program <- NULL
+    y <- y[!vapply(y, function(v) is.null(v) || (length(v) == 1L && is.na(v)) || identical(v, "") || (is.list(v) && !length(v)), NA)]
+    sorted <- function(v) if (is.list(v) && !is.null(names(v))) lapply(v[order(names(v), method = "radix")], sorted) else v
+    sorted(y)
+  }
+  a <- norm(new)
+  !is.null(a) && identical(a, norm(old))
+}
+
 # A planner's spec with what of the study folder's study.yml the writer
 # does not write (.keep_study_yml_keys()) kept as the file has it
 .spec_keep_file_blocks <- function(p, root) {
   f <- file.path(root, .study_file())
   txt <- p$spec$text[[.study_file()]]
   if (is.null(txt) || !file.exists(f)) return(p)
-  k <- .keep_study_yml_keys(txt, readLines(f, encoding = "UTF-8", warn = FALSE))
+  was <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  # (a planner with no spec -- one read from its state, write_spec() -- is written whole: a
+  # study.yml that says what the writer would say is the file's, as it is: its stamps, its
+  # spelling of the setup code, its `program:`; the object is the file's)
+  if (.study_yml_same(txt, was)) {
+    p$spec$text[[.study_file()]] <- was
+    if (!is.null(p$spec$study$study)) {
+      p$spec$study$study <- tryCatch(.study_spec_read(root)$study, error = .old_form_reraise)
+    }
+    return(p)
+  }
+  k <- .keep_study_yml_keys(txt, was)
   if (!length(k$kept$top) && !length(k$kept$settings)) return(p)
   p$spec$text[[.study_file()]] <- k$lines
   if (!is.null(p$spec$study$study)) {
