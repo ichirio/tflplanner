@@ -236,8 +236,11 @@
 # not parse, a name twice, a piece with no name -- is shown whole, as it is
 # (the table's one row with no name), and is never written back changed.
 
-# the keys whose table is a map (tfl_arg_defs(fn = "data")'s map<K,V>)
-.dcard_map_keys <- function() c("derive", "levels")
+# the keys whose table is a map (tfl_arg_defs(fn = "data")'s map<K,V>) and
+# the model holds as one text: `derive` and `levels` are split into their
+# entries; `join` (`join(data, X = Y, by = ...)`, a call the table's flat map
+# cannot hold) is shown whole
+.dcard_map_keys <- function() c("derive", "levels", "join")
 
 # piece `NAME = <R>` as list(name =, value =): the name as R reads it, the
 # value as it was written; NULL when it is not one
@@ -291,6 +294,7 @@
   # draws without quotes)
   whole <- list(tflspec::tfl_r(v))
   names(whole) <- ""
+  if (identical(key, "join")) return(whole)
   p <- .dcard_pieces(v)
   if (is.null(p)) return(whole)
   if (identical(key, "levels")) {
@@ -303,7 +307,7 @@
 # ... and the table's map as the model's one text (a value that is no map
 # as it is): the names as R needs them, the pieces in order
 .dcard_text_of <- function(key, v) {
-  if (!key %in% .dcard_map_keys() || !is.list(v) || is.object(v) || is.null(names(v)) || !all(nzchar(names(v)))) {
+  if (!key %in% c("derive", "levels") || !is.list(v) || is.object(v) || is.null(names(v)) || !all(nzchar(names(v)))) {
     return(v)
   }
   val <- vapply(v, function(x) {

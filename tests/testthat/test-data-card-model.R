@@ -186,3 +186,29 @@ test_that("then: and arrange: have no field of their own: a row keeps them as wr
   expect_identical(sub("MILD", "SEVERE", after, fixed = TRUE), before)
   expect_true(any(grepl("dplyr::filter(AESER == \"Y\")", after, fixed = TRUE)))
 })
+
+test_that("join: is drawn whole as R; a change is written as that text, nothing changed writes nothing", {
+  o <- dd_table("  - {id: adsl_sub}")
+  o$ard$analysis_data <- list(list(id = "adae_x", from = "ADAE"),
+                              list(id = "adsl_sub", join = "join(adae_x, AESEV, by = USUBJID)"))
+  dd_study("DM12", o)
+  before <- dd_file("DM12", "T-1")
+  dd_session("DM12", "T-1", function(session, output) {
+    h <- dd_draw(session, output)
+    cid <- dd_cid(h, "adsl_sub")
+    expect_identical(dd_rows(h, paste0(cid, "__join")), list(c("", "join(adae_x, AESEV, by = USUBJID)")))
+  })
+  expect_identical(dd_file("DM12", "T-1"), before)
+  dd_session("DM12", "T-1", function(session, output) {
+    h <- dd_draw(session, output)
+    cid <- dd_cid(h, "adsl_sub")
+    dd_send(session, h, paste0(cid, "__join"), list(c("", "join(adae_x, AESER, by = USUBJID)")))
+  })
+  rows <- dd_model("DM12", "T-1")$ard$analysis_data
+  expect_identical(rows[[2L]]$join, "join(adae_x, AESER, by = USUBJID)")
+  expect_identical(rows[[1L]]$id, "adae_x")
+  dd_session("DM12", "T-1", function(session, output) {
+    h <- dd_draw(session, output)
+    expect_identical(dd_rows(h, paste0(dd_cid(h, "adsl_sub"), "__join")), list(c("", "join(adae_x, AESER, by = USUBJID)")))
+  }, save = FALSE)
+})
