@@ -795,36 +795,50 @@ company_standards <- function(home = tflplanner_home()) {
 #' Add the company's study defaults a study lacks
 #'
 #' For a study made without them (before a new empty study started from the
-#' company standards): each sheet that keeps study rows (the tokens, the
-#' statistics' decimals, the report sheet's file and program) with none
-#' gets the company's (`default_<sheet>`), and the analysis sets and data
-#' catalog get the company's they do not have (by id).  Nothing already
-#' there is changed.  The sheets hold reports only: the company's look
-#' (header, footer, cells, layout ...) and font are no study rows -- a
-#' study's look is its copy of its series.
+#' company standards): a study that says no report file and program gets the
+#' company's (`default_report`, study.yml `settings:`), one with no tokens of
+#' its own gets the company's (spec/options.yml `tokens:`), and the analysis
+#' sets and data catalog get the company's they do not have (by id).  Nothing
+#' already there is changed.  The company's decimals need nothing of the
+#' study: a report that says none takes them.  Its look (header, footer,
+#' cells, layout ...) and font are not added -- a study's look is its copy of
+#' its series.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
-#' @return The `tflplanner`, with attribute `added` (the sheets added to).
+#' @return The `tflplanner`, with attribute `added` (what was added to:
+#'   `report`, `tokens`, `populations`, `datasets`).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' x <- add_standard_defaults(new_planner(), "STUDY-1")
-#' # the sheets that got the company's defaults
+#' # what got the company's defaults
 #' attr(x, "added")
 #' options(old)
 #' @export
 add_standard_defaults <- function(x, study_id) {
   std <- .standard_planner(study_id)
+  x <- .spec_in_step(.spec_ensure(x, list(study_id = study_id)))
+  st <- x$spec$study
   added <- character()
-  for (sh in c(table_sheets(), report_sheets())) {
-    mine <- x$sheets[[sh]]
-    def <- std$sheets[[sh]]
-    if (is.null(def) || !nrow(def) || any(is.na(mine$output_id))) next
-    x$sheets[[sh]] <- rbind(def[names(mine)], mine)
-    added <- c(added, sh)
+  # the report files' and programs' names
+  r <- std$sheets$report
+  r <- r[is.na(r$output_id), , drop = FALSE]
+  files <- Filter(function(v) length(v) == 1L && !is.na(v),
+                  as.list(r[1L, intersect(c("file", "program"), names(r)), drop = FALSE]))
+  if (length(files) && all(vapply(st$study$settings[c("file", "program")], is.null, NA))) added <- "report"
+  tokens <- std$spec$study$options$tokens
+  if (length(tokens) && !length(st$study$tokens) && !length(st$options$tokens)) added <- c(added, "tokens")
+  if (length(added)) {
+    x <- .spec_study_edit(x, function(st) {
+      if ("report" %in% added) {
+        for (k in names(files)) st$study <- .list_set_in(st$study, c("settings", k), files[[k]])
+      }
+      if ("tokens" %in% added) st$options$tokens <- tokens
+      st
+    })
   }
   for (sh in c("populations", "datasets")) {
     key <- if (sh == "populations") "population_id" else "dataset"

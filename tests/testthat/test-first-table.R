@@ -193,7 +193,7 @@ test_that("a study made without the company defaults can take them, missing ones
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = "MYFL == \"Y\""))
   p2 <- add_standard_defaults(p, "X1")
-  expect_true(all(c("digits", "tokens", "populations", "datasets") %in% attr(p2, "added")))
+  expect_true(all(c("tokens", "populations", "datasets") %in% attr(p2, "added")))
   # (the sheets hold reports only, tflspec#1078: the company's look is no
   # study row -- a study's look is its copy of its series)
   expect_false(any(c("layout", "col_header", "columns", "font") %in% attr(p2, "added")))
@@ -203,6 +203,43 @@ test_that("a study made without the company defaults can take them, missing ones
   expect_identical(po$where[po$population_id == "SAF"], "MYFL == \"Y\"")
   # again: nothing to add
   expect_length(attr(add_standard_defaults(p2, "X1"), "added"), 0L)
+})
+
+test_that("after the company defaults, a report without decimals of its own prints and shows the company's", {
+  # A study made without the company's defaults and then given them, saved
+  # and opened again.  `study_rows`: with the company's decimals also as rows
+  # of the study, which is what the button added before (no file of the
+  # study's holds such rows).
+  decimals_of <- function(study_rows) {
+    local_home()
+    home <- tflplanner_home()
+    s <- suppressMessages(create_study("SD3", series = "tflspec_v1", planner = new_planner(), home = home))
+    p <- add_standard_defaults(suppressMessages(open_study("SD3", home = home))$planner, "SD3")
+    if (study_rows) {
+      d <- company_standards()$default_digits
+      p <- set_sheet_rows(p, "digits", NA, d[intersect(c("variable", "statistic", "digits"), names(d))])
+      expect_gt(nrow(sheet_rows(p, "digits", NA)), 0L)
+    }
+    p <- add_output(p, "T-1", type = "table")
+    p <- set_ard_rows(p, "analyses", "T-1", data.frame(analysis_id = "AGE", method = "continuous",
+      dataset = "ADSL", variables = "AGE", population_id = "SAF"))
+    p <- set_sheet_rows(p, "tables", "T-1", data.frame(cols = "TRT01A", rows = "group = variable"))
+    p <- set_sheet_rows(p, "cells", "T-1", data.frame(variable = "continuous", row = "Mean (SD)",
+                                                     template = "{mean} ({sd})"))
+    s$planner <- p
+    suppressMessages(save_study(s, home = home))
+    p <- suppressMessages(open_study("SD3", home = home))$planner
+    code <- program_code(p, "T-1")
+    list(form = .report_digits(p, "T-1"), program = code[!grepl("Generated", code)],
+         file = readLines(file.path(s$path, "spec", "outputs", "T-1.yml"), encoding = "UTF-8"))
+  }
+  without <- decimals_of(FALSE)
+  with <- decimals_of(TRUE)
+  company <- .std_digits()
+  expect_identical(without$form[names(company)], company)
+  expect_identical(without$form, with$form)
+  expect_identical(without$program, with$program)
+  expect_identical(without$file, with$file)
 })
 
 test_that("blank statistics show the method's defaults", {

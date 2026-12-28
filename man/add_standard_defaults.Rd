@@ -12,17 +12,19 @@ add_standard_defaults(x, study_id)
 \item{study_id}{The study's id (\code{{STUDY_ID}} in the defaults).}
 }
 \value{
-The \code{tflplanner}, with attribute \code{added} (the sheets added to).
+The \code{tflplanner}, with attribute \code{added} (what was added to:
+  \code{report}, \code{tokens}, \code{populations}, \code{datasets}).
 }
 \description{
 For a study made without them (before a new empty study started from the
-company standards): each sheet that keeps study rows (the tokens, the
-statistics' decimals, the report sheet's file and program) with none
-gets the company's (\verb{default_<sheet>}), and the analysis sets and data
-catalog get the company's they do not have (by id).  Nothing already
-there is changed.  The sheets hold reports only: the company's look
-(header, footer, cells, layout ...) and font are no study rows -- a
-study's look is its copy of its series.
+company standards): a study that says no report file and program gets the
+company's (\code{default_report}, study.yml \code{settings:}), one with no tokens of
+its own gets the company's (spec/options.yml \code{tokens:}), and the analysis
+sets and data catalog get the company's they do not have (by id).  Nothing
+already there is changed.  The company's decimals need nothing of the
+study: a report that says none takes them.  Its look (header, footer,
+cells, layout ...) and font are not added -- a study's look is its copy of
+its series.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -30,7 +32,7 @@ study's look is its copy of its series.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 x <- add_standard_defaults(new_planner(), "STUDY-1")
-# the sheets that got the company's defaults
+# what got the company's defaults
 attr(x, "added")
 options(old)
 }
