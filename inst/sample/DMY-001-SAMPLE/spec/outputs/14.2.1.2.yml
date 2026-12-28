@@ -20,7 +20,7 @@ template:
   compare: ~
   ties: efron
   strata: ~
-  stats:
+  rows:
     - events
     - censored
     - median

@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_listing_summary.yml
 # Purpose: To list one value of each record, one row a subject and the
 # values of one variable across (the time points, the PK parameters, the

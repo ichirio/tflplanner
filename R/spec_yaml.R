@@ -276,6 +276,15 @@
     if (!is.null(lines)) p$spec$text[[tflspec::.study_path(part)]] <- lines
     p
   }
+  # (the file's own `spec_version:` is the file's, not a sheet's: the object
+  # as read keeps it, absent as absent, so an object nobody changed is the
+  # same object and its file is not touched, SR0011)
+  for (part in c("data", "toc", "defaults", "options")) {
+    if (is.list(p$spec$study[[part]])) {
+      p$spec$study[[part]]["spec_version"] <- list(y[[part]][["spec_version"]])
+      if (is.null(y[[part]][["spec_version"]])) p$spec$study[[part]][["spec_version"]] <- NULL
+    }
+  }
   for (part in c("data", "toc")) {
     if (identical(p$spec$study[[part]], y[[part]])) p <- put(p, part, now(part))
   }
@@ -290,9 +299,8 @@
   old <- now("defaults")
   if (!is.null(old)) {
     text <- .keep_study_blocks(p$spec$text[[tflspec::.study_path("defaults")]], old)
-    keys <- function(x) names(.yaml_key_chunks(x))
     # (no other block: the file as it is, its own comments too)
-    p <- put(p, "defaults", if (setequal(keys(text), keys(old))) old else text)
+    p <- put(p, "defaults", if (identical(p$spec$study$defaults, y$defaults)) old else text)
     for (k in c("adam_meta", "figure_style")) p$spec$study[k] <- list(y[[k]])
   }
   p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]

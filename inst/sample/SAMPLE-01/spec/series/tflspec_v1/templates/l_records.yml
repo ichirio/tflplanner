@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/l_records.yml
 # Purpose: To list the records of one dataset, one row a record, in the
 # columns and the order given (ADSL variables can be added to the records).
@@ -150,18 +151,6 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
-  formats:
-    type: map<string,number|string>
-    input: table
-    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
-    choices: stats
-    free: true
-    default: !series formats
-    step: analysis
-    tier: other
-    description: The decimals (or the format) of each statistic (a listing counts
-      nothing; kept as every template has it).
-      A report's names go over the series' formats; `!unset` removes one.
 derive:
   # the printed columns, one listing_col a row of `columns`
   listing_cols:
