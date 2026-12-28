@@ -4,28 +4,30 @@
 \alias{setup_code}
 \title{The company's setup code}
 \usage{
-setup_code(study_id = NA, standards = company_standards())
+setup_code(study_id = NA, study = NULL, series = NULL)
 }
 \arguments{
 \item{study_id}{The study's id (\code{{STUDY_ID}}); \code{NA} leaves it.}
 
-\item{standards}{The standards (\code{\link[=company_standards]{company_standards()}}).}
+\item{study}{A study's folder: the code of its copy of its series.}
+
+\item{series}{The name of a series (\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}): its
+code.  With neither, the code of the series tflspec ships.}
 }
 \value{
 The code, one element per line.
 }
 \description{
-The code that opens every study's \code{programs/study_setup.R} (its part
-1): the company standards' sheet \code{setup_code}, one line of R a row
-(\code{\link[=company_standards]{company_standards()}}), with \code{{STUDY_ID}} filled in.  A new study gets
-a copy; a later change to the standards does not change a study made
-before.
+The code every program of a study runs first: \code{setup_code.yml} of the
+series the study is made with, with \code{{STUDY_ID}} filled in.  A new study
+gets a copy (\code{programs/company_setup.R}); a later change to the series
+does not change a study made before.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
 # is written to your settings
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
-setup_code("ABC-1")  # the company's lines, with the study's id in
+setup_code("ABC-1")  # the series' lines, with the study's id in
 options(old)
 }
