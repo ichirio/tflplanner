@@ -69,7 +69,7 @@ test_that("the not-checked sentence is in Japanese from the app's word lists", {
   r <- .review_language(ck_row("K42", template = tpl, args = c("N and the counts", "analysis X: `f(a)`", "boom"),
                                message = sprintf(tpl, "N and the counts", "analysis X: `f(a)`", "boom")), "ja")
   expect_match(r$message, "次の点は確認できませんでした：N と件数", fixed = TRUE)
-  expect_match(r$message, "プレビューして、止まらないか確かめてください。", fixed = TRUE)
+  expect_match(r$message, "プレビューで確かめてください。", fixed = TRUE)
   tpl2 <- "An error in the check of %s (not a fault of the report): %s."
   r2 <- .review_language(ck_row("K42", template = tpl2, args = c("worst value", "boom"),
                                 message = sprintf(tpl2, "worst value", "boom")), "ja")
