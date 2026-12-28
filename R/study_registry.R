@@ -12,54 +12,75 @@
 
 .kept_home_dir <- function(id, home) file.path(home, "unregistered", id)
 
-# TRUE once every file is kept, checked by its size; what an earlier
-# unregistering kept in the home is set aside, not written over
+# TRUE once every file is kept, checked by its size
 .keep_store <- function(id, path, home = tflplanner_home()) {
   from <- .store_dir(id, home)
   if (!dir.exists(from)) return(invisible(FALSE))
   if (length(path) == 1L && nzchar(path) && dir.exists(path) &&
       !length(.copy_store(from, .kept_dir(path)))) return(invisible(TRUE))
-  to <- .kept_home_dir(id, home)
-  if (dir.exists(to)) {
-    file.rename(to, tempfile(paste0(id, format(Sys.time(), "-%Y%m%d%H%M%S-")), dirname(to)))
-  }
-  invisible(!length(.copy_store(from, to)))
+  invisible(!length(.copy_store(from, .kept_home_dir(id, home))))
 }
 
-# The store copied; the names of the files that are not at `to` whole (by
-# their size): none, all is there
-.copy_store <- function(from, to) {
-  unlink(to, recursive = TRUE)
-  dir.create(to, recursive = TRUE, showWarnings = FALSE)
-  # the ARD fetched for input assistance (ard/) is made again when needed
-  for (f in setdiff(list.files(from), "ard")) {
-    suppressWarnings(file.copy(file.path(from, f), to, recursive = TRUE, copy.date = TRUE))
+# A store's files; the ARD fetched for input assistance (ard/) is made again
+# when needed
+.store_files <- function(dir) {
+  f <- list.files(dir, recursive = TRUE, all.files = TRUE)
+  f[!startsWith(f, "ard/")]
+}
+
+# The store copied to `to`, whole or not at all: the names of the files that
+# are not there (by their size; none, all is).  The copy is made in `beside`
+# and takes its place when it is whole; what `to` had and the copy has not is
+# set aside there, never deleted
+.copy_store <- function(from, to, beside = dirname(to)) {
+  new <- tempfile(paste0(basename(to), format(Sys.time(), "-%Y%m%d%H%M%S-")), beside)
+  dir.create(new, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(new, recursive = TRUE), add = TRUE)
+  for (f in setdiff(list.files(from, all.files = TRUE, no.. = TRUE), "ard")) {
+    suppressWarnings(file.copy(file.path(from, f), new, recursive = TRUE, copy.date = TRUE))
   }
-  f <- list.files(from, recursive = TRUE)
-  f <- f[!startsWith(f, "ard/")]
-  f[!(file.size(file.path(from, f)) == file.size(file.path(to, f))) %in% TRUE]
+  f <- .store_files(from)
+  bad <- f[!(file.size(file.path(from, f)) == file.size(file.path(new, f))) %in% TRUE]
+  if (length(bad)) return(bad)
+  # (its one error: another program holds a file of the folder)
+  move <- function(a, b) !is.null(tryCatch(.rename_retry(a, b), error = function(e) NULL))
+  aside <- NULL
+  if (dir.exists(to)) {
+    old <- .store_files(to)
+    if (all(tools::md5sum(file.path(to, old)) == tools::md5sum(file.path(new, old))) %in% TRUE) {
+      unlink(to, recursive = TRUE)
+    } else {
+      aside <- paste0(new, "-before")
+      if (!move(to, aside)) return(f)
+    }
+  }
+  dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+  if (!move(new, to)) {
+    if (!is.null(aside)) move(aside, to)
+    return(f)
+  }
+  if (!is.null(aside)) message("tflplanner: what ", to, " had before is set aside in ", aside, ".")
+  character()
 }
 
 # The kept store back in the home: its saved state, history and draft.
 # TRUE: the state is back.
 .restore_store <- function(id, path, home = tflplanner_home()) {
-  from <- .kept_dir(path)
   # (the home's is the later one: it is taken when the folder could not be
   # reached, and goes when the study is registered)
-  if (file.exists(file.path(.kept_home_dir(id, home), "state.json"))) from <- .kept_home_dir(id, home)
-  sf <- file.path(from, "state.json")
-  if (!file.exists(sf)) return(FALSE)
-  st <- tryCatch(jsonlite::fromJSON(sf, simplifyVector = FALSE),
-                 error = function(e) NULL)
-  if (is.null(st) || !identical(st$meta$study_id, id)) return(FALSE)
-  to <- .store_dir(id, home)
+  is_its <- function(d) {
+    f <- file.path(d, "state.json")
+    file.exists(f) &&
+      identical(.read_or_say(jsonlite::fromJSON(f, simplifyVector = FALSE))$meta$study_id, id)
+  }
+  from <- Find(is_its, c(.kept_home_dir(id, home), .kept_dir(path)))
+  if (is.null(from)) return(FALSE)
   # the kept store comes back as it was; register_study() then compares
   # the definition files with its record (#274): an edit made while the
   # study was off the list is read and taken in, the kept state going to
   # the history.  The old folder goes only once every file is in the home
-  bad <- .copy_store(from, to)
+  bad <- .copy_store(from, .store_dir(id, home), beside = dirname(.kept_home_dir(id, home)))
   if (length(bad)) {
-    unlink(to, recursive = TRUE)
     stop("Study '", id, "' is not registered: these files of its saved state could not be copied from ",
          from, " (all of them are still there): ", paste(bad, collapse = ", "), ".", call. = FALSE)
   }
