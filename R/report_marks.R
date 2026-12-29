@@ -140,8 +140,13 @@
 .marks_outside <- function() {
   libs <- .libPaths()
   methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
+  # (a part the study's copy has not, or one that does not read: its message
+  # stands for it -- the list is drawn in an observer, an error would close the
+  # session; whoever uses the part says it)
+  # safe: the message is kept: a part mended is seen
+  part <- function(read) tryCatch(read(), error = function(e) conditionMessage(e))
   list(libs, .came_at(libs), .code_context$opts, .code_hash_rec$builds,
-       .std_ard_statistics(), .std_ard_methods(), .files_stamp(methods))
+       part(.std_ard_statistics), part(.std_ard_methods), .files_stamp(methods))
 }
 
 # The rows (`d`) and what they were made from; `was`: what this gave before.
