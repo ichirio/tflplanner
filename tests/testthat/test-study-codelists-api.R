@@ -150,6 +150,11 @@ test_that("1-7-1-2: a report whose template takes the study's list follows the c
 
 test_that("1-7-1-1: used_by names a report that takes the list by its variable's name", {
   s <- sca_sample()
+  # (without the define's lists, which would go before the study's)
+  d <- file.path(s$path, "spec", "defaults.yml")
+  y <- readLines(d)
+  writeLines(y[seq_len(grep("^adam_meta:", y) - 1L)], d)
+  s$planner <- suppressMessages(open_study(s$meta$study_id))$planner
   f <- file.path(s$path, "spec", "outputs", "T-14-1-4.yml")
   x <- readLines(f)
   i <- grep("^  SEX:", x)

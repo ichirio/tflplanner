@@ -89,7 +89,9 @@ test_that("a code list written keeps the keys its rows do not say, by value", {
   p <- set_codelist(p, "T1", rows)
   expect_identical(keys(p, "mark"), c(U = NA, M = "b", F = "a"))
   # a value taken away goes with its keys; typed again it has none
-  p <- set_codelist(p, "T1", rows[rows$value != "F", ])
-  p <- set_codelist(p, "T1", rows)
+  # (the grid's writer: set_codelist() only adds and replaces)
+  all <- sheet_rows(p, "codelists", "T1")
+  p <- .spec_put_codelists(p, "T1", all[all$value != "F", ])
+  p <- .spec_put_codelists(p, "T1", all)
   expect_identical(keys(p, "mark"), c(U = NA, M = "b", F = NA))
 })
