@@ -556,4 +556,22 @@ test_that("what comes into a part without a word is the part's: edited at once i
   js("document.getElementById('rp_choosing_show').click(); true")
   expect_identical(state(), "")
   expect_identical(js("$('[inert]').length"), 0L)
+  # a tab opened with a report open whose head is still to come: the mark with
+  # the tab, off once the head is there -- and by itself when none ever comes;
+  # none where no head is due (every row, a study without reports, a head that failed)
+  tab <- function(id, class = "") js(sprintf("(() => { $('#step, #report_head').remove();
+    $('body').append('<div id=step>1 data</div><div id=report_head class=%s></div>').attr('data-rp-id', %s);
+    $(document).trigger('shown.bs.tab'); window.at = Date.now();
+    return document.documentElement.classList.contains('rp-ring'); })()", shQuote(class, "cmd"), id))
+  off <- function() wait_for("!document.documentElement.classList.contains('rp-ring')")
+  expect_false(tab("'none such'"))
+  expect_false(tab("$('#target').val()", "shiny-output-error"))
+  expect_true(tab("$('#target').val()"))
+  js("$('#report_head').html('<b data-rp-head=B>B</b>'); true")
+  expect_true(off())
+  expect_lt(js("window.off - window.at"), 4000)
+  expect_true(tab("$('#target').val()"))
+  expect_true(off())
+  expect_gt(js("window.off - window.at"), 4500)
+  js("$('#step, #report_head').remove(); true")
 })

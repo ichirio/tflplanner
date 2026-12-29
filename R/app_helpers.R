@@ -235,11 +235,19 @@ $(document).on('change', '[data-tfl-report] select', function() {
   });
   // (another report chosen: on from the choice, not from the server's word --
   // it may still be at work --, and on while the page covers the report's
-  // form or its step is not drawn yet, where the steps are on the screen)
+  // form or its step is not drawn yet, where the steps are on the screen: a
+  // report open before its steps were ever shown among them, its head to come
+  // -- for 5 s: a head that never comes holds nothing)
+  var tabAt = 0;
+  function headDue() {
+    var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
+    return Date.now() - tabAt < 5000 && !!id && $('#target').val() === id &&
+      !h.hasClass('shiny-output-error') && !h.find('[data-rp-head]').length;
+  }
   function opening() {
     var b = document.body.classList, s = document.getElementById('step');
     return (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')) ||
-      (b.contains('rp-switching') && !!s && s.offsetParent !== null);
+      (!!s && s.offsetParent !== null && (b.contains('rp-switching') || headDue()));
   }
   // (asked after the page's own word for the outputs drawn, rpKick; an idle
   // server that does not answer in 5 s holds nothing)
@@ -273,7 +281,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
     ring.add('rp-ring');
     offSoon();
   };
-  $(document).on('shown.bs.tab', window.rpRingNow);
+  $(document).on('shown.bs.tab', function() { tabAt = Date.now(); window.rpRingNow(); });
   $(document).on('shiny:idle', function() {
     busyNow = false;
     offSoon();
