@@ -104,9 +104,12 @@ e2e_spec_app <- function(prepare, before = "", env = parent.frame()) {
     pos <- NULL
     until <- Sys.time() + 120
     repeat {
+      # (measured until it lies where it lay 0.1 s before: a dialog slides in after it is on the page, and a
+      # press measured on its way down falls beside the button)
+      was <- pos
       if (wait_for(quiet, secs = 120)) pos <- where(selector)   # (at once when quiet)
-      if (isTRUE(pos$ok) || Sys.time() > until) break
-      Sys.sleep(0.2)
+      if ((isTRUE(pos$ok) && identical(pos, was)) || Sys.time() > until) break
+      Sys.sleep(0.1)
     }
     expect_false(is.null(pos), info = paste("no button", selector))
     if (!isTRUE(pos$ok)) {

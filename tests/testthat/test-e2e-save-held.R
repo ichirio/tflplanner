@@ -45,6 +45,7 @@ held_type <- function(e, id, text, answers = character()) {
   for (a in answers) {
     expect_true(e$wait_for(sprintf("$('.modal.show #%s').length", a)))
     e$press(paste0("#", a))
+    expect_true(e$heard(a))
   }
   # (else what is typed next would go to the report still open)
   if (!e$wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", id)))
