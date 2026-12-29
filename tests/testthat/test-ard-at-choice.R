@@ -9,7 +9,9 @@ read_study <- function() {
 }
 # the app with the four functions of the read made up: `at` says what they do
 # and is told what they were asked
-read_app <- function(at, expr, env = parent.frame()) {
+# (`most`: how long the mark waits for a read, not the machine's speed's to say)
+read_app <- function(at, expr, most = 600, env = parent.frame()) {
+  withr::local_options(tflplanner.read_most = most, .local_envir = env)
   local_mocked_bindings(
     .fetch_ard_start = function(study, output_id, ..., make = TRUE) {
       at$asked <- c(at$asked, paste("start", output_id, make))
@@ -75,9 +77,6 @@ test_that("a read that takes long is dropped: the mark goes, and nothing is draw
     session$setInputs(target = a_table, nav = "make", step = "content", content_nav = "content")
     session$setInputs(rp_settle = 1)
     session$elapse(200)
-    expect_null(at$told)
-    Sys.sleep(4)
-    session$elapse(100)
     expect_identical(at$asked, c(paste("start", a_table, FALSE), paste("drop", a_table)))
     expect_identical(at$told, 1)
     was <- output$builder_preview$html
@@ -86,7 +85,7 @@ test_that("a read that takes long is dropped: the mark goes, and nothing is draw
     session$elapse(1000)
     expect_length(at$asked, 2L)
     expect_identical(output$builder_preview$html, was)
-  })
+  }, most = 0)
 })
 
 test_that("nothing kept: the place says what to press; a read that failed: its error", {

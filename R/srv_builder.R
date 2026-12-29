@@ -108,7 +108,7 @@
   # busy mark waits for it, `read_most` s at most -- less than the page waits
   # for an answer (5 s, .updating_js), so nothing changes after the mark: the
   # preview is drawn once, or its place says what to press
-  read_most <- 4
+  read_most <- getOption("tflplanner.read_most", 4)
   read_tried <- character()
   read_now <- shiny::reactiveVal(NULL)
   read_error <- shiny::reactiveVal(NULL)
