@@ -16,6 +16,10 @@ test_that("the old form changes no report, a text typed just before the choice r
     "options(tflplanner.home = '%1$s/home', tflplanner.form_refused_file = '%3$s');",
     "suppressMessages(tflplanner::setup_tflplanner(studies_root = '%1$s/studies', language = 'en'));",
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
+    # (a table without analyses: one report the review has something to say of)
+    "s <- suppressMessages(tflplanner::open_study('%1$s/studies/SAMPLE-01'));",
+    "s$planner <- tflplanner::add_output(s$planner, 'T-99-1', type = 'table', description = 'None', at = 'end');",
+    "suppressMessages(tflplanner::save_study(s));",
     "suppressMessages(tflplanner::create_study('OTHER', series = 'tflspec_v1'));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"), base, port, refused)
   code <- paste(.e2e_guard_code(), code)
@@ -72,7 +76,14 @@ test_that("the old form changes no report, a text typed just before the choice r
   idle(3000)
   js("$('#nav a[data-value=make]').tab('show'); true")
   expect_true(wait_for("$('.rp-picker .rp-item').length > 3"))
+  # (the review ends after the list is drawn: its counts come into these
+  # rows, a click on one is not lost to a new one)
+  js("$('#rp-list .rp-item').each(function() { this.wasThere = true; }); true")
+  expect_true(wait_for("$('#rp-list .rp-review-n').text().indexOf('\u2026') < 0"))
+  expect_true(wait_for("/^[-0-9]+[/][-0-9]+[/][-0-9]+$/.test($('#rp-list .rp-item[data-id=\"T-99-1\"] .rp-review-n').text().replace(/\\s/g, ''))"))
   idle(3000)
+  expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return x.wasThere; })"))
+  expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return $(x).children('.rp-review-n').length < 2; })"))
   reports <- c("T-14-1-1", "T-14-1-3")
 
   # what the screen says of the report open: the field, the list's row, the

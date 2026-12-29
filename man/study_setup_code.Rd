@@ -13,7 +13,7 @@ study_setup_code(
   setup = NA_character_
 )
 
-company_setup_code(meta, date = Sys.Date(), standards = company_standards())
+company_setup_code(meta, date = Sys.Date(), study = NULL, series = NULL)
 }
 \arguments{
 \item{meta}{The study's fields (\code{study_id}, \code{title}, ...), as an
@@ -32,7 +32,9 @@ ARD section; \code{NULL}: none.}
 \item{setup}{The study's setup code (the study's "Setup code"), written
 once after the company's code; \code{NA}: none.}
 
-\item{standards}{The standards to copy the company's code from.}
+\item{series}{For the company's code: the name of the series it is copied
+from.  With \code{study}, a study's folder, it is that study's copy of its
+series; with neither, the series tflspec ships (\code{\link[=setup_code]{setup_code()}}).}
 }
 \value{
 The program, one element per line.
@@ -47,7 +49,7 @@ three files, run in this order:
 \enumerate{
 \item \code{programs/company_setup.R}, the company's code: \code{\link[=setup_code]{setup_code()}},
 copied when the study is made (\code{company_setup_code()}; its first
-line says when, and which standards).  It is the study's after that:
+line says when, and which series).  It is the study's after that:
 tflplanner never writes it again.
 \item \code{programs/study_setup.R} (\code{study_setup_code()}), written by
 tflplanner on every save -- do not edit it: the study's folders
