@@ -446,7 +446,7 @@ studies_root <- function(home = tflplanner_home()) {
   if (!file.exists(f)) return(as_is)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
   was <- .study_from_state(st)
-  files <- .spec_diff(st$files, .spec_fingerprints(s$path))
+  files <- .spec_diff(st$files, .spec_fingerprints(s$path, st$files))
   changed <- files$file[files$status != "same"]
   edits <- d$planner[c("style_edits", "series_edits")]
   if (!length(changed)) {
@@ -459,11 +459,7 @@ studies_root <- function(home = tflplanner_home()) {
       p$spec$base <- .planner_body(.study_spec_keys(was$planner))
       p$spec$meta <- .spec_meta(was$meta)
     }
-    sp <- .spec_sync(p, d$meta)$spec
-    p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
-    attr(p, "not_converted") <- NULL
-    p$spec <- sp
-    d$planner <- .spec_rebase(p, d$meta)
+    d$planner <- .planner_reread(.spec_sync(p, d$meta), d$meta)
     out <- list(study = d, conflicts = character())
   } else {
     # (the study before is its view alone: a report whose file nobody

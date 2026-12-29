@@ -264,6 +264,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the ARD's state of each report, in the study's list: on hover, whichever
+// page of the table is drawn
+(function() {
+  var tips = {};
+  Shiny.addCustomMessageHandler('ard-tips', function(m) { tips = m; });
+  $(document).on('mouseenter', '.ard-tip', function() {
+    $(this).attr('title', tips[$(this).attr('data-ard')] || null);
+  });
+})();
 // the check's counts (`none`: of a row with none known), in the rows of one
 // list, in place too: a click on a row is not lost to a new one
 Shiny.addCustomMessageHandler('rp-review', function(m) {
@@ -395,7 +404,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     review_n <- function(value, cn) {
       k <- match(value, cn$output_id)
       if (!length(k) || is.na(k)) {
-        return(shiny::span(class = "rp-review-n small text-muted", title = t(.not_checked_words), "\u2013"))
+        return(shiny::span(class = "rp-review-n small text-muted", title = t(.count_unknown_words), "\u2013"))
       }
       n <- c(cn$error[k], cn$check[k], cn$hand[k])
       txt <- as.character(n)

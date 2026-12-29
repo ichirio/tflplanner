@@ -82,8 +82,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
     idle()
   }
   save <- function() {
-    click("#save")
-    Sys.sleep(2)
+    .e2e_save(js, wait_for)
     idle()
   }
   res <- list()

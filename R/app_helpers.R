@@ -206,8 +206,8 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
-  // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
-  // after it began, off once the server, asked when it is idle, says that
+  // The busy mark (CSS rp-ring): on when the server has been busy for 0.4 s
+  // without a break, off once the server, asked when it is idle, says that
   // nothing in sight is still to come (.settle_server()) -- so work in
   // several turns shows one steady mark, and a background poll (busy a
   // moment now and then) shows none.  Something drawn in sight since the
@@ -235,7 +235,8 @@ $(document).on('change', '[data-tfl-report] select', function() {
   });
   // (another report chosen: on from the choice, not from the server's word --
   // it may still be at work --, and on while the page covers the report's
-  // form or its step is not drawn yet, where the steps are on the screen: a
+  // form or its step is not drawn yet, where the steps are on the screen (a row
+  // of the report list pressed: no mark for the form out of sight): a
   // report open before its steps were ever shown among them, its head to come
   // -- for 5 s: a head that never comes holds nothing)
   var tabAt = 0;
@@ -246,8 +247,8 @@ $(document).on('change', '[data-tfl-report] select', function() {
   }
   function opening() {
     var b = document.body.classList, s = document.getElementById('step');
-    return (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')) ||
-      (!!s && s.offsetParent !== null && (b.contains('rp-switching') || headDue()));
+    return !!s && s.offsetParent !== null && (b.contains('rp-switching') || headDue() ||
+      (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')));
   }
   // (asked after the page's own word for the outputs drawn, rpKick; an idle
   // server that does not answer in 5 s holds nothing)
@@ -284,6 +285,8 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shown.bs.tab', function() { tabAt = Date.now(); window.rpRingNow(); });
   $(document).on('shiny:idle', function() {
     busyNow = false;
+    clearTimeout(onT);
+    onT = null;
     offSoon();
   });
   $(document).on('shiny:disconnected', function() { busyNow = false; ring.remove('rp-ring'); });
@@ -301,6 +304,23 @@ $(document).on('change', '[data-tfl-report] select', function() {
     done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
   });
   $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
+  // (a study being opened: from the server's first answer, which names the
+  // tab to show, till that tab's list has its rows.  The server is idle for a
+  // moment between the two.  Idle for 3 s with no list drawn: let go)
+  var openT = null;
+  function opened() { clearTimeout(openT); h.remove('rp-opening'); }
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); });
+    // (the Runs tab waits for its states: CSS rp-runs-wait)
+    Shiny.addCustomMessageHandler('rp-runs-wait', function(on) { h.toggle('rp-runs-wait', on === true); });
+  });
+  $(document).on('shiny:busy', function() { clearTimeout(openT); });
+  $(document).on('shiny:idle', function() {
+    clearTimeout(openT);
+    if (h.contains('rp-opening')) openT = setTimeout(opened, 3000);
+  });
+  $(document).on('draw.dt', '#outputs', function() { if (h.contains('rp-opening')) setTimeout(opened, 0); });
+  $(document).on('shiny:disconnected', opened);
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {

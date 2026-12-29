@@ -111,9 +111,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # record of the definition files
   st <- .read_state(study$meta$study_id, home)
   rec <- st$files
-  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
+  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root, rec))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  # (the copy of its series is not written by a save: nothing of it to put away)
+  diff <- diff[!.in_series_copy(diff$file), , drop = FALSE]
   .check_spec_read(study)
   # (a definition written whole: the reports the view has not changed since
   # the state it came from, their files as they were saved)
