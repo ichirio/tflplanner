@@ -618,7 +618,7 @@
     }
     rv$p <- p2
     rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
+    .status_edited(rv)
     if (redraw) {
       tpl_ver(tpl_ver() + 1L)
       if (!is.null(edited)) {
@@ -871,7 +871,7 @@
     if (!identical(p2$spec$outputs[[id]], rv$p$spec$outputs[[id]])) {
       rv$p <- p2
       rv$bver <- rv$bver + 1L
-      rv$status_ver <- rv$status_ver + 1L
+      .status_edited(rv)
       tpl_ver(tpl_ver() + 1L)
       bump()
     }
@@ -971,7 +971,7 @@
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
+    .status_edited(rv)
     if (redraw) tpl_ver(tpl_ver() + 1L) else tpl_hold()
     bump()
     invisible(TRUE)
