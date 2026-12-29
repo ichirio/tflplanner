@@ -15,6 +15,17 @@
   expr
 }
 
+# ... one that stops gives `stopped`, and the trace prints why: an error in a
+# later() callback would end the app
+.behind_one <- function(name, expr, stopped = NULL) {
+  # safe: made ahead only: the tab that shows it makes it itself when it is
+  # opened, and says there what stops
+  tryCatch(.behind_timed(name, expr), error = function(e) {
+    if (isTRUE(getOption("tflplanner.behind_trace"))) message("[behind] stopped  ", name, ": ", conditionMessage(e))
+    stopped
+  })
+}
+
 # `one` done for the first of `left`, for as long as `secs` says (one at least);
 # those still to do
 .for_a_while <- function(left, one, secs = 0.1) {
@@ -79,7 +90,6 @@
   left <- .warm_shared_left()
   if (!length(left) || (study && (names(left)[1L] == "templates" || grepl("/", names(left)[1L], fixed = TRUE)))) return(TRUE)
   .warm_shared_env$left <- left[-1L]
-  # safe: read ahead only: who needs it reads it again and says what stops
-  .behind_timed(names(left)[1L], tryCatch(left[[1L]](), error = function(e) NULL))
+  .behind_one(names(left)[1L], left[[1L]]())
   !length(.warm_shared_env$left)
 }

@@ -99,6 +99,14 @@
     }
     !(tab && isTRUE(runs_look$saved)) && .runs_state_bg_running(dir)
   }
+  # (left while it waits -- the study closed, another opened --: the ring goes
+  # with it; the list of the one open now says its own)
+  shiny::observeEvent(rv$study$path, {
+    if (isTRUE(runs_look$wait) && !identical(runs_look$dir, rv$study$path)) {
+      session$sendCustomMessage("rp-runs-wait", FALSE)
+      runs_look$wait <- FALSE
+    }
+  }, ignoreNULL = FALSE, ignoreInit = TRUE, priority = 10)
   status <- shiny::reactive({
     rv$status_ver
     runs_ver()

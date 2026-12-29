@@ -149,10 +149,13 @@
   # definition is hashed for it, a little at a time, the page answering
   # between; another list drawn meanwhile starts its own
   ard_tips_n <- 0L
-  ard_tips_on <- function(n, parts = shiny::isolate(.ard_hash_parts(current_study()))) {
+  ard_tips_on <- function(n, parts = NULL) {
     if (session$isClosed() || !identical(n, ard_tips_n) || !shiny::isolate(has_study())) return(invisible(NULL))
+    if (is.null(parts)) {
+      parts <- .behind_one("tips", shiny::isolate(.ard_hash_parts(current_study())), stopped = list())
+    }
     if (length(parts)) {
-      left <- .for_a_while(parts, .ard_hash_part)
+      left <- .behind_one("tips", .for_a_while(parts, .ard_hash_part), stopped = list())
       later::later(function() ard_tips_on(n, left), 0.05)
       return(invisible(NULL))
     }

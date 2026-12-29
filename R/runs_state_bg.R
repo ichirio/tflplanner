@@ -23,6 +23,11 @@
 
 .runs_state_bg <- new.env(parent = emptyenv())
 
+# How long the process may work, in seconds: past it, it hangs and is ended.
+# (37 reports' programs all made: 36 s on a busy Linux server; the same in a
+# session on Windows took 133 to 144 s before the record was kept)
+.runs_state_limit <- 600
+
 # Were the states of the study whose programs are written now worked out with
 # what makes programs today (.code_hash_env())?  No program is made to tell
 .runs_state_mark <- "every program"
@@ -74,29 +79,39 @@
       c("--no-init-file", "--no-environ", file.path(tmp, "state.R"), file.path(tmp, "in.rds")),
       wd = k, env = .child_r_env(),
       stdout = file.path(tmp, "output.txt"), stderr = "2>&1", cleanup = TRUE)
-    assign(k, list(process = px, tmp = tmp), envir = .runs_state_bg)
+    assign(k, list(process = px, tmp = tmp, since = proc.time()[["elapsed"]]), envir = .runs_state_bg)
     invisible(px)
   }, error = function(e) invisible(NULL))
 }
 
 # In the process: the states, and the packages the figures' programs use, for
-# their setup file (.fig_libs() records them)
+# their setup file (.fig_libs() records them).  What a part has worked out is
+# written also when it stops (.code_hash_pass()); the other part and the mark
+# come all the same: the process would stop there again at every opening.
 .runs_state_bg_main <- function(s) {
   .use_study(s$path)
-  study_status(s)
-  .with_study_code(.fig_setup_libs(s$planner))
+  # safe: what is not told here the Runs tab or the save works out itself, and
+  # says what stops
+  for (part in list(function() study_status(s), function() .with_study_code(.fig_setup_libs(s$planner)))) {
+    tryCatch(part(), error = function(e) message(conditionMessage(e)))
+  }
   .code_hash_put(.runs_state_mark, .code_hash_key("mark", "", NULL), "")
   .code_hash_flush()
 }
 
 # Is a process working out the study's states?  One that has ended is
 # taken off, and the session reads the record again (the process wrote it).
+# One past its time is ended and counts as ended: the session then works out
+# itself what is not in the record.
 .runs_state_bg_running <- function(path) {
   if (is.null(path)) return(FALSE)
   k <- normalizePath(path, winslash = "/", mustWork = FALSE)
   j <- get0(k, envir = .runs_state_bg, inherits = FALSE)
   if (is.null(j)) return(FALSE)
-  if (isTRUE(tryCatch(j$process$is_alive(), error = function(e) FALSE))) return(TRUE)
+  if (isTRUE(tryCatch(j$process$is_alive(), error = function(e) FALSE))) {
+    if (proc.time()[["elapsed"]] - j$since < .runs_state_limit) return(TRUE)
+    j$process$kill()
+  }
   rm(list = k, envir = .runs_state_bg)
   unlink(j$tmp, recursive = TRUE)
   # (the record the process wrote taken in, this session's own kept: not

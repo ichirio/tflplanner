@@ -228,7 +228,8 @@
   # What the other tabs show, made behind the first screen of a study opened:
   # one queue, in the order the tabs are likely to be opened, a piece at a
   # time, the page answering between.  A tab opened before its turn makes its
-  # own part itself.  A step gives TRUE when it has no piece left.
+  # own part itself.  A step gives TRUE when it has no piece left; one that
+  # stops is dropped, the next ones go on.
   behind_steps <- function(dir) {
     # (`all`: what there is to do, asked when its turn comes; `one`: does one of it)
     each <- function(all, one) {
@@ -264,7 +265,7 @@
     if (session$isClosed() || !length(steps) || !identical(shiny::isolate(rv$study$path), dir)) {
       return(invisible(NULL))
     }
-    if (isTRUE(.behind_timed(names(steps)[1L], shiny::isolate(steps[[1L]]())))) steps <- steps[-1L]
+    if (isTRUE(.behind_one(names(steps)[1L], shiny::isolate(steps[[1L]]()), stopped = TRUE))) steps <- steps[-1L]
     if (length(steps)) later::later(function() behind_run(dir, steps), 0.05)
     invisible(NULL)
   }

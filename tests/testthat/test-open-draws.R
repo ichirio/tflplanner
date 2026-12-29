@@ -249,6 +249,105 @@ test_that("the programs' states: a process is started only when the record does 
   expect_identical(started, 0L)
 })
 
+test_that("the Runs tab's ring goes when the study is closed, another is opened, or the process ends without a word", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  s2 <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "ANOTHER"))
+  running <- TRUE
+  local_mocked_bindings(
+    .runs_state_saved = function(...) FALSE, .runs_state_warm = function() FALSE,
+    .runs_state_bg_start = function(s) NULL, .runs_state_bg_running = function(...) running)
+  waiting <- function(then) {
+    running <<- TRUE
+    wait <- logical()
+    shiny::testServer(server_for(s$meta$study_id), {
+      session$sendCustomMessage <- function(type, message) if (identical(type, "rp-runs-wait")) wait <<- c(wait, message)
+      session$setInputs(nav = "results")
+      expect_identical(wait, TRUE)
+      then(session, output)
+    })
+    wait
+  }
+  close <- function(session, output) {
+    session$userData$rv$study <- NULL
+    session$flushReact()
+  }
+  expect_identical(waiting(close), c(TRUE, FALSE))
+  # (another, which waits too: its own ring)
+  another <- function(session, output) {
+    session$userData$rv$study <- open_study("ANOTHER")
+    session$flushReact()
+    session$elapse(600)
+  }
+  expect_identical(waiting(another), c(TRUE, FALSE, TRUE))
+  # (the process ended, the record as before: the session works them out)
+  ended <- function(session, output) {
+    running <<- FALSE
+    session$elapse(600)
+    expect_match(output$status, "<table", fixed = TRUE)
+  }
+  expect_identical(waiting(ended), c(TRUE, FALSE))
+})
+
+test_that("the process that works out the states and does not end: ended after its time, not waited for", {
+  skip_on_cran()
+  dir <- withr::local_tempdir()
+  k <- normalizePath(dir, winslash = "/")
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", "Sys.sleep(300)"), cleanup = TRUE)
+  withr::defer(px$kill())
+  assign(k, list(process = px, tmp = withr::local_tempdir(), since = proc.time()[["elapsed"]]), envir = .runs_state_bg)
+  withr::defer(suppressWarnings(rm(list = k, envir = .runs_state_bg)))
+  expect_true(.runs_state_bg_running(dir))
+  expect_true(px$is_alive())
+  local_mocked_bindings(.runs_state_limit = 0)
+  expect_false(.runs_state_bg_running(dir))
+  expect_false(px$is_alive())
+  expect_false(.runs_state_bg_running(dir))
+})
+
+test_that("a step behind the first screen that stops: the session lives, the later steps are done", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  read <- character()
+  local_mocked_bindings(
+    .ard_hash_parts = function(...) stop("no hashes"),
+    .report_marks_next = function(...) stop("no marks"),
+    .runs_state_warm = function() stop("no record"),
+    .warm_shared_one = function(...) stop("no packages"),
+    .tpl_warm_one = function(dir, name, ...) read <<- c(read, name))
+  shiny::testServer(server_for(s$meta$study_id), {
+    session$setInputs(nav = "study")
+    # (Make a report's list too: its tips ask the same hashes)
+    session$setInputs(nav = "outputs")
+    run_later(session, 60L)
+    expect_false(session$isClosed())
+    expect_identical(read, .tpl_warm_names(s$path))
+  })
+  withr::local_options(tflplanner.behind_trace = TRUE)
+  expect_message(expect_true(.behind_one("x", stop("why"), stopped = TRUE)), "stopped  x: why")
+})
+
+test_that("the process that works out the states: a part that stops takes nothing from the rest", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  .use_study(s$path)
+  withr::defer(.use_study(NULL))
+  local_mocked_bindings(.fig_setup_libs = function(...) stop("one figure"))
+  # (one edited: its program is made to tell its state)
+  s$planner$outputs$description[2L] <- "Another title"
+  expect_false(.runs_state_warm())
+  suppressMessages(.runs_state_bg_main(s))
+  # (none is started at the next opening; the programs' checksums are written)
+  expect_true(.runs_state_warm())
+  .code_hash_rec$file <- NULL
+  expect_true(.runs_state_warm())
+  id <- s$planner$outputs$output_id[2L]
+  expect_false(is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(s$planner, id)))))
+})
+
 test_that("what every study reads is read a piece at a time, once, and one that stops is left to who needs it", {
   old <- .warm_shared_env$left
   on.exit(.warm_shared_env$left <- old)
