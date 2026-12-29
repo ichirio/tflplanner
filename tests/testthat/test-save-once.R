@@ -258,6 +258,23 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   suppressWarnings(suppressMessages(save_study(edit(base, "T-ON-1", "Two"), home = home, base = base)))
   expect_identical(title("T-ON-2"), "Another's")
   expect_identical(title("T-ON-1"), "Two")
+  # a save that stops as it writes the state is no last save: a file changed
+  # after it opens with every other report as the files have it
+  base <- open()
+  write <- .write_lines_atomic
+  stops <- TRUE
+  local_mocked_bindings(.write_lines_atomic = function(x, f, ...) {
+    if (stops && identical(basename(f), basename(.state_file(id, home)))) stop("the state is locked")
+    write(x, f, ...)
+  })
+  expect_error(suppressWarnings(suppressMessages(
+    save_study(edit(base, "T-ON-1", "Never saved"), home = home, base = base))), "the state is locked")
+  stops <- FALSE
+  other <- file.path(s$path, "spec", "outputs", "T-ON-2.yml")
+  cat("# a note\n", file = other, append = TRUE)
+  now <- open()
+  expect_identical(.spec_now(now$planner)$outputs[["T-ON-1"]]$label, "Two")
+  expect_identical(now$planner$outputs$description[now$planner$outputs$output_id == "T-ON-1"], "Two")
   # the state written while it was read: not the one remembered
   fresh()
   f <- .state_file(id, home)

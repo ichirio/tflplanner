@@ -203,6 +203,15 @@ test_that("without a record the figures' packages are read from the study's prog
   .use_study(s$path)
   expect_true("ggsurvfit" %in% .fig_setup_libs(now$planner))
   expect_identical(made, figs[1L])
+  # what a file says is not recorded: the file gone, its definition's program is asked
+  no_record()
+  k <- figs[2L]
+  expect_false("ggsurvfit" %in% .fig_libs(now$planner, k))
+  expect_false(k %in% made)
+  unlink(file_of(k))
+  local_mocked_bindings(program_code = function(x, output_id, ...) c(prog(x, output_id, ...), "p <- ggsurvfit(fit)"))
+  .program_cache$code[[k]] <- NULL
+  expect_identical(.fig_libs(now$planner, k), "ggsurvfit")
 })
 
 test_that("a program edited by hand is written again whatever the record says", {

@@ -114,6 +114,13 @@ test_that("the report list's entry of a changed report is that report's; any oth
   new_file(s, "T-99-1")
   expect_identical(.ai_toc_add(s$path, "T-99-1"), "T-99-1")
   same_as_whole(s, TRUE, "a report and its entry")
+  # a key the list does not take, with a report's file: said, as a full read says it
+  was <- readLines(toc, encoding = "UTF-8")
+  writeLines(c(was, "no_such_key: 1"), toc)
+  cat("# a note\n", file = file_of(s, "T-99-1"), append = TRUE)
+  b <- same_as_whole(s, FALSE, "a key the list does not take")
+  expect_match(paste(unlist(b$planner$spec$key_problems), collapse = " "), "no_such_key")
+  writeLines(was, toc)
   # the list alone, or an entry of another report
   y <- readLines(toc, encoding = "UTF-8")
   id <- s$planner$outputs$output_id[2L]

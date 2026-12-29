@@ -714,7 +714,6 @@ studies_root <- function(home = tflplanner_home()) {
 # as it tells the save finished -- R/save_journal.R)
 # (`history = FALSE`: the one before was a step of the same save)
 .write_state <- function(study, home = tflplanner_home(), save = NULL, history = TRUE) {
-  on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
   dir.create(file.path(dir, "history"), recursive = TRUE,
@@ -735,6 +734,11 @@ studies_root <- function(home = tflplanner_home()) {
     x$copy <- NULL
     x
   }
+  # (remembered once it is on disk: one that stops is no last save)
+  done <- function(changed) {
+    .state_remember(study, home)
+    invisible(changed)
+  }
   # (the new state as JSON once, and as read back once)
   nj <- .json(new)
   if (!is.null(old)) {
@@ -743,17 +747,17 @@ studies_root <- function(home = tflplanner_home()) {
     if (identical(body(old), body(back))) {
       if (is.null(save) && identical(old$files, back$files) &&
           identical(old$format, new$format) && !.other_build(old)) {
-        return(invisible(FALSE))
+        return(done(FALSE))
       }
       new$saved <- old$saved %||% new$saved
       .write_lines_atomic(enc2utf8(.json(new)), f)
-      return(invisible(FALSE))
+      return(done(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     if (history) file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
   .write_lines_atomic(enc2utf8(nj), f)
-  invisible(TRUE)
+  done(TRUE)
 }
 
 .from_json <- function(txt) jsonlite::fromJSON(txt, simplifyVector = FALSE)

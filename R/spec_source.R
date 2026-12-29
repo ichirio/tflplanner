@@ -109,6 +109,8 @@
     ids <- union(names(then), now)
     if (toc %in% changed) {
       study <- .study_spec_read(root)
+      # (a key it does not take: the full read says it)
+      if (length(attr(study, "key_problems"))) return(NULL)
       attr(study, "key_problems") <- NULL
       if (!.same_but_entries(sp$study, study, ids)) return(NULL)
       sp$study <- study
