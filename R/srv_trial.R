@@ -120,16 +120,30 @@
       r <- lf_show_start(id)
       return(r %||% list(ok = FALSE))
     }
-    r <- do_preview(id, behind = TRUE)
+    r <- do_preview(id)
     if (!is.list(r)) return(trial_table(id, isTRUE(r)))
-    list(job = r$job, shown = function() {
-      err <- NULL
-      m <- tryCatch(.fetch_ard_finish(r$job), error = function(e) {
-        err <<- e
-        NULL
-      })
-      trial_table(id, isTRUE(r$done(m, err)))
+    list(job = r$job, shown = function() trial_table(id, preview_ended(r)))
+  }
+  # do_preview()'s job is over: the rest of it, TRUE when the ARD is there
+  preview_ended <- function(r) {
+    err <- NULL
+    m <- tryCatch(.fetch_ard_finish(r$job), error = function(e) {
+      err <<- e
+      NULL
     })
+    isTRUE(r$done(m, err))
+  }
+  # a table's preview the app makes by itself (a new template report, Add N,
+  # Convert): behind, as a press's, and no RTF.  Its job has a name of its own
+  # beside a press's, so it takes nothing from a press that is going
+  preview_by_itself <- function(id) {
+    r <- do_preview(id)
+    if (!is.list(r)) return(invisible())
+    name <- paste0("+", id)
+    trial_drop(name)
+    now <- shiny::isolate(making())
+    now[[name]] <- list(id = id, auto = TRUE, job = r$job, shown = function() preview_ended(r))
+    making(now)
   }
   # ... a table's, once do_preview() is through
   trial_table <- function(id, ok) {
@@ -152,7 +166,7 @@
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     n <- (trial_presses[[id]] %||% 0L) + 1L
     trial_presses[[id]] <<- n
-    trial_drop(id)
+    trial_drop(c(id, paste0("+", id)))
     set_job(id, "preview")
     # (the study as it is at this press: the RTF is made from it, whatever is
     # edited while it is put together)
@@ -216,7 +230,7 @@
     trial_ver(trial_ver() + 1L)
   }
   # what is being made behind, one job a report: its preview (with its
-  # `shown`), then the programs' texts.  A later press of the report, another
+  # `shown`), then the programs' texts; and the app's own previews.  A later press of the report, another
   # study opened and the session's end stop it; a switch of report does not
   making <- shiny::reactiveVal(list())
   # (a test waits for them)
@@ -225,7 +239,7 @@
   # told only when that changes, so no pane is drawn again for another's)
   being_made <- .changed_only(shiny::reactive({
     id <- current()
-    !is.null(id) && !is.null(making()[[id]]$shown)
+    !is.null(id) && (!is.null(making()[[id]]$shown) || !is.null(making()[[paste0("+", id)]]))
   }))
   trial_drop <- function(ids) {
     now <- shiny::isolate(making())
@@ -250,7 +264,9 @@
     if (!length(over)) return(shiny::invalidateLater(200))
     making(now[setdiff(names(now), over)])
     shiny::isolate(for (x in now[over]) {
-      trial_guard(x$id, if (is.null(x$shown)) trial_texts_there(x) else trial_shown(x, x$shown()))
+      trial_guard(x$id, if (is.null(x$shown)) {
+        trial_texts_there(x)
+      } else if (isTRUE(x$auto)) x$shown() else trial_shown(x, x$shown()))
     })
   })
   shiny::observeEvent(trial_next(), {

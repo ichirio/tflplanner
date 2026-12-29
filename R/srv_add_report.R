@@ -373,7 +373,7 @@
     bump()
     tpl_mode_send(FALSE, report_kind(), id = id)
     # (its cards drawn at once: a table's preview makes the ARD they read)
-    if (identical(report_kind(), "table")) do_preview(id)
+    if (identical(report_kind(), "table")) preview_by_itself(id)
     notify(sprintf(t("The processing of %s is written in the report now: its items are on the usual cards (save to keep it)."), id))
   })
   shiny::observeEvent(input$tpl_goto_card, {
@@ -400,7 +400,7 @@
     id <- tpl_autoprev_go()
     tp <- .tpl_of(rv$p, id %||% "")
     if (identical(id, current()) && !is.null(tp) && !length(.tpl_missing_report(rv$p, id))) {
-      do_preview(id)
+      preview_by_itself(id)
     }
   })
   tpl_ready_send <- function() {
