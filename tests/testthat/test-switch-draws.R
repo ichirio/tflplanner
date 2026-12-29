@@ -229,7 +229,7 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
   })))
 })
 
-test_that("the busy mark may go once the preview is there; steps drawn behind do not hold it", {
+test_that("the busy mark may go once the preview is there; steps not opened do not hold it", {
   skip_on_cran()
   s <- switch_study(local_home())
   withr::local_options(tflplanner.steps_late = TRUE)
@@ -248,16 +248,13 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     expect_identical(told, list(1))
     # (one R has yet to make: its place says so, and holds nothing)
     expect_match(output$builder_preview$html, "the button above makes this table's ARD", fixed = TRUE)
-    # hidden steps still to be drawn, nothing in sight: answered at once
+    # steps not opened, nothing in sight: answered at once
     session$setInputs(rp_settle = 2)
     expect_identical(told, list(1, 2))
-    session$setInputs(tpl_step_next = list(id = "T-SW-2", n = 1))
-    session$setInputs(rp_settle = 3)
-    expect_identical(told, list(1, 2, 3))
     # on a step without the preview its wait holds nothing
     session$setInputs(step = "data", target = "T-SW-1")
-    session$setInputs(rp_settle = 4)
-    expect_identical(told, list(1, 2, 3, 4))
+    session$setInputs(rp_settle = 3)
+    expect_identical(told, list(1, 2, 3))
   }))
 })
 
@@ -289,8 +286,6 @@ test_that("reports chosen in the study's list draw no card; Make a report opened
     modes <<- list()
     for (id in c("T-SW-1", "T-SW-2", "T-SW-1", "T-SW-2", "T-SW-1")) {
       session$setInputs(target = id)
-      # (nor does the page's question for the next step draw one)
-      session$setInputs(tpl_step_next = list(id = id, n = length(modes)))
       expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
       expect_match(card("tpl_card_head"), "Loading ...", fixed = TRUE)
     }
@@ -307,8 +302,19 @@ test_that("reports chosen in the study's list draw no card; Make a report opened
     expect_false(grepl("Loading ...", card("tpl_card_head"), fixed = TRUE))
     expect_match(card("tpl_card_data"), "Loading ...", fixed = TRUE)
     expect_true(modes[[length(modes)]]$loading)
-    for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-SW-1", n = 10 + i))
+    # another step opened: its card, once; back and there again: none
+    session$setInputs(step = "data")
     expect_match(card("tpl_card_data"), "tpl_bound_data", fixed = TRUE)
+    session$setInputs(step = "content")
+    session$setInputs(step = "data")
+    expect_identical(cards, rep("T-SW-1", 2L))
+    # a switch there: its card alone, however long the page then stands still
+    cards <<- character()
+    session$setInputs(target = "T-SW-2")
+    for (i in 1:10) session$elapse(1000)
+    expect_identical(cards, "T-SW-2")
+    expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
+    session$setInputs(target = "T-SW-1", step = "content")
     # away and back with nothing new: nothing drawn, nothing waited for
     cards <<- character()
     n <- length(modes)
