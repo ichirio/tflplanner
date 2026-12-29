@@ -77,7 +77,7 @@ press_preview <- function(session) {
   while (as.numeric(difftime(Sys.time(), t0, units = "secs")) < 0.3) later::run_now(0.05)
   session$flushReact()
   # (an ARD made behind the press: till its result is on the screen)
-  while (length(shiny::isolate(session$userData$trial_going()))) {
+  while (length(shiny::isolate(session$userData$making()))) {
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 300) stop("the preview's ARD did not come")
     Sys.sleep(0.1)
     session$elapse(200)
