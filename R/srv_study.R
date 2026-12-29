@@ -323,6 +323,9 @@
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
+    # (no report is open without its study: what reads it before current_now()
+    # is asked would stop, and the session with it)
+    current(NULL)
     .use_study(NULL)
     bump()
   }
