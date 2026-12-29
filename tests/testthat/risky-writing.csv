@@ -161,8 +161,7 @@ builder_read.R,swallowed,2
 builder_write.R,swallowed,1
 builder.R,suppressed,2
 builder.R,tables,1
-cards_scope.R,suppressed,2
-cards_scope.R,swallowed,2
+cards_scope.R,swallowed,1
 cells_vars.R,pasted_code,1
 cells_vars.R,swallowed,5
 cells_vars.R,tables,1
@@ -196,7 +195,7 @@ fig_design.R,suppressed,2
 fig_design.R,swallowed,5
 fig_design.R,tables,4
 first_table.R,suppressed,1
-first_table.R,swallowed,3
+first_table.R,swallowed,2
 first_table.R,tables,4
 form_live.R,tables,1
 home.R,suppressed,1
@@ -351,8 +350,8 @@ study.R,tables,2
 template_groups.R,swallowed,1
 template_new_report.R,swallowed,2
 template_report.R,pasted_code,3
-template_report.R,suppressed,4
-template_report.R,swallowed,28
+template_report.R,suppressed,2
+template_report.R,swallowed,27
 template_report.R,tables,1
 toc_import.R,suppressed,8
 toc_import.R,swallowed,6

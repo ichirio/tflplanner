@@ -1162,9 +1162,9 @@
 # A parameter whose default is a `!series` value, with that value as its
 # default: a field shows what applies (canon 11-19), and a value sent back as
 # shown is no edit.  A table's stays its own: it shows the series' rows light
-.tpl_series_default <- function(prm, study, name) {
+.tpl_series_default <- function(prm, study, name, values = .tpl_series_values(study, name)) {
   if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
-    prm$default <- .tpl_series_value(study, name, prm)
+    prm$default <- .tpl_series_value(study, name, prm, values)
   }
   prm
 }
@@ -1243,23 +1243,16 @@
 # `categorical`).  Read from tflspec's condition
 # (tflspec_template_args_missing: its template, arguments and whether one
 # of them is enough), never from its message.  NULL: none, or another
-# error (said where the report is run).  The last answer is kept per
-# report: the preview asks at each edit.
-.tpl_rule_cache <- new.env(parent = emptyenv())
+# error (said where the report is run).
 .tpl_rule_missing <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
   if (is.null(o)) return(NULL)
-  key <- list(o, p$spec$study)
-  hit <- .tpl_rule_cache[[output_id]]
-  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
-  # (only its error is read: what else it says is the run's to say)
-  value <- tryCatch({
-    suppressWarnings(suppressMessages(tflspec::tfl_resolve_output(o, p$spec$study)))
+  # (only its error is read)
+  tryCatch({
+    .resolved_kept(o, p$spec$study, .series_copy_state(p$spec$study$dir))
     NULL
   }, tflspec_template_args_missing = .tpl_args_missing_of,
   tflspec_template_refused = .tpl_refused_of, error = function(e) NULL)
-  assign(output_id, list(key = key, value = value), envir = .tpl_rule_cache)
-  value
 }
 
 # tflspec's required-argument error as data
@@ -1348,7 +1341,7 @@
 .tpl_args_missing_text <- function(template, args, any = FALSE, t = identity) {
   prm <- .tpl_params(template)
   heads <- vapply(args, function(a) .tpl_arg_heading(prm[[a]] %||% list(name = a), t), "")
-  secs <- vapply(args, function(a) .tpl_arg_section(template, a), "")
+  secs <- vapply(args, function(a) .tpl_arg_section(template, a, prm), "")
   join <- if (isTRUE(any)) t("%s or %s") else t("%s and %s")
   what <- Reduce(function(x, y) sprintf(join, x, y), unname(heads))
   steps <- paste(unique(vapply(secs, function(s) t(.step_labels[[s]]), "")), collapse = ", ")
@@ -1467,9 +1460,9 @@
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
-.tpl_arg_section <- function(template, argument) {
+.tpl_arg_section <- function(template, argument, prm = .tpl_params(template)) {
   # (a series template's def: its step)
-  st <- .arg_def(.tpl_defs(template), argument)$step
+  st <- prm[[argument]]$arg_step
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
@@ -2019,7 +2012,7 @@ $(document).on('shiny:connected', function() {
   sp <- tryCatch(.code_spec(p), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || is.null(.tpl_spec_name(o))) return(character())
-  res <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  res <- .tpl_resolve_kept(o, sp$study)
   code <- tryCatch(tflspec::tfl_content_code(res, study = .content_study(res, sp$study)),
                    error = function(e) character())
   in_call <- vapply(attr(res, "template")$rest %||% list(), function(it) {
