@@ -875,8 +875,11 @@ test_that("a study opened has its first report open at once, before the page's c
   first <- output_ids(s$planner)[1L]
   suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
     now <- session$userData$current
-    # (the page, its chooser not filled yet, on Make a report already)
+    # (the page as it starts, its chooser not filled yet: no choice)
     session$setInputs(target = .no_rows, nav = "study", step = "data")
+    expect_identical(now(), first)
+    # (every row chosen: no report)
+    session$setInputs(target = .all_rows)
     expect_null(now())
     expect_identical(output$report_kind, "")
     session$setInputs(studies_rows_selected = 1L)

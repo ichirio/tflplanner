@@ -483,8 +483,8 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         class = "rp-fixed",
         lapply(names(fixed), function(v) item(v, fixed[[v]], now_v = now_v, cn = cn)))
       if (!nrow(f)) {
-        return(shiny::tagList(fixed_rows, shiny::p(class = "small text-muted",
-                                                   t("No report matches."))))
+        # (a study with no report: the page says so, not the list)
+        return(shiny::tagList(fixed_rows, if (nrow(d)) shiny::p(class = "small text-muted", t("No report matches."))))
       }
       secs <- .section_order(unique(f$section))
       searching <- nzchar(trimws(input$q %||% "")) || !identical(input$state %||% "all", "all")
