@@ -80,8 +80,61 @@ test_that("at an opening the reports' code lists are read once, however the repo
   # the rows of one report are those it has alone
   expect_identical(each[[1L]], .study_codelists(p, ids[[1L]]))
   expect_true(all(each[[1L]]$output_id == ids[[1L]]))
+  # all out of date at once (a study list changed): one read again, not one a report
+  v <- study_codelist(p, "TRT01P")
+  p2 <- set_study_codelist(p, "TRT01P", data.frame(value = rev(v$value), label = rev(v$label)))
+  calls$n <- reads$n <- NULL
+  n <- made_by(for (id in ids) .study_codelists(p2, id))
+  expect_true(n > 1L)
+  expect_identical(length(calls$n), 1L)
+  expect_lte(length(reads$n), 1L)
   # an opening of the study: one call at most
   .cl_memo$reports <- list()
+  calls$n <- NULL
   suppressMessages(open_study(s$meta$study_id))
   expect_lte(length(calls$n), 1L)
+})
+
+# A definition tflspec does not read stops no one else's lists.  Three
+# reports, one of which cannot be read: it is left out, and the answer for the
+# study names it.  And the key an ARD sheet no longer takes (the study's
+# `rounding`, test-ard-fresh.R): the lists are asked for all the same
+test_that("a report whose definition is not read is left out by name, the others keep their lists", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  p <- s$planner
+  three <- c("14.1.1", "14.1.2", "14.1.3")
+  .cl_memo$reports <- list()
+  was <- lapply(stats::setNames(nm = three), function(id) .study_codelists(p, id))
+  real_fn <- .tflspec_fn
+  real <- real_fn(".report_codelists")
+  not_read <- function(study, outputs, ...) {
+    if ("14.1.2" %in% names(outputs)) {
+      stop(structure(class = c("tflspec_spec_error", "error", "condition"), list(message = "not read", call = NULL)))
+    }
+    real(study, outputs, ...)
+  }
+  with_mocked_bindings({
+    .cl_memo$reports <- list()
+    expect_warning(cl <- .study_codelists(p), "left out.*: 14[.]1[.]2$")
+    expect_false("14.1.2" %in% cl$output_id)
+    for (id in c("14.1.1", "14.1.3")) {
+      one <- cl[cl$output_id %in% id, , drop = FALSE]
+      rownames(one) <- NULL
+      expect_identical(one, was[[id]], info = id)
+    }
+    # asked by itself: nothing, and no word (its own mark says it)
+    expect_null(expect_silent(.study_codelists(p, "14.1.2")))
+  }, .tflspec_fn = function(name) if (identical(name, ".report_codelists")) not_read else real_fn(name))
+
+  bad <- p
+  bad$ard$study <- rbind(bad$ard$study, data.frame(key = "rounding", value = "r"))
+  .cl_memo$reports <- list()
+  cl <- .study_codelists(bad)
+  for (id in three) {
+    one <- cl[cl$output_id %in% id, , drop = FALSE]
+    rownames(one) <- NULL
+    expect_identical(one, was[[id]], info = id)
+  }
 })

@@ -127,6 +127,8 @@
 # a variable's name where the report does not define the variable (rows
 # flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
 # rows of the reports.  NULL when there are none.
+# A report whose definition tflspec does not read is left out, the others are
+# made; an ask for every report's rows says which, as a warning.
 # `ids`: these reports' rows only (NULL: every report's).  Each report's rows
 # are kept with what they are made from and made again only when that is no
 # longer identical(): the report's object, its own list rows, what it reads
@@ -139,7 +141,8 @@
     if (!is.null(ids) && !is.null(cl)) cl <- .cl_rows_or_null(cl[cl$output_id %in% ids, , drop = FALSE])
     return(cl)
   }
-  sp <- .spec_now(p)
+  now <- .cl_spec(p)
+  sp <- now$spec
   # (the rows of the reports' own lists: the view of the object the planner
   # keeps in step with it, .spec_now(); a row's `note` has no place in the object)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
@@ -151,12 +154,12 @@
     d
   }
   have <- names(sp$outputs)
-  # (nothing kept of the study yet -- an opening, which asks for its reports
-  # one at a time: all are made now, from one read)
-  asked <- if (is.null(ids) || !any(paste(sp$study$dir, have) %in% names(.cl_memo$reports))) have else have[have %in% ids]
+  asked <- if (is.null(ids)) have else have[have %in% ids]
   toc <- sp$study$toc$outputs %||% list()
   toc_ids <- vapply(toc, function(e) e$id %||% NA_character_, "")
-  asked <- asked[order(match(asked, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(asked))]
+  in_toc <- function(x) x[order(match(x, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(x))]
+  asked <- in_toc(asked)
+  out <- asked
   lists <- sp$study$codelists
   own_lists <- names(.own_codelists(lists))
   # (the study but its lists, its TOC and what says when it was saved: each
@@ -169,9 +172,9 @@
   series <- .program_key_series(p)
   read_vars <- .tflspec_fn(".ard_read_vars")
   report_codelists <- .tflspec_fn(".report_codelists")
-  reads <- .report_reads(p, asked, sp$outputs)
-  keys <- stats::setNames(paste(sp$study$dir, asked), asked)
-  inputs <- lapply(stats::setNames(nm = asked), function(id) {
+  reads <- list()
+  keys <- stats::setNames(paste(sp$study$dir, have), have)
+  inputs_of <- function(id) {
     o <- sp$outputs[[id]]
     mine <- of(function(x) x %in% id)
     a <- reads[[id]]$ard$analyses
@@ -184,23 +187,35 @@
     named <- c(setdiff(read_vars(as.list(a)), c(mine$variable, names(o$codelists))), mine$list, refs)
     named <- intersect(names(lists), named)
     list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
-  })
-  stale <- asked[!vapply(asked, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
+  }
+  inputs <- list()
+  stale_of <- function(ids) {
+    reads[ids] <<- .report_reads(p, ids, sp$outputs)[ids]
+    inputs[ids] <<- lapply(ids, inputs_of)
+    ids[!vapply(ids, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
+  }
+  stale <- stale_of(asked)
+  # (something asked is out of date: every report that is, made now from one
+  # read -- an opening, and a change of what the study shares, ask for them
+  # one at a time)
+  if (length(stale) && length(asked) < length(have)) {
+    asked <- in_toc(have)
+    stale <- asked[asked %in% c(stale, stale_of(setdiff(asked, out)))]
+  }
   # (several to make: the whole view read once, which the app keeps.  One:
   # the whole view if the app has read it for this state, else that report's
   # part, kept -- the whole one takes eight times as long after an edit.  A
   # view one report's rows stop: each report's rows alone)
   whole <- if (length(stale) && !is.null(p$ard)) {
-    if (length(stale) > 1L) tryCatch(.ard_spec_last(p$ard), tflspec_spec_error = function(e) NULL)
+    if (length(stale) > 1L) .cl_ok(.cl_read(.ard_spec_last(p$ard)))
     else .ard_spec_kept(p$ard)
   }
   # (several to make: one read of them all, then cut by report; a report
   # that stops it: each alone)
   cols <- lapply(reads, function(r) r$header_cols)
   together <- if (length(stale) > 1L && !is.null(whole)) {
-    tryCatch(report_codelists(sp$study, sp$outputs[stale], of(function(x) x %in% stale), spec = whole,
-                              header_cols = cols),
-             tflspec_spec_error = function(e) NULL)
+    .cl_ok(.cl_read(report_codelists(sp$study, sp$outputs[stale], of(function(x) x %in% stale), spec = whole,
+                                     header_cols = cols)))
   }
   for (id in stale) {
     .cl_memo$made <- .cl_memo$made + 1L
@@ -209,23 +224,51 @@
       rownames(d) <- NULL
       d
     } else {
-      # (a report whose definition is not valid is its own fault: its lists
+      # (a report whose definition is not read is its own fault: its lists
       # are left out, its program and its status say the error)
-      tryCatch(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
+      .cl_read(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
                                 spec = whole %||% if (!is.null(p$ard)) .ard_spec_part(reads[[id]]$ard),
-                                header_cols = cols),
-               tflspec_spec_error = function(e) NULL)
+                                header_cols = cols))
     }
     .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value)
   }
-  out <- if (is.null(ids)) asked else asked[asked %in% ids]
-  parts <- lapply(out, function(id) .cl_memo$reports[[keys[[id]]]]$value)
+  parts <- lapply(stats::setNames(nm = out), function(id) .cl_memo$reports[[keys[[id]]]]$value)
+  left <- unique(c(now$left, out[vapply(parts, inherits, NA, "condition")]))
+  parts <- unname(parts[!names(parts) %in% left])
   # (rows of a report that has no object: kept, last)
   rest <- of(function(x) !is.na(x) & !x %in% have & (is.null(ids) | x %in% ids))
   if (NROW(rest)) parts <- c(parts, list(report_codelists(sp$study, list(), rest)))
   cl <- do.call(rbind, parts)
   if (!is.null(cl)) rownames(cl) <- NULL
+  if (is.null(ids) && length(left)) {
+    warning("The code lists of these reports are left out, their definition is not read: ",
+            paste(left, collapse = ", "), call. = FALSE)
+  }
   .cl_rows_or_null(cl)
+}
+
+# `x`, or the condition where tflspec does not take the definition it reads: a
+# value (tflspec_spec_error) or a key or a form (tflspec_spec_form).  The code
+# lists are asked for by the screen's marks, which must come up all the same;
+# the Check tab says what does not hold
+.cl_read <- function(x) {
+  tryCatch(x, tflspec_spec_error = function(e) e, tflspec_spec_form = function(e) e)
+}
+.cl_ok <- function(x) if (!inherits(x, "condition")) x
+
+# The planner's objects with its sheets' edits (.spec_now()).  Sheets that do
+# not go into objects as a whole: the objects as last in step, each report
+# whose own rows are ahead taken in alone; `left`: those that do not go
+.cl_spec <- function(p) {
+  sp <- .cl_read(.spec_now(p))
+  if (!inherits(sp, "condition")) return(list(spec = sp, left = character()))
+  sp <- p$spec
+  left <- character()
+  for (id in .spec_ahead_reports(p)) {
+    one <- .cl_read(.spec_sync(p, p$spec$meta, only = id)$spec)
+    if (inherits(one, "condition")) left <- c(left, id) else sp$outputs[[id]] <- one$outputs[[id]]
+  }
+  list(spec = sp, left = left)
 }
 
 # (`reports`: each report's rows with what they were made from; `made`: how
