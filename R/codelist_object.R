@@ -25,7 +25,7 @@
     }
     k <- k[!is.na(rows$value[k])]
     # (an order that is no number -- text typed into the grid, a blank -- sorts last: no warning wanted)
-    o <- suppressWarnings(as.numeric(if ("order" %in% names(rows)) rows$order[k] else NA))
+    o <- suppressWarnings(as.numeric(if ("order" %in% names(rows)) rows$order[k] else NA))  # safe: a typed non-number is wanted as NA
     k <- k[order(is.na(o), o, seq_along(k))]
     out[[v]] <- lapply(k, function(i) {
       it <- list(value = as.character(rows$value[i]))
