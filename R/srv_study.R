@@ -342,6 +342,15 @@
       NULL
     })
   }
+  # A report the server chooses: a study opened (its first), one added or
+  # copied.  It is the open one (current()) from here on, not from when the
+  # page has it back: what the page's chooser still says till then -- nothing
+  # yet, the report before -- is no choice (#440)
+  tgt_sent <- new.env()
+  report_choose <- function(id) {
+    rv$want <- id
+    tgt_sent$v <- if (length(id) == 1L && !is.na(id)) id
+  }
   set_study <- function(s) {
     rv$adopting <- FALSE
     rv$draft_waits <- FALSE
@@ -389,7 +398,7 @@
       cs$meta[.study_fields()] <- rv$meta
       cs
     }))
-    rv$want <- output_ids(s$planner)[1L]
+    report_choose(output_ids(s$planner)[1L])
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
@@ -2437,25 +2446,13 @@
     })
 
   # -- the report chosen in the sidebar --------------------------------
-  # (a report the server chose -- added, copied: after_id_change() -- not
-  # come back from the page yet is the one: drawn again meanwhile, the
-  # list must not send the page's old one -- the report before would be
-  # drawn between, #440)
-  tgt_sent <- new.env()
+  # (the page's word: the server's own choice, report_choose(), is over)
   shiny::observeEvent(input$target, {
     tgt_sent$v <- NULL
   }, priority = 200)
-  # (the pick, while it is the page's news: none once the page shows it or
-  # after 3 s -- the page sends nothing when it already showed that report)
   tgt_pick <- function() {
-    v <- tgt_sent$v
-    if (is.null(v)) return(NULL)
-    if (identical(shiny::isolate(input$target), v) ||
-        difftime(Sys.time(), tgt_sent$t %||% Sys.time(), units = "secs") > 3) {
-      tgt_sent$v <- NULL
-      return(NULL)
-    }
-    v
+    if (identical(shiny::isolate(input$target), tgt_sent$v)) tgt_sent$v <- NULL
+    tgt_sent$v
   }
   # The list is drawn again at every change of the study (rv$ver).  It says
   # which report is chosen only when the server chooses one itself -- the

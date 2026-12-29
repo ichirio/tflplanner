@@ -119,7 +119,9 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   heard <- function(id) isTRUE(wait_for(sprintf("window.__ev.indexOf('%s') >= 0", id), secs = 10))
   # (idle for a second and a half on end: right after a press the app may not have begun on it yet, and what
   # the test does next -- a file mended -- would be seen by the press before)
+  # (counted from this call on: a calm noted by the one before says nothing about the press since)
   idle <- function() {
+    js("window.__idle = null; true")
     wait_for(sprintf("(() => { if (!(%s)) { window.__idle = null; return false; } window.__idle = window.__idle || Date.now(); return Date.now() - window.__idle > 1500; })()", quiet), secs = 120)
   }
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))
@@ -277,7 +279,8 @@ test_that("started with no study: the first report opened shows its first step",
   expect_true(e$idle())
   e$shot("first-report-2-make")
   expect_true(shown)
-  expect_match(e$js("$('.bslib-sidebar-layout:has(#step) > .main').text()"), "T-14-0-1", fixed = TRUE)
+  # (as the server's head says it: the chooser lists every report)
+  expect_match(e$js("document.getElementById('report_head').innerText"), "T-14-0-1", fixed = TRUE)
   expect_identical(e$js("$('#step a.active').attr('data-value')"), "data")
-  expect_true(e$js("$($('#step a.active').attr('href')).text().trim().length > 0"))
+  expect_true(e$js("document.querySelector($('#step a.active').attr('href')).innerText.trim().length > 0"))
 })

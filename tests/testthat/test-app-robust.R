@@ -867,3 +867,29 @@ test_that("the tabs hidden while no study is open share their value with no tab 
     expect_identical(n, 1L, info = v)
   }
 })
+
+test_that("a study opened has its first report open at once, before the page's chooser has it", {
+  s <- suppressMessages(sample_study_copy())
+  s <- suppressMessages(save_study(s))
+  first <- output_ids(s$planner)[1L]
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    now <- session$userData$current
+    # (the page, its chooser not filled yet, on Make a report already)
+    session$setInputs(target = .all_rows, nav = "study", step = "data")
+    expect_null(now())
+    expect_identical(output$report_kind, "")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(now(), first)
+    expect_identical(output$report_kind, "table")
+    session$setInputs(nav = "make")
+    session$elapse(5000)
+    expect_identical(now(), first)
+    expect_match(output$report_head$html, first, fixed = TRUE)
+    # what the page says after that is a choice: the report, then every row
+    session$setInputs(target = first)
+    expect_identical(now(), first)
+    session$setInputs(target = .all_rows)
+    expect_null(now())
+  })))
+})
