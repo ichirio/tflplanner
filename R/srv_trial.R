@@ -15,7 +15,7 @@
 
 # The line beside the button: `st` a report's .trial_state() (NULL: no
 # report), `busy` what the button is doing for it ("preview", "rtf",
-# "failed" or NULL), `changed` whether the RTF was made from another
+# "failed", "stopped" (an error of the app's own) or NULL), `changed` whether the RTF was made from another
 # definition, `local` whether the app runs on the person's own computer,
 # `previewed` a preview of the report is there
 .trial_line_ui <- function(st, busy, changed, local, t, previewed = FALSE) {
@@ -25,6 +25,7 @@
   if (identical(busy, "preview")) return(spin(t("Making the preview")))
   if (is.null(st)) return(NULL)
   failed <- identical(busy, "failed")
+  stopped <- identical(busy, "stopped")
   running <- identical(busy, "rtf") || st$state %in% c("waiting", "running")
   rtf <- !is.na(st$rtf)
   shiny::tagList(
@@ -39,6 +40,8 @@
       if (isTRUE(changed)) shiny::span(class = "badge text-bg-warning rp-trial-changed", t("Changed since"))),
     # (the preview's own error is in its pane, said there)
     if (!running && failed) shiny::span(class = "text-danger rp-trial-skipped", t("RTF not made")),
+    if (!running && stopped) shiny::span(class = "text-danger rp-trial-stopped",
+                                         t("The trial run stopped on an error in the app.")),
     if (!running && !failed && identical(st$state, "error")) shiny::div(
       class = "alert alert-danger py-1 px-2 mb-0 w-100 rp-trial-error",
       shiny::strong(t("The RTF could not be made:")), " ",
@@ -62,9 +65,25 @@
   trial_presses <- list()
   # a step taken once what the one before drew is on the page
   trial_after <- function(x, wait) {
+    # (worked out here, where the press is: the callback runs outside any
+    # reactive context, and reading the study there stops the app)
+    force(x)
+    force(wait)
     session$onFlushed(function() {
-      later::later(function() if (!session$isClosed()) trial_next(c(shiny::isolate(trial_next()), list(x))), wait)
+      later::later(function() {
+        if (!session$isClosed()) trial_guard(x$id, trial_next(c(shiny::isolate(trial_next()), list(x))))
+      }, wait)
     }, once = TRUE)
+  }
+  # what a callback or a poll does: an error of the app's own there ends
+  # neither the app nor the session.  It goes to the app's console, the
+  # report's line says the run stopped, and the button can be pressed again
+  trial_guard <- function(id, expr) {
+    tryCatch(expr, error = function(e) {
+      message("Trial run: ", conditionMessage(e))
+      if (!is.null(id)) set_job(id, "stopped")
+      NULL
+    })
   }
 
   # The preview of the report, as its kind's panes show it: list(ok), and for
@@ -139,7 +158,7 @@
     queue <- trial_next()
     if (!length(queue)) return()
     trial_next(list())
-    for (x in queue) trial_step(x)
+    for (x in queue) trial_guard(x$id, trial_step(x))
   })
 
   # where the report's trial stands (looked at again while it runs)
@@ -147,6 +166,9 @@
   shiny::observe({
     trial_ver()
     id <- current()
+    trial_guard(id, trial_poll(id))
+  })
+  trial_poll <- function(id) {
     # (a run still waiting for its place is started from here, whatever
     # report is on the screen, and looked for again)
     if (.trial_waiting()) .trial_pump()
@@ -156,7 +178,7 @@
     st <- .trial_state(shiny::isolate(current_study()), id)
     if (!waiting && st$state %in% c("waiting", "running")) shiny::invalidateLater(700)
     trial_state(c(st, list(id = id)))
-  })
+  }
   # (the study opened: its data as they are now)
   shiny::observeEvent(rv$study$path, .trial_look(current_study()))
   # was the RTF made from what is on the screen? (not known: said as changed)

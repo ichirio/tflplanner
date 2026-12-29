@@ -129,6 +129,52 @@ test_that("a changed `by`: the preview and the RTF both say they are old, before
   })
 })
 
+test_that("a press's next step runs where the app runs it: outside any reactive context", {
+  id <- sample_for_add()
+  tb_clean(id)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    suppressWarnings(suppressMessages(session$setInputs(trial_run = 1)))
+    session$flushReact()
+    # (testServer evaluates inside a reactive context, and lets a read
+    # outside one through; the app's timers have neither: a value first read
+    # in the step's callback stops the app there)
+    outside <- function(f) withr::with_options(
+      list(shiny.suppressMissingContextError = FALSE),
+      shiny:::.getReactiveEnvironment()$runWith(NULL, f))
+    expect_no_error(for (i in 1:15) outside(function() later::run_now(0.1)))
+  })
+})
+
+test_that("an error of the app's own in a press's step is said on the line; the press is free again", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    said <- function() grepl("The trial run stopped on an error in the app.", tb_text(output$trial_line), fixed = TRUE)
+    local({
+      testthat::local_mocked_bindings(.trial_start = function(...) stop("made to fail"))
+      expect_message(
+        suppressWarnings({
+          session$setInputs(trial_run = 1)
+          t0 <- Sys.time()
+          while (!said() && difftime(Sys.time(), t0, units = "secs") < 60) {
+            later::run_now(0.2)
+            session$flushReact()
+            session$elapse(700)
+          }
+        }),
+        "Trial run: made to fail", fixed = TRUE)
+    })
+    expect_true(said())
+    # the next press goes through
+    x <- tb_press(session, s, "T-14-1-3", 2)
+    expect_identical(x$state, "done")
+    expect_false(said())
+  })
+})
+
 test_that("a second report pressed at once: each has its own run, state and RTF", {
   id <- sample_for_add()
   tb_clean(id)
