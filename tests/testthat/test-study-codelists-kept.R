@@ -24,6 +24,25 @@ test_that("a report's code lists are made once, and again only for what changed"
   .cl_memo$reports <- list()
   expect_identical(made_by(cl <- .study_codelists(p)), length(ids))
   expect_identical(made_by(.study_codelists(p)), 0L)
+  # (a save asks eight times over: what the reports read is cut from the
+  # definition once for the planner, and once more for another one)
+  looked <- new.env()
+  real <- .report_reads
+  testthat::local_mocked_bindings(.report_reads = function(p, ids, outputs) {
+    looked$n <- looked$n + length(ids)
+    real(p, ids, outputs)
+  })
+  looks <- function(p, ...) {
+    looked$n <- 0L
+    .study_codelists(p, ...)
+    looked$n
+  }
+  expect_identical(c(looks(p), looks(p, ids[1:3])), c(0L, 0L))
+  o <- .spec_output(p, "14.1.1")
+  o$tokens$NOTE <- "b"
+  changed <- .spec_set_output(p, "14.1.1", o)
+  expect_identical(c(looks(changed), looks(changed), looks(changed, ids[1:3])), c(length(ids), 0L, 0L))
+  .study_codelists(p)
   # one report's rows asked: that report's, out of what is kept
   expect_identical(made_by(one <- .study_codelists(p, "14.1.1")), 0L)
   expect_identical(unique(one$output_id), "14.1.1")

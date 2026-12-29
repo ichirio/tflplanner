@@ -173,8 +173,9 @@
   }
   have <- names(sp$outputs)
   asked <- if (is.null(ids)) have else have[have %in% ids]
-  toc <- sp$study$toc$outputs %||% list()
-  toc_ids <- vapply(toc, function(e) e$id %||% NA_character_, "")
+  toc <- sp$study$toc$outputs
+  toc <- toc[lengths(lapply(toc, `[[`, "id")) > 0L]
+  toc_ids <- vapply(toc, `[[`, "", "id")
   in_toc <- function(x) x[order(match(x, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(x))]
   asked <- in_toc(asked)
   out <- asked
@@ -207,10 +208,20 @@
     list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
   }
   inputs <- list()
+  # (looked at once for this planner: a save asks for all the reports' lists
+  # several times over)
+  of_now <- list(p, series)
+  if (!identical(.cl_memo$of, of_now)) {
+    .cl_memo$of <- of_now
+    .cl_memo$at <- .cl_memo$at + 1L
+  }
   stale_of <- function(ids) {
+    ids <- ids[!vapply(ids, function(id) identical(.cl_memo$reports[[keys[[id]]]]$at, .cl_memo$at), NA)]
     reads[ids] <<- .report_reads(p, ids, sp$outputs)[ids]
     inputs[ids] <<- lapply(ids, inputs_of)
-    ids[!vapply(ids, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)]
+    same <- vapply(ids, function(id) identical(.cl_memo$reports[[keys[[id]]]]$inputs, inputs[[id]]), NA)
+    for (id in ids[same]) .cl_memo$reports[[keys[[id]]]]$at <- .cl_memo$at
+    ids[!same]
   }
   stale <- stale_of(asked)
   # (something asked is out of date: every report that is, made now from one
@@ -249,7 +260,7 @@
                                 spec = whole %||% if (!is.null(view)) .ard_spec_part(reads[[id]]$ard),
                                 header_cols = cols))
     }
-    .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value)
+    .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value, at = .cl_memo$at)
   }
   parts <- lapply(stats::setNames(nm = out), function(id) .cl_memo$reports[[keys[[id]]]]$value)
   left <- unique(c(now$left, out[vapply(parts, inherits, NA, "condition")]))
@@ -296,10 +307,13 @@
 }
 
 # (`reports`: each report's rows with what they were made from; `made`: how
-# many times a report's rows were made, the tests' count)
+# many times a report's rows were made, the tests' count; `of`: the planner
+# and the series last looked at, `at`: which one that was, a report's `at`
+# the one it was last found to hold for)
 .cl_memo <- new.env(parent = emptyenv())
 .cl_memo$reports <- list()
 .cl_memo$made <- 0L
+.cl_memo$at <- 0L
 .cl_memo$parts <- list()
 .cl_memo$said <- list()
 
@@ -333,20 +347,12 @@
 # header_cols =, NULL when not noted: tflspec resolves the report for them).
 .report_reads <- function(p, ids, outputs) {
   series <- .series_copy_md5(p$spec$study$dir)
+  # safe: the one place that reads the view for the code lists; split once, then a copy cut to each report
+  ard_of <- .ard_specs_by_report(p$ard)
   lapply(stats::setNames(nm = ids), function(id) {
-    # safe: the one place that reads the view for the code lists; a copy cut to the report
-    ard <- p$ard
-    for (n in names(ard)) {
-      x <- ard[[n]]
-      if (is.data.frame(x) && "output_id" %in% names(x)) {
-        x <- x[is.na(x$output_id) | x$output_id %in% id, , drop = FALSE]
-        rownames(x) <- NULL
-        ard[[n]] <- x
-      }
-    }
     kept <- .header_cols_memo$by[[paste(p$spec$study$dir, id)]]
     same <- !is.null(kept) && identical(kept$series, series) && identical(kept$of, .header_cols_of(outputs[[id]]))
-    list(ard = ard, header_cols = if (same) kept$cols)
+    list(ard = ard_of(id), header_cols = if (same) kept$cols)
   })
 }
 
