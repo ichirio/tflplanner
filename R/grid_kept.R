@@ -4,9 +4,56 @@
 # them with the study; no program, no check and no file of the SPEC has them.
 # A row the object holds is never here too.
 #
+# The `note` of a row the object does hold has no place either (but the report
+# sheet's, the report's `note:`): it is kept as a note row -- the row's report,
+# its key columns and the note, every other cell blank -- and drawn in its row.
+#
 # .kept_rows() reads, .kept_set() writes: nothing else touches p$kept.
 
 .kept_bands <- c("header", "footer")
+
+# what tells a sheet's rows of one report apart (the other sheets: one row)
+.note_keys <- list(variables = "variable", cells = c("variable", "context", "row", "when"),
+                   digits = c("variable", "statistic"), columns = "column",
+                   cell_styles = c("cols", "header", "where"), col_header = c("line", "cols"),
+                   header = "line", footer = "line", titles = "line", footnotes = "line",
+                   tokens = "name")
+
+# a row's report and key, and which of the rows with that key it is
+.note_id <- function(sheet, d) {
+  s <- do.call(paste, c(unname(lapply(d[c("output_id", .note_keys[[sheet]])],
+                                      function(v) ifelse(is.na(v), "", v))), sep = "\r"))
+  paste(s, stats::ave(seq_along(s), s, FUN = seq_along), sep = "\r")
+}
+
+# rows of a note row's shape: a note and a key, nothing else
+.note_shaped <- function(sheet, d) {
+  rest <- setdiff(names(d), c("output_id", "note", .note_keys[[sheet]]))
+  !is.na(d$note) & rowSums(!is.na(d[rest])) == 0L
+}
+
+# which of the kept rows are notes of the rows `d` the objects hold (a note
+# whose row is not there, and a row a person is typing, are rows of the grid)
+.kept_is_note <- function(sheet, kept, d) {
+  .note_shaped(sheet, kept) & .note_id(sheet, kept) %in% .note_id(sheet, d)
+}
+
+# `d` (rows of the objects) with the notes of the note rows `notes`
+.note_fill <- function(sheet, d, notes) {
+  if (!nrow(d) || !nrow(notes)) return(d)
+  i <- match(.note_id(sheet, d), .note_id(sheet, notes))
+  d$note[!is.na(i)] <- notes$note[i[!is.na(i)]]
+  d
+}
+
+# the note rows of the rows `d`
+.note_rows <- function(sheet, d) {
+  d <- d[!is.na(d$note), , drop = FALSE]
+  d[setdiff(names(d), c("output_id", "note", .note_keys[[sheet]]))] <- rep(list(rep(NA_character_, nrow(d))),
+                                                                          ncol(d) - length(c("output_id", "note", .note_keys[[sheet]])))
+  rownames(d) <- NULL
+  d
+}
 
 # `id`: "" every report's, NA the rows of no report
 .kept_of <- function(d, id) {
@@ -23,7 +70,7 @@
 .kept_now <- function(p, sheet) {
   d <- p$kept[[sheet]] %||% .empty_sheet(sheet)
   if (!sheet %in% .kept_bands || !nrow(d) || is.null(p$spec)) return(d)
-  held <- !is.na(d$line) & d$output_id %in% names(p$spec$outputs)
+  held <- !is.na(d$line) & d$output_id %in% names(p$spec$outputs) & !.note_shaped(sheet, d)
   for (i in which(held)) held[i] <- !.kept_band_off(p$spec, d$output_id[i], sheet)
   d[!held, , drop = FALSE]
 }
@@ -52,7 +99,7 @@
     if (off && !was) {
       lines <- .grid_lines_frame(sp, id, band)
       attr(lines, "keys") <- NULL
-      p <- .kept_set(p, band, id, lines)
+      p <- .kept_set(p, band, id, .note_fill(band, lines, .kept_rows(p, band, id)))
     }
     if (was && !off) {
       lines <- .kept_rows(p, band, id)
@@ -61,7 +108,7 @@
       if (nrow(lines) && is.null(page[[band]])) {
         page <- .grid_lines_put(page, band, character(), .empty_sheet(band), lines)
       }
-      p <- .kept_set(p, band, id, NULL)
+      p <- .kept_set(p, band, id, .note_rows(band, lines))
     }
   }
   list(p = p, page = page)

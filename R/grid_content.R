@@ -634,8 +634,16 @@
   for (i in seq_len(nrow(set))) {
     stat <- trimws(set$statistic[i])
     v <- set$variable[i]
-    if (!is.na(v) && is.null(pc[[v]])) pc[v] <- pc["continuous"]
-    keys <- if (is.na(v)) setdiff(names(pc), c("stats", "value", "na", "notes")) else v
+    keys <- setdiff(names(pc), c("stats", "value", "na", "notes"))
+    if (!is.na(v)) {
+      # (the variable's own entries, whatever their context; only when it has
+      # none and digits are typed, one made of the continuous one)
+      keys <- keys[vapply(keys, function(k) identical(.grid_key_parts(k)[["variable"]], v), NA)]
+      if (!length(keys) && !is.na(set$digits[i])) {
+        pc[v] <- pc["continuous"]
+        keys <- v
+      }
+    }
     shown <- FALSE
     for (k in keys) {
       t <- .grid_entry_rows(pc[[k]])$template

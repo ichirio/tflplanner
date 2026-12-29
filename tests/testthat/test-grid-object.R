@@ -587,6 +587,92 @@ test_that("one cell edited draws no grid again; a line given its number draws it
   })
 })
 
+# (the report grid: its columns one at a time, so a column whose value the
+# report's files do not take is named; `pattern` and `extends` have no place)
+report_values <- list(
+  table = c(watermark = "DRAFT", auto_section = "TRUE", section_align = "center", auto_title = "TRUE",
+            title_align = "center", title_font_size_half_points = "18",
+            footnote_font_size_half_points = "16", page_break = "section", space_before = "TRUE",
+            first_rows = "3", cont_title = "TRUE", table_font_size_half_points = "17",
+            file = "my_table", program = "my_program.R", population_label = "My population",
+            page_header = "FALSE", page_footer = "FALSE", data_code = "data <- data.frame(x = 1)", content_code = "content <- NULL",
+            ard_object = "my_ard", template = "tflspec_v1/compact", type = "listing", note = "A note"),
+  figure = c(figure_width_in = "8", figure_height_in = "5", ard_source = "table:T-14-1-1"))
+
+test_that("the report grid: every column, edited, is read back from the files", {
+  skip_on_cran()
+  g <- grid_study()
+  g <- grid_saved(g, g$s$planner)
+  expect_identical(sort(setdiff(sheet_columns("report"), c("output_id", "pattern", "extends", "treatment"))),
+                   sort(unlist(lapply(report_values, names), use.names = FALSE)))
+  ids <- c(table = "T-14-1-1C", figure = "F-14-2-3")
+  for (kind in names(report_values)) {
+    for (col in names(report_values[[kind]])) {
+      d <- .grid_rows(g$s$planner, "report", ids[[kind]])
+      d[[col]] <- report_values[[kind]][[col]]
+      got <- tryCatch({
+        p <- .grid_write(g$s$planner, "report", ids[[kind]], d)$p
+        s <- g$s
+        s$planner <- p
+        suppressMessages(save_study(s, home = g$home))
+        again <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+        .grid_rows(again$planner, "report", ids[[kind]])[[col]]
+      }, error = function(e) paste("stops:", conditionMessage(e)))
+      expect_identical(got, report_values[[kind]][[col]], label = paste(kind, col))
+      # (each column on the study as the sample has it)
+      g <- grid_study()
+      g <- grid_saved(g, g$s$planner)
+    }
+  }
+})
+
+# every grid of the app (from the list, not by hand): a row taken away and
+# taken back, the rows turned round and taken back (Undo sends the rows as they
+# were)
+test_that("every grid: a row deleted or moved, and undone, leaves the report as it was", {
+  skip_on_cran()
+  g <- grid_study()
+  g <- grid_saved(g, g$s$planner)
+  ids <- c("T-14-1-1C", "T-14-1-1")
+  grids <- setdiff(c(table_sheets(), report_sheets()), "codelists")
+  p <- g$s$planner
+  for (sheet in c(names(row_values), "header", "footer", "titles", "footnotes", "tokens")) {
+    typed <- switch(sheet, tokens = list(c(name = "ONE", value = "1"), c(name = "TWO", value = "2")),
+                    header = , footer = , titles = , footnotes = list(c(line = "1", left = "a"), c(line = "2", left = "b")),
+                    row_values[[sheet]])
+    for (id in ids) p <- rows_added(p, sheet, id, typed)$p
+  }
+  # (one report shown, then every report: a row may be either's)
+  rows <- function(p, sheet, target) {
+    d <- .grid_rows(p, sheet, target)
+    rownames(d) <- NULL
+    d
+  }
+  all_rows <- function(p, target) lapply(stats::setNames(nm = grids), function(sh) rows(p, sh, target))
+  put <- function(p, sheet, target, d) .grid_write(p, sheet, target, d)$p
+  key <- function(x) sort(do.call(paste, c(unname(as.list(x)), sep = "\r")))
+  for (target in c(ids[1L], "")) {
+    before <- all_rows(p, target)
+    for (sheet in grids) {
+      d <- before[[sheet]]
+      if (!nrow(d)) next
+      what <- paste(sheet, if (nzchar(target)) "one" else "all")
+      # (the last row of each report's)
+      drop <- if (nzchar(target)) nrow(d) else which(!duplicated(d$output_id, fromLast = TRUE) & d$output_id %in% ids)
+      gone <- put(p, sheet, target, d[-drop, , drop = FALSE])
+      # (a grid of one row a report: its settings taken away, the report stays)
+      if (sheet %in% c(names(row_values), "header", "footer", "titles", "footnotes", "tokens")) {
+        expect_identical(nrow(rows(gone, sheet, target)), nrow(d) - length(drop), label = paste(what, "deleted"))
+      }
+      expect_identical(all_rows(put(gone, sheet, target, d), target), before, label = paste(what, "delete undone"))
+      if (nrow(d) < 2L) next
+      moved <- put(p, sheet, target, d[rev(seq_len(nrow(d))), , drop = FALSE])
+      expect_identical(key(rows(moved, sheet, target)), key(d), label = paste(what, "moved keeps its rows"))
+      expect_identical(all_rows(put(moved, sheet, target, d), target), before, label = paste(what, "move undone"))
+    }
+  }
+})
+
 # ---- kept rows: what a person typed and the SPEC cannot hold (p$kept) -------
 
 kept_study <- function(env = parent.frame()) {
@@ -610,6 +696,51 @@ switch_band <- function(p, id, col, to) {
   d[[col]] <- to
   .grid_write(p, "report", id, d)$p
 }
+
+# (a row's note has no place in the report's object, but the report grid's)
+test_that("a note typed in any grid is kept by its row, saved and opened again", {
+  skip_on_cran()
+  g <- grid_study()
+  id <- "T-14-1-1C"
+  p <- g$s$planner
+  grids <- setdiff(c(table_sheets(), report_sheets()), c("codelists", "report"))
+  for (sheet in c(names(row_values), "header", "footer", "titles", "footnotes", "tokens")) {
+    typed <- switch(sheet, tokens = list(c(name = "ONE", value = "1")),
+                    header = , footer = , titles = , footnotes = list(c(line = "1", left = "a")),
+                    row_values[[sheet]])
+    p <- rows_added(p, sheet, id, typed)$p
+  }
+  g <- grid_saved(g, p)
+  p <- g$s$planner
+  bytes <- spec_bytes(g$s$path)
+  noted <- character()
+  for (sheet in grids) {
+    d <- .grid_rows(p, sheet, id)
+    if (!nrow(d)) next
+    d$note[1L] <- paste("note", sheet)
+    p <- .grid_write(p, sheet, id, d)$p
+    noted <- c(noted, sheet)
+  }
+  expect_gt(length(noted), 10L)
+  g <- grid_saved(g, p)
+  # (no file of the SPEC has them)
+  expect_identical(spec_bytes(g$s$path), bytes)
+  for (sheet in noted) {
+    d <- .grid_rows(g$s$planner, sheet, id)
+    expect_identical(d$note[1L], paste("note", sheet), label = sheet)
+    expect_identical(sum(!is.na(d$note)), 1L, label = paste(sheet, "one note"))
+    expect_identical(nrow(d), nrow(.grid_rows(p, sheet, id)), label = paste(sheet, "no row more"))
+  }
+  # taken away again; a header's note goes with its lines when switched off
+  d <- .grid_rows(g$s$planner, "titles", id)
+  d$note[1L] <- NA
+  q <- .grid_write(g$s$planner, "titles", id, d)$p
+  expect_true(all(is.na(.grid_rows(q, "titles", id)$note)))
+  off <- switch_band(g$s$planner, id, "page_header", "FALSE")
+  expect_identical(.grid_rows(off, "header", id)$note[1L], "note header")
+  on <- switch_band(off, id, "page_header", NA)
+  expect_identical(.grid_rows(on, "header", id), .grid_rows(g$s$planner, "header", id))
+})
 
 test_that("a header switched off keeps its lines, grey, and on again has them", {
   skip_on_cran()

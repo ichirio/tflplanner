@@ -326,7 +326,8 @@
     treatment = .grid_group_of(p, id)$value,
     population_label = text(o$tokens$OUTPUT_POPULATION))
   cells <- c(cells, more)
-  cols <- setdiff(sheet_columns("report"), c("output_id", "note"))
+  cells <- c(cells, note = text(o$note))
+  cols <- setdiff(sheet_columns("report"), "output_id")
   .grid_frame("report", id, stats::setNames(lapply(cols, function(col)
     if (col %in% names(cells)) cells[[col]] else NA_character_), cols))
 }
@@ -393,6 +394,12 @@
     if (col %in% changed) p <- set_step_code(p, id, step, typed(col) %||% NA_character_)
   }
   if ("treatment" %in% changed) p <- .grid_treatment_put(p, id, typed("treatment"))
+  if ("note" %in% changed) {
+    p <- .report_object_put(p, id, function(o) {
+      o$note <- typed("note")
+      o
+    }, content = FALSE)
+  }
   for (key in intersect(c("file", "program"), changed)) {
     p <- .set_toc_key(p, key, stats::setNames(list(typed(key)), id))
   }
@@ -434,16 +441,21 @@
 # The rows a grid draws: the object's, then the typed rows it cannot hold
 .grid_rows <- function(p, sheet, target = "") {
   if (is.null(p$spec)) return(sheet_rows(p, sheet, target))
-  sp <- .pgs_spec(p)
+  d <- .grid_object_rows(p, .pgs_spec(p), sheet, target)
   kept <- .kept_rows(p, sheet, target)
-  d <- do.call(rbind, c(
-    list(.empty_sheet(sheet)),
-    if (identical(target, "") || is.na(target)) list(.grid_study_frame(sp, sheet)),
-    lapply(.grid_ids(sp, p, target), function(id) .grid_report_rows(p, sp, id, sheet)),
-    list(kept)))
+  note <- .kept_is_note(sheet, kept, d)
+  d <- rbind(.note_fill(sheet, d, kept[note, , drop = FALSE]), kept[!note, , drop = FALSE])
   attr(d, "keys") <- NULL
   rownames(d) <- NULL
   d
+}
+
+# the rows the objects hold
+.grid_object_rows <- function(p, sp, sheet, target) {
+  do.call(rbind, c(
+    list(.empty_sheet(sheet)),
+    if (identical(target, "") || is.na(target)) list(.grid_study_frame(sp, sheet)),
+    lapply(.grid_ids(sp, p, target), function(id) .grid_report_rows(p, sp, id, sheet))))
 }
 
 # ---- writing ---------------------------------------------------------------
@@ -475,10 +487,13 @@
   rows <- .normalize_sheet(rows, sheet)
   sp <- .pgs_spec(p)
   # (compared as the grid sends rows back: trimmed, "" as blank)
-  held <- .kept_rows(p, sheet, target)
-  was <- .grid_rows(p, sheet, target)
-  # (the object's: the kept ones stand last)
-  was <- .normalize_sheet(was[seq_len(nrow(was) - nrow(held)), , drop = FALSE], sheet)
+  kept <- .kept_rows(p, sheet, target)
+  rownames(kept) <- NULL
+  was <- .grid_object_rows(p, sp, sheet, target)
+  # (the kept rows drawn as rows of their own; the others are notes of `was`)
+  note <- .kept_is_note(sheet, kept, was)
+  held <- kept[!note, , drop = FALSE]
+  was <- .normalize_sheet(.note_fill(sheet, was, kept[note, , drop = FALSE]), sheet)
   numbered <- FALSE
   if (.grid_kind(sheet) == "lines") {
     n <- .grid_number_lines(rows, names(sp$outputs))
@@ -495,9 +510,12 @@
     rows$output_id %in% Filter(function(id) .kept_band_off(sp, id, sheet), names(sp$outputs))
   unplaced <- off | .grid_row_incomplete(.grid_kind(sheet), rows) |
     !(study | rows$output_id %in% names(sp$outputs))
-  if (!identical(rows[unplaced, , drop = FALSE], held)) {
-    p <- .kept_set(p, sheet, target, rows[unplaced, , drop = FALSE])
-  }
+  new <- rbind(rows[unplaced, , drop = FALSE],
+               if (sheet != "report") .note_rows(sheet, rows[!unplaced & rows$output_id %in% names(sp$outputs), , drop = FALSE]))
+  rownames(new) <- NULL
+  if (!identical(new, kept)) p <- .kept_set(p, sheet, target, new)
+  # (a note of a row the object holds is in no object, but the report's own)
+  bare <- function(d) if (sheet == "report") d else d[names(d) != "note"]
   rows <- rows[!unplaced, , drop = FALSE]
   if (identical(target, "") || is.na(target)) {
     p <- .grid_write_study(p, sheet, was[is.na(was$output_id), , drop = FALSE],
@@ -507,7 +525,7 @@
     a <- was[.is_id(was$output_id, id), , drop = FALSE]
     b <- rows[.is_id(rows$output_id, id), , drop = FALSE]
     rownames(a) <- rownames(b) <- NULL
-    if (!identical(a, b)) p <- .grid_put(p, sheet, id, a, b)
+    if (!identical(bare(a), bare(b))) p <- .grid_put(p, sheet, id, a, b)
   }
   moved <- sheet == "report" &&
     !identical(p$kept[.kept_bands], before$kept[.kept_bands])
