@@ -24,7 +24,8 @@ says what was read).  \code{spec_status()}: a data frame, \code{file}, \code{sta
 }
 \description{
 A study's definition is its folder's files: \verb{spec/} (the YAML spec: its
-data, defaults, TOC and one file a report) and \code{study.yml}.  tflplanner keeps a copy of them in
+data, defaults, TOC, one file a report, and the study's copy of its
+template series) and \code{study.yml}.  tflplanner keeps a copy of them in
 its home, with a fingerprint of each file; \code{\link[=open_study]{open_study()}} reads the
 files that changed since, so an edit made directly in them (by hand, by
 a script) is what the study opens with.  A file that does not read (a
@@ -38,7 +39,8 @@ opens as last saved, and cannot be saved until one of these is done.
 hand).  It fails with class \code{tflplanner_spec_invalid} (its \code{problems}
 the file, sheet, row and message of each) when they do not read.
 \item \code{write_spec()} writes the files again from the study as last saved;
-the files it replaces are copied to \verb{spec/.rejected/} first.
+the files it replaces are copied to \verb{spec/.rejected/} first.  The copy
+of the series is no part of a save: it stays as it is.
 \item \code{spec_status()} says which files changed since tflplanner last wrote
 or read them, without reading them.
 }

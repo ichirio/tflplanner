@@ -36,6 +36,31 @@
   invisible()
 }
 
+# What is still to come in sight, by name: `due()` (reactive) TRUE while it
+# waits or is being made.  Work behind, that nobody waits for, is not said
+# here.
+.in_sight <- function(session, name, due) {
+  session$userData$in_sight[[name]] <- due
+  invisible()
+}
+
+# The page's question whether its busy mark may go (.updating_js), answered
+# once nothing in sight is still to come: after all the page said before, and
+# after what was drawn.
+.settle_server <- function(session) {
+  asked <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(session$input$rp_settle, asked(session$input$rp_settle))
+  shiny::observe({
+    n <- asked()
+    shiny::req(n)
+    for (due in session$userData$in_sight) if (isTRUE(due())) return()
+    asked(NULL)
+    session$onFlushed(function() {
+      if (!session$isClosed()) session$sendCustomMessage("rp-settled", list(n = n))
+    }, once = TRUE)
+  }, priority = -1000)
+}
+
 # A reactive value that says its `value()` (a function of reactives) only when
 # it is another than it said last.  A form drawn from it is drawn again for
 # that alone, not for every change of the study that its reactives read (a

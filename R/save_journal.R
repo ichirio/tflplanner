@@ -354,13 +354,13 @@
   invisible(keep)
 }
 
-# An R of its own that opens a study just started from the app (a combining):
-# a save going on meanwhile is waited for, not a fault
-.open_when_saved <- function(path, secs = 60) {
+# An R of its own started from the app that reads a study's files (a
+# combining): a save going on meanwhile is waited for, not a fault
+.wait_saved <- function(path, secs = 60) {
   until <- Sys.time() + secs
   repeat {
-    out <- tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e)
-    if (!inherits(out, "tflplanner_save_unfinished")) return(out)
+    out <- tryCatch(.check_unfinished_save(path), tflplanner_save_unfinished = function(e) e)
+    if (!inherits(out, "tflplanner_save_unfinished")) return(invisible())
     if (!identical(out$state, "running") || Sys.time() >= until) stop(out)
     Sys.sleep(0.5)
   }

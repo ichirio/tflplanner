@@ -42,20 +42,27 @@
 # (an environment, from one study sent to the next); `made`: when the data
 # the review read were read, NA for a review without them -- the errors that
 # need the data come with the review that has them (4-2-1-2-2).  Ends when
-# `stop_now()`: a newer study is there, and goes on from what is kept.
+# `stop_now()`: a newer study is there, and goes on from what is kept.  What it
+# gives has the rows of the reports checked (`done`), those of a report checked
+# later after them.
 .check_bg_run <- function(job, kept, made = NA, give, stop_now = function() FALSE,
                           every = 1) {
   .review_bg_in(job, {
     p <- job$study$planner
+    ids <- p$outputs$output_id
     sp <- tryCatch(.spec_now(p, job$study$meta), error = function(e) NULL)
-    if (is.null(sp)) return(invisible(FALSE))
+    # (its files do not read: the review's rows are all there is)
+    if (is.null(sp)) {
+      give(list(n = job$n, path = job$study$path, total = 0L, left = 0L, done = c(ids, ".study")))
+      return(invisible(FALSE))
+    }
     if (!identical(kept$path, job$study$path)) {
       kept$path <- job$study$path
       kept$rows <- list()
       kept$key <- list()
     }
     data <- length(made) == 1L && !is.na(made)
-    ids <- intersect(p$outputs$output_id, names(sp$outputs))
+    ids <- intersect(ids, names(sp$outputs))
     outs <- sp$outputs[ids]
     keys <- tryCatch(tflspec::tfl_check_key(sp$study, output_id = ids, reports = outs),
                      error = function(e) NULL)
@@ -70,11 +77,13 @@
     # the report shown, those checked before and changed since, the others
     # in the list's order
     todo <- unique(c(intersect(job$check$first, todo), intersect(todo, names(kept$rows)), todo))
-    say <- function(left) {
-      r <- .review_bind(unname(kept$rows))
-      give(list(n = job$n, path = job$study$path, total = length(key), left = left,
+    say <- function(i) {
+      done <- c(setdiff(names(key), todo), todo[seq_len(i)])
+      r <- .review_bind(unname(kept$rows[done]))
+      give(list(n = job$n, path = job$study$path, total = length(key), left = length(todo) - i, done = done,
                 places = .review_place(r), rows = .review_language(.review_off(r), job$lang)))
     }
+    if (length(todo)) say(0L)
     last <- Sys.time()
     # (the data read once: held from one report to the next, let go of at
     # the last)
@@ -92,11 +101,11 @@
       kept$rows[[id]] <- .check_shown(r)
       kept$key[[id]] <- key[[id]]
       if (difftime(Sys.time(), last, units = "secs") >= every) {
-        say(length(todo) - i)
+        say(i)
         last <- Sys.time()
       }
     }
-    say(0L)
+    say(length(todo))
     invisible(TRUE)
   })
 }
@@ -111,9 +120,9 @@
   invisible(f)
 }
 
-# list(n, path, total, left, rows): the study's number, the reports to
-# check, those still to come, the errors of those checked, and the places
-# they are at (those of a rule the standards leave out too)
+# list(n, path, total, left, done, rows, places): the study's number, how many
+# reports there are to check and still to come, those checked, their errors, and
+# the places they are at (those of a rule the standards leave out too)
 .check_bg_take <- function(w) {
   f <- file.path(w$dir, "check.rds")
   if (!file.exists(f)) return(NULL)
@@ -207,12 +216,12 @@
 }
 
 # The review's rows `r` and `more` (a list of rows), as one review; `places`:
-# those of the check (.check_drop_same())
-.review_with <- function(r, more, places = NULL) {
-  if (is.null(r) || !(length(places) || sum(vapply(more, NROW, 1L)))) return(r)
+# those of the check, `wait`: .check_drop_same()
+.review_with <- function(r, more, places = NULL, wait = NULL) {
+  if (is.null(r) || !(length(places) || length(wait) || sum(vapply(more, NROW, 1L)))) return(r)
   keep <- attributes(r)
   keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
-  r <- .check_drop_said(.review_bind(c(list(.check_drop_same(r, places)), more)))
+  r <- .check_drop_said(.review_bind(c(list(.check_drop_same(r, places, wait)), more)))
   # (a report whose file does not read, .check_files(): that row alone -- no rule
   # judges a report from a file that was not read)
   file <- r$rule %in% "S01" & r$sheet %in% "file"
@@ -227,10 +236,49 @@
 # have"): the check's, at the same place, names the column meant.  R01 (no
 # title): the check's says the report has no `label:`, which is its title.  A
 # report not checked yet keeps them; one whose check row the standards leave
-# out has neither.
-.check_drop_same <- function(r, places) {
-  if (!NROW(r) || !length(places)) return(r)
+# out has neither.  `wait`: the reports still to be checked by a check that
+# runs: their rows of these rules come with the check's, so none on the screen
+# goes
+.check_drop_same <- function(r, places, wait = NULL) {
+  if (!NROW(r) || !(length(places) || length(wait))) return(r)
   label <- .review_place(data.frame(output_id = r$output_id, sheet = "report", row = "", field = "label"))
   same <- (r$rule %in% "A01" & .review_place(r) %in% places) | (r$rule %in% "R01" & label %in% places)
+  same <- same | (r$rule %in% c("A01", "R01") & r$output_id %in% wait)
   if (!any(same)) r else r[!same, , drop = FALSE]
+}
+
+# What the check of a study is made from: what every report reads -- the
+# study's fields, its spec but the report list's entries, its copy of the series
+# -- and each report's own, its spec and its entry.  A study whose files do not
+# read has its view alone, the same for all
+.check_reads <- function(study) {
+  sp <- .spec_now(study$planner)
+  if (is.null(sp)) return(list(all = list(study$meta, .planner_body(study$planner))))
+  st <- sp$study
+  entries <- st$toc$outputs %||% list()
+  names(entries) <- .toc_ids(entries)
+  st$toc$outputs <- NULL
+  ids <- names(sp$outputs)
+  list(all = list(study$meta, st, .series_copy_state(st$dir)),
+       reports = lapply(stats::setNames(nm = ids), function(id) list(sp$outputs[[id]], entries[[id]])))
+}
+
+# Of the reports `ids`, those both are the same for (".study": the study's own)
+.check_unchanged <- function(was, now, ids) {
+  if (!identical(was$all, now$all)) return(character())
+  Filter(function(id) identical(was$reports[[id]], now$reports[[id]]), as.character(ids))
+}
+
+# Were the data's facts read for a review's rows?
+.review_read_data <- function(r) {
+  made <- attr(r, "facts_made")
+  !is.null(made) && !all(is.na(made))
+}
+
+# The study's data files, their sizes and times (nothing is read)
+.data_stamps <- function(study) {
+  # safe: the data's catalog, read alone
+  f <- study$planner$ard$datasets$path
+  i <- file.info(.data_file(study$path, f[!is.na(f) & nzchar(f)]), extra_cols = FALSE)
+  list(i$size, as.numeric(i$mtime))
 }
