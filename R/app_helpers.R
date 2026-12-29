@@ -79,8 +79,21 @@ $(document).on('shiny:value shiny:error', function(e) {
       }
     });
   }
+  // a table that came while its place was hidden: DT keeps it for the next
+  // resize, and Shiny tells of none when the place is as large as before.
+  // Drawn at once, before the page is painted with the table of before.
+  function draw(root) {
+    if (!(window.jQuery && window.HTMLWidgets)) return;
+    jQuery(root).find('.datatables.shiny-bound-output').addBack('.datatables.shiny-bound-output').each(function() {
+      var w = HTMLWidgets.getInstance(this);
+      if (!w || !w.data || !this.offsetWidth) return;
+      w.data.lazyRender = false;
+      jQuery(this).data('shiny-output-binding').binding.resize(this, this.offsetWidth, this.offsetHeight);
+    });
+  }
   function adjust(root) {
     if (!root) return;
+    draw(root);
     roots.push(root);
     if (!timer) timer = setTimeout(fit, 0);
   }
