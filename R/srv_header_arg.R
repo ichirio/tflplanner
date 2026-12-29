@@ -149,6 +149,9 @@
       # (the card drawn again: its fields as the report has them)
       tpl_new_card()
       shiny::isolate({
+        # (another template's report is open: this one's header, still on the
+        # page at that moment, is left as it is -- not drawn and sent again)
+        if (!identical(iid, hda$key)) shiny::req(FALSE, cancelOutput = TRUE)
         # (with what was typed and written since the last draw)
         if (!is.null(hda_was$typed)) hda$lines <- hda_was$typed
         hda_was$typed <- NULL

@@ -128,9 +128,11 @@ test_that("the column header is drawn when what it reads changes or its card is 
     session$defineOutput <- function(name, func, label) {
       if (is.function(func) && grepl("__col_header__hdr$", name)) {
         f <- func
+        # (a drawing given up, shiny::req(cancelOutput = TRUE), is none)
         func <- function(...) {
+          value <- f(...)
           draws <<- draws + 1L
-          f(...)
+          value
         }
       }
       orig(name, func, label)
@@ -170,5 +172,53 @@ test_that("the column header is drawn when what it reads changes or its card is 
     # set by another step: an undo, a draft adopted, a change of the study
     expect_identical(drawn(by("TRT01A")), 1L)
     expect_identical(drawn(session$setInputs(tpl_revert = "empty_text")), 1L)
+  }))
+})
+
+test_that("another template's report opened draws the header of the one left no more", {
+  skip_on_cran()
+  home <- local_home()
+  s <- edit_study(home)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-AE", "table", label = "Adverse events",
+    template = list(name = "tflspec_v1/t_ae_soc_pt", args = list(population = "SAF", by = "TRT01A"))), "SAF")
+  s$planner <- .spec_add_output(s$planner, o, label = "Adverse events", population = "SAF")
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  draws <- list()
+  server <- function(input, output, session) {
+    orig <- session$defineOutput
+    if (bindingIsLocked("defineOutput", session)) unlockBinding("defineOutput", session)
+    session$defineOutput <- function(name, func, label) {
+      if (is.function(func) && grepl("__col_header__hdr$", name)) {
+        f <- func
+        func <- function(...) {
+          value <- f(...)
+          draws[[name]] <<- c(draws[[name]], 1L)
+          value
+        }
+      }
+      orig(name, func, label)
+    }
+    app_server(input, output, session, s)
+  }
+  suppressMessages(shiny::testServer(server, {
+    settle <- function() for (i in 1:4) session$elapse(500)
+    session$setInputs(target = "T-EDIT", nav = "make", step = "content", content_nav = "content")
+    settle()
+    expect_length(draws, 1L)
+    first <- names(draws)
+    n <- length(draws[[first]])
+    session$setInputs(target = "T-AE")
+    settle()
+    expect_identical(session$userData$current(), "T-AE")
+    expect_length(draws, 2L)
+    expect_length(draws[[first]], n)
+    # and back: drawn once
+    other <- setdiff(names(draws), first)
+    m <- length(draws[[other]])
+    session$setInputs(target = "T-EDIT")
+    settle()
+    expect_length(draws[[first]], n + 1L)
+    expect_length(draws[[other]], m)
   }))
 })
