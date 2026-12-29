@@ -531,7 +531,7 @@
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
-    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
+    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -584,10 +584,19 @@
   # report: drawn at once (the waiting is for the typing, and a debounced
   # value would still be the report before)
   preview_d <- shiny::debounce(preview, 100)
+  # (still to come in sight: the table of what is there already, till the card
+  # is on the page and the debounce is over.  Not one R has yet to make: that
+  # is behind, its place says so and the mark goes)
+  .in_sight(session, "preview", function() {
+    if (!identical(active_page(), "builder")) return(FALSE)
+    said <- function(x) tryCatch(x(), error = identity)
+    pv <- said(preview)
+    isTRUE(pv$card_first) || !identical(pv, said(preview_d))
+  })
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
+    if (!identical(pv$id, id) || isTRUE(pv$card_first)) pv <- preview()
     pv
   })
   # the page step's picture reads it here: a table made again with nothing

@@ -188,3 +188,84 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
     expect_true("rp-report-ready" %in% told)
   })))
 })
+
+test_that("the busy mark may go once the preview is there; steps drawn behind do not hold it", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  told <- list()
+  suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) if (type == "rp-settled") told <<- c(told, message$n)
+    app_server(input, output, session, s)
+  }, {
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    for (i in 1:5) session$elapse(500)
+    session$setInputs(target = "T-SW-2")
+    # (the preview's own wait is not over)
+    session$setInputs(rp_settle = 1)
+    expect_length(told, 0L)
+    session$elapse(150)
+    expect_identical(told, list(1))
+    # (one R has yet to make: its place says so, and holds nothing)
+    expect_match(output$builder_preview$html, "the button above makes this table's ARD", fixed = TRUE)
+    # hidden steps still to be drawn, nothing in sight: answered at once
+    session$setInputs(rp_settle = 2)
+    expect_identical(told, list(1, 2))
+    session$setInputs(tpl_step_next = list(id = "T-SW-2", n = 1))
+    session$setInputs(rp_settle = 3)
+    expect_identical(told, list(1, 2, 3))
+    # on a step without the preview its wait holds nothing
+    session$setInputs(step = "data", target = "T-SW-1")
+    session$setInputs(rp_settle = 4)
+    expect_identical(told, list(1, 2, 3, 4))
+  }))
+})
+
+test_that("a switch does the same work in a study with more reports", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  # every function of the two packages counts its calls
+  n <- new.env()
+  count <- function(k) n[[k]] <- 1L + if (is.null(n[[k]])) 0L else n[[k]]
+  counted <- function(pkg) {
+    ns <- asNamespace(pkg)
+    fns <- Filter(function(f) is.function(f) && identical(environment(f), ns), mget(ls(ns, all.names = TRUE), ns))
+    for (k in names(fns)) body(fns[[k]]) <- bquote({.(count)(.(paste0(pkg, "::", k))); .(body(fns[[k]]))})
+    fns
+  }
+  own <- counted("tflplanner")
+  # known to go through every report or every analysis data (the test draws
+  # what is hidden too): the page step's report information (about 40 ms with
+  # 37 reports), the ARD sheet's grid and the ARD program's text
+  own$.page_report_info_ui <- function(...) NULL
+  own$.tpl_report_ids <- function(...) character()
+  spec <- counted("tflspec")
+  spec$.rp_ard_code <- function(...) character()
+  do.call(local_mocked_bindings, c(own, .package = "tflplanner"))
+  do.call(local_mocked_bindings, c(spec, .package = "tflspec"))
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    open <- function(id) {
+      rm(list = ls(n, all.names = TRUE), envir = n)
+      session$setInputs(target = id)
+      for (i in 1:3) session$elapse(500)
+      unlist(as.list(n, all.names = TRUE))
+    }
+    session$setInputs(nav = "make", step = "content", content_nav = "content")
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1")) open(id)
+    few <- open("T-SW-2")
+    expect_gt(length(few), 100L)
+    p <- rv$p
+    for (i in 1:12) {
+      id <- paste0("T-MORE-", i)
+      o <- p$spec$outputs[["T-SW-1"]]
+      o$id <- o$label <- id
+      p <- .spec_add_output(p, o, label = id, population = "SAF")
+    }
+    rv$p <- p
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1")) open(id)
+    many <- open("T-SW-2")
+    more <- many - ifelse(names(many) %in% names(few), few[names(many)], 0L)
+    expect_identical(names(many)[more >= 12L], character())
+  }))
+})
