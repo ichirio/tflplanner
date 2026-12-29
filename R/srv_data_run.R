@@ -806,12 +806,15 @@
       title = with_tip(sprintf(t("Combine the reports of %s"), b),
                        t("The run's RTFs in one RTF, in the right list's order: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. At first every report the run made well is on the right, in the order of the report numbers. A report the run did not make, or whose program failed, cannot be chosen.")),
       size = "xl", easyClose = TRUE,
+      shiny::tags$style(.combine_css),
       # (the lists there: with the dialog, in one go)
       if (is.null(x$rows)) {
-        shiny::tagList(shiny::uiOutput("batch_combine_list"), shiny::tags$script(paste(
-          "$('#shiny-modal').one('hide.bs.modal', function() {",
-          "Shiny.setInputValue('batch_combine_closed', Date.now(), {priority: 'event'}); });")))
-      } else cmb_lists(x$rows),
+        shiny::tagList(
+          shiny::tagAppendAttributes(shiny::uiOutput("batch_combine_list"), class = "rp-cmb-room"),
+          shiny::tags$script(paste(
+            "$('#shiny-modal').one('hide.bs.modal', function() {",
+            "Shiny.setInputValue('batch_combine_closed', Date.now(), {priority: 'event'}); });")))
+      } else shiny::div(class = "rp-cmb-room", cmb_lists(x$rows)),
       # (the options in one row, each field beside its tick with its own
       # label, shown only when ticked: in sight with the lists at 800 px; the
       # cover's four fields two rows of their own)
@@ -879,8 +882,7 @@
     x <- cmb()
     if (is.null(x)) return(NULL)
     if (is.null(x$rows)) {
-      return(shiny::div(class = "d-flex flex-column align-items-center justify-content-center",
-                        style = "height: 27vh;",
+      return(shiny::div(class = "d-flex flex-column align-items-center justify-content-center h-100",
                         shiny::div(class = "spinner-border text-secondary", role = "status"),
                         shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
     }

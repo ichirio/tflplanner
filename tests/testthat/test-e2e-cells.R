@@ -81,9 +81,13 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
                jsonlite::toJSON(selector, auto_unbox = TRUE)))
     idle()
   }
+  # saved: the button that said "Saving..." is gone and a new one can be pressed,
+  # as after every press, with files written or none
   save <- function() {
+    js("(() => { document.querySelector('#save').dataset.pressed = '1'; return true; })()")
     click("#save")
-    Sys.sleep(2)
+    expect_true(wait_for("$('#save').length && !$('#save')[0].dataset.pressed && !$('#save').prop('disabled')", 60),
+                info = "the save ended")
     idle()
   }
   res <- list()
