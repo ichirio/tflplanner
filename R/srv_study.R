@@ -963,7 +963,9 @@
     if (merged || !.same_planner(.study_spec_keys(mine), s$planner)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    rv$status_ver <- rv$status_ver + 1L
+    # (a save changes what is on disk, not what a report is made from: the
+    # marks see its files, R/report_marks.R)
+    .status_edited(rv)
     rv$studies_ver <- rv$studies_ver + 1L
     n <- sum(s$files$status %in% c("written", "rewritten"))
     re <- sum(s$files$status == "rewritten")
