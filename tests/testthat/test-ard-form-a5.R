@@ -60,3 +60,37 @@ test_that("a regression's form: its fitting function chosen, its formula written
     expect_match(h, "survival::coxph", fixed = TRUE)
   })
 })
+
+test_that("the analysis step opened counts no data, with 8 reports or 37; the first analysis form counts it once", {
+  skip_on_cran()
+  s <- suppressMessages(sample_study_copy(local_home()))
+  ids <- s$planner$outputs$output_id
+  expect_length(ids, 37L)
+  s8 <- s
+  s8$planner <- Reduce(remove_output, ids[-(1:8)], s$planner)
+  made <- .an_data_counts
+  n <- made(s)
+  # (each analysis set's subjects, each dataset's: the denominator's list has them all)
+  n <- n[grepl("^[|]|[|]$", names(n))]
+  expect_gt(length(n), 2L)
+  counted <- 0L
+  local_mocked_bindings(.an_data_counts = function(...) {
+    counted <<- counted + 1L
+    made(...)
+  })
+  for (x in list(s8, s)) {
+    counted <- 0L
+    suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, x), {
+      session$setInputs(nav = "make", step = "data", target = "14.1.1")
+      session$setInputs(step = "ard")
+      expect_identical(counted, 0L)
+      form <- function() paste(c(output$ard_stat_ui$html, output$ard_an_vars$html), collapse = "")
+      session$setInputs(ard_ol_pick = "BIGN")
+      expect_identical(counted, 1L)
+      for (k in n) expect_match(form(), k, fixed = TRUE)
+      session$setInputs(ard_ol_pick = "SETS")
+      expect_identical(counted, 1L)
+      expect_match(form(), n[["|SAF"]], fixed = TRUE)
+    }))
+  }
+})
