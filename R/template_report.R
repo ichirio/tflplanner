@@ -2113,6 +2113,23 @@ $(document).on('shiny:connected', function() {
   html
 }
 
+# Is what a card is drawn from (`was`, `now`: tpl_card_make()'s facts) the
+# same but for the values of the arguments `a`?  A value apart, what says how
+# its own field is drawn too: given "(none)" or taken out
+.tpl_form_same <- function(was, now, a) {
+  if (is.null(was)) return(FALSE)
+  state <- function(x) lapply(a, function(one) {
+    list(.is_unset(x$args[[one]]), is.null(.tpl_none_key(one, x$args, NULL, x$chg)))
+  })
+  less <- function(x) {
+    x$args <- x$args[setdiff(names(x$args), a)]
+    x$filled$study[a] <- NULL
+    x$chg <- setdiff(x$chg, a)
+    x
+  }
+  identical(state(was), state(now)) && identical(less(was), less(now))
+}
+
 # Are two cards, as tags (nothing made HTML yet), the same but for the field
 # of the arguments `a`, for the marks and for which folds are open?  TRUE only when their HTML
 # would be: everything a field shows -- its value, the choices it offers, its
