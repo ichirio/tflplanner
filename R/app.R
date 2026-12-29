@@ -10,6 +10,8 @@
 
 .all_rows <- "__all__"
 .default_rows <- "__default__"
+# (nothing chosen: a study with no report, till one of the two above is)
+.no_rows <- ""
 .study_tabs <- c("study_data", "outputs", "make", "results")
 
 .sheet_labels <- c(
