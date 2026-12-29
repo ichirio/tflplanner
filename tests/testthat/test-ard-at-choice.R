@@ -80,7 +80,7 @@ test_that("a read that takes long is dropped: the mark goes, and nothing is draw
     expect_identical(at$asked, c(paste("start", a_table, FALSE), paste("drop", a_table)))
     expect_identical(at$told, 1)
     was <- output$builder_preview$html
-    expect_match(was, "makes this table's ARD|Update preview makes its preview")
+    expect_match(was, "Update preview draws the table")
     at$going <- FALSE
     session$elapse(1000)
     expect_length(at$asked, 2L)
@@ -99,7 +99,7 @@ test_that("nothing kept: the place says what to press; a read that failed: its e
     session$setInputs(rp_settle = 1)
     session$elapse(200)
     expect_identical(at$told, 1)
-    expect_match(output$builder_preview$html, "makes this table's ARD|Update preview makes its preview")
+    expect_match(output$builder_preview$html, "Update preview draws the table")
     at$start <- NULL
     at$finish <- function() stop("the rework stopped")
     session$setInputs(target = another)
