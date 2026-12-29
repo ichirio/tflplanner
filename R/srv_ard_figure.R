@@ -483,7 +483,10 @@
   # and the preview are read again, and the report's ARD is shown on the
   # ARD tab.  The study ARD is made by the official run (and a hand run of
   # a program), not from here.
-  do_preview <- function(id = current(), force = FALSE) {
+  # `behind` (the Trial run): an ARD to be made is started and not waited for;
+  # list(job, done) then, `done(m, err)` the rest once .rscript_going(job$w)
+  # is FALSE, `m` and `err` what .fetch_ard_end(job) gave.
+  do_preview <- function(id = current(), force = FALSE, behind = FALSE) {
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     has_an <- any(rv$p$ard$analyses$output_id %in% id)
     is_report <- id %in% rv$p$outputs$output_id
@@ -540,45 +543,76 @@
       return(invisible(TRUE))
     }
     state <- ard_preview_state(s, id)
-    m <- NULL
     if (identical(state, "current") && !isTRUE(force)) {
-      m <- ard_info(s, id)
+      return(preview_made(id, s, ard_info(s, id), NULL, t0, fresh = FALSE, behind = behind))
+    }
+    err <- NULL
+    keep_err <- function(e) {
+      err <<- e
+      NULL
+    }
+    if (isTRUE(behind)) {
+      job <- tryCatch(.fetch_ard_start(s, id), error = keep_err)
+      if (is.null(job)) return(preview_made(id, s, NULL, err, t0, behind = TRUE))
+      return(list(job = job, done = function(m, err) preview_made(id, s, m, err, t0, behind = TRUE)))
+    }
+    n_an <- sum(rv$p$ard$analyses$output_id %in% id)
+    shiny::withProgress(
+      message = sprintf(t("Preview of %s"), id),
+      detail = if (has_an) sprintf(t("making its ARD (%d analyses, in its own R process)"), n_an) else
+        t("running its data code (in its own R process)"),
+      m <- tryCatch(fetch_ard(s, id), error = keep_err))
+    preview_made(id, s, m, err, t0)
+  }
+  # what the builder shows of a report's ARD is read again: at once when that
+  # report is on the screen, else when it is chosen again (nothing of the
+  # report now on the screen is worked out or drawn for another's)
+  preview_unread <- character()
+  preview_read <- function(id) {
+    if (identical(id, shiny::isolate(current()))) {
+      rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
     } else {
-      n_an <- sum(rv$p$ard$analyses$output_id %in% id)
-      err <- NULL
-      shiny::withProgress(
-        message = sprintf(t("Preview of %s"), id),
-        detail = if (has_an) sprintf(t("making its ARD (%d analyses, in its own R process)"), n_an) else
-          t("running its data code (in its own R process)"),
-        m <- tryCatch(fetch_ard(s, id), error = function(e) {
-          err <<- e
-          NULL
-        }))
-      if (is.null(m)) {
-        # (a package the report's programs need and the computer lacks: said
-        # by name, as the run says it, not as the program's own error; looked
-        # for only now that the ARD failed, so a preview that works pays nothing)
-        need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
-        if (inherits(need, "tflplanner_need_pkg")) err <- need
-        msg <- .error_text(err, t)
+      preview_unread <<- union(preview_unread, id)
+    }
+  }
+  shiny::observeEvent(current(), {
+    if (current() %in% preview_unread) {
+      preview_unread <<- setdiff(preview_unread, current())
+      rv$ard_ver <- rv$ard_ver + 1L
+    }
+  }, priority = 10)
+  # ... the rest of do_preview(), once report `id`'s ARD is there (`m`, its
+  # meta) or could not be made (`err`); `fresh`: made now, not one kept
+  preview_made <- function(id, s, m, err, t0, fresh = TRUE, behind = FALSE) {
+    here <- identical(id, shiny::isolate(current()))
+    if (is.null(m)) {
+      # (a package the report's programs need and the computer lacks: said
+      # by name, as the run says it, not as the program's own error; looked
+      # for only now that the ARD failed, so a preview that works pays nothing)
+      need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
+      if (inherits(need, "tflplanner_need_pkg")) err <- need
+      msg <- .error_text(err, t)
+      if (here) {
         ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
         ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
-        notify(paste(t("The preview's ARD could not be made:"), msg), "error")
-        rv$ard_ver <- rv$ard_ver + 1L
-        return(invisible(FALSE))
       }
-      ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
+      notify(paste(t("The preview's ARD could not be made:"), msg), "error")
+      preview_read(id)
+      return(invisible(FALSE))
     }
-    rv$ard_ver <- rv$ard_ver + 1L
+    if (fresh && here) ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
+    # (behind, with the ARD kept: nothing of it is new, so no card is drawn
+    # again)
+    if (fresh || !behind) preview_read(id)
     a <- ard_raw(s, id, rows = TRUE) %||% ard_raw(s, id)
-    if (!is.null(a)) {
+    if (!is.null(a) && here) {
       ard_res(list(ard = a, scope = id,
                    seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
     if (!is.null(m$error)) {
       notify(paste(t("The ARD was read, but normalize and rework failed:"),
                    m$error), "warning")
-    } else if (identical(state, "current") && !isTRUE(force)) {
+    } else if (!fresh) {
       notify(sprintf(t("Preview of %s: its ARD is up to date (not made again)."), id))
     } else {
       # (what was made, in the person's terms: its rows and the time; the
