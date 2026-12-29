@@ -141,6 +141,16 @@
   p
 }
 
+# The planner `p` with the kept rows `was` had for the reports `ids`: reading
+# the files drops those of a header or footer they gave lines to, and of a
+# report they no longer have -- a change left out brings them back
+.kept_back <- function(p, was, ids) {
+  for (sheet in names(was$kept)) {
+    for (id in ids) p <- .kept_set(p, sheet, id, .kept_rows(was, sheet, id))
+  }
+  p
+}
+
 # Two saves' kept rows, by report and sheet: what this session did not change
 # since `base` is `theirs`, what it did is its own.  A report's header or footer
 # the merged SPEC has on holds its own lines: the kept ones leave (`sp`: the

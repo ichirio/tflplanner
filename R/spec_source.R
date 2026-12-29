@@ -1293,6 +1293,7 @@ import_spec_files <- function(study, path, parts = NULL,
   base$spec <- NULL
   k <- setdiff(left, .order_unit)
   base <- .put_units(base, stats::setNames(before[k], k), attr(before, "ids"), .order_unit %in% left)
+  base$planner <- .kept_back(base$planner, was$planner, .unit_reports(left))
   out <- save_study(base, home = home, spec = "overwrite")
   out$backup <- backup
   out$spec <- list(status = "imported", parts = take, outputs = s$spec$outputs)

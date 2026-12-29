@@ -1130,3 +1130,181 @@ test_that("reading the files carries the kept rows alone, of the reports still t
   expect_false(id %in% r$planner$outputs$output_id)
   expect_null(r$planner$kept)
 })
+
+# ---- the kept rows where opening and saving work on the object -------------
+
+# kept_saved() with a note on a title line too
+noted_saved <- function(env = parent.frame()) {
+  g <- kept_saved(env)
+  p <- rows_added(g$s$planner, "titles", g$id, list(c(line = "1", left = "A title")))$p
+  d <- band(p, "titles", g$id)
+  d$note[1L] <- "my note"
+  grid_saved(g, .grid_write(p, "titles", g$id, d)$p)
+}
+
+expect_kept <- function(s, id, head = "Kept \"left\"", foot = "Kept foot", note = "my note") {
+  expect_identical(kept_left(s, "header", id)[1L], head)
+  expect_identical(kept_left(s, "footer", id), foot)
+  expect_identical(band(s$planner, "titles", id)$note[1L], note)
+}
+
+# every file of the study, with when it was written
+written <- function(path) {
+  f <- sort(list.files(path, recursive = TRUE))
+  stats::setNames(sprintf("%.6f", as.numeric(file.mtime(file.path(path, f)))), f)
+}
+
+report_file <- function(g) file.path(g$s$path, "spec", "outputs", paste0(g$id, ".yml"))
+test_that("a kept line and a note: saved, opened and saved again with no change, no file is written", {
+  skip_on_cran()
+  g <- noted_saved()
+  expect_kept(g$s, g$id)
+  was <- written(g$s$path)
+  state <- .read_state("SAMPLE-01", g$home)$planner$kept
+  Sys.sleep(1.1)
+  s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(s$spec$status, "same")
+  expect_false(.unsaved(s, g$s))
+  s <- suppressMessages(save_study(s, home = g$home, base = s))
+  expect_identical(written(s$path), was)
+  expect_identical(.read_state("SAMPLE-01", g$home)$planner$kept, state)
+  expect_kept(s, g$id)
+})
+
+# a title line changed here and in the report's file, while another session
+# saved a kept line: both answers of the question
+test_that("an outside change of the report's file: each answer has the kept lines and the note", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  base <- g$s
+  titled <- function(s, to) {
+    d <- band(s$planner, "titles", id)
+    d$left[1L] <- to
+    s$planner <- .grid_write(s$planner, "titles", id, d)$p
+    s
+  }
+  mine <- titled(kept_edit(base, "header", id, "mine, unsaved"), "Mine")
+  # (another session: a kept line alone, then a hand edit of the report's file)
+  suppressMessages(save_study(kept_edit(base, "footer", id, "theirs, saved"), home = g$home))
+  f <- report_file(g)
+  y <- readLines(f)
+  expect_true(any(grepl("A title", y, fixed = TRUE)))
+  writeLines(sub("A title", "From outside", y, fixed = TRUE), f)
+  now <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  m <- .merge_studies(base, mine, now, now$spec$files)
+  expect_gt(length(m$conflicts), 0L)
+  for (s in list(m$study, m$mine)) expect_kept(s, id, "mine, unsaved", "theirs, saved")
+  expect_identical(band(m$study$planner, "titles", id)$left[1L], "From outside")
+  expect_identical(band(m$mine$planner, "titles", id)$left[1L], "Mine")
+})
+
+test_that("a header switched off here and given lines outside: each answer has its own lines", {
+  skip_on_cran()
+  g <- kept_study()
+  g <- grid_saved(g, g$s$planner)
+  id <- g$id
+  base <- g$s
+  lines <- band(base$planner, "header", id)[, c("left", "center", "right")]
+  mine <- base
+  mine$planner <- switch_band(base$planner, id, "page_header", "FALSE")
+  f <- report_file(g)
+  y <- readLines(f)
+  k <- which(y == "      left: Kept \"left\"" | grepl("Kept", y, fixed = TRUE) & grepl("left:", y))[1L]
+  y[k] <- sub("left:.*$", "left: From outside", y[k])
+  writeLines(y, f)
+  now <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  m <- .merge_studies(base, mine, now, now$spec$files)
+  expect_gt(length(m$conflicts), 0L)
+  # the files': its header is on, with its own lines, and none is kept beside
+  expect_identical(band(m$study$planner, "header", id)$left[1L], "From outside")
+  expect_identical(nrow(.kept_rows(m$study$planner, "header", id)), 0L)
+  # mine: switched off, the lines as they were, back when on again
+  expect_identical(band(m$mine$planner, "header", id)[, c("left", "center", "right")], lines)
+  on <- switch_band(m$mine$planner, id, "page_header", NA)
+  expect_identical(band(on, "header", id)[, c("left", "center", "right")], lines)
+})
+
+# a changed copy of the series: every report is read again, at an opening and
+# before a save
+test_that("a changed series copy: the kept lines and the note stay when the reports are read again", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  f <- file.path(.series_copy_root(g$s$path), "tflspec_v1", "series.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  expect_true(any(grepl("conf_level: 0.95", y, fixed = TRUE)))
+  writeLines(sub("conf_level: 0.95", "conf_level: 0.9", y, fixed = TRUE), f, useBytes = TRUE)
+  s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(s$spec$status, "adopted")
+  expect_kept(s, id)
+  expect_kept(suppressMessages(save_study(s, home = g$home)), id)
+  expect_kept(suppressMessages(open_study("SAMPLE-01", home = g$home)), id)
+})
+
+test_that("another session saved a value of the series copy: an unsaved kept line survives the save", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  base <- g$s
+  other <- base
+  other$planner$series_edits <- list(tflspec_v1 = list(conf_level = "0.9"))
+  suppressMessages(save_study(other, home = g$home))
+  mine <- kept_edit(base, "header", id, "mine, unsaved")
+  s <- suppressMessages(save_study(mine, home = g$home, base = base))
+  expect_kept(s, id, "mine, unsaved")
+  expect_kept(suppressMessages(open_study("SAMPLE-01", home = g$home)), id, "mine, unsaved")
+})
+
+test_that("undo after a save: the grid's rows of before are written back and saved", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  head <- band(g$s$planner, "header", id)
+  titles <- band(g$s$planner, "titles", id)
+  s <- kept_edit(g$s, "header", id, "typed, then undone")
+  d <- titles
+  d$note[1L] <- "another note"
+  s$planner <- .grid_write(s$planner, "titles", id, d)$p
+  g <- grid_saved(g, s$planner)
+  p <- .grid_write(g$s$planner, "header", id, head)$p
+  g <- grid_saved(g, .grid_write(p, "titles", id, titles)$p)
+  expect_kept(g$s, id)
+  # the switch undone after it was saved
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", NA))
+  expect_identical(band(g$s$planner, "header", id)$left, head$left)
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", "FALSE"))
+  expect_kept(g$s, id)
+})
+
+test_that("copy, rename and remove of a report, saved and opened: its kept lines and note with it", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  g <- grid_saved(g, copy_output(g$s$planner, id, "T-COPY"))
+  expect_kept(g$s, id)
+  expect_kept(g$s, "T-COPY")
+  g <- grid_saved(g, rename_output(g$s$planner, "T-COPY", "T-NEW"))
+  expect_kept(g$s, "T-NEW")
+  expect_identical(nrow(.kept_rows(g$s$planner, "header", "T-COPY")), 0L)
+  g <- grid_saved(g, remove_output(g$s$planner, "T-NEW"))
+  expect_kept(g$s, id)
+  expect_false("T-NEW" %in% unlist(lapply(g$s$planner$kept, `[[`, "output_id")))
+})
+
+# (the files gave a switched-off header lines of their own: taken in, its kept
+# lines go -- left out, the study is as before, with them)
+test_that("a change of a report's file left out at opening: the lines kept for its header are there again", {
+  skip_on_cran()
+  g <- noted_saved()
+  id <- g$id
+  f <- report_file(g)
+  y <- readLines(f)
+  expect_true(any(grepl("header: !unset ''", y, fixed = TRUE)))
+  writeLines(sub("header: !unset ''", "header:\n    '1':\n      left: From outside", y, fixed = TRUE), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(s$spec$status, "adopted")
+  out <- suppressMessages(.apply_adoption(s, character(), home = g$home))
+  expect_kept(out, id)
+  expect_kept(suppressMessages(open_study("SAMPLE-01", home = g$home)), id)
+})
