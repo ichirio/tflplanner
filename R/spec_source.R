@@ -16,8 +16,12 @@
 # (The workbooks of an earlier tflplanner are not read: .read_spec() says so.)
 .spec_files <- function(root) .spec_files_yaml(root)
 
-# Each known file's md5 and size, by its path relative to the study folder
-.spec_fingerprints <- function(root) {
+# Each known file's md5 and size, by its path relative to the study folder;
+# and those of the study's copy of its series, which the reports' templates,
+# methods and values are read from: a report's analyses are other ones when
+# they change.  `rec`: the last record -- a file of the copy (50 and more) of
+# the size and time it had then is not read
+.spec_fingerprints <- function(root, rec = NULL) {
   if (is.null(root) || !length(root) || is.na(root) || !dir.exists(root)) {
     return(list())
   }
@@ -27,16 +31,36 @@
   size <- file.size(full)
   out <- stats::setNames(lapply(seq_along(f), function(i)
     list(md5 = md5[[i]], size = size[[i]])), f)
+  f <- .series_copy_files(root)
+  at <- file.info(file.path(root, f), extra_cols = FALSE)
+  out[f] <- lapply(seq_along(f), function(i) {
+    x <- list(size = at$size[[i]], time = sprintf("%.3f", as.numeric(at$mtime[[i]])))
+    was <- rec[[f[[i]]]]
+    same <- identical(as.numeric(was$size), as.numeric(x$size)) && identical(was$time, x$time)
+    c(list(md5 = if (same) was$md5 else .md5_text(file.path(root, f[[i]]))), x)
+  })
   # (where they are, for .spec_diff(): a record may hold the md5 of the
   # bytes of a file with the other line ends)
   attr(out, "root") <- root
   out
 }
 
+# Of the files `f`, those of the study's copy of its series
+.in_series_copy <- function(f) startsWith(as.character(f), paste0(tflspec::.study_path("series"), "/"))
+
+# A record with none of the copy's files (`now` has some), of an earlier
+# version: whether they changed cannot be told
+.copy_unrecorded <- function(rec, now) {
+  length(rec) > 0L && !any(.in_series_copy(names(rec))) && any(.in_series_copy(names(now)))
+}
+
 # The record against the files now: one row a file, its status same /
-# changed / added / removed
+# changed / added / removed (a copy of the series not recorded: no row)
 .spec_diff <- function(rec, now) {
   rec <- rec %||% list()
+  if (.copy_unrecorded(rec, now)) {
+    now <- structure(now[!.in_series_copy(names(now))], root = attr(now, "root"))
+  }
   # (a record of the version before tflspec #659 lists spec/codelists.yml,
   # which is no definition file now: its file, there or gone, is no change)
   rec[[file.path(study_layout()[["spec"]], "codelists.yml")]] <- NULL
@@ -261,9 +285,12 @@
   s <- .study_from_state(st)
   # (before any file of the folder is read, #1125)
   .check_unfinished_save(s$path)
-  now <- .spec_fingerprints(s$path)
+  now <- .spec_fingerprints(s$path, st$files)
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
+  # (read once, then recorded; what it finds changed is the copy's)
+  unrecorded <- .copy_unrecorded(st$files, now)
+  full <- full || unrecorded
   if (!full && !length(changed)) {
     # (the files are what the state was saved as: the spec they hold, in
     # step with the state's view.  One of an old form, which this tflspec
@@ -354,8 +381,9 @@
     r$spec <- list(status = "same", files = diff)
     return(.spec_said_keys(r))
   }
-  r$spec <- list(status = "adopted", files = diff[diff$status != "same", ,
-                                                  drop = FALSE],
+  files <- diff[diff$status != "same", , drop = FALSE]
+  if (unrecorded) files[nrow(files) + 1L, ] <- list(tflspec::.study_path("series"), "changed", NA, NA)
+  r$spec <- list(status = "adopted", files = files,
                  parts = chg, outputs = out,
                  problems = if (nrow(problems)) problems,
                  # the study before: what a draft or unsaved changes were
@@ -507,7 +535,8 @@
 #' The study's definition files: read them, compare them, write them back
 #'
 #' A study's definition is its folder's files: `spec/` (the YAML spec: its
-#' data, defaults, TOC and one file a report) and `study.yml`.  tflplanner keeps a copy of them in
+#' data, defaults, TOC, one file a report, and the study's copy of its
+#' template series) and `study.yml`.  tflplanner keeps a copy of them in
 #' its home, with a fingerprint of each file; [open_study()] reads the
 #' files that changed since, so an edit made directly in them (by hand, by
 #' a script) is what the study opens with.  A file that does not read (a
@@ -519,7 +548,8 @@
 #'   hand).  It fails with class `tflplanner_spec_invalid` (its `problems`
 #'   the file, sheet, row and message of each) when they do not read.
 #' * `write_spec()` writes the files again from the study as last saved;
-#'   the files it replaces are copied to `spec/.rejected/` first.
+#'   the files it replaces are copied to `spec/.rejected/` first.  The copy
+#'   of the series is no part of a save: it stays as it is.
 #' * `spec_status()` says which files changed since tflplanner last wrote
 #'   or read them, without reading them.
 #'
@@ -559,11 +589,16 @@ write_spec <- function(study, home = tflplanner_home()) {
                         call. = FALSE)
   # (no file changed: they are the last save, and are read, not written over --
   # one the packages installed now do not read stops the save)
-  if (!is.null(st$files) && all(.spec_diff(st$files, .spec_fingerprints(st$path))$status == "same")) {
+  diff <- .spec_diff(st$files, .spec_fingerprints(st$path, st$files))
+  if (!is.null(st$files) && all(diff$status == "same")) {
     s <- .adopt_spec(st, home, full = .state_is_old(st) || .other_build(st))
     return(save_study(s, home = home))
   }
-  save_study(.study_from_state(st), home = home, spec = "overwrite")
+  s <- save_study(.study_from_state(st), home = home, spec = "overwrite")
+  # (the study's copy of its series is no save's to write back: it stays as it
+  # is, and the definition written is read with it, its programs made of that)
+  if (any(.in_series_copy(diff$file[diff$status != "same"]))) s <- save_study(reload_from_spec(s, home), home = home)
+  s
 }
 
 #' @rdname reload_from_spec
@@ -572,7 +607,7 @@ spec_status <- function(study, home = tflplanner_home()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
-  .spec_diff(st$files, .spec_fingerprints(st$path))
+  .spec_diff(st$files, .spec_fingerprints(st$path, st$files))
 }
 
 .study_id_of <- function(study) {
