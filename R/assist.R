@@ -344,7 +344,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   ds <- p$ard$datasets$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
-  own <- .installed_now("tflplanner")
+  own <- .installed_now(c("tflplanner", "tflspec", "rtfreporter"))
   list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
        .ard_print(study, id), if (identical(src$kind, "table") && !identical(src$id, id)) .ard_print(study, src$id),
        own$version, own$built)

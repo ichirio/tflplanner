@@ -46,9 +46,9 @@ test_that("what a preview is made from: another at each thing the table is made 
   now <- .installed_now
   for (p in c("tflplanner", "tflspec", "rtfreporter")) {
     local({
-      local_mocked_bindings(.installed_now = function(pkg, ...) {
-        x <- now(pkg, ...)
-        if (identical(pkg, p)) x$version <- "99.0"
+      local_mocked_bindings(.installed_now = function(pkgs) {
+        x <- now(pkgs)
+        x$version[x$package == p] <- "99.0"
         x
       })
       expect_false(same(identity))
@@ -64,11 +64,11 @@ test_that("what a preview is made from: another at each thing the table is made 
 # the app on a study whose tables' ARDs are there; `at$made` counts the tables made,
 # `at$open`: the column header's designer is unfolded
 kept_app <- function(s, at, expr, env = parent.frame()) {
-  one <- preview_cached
+  one <- .preview_spec_pages
   two <- .preview_content_pages
   seen <- function() at$made <- (if (is.null(at$made)) 0L else at$made) + 1L
   local_mocked_bindings(
-    preview_cached = function(...) { seen(); one(...) },
+    .preview_spec_pages = function(...) { seen(); one(...) },
     .preview_content_pages = function(...) { seen(); two(...) },
     .out_seen = function(session, id) isTRUE(at$open),
     .env = env)
