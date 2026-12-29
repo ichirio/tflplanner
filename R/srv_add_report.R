@@ -342,7 +342,6 @@
   tpl_pending <- new.env()
   tpl_mode_send <- function(tpl, kind = "", loading = TRUE, ready = loading, id = NULL) {
     session$sendCustomMessage("rp-tpl-mode", list(tpl = isTRUE(tpl), loading = loading, id = id))
-    if (loading && !isTRUE(shiny::isolate(review_hold()))) review_hold(TRUE)
     if (ready) tpl_ready_send()
   }
   # "Loading ..." taken away once the flush now running is done; a
@@ -363,8 +362,6 @@
     session$onFlushed(function() {
       if (session$isClosed()) return()
       session$sendCustomMessage("rp-report-ready", TRUE)
-      review_last$held <- NULL
-      review_hold(FALSE)
     }, once = TRUE)
   }
   shiny::observeEvent(current(), {
@@ -1799,7 +1796,7 @@
       r <- tpl_data_res()
       # (an analysis that stops the ARD's program: in the check's words)
       if (identical(r$id, id) && isTRUE(r$code$ard) && !is.null(r$error)) {
-        said <- .review_ard_errors(review_now(), id, t)
+        said <- .review_ard_errors(report_review(id), id, t)
         if (length(said)) r$error <- said
       }
       .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))
