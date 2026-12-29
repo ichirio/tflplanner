@@ -79,8 +79,21 @@ $(document).on('shiny:value shiny:error', function(e) {
       }
     });
   }
+  // a table that came while its place was hidden: DT keeps it for the next
+  // resize, and Shiny tells of none when the place is as large as before.
+  // Drawn at once, before the page is painted with the table of before.
+  function draw(root) {
+    if (!(window.jQuery && window.HTMLWidgets)) return;
+    jQuery(root).find('.datatables.shiny-bound-output').addBack('.datatables.shiny-bound-output').each(function() {
+      var w = HTMLWidgets.getInstance(this);
+      if (!w || !w.data || !this.offsetWidth) return;
+      w.data.lazyRender = false;
+      jQuery(this).data('shiny-output-binding').binding.resize(this, this.offsetWidth, this.offsetHeight);
+    });
+  }
   function adjust(root) {
     if (!root) return;
+    draw(root);
     roots.push(root);
     if (!timer) timer = setTimeout(fit, 0);
   }
@@ -243,7 +256,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
   function headDue() {
     var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
     return Date.now() - tabAt < 5000 && !!id && $('#target').val() === id &&
-      !h.hasClass('shiny-output-error') && !h.find('[data-rp-head]').length;
+      !h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id;
   }
   function opening() {
     var b = document.body.classList, s = document.getElementById('step');
@@ -552,6 +565,26 @@ $(document).on('click', '#save', function() {
   }
   wrap();
   jQuery(wrap);
+})();
+// One dialog at a time, the last one asked for.  Shiny puts it into the page
+// in the place of the one before, which knows nothing of it: one still waiting
+// for its backdrop then came up beside it, out of every button's reach; one
+// just closing gave the page its scroll back.  (Those emptied are Bootstrap 5's
+// own steps, taken when a transition ends)
+(function() {
+  var up = null;
+  $(document).on('show.bs.modal', function(e) {
+    if (e.target.id !== 'shiny-modal') return;
+    var M = window.bootstrap && bootstrap.Modal;
+    var old = up && up !== e.target && M && M.getInstance(up);
+    up = e.target;
+    if (!old) return;
+    old._showElement = old._hideModal = old._focustrap.activate = old._scrollBar.reset = function() {};
+    old._focustrap.deactivate();
+    old._backdrop.dispose();
+    old._element.remove();
+  });
+  $(document).on('hidden.bs.modal', function(e) { if (up === e.target) up = null; });
 })();
 $(document).on('hidden.bs.modal', function() {
   if (!document.querySelector('.modal.show')) {

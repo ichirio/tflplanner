@@ -418,7 +418,27 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
   shiny::actionButton(id, label, class = class, ...)
 }
 
+# The page.  Shiny gives each set of tabs a number of four digits by chance
+# and finds a tab's body by it: with two sets of one number (about one page in
+# a hundred, with the sets there are) a tab pressed left the body of the one
+# before standing.  Such a page is made again.
 app_ui <- function(lang = "en") {
+  repeat {
+    ui <- .app_ui_made(lang)
+    if (!anyDuplicated(.tabset_numbers(ui))) return(ui)
+  }
+}
+
+# The numbers of the sets of tabs in a piece of UI, one a set
+.tabset_numbers <- function(x) {
+  if (!is.list(x)) return(NULL)
+  if (!inherits(x, "shiny.tag")) return(unlist(lapply(x, .tabset_numbers), use.names = FALSE))
+  at <- x$attribs
+  c(if (grepl("tab-content", paste(at[names(at) == "class"], collapse = " "), fixed = TRUE)) at[["data-tabsetid"]],
+    .tabset_numbers(x$children))
+}
+
+.app_ui_made <- function(lang) {
   t <- function(x) tr(x, lang)
   two <- bslib::breakpoints(sm = 12, lg = c(5, 7))
   lay_btn <- function(...) {

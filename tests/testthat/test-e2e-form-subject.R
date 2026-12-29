@@ -70,9 +70,37 @@ test_that("the old form changes no report, a text typed just before the choice r
   label <- function(id) yaml::read_yaml(file.path(spec, "outputs", paste0(id, ".yml")))$label
   n_refused <- function() if (file.exists(refused)) length(readLines(refused)) else 0L
 
+  # the list of studies that comes once its tab is left (a slow start), and one
+  # drawn again while another tab is open: whole when the tab is opened
   invisible(b$Page$navigate(url, timeout_ = 90))
-  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm"))
+  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm && $('#studies').hasClass('shiny-bound-output')"))
+  app$suspend()
+  js("$('#nav a[data-value=make]').tab('show'); true")
+  Sys.sleep(0.5)
+  app$resume()
+  expect_true(wait_for("rpForm.subject().study === 'SAMPLE-01'"))
   idle(3000)
+  js("$('#nav a[data-value=study]').tab('show'); true")
+  expect_true(wait_for("/OTHER/.test($('#studies tbody').text())", 10))
+  js("$('#studies tbody tr').attr('data-old', 1); $('#nav a[data-value=make]').tab('show'); true")
+  idle()
+  js("Shiny.setInputValue('refresh_studies', 1, {priority: 'event'}); true")
+  expect_true(wait_for("HTMLWidgets.getInstance(document.getElementById('studies')).data", 20))
+  # (each frame from the press on: the list of before is never in sight; with
+  # none put aside a tab opened draws no table)
+  js("window.saw = []; window.draws = []; $(document).on('preInit.dt', (e) => { draws.push($(e.target).closest('.datatables').attr('id')); });
+    $('#nav a[data-value=study]').tab('show');
+    (function f() { const o = $('#studies tbody tr:visible'); saw.push(o.length + (o.is('[data-old]') ? ' old' : ' new')); if (saw.length < 60) requestAnimationFrame(f); })(); true")
+  expect_true(wait_for("saw.length === 60", 20))
+  expect_identical(unique(unlist(js("saw"))), "2 new")
+  idle()
+  drawn <- unlist(js("draws"))
+  expect_identical(sum(drawn == "studies"), 1L, info = paste(drawn, collapse = " "))
+  for (tab in c("make", "study", "make")) {
+    js(sprintf("$('#nav a[data-value=%s]').tab('show'); true", tab))
+    idle()
+  }
+  expect_identical(unlist(js("draws")), drawn)
   js("$('#nav a[data-value=make]').tab('show'); true")
   expect_true(wait_for("$('.rp-picker .rp-item').length > 3"))
   # (nothing checked: a dash in each; a check asked for: its counts come into
@@ -112,7 +140,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     let from = null, most = 0, still = 0;
     for (const t0 = performance.now(); performance.now() - t0 < 30000 && still < 50; await W(10)) {
       const now = performance.now(), b = document.body.classList, seen = document.getElementById('step').offsetParent !== null;
-      const open = b.contains('rp-choosing') || b.contains('rp-switching') || !$('#report_head [data-rp-head]').length;
+      const open = b.contains('rp-choosing') || b.contains('rp-switching') || $('#report_head [data-rp-head]').attr('data-rp-head') !== $('#target').val();
       if (seen && open && !%s) { from = from === null ? now : from; most = Math.max(most, now - from); } else from = null;
       still = rpForm.subject().report !== was && !open ? still + 1 : 0;
     }
@@ -338,7 +366,9 @@ test_that("the old form changes no report, a text typed just before the choice r
   # it, and a text not saved is asked about once and kept
   js("(() => { window.went = []; setInterval(() => { const v = rpForm.subject().report.split('|')[1];
     if (v !== window.went.at(-1)) window.went.push(v); }, 10); return true; })()")
-  for (unsaved in c(FALSE, TRUE)) {
+  # (Cancel: the one before stays, with its text)
+  for (answer in c("", "switch_cancel", "switch_save")) {
+    unsaved <- nzchar(answer)
     from <- js("rpForm.subject().report.split('|')[1]")
     if (unsaved) {
       js("document.getElementById('description').focus(); true")
@@ -361,7 +391,18 @@ test_that("the old form changes no report, a text typed just before the choice r
     if (unsaved) {
       expect_true(wait_for(sprintf("$('.modal.show #switch_save').length && $('.modal.show').text().includes('%s')", to)))
       idle()
-      js("$('#switch_save').click(); true")
+      expect_identical(js("$('.modal').length"), 1L)
+      js(sprintf("$('#%s').click(); true", answer))
+    }
+    if (answer == "switch_cancel") {
+      expect_true(wait_for(sprintf("$('.rp-compact select').val() === '%s'", from)))
+      idle(3000)
+      expect_identical(js("rpForm.subject().report.split('|')[1]"), from)
+      expect_match(js("document.getElementById('description').value"), "kept words", fixed = TRUE)
+      expect_no_match(label(from), "kept words", fixed = TRUE)
+      expect_identical(js("$('.modal.show').length"), 0L)
+      expect_true(js(uncovered))
+      next
     }
     expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", to)))
     idle(3000)
@@ -602,7 +643,11 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_false(tab("'none such'"))
   expect_false(tab("$('#target').val()", "shiny-output-error"))
   expect_true(tab("$('#target').val()"))
-  js("$('#report_head').html('<b data-rp-head=B>B</b>'); true")
+  # (another report's head is not the one waited for)
+  js("$('#report_head').html('<b data-rp-head=none>B</b>'); true")
+  Sys.sleep(1)
+  expect_true(js("document.documentElement.classList.contains('rp-ring')"))
+  js("$('#report_head').html($('<b>B</b>').attr('data-rp-head', $('#target').val())); true")
   expect_true(off())
   expect_lt(js("window.off - window.at"), 4000)
   expect_true(tab("$('#target').val()"))
