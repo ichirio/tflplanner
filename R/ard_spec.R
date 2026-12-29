@@ -43,7 +43,7 @@
 
 # tflspec's names of the part SPEC files (tflspec::.study_part_file())
 .study_part_names <- c(ard_methods = "methods", ard_statistics = "statistics",
-                       code_templates = "code_templates")
+                       code_templates = "code_templates", setup_code = "setup_code")
 
 # The study's copy of a part file (its series' copy: one series a study):
 # a part SPEC file's path, or an error when the copy has not it (tflspec's

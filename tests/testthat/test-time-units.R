@@ -2,7 +2,7 @@
 # standards set (the study's company_setup.R), the figure programs divide by.
 
 test_that("the built-in standards set the days in a week, a month, a year", {
-  code <- setup_code(standards = .builtin_standards())
+  code <- setup_code()
   expect_true(all(c("days_per_week <- 7", "days_per_month <- 30.4375",
                     "days_per_year <- 365.25") %in% code))
 })
