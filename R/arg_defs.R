@@ -62,13 +62,7 @@
   if (!is.data.frame(defs) || !nrow(defs) || is.null(name)) return(NULL)
   i <- match(name, defs$name)
   if (is.na(i)) return(NULL)
-  row <- lapply(names(defs), function(k) {
-    v <- defs[[k]][[i]]
-    if (is.factor(v)) v <- as.character(v)
-    v
-  })
-  names(row) <- names(defs)
-  row
+  lapply(defs, function(v) if (is.factor(v)) as.character(v[[i]]) else v[[i]])
 }
 
 # The fields a def adds to a schema argument (.schema_of())

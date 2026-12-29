@@ -50,7 +50,10 @@ local_cols_listing <- function(env = parent.frame()) {
   orig <- .tpl_params
   testthat::local_mocked_bindings(.tpl_params = function(name) {
     p <- orig(name)
-    if (identical(name, "tflspec_v1/l_records")) p$columns <- .cols_prm()
+    # (in the step its definition says, as every parameter has it)
+    if (identical(name, "tflspec_v1/l_records")) {
+      p$columns <- utils::modifyList(.cols_prm(), list(arg_step = p$columns$arg_step))
+    }
     p
   }, .package = "tflplanner", .env = env)
 }

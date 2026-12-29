@@ -1261,9 +1261,9 @@
 # A report resolved, kept for the next reader of the same one: the page
 # step's sample asked for it three times at each edit (its table, its
 # tokens, its orientation; #1203).  Key as .spec_items()'s.  One keep for
-# every reader -- the preview, the template's cards, the data card (it asks
-# for the report without its own rows) --, of the last few reports: another
-# report opened and this one again is not worked out again.
+# every reader -- the preview, the template's cards, the scope of the cards,
+# the data card (it asks for the report without its own rows) --, of the last
+# few reports: another report opened and this one again is not worked out again.
 .resolved_cache <- new.env(parent = emptyenv())
 .resolved_last <- function(output, study) {
   copy <- .series_copy_state(study$dir)
@@ -1279,7 +1279,9 @@
   hit <- NULL
   for (x in k) if (identical(x$key, key)) hit <- x
   if (is.null(hit) || (again && inherits(hit$value, "error"))) {
-    hit <- list(key = key, value = tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))
+    # safe: a kept answer says a warning to its first reader only, whoever that is; the run says them
+    hit <- list(key = key, value = suppressWarnings(suppressMessages(
+      tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))))
   }
   .resolved_cache$kept <- utils::head(c(list(hit), Filter(function(x) !identical(x$key, key), k)), 12L)
   if (inherits(hit$value, "error")) stop(hit$value)
