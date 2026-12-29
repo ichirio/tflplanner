@@ -54,10 +54,12 @@ test_that("a renamed report held back leaves the old one's file and entry as the
     session$flushReact()
     rv <- session$userData$rv
     rv$p <- .sw_note(rename_output(rv$p, dm, "T-X"), km, "Another's")
-    local({
-      .sw_refuse("T-X")
+    # (a function: its frame ends, and the stand-in with it)
+    save_refused <- function() {
+      .sw_refuse("T-X", env = environment())
       session$setInputs(save = 1)
-    })
+    }
+    save_refused()
     expect_identical(readLines(.sw_file(s, dm)), was)
     expect_identical(readLines(file.path(s$path, "spec", "toc.yml")), toc)
     expect_false(file.exists(.sw_file(s, "T-X")))
