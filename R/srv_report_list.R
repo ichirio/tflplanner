@@ -418,8 +418,10 @@
   }, ignoreInit = TRUE)
   # (the report's cards in its scope: a function of its template's series
   # has a card as tflspec's have, tflspec#1096 -- .cards_scope_set(); set
-  # before the cards are drawn, again when the study's copies change)
+  # before the cards are drawn, again when the study's copies change; while
+  # Make a report is not shown no card is drawn, tpl_step_open())
   shiny::observe({
+    if (!on_make()) return()
     id <- current()
     tpl_copies_ver()
     dir <- rv$study$path
@@ -459,6 +461,9 @@
   to_make <- shiny::reactiveVal(FALSE)
   shiny::observeEvent(input$nav, to_make(FALSE), priority = 100)
   on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
+  # ... and whether Make a report is (with no tabs, a session without the
+  # page: as if it were)
+  on_make <- shiny::reactive(to_make() || is.null(input$nav) || identical(input$nav, "make"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
     # (`adata`: the analysis data, step 1)

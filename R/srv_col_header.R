@@ -604,7 +604,7 @@
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
-  on_page <- function() identical(input$step, "page")
+  on_page <- function() on_make() && identical(input$step, "page")
   shiny::observe({
     page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
   }, priority = 1)

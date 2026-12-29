@@ -423,7 +423,9 @@
     kind <- if (is.null(id)) "" else report_info(p, id)$type
     tpl_ready$id <- if (tpl) id
     tpl_parts_open(id, tpl)
-    tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
+    # (Make a report not shown: nothing is drawn, nothing waited for)
+    load <- !is.null(id) && (!tpl || !isTRUE(tpl_late()) || shiny::isolate(on_make()))
+    tpl_mode_send(tpl, kind, loading = load, ready = load && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
   add_template_report <- function(id, desc) {
     .tpl_trace("OK", start = TRUE)
@@ -520,13 +522,16 @@
   # (8-7-7-1, #1203).  `tpl_part_for`: the report each step may be drawn
   # for; another's step says "Loading ..." until its turn, or until it is
   # opened (then it is drawn next).  `tpl_part_drawn`: the report each step
-  # was last drawn for.  Off (option tflplanner.steps_late; in the tests
-  # unless asked): all at once
+  # was last drawn for.  None is drawn, nor the template's own card ("head"),
+  # before Make a report is shown (`on_make`): a study opened, or a report
+  # chosen in the list, makes no card.  Off (option tflplanner.steps_late; in
+  # the tests unless asked): all at once
   tpl_part_for <- shiny::reactiveValues()
   tpl_part_drawn <- new.env()
   tpl_parts <- c("data", "ard", "content", "page")
   tpl_late <- function() getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
-  tpl_step_open <- function() shiny::isolate(input$step) %||% "data"
+  # (NULL: none, Make a report is not shown)
+  tpl_step_open <- function() shiny::isolate(if (on_make()) input$step %||% "data")
   # An edit, a save, a discard draw the open step's card only: a step not
   # shown keeps the card the page has and is due (`tpl_part_due`), drawn when
   # it is opened (`tpl_part_go`) -- the cards nobody sees were a fifth of the
@@ -542,8 +547,10 @@
   tpl_parts_open <- function(id, tpl = TRUE) {
     if (is.null(id)) return(invisible())
     now <- if (tpl && isTRUE(tpl_late())) tpl_step_open() else tpl_parts
-    for (s in now) tpl_part_for[[s]] <- id
-    if (length(now) < length(tpl_parts)) tpl_parts_ask(id)
+    # (what was drawn for this report before another one was open is not there
+    # any more)
+    for (s in c("head", tpl_parts)) tpl_part_for[[s]] <- if (s %in% now || (s == "head" && length(now))) id
+    if (length(now) %in% seq_len(length(tpl_parts) - 1L)) tpl_parts_ask(id)
     invisible()
   }
   # (the page asks for the next step once it is idle and its busy mark gone,
@@ -560,12 +567,28 @@
     if (length(late)) tpl_part_for[[late[[1L]]]] <- id
     if (length(late) > 1L) tpl_parts_ask(id)
   })
-  shiny::observeEvent(input$step, {
-    s <- input$step
-    if (!s %in% tpl_parts || is.null(current())) return()
-    tpl_part_for[[s]] <- current()
+  # the open step drawn now, if it is not there or has a change to show
+  tpl_step_show <- function() {
+    s <- tpl_step_open()
+    id <- shiny::isolate(current())
+    if (is.null(id) || !isTRUE(s %in% tpl_parts)) return(invisible())
+    tpl_part_for[[s]] <- id
     if (isTRUE(tpl_part_due[[s]])) tpl_part_go[[s]] <- (shiny::isolate(tpl_part_go[[s]]) %||% 0L) + 1L
+    invisible()
+  }
+  # Make a report shown: the open report's step and the template's own card,
+  # unless they are there
+  shiny::observeEvent(on_make(), {
+    id <- current()
+    if (!on_make() || !isTRUE(tpl_late()) || is.null(tpl_now())) return()
+    if (!identical(tpl_part_for$head, id)) {
+      tpl_ready$id <- id
+      tpl_parts_open(id)
+      return(tpl_mode_send(TRUE, ready = FALSE, id = id))
+    }
+    tpl_step_show()
   }, priority = 98)
+  shiny::observeEvent(input$step, tpl_step_show(), priority = 98)
   tpl_part_wait <- function(id, part) {
     if (identical(tpl_part_for[[part]], id)) return(NULL)
     tpl_part_drawn[[part]] <- NULL
@@ -1136,10 +1159,8 @@
     if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(as_was)
     was <- tpl_drawn[[part]]
     tpl_drawn[[part]] <- NULL
-    if (!identical(part, "head")) {
-      wait <- tpl_part_wait(id, part)
-      if (!is.null(wait)) return(wait)
-    }
+    wait <- tpl_part_wait(id, part)
+    if (!is.null(wait)) return(wait)
     tpl_part_drawn[[part]] <- id
     ui <- if (identical(part, "head")) tpl_head_make(id) else tpl_card_make(id, part)
     if (is.null(ui)) {
