@@ -889,9 +889,11 @@
   tpl_card_ui <- function() {
     id <- current()
     shiny::req(id)
-    # (one that cannot be drawn says so in its place: nothing more to wait for)
-    card <- withCallingHandlers(tpl_card_draw(id, "content"),
-                                error = function(e) tpl_card_drawn(id, preview = FALSE))
+    # (one that cannot be drawn says so in its place: nothing more to wait for.
+    # One that only waits for a value, a req(), is still to come)
+    card <- withCallingHandlers(tpl_card_draw(id, "content"), error = function(e) {
+      if (!inherits(e, "shiny.silent.error")) tpl_card_drawn(id, preview = FALSE)
+    })
     tpl_card_drawn(id)
     card
   }

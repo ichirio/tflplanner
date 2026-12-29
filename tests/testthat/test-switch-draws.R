@@ -177,15 +177,27 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
   skip_on_cran()
   s <- switch_study(local_home())
   told <- character()
-  local_mocked_bindings(.tpl_card_groups = function(...) stop("made up"))
+  card <- NULL
+  groups <- .tpl_card_groups
+  local_mocked_bindings(.tpl_card_groups = function(...) if (is.null(card)) groups(...) else card())
   suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) {
     session$sendCustomMessage <- function(type, message) told <<- c(told, type)
     app_server(input, output, session, s)
   }, {
     session$setInputs(nav = "make", step = "content", content_nav = "content")
-    told <<- character()
-    session$setInputs(target = "T-SW-1")
+    of <- function(id, with) {
+      told <<- character()
+      card <<- with
+      session$setInputs(target = id)
+      intersect(told, c("rp-tpl-mode", "rp-report-ready"))
+    }
+    expect_identical(of("T-SW-1", function() stop("made up")), c("rp-tpl-mode", "rp-report-ready"))
     expect_error(output$tpl_card, "made up")
-    expect_identical(intersect(told, c("rp-tpl-mode", "rp-report-ready")), c("rp-tpl-mode", "rp-report-ready"))
+    # (one that waits for a value is not there yet: the cover stays till it is)
+    expect_identical(of("T-SW-2", function() shiny::req(FALSE)), "rp-tpl-mode")
+    card <<- NULL
+    session$setInputs(tpl_switch_cancel = 1)
+    expect_match(output$tpl_card$html, "tpl_bound_content", fixed = TRUE)
+    expect_true("rp-report-ready" %in% told)
   })))
 })
