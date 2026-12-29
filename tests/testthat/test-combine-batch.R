@@ -227,7 +227,7 @@ test_that("what is kept is never old: the SPEC, tflspec's options or its build c
   withr::with_options(list(tflspec.made_up = 1), expect_false(known()))
   local({
     b <- .code_hash_rec$builds
-    on.exit(.code_hash_rec$builds <- b)
+    on.exit(.code_hash_rec$builds <- b, add = TRUE)
     .code_hash_rec$builds[["tflspec"]] <- "another"
     expect_false(known())
   })
