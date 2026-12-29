@@ -155,6 +155,7 @@ test_that("a file that does not read stands in the review till it is mended", {
   expect_identical(.review_target(r, s2$planner)$nav$nav, "study")
   shiny::testServer(server_for(s$meta$study_id), {
     session$elapse(2100)
+    session$flushReact()
     r <- session$userData$review_now()
     expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
                       grepl("templat", r$message, fixed = TRUE)))

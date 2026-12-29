@@ -95,7 +95,7 @@
     session$onFlushed(function() if (!session$isClosed()) review_seen(TRUE), once = TRUE)
   })
   # (nor while a report is being opened: the last review is kept till it
-  # is drawn -- tpl_mode_send())
+  # is drawn -- tpl_mode_send(), review_src())
   review_hold <- shiny::reactiveVal(FALSE)
   review_last <- new.env()
   shiny::observe({
@@ -220,21 +220,19 @@
     review_made(res)
     if (!.review_bg_pending(review_bg)) review_bg_wait(FALSE)
   })
-  review_light <- function() {
-    if (!is.null(review_bg)) {
-      # (the worker's newest rows, while they are this study's: an edit
-      # alone draws nothing again)
-      x <- review_rows()
-      study_open()
-      path <- shiny::isolate(rv$study$path)
-      return(if (!is.null(x) && identical(x$path, path)) x$r)
-    }
-    review_p()
-    review_ver()
-    rv$status_ver
-    rv$ard_ver
-    study_open()
-    s <- shiny::isolate(current_study())
+  # What the review is made from, said when it is another: the worker's
+  # newest rows (an edit alone draws nothing again), or in a session without
+  # one what study_review() reads.  While a report is being opened it stays
+  # what it was, and the end of that is no change
+  review_src <- .changed_only(function() {
+    if (!has_study() || !review_go() || !review_seen()) return(NULL)
+    if (review_hold()) return(shiny::isolate(review_src()))
+    c(if (!is.null(review_bg)) list(rows = review_rows()) else
+        list(review_p(), review_ver(), rv$status_ver, rv$ard_ver),
+      list(study_open(), spec = rv$spec, deep = review_deep()))
+  })
+  review_light <- function(src, s) {
+    if (!is.null(review_bg)) return(if (identical(src$rows$path, s$path)) src$rows$r)
     tryCatch(study_review(s, data = "cached", ard = TRUE, lang = lang),
              error = function(e) {
                message("tflplanner: the review: ", conditionMessage(e))
@@ -242,16 +240,14 @@
              })
   }
   review_now <- shiny::reactive({
-    if (!has_study() || !review_go() || !review_seen()) return(NULL)
-    if (review_hold()) return(review_last$r)
-    r <- review_light()
-    if (is.null(r)) return(NULL)
+    src <- review_src()
+    if (is.null(src)) return(NULL)
     s <- shiny::isolate(current_study())
-    dp <- review_deep()
-    r <- .review_with(r, list(.check_files(rv$spec, s$planner$outputs$output_id, lang),
-                              if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows))
-    review_last$r <- r
-    r
+    r <- review_light(src, s)
+    if (is.null(r)) return(NULL)
+    dp <- src$deep
+    .review_with(r, list(.check_files(src$spec, s$planner$outputs$output_id, lang),
+                         if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows))
   })
   session$userData$review_now <- review_now
   # the last check of this study, as the Check tab lists it (NULL: none yet)

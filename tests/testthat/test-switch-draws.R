@@ -1,0 +1,174 @@
+# From one report to another: what is made for the report opened is made
+# once, and made again only when something it is made from is another
+
+switch_study <- function(home) {
+  s <- suppressMessages(sample_study_copy(home))
+  for (id in c("T-SW-1", "T-SW-2")) {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+      id, "table", label = id,
+      template = list(name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A"))), "SAF")
+    s$planner <- .spec_add_output(s$planner, o, label = id, population = "SAF")
+  }
+  suppressWarnings(suppressMessages(save_study(s, home = home)))
+}
+
+test_that("a report opened is resolved once for all that reads it; an edit resolves and draws it again", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  asked <- character()
+  resolve <- tflspec::tfl_resolve_output
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
+    if (!...length()) asked <<- c(asked, rlang::hash(list(output, study)))
+    resolve(output, study, ...)
+  }, .package = "tflspec")
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    now <- function(id) sum(asked == rlang::hash(list(rv$p$spec$outputs[[id]], rv$p$spec$study)))
+    .resolved_cache$kept <- NULL
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    expect_match(output$tpl_card$html, "tpl_bound_content", fixed = TRUE)
+    expect_identical(now("T-SW-1"), 1L)
+    session$setInputs(target = "T-SW-2")
+    expect_identical(now("T-SW-2"), 1L)
+    session$setInputs(target = "T-SW-1")
+    expect_identical(now("T-SW-1"), 1L)
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "None here")
+    expect_identical(now("T-SW-1"), 1L)
+    expect_match(output$tpl_card$html, 'value="None here"', fixed = TRUE)
+  }))
+})
+
+test_that("a report kept resolved is made again for another report, study or copy of the series", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  n <- 0L
+  resolve <- tflspec::tfl_resolve_output
+  local_mocked_bindings(tfl_resolve_output = function(...) {
+    n <<- n + 1L
+    resolve(...)
+  }, .package = "tflspec")
+  p <- s$planner
+  .resolved_cache$kept <- NULL
+  # (what the card, its rule, its data rows and the cards' scope ask)
+  ask <- function() {
+    was <- n
+    .tpl_rule_missing(p, "T-SW-1")
+    .tpl_filled(p, "T-SW-1")
+    .dcard_tpl(p$spec$outputs[["T-SW-1"]], p$spec$study)
+    .cards_scope_set(p$spec$outputs[["T-SW-1"]], p$spec$study)
+    n - was
+  }
+  withr::defer(.cards_scope_set(NULL))
+  expect_identical(ask(), 1L)
+  expect_identical(ask(), 0L)
+  p$spec$outputs[["T-SW-1"]]$template$args$by <- "TRT01P"
+  expect_identical(ask(), 1L)
+  p$spec$study$study$settings$note <- "another"
+  expect_identical(ask(), 1L)
+  f <- list.files(.series_copy_root(p$spec$study$dir), "^t_shift[.]yml$", recursive = TRUE, full.names = TRUE)
+  expect_length(f, 1L)
+  cat("\n# another\n", file = f, append = TRUE)
+  expect_identical(ask(), 1L)
+})
+
+test_that("an argument edited in a step drawn after another step's card arrives, in each step", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    arg <- function(a) .tpl_of(rv$p, "T-SW-1")$args[[a]]
+    edit <- function(a, v) do.call(session$setInputs, stats::setNames(list(v), paste0("tpl_tflspec_v1_t_shift__", a)))
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    edit("empty_text", "None here")
+    expect_identical(arg("empty_text"), "None here")
+    session$setInputs(step = "ard")
+    edit("missing_label", "Not done")
+    expect_identical(arg("missing_label"), "Not done")
+    session$setInputs(step = "data")
+    edit("from", "ADLBX")
+    expect_identical(arg("from"), "ADLBX")
+    # back in the first, and the first two are as edited
+    session$setInputs(step = "content")
+    edit("total_label", "All")
+    expect_identical(arg("total_label"), "All")
+    expect_identical(arg("empty_text"), "None here")
+    expect_identical(arg("missing_label"), "Not done")
+  }))
+})
+
+test_that("the column header is read once for a report opened, again for its arguments, not for its title", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  read <- character()
+  header <- .header_arg_read
+  local_mocked_bindings(.header_arg_read = function(p, output_id, given) {
+    read <<- c(read, output_id)
+    header(p, output_id, given)
+  })
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    settle <- function() for (i in 1:5) session$elapse(500)
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    settle()
+    read <<- character()
+    session$setInputs(target = "T-SW-2")
+    settle()
+    expect_identical(read, "T-SW-2")
+    p <- rv$p
+    p$outputs$description[p$outputs$output_id == "T-SW-2"] <- "Another title"
+    rv$p <- p
+    settle()
+    expect_identical(read, "T-SW-2")
+    session$setInputs(tpl_tflspec_v1_t_shift__by = c("TRT01A", "SEX"))
+    settle()
+    expect_gt(length(read), 1L)
+  }))
+})
+
+test_that("the review is not made or told again for a switch, and is for each thing it is made from", {
+  skip_on_cran()
+  home <- local_home()
+  s <- switch_study(home)
+  made <- told <- 0L
+  review <- study_review
+  local_mocked_bindings(study_review = function(...) {
+    made <<- made + 1L
+    review(...)
+  })
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    env <- environment(session$userData$review_waiting)
+    shiny::observe({
+      session$userData$review_now()
+      told <<- told + 1L
+    })
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    session$elapse(5000)
+    count <- function(...) {
+      made <<- told <<- 0L
+      force(list(...))
+      session$flushReact()
+      session$elapse(3000)
+      c(made, told)
+    }
+    title <- function(v) {
+      p <- rv$p
+      p$outputs$description[p$outputs$output_id == "T-SW-2"] <- v
+      rv$p <- p
+    }
+    expect_identical(count(session$setInputs(target = "T-SW-2")), c(0L, 0L))
+    expect_identical(count(title("Another title")), c(1L, 1L))
+    expect_identical(count(rv$status_ver <- rv$status_ver + 1L), c(1L, 1L))
+    expect_identical(count(rv$ard_ver <- rv$ard_ver + 1L), c(1L, 1L))
+    expect_identical(count(env$review_ver(env$review_ver() + 1L)), c(1L, 1L))
+    expect_identical(count(rv$spec <- c(rv$spec, list(again = TRUE))), c(1L, 1L))
+    expect_identical(count(env$review_deep(list(p = rv$p, rows = NULL))), c(1L, 1L))
+    # an edit while a report is being opened: the last review till it is
+    # open, then the edit's
+    env$review_hold(TRUE)
+    expect_identical(count(title("A third title")), c(0L, 0L))
+    expect_identical(count(env$review_hold(FALSE)), c(1L, 1L))
+  }))
+})
