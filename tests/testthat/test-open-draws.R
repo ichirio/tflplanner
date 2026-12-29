@@ -124,10 +124,11 @@ test_that("Make a report's list has every mark when it is first drawn, made ahea
   s <- suppressMessages(sample_study_copy(home))
   n <- 0L
   real <- .report_marks_rows
+  # (no process beside the app: the marks made ahead would wait for it)
   local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
     n <<- n + length(ids)
     real(study, ids, ard)
-  })
+  }, .runs_state_bg_start = function(s) NULL, .runs_state_bg_running = function(...) FALSE)
   for (ahead in c(FALSE, TRUE)) {
     n <- 0L
     shiny::testServer(server_for(s$meta$study_id), {
@@ -366,6 +367,25 @@ test_that("the marks made ahead wait for the process that makes the ARD programs
     session$setInputs(nav = "study")
     session$setInputs(nav = "outputs")
     run_later(session, 60L)
+    expect_identical(marked, character())
+    running <<- FALSE
+    session$elapse(1000)
+    for (i in 1:20) if (!setequal(marked, s$planner$outputs$output_id)) run_later(session, 30L)
+    expect_setequal(marked, s$planner$outputs$output_id)
+  })
+  # a process that starts only once the queue has passed the states (the Runs
+  # tab opened meanwhile): waited for all the same
+  one <- .behind_one
+  local_mocked_bindings(.behind_one = function(name, ...) {
+    if (identical(name, "hashes")) running <<- TRUE
+    one(name, ...)
+  })
+  marked <- character()
+  shiny::testServer(server_for(s$meta$study_id), {
+    session$setInputs(nav = "study")
+    session$setInputs(nav = "outputs")
+    run_later(session, 60L)
+    expect_true(running)
     expect_identical(marked, character())
     running <<- FALSE
     session$elapse(1000)

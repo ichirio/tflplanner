@@ -230,7 +230,7 @@
   # time, the page answering between.  A tab opened before its turn makes its
   # own part itself.  A step gives TRUE when it has no piece left; one that
   # stops is dropped, the next ones go on.
-  marks_due <- FALSE
+  marks_due <- shiny::reactiveVal(FALSE)
   behind_steps <- function(dir) {
     # (`all`: what there is to do, asked when its turn comes; `one`: does one of it)
     each <- function(all, one) {
@@ -252,8 +252,8 @@
       # that process has ended while it works: they are told by its checksums
       hashes = each(function() .ard_hash_parts(current_study()), .ard_hash_part),
       marks = function() {
-        marks_due <<- runs_wait()
-        marks_due || marks_ahead()
+        marks_due(runs_wait())
+        marks_due() || marks_ahead()
       },
       # the packages and the functions' definitions, when the study was opened
       # before they were read; the table cards' definitions
@@ -279,12 +279,14 @@
   runs_asked <- shiny::reactiveVal(NULL)
   shiny::observe({
     shiny::req(runs_asked(), identical(runs_asked(), rv$study$path))
+    due <- marks_due()
     if (runs_wait()) return(shiny::invalidateLater(1000))
-    if (marks_due) behind_run(runs_asked(), list(marks = marks_ahead))
-    marks_due <<- FALSE
+    if (due) behind_run(runs_asked(), list(marks = marks_ahead))
+    marks_due(FALSE)
   })
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
+    marks_due(FALSE)
     session$onFlushed(function() later::later(function() behind_run(dir, behind_steps(dir)), 0.3), once = TRUE)
   })
   tpl_modal_ui <- function() {
@@ -536,7 +538,7 @@
   tpl_part_drawn <- new.env()
   tpl_parts <- c("data", "ard", "content", "page")
   tpl_late <- function() getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
-  tpl_step_open <- function() shiny::isolate(if (on_make()) input$step %||% "data")
+  tpl_step_open <- function() shiny::isolate(if (on_make()) to_make() %||% input$step %||% "data")
   # An edit, a save, a discard draw the open step's card only: a step not
   # shown keeps the card the page has and is due (`tpl_part_due`), drawn when
   # it is opened (`tpl_part_go`) -- the cards nobody sees were a fifth of the
@@ -568,9 +570,14 @@
     if (isTRUE(tpl_part_due[[s]])) tpl_part_go[[s]] <- (shiny::isolate(tpl_part_go[[s]]) %||% 0L) + 1L
     first
   }
+  # (shown now and not before: the page's own word for a tab the server opened
+  # comes a round trip later, maybe before the step's)
+  make_was <- FALSE
   shiny::observeEvent(on_make(), {
     id <- current()
-    if (!on_make() || is.null(id)) return()
+    was <- make_was
+    make_was <<- on_make()
+    if (was || !make_was || is.null(id)) return()
     # (its cards are drawn in this flush, the ring goes after it: the content
     # step's own, not open, need not be drawn again)
     if (tpl_step_show()) tpl_mode_send(TRUE, id = id)

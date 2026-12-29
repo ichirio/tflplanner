@@ -465,13 +465,14 @@
       "outputs")
   })
   # Whether the report list's page is the one shown: the builder, once the
-  # server opens it, reaches input$nav a round trip later (`to_make`)
-  to_make <- shiny::reactiveVal(FALSE)
-  shiny::observeEvent(input$nav, to_make(FALSE), priority = 100)
-  on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
+  # server opens it, reaches input$nav a round trip later (`to_make`: the step
+  # it opens there)
+  to_make <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$nav, to_make(NULL), priority = 100)
+  on_list <- shiny::reactive(is.null(to_make()) && identical(input$nav %||% "outputs", "outputs"))
   # ... and whether Make a report is (with no tabs, a session without the
   # page: as if it were)
-  on_make <- shiny::reactive(to_make() || is.null(input$nav) || identical(input$nav, "make"))
+  on_make <- shiny::reactive(!is.null(to_make()) || is.null(input$nav) || identical(input$nav, "make"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
     # (`adata`: the analysis data, step 1)
@@ -479,10 +480,10 @@
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)
     if (is.null(step)) {
-      to_make(FALSE)
+      to_make(NULL)
       return(bslib::nav_select("nav", where))
     }
-    if (!identical(shiny::isolate(input$nav), "make")) to_make(TRUE)
+    if (!identical(shiny::isolate(input$nav), "make")) to_make(step)
     bslib::nav_select("nav", "make")
     bslib::nav_select("step", step)
     if (identical(step, "page")) bslib::nav_select("page_right", "spec")

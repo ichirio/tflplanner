@@ -346,6 +346,17 @@ test_that("reports chosen in the study's list draw no card; Make a report opened
     session$setInputs(nav = "make")
     expect_identical(cards, "T-SW-1")
     expect_match(card("tpl_card"), "tpl_bound_content", fixed = TRUE)
+    # a button of the list that opens another step than the last one open: that
+    # step's card, once, and not the last one's too
+    session$setInputs(nav = "outputs")
+    session$setInputs(target = "T-SW-2")
+    cards <<- character()
+    session$setInputs(report_move = "adata")
+    session$setInputs(nav = "make")
+    session$setInputs(step = "data")
+    expect_identical(cards, "T-SW-2")
+    expect_match(card("tpl_card_data"), "tpl_bound_data", fixed = TRUE)
+    expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
   }))
 })
 
