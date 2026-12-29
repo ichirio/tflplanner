@@ -152,8 +152,8 @@ builder_content.R,tables,1
 builder_parts.R,swallowed,2
 builder_parts.R,tables,1
 builder_preview.R,pasted_code,1
-builder_preview.R,suppressed,4
-builder_preview.R,swallowed,14
+builder_preview.R,suppressed,3
+builder_preview.R,swallowed,13
 builder_preview.R,tables,1
 builder_read.R,pasted_code,1
 builder_read.R,suppressed,2
