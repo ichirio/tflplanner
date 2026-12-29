@@ -668,7 +668,12 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # builds every report again)
   # ("facts 2": what the facts beside an RTF or a PNG hold changed,
   # 6-6-4-3-2 -- those of a run before are made again)
-  paste("facts 3", md5(tflspec::.study_path(c("study", "data", "defaults", "options"))), .study_series_md5("."), adam,
+  # (the programs the report's own build runs through: the study's own ARD functions and the
+  # setup files, by what they hold, so an RTF made before they changed is not current)
+  prog <- c(list.files(.study_fun_dir, "[.][Rr]$", full.names = TRUE),
+            unname(.tflspec_fn(".setup_paths")(tflspec::tfl_study_layout())))
+  paste("facts 4", md5(tflspec::.study_path(c("study", "data", "defaults", "options"))), .study_series_md5("."),
+        md5(prog), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }

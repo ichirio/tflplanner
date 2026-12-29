@@ -72,7 +72,7 @@ review_ui <- function(id, lang = "en") {
 }
 
 # The errors of a report's analyses in a review, as its list says them:
-# "where: message" (none: character())
+# "where: message" (none: character()); `r`: .review_of_report()
 .review_ard_errors <- function(r, output_id, t = tr) {
   if (is.null(r) || !nrow(r)) return(character())
   r <- r[r$level == "error" & r$area == "ard" & r$output_id %in% output_id, , drop = FALSE]
@@ -80,23 +80,45 @@ review_ui <- function(id, lang = "en") {
   unique(paste0(.review_where(r, t), ": ", gsub("\n\\s*", " ", r$message)))
 }
 
+# What the review's rules of the ARD say of the definition of report
+# `output_id` alone, as the study is now (no data file and no ARD read): the
+# rows its own forms show.  `kept` (an environment): the last ones asked for,
+# with what they were made from
+.review_of_report <- function(study, output_id, lang, kept) {
+  p <- study$planner
+  # safe: the rules judge the view's sheets (tfl_review_spec()); nothing is written
+  one <- .sheets_only(list(planner = p$outputs, ard = p$ard, listing = p$lf), output_id)
+  facts <- review_facts(study, read = FALSE)
+  key <- list(one, facts, .series_copy_state(study$path))
+  if (identical(kept$key, key)) return(kept$rows)
+  # (the rows its spec says too: the part of the view is no edit of it)
+  p[c("outputs", "ard", "lf")] <- one[c("planner", "ard", "listing")]
+  p <- .spec_rebase(p, study$meta)
+  # (by the ARD methods of the study's copy of its series, as .review_planner())
+  r <- .with_study_catalogs(study$path, .review_with_data(
+    tflspec::tfl_review_spec(ard = one$ard), .review_data_rows(ard = one$ard, facts = facts), facts))
+  kept$rows <- .review_language(.review_off(.review_bind(list(r, .rules_ard_list(p)))), lang)
+  kept$key <- key
+  kept$rows
+}
+
 # The module's server.  `review()` the review (a tfl_review in the app's
-# language; the last check's, NULL for none), `rows()` the report list's rows (the picker's); `jump(row)`,
-# `run_light()`, `run_data()`, `run_deep()` the app's; `state()` the last
+# language; the last check's, NULL for none), `rows()` the report list's rows
+# (the picker's); `jump(row)`, `run_light()`, `run_data()`, `run_deep()` the app's; `state()` the last
 # check: list(at = its time, NULL for none; changed = the study edited since;
 # running; left = the reports checked so far, c(done, total), while tflspec's
-# check of them goes on (R/check_bg.R)), NULL with no study.
+# check of them goes on (R/check_bg.R)), NULL with no study; `counts()` the
+# picker's (.review_counts(); NULL: those of `review()`, of every report).
 # Gives list(set_filter = function(output_id, level)).
 #' @noRd
 review_server <- function(id, review, rows, jump, run_light, run_data,
-                          run_deep, state = function() list(at = Sys.time()), lang = "en") {
+                          run_deep, state = function() list(at = Sys.time()), counts = NULL, lang = "en") {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
     sel <- shiny::reactiveVal(".all")
-    counts <- shiny::reactive({
+    if (is.null(counts)) counts <- shiny::reactive({
       r <- review()
-      if (is.null(r) || !nrow(r)) return(NULL)
-      .review_counts(r)
+      if (!is.null(r)) .review_counts(r, c(".study", rows()$output_id))
     })
     report_picker_server(
       "pick", rows, now = sel, pick = function(v) sel(v),
@@ -134,9 +156,28 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
       }
       r[k, , drop = FALSE]
     })
-    output$table <- DT::renderDT({
+    # The list is drawn, errors first, for what the user chooses and for a new
+    # check; the rows that come while a check goes on are put after those there,
+    # which stay where they are with the scroll and the page (8-7-10-4).
+    # `on_page`: the rows as the page has them, `drawn_for` what was chosen
+    chosen <- shiny::reactive(list(sel(), input$levels, input$area, input$q))
+    on_page <- drawn_for <- NULL
+    redraw <- shiny::reactiveVal(0L)
+    row_key <- function(r) paste(r$output_id, r$level, r$sheet, r$row, r$field, r$message, sep = "\r")
+    shiny::observeEvent(shown(), {
       r <- shown()
-      shiny::req(!is.null(r))
+      if (!identical(chosen(), drawn_for)) return()
+      if (is.null(r) || is.null(on_page) || length(setdiff(row_key(on_page), row_key(r)))) {
+        return(redraw(redraw() + 1L))
+      }
+      new <- r[!row_key(r) %in% row_key(on_page), , drop = FALSE]
+      if (!nrow(new)) return()
+      on_page <<- rbind(on_page, new[names(on_page)])
+      d <- cells(new)
+      proxy <- DT::dataTableProxy("table", session)
+      for (i in seq_len(nrow(d))) DT::addRow(proxy, d[i, , drop = FALSE], resetPaging = FALSE)
+    }, ignoreNULL = FALSE)
+    cells <- function(r) {
       where <- .review_where(r, t)
       dot <- sprintf('<span class="%s" title="%s">\u25cf</span>',
                      .review_level_class[r$level], htmltools::htmlEscape(t(.review_level_words[r$level])))
@@ -148,7 +189,15 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
                                      htmltools::htmlEscape(r$hint)),
                       stringsAsFactors = FALSE)
       names(d) <- c("", t("Report"), t("Location"), t("Item"), t("Hint"))
-      DT::datatable(d, rownames = FALSE, escape = FALSE, selection = "single",
+      d
+    }
+    output$table <- DT::renderDT({
+      redraw()
+      drawn_for <<- chosen()
+      r <- shiny::isolate(shown())
+      on_page <<- r
+      shiny::req(!is.null(r))
+      DT::datatable(cells(r), rownames = FALSE, escape = FALSE, selection = "single",
                     options = list(dom = "tip", pageLength = 50, ordering = FALSE,
                                    autoWidth = FALSE,
                                    columnDefs = list(
@@ -211,7 +260,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     # a click on an item (every click: the same one again goes there again)
     shiny::observeEvent(input$table_cell_clicked, {
       i <- input$table_cell_clicked$row
-      r <- shown()
+      r <- on_page
       shiny::req(length(i) == 1L, !is.null(r), i >= 1L, i <= nrow(r))
       jump(r[i, , drop = FALSE])
     })
@@ -225,14 +274,11 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
   })
 }
 
-# output_id x level counts (the study's rows under ".study")
-# (the review's counts not made yet: no report's, "..." on the list)
-.review_counts_waiting <- function() {
-  structure(data.frame(output_id = character(), stringsAsFactors = FALSE), waiting = TRUE)
-}
-.review_counts <- function(r) {
+# output_id x level counts of the reports `ids` known, 0 too (the study's rows
+# under ".study").  One that is not there is not known to have none
+.count_unknown_words <- "Not checked, or changed since the last check (Check tab)"
+.review_counts <- function(r, ids) {
   id <- ifelse(is.na(r$output_id), ".study", r$output_id)
-  ids <- unique(id)
   out <- data.frame(output_id = ids, stringsAsFactors = FALSE)
   for (l in names(.review_level_words)) {
     out[[l]] <- vapply(ids, function(i) sum(id == i & r$level == l), 1L, USE.NAMES = FALSE)
@@ -284,7 +330,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     out$key <- if (grepl(" / ", key, fixed = TRUE)) sub("^.*? / ", "", key) else ""
   } else if (sheet %in% c("datasets", "populations") || identical(area, "data")) {
     s <- if (sheet %in% c("datasets", "populations")) sheet else "datasets"
-    out$nav <- list(nav = "data", data_nav = s)
+    out$nav <- list(nav = "study_data", data_nav = s)
     out$grid <- paste0("hot_ard_", s)
     out$keycols <- keys[[s]]
   } else if (identical(sheet, "analysis_data")) {

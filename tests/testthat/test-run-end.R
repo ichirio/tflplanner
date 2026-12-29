@@ -16,7 +16,7 @@ test_that("a run this session did not start: the marks and the builder's ARD fol
   local_home()
   suppressMessages(sample_study_copy())
   shiny::testServer(run_end_server(), {
-    session$setInputs(nav = "outputs")
+    session$setInputs(nav = "make")
     expect_identical(run_end_marks(output[["rp-list"]]$html)[["ok"]], 0L)
     session$setInputs(target = "T-14-1-5", nav = "make", step = "content",
                       content_nav = "content", table_nav = "builder")
@@ -44,7 +44,7 @@ test_that("a run in the background draws nothing again: the list, the report lis
   local_home()
   suppressMessages(sample_study_copy())
   shiny::testServer(run_end_server(), {
-    session$setInputs(nav = "outputs")
+    session$setInputs(nav = "make")
     session$elapse(3100)
     re <- session$userData$run_end
     rv <- session$userData$rv
@@ -116,11 +116,13 @@ test_that("the report list's ARD marks wait till a tab that shows them is opened
     re <- session$userData$run_end
     session$setInputs(nav = "study")
     session$elapse(1100)
-    # the rows are there, without the ARD's state
-    expect_true("T-14-1-5" %in% re$rows()$output_id)
-    expect_identical(n, 0L)
-    # the report list: worked out, and kept when the Study tab is back
+    # neither the Study tab nor the report list's shows them: not made
+    expect_error(re$rows(), class = "shiny.silent.error")
     session$setInputs(nav = "outputs")
+    expect_error(re$rows(), class = "shiny.silent.error")
+    expect_identical(n, 0L)
+    # Make a report: worked out, and kept when the Study tab is back
+    session$setInputs(nav = "make")
     expect_true("T-14-1-5" %in% re$rows()$output_id)
     expect_gt(n, 0L)
     seq1 <- attr(re$rows(), "seq")

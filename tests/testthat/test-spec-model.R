@@ -1123,7 +1123,7 @@ test_that(".planner_series() stops naming the series when a study copies several
     writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
   }
   p <- list(spec = list(study = list(dir = d)))
-  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  expect_error(.planner_series(p), "several template series: acme_v1, tflspec_v1\\. A study uses one")
   e <- tempfile("no-series-")
   dir.create(e)
   on.exit(unlink(e, recursive = TRUE), add = TRUE)

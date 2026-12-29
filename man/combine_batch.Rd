@@ -54,9 +54,11 @@ A report with no slot is not changed.}
 result -- \code{file}, \code{included} (the reports in it, in order) -- with
 \code{batch}, the run's folder name.  \code{combine_batch_reports()}: a data frame,
 one row a report in the TOC's order -- \code{output_id}, \code{number}, \code{title},
-\code{state} (\code{"ok"}, \code{"not made"}, \code{"failed"}) and \code{in_set} (whether \code{set}
-has it; all \code{TRUE} without one); its attribute \code{spec} says whose SPEC
-was read, \code{"run"} or \code{"study"}.
+\code{section} (its heading in the TOC), \code{state} (\code{"ok"}, \code{"not made"},
+\code{"failed"}) and \code{in_set} (whether \code{set} has it; all \code{TRUE} without one);
+its attribute \code{spec} says whose SPEC was read, \code{"run"} or \code{"study"}.
+A report added to the study since the run comes last, by its ID and the
+title the study's report list has.
 }
 \description{
 \code{combine_batch()} puts RTF files an official run made into one RTF file

@@ -525,7 +525,7 @@
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
-    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
+    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -540,6 +540,10 @@
     }
     keep <- function(r) {
       if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
+      # (a table drawn from an ARD its definition has left behind: said as
+      # old, 4-1-7-7.  Here, not in preview_now(): a press would draw the
+      # table twice)
+      if (!is.null(r$pages) && identical(preview_state(id), "outdated")) r$stale <- TRUE
       r
     }
     # a table of records, or one with parts: its content on its records
@@ -578,13 +582,19 @@
   # report: drawn at once (the waiting is for the typing, and a debounced
   # value would still be the report before)
   preview_d <- shiny::debounce(preview, 100)
+  # (still to come in sight: the table of what is there already, till the card
+  # is on the page and the debounce is over.  Not one R has yet to make: that
+  # is behind, its place says so and the mark goes)
+  .in_sight(session, "preview", function() {
+    if (!identical(active_page(), "builder")) return(FALSE)
+    said <- function(x) tryCatch(x(), error = identity)
+    pv <- said(preview)
+    isTRUE(pv$card_first) || !identical(pv, said(preview_d))
+  })
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
-    # (a table drawn from an ARD its definition has left behind: said as old,
-    # 4-1-7-7)
-    if (!is.null(pv$pages) && identical(preview_state(id), "outdated")) pv$stale <- TRUE
+    if (!identical(pv$id, id) || isTRUE(pv$card_first)) pv <- preview()
     pv
   })
   # the page step's picture reads it here: a table made again with nothing
@@ -592,7 +602,7 @@
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
-  on_page <- function() identical(input$step, "page")
+  on_page <- function() on_make() && identical(input$step, "page")
   shiny::observe({
     page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
   }, priority = 1)

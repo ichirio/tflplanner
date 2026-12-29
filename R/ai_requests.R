@@ -728,7 +728,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
       dir.create(file.path(study_dir, repairs), recursive = TRUE, showWarnings = FALSE)
       # each answer that needed a repair, once (tfl_ai_compare() counts them)
       .ai_repair_log(file.path(study_dir, repairs), nm, f)
-      tflspec::.ai_write_text(format(tfl_ai_repair_prompt(a, pr)),
+      tflspec::.ai_write_text(format(tfl_ai_repair_prompt(a, pr, ctxs[[nm]]$context)),
                      file.path(study_dir, repairs, paste0(nm, ".md")))
       step(nm, "repair",
            sprintf("paste %s into the agent's chat: it fixes %s; then check again",

@@ -101,6 +101,11 @@
   n <- if (is.null(x$subjects) || is.na(x$subjects)) sprintf(t("%s rows"), rows) else
     sprintf(t("%s rows, %s subjects"), rows, format(x$subjects, big.mark = ","))
   h <- if (identical(x$kind, "data")) .glance_df_view(x$head) else x$head
+  # (the cells as one text: a tag for each of a wide dataset's took seconds)
+  row <- function(x, tag) {
+    x <- lapply(x, function(v) paste0("<", tag, ">", htmltools::htmlEscape(v), "</", tag, ">", recycle0 = TRUE))
+    paste0("<tr>", do.call(paste0, unname(x)), "</tr>", recycle0 = TRUE)
+  }
   cells <- lapply(h, function(v) {
     v <- if (is.factor(v)) as.character(v) else v
     out <- format(v, trim = TRUE)
@@ -114,10 +119,8 @@
       class = "rp-data-head",
       shiny::tags$table(
         class = "table table-sm table-striped small mb-0",
-        shiny::tags$thead(shiny::tags$tr(lapply(names(h), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(h)), function(i) {
-          shiny::tags$tr(lapply(cells, function(v) shiny::tags$td(v[[i]])))
-        })))))
+        shiny::tags$thead(shiny::HTML(row(as.list(names(h)), "th"))),
+        shiny::tags$tbody(shiny::HTML(if (length(h)) row(cells, "td"))))))
 }
 
 # A step's objects (`bodies`, by name: what each shows), one at a time: a

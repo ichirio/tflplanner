@@ -130,14 +130,14 @@ test_that("the Data tab puts the files without a row into the catalog once, and 
     expect_false(any(grepl("adsl", rv$p$ard$datasets$path)))
     session$setInputs(nav = "outputs")
     expect_false(any(grepl("adsl", rv$p$ard$datasets$path)))
-    session$setInputs(nav = "data")
+    session$setInputs(nav = "study_data")
     expect_true(all(c("data/adam/adsl.rds", "data/sdtm/dm.rds") %in% rv$p$ard$datasets$path))
     expect_true("In the data catalog now: ADSL, DM" %in% vapply(notes(), function(x) x$text, ""))
     # a row the user took away is not put back by opening the tab again
     rv$p$ard$datasets <- rv$p$ard$datasets[rv$p$ard$datasets$path != "data/sdtm/dm.rds", ,
                                            drop = FALSE]
     session$setInputs(nav = "outputs")
-    session$setInputs(nav = "data")
+    session$setInputs(nav = "study_data")
     expect_false("data/sdtm/dm.rds" %in% rv$p$ard$datasets$path)
     # no dataset chosen: a hint; one chosen: its size and first rows
     expect_match(output$data_dim$html, "Click a dataset in the list", fixed = TRUE)
@@ -163,8 +163,10 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
   s <- dr_study("DR")
   dr_batch(s, "20260101_100000_all", status = "OK")
   dr_notes()
+  # (the programs' states worked out here, not by a process of its own)
+  local_mocked_bindings(.runs_state_warm = function() TRUE)
   shiny::testServer(server_for("DR"), {
-    session$setInputs(nav = "results")
+    session$setInputs(nav = "results", target = .all_rows)
     expect_match(output$log, "Choose a report to see what its last preview printed", fixed = TRUE)
     session$setInputs(status_rows_selected = 2L)
     expect_identical(output$log, "VS has not been run yet.")
@@ -191,6 +193,8 @@ test_that("the log starts with its own error lines, then the whole log", {
   s <- dr_study("DRE")
   dr_notes()
   d <- fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR")
+  # (the programs' states worked out here, not by a process of its own)
+  local_mocked_bindings(.runs_state_warm = function() TRUE)
   shiny::testServer(server_for("DRE"), {
     session$setInputs(nav = "results", status_rows_selected = 1L)
     expect_match(output$log, "^Errors in this log:\na made-up failure\n")
@@ -266,6 +270,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
   dr_home()
   dr_study("DR", ard = TRUE)
   asked <- list()
+  titled <- character()
   warn <- list(newer = character(), confirm = character())
   # (a mock made inside testServer() is undone with this test, not left on:
   # testServer()'s code has no frame of its own that ends)
@@ -277,6 +282,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
                                            exclude = exclude, batch = batch, wait = wait)
       dr_proc()
     },
+    .spec_titles_ahead = function(dir) titled <<- c(titled, dir),
     .ai_run_warnings = function(p, ids) warn)
   notes <- dr_notes()
   modals <- dr_modals()
@@ -293,6 +299,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
     session$setInputs(batch_reports = c("DM", "VS"), batch_run = 2)
     expect_length(asked, 1L)
     expect_identical(asked[[1L]]$parts, "ard")
+    expect_length(titled, 0L)
     expect_identical(asked[[1L]]$exclude, "L1")
     expect_null(asked[[1L]]$batch)
     expect_false(asked[[1L]]$code)
@@ -343,6 +350,10 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
     session$setInputs(batch_ai_go = 1)
     expect_length(asked, 4L)
     expect_length(asked[[4L]]$exclude, 0L)
+    # what the combine dialog asks of the run's SPEC: made behind as a run of
+    # the reports starts
+    expect_true(length(titled) > 0L)
+    expect_identical(unique(titled), rv$study$path)
   })
 })
 
@@ -623,7 +634,7 @@ test_that("the run chosen stays the one chosen when a new run comes above it", {
   dr_notes()
   shiny::testServer(server_for("DRS"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "results")
+    session$setInputs(nav = "results", target = .all_rows)
     output$batches
     session$setInputs(batches_rows_selected = 1L)
     expect_identical(output$log_title, "Log: 20260102_100000_all")
