@@ -182,7 +182,9 @@
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
-    key <- shiny::reactive(paste(sh, input$target, rv$ver, rv$ard_ver,
+    # (the report open, not the one the question about unsaved changes is for)
+    tg_open <- function() ard_target() %||% target()
+    key <- shiny::reactive(paste(sh, tg_open(), rv$ver, rv$ard_ver,
                                  if (sh %in% report_sheets()) page_ver(),
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
@@ -190,7 +192,7 @@
       # (the page's sheets: drawn while their box is open, as the rows are
       # then; closed, the grid is taken away and no old one is left)
       if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
-      tg <- target()
+      tg <- tg_open()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
       ch <- .std_choices(sh)
@@ -210,9 +212,9 @@
       if (is.null(d)) return()
       # (a look sheet takes no study row: the study's look is its copy of its
       # series, the Page tab)
-      ro <- .study_rows_read_only(sh, names(d), target())
+      ro <- .study_rows_read_only(sh, names(d), tg_open())
       if (length(ro) && all(names(d) %in% ro)) return()
-      cand <- grid_write(set_sheet_rows(rv$p, sh, target(), d))
+      cand <- grid_write(set_sheet_rows(rv$p, sh, tg_open(), d))
       # (a grid drawn again sends its rows back with no edit: no write then)
       if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand
       # the table's builder shows the sheets: drawn again from them

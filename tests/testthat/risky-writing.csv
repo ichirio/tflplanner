@@ -152,8 +152,8 @@ builder_content.R,tables,1
 builder_parts.R,swallowed,2
 builder_parts.R,tables,1
 builder_preview.R,pasted_code,1
-builder_preview.R,suppressed,4
-builder_preview.R,swallowed,14
+builder_preview.R,suppressed,3
+builder_preview.R,swallowed,13
 builder_preview.R,tables,1
 builder_read.R,pasted_code,1
 builder_read.R,suppressed,2
@@ -304,7 +304,7 @@ srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
 srv_figure_page.R,swallowed,0
-srv_figure_page.R,tables,14
+srv_figure_page.R,tables,13
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3

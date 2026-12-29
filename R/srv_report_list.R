@@ -295,14 +295,16 @@
   # of the normalized text (the rows keep their numbers)
   shiny::observeEvent(input$outputs_q, .report_dt_set_search(session, "outputs", input$outputs_q))
   shiny::observeEvent(input$status_q, .report_dt_set_search(session, "status", input$status_q))
-  target <- shiny::reactive(.target_value(input$target))
+  # (the one the server has just chosen comes before what the page still says)
+  target <- shiny::reactive(.target_value(tgt_pick() %||% input$target))
   current_now <- shiny::reactive({
-    # (a report the server has just chosen -- added, copied -- is the one
-    # before the page says so: tgt_sent, #440)
-    tg0 <- target()
-    tg <- tgt_pick() %||% tg0
-    if (!is.null(rv$p) && !is.na(tg) && nzchar(tg) &&
-        tg %in% rv$p$outputs$output_id) tg else NULL
+    tg <- target()
+    ids <- rv$p$outputs$output_id
+    if (is.na(tg) || !nzchar(tg) || !length(ids)) return(NULL)
+    if (tg %in% ids) return(tg)
+    # (the one the page has is gone -- deleted, discarded: the first, as the
+    # chooser is told; one with rows but not on the report list is no report)
+    if (!tg %in% output_ids(rv$p)) ids[1L]
   })
   # The report chosen, passed on only when it changes.  It reads rv$p (is
   # the report still there?), which every edit writes: as a reactive, each
@@ -335,7 +337,7 @@
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
     unsaved <- isTRUE(shiny::isolate(dirty()))
     lost <- length(shiny::isolate(leaving_loses())) > 0L
-    if (!(unsaved || lost) || !is.null(tgt_pick())) return(FALSE)
+    if (!(unsaved || lost) || !is.null(shiny::isolate(tgt_pick()))) return(FALSE)
     if (!identical(shiny::isolate(target()), v)) return(FALSE)
     # (the save for it was refused, and that question is open: it stays)
     if (isTRUE(save_next$asked)) return(TRUE)
