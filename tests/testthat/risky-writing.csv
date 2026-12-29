@@ -129,8 +129,8 @@ ard_stack.R,swallowed,2
 arg_defs_table.R,swallowed,5
 arg_defs.R,swallowed,2
 assist.R,suppressed,3
-assist.R,swallowed,6
-assist.R,tables,12
+assist.R,swallowed,4
+assist.R,tables,9
 atomic_write.R,suppressed,3
 atomic_write.R,swallowed,1
 batch_sets.R,tables,6
@@ -187,6 +187,7 @@ data_paths.R,tables,3
 derive_builder.R,pasted_code,1
 derive_builder.R,suppressed,1
 derive_builder.R,swallowed,3
+fetch_split.R,tables,3
 field_type.R,swallowed,1
 field_ui_template.R,swallowed,4
 fig_ard.R,swallowed,2
