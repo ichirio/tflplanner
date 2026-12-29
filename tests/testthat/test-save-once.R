@@ -80,6 +80,7 @@ test_that("a save of one report edited makes its program once, and does not buil
   made <- set <- character()
   prog <- program_code
   put <- .spec_set_output
+  reader <- tflspec::tfl_read_output
   local_mocked_bindings(
     program_code = function(x, output_id, ...) {
       made <<- c(made, output_id)
@@ -91,8 +92,16 @@ test_that("a save of one report edited makes its program once, and does not buil
     })
   # (the first gives the report the widths it has not, where it needs some)
   s <- save(s, "T-ON-1", "One")
+  read <- character()
+  local_mocked_bindings(tfl_read_output = function(path, ...) {
+    if (startsWith(path, s$path)) read <<- c(read, basename(path))
+    reader(path, ...)
+  }, .package = "tflspec")
   made <- set <- character()
   s <- save(s, "T-ON-1", "Two")
+  # (no widths of its own to compare, none written: its file is read by nobody
+  # here but the default widths, .read_outputs_some())
+  expect_lte(length(read), 1L)
   expect_identical(made, "T-ON-1")
   expect_identical(set, character())
   written <- basename(s$files$file[s$files$status != "unchanged"])
