@@ -84,6 +84,18 @@ test_that("the home's setup code is no second source: a changed one is said once
   expect_false(any(grepl("home_line", readLines(sset_company(r$value)))))
   # not again at a save or an opening
   expect_length(sset_msgs(save_study(open_study(r$value$path)))$msgs, 0L)
+  # the workbook tflplanner wrote itself (a TOC's columns remembered), by a
+  # version that shipped other lines than today's: nobody changed them
+  shipped <- .builtin_standards()$setup_code$code
+  expect_true(.md5_lines(trimws(shipped, "right")) %in% .setup_code_shipped)
+  unlink(.standards_file())
+  remember_toc_map(list(title = "Report title"))
+  now <- .builtin_standards()
+  now$setup_code <- data.frame(code = c(shipped, "new_line <- 1"), note = NA_character_)
+  local({
+    local_mocked_bindings(.builtin_standards = function(...) now)
+    expect_length(sset_msgs(create_study("A-4", series = "acme_v1"))$msgs, 0L)
+  })
   # the series has the same lines: nothing is left out
   sset_home(setup_code(series = "acme_v1"))
   expect_length(sset_msgs(create_study("A-3", series = "acme_v1"))$msgs, 0L)
