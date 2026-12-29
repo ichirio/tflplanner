@@ -709,6 +709,9 @@ test_that("a sentence of no known form: only a value found as it is written, and
   # a value that ends at a quote or a backtick
   expect_identical(said("Write `x = 73.46` in the args"), "Write `x = (a value)` in the args")
   expect_identical(said("some of 73.46's analyses"), "some of (a value)'s analyses")
+  # an apostrophe opens no quote
+  s <- "the key `source`'s files, the series' R files"
+  expect_identical(said(s), s)
 })
 
 test_that("a subject's id is in no sentence that is said, of a known form or not", {

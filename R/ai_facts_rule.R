@@ -554,9 +554,10 @@
     paste0(substr(q, 1L, 1L), paste0(piece, c(regmatches(v, at)[[1L]], ""), collapse = ""), substring(q, nchar(q)))
   }
   # (R's quotes and its backticks: a backticked text is a name unless it is
-  # one subject's value)
+  # one subject's value.  A single quote opens one only after a space or a
+  # sign that may stand before it: not the apostrophe of "`source`'s")
   quoted <- paste0("\"([^\"\n]*)\"|\u201c([^\u201d\n]*)\u201d|\u2018([^\u2019\n]*)\u2019|",
-                   "(?<![A-Za-z0-9])'([^'\n]+)'(?![A-Za-z0-9])")
+                   "(?<![^ \n(=:,/])'([^'\n]+)'(?![A-Za-z0-9])")
   words <- alone[nchar(alone) >= 3L & grepl("[[:alpha:]]", alone)]
   # (the longest first: a text before a word of it)
   words <- words[order(-nchar(words))]
