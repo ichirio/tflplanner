@@ -29,6 +29,34 @@ test_that("the non-ASCII check finds a warning sign", {
   expect_identical(non_ascii_lines(f), paste0(basename(f), ":1"))
 })
 
+# Two definitions of one name: the file read last takes the name, and what
+# called the other one gets it.  Gives "name: the files" of each such name.
+defined_twice <- function(files) {
+  at <- unlist(lapply(files, function(f) {
+    x <- as.list(parse(f, keep.source = FALSE, encoding = "UTF-8"))
+    x <- Filter(function(e) is.call(e) && identical(e[[1L]], quote(`<-`)) && is.name(e[[2L]]), x)
+    stats::setNames(rep(basename(f), length(x)), vapply(x, function(e) as.character(e[[2L]]), ""))
+  }))
+  twice <- unique(names(at)[duplicated(names(at))])
+  vapply(twice, function(n) paste0(n, ": ", paste(at[names(at) == n], collapse = ", ")), "", USE.NAMES = FALSE)
+}
+
+test_that("no name is defined twice in R/", {
+  r_dir <- testthat::test_path("..", "..", "R")
+  skip_if_not(dir.exists(r_dir))  # not there in an installed check
+  files <- list.files(r_dir, pattern = "\\.[Rr]$", full.names = TRUE)
+  skip_if(length(files) == 0L, "no R sources here")
+  expect_identical(defined_twice(files), character())
+})
+
+test_that("the check of names finds one in two files", {
+  f <- c(tempfile("a", fileext = ".R"), tempfile("b", fileext = ".R"))
+  on.exit(unlink(f))
+  writeLines("words <- function(x) x", f[1L])
+  writeLines(c("words <- 'a text'", "other <- 1"), f[2L])
+  expect_identical(defined_twice(f), paste0("words: ", paste(basename(f), collapse = ", ")))
+})
+
 # A block's `on.exit()` without `add = TRUE` takes back what the helpers it
 # called before (local_home(), withr_tempdir() ...) had put there: their
 # folder and options stay for every test after it in the same process.
