@@ -206,6 +206,8 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     expect_length(told, 0L)
     session$elapse(150)
     expect_identical(told, list(1))
+    # (one R has yet to make: its place says so, and holds nothing)
+    expect_match(output$builder_preview$html, "the button above makes this table's ARD", fixed = TRUE)
     # hidden steps still to be drawn, nothing in sight: answered at once
     session$setInputs(rp_settle = 2)
     expect_identical(told, list(1, 2))
