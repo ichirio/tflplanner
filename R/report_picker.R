@@ -404,7 +404,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     review_n <- function(value, cn) {
       k <- match(value, cn$output_id)
       if (!length(k) || is.na(k)) {
-        return(shiny::span(class = "rp-review-n small text-muted", title = t(.not_checked_words), "\u2013"))
+        return(shiny::span(class = "rp-review-n small text-muted", title = t(.count_unknown_words), "\u2013"))
       }
       n <- c(cn$error[k], cn$check[k], cn$hand[k])
       txt <- as.character(n)
