@@ -110,6 +110,8 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
                              "ai/spec/outputs): they are the study's already. tfl_ai_migrate() ",
                              "puts them apart."), study_dir))
   }
+  # (the list of reports first: one that cannot be read stops the adoption before anything is copied)
+  in_toc <- .ai_toc_ids(study_dir)
   drafts <- list.files(file.path(study_dir, a), "[.]ya?ml$", full.names = TRUE)
   ids <- tools::file_path_sans_ext(basename(drafts))
   want <- outputs %||% ids
@@ -182,7 +184,6 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   out <- out[c("output_id", "status", "file", "problem", "title", "label")]
   # (the report list shows what spec/toc.yml lists: a report adopted that
   # it does not -- a part, a report the AI named -- gets its entry)
-  in_toc <- .ai_toc_ids(study_dir)
   if (isTRUE(dry_run)) {
     out$toc <- ifelse(out$status %in% c("new", "replace", "same") & !out$output_id %in% in_toc,
                       "add", NA_character_)
@@ -667,19 +668,25 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
 .ai_toc_ids <- function(study_dir) {
   f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
   if (!file.exists(f)) return(character())
-  e <- tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list()
+  e <- tflspec::.yaml_read(f)$outputs %||% list()
   vapply(e, function(x) as.character(x$id %||% NA_character_), "")
 }
 
 # Reports adopted into the study's spec/toc.yml: each an entry from its
 # report file (id, kind, label, population), after the entry of its number
 # (a part t.15.1.5.1.a after t.15.1.5.1 and its parts there), else at the
-# end.  The ids added.
+# end.  The ids added.  The file is written by the list's one writer
+# (.spec_put_toc(): the lines it has stay as written; an id `14.10` or a
+# word `No` is not turned into a number or a truth value); a toc.yml that
+# cannot be read stops the adoption with the reader's reason, and is not
+# overwritten.
 .ai_toc_add <- function(study_dir, ids) {
   if (!length(ids)) return(character())
-  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
-  y <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL) else NULL
-  toc <- y$outputs %||% list()
+  rel <- tflspec::.study_path("toc")
+  f <- file.path(study_dir, rel)
+  st <- tflspec::tfl_read_study_spec(study_dir)
+  toc <- st$toc
+  entries <- toc$outputs %||% list()
   base_key <- function(id) {
     k <- tryCatch(tflspec::.ai_id_key(id), error = function(e) NA_character_)
     if (is.na(k)) k else sub("([0-9])[A-Z]$", "\\1", k)
@@ -693,16 +700,17 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
     # (the report's set as the page reads it: its data's, its rows')
     if (!is.null(o) && !is.na(tflspec::.report_set(o))) e$population <- tflspec::.report_set(o)
     b <- base_key(id)
-    near <- which(vapply(toc, function(x) identical(base_key(x$id %||% ""), b), NA))
+    near <- which(vapply(entries, function(x) identical(base_key(x$id %||% ""), b), NA))
     if (!is.na(b) && length(near)) {
-      toc <- append(toc, list(e), after = max(near))
+      entries <- append(entries, list(e), after = max(near))
     } else {
-      toc[[length(toc) + 1L]] <- e
+      entries[[length(entries) + 1L]] <- e
     }
     added <- c(added, id)
   }
-  y$outputs <- toc
-  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  tflspec::.ai_write_text(yaml::as.yaml(y, indent.mapping.sequence = TRUE), f)
+  toc$outputs <- entries
+  old <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
+  put <- .spec_put_toc(list(study = st, text = stats::setNames(list(old), rel)), toc)
+  tflspec::.ai_write_text(put$text[[rel]], f)
   added
 }

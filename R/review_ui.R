@@ -89,13 +89,14 @@ review_ui <- function(id, lang = "en") {
   # safe: the rules judge the view's sheets (tfl_review_spec()); nothing is written
   one <- .sheets_only(list(planner = p$outputs, ard = p$ard, listing = p$lf), output_id)
   facts <- review_facts(study, read = FALSE)
-  key <- list(one, facts)
+  key <- list(one, facts, .series_copy_state(study$path))
   if (identical(kept$key, key)) return(kept$rows)
   # (the rows its spec says too: the part of the view is no edit of it)
   p[c("outputs", "ard", "lf")] <- one[c("planner", "ard", "listing")]
   p <- .spec_rebase(p, study$meta)
-  r <- tflspec::tfl_review_spec(ard = one$ard)
-  r <- .review_with_data(r, .review_data_rows(ard = one$ard, facts = facts), facts)
+  # (by the ARD methods of the study's copy of its series, as .review_planner())
+  r <- .with_study_catalogs(study$path, .review_with_data(
+    tflspec::tfl_review_spec(ard = one$ard), .review_data_rows(ard = one$ard, facts = facts), facts))
   kept$rows <- .review_language(.review_off(.review_bind(list(r, .rules_ard_list(p)))), lang)
   kept$key <- key
   kept$rows
@@ -275,7 +276,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
 
 # output_id x level counts of the reports `ids` known, 0 too (the study's rows
 # under ".study").  One that is not there is not known to have none
-.not_checked_words <- "Not checked, or changed since the last check (Check tab)"
+.count_unknown_words <- "Not checked, or changed since the last check (Check tab)"
 .review_counts <- function(r, ids) {
   id <- ifelse(is.na(r$output_id), ".study", r$output_id)
   out <- data.frame(output_id = ids, stringsAsFactors = FALSE)
@@ -329,7 +330,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     out$key <- if (grepl(" / ", key, fixed = TRUE)) sub("^.*? / ", "", key) else ""
   } else if (sheet %in% c("datasets", "populations") || identical(area, "data")) {
     s <- if (sheet %in% c("datasets", "populations")) sheet else "datasets"
-    out$nav <- list(nav = "data", data_nav = s)
+    out$nav <- list(nav = "study_data", data_nav = s)
     out$grid <- paste0("hot_ard_", s)
     out$keycols <- keys[[s]]
   } else if (identical(sheet, "analysis_data")) {

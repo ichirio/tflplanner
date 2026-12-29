@@ -316,6 +316,7 @@ test_that("the end of a send is told once: when a running job is over, not when 
   st <- list(job = basename(log), study_id = "DMY-001", state = "running", N = 1L, requests = "r-1", pid = Sys.getpid(),
              created = format(.proc_created(Sys.getpid()), digits = 15))
   .ai_api_job_write(log, .ai_api_job_fill(st, NA))
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   shiny::testServer(jobs_view_server(d), {
     jv <- session$userData$jobs
     invisible(output$api_jobs)
@@ -328,7 +329,7 @@ test_that("the end of a send is told once: when a running job is over, not when 
     for (i in 1:3) session$elapse(.ai_jobs_poll_ms + 10)
     expect_identical(jv$ended(), 1L)
     # another study with a job that was over before: read when it is opened, no end of a send
-    p(jobs_view_study("done"))
+    p(jobs_view_study("done", env = test_frame))
     session$flushReact()
     expect_identical(jv$ended(), 1L)
   })

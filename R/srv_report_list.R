@@ -12,16 +12,21 @@
   # run ending must not draw the list again (#9184), but a list drawn for
   # another reason has the runs as they are.
   marks_memo <- new.env()
-  # (it hashes every report's ARD inputs: seconds for a big study.  Worked
-  # out once a tab that shows the marks is opened -- the report list, Make
-  # a report, Review -- and from then on; till then the rows have the runs'
-  # marks only.  With no tabs -- a session without the page -- as before)
+  # (the marks hash every report's ARD inputs: seconds for a big study.  The
+  # list is on Make a report and Review: made when one of them is opened,
+  # and from then on.  With no tabs -- a session without the page -- at once)
   reports_seen <- shiny::reactiveVal(FALSE)
   shiny::observe({
     if (reports_seen()) return()
     nav <- input$nav
-    if (is.null(nav) || nav %in% c("outputs", "make", "review")) reports_seen(TRUE)
+    if (is.null(nav) || nav %in% c("make", "review")) reports_seen(TRUE)
   })
+  # (another study opened from a tab without the list: none again)
+  shiny::observeEvent(study_open(), {
+    if (!is.null(input$nav) && !input$nav %in% c("make", "review")) reports_seen(FALSE)
+  }, priority = 100)
+  # (an edit's bump of the status is no change outside: .status_edited())
+  outside <- function() rv$status_ver - (shiny::isolate(rv$status_edits) %||% 0L)
   picker_rows <- shiny::reactive({
     rv$ver
     rv$status_ver
@@ -30,19 +35,26 @@
     seen <- reports_seen()
     p <- shiny::isolate(rv$p)
     if (is.null(p) || !has_study()) return(.report_rows(new_planner()))
+    shiny::req(seen)
     # the ARD's state and the runs' from the latest official runs, read from
     # their files
     # (study_status() writes every program again: slow for a big study)
     # (the rows of the reports an edit changed alone, R/report_marks.R)
-    # (an edit's bump of the status is no change outside: .status_edited())
-    outside <- rv$status_ver - (shiny::isolate(rv$status_edits) %||% 0L)
-    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), seen, outside,
-                                          marks_memo$rows)
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = outside(),
+                                          was = marks_memo$rows)
     d <- marks_memo$rows$d
     mark_clock$n <- mark_clock$n + 1
     attr(d, "seq") <- mark_clock$n
     d
   })
+  # Made ahead behind the study's list (behind_run()), a few reports at a
+  # time: Make a report opened ends what is left.  TRUE: none left
+  marks_ahead <- function() {
+    if (shiny::isolate(reports_seen())) return(TRUE)
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = shiny::isolate(outside()),
+                                          was = marks_memo$rows, secs = 0.1)
+    !length(marks_memo$rows$todo)
+  }
   # The rows as the list at the left (and the Check tab's) shows them: a moment after an edit or a
   # save, when what was edited is on the screen (every report's row is worked
   # out again for them).  At once when a study is opened or its reports are
@@ -53,11 +65,12 @@
   list_ids <- p_part(function(p) p$outputs$output_id)
   list_edit <- shiny::reactive({
     p_list()
-    list(rv$ver, rv$status_ver, reports_seen())
+    list(rv$ver, rv$status_ver)
   })
   list_edit_late <- if (list_late_ms > 0) shiny::debounce(list_edit, list_late_ms)
   list_rows <- if (is.null(list_edit_late)) picker_rows else shiny::reactive({
     list_edit_late()
+    reports_seen()
     study_open()
     list_ids()
     has_study()
@@ -284,14 +297,16 @@
   # of the normalized text (the rows keep their numbers)
   shiny::observeEvent(input$outputs_q, .report_dt_set_search(session, "outputs", input$outputs_q))
   shiny::observeEvent(input$status_q, .report_dt_set_search(session, "status", input$status_q))
-  target <- shiny::reactive(.target_value(input$target))
+  # (the one the server has just chosen comes before what the page still says)
+  target <- shiny::reactive(.target_value(tgt_pick() %||% input$target))
   current_now <- shiny::reactive({
-    # (a report the server has just chosen -- added, copied -- is the one
-    # before the page says so: tgt_sent, #440)
-    tg0 <- target()
-    tg <- tgt_pick() %||% tg0
-    if (!is.null(rv$p) && !is.na(tg) && nzchar(tg) &&
-        tg %in% rv$p$outputs$output_id) tg else NULL
+    tg <- target()
+    ids <- rv$p$outputs$output_id
+    if (is.na(tg) || !nzchar(tg) || !length(ids)) return(NULL)
+    if (tg %in% ids) return(tg)
+    # (the one the page has is gone -- deleted, discarded: the first, as the
+    # chooser is told; one with rows but not on the report list is no report)
+    if (!tg %in% output_ids(rv$p)) ids[1L]
   })
   # The report chosen, passed on only when it changes.  It reads rv$p (is
   # the report still there?), which every edit writes: as a reactive, each
@@ -309,6 +324,7 @@
   .form_subject_server(session, list(
     report = function() paste0(rv$study$meta$study_id, "|", current() %||% input$target),
     study = function() rv$study$meta$study_id %||% ""), t)
+  .settle_server(session)
   # Another report chosen while the study has unsaved changes: asked first
   # -- Save (then open it), Discard (every unsaved change, then open it) or
   # Cancel (stay on this one).  The forms apply their edits at once, so the
@@ -320,19 +336,29 @@
   rp_again <- shiny::reactiveVal(0L)
   switch_ask <- function(v) {
     old <- shiny::isolate(current())
+    if (!is.null(switch_to$v) && identical(v, old)) {
+      # (back to the open one while asked about another: nothing to ask)
+      switch_to$v <- switch_to$from <- NULL
+      shiny::removeModal()
+    }
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
     unsaved <- isTRUE(shiny::isolate(dirty()))
     lost <- length(shiny::isolate(leaving_loses())) > 0L
-    if (!(unsaved || lost) || !is.null(tgt_pick())) return(FALSE)
+    if (!(unsaved || lost) || !is.null(shiny::isolate(tgt_pick()))) return(FALSE)
     if (!identical(shiny::isolate(target()), v)) return(FALSE)
     # (asked already: the question stays until it is answered)
     if (identical(switch_to$v, v)) return(TRUE)
     switch_to$v <- v
     switch_to$from <- old
+    switch_to$n <- (switch_to$n %||% 0L) + 1L
+    # (each answer says which question it was given to)
+    answer <- function(id, label, class) {
+      .btn(id, label, class = class, onclick = sprintf("Shiny.setInputValue('switch_n', %d);", switch_to$n))
+    }
     if (!unsaved) {
       # (a column being made alone: nothing of the study to save or discard)
-      leave_modal(.btn("switch_leave", t("Open without saving"), class = "btn-outline-danger"),
-                  cancel = .btn("switch_cancel", t("Cancel"), class = "btn-default"))
+      leave_modal(answer("switch_leave", t("Open without saving"), "btn-outline-danger"),
+                  cancel = answer("switch_cancel", t("Cancel"), "btn-default"))
       return(TRUE)
     }
     shiny::showModal(shiny::modalDialog(
@@ -340,12 +366,15 @@
       shiny::p(sprintf(t("Save them before opening %s, or discard them (every unsaved change of the study goes)."), v)),
       leaving_note(),
       footer = shiny::tagList(
-        .btn("switch_cancel", t("Cancel"), class = "btn-default"),
-        .btn("switch_discard", t("Discard changes"), class = "btn-outline-danger"),
-        .btn("switch_save", t("Save"), class = "btn-primary")),
+        answer("switch_cancel", t("Cancel"), "btn-default"),
+        answer("switch_discard", t("Discard changes"), "btn-outline-danger"),
+        answer("switch_save", t("Save"), "btn-primary")),
       easyClose = FALSE))
     TRUE
   }
+  # (an answer to a question another has taken the place of is none: the one
+  # asked now stays, and nothing is saved, discarded or opened)
+  switch_mine <- function() is.null(input$switch_n) || input$switch_n == switch_to$n
   switch_done <- function(go_on) {
     v <- switch_to$v
     from <- switch_to$from
@@ -360,14 +389,17 @@
     rp_again(shiny::isolate(rp_again()) + 1L)
   }
   shiny::observeEvent(input$switch_cancel, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(FALSE)
   })
   shiny::observeEvent(input$switch_leave, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(TRUE)
   })
   shiny::observeEvent(input$switch_discard, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     discard_now()
     switch_done(TRUE)
@@ -375,6 +407,7 @@
   # (a save that could not be made says why in its own dialog: the report
   # stays)
   shiny::observeEvent(input$switch_save, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(isTRUE(do_save()))
   })
@@ -387,8 +420,10 @@
   }, ignoreInit = TRUE)
   # (the report's cards in its scope: a function of its template's series
   # has a card as tflspec's have, tflspec#1096 -- .cards_scope_set(); set
-  # before the cards are drawn, again when the study's copies change)
+  # before the cards are drawn, again when the study's copies change; while
+  # Make a report is not shown no card is drawn, tpl_step_open())
   shiny::observe({
+    if (!on_make()) return()
     id <- current()
     tpl_copies_ver()
     dir <- rv$study$path
@@ -428,9 +463,12 @@
   to_make <- shiny::reactiveVal(FALSE)
   shiny::observeEvent(input$nav, to_make(FALSE), priority = 100)
   on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
+  # ... and whether Make a report is (with no tabs, a session without the
+  # page: as if it were)
+  on_make <- shiny::reactive(to_make() || is.null(input$nav) || identical(input$nav, "make"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
-    # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
+    # (`adata`: the analysis data, step 1)
     step <- switch(where, adata = "data", ard = "ard",
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)

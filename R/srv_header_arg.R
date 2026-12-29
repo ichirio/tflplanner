@@ -59,11 +59,11 @@
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
-    if (isTRUE(pv$waiting)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
   })
   # (only while the step it is drawn in is open: till then the header stays
   # the one read last, and is no one's to write, hda_write())
-  hda_seen <- function(h) !isTRUE(tpl_late()) || identical(input$step %||% "data", .tpl_arg_section(h$name, h$a))
+  hda_seen <- function(h) !isTRUE(tpl_late()) || step_open(.tpl_arg_section(h$name, h$a))
   # (before the header is read below)
   hda_src <- .changed_only(function() {
     h <- hda_of(current())

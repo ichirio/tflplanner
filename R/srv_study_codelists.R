@@ -51,7 +51,7 @@
 # Run in app_server()'s environment (.srv_part())
 .srv_study_codelists <- function() {
   # (read when its page is looked at: the planner changes at every edit)
-  scl_shown <- shiny::reactive(has_study() && identical(input$nav, "data") &&
+  scl_shown <- shiny::reactive(has_study() && identical(input$nav, "study_data") &&
                                  identical(input$data_nav, "codelists"))
   scl_lists <- shiny::reactive({
     shiny::req(scl_shown())
