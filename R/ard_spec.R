@@ -151,7 +151,9 @@
     d
   }
   have <- names(sp$outputs)
-  asked <- if (is.null(ids)) have else have[have %in% ids]
+  # (nothing kept of the study yet -- an opening, which asks for its reports
+  # one at a time: all are made now, from one read)
+  asked <- if (is.null(ids) || !any(paste(sp$study$dir, have) %in% names(.cl_memo$reports))) have else have[have %in% ids]
   toc <- sp$study$toc$outputs %||% list()
   toc_ids <- vapply(toc, function(e) e$id %||% NA_character_, "")
   asked <- asked[order(match(asked, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(asked))]
@@ -216,7 +218,8 @@
     }
     .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value)
   }
-  parts <- lapply(asked, function(id) .cl_memo$reports[[keys[[id]]]]$value)
+  out <- if (is.null(ids)) asked else asked[asked %in% ids]
+  parts <- lapply(out, function(id) .cl_memo$reports[[keys[[id]]]]$value)
   # (rows of a report that has no object: kept, last)
   rest <- of(function(x) !is.na(x) & !x %in% have & (is.null(ids) | x %in% ids))
   if (NROW(rest)) parts <- c(parts, list(report_codelists(sp$study, list(), rest)))
