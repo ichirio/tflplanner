@@ -2,7 +2,10 @@
 # .fetch_ard_start(study, output_id, timeout, home) starts the run -> a job (list: w, tmp, id, print, ...).
 # .fetch_ard_going(job) FALSE: .fetch_ard_finish(job) -> fetch_ard()'s meta, kept in `home`; a failed run stops.
 # .fetch_ard_drop(job): a job no longer wanted is stopped, nothing of it stays.
-.fetch_ard_start <- function(study, output_id, timeout = 300, home = tflplanner_home()) {
+# `make = FALSE`: the study's kept rows only, as when another report is opened: no ARD is made and no
+# code of the report's own is run; with none kept it stops (class "tflplanner_no_kept_ard"), and an
+# error of the reading is the one it stops with.
+.fetch_ard_start <- function(study, output_id, timeout = 300, home = tflplanner_home(), make = TRUE) {
   p <- study$planner
   o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
   # its data step's own code (its datasets and its ARD read first), or the
@@ -13,6 +16,8 @@
   if (!nrow(o) || is.na(ard_code)) {
     stop("Report '", output_id, "' has no ARD code yet.", call. = FALSE)
   }
+  from_definition <- .ard_from_definition(p, output_id)
+  if (!make && !from_definition) stop(.no_kept_ard(output_id))
   # (what it is made from, before it is made: a file replaced meanwhile
   # leaves it outdated)
   print <- .ard_print(study, output_id)
@@ -31,12 +36,15 @@
   made <- "here"
   rows <- NULL
   f_make <- NULL
-  if (.ard_from_definition(p, output_id)) {
-    st <- tryCatch(.ard_status(study, only = output_id), error = function(e) NULL)
+  if (from_definition) {
+    # (one that cannot be read: made anew, where it may be)
+    none <- function(e) if (make) NULL else stop(e)
+    st <- tryCatch(.ard_status(study, only = output_id), error = none)
     where <- .ard_rows_where(study, output_id, st)
     if (!is.na(where)) {
-      rows <- tryCatch(study_ard_rows(study, output_id), error = function(e) NULL)
+      rows <- tryCatch(study_ard_rows(study, output_id), error = none)
     }
+    if (!make && !NROW(rows)) stop(.no_kept_ard(output_id))
     if (!is.null(rows) && nrow(rows)) {
       made <- "study"
       # (the code reads these rows from a file of its own in place of the
@@ -130,6 +138,11 @@
   list(w = w, tmp = tmp, study = study, id = output_id, home = home, rows = rows, made = made,
        print = print, out = f_out, made_file = if (!is.null(f_make)) f_made,
        objects = if (!is.null(f_make)) f_objs)
+}
+
+.no_kept_ard <- function(id) {
+  structure(class = c("tflplanner_no_kept_ard", "error", "condition"),
+            list(message = paste0("The ARD of '", id, "' is not made yet, or not up to date."), call = NULL))
 }
 
 # whether it still runs, within its time

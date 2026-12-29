@@ -48,3 +48,45 @@ test_that("two ARD runs at once keep to their own folders", {
   expect_false(identical(ma$variables, mb$variables))
   expect_false(dir.exists(a$tmp))
 })
+
+test_that("asked not to make an ARD, a start takes the kept rows or stops: it never makes one", {
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  start <- function() tflplanner:::.fetch_ard_start(s, "14.1.1", make = FALSE)
+  started <- 0L
+  real <- tflplanner:::.rscript_start
+  local_mocked_bindings(.rscript_start = function(...) {
+    started <<- started + 1L
+    real(...)
+  }, .package = "tflplanner")
+  # (nothing kept yet)
+  expect_error(start(), "The ARD of '14.1.1' is not made yet, or not up to date.", fixed = TRUE,
+               class = "tflplanner_no_kept_ard")
+  expect_identical(started, 0L)
+  # (a data step with code of its own)
+  local({
+    local_mocked_bindings(.ard_from_definition = function(...) FALSE, .package = "tflplanner")
+    expect_error(start(), class = "tflplanner_no_kept_ard")
+  })
+  expect_identical(started, 0L)
+  # (kept rows: read as fetch_ard() reads them; empty ones, and ones not read: no making)
+  rows <- suppressMessages(tflplanner:::.preview_ard(s, "14.1.1"))$ard
+  local_mocked_bindings(.ard_rows_where = function(...) "work", .package = "tflplanner")
+  local({
+    local_mocked_bindings(study_ard_rows = function(...) rows, .package = "tflplanner")
+    job <- start()
+    withr::defer(tflplanner:::.fetch_ard_drop(job))
+    job$w$p$wait(300000L)
+    expect_identical(suppressMessages(tflplanner:::.fetch_ard_finish(job))$made, "study")
+  })
+  n <- started
+  local({
+    local_mocked_bindings(study_ard_rows = function(...) rows[0L, ], .package = "tflplanner")
+    expect_error(start(), class = "tflplanner_no_kept_ard")
+  })
+  local({
+    local_mocked_bindings(study_ard_rows = function(...) stop("the file is damaged"), .package = "tflplanner")
+    expect_error(start(), "the file is damaged", fixed = TRUE)
+  })
+  expect_identical(started, n)
+})
