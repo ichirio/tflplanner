@@ -1626,9 +1626,7 @@
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
-    code <- if (any(a$analyses$output_id %in% id)) tryCatch(
-      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+    code <- tryCatch(.report_ard_program(rv$p, id, rv$study$path),
       error = function(e) paste(t("The code cannot be written yet:"), .error_text(e, t)))
     shiny::req(!is.null(code))
     paste(code, collapse = "\n")
@@ -1656,38 +1654,7 @@
   tpl_data_code <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    tryCatch({
-      sp <- .code_spec(rv$p)
-      o <- sp$outputs[[id]]
-      # (the rows as tflspec resolves them -- the template's and the report's own)
-      ro <- .tpl_resolve_kept(o, sp$study)
-      rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
-      ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
-      prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))
-      ard <- if (.report_uses_ard(rv$p, id)) {
-        a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
-        if (any(a$analyses$output_id %in% id)) {
-          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
-                   error = function(e) e)
-        }
-      }
-      # (the ARD's program, the one with the rows, cannot be written, or has
-      # none of them: the report's own data part reads an ARD that may not be
-      # there -- `ard`: a failure is said by the check's error, below)
-      why <- if (inherits(ard, "error")) .error_text(ard, t)
-      if (!is.null(why)) ard <- NULL
-      files <- c(report_info(rv$p, id)$program,
-                 file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
-      dc <- .data_rows_code(list(prog, ard), ids)
-      if (is.null(dc) && !is.null(why)) return(list(error = why, ard = TRUE))
-      if (is.null(dc)) {
-        l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
-        dc <- list(lines = l, run = l, program = 1L, setup = TRUE, ard = .report_uses_ard(rv$p, id))
-      }
-      dc$file <- files[[dc$program]]
-      dc$targets <- .code_targets(dc$lines)
-      dc
-    }, error = function(e) list(error = .error_text(e, t)))
+    tryCatch(.report_data_code(rv$p, id, rv$study$path, t), error = function(e) list(error = .error_text(e, t)))
   })
   tpl_data_res <- shiny::reactiveVal(NULL)
   # (the R making them, not waited for: list(want, job); NULL for none)

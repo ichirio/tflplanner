@@ -2286,6 +2286,46 @@ $(document).on('shiny:connected', function() {
       shiny::div(class = "rp-at-ard", shiny::uiOutput(o("tpl_ard_pane")))))
 }
 
+# The code that makes report `id`'s data rows, where its programs have it
+# (.data_rows_code()): with its `file` and the objects it makes (`targets`).
+# No program has it: the report's data part, as written (`setup`: it needs
+# the study's setup before it).  A program is written only to be looked in:
+# a table of the ARD has its rows in its ARD's, the others in the report's
+.report_data_code <- function(p, id, dir, t = tr) {
+  sp <- .code_spec(p)
+  o <- sp$outputs[[id]]
+  # (the rows as tflspec resolves them -- the template's and the report's own)
+  ro <- .tpl_resolve_kept(o, sp$study)
+  rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
+  ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
+  info <- report_info(p, id)
+  uses <- .report_uses_ard(p, id)
+  why <- NULL
+  programs <- list(
+    function() .with_study_code(.report_program(p, id, todo = FALSE)),
+    # (an ARD program that cannot be written: said when the report's has no
+    # rows either -- its data part would read an ARD that may not be there)
+    function() if (uses) tryCatch(.report_ard_program(p, id, dir), error = function(e) {
+      why <<- .error_text(e, t)
+      NULL
+    }))
+  own <- is.null(ro) || !identical(info$type, "table") || identical(ro$data[["source"]], "dataset") ||
+    any(vapply(ro$content %||% list(), function(i) is.list(i) && identical(i$fn, "plan_append"), NA)) ||
+    .is_code_step(p, id, "data") || .is_code_step(p, id, "content")
+  dc <- NULL
+  for (k in if (own) 1:2 else 2:1) if (is.null(dc)) {
+    dc <- .data_rows_code(list(programs[[k]]()), ids)
+    if (!is.null(dc)) dc$file <- c(info$program, file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))[[k]]
+  }
+  if (is.null(dc)) {
+    if (!is.null(why)) return(list(error = why, ard = TRUE))
+    l <- .with_study_code(.report_program(p, id, part = "data", todo = FALSE))
+    dc <- list(lines = l, run = l, setup = TRUE, ard = uses, file = info$program)
+  }
+  dc$targets <- .code_targets(dc$lines)
+  dc
+}
+
 # The code of a report's data rows in its programs: of `programs` (each its
 # lines, in order: the report's, its ARD's), the first one with sections --
 # its `# ---- ` headings -- that assign one of the rows' `ids`; the sections

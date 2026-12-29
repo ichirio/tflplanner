@@ -107,17 +107,17 @@
     out[is.na(v)] <- ""
     out
   })
+  # (the table as text: Shiny walks through every tag it is given)
+  html <- function(tag, v) paste0("<", tag, ">", htmltools::htmlEscape(v), "</", tag, ">")
   shiny::div(
     class = "rp-data-set mb-3",
     shiny::div(class = "small mb-1", shiny::code(name), " ", shiny::span(class = "text-muted", paste0(n, cls))),
     shiny::div(
       class = "rp-data-head",
-      shiny::tags$table(
-        class = "table table-sm table-striped small mb-0",
-        shiny::tags$thead(shiny::tags$tr(lapply(names(h), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(h)), function(i) {
-          shiny::tags$tr(lapply(cells, function(v) shiny::tags$td(v[[i]])))
-        })))))
+      shiny::HTML(c(
+        "<table class=\"table table-sm table-striped small mb-0\"><thead><tr>", html("th", names(h)), "</tr></thead><tbody>",
+        paste0("<tr>", do.call(paste0, lapply(unname(cells), html, tag = "td")), "</tr>")[seq_len(nrow(h))],
+        "</tbody></table>"))))
 }
 
 # A step's objects (`bodies`, by name: what each shows), one at a time: a
