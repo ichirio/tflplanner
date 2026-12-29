@@ -95,7 +95,9 @@ test_that("the old form changes no report, a text typed just before the choice r
   js("$('#nav a[data-value=outputs]').tab('show'); true")
   expect_true(wait_for("$('#outputs tbody tr').length > 3 && $('#outputs tbody tr').is(':visible')"))
   idle()
-  js("$('#outputs tbody tr:not(.selected) td:first-child')[0].dispatchEvent(new MouseEvent('click', {bubbles: true})); true")
+  row <- "(() => { const r = $('#outputs tbody tr:not(.selected)')[0]; r.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    $(r).children()[1].click(); return true; })()"
+  js(row)
   expect_true(wait_for("window.marks.length"))
   expect_identical(unlist(js("window.marks")), FALSE)
   idle()
@@ -105,7 +107,7 @@ test_that("the old form changes no report, a text typed just before the choice r
   js("$('#nav a[data-value=outputs]').tab('show'); true")
   idle()
   bare <- js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), was = rpForm.subject().report;
-    $('#outputs tbody tr:not(.selected) td:first-child')[0].dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    %s;
     $('#nav a[data-value=make]').tab('show');
     let from = null, most = 0, still = 0;
     for (const t0 = performance.now(); performance.now() - t0 < 30000 && still < 50; await W(10)) {
@@ -114,7 +116,7 @@ test_that("the old form changes no report, a text typed just before the choice r
       if (seen && open && !%s) { from = from === null ? now : from; most = Math.max(most, now - from); } else from = null;
       still = rpForm.subject().report !== was && !open ? still + 1 : 0;
     }
-    return still < 50 ? 'not open' : most; })()", ring))
+    return still < 50 ? 'not open' : most; })()", row, ring))
   expect_true(is.numeric(bare) && bare < 200, info = paste("bare:", bare))
   idle()
 
