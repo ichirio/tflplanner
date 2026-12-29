@@ -358,7 +358,7 @@
   # (while the study has it)
   tgt_pick <- function() {
     id <- tgt_sent()$id
-    if (!is.null(id) && id %in% rv$p$outputs$output_id) id
+    if (!is.null(id) && !is.null(rv$p) && id %in% output_ids(rv$p)) id
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
