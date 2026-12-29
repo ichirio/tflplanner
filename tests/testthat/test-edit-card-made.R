@@ -84,9 +84,11 @@ test_that("each template of the sample study: the card kept for a value typed is
     session$sendCustomMessage <- function(type, message) {
       if (identical(type, "rp-tpl-marks")) sent <<- c(sent, vapply(message$marks, `[[`, "", "key"))
     }
+    rv <- session$userData$rv
     for (id in ids) for (step in c("content", "ard")) {
-      rv <- session$userData$rv
-      rv$p <- shiny::isolate(rv$saved)
+      # (another report: the one left as saved again, or the switch asks first)
+      if (step == "content") rv$p <- shiny::isolate(rv$saved)
+      session$flushReact()
       session$setInputs(target = id, nav = "make", step = step, content_nav = step)
       tp <- .tpl_of(rv$p, id)
       all_prm <- .tpl_params(tp$name)
