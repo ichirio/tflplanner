@@ -270,6 +270,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
   dr_home()
   dr_study("DR", ard = TRUE)
   asked <- list()
+  titled <- character()
   warn <- list(newer = character(), confirm = character())
   # (a mock made inside testServer() is undone with this test, not left on:
   # testServer()'s code has no frame of its own that ends)
@@ -281,6 +282,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
                                            exclude = exclude, batch = batch, wait = wait)
       dr_proc()
     },
+    .spec_titles_ahead = function(dir) titled <<- c(titled, dir),
     .ai_run_warnings = function(p, ids) warn)
   notes <- dr_notes()
   modals <- dr_modals()
@@ -297,6 +299,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
     session$setInputs(batch_reports = c("DM", "VS"), batch_run = 2)
     expect_length(asked, 1L)
     expect_identical(asked[[1L]]$parts, "ard")
+    expect_length(titled, 0L)
     expect_identical(asked[[1L]]$exclude, "L1")
     expect_null(asked[[1L]]$batch)
     expect_false(asked[[1L]]$code)
@@ -347,6 +350,10 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
     session$setInputs(batch_ai_go = 1)
     expect_length(asked, 4L)
     expect_length(asked[[4L]]$exclude, 0L)
+    # what the combine dialog asks of the run's SPEC: made behind as a run of
+    # the reports starts
+    expect_true(length(titled) > 0L)
+    expect_identical(unique(titled), rv$study$path)
   })
 })
 
