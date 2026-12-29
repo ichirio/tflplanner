@@ -77,8 +77,9 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   # refreshed -- the same rows, #417.  The definition is the planner AND
   # the spec it carries: the rules read the reports' templates and content
   # there, and a study whose file does not read opens with its last
-  # planner and a spec without them)
-  key <- list(.planner_body(p), p$spec, facts, tflplanner_language())
+  # planner and a spec without them.  And the study's copy of its series:
+  # its ARD methods are read)
+  key <- list(.planner_body(p), p$spec, facts, tflplanner_language(), .study_series_md5(study$path))
   r <- if (identical(.review_memo$planner_key, key)) .review_memo$planner_r else {
     r0 <- .review_planner(p, facts)
     .review_memo$planner_key <- key
@@ -127,8 +128,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #' @noRd
 review_problems <- function(x, output_id = NULL, facts = NULL,
                             lang = tflplanner_language()) {
-  r <- .review_planner(x, facts)
-  r <- .review_narrow(r, output_id)
+  r <- .review_narrow(.review_planner(x, facts), output_id)
   .review_language(.review_off(r), lang)
 }
 
@@ -154,6 +154,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # The review of a planner: tflspec's rules on its sheets, and the report
 # list's own
 .review_planner <- function(p, facts = NULL) {
+  # (by the ARD methods of the study's copy of its series)
+  dir <- p$spec$study$dir
+  if (is.null(dir) || .spec_is_view_dir(dir)) dir <- .code_context$root
+  .with_study_catalogs(dir, .review_planner_rules(p, facts))
+}
+.review_planner_rules <- function(p, facts) {
   st <- p$study[!is.na(p$study)]
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review

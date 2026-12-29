@@ -47,10 +47,13 @@
   out <- lapply(seq_len(nrow(s)), function(i) {
     files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
     nms <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)), recycle0 = TRUE)
-    rows <- lapply(which(is.null(only) | nms %in% only), function(k) {
+    wanted <- which(is.null(only) | nms %in% only)
+    if (!length(wanted)) return(NULL)
+    files_key <- .tpl_files_key(dirname(files[[1L]]))
+    rows <- lapply(wanted, function(k) {
       nm <- nms[[k]]
       fl <- files[[k]]
-      h <- .tpl_series_head(nm, fl, dir)
+      h <- .tpl_series_head(nm, fl, dir, files_key)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
     })
@@ -64,14 +67,15 @@
 # tflspec reads its definition (`name` "<series>/<t>", `file` its file):
 # its `extends:` chain folded, its kind the one kind its blocks and cards
 # take (tflspec's kinds table, else a table), a style when the definition
-# holds a style's keys only.  Kept by the file's time: the lists ask often.
+# holds a style's keys only.  Kept by .tpl_files_key(): the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
 # own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
 # table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
-.tpl_series_head <- function(name, file, dir = NULL) {
-  key <- paste(name, file, as.numeric(file.mtime(file)), dir %||% "")
+# `files_key`: the folder's, from a caller that asks for each of its templates.
+.tpl_series_head <- function(name, file, dir = NULL, files_key = .tpl_files_key(dirname(file))) {
+  key <- paste(name, file, files_key, dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")
@@ -92,6 +96,13 @@
   h
 }
 .tpl_head_cache <- new.env(parent = emptyenv())
+# What a kept reading of a template is good for: every definition file of its
+# folder (`templates`: a template extends others of it, and is read with
+# them) and the series' own file beside it, by size and time
+.tpl_files_key <- function(templates) {
+  .code_hash_md5(.files_state(c(sort(list.files(templates, "[.]yml$", full.names = TRUE)),
+                                file.path(dirname(templates), "series.yml"))))
+}
 
 # a name as a part of an input's id (letters, digits and _)
 .tpl_id_part <- function(x) gsub("[^A-Za-z0-9_]", "_", x)
@@ -157,18 +168,23 @@
 # (as .tpl_study_dir() is told it).  The names read, invisibly; none when
 # the folder is not there or a template cannot be read.
 .tpl_warm <- function(dir) {
-  nm <- .tpl_warm_names(dir)
+  nm <- if (!is.null(dir)) .tpl_warm_names(dir)
   for (n in nm) .tpl_warm_one(dir, n)
   invisible(nm)
 }
 # (the app reads them one a tick, so that a click is answered between:
-# all of them in one go held the page about 1.5 s, #1203)
-.tpl_warm_names <- function(dir) {
-  if (is.null(dir) || !dir.exists(dir)) return(character())
-  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
-  if (is.data.frame(tp)) tp$name else character()
+# all of them in one go held the page about 1.5 s, #1203; their names are the
+# files', no definition read for them.  `dir` NULL: the installed series')
+.tpl_warm_files <- function(dir) {
+  if (!is.null(dir) && !dir.exists(dir)) return(character())
+  s <- (if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir))()
+  s <- s[!duplicated(s$name), , drop = FALSE]
+  f <- lapply(s$path, function(p) sort(list.files(tflspec::.series_templates_dir(p), "\\.yml$", full.names = TRUE)))
+  stats::setNames(unlist(f), paste0(rep(s$name, lengths(f)), "/", sub("\\.yml$", "", basename(as.character(unlist(f))))))
 }
-.tpl_warm_one <- function(dir, name) {
+.tpl_warm_names <- function(dir) names(.tpl_warm_files(dir))
+.tpl_warm_one <- function(dir, name, file = .tpl_copy_file(dir, name)) {
+  tryCatch(.tpl_series_head(name, file, dir), error = function(e) NULL)
   tryCatch(.arg_defs(template = name, study_dir = dir), error = function(e) NULL)
   # (its data rows too: the dialog and the data step read them)
   tryCatch(.tpl_data_def_rows(name, dir), error = function(e) NULL)
@@ -280,10 +296,12 @@
 .tpl_secs_for <- function(name) if (.tpl_is_series(name)) .tpl_arg_steps else .tpl_builtin_parts
 .tpl_is_map <- function(v) is.list(v) && !is.null(names(v))
 
+# The names of a template's own parameters (none for one not found)
+.tpl_own_names <- function(name) tryCatch(names(.tpl_params(name)), error = function(e) character())
+
 # A report's template arguments as one map (`t`: its `template:`)
 .tpl_args_of <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
   if (!.tpl_is_series(name)) {
     args <- as.list(t$args %||% list())
     for (k in .tpl_builtin_parts) {
@@ -296,7 +314,9 @@
   out <- list()
   for (k in setdiff(names(t), "name")) {
     v <- t[[k]]
-    if (k %in% c("args", .tpl_arg_steps) && !k %in% own && .tpl_is_map(v)) {
+    # (no parameter can be named `args`; for a step's name the template's
+    # definitions say, read only when a map stands under it)
+    if (.tpl_is_map(v) && (k == "args" || (k %in% .tpl_arg_steps && !k %in% .tpl_own_names(name)))) {
       for (a in names(v)) out[a] <- list(v[[a]])
     } else {
       out[k] <- list(v)
@@ -310,9 +330,9 @@
 # form, a built-in template's parts
 .tpl_step_secs <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
-  ks <- setdiff(intersect(names(t), .tpl_secs_for(name)), own)
-  ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  ks <- intersect(names(t), .tpl_secs_for(name))
+  ks <- ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  if (length(ks)) setdiff(ks, .tpl_own_names(name)) else ks
 }
 
 # A report's `template:` with its arguments written.  A series template
@@ -1092,7 +1112,7 @@
   if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
   cf <- if (!is.null(dir)) .tpl_copy_file(dir, name)
   copy <- !is.null(cf) && file.exists(cf)
-  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", unname(tools::md5sum(cf))))
+  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", .tpl_files_key(dirname(cf))))
   hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
   if (!is.null(hit)) return(hit$rows)
   .series_dir_option()
@@ -2321,6 +2341,40 @@ $(document).on('shiny:connected', function() {
 .code_targets <- function(lines) {
   m <- regmatches(lines, regexec("^([A-Za-z.][A-Za-z0-9._]*)\\s*(<-|=)", lines))
   unique(vapply(Filter(length, m), `[[`, "", 2L))
+}
+
+# The setup files ONE report's code `run` sources, by the paths it sources them
+# at (each its lines), as a save would write them now -- the saved ones may be
+# older than the study's data.  The study's setup and the helpers; the figures'
+# file only when `run` sources it, with this report's packages alone: no other
+# figure's program is made (a save, and a run of all, write it for every figure:
+# .fig_setup_code()).  `kept`: an environment of the caller's, where the files
+# stay until the study, the company's standards or the code options change.
+# One that cannot be written: none of them (list()), the saved ones run and the
+# save says why.
+.report_setup_files <- function(p, meta, output_id, run, kept = new.env(parent = emptyenv())) {
+  key <- list(p, meta, company_standards(), .code_context$opts)
+  if (!identical(kept$key, key)) {
+    kept$key <- key
+    kept$files <- list()
+  }
+  made <- function(name, path, code) {
+    if (is.null(kept$files[[name]])) {
+      kept$files[[name]] <- tryCatch(stats::setNames(list(.with_study_code(code())), path),
+                                     error = function(e) FALSE)
+    }
+    kept$files[[name]]
+  }
+  f <- list(
+    made("study", .study_setup_path(), function() {
+      i <- .study_setup_inputs(p)
+      study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+    }),
+    made("helpers", .study_helpers_path(), study_helpers_code),
+    if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) {
+      made(paste("fig", output_id), .fig_setup_path(), function() .fig_setup_code(p, output_id))
+    })
+  if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
 }
 
 # The datasets a report's data rows' code makes: `run` (the program up to

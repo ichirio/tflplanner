@@ -8,8 +8,13 @@
 # standards' (sheets ard_methods and ard_statistics); every call to the
 # engine passes them.
 
-# the sheets of an ARD definition and their columns (tflspec's)
-.ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
+# the sheets of an ARD definition and their columns (tflspec's: the same as
+# long as it is loaded, so made once -- a report written asks some 30 times)
+.ard_sheets <- function() {
+  if (is.null(.ard_sheets_made$cols)) .ard_sheets_made$cols <- lapply(tflspec::tfl_ard_spec_template(), names)
+  .ard_sheets_made$cols
+}
+.ard_sheets_made <- new.env(parent = emptyenv())
 
 # A part of the inputs the reports and their programs use (canon 12-09,
 # 12-12): while a study is open (.use_study()), the study's copy of its
@@ -22,8 +27,7 @@
 # "code_templates" or "settings" (the settings sheet of the copy's
 # company_standards.xlsx, tflplanner's own workbook: tflplanner's built-in
 # settings when it has none).
-.study_part <- function(part) {
-  root <- .code_context$root
+.study_part <- function(part, root = .code_context$root) {
   if (is.null(root) || !dir.exists(root)) return(company_standards()[[part]])
   f <- .study_part_file(root, part)
   if (is.null(f)) return(.builtin_standards()$settings)
@@ -43,7 +47,7 @@
 
 # tflspec's names of the part SPEC files (tflspec::.study_part_file())
 .study_part_names <- c(ard_methods = "methods", ard_statistics = "statistics",
-                       code_templates = "code_templates")
+                       code_templates = "code_templates", setup_code = "setup_code")
 
 # The study's copy of a part file (its series' copy: one series a study):
 # a part SPEC file's path, or an error when the copy has not it (tflspec's
@@ -59,8 +63,8 @@
 }
 
 # the catalogs the engine and the app read (.study_part())
-.std_ard_methods <- function() {
-  m <- .study_part("ard_methods")
+.std_ard_methods <- function(root = .code_context$root) {
+  m <- .study_part("ard_methods", root)
   # a column the company's workbook did not have (read as all blank,
   # spec 7-2-2-2) is left out, so tflspec gives each method the core
   # series' value, as for its own catalog without it: blank would say
@@ -75,6 +79,19 @@
 # the methods' columns tflspec fills from the core series when a catalog
 # has none (tflspec#1215: its .method_col())
 .std_series_default_cols <- c("form", "blank_as_missing")
+
+# `expr` with the ARD methods and statistics of the study in `dir`, its copy
+# of its series', as the ones tflspec's functions read (tfl_ard_methods()):
+# a company's own method is one a review and an AI draft may name.  No
+# study, or one with no copy of a series yet: `expr` as it is
+.with_study_catalogs <- function(dir, expr) {
+  if (is.null(dir) || !length(.study_series_copy_of(list(spec = list(study = list(dir = dir))))$series)) {
+    return(expr)
+  }
+  old <- options(tflspec.ard_methods = .std_ard_methods(dir), tflspec.ard_statistics = .std_ard_statistics(root = dir))
+  on.exit(options(old), add = TRUE)
+  expr
+}
 
 # The keyword a method stands for: its own name, or the keyword whose
 # function it names (`cards::ard_tabulate` -> `categorical`; tflspec makes
@@ -101,8 +118,8 @@
   m[keep, , drop = FALSE]
 }
 
-.std_ard_statistics <- function(kind = NULL) {
-  d <- .study_part("ard_statistics")
+.std_ard_statistics <- function(kind = NULL, root = .code_context$root) {
+  d <- .study_part("ard_statistics", root)
   if (!is.null(kind)) d <- d[d$kind %in% kind, , drop = FALSE]
   rownames(d) <- NULL
   d
@@ -598,14 +615,7 @@ study_ard_rows <- function(study, output_id) {
 # fingerprint).  NA for one that cannot be worked out.  Kept by each report's
 # own part of the definition (.ard_hashes()).
 .ard_hash_variants <- function(study, ids) {
-  cl <- .study_codelists(study$planner)
-  first <- .ard_fp_spec(study)
-  same <- function(x) identical(unclass(x), unclass(first))
-  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
-                                                 .ard_fp_spec(study, FALSE, FALSE))))
-  h <- lapply(seq_along(vs), function(k) tryCatch(
-    .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
-    error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
+  h <- lapply(.ard_hash_readings(study), .ard_hashes_as, ids = ids)
   out <- stats::setNames(lapply(ids, function(id) {
     x <- vapply(h, function(y) unname(y[[id]]), "")
     if (is.na(x[[1L]])) NA_character_ else unique(x)
@@ -614,6 +624,30 @@ study_ard_rows <- function(study, output_id) {
   k <- if (length(ids) > 1L) which(is.na(vapply(out, `[`, "", 1L)))
   out[k] <- lapply(ids[k], function(id) .ard_hash_variants(study, id)[[1L]])
   out
+}
+
+# The fingerprints made ahead, one report in one reading at a time (0.1 s each
+# for a big study): the parts there are, and one of them made.  They are kept
+# (.ard_hashes()): who asks for all of them later does not wait
+.ard_hash_parts <- function(study) {
+  r <- .ard_hash_readings(study)
+  unlist(lapply(.ard_report_ids(study$planner), function(id) lapply(r, function(x) list(id = id, reading = x))),
+         recursive = FALSE)
+}
+.ard_hash_part <- function(part) .ard_hashes_as(part$reading, part$id)
+
+# (the readings of the definition; the fingerprints of `ids` in one of them)
+.ard_hash_readings <- function(study) {
+  cl <- .study_codelists(study$planner)
+  first <- .ard_fp_spec(study)
+  same <- function(x) identical(unclass(x), unclass(first))
+  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
+                                                 .ard_fp_spec(study, FALSE, FALSE))))
+  lapply(seq_along(vs), function(k) list(spec = unclass(vs[[k]]), dir = study$path, codelists = cl, tag = paste0("v", k)))
+}
+.ard_hashes_as <- function(r, ids) {
+  tryCatch(.ard_hashes(r$spec, ids, r$dir, r$codelists, tag = r$tag),
+           error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids))
 }
 
 .ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]

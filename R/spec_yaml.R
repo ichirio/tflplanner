@@ -388,7 +388,11 @@
   # series (#753); the planner saved has none left
   if (length(p$series_edits)) {
     files <- rbind(files, .series_save_edits(root, p$series_edits))
-    p$series_edits <- NULL
+    # (the reports' analyses are read with these values: read again, or the
+    # ARD programs written next would be of the values before)
+    e <- p$style_edits
+    p <- .planner_reread(p, meta)
+    p$style_edits <- e
   }
   # the Page tab's unsaved study-wide page edits, into the `page:` block of
   # the study's copied style definitions (R/style_page.R); none left either
@@ -398,6 +402,16 @@
   }
   attr(files, "planner") <- p
   files
+}
+
+# The planner read again from its own spec, with the study's copy of its
+# series as it is now
+.planner_reread <- function(p, meta) {
+  sp <- p$spec
+  p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
+  attr(p, "not_converted") <- NULL
+  p$spec <- sp
+  .spec_rebase(p, meta)
 }
 
 # A study as its YAML spec would read back: its planner written by tflspec

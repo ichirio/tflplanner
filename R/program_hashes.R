@@ -48,16 +48,10 @@
   invisible()
 }
 
-# What a program is made from besides its own inputs: the makers' builds,
-# R and the locale, the packages installed, the study's code context and
-# layout, the company's inputs, the template series' files and tflspec's
-# and rtfreporter's options.  NULL: not recorded (no
-# study, or a package without a build time).  The date is not in it: it
-# is only in the banner's "Generated" line, which the checksum leaves out.
-.code_hash_env <- function() {
-  b <- .code_hash_rec$builds
-  root <- .code_context$root
-  if (is.null(root) || !length(b) || !all(nzchar(b))) return(NULL)
+# What makes the programs and the titles whatever the study: the makers'
+# builds, R and the locale, the packages installed, the template series' files
+# and tflspec's and rtfreporter's options
+.maker_env <- function() {
   dirs <- .program_series_dirs()
   dirs <- dirs[dir.exists(dirs)]
   series <- unlist(lapply(dirs, function(d) {
@@ -69,11 +63,20 @@
   # library folder's time changes when a package is installed, updated or
   # removed in it)
   libs <- .libPaths()
-  list(builds = b, r = R.version.string, locale = Sys.getlocale(),
-       libs = stats::setNames(as.character(file.mtime(libs)), libs), opts = .code_context$opts,
-       layout = study_layout(), generator = .setup_generator(),
-       standards = .report_standards(), ard = .ard_standards(),
-       series = series, options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+  list(builds = .code_hash_rec$builds, r = R.version.string, locale = Sys.getlocale(),
+       libs = stats::setNames(as.character(file.mtime(libs)), libs), series = series,
+       options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+}
+
+# What a program is made from besides its own inputs: .maker_env(), the
+# study's code context and layout, and the company's inputs.  NULL: not
+# recorded (no study, or a package without a build time).  The date is not in
+# it: it is only in the banner's "Generated" line, which the checksum leaves out.
+.code_hash_env <- function() {
+  b <- .code_hash_rec$builds
+  if (is.null(.code_context$root) || !length(b) || !all(nzchar(b))) return(NULL)
+  c(.maker_env(), list(opts = .code_context$opts, layout = study_layout(), generator = .setup_generator(),
+                       standards = .report_standards(), ard = .ard_standards()))
 }
 
 # `expr` evaluated as one pass over a study's programs: what else they are
@@ -196,8 +199,8 @@
 }
 
 # The record's file as another R process left it (.runs_state_bg_start(),
-# #1204) taken in: its entries added to this session's (the session's own
-# kept first), then written -- not the session's alone written over it
+# #1204) taken in: its entries added to this session's (of one key the
+# session's own), then written -- not the session's alone written over it
 .code_hash_take_file <- function() {
   f <- .code_hash_rec$file
   if (is.null(f) || !file.exists(f)) return(invisible())
@@ -207,7 +210,9 @@
   for (prog in names(disk)) {
     e <- mine[[prog]] %||% list()
     add <- disk[[prog]][setdiff(names(disk[[prog]]), names(e))]
-    mine[[prog]] <- utils::head(c(e, add), .code_hash_keep)
+    # (its newest first: it was made for the study as it is now, and must not
+    # fall off behind the older ones of a full record)
+    mine[[prog]] <- utils::head(c(utils::head(add, 1L), e, add[-1L]), .code_hash_keep)
   }
   .code_hash_rec$entries <- mine
   .code_hash_rec$dirty <- TRUE
