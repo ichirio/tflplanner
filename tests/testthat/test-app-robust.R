@@ -869,6 +869,7 @@ test_that("the tabs hidden while no study is open share their value with no tab 
 })
 
 test_that("a study opened has its first report open at once, before the page's chooser has it", {
+  local_home()
   s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(s))
   first <- output_ids(s$planner)[1L]
@@ -913,6 +914,7 @@ test_that("a study opened has its first report open at once, before the page's c
 })
 
 test_that("a study without reports opens with none, and the chooser on every row", {
+  local_home()
   s <- suppressMessages(sample_study_copy())
   for (id in output_ids(s$planner)) s$planner <- remove_output(s$planner, id)
   suppressMessages(save_study(s))

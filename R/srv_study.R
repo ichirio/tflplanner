@@ -323,6 +323,7 @@
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
+    tgt_sent(NULL)
     .use_study(NULL)
     bump()
   }
