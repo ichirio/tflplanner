@@ -911,3 +911,19 @@ test_that("a study opened has its first report open at once, before the page's c
     expect_identical(output$page_form$html, form)
   })))
 })
+
+test_that("a study without reports opens with none, and the chooser on every row", {
+  s <- suppressMessages(sample_study_copy())
+  for (id in output_ids(s$planner)) s$planner <- remove_output(s$planner, id)
+  suppressMessages(save_study(s))
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    session$setInputs(target = .all_rows, nav = "study", step = "data")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(nrow(session$userData$rv$p$outputs), 0L)
+    session$setInputs(nav = "make")
+    expect_null(session$userData$current())
+    # (the page's "Choose a report above ...")
+    expect_identical(output$report_kind, "")
+  })))
+})
