@@ -12,16 +12,19 @@
   # run ending must not draw the list again (#9184), but a list drawn for
   # another reason has the runs as they are.
   marks_memo <- new.env()
-  # (it hashes every report's ARD inputs: seconds for a big study.  Worked
-  # out once a tab that shows the marks is opened -- the report list, Make
-  # a report, Review -- and from then on; till then the rows have the runs'
-  # marks only.  With no tabs -- a session without the page -- as before)
+  # (the marks hash every report's ARD inputs: seconds for a big study.  The
+  # list is on Make a report and Review: made when one of them is opened,
+  # and from then on.  With no tabs -- a session without the page -- at once)
   reports_seen <- shiny::reactiveVal(FALSE)
   shiny::observe({
     if (reports_seen()) return()
     nav <- input$nav
-    if (is.null(nav) || nav %in% c("outputs", "make", "review")) reports_seen(TRUE)
+    if (is.null(nav) || nav %in% c("make", "review")) reports_seen(TRUE)
   })
+  # (another study opened from a tab without the list: none again)
+  shiny::observeEvent(study_open(), {
+    if (!is.null(input$nav) && !input$nav %in% c("make", "review")) reports_seen(FALSE)
+  }, priority = 100)
   picker_rows <- shiny::reactive({
     rv$ver
     rv$status_ver
@@ -30,17 +33,26 @@
     seen <- reports_seen()
     p <- shiny::isolate(rv$p)
     if (is.null(p) || !has_study()) return(.report_rows(new_planner()))
+    shiny::req(seen)
     # the ARD's state and the runs' from the latest official runs, read from
     # their files
     # (study_status() writes every program again: slow for a big study)
     # (the rows of the reports an edit changed alone, R/report_marks.R)
-    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), seen, rv$status_ver,
-                                          marks_memo$rows)
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = rv$status_ver,
+                                          was = marks_memo$rows)
     d <- marks_memo$rows$d
     mark_clock$n <- mark_clock$n + 1
     attr(d, "seq") <- mark_clock$n
     d
   })
+  # Made ahead behind the study's list (behind_run()), a few reports at a
+  # time: Make a report opened ends what is left.  TRUE: none left
+  marks_ahead <- function() {
+    if (shiny::isolate(reports_seen())) return(TRUE)
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = shiny::isolate(rv$status_ver),
+                                          was = marks_memo$rows, secs = 0.1)
+    !length(marks_memo$rows$todo)
+  }
   # The rows as the list at the left (and the Check tab's) shows them: a moment after an edit or a
   # save, when what was edited is on the screen (every report's row is worked
   # out again for them).  At once when a study is opened or its reports are
@@ -51,11 +63,12 @@
   list_ids <- p_part(function(p) p$outputs$output_id)
   list_edit <- shiny::reactive({
     p_list()
-    list(rv$ver, rv$status_ver, reports_seen())
+    list(rv$ver, rv$status_ver)
   })
   list_edit_late <- if (list_late_ms > 0) shiny::debounce(list_edit, list_late_ms)
   list_rows <- if (is.null(list_edit_late)) picker_rows else shiny::reactive({
     list_edit_late()
+    reports_seen()
     study_open()
     list_ids()
     has_study()

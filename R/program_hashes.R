@@ -196,8 +196,8 @@
 }
 
 # The record's file as another R process left it (.runs_state_bg_start(),
-# #1204) taken in: its entries added to this session's (the session's own
-# kept first), then written -- not the session's alone written over it
+# #1204) taken in: its entries added to this session's (of one key the
+# session's own), then written -- not the session's alone written over it
 .code_hash_take_file <- function() {
   f <- .code_hash_rec$file
   if (is.null(f) || !file.exists(f)) return(invisible())
@@ -207,7 +207,9 @@
   for (prog in names(disk)) {
     e <- mine[[prog]] %||% list()
     add <- disk[[prog]][setdiff(names(disk[[prog]]), names(e))]
-    mine[[prog]] <- utils::head(c(e, add), .code_hash_keep)
+    # (its newest first: it was made for the study as it is now, and must not
+    # fall off behind the older ones of a full record)
+    mine[[prog]] <- utils::head(c(utils::head(add, 1L), e, add[-1L]), .code_hash_keep)
   }
   .code_hash_rec$entries <- mine
   .code_hash_rec$dirty <- TRUE

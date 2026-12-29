@@ -95,6 +95,17 @@ test_that("the session's start veils the page till the server has been idle a se
   expect_match(html, "html.rp-starting body::before { visibility: visible; }", fixed = TRUE)
 })
 
+test_that("a study being opened keeps the veil and the mark till its list has its rows", {
+  # (the server is idle for a moment between its first answer and the list)
+  js <- .updating_js
+  expect_match(js, "addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); })", fixed = TRUE)
+  expect_match(js, "$(document).on('draw.dt', '#outputs'", fixed = TRUE)
+  expect_match(js, "$(document).on('shiny:disconnected', opened);", fixed = TRUE)
+  html <- as.character(app_ui())
+  expect_match(html, "html.rp-opening body::after { visibility: visible;", fixed = TRUE)
+  expect_match(html, "html.rp-opening body::before { visibility: visible; }", fixed = TRUE)
+})
+
 test_that("the study's fields and their tokens are tflspec's list", {
   f <- tflspec::tfl_study_fields()
   expect_identical(.study_fields(), f$key[f$type == "text"])

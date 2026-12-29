@@ -598,14 +598,7 @@ study_ard_rows <- function(study, output_id) {
 # fingerprint).  NA for one that cannot be worked out.  Kept by each report's
 # own part of the definition (.ard_hashes()).
 .ard_hash_variants <- function(study, ids) {
-  cl <- .study_codelists(study$planner)
-  first <- .ard_fp_spec(study)
-  same <- function(x) identical(unclass(x), unclass(first))
-  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
-                                                 .ard_fp_spec(study, FALSE, FALSE))))
-  h <- lapply(seq_along(vs), function(k) tryCatch(
-    .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
-    error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
+  h <- lapply(.ard_hash_readings(study), .ard_hashes_as, ids = ids)
   out <- stats::setNames(lapply(ids, function(id) {
     x <- vapply(h, function(y) unname(y[[id]]), "")
     if (is.na(x[[1L]])) NA_character_ else unique(x)
@@ -614,6 +607,30 @@ study_ard_rows <- function(study, output_id) {
   k <- if (length(ids) > 1L) which(is.na(vapply(out, `[`, "", 1L)))
   out[k] <- lapply(ids[k], function(id) .ard_hash_variants(study, id)[[1L]])
   out
+}
+
+# The fingerprints made ahead, one report in one reading at a time (0.1 s each
+# for a big study): the parts there are, and one of them made.  They are kept
+# (.ard_hashes()): who asks for all of them later does not wait
+.ard_hash_parts <- function(study) {
+  r <- .ard_hash_readings(study)
+  unlist(lapply(.ard_report_ids(study$planner), function(id) lapply(r, function(x) list(id = id, reading = x))),
+         recursive = FALSE)
+}
+.ard_hash_part <- function(part) .ard_hashes_as(part$reading, part$id)
+
+# (the readings of the definition; the fingerprints of `ids` in one of them)
+.ard_hash_readings <- function(study) {
+  cl <- .study_codelists(study$planner)
+  first <- .ard_fp_spec(study)
+  same <- function(x) identical(unclass(x), unclass(first))
+  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
+                                                 .ard_fp_spec(study, FALSE, FALSE))))
+  lapply(seq_along(vs), function(k) list(spec = unclass(vs[[k]]), dir = study$path, codelists = cl, tag = paste0("v", k)))
+}
+.ard_hashes_as <- function(r, ids) {
+  tryCatch(.ard_hashes(r$spec, ids, r$dir, r$codelists, tag = r$tag),
+           error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids))
 }
 
 .ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]
