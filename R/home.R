@@ -623,6 +623,7 @@ studies_root <- function(home = tflplanner_home()) {
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner),
+       refused = if (length(study$refused)) as.list(study$refused),
        # (in one order: the folder's list and a save's differ in it; none for
        # a planner whose files do not read: .study_of_state() then has none)
        text = if (length(text)) text[order(names(text), method = "radix")])

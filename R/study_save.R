@@ -253,6 +253,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .code_hash_flush()
   .save_step("before commit")
   still_mine()
+  study$refused <- as.character(c(names(study$unwritten), setdiff(names(study$held$why), names(study$unwritten))))
   .write_state(study, home, save = job$id)
   done <- TRUE
   .save_step("committed")

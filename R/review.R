@@ -662,11 +662,14 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 }
 
 # P03: a report no program can be written for from its definition: a save leaves
-# its program as it was, a run leaves it out
+# its program as it was, a run leaves it out.  Looked at are those the last save could not
+# write (`refused`), alone: another edited since is told by its save, one that a
+# newer package cannot write by the next save or run.  To make every report's
+# program here took 100 s for 200 of them
 .rule_p03 <- function(study) {
   root <- study$path
-  if (is.null(root) || !dir.exists(root)) return(NULL)
-  why <- .code_hash_pass(.programs_refused(study$planner, root))
+  if (is.null(root) || !dir.exists(root) || !length(study$refused)) return(NULL)
+  why <- .code_hash_pass(.programs_refused(study$planner, root, study$refused))
   .review_bind(unname(Map(function(id, e) {
     .rv_row("P03", id, "programs", report_info(study$planner, id)$program, "", args = conditionMessage(e))
   }, names(why), why)))

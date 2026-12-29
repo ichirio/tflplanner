@@ -544,11 +544,14 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
             class = "rtfstudy")
 }
 
-# (the study's fields and its view; its spec is its files')
+# (the study's fields and its view; its spec is its files'.  `refused`: the ids of
+# the reports whose program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  .new_study(st$path, meta, .planner_from_state(st))
+  s <- .new_study(st$path, meta, .planner_from_state(st))
+  s$refused <- as.character(unlist(st$refused))
+  s
 }
 
 # The study as its state has it, whatever its folder's files say now: with
