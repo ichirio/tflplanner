@@ -55,6 +55,11 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     n <- new.env()
     counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"))
     counted("tflspec", n, ".rp_ard_code")
+    # (nothing unsaved: a switch would be asked about first)
+    saved <- function() {
+      rv$saved <- rv$p
+      for (i in 1:5) session$elapse(500)
+    }
     switched <- function() {
       session$setInputs(target = "T-SW-1")
       session$elapse(500)
@@ -63,7 +68,7 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
       session$elapse(500)
       unlist(as.list(n, all.names = TRUE))
     }
-    session$setInputs(target = "T-SW-2")
+    saved()
     few <- switched()
     expect_gt(length(few), 100L)
     p <- rv$p
@@ -73,6 +78,7 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
       p <- .spec_add_output(p, o, label = id, population = "SAF")
     }
     rv$p <- p
+    saved()
     many <- switched()
     more <- many - ifelse(names(many) %in% names(few), few[names(many)], 0L)
     expect_identical(names(many)[more >= 3L], character())
@@ -204,24 +210,27 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
   skip_on_cran()
   s <- switch_study(local_home())
   told <- character()
-  card <- NULL
+  card <- function() stop("made up")
   groups <- .tpl_card_groups
   local_mocked_bindings(.tpl_card_groups = function(...) if (is.null(card)) groups(...) else card())
   suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) {
     session$sendCustomMessage <- function(type, message) told <<- c(told, type)
     app_server(input, output, session, s)
   }, {
+    # (the first report, opened with the study)
     session$setInputs(nav = "make", step = "content", content_nav = "content")
+    expect_identical(intersect(told, c("rp-tpl-mode", "rp-report-ready")), c("rp-tpl-mode", "rp-report-ready"))
+    expect_error(output$tpl_card, "made up")
     of <- function(id, with) {
       told <<- character()
       card <<- with
       session$setInputs(target = id)
       intersect(told, c("rp-tpl-mode", "rp-report-ready"))
     }
-    expect_identical(of("T-SW-1", function() stop("made up")), c("rp-tpl-mode", "rp-report-ready"))
+    expect_identical(of("T-SW-2", function() stop("made up")), c("rp-tpl-mode", "rp-report-ready"))
     expect_error(output$tpl_card, "made up")
     # (one that waits for a value is not there yet: the cover stays till it is)
-    expect_identical(of("T-SW-2", function() shiny::req(FALSE)), "rp-tpl-mode")
+    expect_identical(of("T-SW-1", function() shiny::req(FALSE)), "rp-tpl-mode")
     card <<- NULL
     session$setInputs(tpl_switch_cancel = 1)
     expect_match(output$tpl_card$html, "tpl_bound_content", fixed = TRUE)

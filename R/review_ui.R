@@ -89,13 +89,14 @@ review_ui <- function(id, lang = "en") {
   # safe: the rules judge the view's sheets (tfl_review_spec()); nothing is written
   one <- .sheets_only(list(planner = p$outputs, ard = p$ard, listing = p$lf), output_id)
   facts <- review_facts(study, read = FALSE)
-  key <- list(one, facts)
+  key <- list(one, facts, .series_copy_state(study$path))
   if (identical(kept$key, key)) return(kept$rows)
   # (the rows its spec says too: the part of the view is no edit of it)
   p[c("outputs", "ard", "lf")] <- one[c("planner", "ard", "listing")]
   p <- .spec_rebase(p, study$meta)
-  r <- tflspec::tfl_review_spec(ard = one$ard)
-  r <- .review_with_data(r, .review_data_rows(ard = one$ard, facts = facts), facts)
+  # (by the ARD methods of the study's copy of its series, as .review_planner())
+  r <- .with_study_catalogs(study$path, .review_with_data(
+    tflspec::tfl_review_spec(ard = one$ard), .review_data_rows(ard = one$ard, facts = facts), facts))
   kept$rows <- .review_language(.review_off(.review_bind(list(r, .rules_ard_list(p)))), lang)
   kept$key <- key
   kept$rows
