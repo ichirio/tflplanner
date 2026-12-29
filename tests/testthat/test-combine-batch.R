@@ -211,11 +211,12 @@ test_that("what is kept is never old: the SPEC, tflspec's options or its build c
   expect_true(known())
   # a title, at the same size and time
   f <- file.path(s$path, "spec", "outputs", "DM.yml")
-  was <- readLines(f)
+  # (its bytes: writeLines() gives other line ends on Windows)
+  was <- readBin(f, "raw", file.size(f))
   at <- file.mtime(f)
-  writeLines(sub("^kind: table", "kind: figure", was), f)
+  writeLines(sub("^kind: table", "kind: figure", readLines(f)), f)
   expect_false(known())
-  writeLines(was, f)
+  writeBin(was, f)
   Sys.setFileTime(f, at)
   expect_true(known())
   # a file added
