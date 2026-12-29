@@ -6,4 +6,5 @@
 "Search: ID, title, population, data","検索: ID・タイトル・解析対象集団・データ"
 "%d errors, %d to check, %d to set by hand","エラー %d・要確認 %d・手で設定 %d"
 "The last preview failed (see Preview).","最後のプレビューが失敗しました（プレビューで確かめてください）。"
-"The reports are being checked","帳票をチェックしています"
+"Not checked, or changed since the last check (Check tab)","まだチェックしていないか、前回のチェックの後に変更があります（［チェック］タブ）"
+"Not checked","未チェック"

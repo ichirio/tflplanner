@@ -310,8 +310,7 @@ srv_figure_page.R,tables,14
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3
-srv_report_list.R,swallowed,1
-srv_report_list.R,tables,6
+srv_report_list.R,tables,5
 srv_series.R,suppressed,1
 srv_study.R,suppressed,8
 srv_study.R,swallowed,14
