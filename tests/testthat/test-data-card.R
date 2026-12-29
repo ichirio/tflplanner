@@ -692,8 +692,7 @@ test_that("a badge says the file the value is written in, by tflspec's record; n
 
 test_that("in the app: a value picked is saved where the base template's default is another one since", {
   dc_server_report("TDC10")
-  s <- open_study("TDC10")
-  base <- .tpl_copy_file(s$path, "tflspec_v1/t_summary")
+  base <- .tpl_copy_file(open_study("TDC10")$path, "tflspec_v1/t_summary")
   y <- readLines(base, encoding = "UTF-8")
   at <- grep("^  page_by:", y)
   at <- at + match(TRUE, grepl("^    default: ~", y[-seq_len(at)]))
@@ -701,6 +700,8 @@ test_that("in the app: a value picked is saved where the base template's default
   writeLines(y, base, useBytes = TRUE)
   writeLines(c("spec_version: 3", "name: own_leaf", "label: Own", "extends: t_summary"),
              file.path(dirname(base), "own_leaf.yml"))
+  # (opened with the copy as it is now: a save stops on files changed since)
+  s <- open_study("TDC10")
   nm <- "tflspec_v1/own_leaf"
   s$planner <- add_output(s$planner, "T-OWN", "Own title", type = "table", template = list(
     name = nm, by = "TRT01A", population = "SAF", continuous = "AGE"))
@@ -712,6 +713,14 @@ test_that("in the app: a value picked is saved where the base template's default
     y[at] <- "    default: ~"
     writeLines(y, base, useBytes = TRUE)
     session$setInputs(tpl_tflspec_v1_own_leaf__page_by = "SEX")
-    expect_identical(as.character(.tpl_of(session$userData$rv$p, "T-OWN")$args$page_by), "SEX")
+    picked <- function(p) as.character(.tpl_of(p, "T-OWN")$args$page_by)
+    expect_identical(picked(session$userData$rv$p), "SEX")
+    # ... and is there still once the changed files are read, and in the file
+    # (the first save may stop on them, asking for that)
+    session$setInputs(save = 1)
+    session$setInputs(spec_reload_m = 1)
+    expect_identical(picked(session$userData$rv$p), "SEX")
+    session$setInputs(save = 2)
+    expect_identical(picked(open_study("TDC10")$planner), "SEX")
   })
 })
