@@ -260,3 +260,69 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     expect_identical(told, list(1, 2, 3, 4))
   }))
 })
+
+test_that("reports chosen in the study's list draw no card; Make a report opened draws its open step once, of the last one", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  cards <- scopes <- character()
+  filled <- .tpl_filled
+  scope <- .cards_scope_set
+  local_mocked_bindings(
+    # (asked once by each card of a step)
+    .tpl_filled = function(p, id, ...) {
+      cards <<- c(cards, id)
+      filled(p, id, ...)
+    },
+    .cards_scope_set = function(output = NULL, study = NULL) {
+      scopes <<- c(scopes, output$id)
+      scope(output, study)
+    })
+  modes <- list()
+  suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) if (type == "rp-tpl-mode") modes[[length(modes) + 1L]] <<- message
+    app_server(input, output, session, s)
+  }, {
+    card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
+    session$setInputs(nav = "outputs", step = "content", content_nav = "content")
+    cards <<- scopes <<- character()
+    modes <<- list()
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1", "T-SW-2", "T-SW-1")) {
+      session$setInputs(target = id)
+      # (nor does the page's question for the next step draw one)
+      session$setInputs(tpl_step_next = list(id = id, n = length(modes)))
+      expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
+      expect_match(card("tpl_card_head"), "Loading ...", fixed = TRUE)
+    }
+    expect_identical(cards, character())
+    expect_identical(scopes, character())
+    # (nor does the page wait for one)
+    expect_length(modes, 5L)
+    expect_false(any(vapply(modes, function(m) m$loading, NA)))
+    # the tab: its step and the head whole, the page waiting; the others not yet
+    session$setInputs(nav = "make")
+    expect_identical(cards, "T-SW-1")
+    expect_identical(scopes, "T-SW-1")
+    expect_match(card("tpl_card"), "tpl_bound_content", fixed = TRUE)
+    expect_false(grepl("Loading ...", card("tpl_card_head"), fixed = TRUE))
+    expect_match(card("tpl_card_data"), "Loading ...", fixed = TRUE)
+    expect_true(modes[[length(modes)]]$loading)
+    for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-SW-1", n = 10 + i))
+    expect_match(card("tpl_card_data"), "tpl_bound_data", fixed = TRUE)
+    # away and back with nothing new: nothing drawn, nothing waited for
+    cards <<- character()
+    n <- length(modes)
+    session$setInputs(nav = "outputs")
+    session$setInputs(nav = "make")
+    expect_identical(cards, character())
+    expect_length(modes, n)
+    # another report and the first one again, both from the list: drawn once more
+    session$setInputs(nav = "outputs")
+    session$setInputs(target = "T-SW-2")
+    session$setInputs(target = "T-SW-1")
+    expect_identical(cards, character())
+    session$setInputs(nav = "make")
+    expect_identical(cards, "T-SW-1")
+    expect_match(card("tpl_card"), "tpl_bound_content", fixed = TRUE)
+  }))
+})
