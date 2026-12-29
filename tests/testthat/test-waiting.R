@@ -104,9 +104,13 @@ test_that("a listing's preview pressed right after an edit is made with it", {
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(vars = "USUBJID", label = "Subject"))
   suppressMessages(new_study("WT4", planner = p))
   made <- NULL
-  local_mocked_bindings(preview_listing = function(x, output_id, ...) {
-    made <<- c(made, lf_rows(x$planner, "listings", output_id)$where)
-    character()
+  # (the preview is made in an R of its own: what is handed to it is looked at)
+  start <- .own_r_start
+  local_mocked_bindings(.own_r_start = function(fun, args, ...) {
+    if (identical(fun, ".listing_preview")) {
+      made <<- c(made, lf_rows(args$study$planner, "listings", args$id)$where)
+    }
+    start(fun, args, ...)
   })
   shiny::testServer(server_for("WT4"), {
     lf <- session$userData$lf_env
