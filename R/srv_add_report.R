@@ -1714,8 +1714,11 @@
       return(NULL)
     }
     again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
-                 rv$ard_ver %||% 0)
-    list(id = id, code = tpl_data_code(), again = again)
+                 rv$press_ver)
+    code <- tpl_data_code()
+    # (an ARD made anew makes them again only where they read it: a new
+    # report's preview is still being made behind when they are asked for)
+    list(id = id, code = code, again = c(again, if (isTRUE(code$ard)) rv$ard_ver))
   })
   tpl_data_late <- shiny::debounce(tpl_data_ask, 300)
   tpl_data_want <- shiny::reactive({

@@ -168,6 +168,8 @@
     trial_presses[[id]] <<- n
     trial_drop(c(id, paste0("+", id)))
     set_job(id, "preview")
+    # (the data step's datasets are made again too)
+    rv$press_ver <- rv$press_ver + 1L
     # (the study as it is at this press: the RTF is made from it, whatever is
     # edited while it is put together)
     trial_after(list(id = id, step = "preview", n = n, path = rv$study$path,
