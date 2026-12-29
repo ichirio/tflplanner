@@ -199,7 +199,7 @@ first_table.R,tables,4
 form_live.R,tables,1
 home.R,suppressed,1
 home.R,swallowed,6
-home.R,tables,23
+home.R,tables,22
 i18n.R,swallowed,1
 latest_run.R,suppressed,1
 latest_run.R,swallowed,7
@@ -279,8 +279,8 @@ spec_source.R,pasted_code,1
 spec_source.R,suppressed,6
 spec_source.R,swallowed,7
 spec_yaml.R,pasted_code,1
-spec_yaml.R,swallowed,3
-spec_yaml.R,tables,6
+spec_yaml.R,swallowed,1
+spec_yaml.R,tables,5
 srv_add_report.R,swallowed,10
 srv_add_report.R,tables,5
 srv_ard_analysis.R,swallowed,7
@@ -328,13 +328,11 @@ study_ars.R,tables,2
 study_codelists.R,suppressed,3
 study_codelists.R,swallowed,1
 study_codelists.R,tables,2
-study_merge.R,swallowed,1
-study_merge.R,tables,15
 study_registry.R,suppressed,1
 study_registry.R,swallowed,2
 study_registry.R,tables,2
 study_save.R,swallowed,2
-study_save.R,tables,3
+study_save.R,tables,2
 study_settings.R,tables,1
 study_setup.R,pasted_code,1
 study_setup.R,swallowed,3
@@ -349,7 +347,6 @@ study.R,swallowed,2
 study.R,tables,2
 template_groups.R,swallowed,1
 template_new_report.R,swallowed,2
-template_new_report.R,tables,1
 template_report.R,pasted_code,3
 template_report.R,suppressed,2
 template_report.R,swallowed,27

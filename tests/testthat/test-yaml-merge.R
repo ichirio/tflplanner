@@ -86,3 +86,10 @@ test_that("a toc.yml with no report: the last one taken away and the first one a
   back <- .yaml_lines_changed(with[-1L], none)
   expect_identical(as.character(back), with[-1L])
 })
+
+test_that("a part that does not read by itself (a quoted text's line that begins with #) is a merge that cannot be done", {
+  new <- c("a: 'x # y'", "c: 2")
+  out <- .yaml_lines_changed(new, c("a: \"x", "  # y\"", "c: 1"))
+  expect_identical(as.character(out), new)
+  expect_match(attr(out, "unmerged"), "do not read by themselves", fixed = TRUE)
+})

@@ -82,6 +82,8 @@ test_that("the old form changes no report, a text typed just before the choice r
   idle(3000)
   js("$('#nav a[data-value=study]').tab('show'); true")
   expect_true(wait_for("/OTHER/.test($('#studies tbody').text())", 10))
+  # (the tab's other table too: its first draw is none of those counted below)
+  expect_true(wait_for("$('#series_list tbody tr').length > 0", 60))
   js("$('#studies tbody tr').attr('data-old', 1); $('#nav a[data-value=make]').tab('show'); true")
   idle()
   js("Shiny.setInputValue('refresh_studies', 1, {priority: 'event'}); true")
