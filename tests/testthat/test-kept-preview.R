@@ -69,14 +69,20 @@ test_that("what a preview is made from: another at each thing the table is made 
 })
 
 # the app on a study whose tables' ARDs are there; `at$made` counts the tables made,
-# `at$open`: the column header's designer is unfolded
+# `at$sent` the drawings of whole tables, `at$open`: the column header's designer is unfolded
 kept_app <- function(s, at, expr) {
   one <- .preview_spec_pages
   two <- .preview_content_pages
+  html <- preview_html
   seen <- function() at$made <- (if (is.null(at$made)) 0L else at$made) + 1L
   local_mocked_bindings(
     .preview_spec_pages = function(...) { seen(); one(...) },
     .preview_content_pages = function(...) { seen(); two(...) },
+    preview_html = function(pages, max_pages = 3L, ...) {
+      # (the page step's picture has the first page alone)
+      if (max_pages > 1L) at$sent <- (if (is.null(at$sent)) 0L else at$sent) + 1L
+      html(pages, max_pages = max_pages, ...)
+    },
     .out_seen = function(session, id) isTRUE(at$open))
   suppressWarnings(suppressMessages(shiny::testServer(
     function(input, output, session) app_server(input, output, session, s), {{ expr }})))
@@ -139,6 +145,22 @@ test_that("a table is made only while it is looked at, once, and shown again wit
     session$setInputs(target = ids[1L], nav = "make", step = "content", content_nav = "content")
     expect_match(settled(session, output), "<table", fixed = TRUE)
     expect_null(at$made)
+    # an edit beside the table on the screen: the new one, made once and drawn
+    # once (in the pane and in its dialog at full size)
+    rv <- session$userData$rv
+    a <- .tpl_of(rv$p, ids[1L])$args
+    a$col_header <- lapply(.header_arg_read(rv$p, ids[1L], NULL)$auto, function(x) {
+      if (identical(x$text, "Characteristic")) x$text <- "Said anew"
+      x
+    })
+    at$sent <- NULL
+    rv$p <- .write_report_population(rv$p, ids[1L], NULL, output = .tpl_output(rv$p, ids[1L], a))
+    expect_match(settled(session, output), "Said anew", fixed = TRUE)
+    expect_identical(at$made, 1L)
+    expect_identical(at$sent, 2L)
+    # (nothing left to ask about)
+    rv$saved <- rv$p
+    at$made <- NULL
     # the page step of one with none kept: made, once
     session$setInputs(step = "page", target = ids[2L])
     settled(session, output)

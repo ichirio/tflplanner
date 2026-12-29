@@ -43,9 +43,12 @@
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
   output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  # (the open report's: an edit that leaves them as they are does not send the
+  # table of before again, ahead of its own)
+  pv_missing <- .changed_only(function() tpl_missing_items(current()))
   builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
-    miss <- tpl_missing_items(current())
+    miss <- pv_missing()
     if (length(miss)) return(tpl_missing_alert(miss))
     loading <- shiny::div(class = "small text-muted", t("Loading ..."))
     pv <- preview_now()
