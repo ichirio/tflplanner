@@ -317,6 +317,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
                        ard_code, fixed = TRUE)
     } else {
       rows <- NULL
+      print <- .ard_print(study, output_id, own = TRUE)
       f_make <- file.path(tmp, "make_ard.R")
       f_made <- file.path(tmp, "ard_made.rds")
       f_objs <- file.path(tmp, "objects.rds")
@@ -445,9 +446,14 @@ fetch_ard <- function(study, output_id, timeout = 300,
 # definition's (tflspec's hash: the analyses, their data, populations and
 # datasets, the study's settings and own functions, the code lists), its
 # data code (the report's own, or the code that reads its ARD), its
-# rework, the study's setup, and the data files' sizes and times.  Kept
-# with the ARD read (fetch_ard()); another now: the ARD is outdated.
-.ard_print <- function(study, output_id) {
+# rework, the study's setup, and the data files' sizes and times; after a
+# "|" the program and the setup the SPEC gives now (R/ard_made_from.R).
+# Kept with the ARD read (fetch_ard()); another now: the ARD is outdated.
+# `was`: the one to compare with; the program is not worked out when the
+# part before the "|" is another one already (an edit just made).  `own`:
+# of an ARD made by the SPEC's own program (a preview's, run_ard()'s), where
+# a run would use one edited by hand.
+.ard_print <- function(study, output_id, was = NULL, own = FALSE) {
   p <- study$planner
   o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
@@ -467,10 +473,12 @@ fetch_ard <- function(study, output_id, timeout = 300,
   info <- file.info(files)
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
-  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .report_setup_hash(study$path),
+  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .setup_code_print(study$path),
            .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
            data, .ard_packages_print(study, c(code, proc %||% "")))
-  .md5_lines(txt)
+  txt <- .md5_lines(txt)
+  if (!is.null(was) && !startsWith(was, txt)) return(txt)
+  paste(txt, .ard_made_print(.ard_made_now(study, output_id), output_id, own), sep = "|")
 }
 
 # What a figure's or a listing's preview is made from, to say when it has
@@ -586,10 +594,7 @@ ard_raw <- function(study, output_id, rows = FALSE, home = tflplanner_home()) {
 ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id, home),
                               home = tflplanner_home()) {
   if (is.null(meta)) return("missing")
-  if (is.null(meta$print) || !identical(meta$print, .ard_print(study, output_id))) {
-    return("outdated")
-  }
-  "current"
+  if (!is.null(meta$print) && .ard_print_current(study, output_id, meta$print)) "current" else "outdated"
 }
 
 # ----------------------------------------------------------- filling
