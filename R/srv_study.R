@@ -329,6 +329,9 @@
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
+    # (no report is open without its study: what reads it before current_now()
+    # is asked would stop, and the session with it)
+    current(NULL)
     .use_study(NULL)
     bump()
   }
@@ -347,6 +350,21 @@
       unfinished(e)
       NULL
     })
+  }
+  # A report the server chooses: a study opened (its first), one added or
+  # copied.  It is the one chosen (target(), current()) from here on, not from
+  # when the page has it back: what the page's chooser still says till then --
+  # nothing yet, the report before (`was`) -- is no choice (#440)
+  tgt_sent <- shiny::reactiveVal(NULL)
+  report_choose <- function(id) {
+    rv$want <- id
+    was <- shiny::isolate(input$target)
+    tgt_sent(if (length(id) == 1L && !is.na(id) && !identical(id, was)) list(id = id, was = was))
+  }
+  # (while the study has it)
+  tgt_pick <- function() {
+    id <- tgt_sent()$id
+    if (!is.null(id) && id %in% rv$p$outputs$output_id) id
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
@@ -385,7 +403,7 @@
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    rv$want <- output_ids(s$planner)[1L]
+    report_choose(output_ids(s$planner)[1L])
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
@@ -765,7 +783,7 @@
       # defined further down -- called, not taken, here)
       # (`item`: a card of the builder to bring into view, a verb's name)
       open_report = function(id, item = NULL) shiny::withReactiveDomain(session, {
-        rv$want <- id
+        report_choose(id)
         shiny::updateSelectInput(session, "target", selected = id)
         go("tables")
         if (length(item) == 1L && !is.na(item) && nzchar(item)) {
@@ -2439,26 +2457,10 @@
     })
 
   # -- the report chosen in the sidebar --------------------------------
-  # (a report the server chose -- added, copied: after_id_change() -- not
-  # come back from the page yet is the one: drawn again meanwhile, the
-  # list must not send the page's old one -- the report before would be
-  # drawn between, #440)
-  tgt_sent <- new.env()
+  # (the page's word: the server's own choice, report_choose(), is over)
   shiny::observeEvent(input$target, {
-    tgt_sent$v <- NULL
+    if (!input$target %in% c("", tgt_sent()$was)) tgt_sent(NULL)
   }, priority = 200)
-  # (the pick, while it is the page's news: none once the page shows it or
-  # after 3 s -- the page sends nothing when it already showed that report)
-  tgt_pick <- function() {
-    v <- tgt_sent$v
-    if (is.null(v)) return(NULL)
-    if (identical(shiny::isolate(input$target), v) ||
-        difftime(Sys.time(), tgt_sent$t %||% Sys.time(), units = "secs") > 3) {
-      tgt_sent$v <- NULL
-      return(NULL)
-    }
-    v
-  }
   # The list is drawn again at every change of the study (rv$ver).  It says
   # which report is chosen only when the server chooses one itself -- the
   # first fill (the start report), a report added or copied (rv$want, the
@@ -2473,7 +2475,7 @@
     rv$ver
     p <- shiny::isolate(rv$p)
     ids <- if (is.null(p)) character() else output_ids(p)
-    pick <- tgt_pick()
+    pick <- shiny::isolate(tgt_pick())
     cur <- pick %||% shiny::isolate(input$target)
     ch <- if (is.null(p)) c("-" = .all_rows) else
       stats::setNames(list(

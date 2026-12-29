@@ -11,10 +11,9 @@ test_that("switching studies does not write one report's editor into another", {
                       description = "first")
     session$setInputs(studies_rows_selected = 2L, open_study = 1L)
     expect_equal(rv$study$meta$study_id, "S2")
-    # the sidebar moves to B first; the text box's echo of what the server
-    # put there while no report was chosen arrives after it (debounced)
+    # B is open with the study; the text box's echo of what the server put
+    # there arrives after the sidebar's (debounced)
     session$setInputs(target = "B")
-    session$setInputs(process_code = "", description = "")
     session$setInputs(process_code = "b <- 2", description = "second")
     expect_equal(rv$p$outputs$process_code, "b <- 2")
     expect_equal(rv$p$outputs$description, "second")
