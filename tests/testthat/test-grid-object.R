@@ -1308,3 +1308,20 @@ test_that("a change of a report's file left out at opening: the lines kept for i
   expect_kept(out, id)
   expect_kept(suppressMessages(open_study("SAMPLE-01", home = g$home)), id)
 })
+
+# (the app's save holds a refused report back and saves the rest: a kept row is
+# nothing it could save beside it)
+test_that("a refused report and a kept row alone: the app's save stops and says the report", {
+  skip_on_cran()
+  g <- grid_study()
+  g <- grid_saved(g, g$s$planner)
+  p <- rows_added(g$s$planner, "variables", "T-14-1-1C", list(c(label = "no variable yet")))$p
+  args <- list(continuous = "AGE", value_labels = list(SEX = "Woman"))
+  g$s$planner <- .spec_add_output(p, tflspec::tfl_output(
+    "T-VL", "table", template = list(name = "tflspec_v1/t_dm_baseline", args = args)))
+  was <- spec_bytes(g$s$path)
+  e <- tryCatch(suppressMessages(.save_study(g$s, g$home, hold = TRUE)), error = identity)
+  expect_s3_class(e, "error")
+  expect_identical(e$refused_report, "T-VL")
+  expect_identical(spec_bytes(g$s$path), was)
+})
