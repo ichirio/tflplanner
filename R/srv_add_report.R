@@ -240,21 +240,25 @@
       }
     }
     list(
-      # Make a report's list: the ARD definitions' hashes, then the marks
-      hashes = each(function() .ard_hash_parts(current_study()), .ard_hash_part), marks = marks_ahead,
-      # the programs' states (Runs): a process started when they are not known
+      # the programs' states (Runs) and the ARD programs' checksums: a process
+      # started when they are not known
       states = function() {
         runs_wait()
         runs_asked(dir)
         TRUE
       },
+      # Make a report's list: the ARD definitions' hashes, then the marks -- at
+      # the end while that process works, whose checksums they are told by
+      hashes = each(function() .ard_hash_parts(current_study()), .ard_hash_part),
+      marks = function() runs_wait() || marks_ahead(),
       # the packages and the functions' definitions, when the study was opened
       # before they were read; the table cards' definitions
       shared = function() .warm_shared_one(study = TRUE),
       cards = each(function() grep("^(table_plan|plan_)", names(tflspec::tfl_schema()), value = TRUE), .schema_of),
       # the study's templates (#1086: the dialog's first opening then reads
       # none of them, .tpl_warm())
-      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)))
+      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)),
+      marks_left = function() !runs_wait() && marks_ahead())
     # (not here: what checks the study's whole ARD definition -- the ARD step's
     # check, the setup files of a data step's result.  One call of over a
     # second: made when that tab is opened)
