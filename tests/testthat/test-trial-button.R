@@ -181,6 +181,7 @@ test_that("a second report pressed at once: each has its own run, state and RTF"
       repeat {
         later::run_now(0.2)
         session$flushReact()
+        session$elapse(200)
         if (.trial_state(s, report)$state != "none") break
         if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("no run of ", report)
       }
