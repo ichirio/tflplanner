@@ -74,7 +74,7 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
   # the company's: the standard's library() lines, under a line saying when
   co <- readLines(company_file(s))
   expect_match(co[1L], "^# The company's code [(]programs/company_setup.R[)]")
-  expect_match(co[2L], paste0("0\\.1.* on ", format(Sys.Date())))
+  expect_match(co[2L], paste0("series tflspec_v1[)] on ", format(Sys.Date())))
   expect_true(all(c("library(cards)", "library(dplyr)", "library(rtfreporter)") %in% co))
   # the user's: comments only
   expect_true(all(grepl("^#|^$", readLines(user_file(s)))))
@@ -364,8 +364,6 @@ test_that("setup_code: read as written, indentation kept, checked", {
             "study_label <- \"{STUDY_ID}\"  ")
   r <- read_standards(write_std(code))$setup_code
   expect_identical(r$code, c(code[1:4], "", code[6]))
-  expect_identical(setup_code("ABC-1", list(setup_code = r))[6],
-                   "study_label <- \"ABC-1\"  ")
   # a workbook without the sheet keeps the built-in one
   s <- b
   s$setup_code <- NULL
@@ -381,16 +379,11 @@ test_that("setup_code: read as written, indentation kept, checked", {
   expect_error(setup_tflplanner(standards = write_std(c("library(cards)", q))),
                "curly quotes.*line\\(s\\) 2 \\(Excel row\\(s\\) 3\\)")
   expect_error(.check_setup_code("x <- \u2018a\u2019"), "straight quotes")
-  # installed, a new study's company_setup.R is a copy of them
+  # installed, a new study does not use them (its series' are its code:
+  # test-series-setup.R)
   suppressMessages(setup_tflplanner(standards = write_std(code)))
-  st <- new_study("ABC-105")
-  txt <- readLines(company_file(st))
-  expect_true("    formatC(x, digits = 2, format = \"f\")" %in% txt)
-  expect_true("study_label <- \"ABC-105\"  " %in% txt)
-  # the standards changing later: a finished study's company_setup.R stays
-  suppressMessages(setup_tflplanner(standards = write_std("library(dplyr)")))
-  st <- save_study(st)
-  expect_identical(readLines(company_file(st)), txt)
+  st <- suppressMessages(new_study("ABC-105"))
+  expect_false(any(grepl("study_label|formatC", readLines(company_file(st)))))
 })
 
 test_that("an existing study gets its setup files on its first save", {

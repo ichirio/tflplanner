@@ -244,11 +244,12 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 
 # the study a session starts on, read from its folder now; NULL (the last
 # study, as with no study given) when it cannot be opened any more.  A save
-# of it that did not finish: that condition, for the app to say
+# of it that did not finish, several series in it: that condition, for the
+# app to say
 .session_study <- function(path) {
   if (is.null(path)) return(NULL)
   tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e,
-           error = function(e) NULL)
+           tflplanner_several_series = function(e) e, error = function(e) NULL)
 }
 
 # Stop the app once no browser tab is left: a tab that closes starts a

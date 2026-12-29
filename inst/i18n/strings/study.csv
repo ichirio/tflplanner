@@ -314,3 +314,4 @@
 "Close anyway","このまま閉じる"
 "Open anyway","このまま開く"
 "The study was saved, but not report %s: its change is still unsaved.","試験は保存しましたが、帳票 %s は保存していません。その変更は未保存のままです。"
+"The setup code of the company standards (sheet setup_code) is not used: a study starts with its series' own. Put your lines into %s of the series %s.","会社標準のセットアップコード（シート setup_code）は使いません: 試験は、そのシリーズのセットアップコードで始まります。変えた行は、%s（シリーズ %s）に書いてください。"

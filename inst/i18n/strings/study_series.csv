@@ -1,4 +1,6 @@
 "en","ja"
 "The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.","試験の元になるテンプレートシリーズ。試験にコピーされ（spec/series/）、試験の帳票のテンプレートとスタイルはそのコピーです。"
-"A study with its own copy of the series gives the new study that copy, as it is.","シリーズのコピーを持つ試験をコピーすると、そのシリーズのコピーがそのまま新しい試験に入ります。"
 "The study has no copy of the template %s: copy it into the study first (tfl_copy_templates()).","この試験にはテンプレート %s のコピーがありません。先に試験にコピーしてください（tfl_copy_templates()）。"
+"The sample study is made with this series.","サンプル試験はこのシリーズで作ります。"
+"The new study gets the copied study's series, as it is there.","新しい試験には、コピー元の試験のシリーズがそのまま入ります。"
+"The study folder %s has several template series: %s. A study uses one: leave the one its reports use in spec/series/, move the others out of the study, then open it again.","試験フォルダ %s に複数のテンプレートシリーズがあります: %s。1 つの試験で使うシリーズは 1 つです。帳票が使うものだけを spec/series/ に残し、ほかは試験フォルダの外へ移してから、もう一度開いてください。"

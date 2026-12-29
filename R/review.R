@@ -163,8 +163,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #' @noRd
 review_problems <- function(x, output_id = NULL, facts = NULL,
                             lang = tflplanner_language()) {
-  r <- .review_planner(x, facts)
-  r <- .review_narrow(r, output_id)
+  r <- .review_narrow(.review_planner(x, facts), output_id)
   .review_language(.review_off(r), lang)
 }
 
@@ -190,6 +189,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # The review of a planner: tflspec's rules on its sheets, and the report
 # list's own
 .review_planner <- function(p, facts = NULL) {
+  # (by the ARD methods of the study's copy of its series)
+  dir <- p$spec$study$dir
+  if (is.null(dir) || .spec_is_view_dir(dir)) dir <- .code_context$root
+  .with_study_catalogs(dir, .review_planner_rules(p, facts))
+}
+.review_planner_rules <- function(p, facts) {
   st <- p$study[!is.na(p$study)]
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review
