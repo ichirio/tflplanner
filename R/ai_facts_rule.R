@@ -390,10 +390,14 @@
 
 # A message of the check or of a build as the AI may have it: the sentences
 # of a known form first (.ai_values_listed()), then whatever value of the
-# data is still in it (.ai_rest_said())
-.ai_values_said <- function(msg, study_dir) {
+# data is still in it (.ai_rest_said()).  A subject's id goes first, by the
+# ids' own rule (.ai_ids_numbers(), .ai_no_subjects()), in every sentence.
+# `ids`: .ai_subject_ids()'s list, from a caller that has read it
+.ai_values_said <- function(msg, study_dir, ids = NULL) {
   msg <- as.character(msg)
   if (all(is.na(msg) | !nzchar(msg))) return(msg)
+  if (is.null(ids) && !is.null(study_dir)) ids <- .ai_subject_ids(study_dir)
+  if (!is.null(ids)) msg <- .ai_no_subjects(.ai_ids_numbers(msg, ids), ids["subject"])
   # (the data are read once a call)
   got <- NULL
   facts <- function() {
@@ -499,40 +503,52 @@
   .ai_facts_memo$functions
 }
 
-# A sentence of no known form: a value of the data stays in it when two
-# subjects share it in some variable or a code list names it, and is
-# "(a value)" when one subject has it or its variable is free text.  Names are
-# never replaced: variables, datasets, parameter codes, functions, arguments,
-# and any word of the study's own files or of the draft (.ai_known_words()).
-# What is looked at: a text in quotes; a word of the data (a letter in it,
-# three characters or more) wherever it stands; a shorter one and a number
-# after "value", "level", "group" or "at".  What cannot be told falls towards
-# replacing: a quoted text that is a piece of one subject's value, and, when
-# not all the datasets could be read, any quoted text that is no name
+# A sentence of no known form: only what is proven shared stays.  A value is
+# proven when two subjects share it in some variable or a code list names it,
+# as it is written.  Names always stay: variables, datasets, parameter codes,
+# functions, arguments, and any word of the study's own files or of the draft
+# (.ai_known_words()).  What is looked at:
+#   - a text in quotes: "(a value)" unless proven or a name; a list in it
+#     ("A, B and C") piece by piece;
+#   - a word of one subject's value (a letter in it, three characters or
+#     more), wherever it stands;
+#   - after "value", "level", "group", "at", "=" or "of", a list piece by
+#     piece: a piece with a digit in it is "(a value)" unless proven, a name or
+#     a count ("3 records", "2 of 5", "N = 9"); a shorter word of one
+#     subject's value too (not after "of")
 .ai_rest_said <- function(msg, study_dir, data) {
+  # (no study folder: no data whose values a sentence could hold)
   todo <- which(!is.na(msg) & nzchar(msg))
-  if (!length(todo)) return(msg)
+  if (!length(todo) || is.null(study_dir)) return(msg)
   told <- lapply(data$sets, attr, "told")
   one <- function(k) unique(unlist(lapply(told, `[[`, k), use.names = FALSE))
   codes <- unlist(lapply(data$codelists, .ai_list_codes), use.names = FALSE)
-  shared <- tolower(c(one("shared"), codes))
-  alone <- one("alone")
   # (a flag's Y and N are no subject's words)
-  alone <- alone[!tolower(alone) %in% c(shared, "y", "n")]
-  if (!length(alone) && !isTRUE(data$unread)) return(msg)
+  shared <- tolower(c(one("shared"), codes, "y", "n"))
+  alone <- one("alone")
+  alone <- alone[!tolower(alone) %in% shared]
   names <- tolower(c(one("names"), data$names, .ai_function_names()))
   known <- NULL
   # (which of `v` are names, or words of the study's own files)
   is_name <- function(v) {
-    if (is.null(known)) known <<- if (is.null(study_dir)) "" else .ai_known_words(study_dir)
+    if (is.null(known)) known <<- .ai_known_words(study_dir)
     tolower(v) %in% names | .ai_known_label(v, known)
   }
   of_one <- tolower(alone)
-  quoted_alone <- function(v) {
+  proven <- function(v) {
     v <- trimws(v)
-    low <- tolower(v)
-    if (!nzchar(v) || low %in% shared || v %in% c("<subject>", "<value>") || is_name(v)) return(FALSE)
-    low %in% of_one || isTRUE(data$unread) || (nchar(v) >= 4L && any(grepl(low, of_one, fixed = TRUE)))
+    !nzchar(v) || tolower(v) %in% shared || v %in% c("<subject>", "<value>", .ai_a_value) || is_name(v)
+  }
+  joins <- ",? and |,? or |, "
+  quoted_said <- function(q) {
+    v <- substr(q, 2L, nchar(q) - 1L)
+    if (proven(v)) return(q)
+    at <- gregexpr(joins, v)
+    piece <- regmatches(v, at, invert = TRUE)[[1L]]
+    ok <- vapply(piece, proven, NA)
+    if (tolower(trimws(v)) %in% of_one || length(piece) < 2L || !any(ok)) return(.ai_a_value)
+    piece[!ok] <- .ai_a_value
+    paste0(substr(q, 1L, 1L), paste0(piece, c(regmatches(v, at)[[1L]], ""), collapse = ""), substring(q, nchar(q)))
   }
   # (R's quotes and its backticks: a backticked text is a name unless it is
   # one subject's value)
@@ -541,25 +557,58 @@
   words <- alone[nchar(alone) >= 3L & grepl("[[:alpha:]]", alone)]
   # (the longest first: a text before a word of it)
   words <- words[order(-nchar(words))]
-  after <- paste0("(?i)(?<![A-Za-z0-9_])(?:values?|levels?|groups?|at)(?: is| are|:| =)? \\K",
-                  "[^ ,;:()\"'`]+?(?=$|[ ,;:()]|[.](?:$| ))",
-                  "(?! (?:records?|subjects?|patients?|values?|levels?|groups?)(?![A-Za-z]))")
-  replace <- function(s, rx, is_alone) {
+  # (a date written with its month's name is one piece; so are a time's and a
+  # thousand's signs)
+  piece <- paste0("(?!(?:values?|levels?|groups?|at|of|is|are)(?![A-Za-z0-9_]))",
+                  "(?:[0-9]{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -][0-9]{4}|",
+                  "[^ \n,;:()\"'`]", "(?:[^ \n,;:()\"'`]|:(?=[0-9])|,(?=[0-9]{3}(?![0-9])))*?",
+                  "(?=$|[ \n;()]|,(?![0-9]{3}(?![0-9]))|:(?![0-9])|[.](?:$|[ \n])))")
+  after <- paste0("(?i)(?:(?<![A-Za-z0-9_])(?:(?:values?|levels?|groups?|at)(?: is| are|:| ==?)?|(?<![0-9] )of)|",
+                  "(?<!(?<![A-Za-z0-9_])n) ==?) \\K", piece, "(?:(?:", joins, ")", piece, ")*")
+  # (what a number counts)
+  counted <- paste0("(?i)^ (?:records?|rows?|subjects?|patients?|participants?|values?|levels?|groups?|columns?|",
+                    "lines?|pages?|reports?|datasets?|variables?|files?|times?|characters?|decimals?|digits?)(?![A-Za-z])")
+  piece_said <- function(v, of) {
+    if (proven(v)) return(v)
+    if (grepl("[0-9]", v) || (!of && tolower(v) %in% of_one)) .ai_a_value else v
+  }
+  replace <- function(s, rx, said) {
     m <- gregexpr(rx, s, perl = TRUE)
     if (m[[1L]][1L] < 0L) return(s)
-    regmatches(s, m) <- list(vapply(regmatches(s, m)[[1L]], function(x) if (is_alone(x)) .ai_a_value else x, "",
-                                    USE.NAMES = FALSE))
+    regmatches(s, m) <- list(vapply(regmatches(s, m)[[1L]], said, "", USE.NAMES = FALSE))
+    s
+  }
+  # (the pieces after such a word; the last one may be a count)
+  after_said <- function(s) {
+    m <- gregexpr(after, s, perl = TRUE)[[1L]]
+    if (m[1L] < 0L) return(s)
+    len <- attr(m, "match.length")
+    # (from the last: the places before it stay where they are)
+    for (k in rev(seq_along(m))) {
+      found <- substr(s, m[k], m[k] + len[k] - 1L)
+      rest <- substring(s, m[k] + len[k])
+      # (after "of" alone, not "value of": a short word is the sentence's own)
+      before <- substr(s, 1L, m[k] - 1L)
+      of <- grepl("(?i)(?<![A-Za-z0-9_])of $", before, perl = TRUE) &&
+        !grepl("(?i)(?:values?|levels?|groups?|at) of $", before, perl = TRUE)
+      at <- gregexpr(joins, found)
+      v <- regmatches(found, at, invert = TRUE)[[1L]]
+      count <- logical(length(v))
+      count[length(v)] <- grepl(counted, rest, perl = TRUE)
+      v[!count] <- vapply(v[!count], piece_said, "", of = of)
+      s <- paste0(substr(s, 1L, m[k] - 1L), paste0(v, c(regmatches(found, at)[[1L]], ""), collapse = ""), rest)
+    }
     s
   }
   msg[todo] <- vapply(msg[todo], function(s) {
-    s <- replace(s, quoted, function(q) quoted_alone(substr(q, 2L, nchar(q) - 1L)))
+    s <- replace(s, quoted, quoted_said)
     s <- replace(s, "`[^`\n]+`", function(q) {
       v <- substr(q, 2L, nchar(q) - 1L)
-      tolower(v) %in% of_one && !is_name(v)
+      if (tolower(v) %in% of_one && !is_name(v)) .ai_a_value else q
     })
     here <- words[vapply(words, grepl, NA, x = s, fixed = TRUE)]
     for (w in here[!is_name(here)]) s <- gsub(.ai_word(w), .ai_a_value, s, perl = TRUE)
-    replace(s, after, function(v) tolower(v) %in% of_one && !is_name(v))
+    after_said(s)
   }, "", USE.NAMES = FALSE)
   msg
 }

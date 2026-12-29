@@ -537,8 +537,8 @@
   known <- NULL
   function(x, quoted = TRUE, values = TRUE) {
     if (!length(x) || !any(!is.na(x) & nzchar(x))) return(x)
-    if (values) x <- .ai_values_said(x, study_dir)
     if (is.null(ids)) ids <<- .ai_subject_ids(study_dir)
+    if (values) x <- .ai_values_said(x, study_dir, ids)
     if (quoted && is.null(known)) known <<- .ai_known_words(study_dir)
     .ai_ids_counted(.ai_no_subjects(.ai_ids_numbers(x, ids), ids, if (quoted) known))
   }

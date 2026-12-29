@@ -690,6 +690,37 @@ test_that("a sentence of no known form: with data that cannot all be read, a quo
   expect_identical(said("\"WHITE\""), "\"WHITE\"")
 })
 
+test_that("a sentence of no known form: only a value found as it is written, and shared, stays", {
+  rest_mocks()
+  # rounded, a date written another way, two values joined, cut short
+  expect_identical(said("the value 41.0 of AGE and the value 41"), "the value (a value) of AGE and the value 41")
+  expect_identical(said("a mean of 51.2 at 05JAN2024, at 5 January 2024."), "a mean of (a value) at (a value), at (a value).")
+  expect_identical(said("level WHITE/41; AGE = 52.5"), "level (a value); AGE = (a value)")
+  expect_identical(said("no row for \"WHITE/ASIAN\", \"ASIA\" or '41.25'"), "no row for (a value), (a value) or (a value)")
+  # a list, piece by piece
+  expect_identical(said("the values WHITE, 12.345 and ASIAN"), "the values WHITE, (a value) and ASIAN")
+  expect_identical(said("not in \"Drug, 12.345 and Placebo\""), "not in \"Drug, (a value) and Placebo\"")
+  # counts, a shared number, a plain word of the sentence's own
+  s <- "2 of 9 rows (N = 9), a group of 3 subjects, at least one value of 41 is \"WHITE, ASIAN\""
+  expect_identical(said(s), s)
+})
+
+test_that("a subject's id is in no sentence that is said, of a known form or not", {
+  id <- sprintf("ZZ-9-%03d", 1:4)
+  made_up <- data.frame(USUBJID = id, SUBJID = sprintf("%04d", 1:4), ARM = c("Drug", "Drug", "Placebo", "Placebo"),
+                        stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(
+    .ai_study_facts_of = function(study_dir) list(sets = list(.ai_facts_of(made_up)), names = "ADSL"),
+    .ai_subject_ids = function(study_dir) c(.ai_ids_of(made_up), list(unread = character(), n = 1L)),
+    # (also when the study's own files hold it)
+    .ai_known_words = function(study_dir) paste(id, collapse = " "))
+  known <- said("The population flag ARM of ADSL has the values Drug, ZZ-9-001, not Y / N.")
+  unknown <- said("no baseline for ZZ-9-002, \"ZZ-9-003\" and subject 0004")
+  inside <- said("cannot write out/plot_ZZ-9-001.png (\"ZZ-9-004 has two rows\")")
+  for (x in c(known, unknown, inside)) expect_false(grepl("ZZ-9-00|0004", x), info = x)
+  expect_identical(unknown, "no baseline for <subject>, \"<subject>\" and subject <subject>")
+})
+
 test_that("the review's flag values go through the rule", {
   rest_mocks()
   expect_identical(said("The population flag ARM of ADSL has the values Drug, q, not Y / N."),

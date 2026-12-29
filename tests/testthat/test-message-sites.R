@@ -1,7 +1,9 @@
 # Every sentence of the checks and the helpers, as it goes to the AI: built
 # from the message calls of tflspec, tflplanner and the helpers, and from
 # tflspec's fixed sentences, with each pasted piece in turn a value one subject
-# of a made-up study has.  .ai_values_said() leaves none of them in
+# of a made-up study has, its id, and a number of it rounded.
+# .ai_values_said() leaves none of them in (the rounded number: none in quotes
+# or after a word that a value follows)
 
 # The calls in a function's body of one of `names`, each list(name, call)
 calls_of <- function(x, names) {
@@ -110,11 +112,14 @@ known_forms <- list(
 test_that("no sentence of a check or a helper lets a value one subject has through", {
   skip_on_covr()
   id <- sprintf("ZZ-9-%03d", 1:4)
-  made_up <- data.frame(USUBJID = id, PLACE = c("Quiet Harbour", "Zyxol", "North", "North"), stringsAsFactors = FALSE)
+  made_up <- data.frame(USUBJID = id, PLACE = c("Quiet Harbour", "Zyxol", "North", "North"),
+                        DOSE = c(73.4567, 12.5, 40, 40), stringsAsFactors = FALSE)
   testthat::local_mocked_bindings(
     .ai_study_facts_of = function(study_dir) list(sets = list(.ai_facts_of(made_up)), names = "ADSL"),
+    .ai_subject_ids = function(study_dir) c(.ai_ids_of(made_up), list(unread = character(), n = 1L)),
     .ai_known_words = function(study_dir) "")
-  values <- c("Quiet Harbour", "Zyxol")
+  rounded <- "73.46"
+  values <- c("Quiet Harbour", "Zyxol", id[1L], rounded)
   got <- list()
   # (a piece that stands against a word here is a word of its own in the
   # sentence that is written: the plural's s, the "x" of another piece)
@@ -158,6 +163,10 @@ test_that("no sentence of a check or a helper lets a value one subject has throu
   said <- .ai_values_said(built, "x")
   expect_gt(length(built), 500L)
   through <- mapply(grepl, value, said, MoreArgs = list(fixed = TRUE))
+  # (a number elsewhere in a sentence is the sentence's own)
+  as_value <- paste0("[\"'\u2018\u201c]", rounded, "|(?i)(?:values?|levels?|groups?|at|of|=)(?: is| are|:)? ", rounded)
+  through <- through & (value != rounded | grepl(as_value, said, perl = TRUE))
+  cat("rounded number elsewhere in a sentence:", sum(value == rounded & grepl(rounded, said, fixed = TRUE)), "of", sum(value == rounded), "\n")
   expect_identical(unique(said[through]), character())
   for (k in names(known_forms)) {
     met <- grepl(known_forms[[k]][1L], built, perl = TRUE)
