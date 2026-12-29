@@ -1693,20 +1693,22 @@
     if (length(parts) > 1L) later::later(function() tpl_setup_ahead(dir, parts[-1L]), 0.05)
   }
   # An edit of the report shown waits a moment for the next one; the step
-  # opened, or another report, is made at once (nothing is being typed)
+  # opened, or another report, is made at once (nothing is being typed).
+  # NULL: the step is not open, nothing is asked for
   tpl_data_ask <- shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
-    shiny::req(id, tabs, identical(input[[tabs]], "result"), identical(input$step, "data"))
+    if (is.null(tabs) || !shiny::isTruthy(id) || !identical(input[[tabs]], "result") || !identical(input$step, "data")) {
+      return(NULL)
+    }
     again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
                  rv$ard_ver %||% 0)
     list(id = id, code = tpl_data_code(), again = again)
   })
   tpl_data_late <- shiny::debounce(tpl_data_ask, 300)
   tpl_data_want <- shiny::reactive({
-    now <- tpl_data_ask()
-    # (the step was not open: nothing was asked for)
-    late <- tryCatch(tpl_data_late(), shiny.silent.error = function(e) NULL)
+    now <- shiny::req(tpl_data_ask())
+    late <- tpl_data_late()
     if (identical(late$id, now$id) && identical(late$again, now$again)) late else now
   })
   shiny::observeEvent(tpl_data_want(), {
