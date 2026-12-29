@@ -110,7 +110,7 @@ tb_change_by <- function(rv, id) {
   rv$ver <- rv$ver + 1L
 }
 
-test_that("a press draws the table once in each place that shows it, and not again when nothing is new", {
+test_that("a press draws the table once in each place when it is made anew, and not again when nothing is new", {
   id <- sample_for_add()
   drawn <- 0L
   real <- preview_html
@@ -139,8 +139,9 @@ test_that("a press draws the table once in each place that shows it, and not aga
     Sys.setFileTime(f, was - 86400)
     drawn <<- 0L
     press()
-    # (the content step and the page step, each on its pane and in its window)
-    expect_identical(drawn, 4L)
+    # (the content step and the page step, each on its pane and in its window:
+    # the last table dimmed while the ARD is made, then the new one)
+    expect_identical(drawn, 8L)
     drawn <<- 0L
     press()
     expect_identical(drawn, 0L)
@@ -589,6 +590,7 @@ test_that("one press works out this report only, each thing once, and draws no c
   asked$ids <- list()
   asked$own <- character()
   asked$writes <- 0L
+  test <- environment()
   note <- function(fn, id) asked$ids[[fn]] <- c(asked$ids[[fn]], if (is.null(id)) "(every report)" else id)
   shiny::testServer(server_for(id), {
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
@@ -624,7 +626,7 @@ test_that("one press works out this report only, each thing once, and draws no c
       .fetch_ard_start = function(study, output_id, ...) {
         note("run", output_id)
         fetch0(study, output_id, ...)
-      })
+      }, .env = test)
     x <- tb_press(session, s, "T-14-1-3", 1)
     expect_identical(x$state, "done")
     # one ARD made, the programs' texts once, one write of the run's files
