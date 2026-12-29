@@ -1687,18 +1687,20 @@ $(document).on('shiny:connected', function() {
   // content's (.result_tabs_css)
   function rpArdTabs(on) { $('body').toggleClass('rp-ard', !!on); }
   Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on); });
+  // a report being opened: its steps covered (at most 30 s), the busy mark on
+  function loading(cls) {
+    $('body').addClass(cls + ' rp-switching');
+    if (window.rpRingNow) window.rpRingNow();
+    clearTimeout(timer);
+    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+  }
   Shiny.addCustomMessageHandler('rp-tpl-mode', function(x) {
     if (x.id) document.body.setAttribute('data-rp-id', x.id);
     headCheck();
     $('body').toggleClass('rp-tpl', !!x.tpl);
     // (rp-ard-tabs says whether it makes an ARD once the report is known)
     if (!x.tpl) rpArdTabs(false);
-    if (x.loading) {
-      $('body').addClass('rp-switching');
-      clearTimeout(timer);
-      // (never left on: at most 30 s)
-      timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
-    }
+    if (x.loading) loading('');
   });
   Shiny.addCustomMessageHandler('rp-tpl-card-show', function(x) {
     setTimeout(function() {
@@ -1720,9 +1722,7 @@ $(document).on('shiny:connected', function() {
     var sz = sel && sel.selectize;
     if (!sz || !sz.items.some(function(v) { return !(sz.options[v] || {}).style; })) return;
     if ($(this).prop('disabled')) return;
-    $('body').addClass('rp-tpl rp-switching rp-adding');
-    clearTimeout(timer);
-    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+    loading('rp-tpl rp-adding');
   });
   // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
   // once the page is idle and its busy mark gone
