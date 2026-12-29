@@ -162,7 +162,7 @@
     }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
-    sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
+    sel <- match(shiny::isolate(tgt_pick() %||% input$target), v$output_id)
     # (a report adopted from the AI's draft: marked; its draft newer, said)
     ai <- .ai_adopted_marks(if (has_study()) shiny::isolate(rv$study$path), v$output_id)
     v$output_id <- paste0(htmltools::htmlEscape(v$output_id), .ai_mark_html(ai, t))

@@ -323,7 +323,6 @@
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
-    tgt_sent(NULL)
     .use_study(NULL)
     bump()
   }
@@ -353,7 +352,11 @@
     was <- shiny::isolate(input$target)
     tgt_sent(if (length(id) == 1L && !is.na(id) && !identical(id, was)) list(id = id, was = was))
   }
-  tgt_pick <- function() shiny::isolate(tgt_sent())$id
+  # (while the study has it)
+  tgt_pick <- function() {
+    id <- tgt_sent()$id
+    if (!is.null(id) && id %in% rv$p$outputs$output_id) id
+  }
   set_study <- function(s) {
     rv$adopting <- FALSE
     rv$draft_waits <- FALSE
@@ -2467,7 +2470,7 @@
     rv$ver
     p <- shiny::isolate(rv$p)
     ids <- if (is.null(p)) character() else output_ids(p)
-    pick <- tgt_pick()
+    pick <- shiny::isolate(tgt_pick())
     cur <- pick %||% shiny::isolate(input$target)
     ch <- if (is.null(p)) c("-" = .all_rows) else
       stats::setNames(list(

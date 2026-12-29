@@ -375,7 +375,7 @@
   shiny::observeEvent(input$outputs_q, .report_dt_set_search(session, "outputs", input$outputs_q))
   shiny::observeEvent(input$status_q, .report_dt_set_search(session, "status", input$status_q))
   # (the one the server has just chosen comes before what the page still says)
-  target <- shiny::reactive(.target_value(tgt_sent()$id %||% input$target))
+  target <- shiny::reactive(.target_value(tgt_pick() %||% input$target))
   current_now <- shiny::reactive({
     tg <- target()
     ids <- rv$p$outputs$output_id
@@ -415,7 +415,7 @@
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
     unsaved <- isTRUE(shiny::isolate(dirty()))
     lost <- length(shiny::isolate(leaving_loses())) > 0L
-    if (!(unsaved || lost) || !is.null(tgt_pick())) return(FALSE)
+    if (!(unsaved || lost) || !is.null(shiny::isolate(tgt_pick()))) return(FALSE)
     if (!identical(shiny::isolate(target()), v)) return(FALSE)
     # (asked already: the question stays until it is answered)
     if (identical(switch_to$v, v)) return(TRUE)
