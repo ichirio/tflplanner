@@ -480,21 +480,29 @@ test_that("in the app: a template row given another id: written as new_id, the r
 test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
   dc_server_report("TDC5")
   made <- 0L
-  fig_setup <- .fig_setup_code
-  local_mocked_bindings(.fig_setup_code = function(...) {
+  setup <- study_setup_code
+  local_mocked_bindings(study_setup_code = function(...) {
     made <<- made + 1L
-    fig_setup(...)
+    setup(...)
   })
   # (the R said to run on while `hold`: the test does not race it)
   hold <- TRUE
   going <- .rscript_going
   local_mocked_bindings(.rscript_going = function(w) hold || going(w))
+  runs <- 0L
+  start <- .report_data_glance_start
+  local_mocked_bindings(.report_data_glance_start = function(...) {
+    runs <<- runs + 1L
+    start(...)
+  })
   shiny::testServer(server_for("TDC5"), {
     dc_open(session, output)
     pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    # (opened: at once, and once)
     session$setInputs(table_right = "result")
-    session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
+    session$elapse(1000)
+    expect_identical(runs, 1L)
     hold <<- FALSE
     for (i in 1:120) {
       if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
@@ -508,10 +516,97 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     expect_gt(n, 0L)
     hold <<- TRUE
     session$setInputs(tpl_data_again = 1)
-    session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
     expect_identical(made, n)
+    session$elapse(1000)
+    expect_identical(runs, 2L)
+    # edits one after another: one run, once they pause
+    session$setInputs(tpl_dc1__where = "AGE >= 18")
+    session$setInputs(tpl_dc1__where = "AGE >= 65")
+    expect_identical(runs, 2L)
+    session$elapse(1000)
+    expect_identical(runs, 3L)
   })
+})
+
+test_that("in the app: a data step's result makes no other report's program for its setup files", {
+  dc_server_report("TDC8")
+  s <- open_study("TDC8")
+  tab <- "T-DC-1"
+  fig <- "F-DC-1"
+  add <- function(id, type, template) {
+    s$planner <<- add_output(s$planner, id, "Own title", type = type, template = template)
+  }
+  add(tab, "table", list(name = "tflspec_v1/t_summary", by = "TRT01A", population = "SAF", continuous = "AGE"))
+  for (id in c(fig, "F-DC-2")) {
+    add(id, "figure", list(name = "tflspec_v1/f_km", from = "ADTTE", param = "OS", by = "TRT01A", population = "SAF"))
+  }
+  suppressMessages(save_study(s))
+  expect_gt(length(.fig_setup_ids(s$planner)), 1L)
+  asked <- character()
+  files <- list()
+  libs <- .fig_libs
+  local_mocked_bindings(
+    .runs_state_warm = function() TRUE,
+    .fig_libs = function(p, output_id) {
+      asked <<- c(asked, output_id)
+      libs(p, output_id)
+    },
+    .report_data_glance_start = function(study, id, run, ..., setup) {
+      files[[id]] <<- list(names = names(setup), sources = any(grepl(.fig_setup_path(), run, fixed = TRUE)))
+      NULL
+    })
+  shiny::testServer(server_for("TDC8"), {
+    look <- function(id, tabs) {
+      asked <<- character()
+      do.call(session$setInputs, c(list(nav = "make", step = "data", target = id), stats::setNames(list("result"), tabs)))
+      for (i in 1:3) session$elapse(1000)
+    }
+    look(tab, "table_right")
+    expect_setequal(files[[tab]]$names, c(.study_setup_path(), .study_helpers_path()))
+    expect_identical(asked, character())
+    look(fig, "fig_right")
+    expect_type(files[[fig]]$names, "character")
+    expect_identical(.fig_setup_path() %in% files[[fig]]$names, files[[fig]]$sources)
+    expect_true(all(asked %in% fig))
+  })
+})
+
+test_that("the setup files of one report are kept until the study changes, never an old one", {
+  dc_server_report("TDC9")
+  s <- open_study("TDC9")
+  made <- character()
+  setup <- study_setup_code
+  fig <- .fig_setup_code
+  local_mocked_bindings(
+    study_setup_code = function(...) {
+      made <<- c(made, "study")
+      setup(...)
+    },
+    .fig_setup_code = function(p, ids) {
+      made <<- c(made, ids)
+      fig(p, ids)
+    })
+  kept <- new.env()
+  files <- function(p, id, run) .report_setup_files(p, s$meta, id, run, kept)
+  src <- sprintf("source(\"%s\")", .fig_setup_path())
+  a <- files(s$planner, "A", "x <- 1")
+  expect_named(a, c(.study_setup_path(), .study_helpers_path()))
+  expect_identical(files(s$planner, "B", "x <- 1"), a)
+  expect_identical(made, "study")
+  # (a figure's: its own packages alone, once)
+  figs <- .fig_setup_ids(s$planner)[1:2]
+  for (id in c(figs, figs)) expect_named(files(s$planner, id, src), c(names(a), .fig_setup_path()))
+  expect_identical(made, c("study", figs))
+  # another definition: made anew, with what it says now
+  p <- s$planner
+  p$setup <- "changed_setup <- 1"
+  b <- files(p, "A", "x <- 1")
+  expect_identical(made, c("study", figs, "study"))
+  expect_true(any(grepl("changed_setup <- 1", b[[1L]], fixed = TRUE)))
+  # one that cannot be written: none, the saved ones run
+  local_mocked_bindings(study_setup_code = function(...) stop("no"))
+  expect_identical(.report_setup_files(p, s$meta, "A", "x <- 1"), list())
 })
 
 test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
@@ -688,4 +783,30 @@ test_that("a badge says the file the value is written in, by tflspec's record; n
   b <- .with_badge_files(tip, as.character(from_badge("template:tflspec_v1/x")))
   expect_match(b, 'title="Written in x/y.yml"', fixed = TRUE)
   expect_false(grepl("Written in", as.character(from_badge("template:tflspec_v1/x")), fixed = TRUE))
+})
+
+test_that("in the app: a value picked is saved where the base template's default is another one since", {
+  dc_server_report("TDC10")
+  s <- open_study("TDC10")
+  base <- .tpl_copy_file(s$path, "tflspec_v1/t_summary")
+  y <- readLines(base, encoding = "UTF-8")
+  at <- grep("^  page_by:", y)
+  at <- at + match(TRUE, grepl("^    default: ~", y[-seq_len(at)]))
+  y[at] <- "    default: SEX"
+  writeLines(y, base, useBytes = TRUE)
+  writeLines(c("spec_version: 3", "name: own_leaf", "label: Own", "extends: t_summary"),
+             file.path(dirname(base), "own_leaf.yml"))
+  nm <- "tflspec_v1/own_leaf"
+  s$planner <- add_output(s$planner, "T-OWN", "Own title", type = "table", template = list(
+    name = nm, by = "TRT01A", population = "SAF", continuous = "AGE"))
+  suppressMessages(save_study(s))
+  shiny::testServer(server_for("TDC10"), {
+    session$setInputs(target = "T-OWN", nav = "make", step = "content", content_nav = "content")
+    expect_identical(.tpl_params(nm)$page_by$default, "SEX")
+    # the base alone changed, the app open
+    y[at] <- "    default: ~"
+    writeLines(y, base, useBytes = TRUE)
+    session$setInputs(tpl_tflspec_v1_own_leaf__page_by = "SEX")
+    expect_identical(as.character(.tpl_of(session$userData$rv$p, "T-OWN")$args$page_by), "SEX")
+  })
 })

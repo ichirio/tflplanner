@@ -116,6 +116,7 @@ test_that("a run is combined as it ran: titles, numbers and order of its own cop
   # a copy tflspec does not read (an older form), then none: the study's
   # SPEC, said by the list and in the run's record
   expect_identical(attr(r, "spec"), "run")
+  expect_identical(r$title[r$output_id == "NEW"], .report_short_title(s$planner, "NEW"))
   cat("no_such_key: 1\n", file = file.path(d, "spec", "outputs", "DM.yml"), append = TRUE)
   r <- combine_batch_reports(s, b)
   expect_identical(attr(r, "spec"), "study")
@@ -161,37 +162,120 @@ test_that("the Runs tab combines in an R process of its own and reads its result
   expect_false(.combine_bg_busy(key))
 })
 
-test_that("the run's list in its own R process, kept until the run's or the study's files change", {
+# A study of `ids` with an official run of them that has its copy of the SPEC
+cb_run <- function(id, ids = c("DM", "VS"), b = "20260101_100000_report") {
+  s <- cb_study(id)
+  for (i in ids) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(i, ".R")))
+  fake_run(s$path, b, ids = ids, files = stats::setNames(lapply(ids, cb_rtf), paste0("output/tfl/", ids, ".rtf")))
+  file.copy(file.path(s$path, c("study.yml", "spec")), file.path(s$path, "runs", b), recursive = TRUE)
+  open_study(s$path)
+}
+# tflspec's readings of a whole SPEC while `expr` runs, in this R
+cb_readings <- function(expr) {
+  n <- 0L
+  read <- .spec_titles_read
+  testthat::with_mocked_bindings(expr, .spec_titles_read = function(dir) {
+    n <<- n + 1L
+    read(dir)
+  })
+  n
+}
+
+test_that("what a SPEC says of its reports is made once for one content: a run finds what was made from the study", {
   local_home()
-  s <- cb_study("CB5")
-  for (id in c("DM", "VS")) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
+  s <- cb_run("CB5")
   b <- "20260101_100000_report"
-  fake_run(s$path, b, ids = c("DM", "VS"), files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
-                                                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
-  s <- open_study(s$path)
-  key <- .combine_bg_start(s, b, mode = "rows")
-  # (asked again while it works: the same job)
-  expect_identical(.combine_bg_start(s, b, mode = "rows"), key)
-  .combine_jobs[[key]]$px$wait(180000)
-  res <- .combine_bg_result(key)
-  expect_null(res$error)
-  expect_identical(res$rows, combine_batch_reports(s, b))
-  stamp <- .combine_rows_stamp(s, b)
-  expect_null(.combine_rows_cached(s, b))
-  .combine_rows_keep(s, b, res$rows, stamp)
-  expect_identical(.combine_rows_cached(s, b), res$rows)
-  # a report's file changed: worked out again
+  d <- file.path(s$path, "runs", b)
+  # made ahead from the study, in an R process of its own; asked again
+  # meanwhile, for the run too: the same job
+  key <- .spec_titles_ahead(s$path)
+  px <- .combine_jobs[[key]]$px
+  expect_identical(.spec_titles_ahead(d), key)
+  expect_identical(.combine_jobs[[key]]$px, px)
+  px$wait(180000)
+  expect_null(.combine_bg_result(key)$error)
+  expect_null(.spec_titles_ahead(s$path))
+  # the run's list: nothing read again, and the same as worked out here
+  expect_identical(cb_readings(r <- combine_batch_reports(s, b)), 0L)
+  x <- .spec_titles_kept(d)
+  expect_identical(x["rows"], .spec_titles_read(d))
+  expect_identical(r$title, c(x$rows$title, .report_short_title(s$planner, "AE"))[match(r$output_id, c(x$rows$output_id, "AE"))])
+})
+
+test_that("what is kept is never old: the SPEC, tflspec's options or its build changed, it is made anew; so is a file that does not read", {
+  local_home()
+  s <- cb_run("CB6")
+  known <- function() .spec_titles_known(.spec_titles_kept(s$path))
+  expect_false(known())
+  expect_identical(cb_readings(.spec_titles(s$path)), 1L)
+  expect_true(known())
+  # a title, at the same size and time
   f <- file.path(s$path, "spec", "outputs", "DM.yml")
-  Sys.setFileTime(f, Sys.time() + 5)
-  expect_null(.combine_rows_cached(s, b))
+  was <- readLines(f)
+  at <- file.mtime(f)
+  writeLines(sub("^kind: table", "kind: figure", was), f)
+  expect_false(known())
+  writeLines(was, f)
+  Sys.setFileTime(f, at)
+  expect_true(known())
+  # a file added
+  g <- file.path(s$path, "spec", "outputs", "ZZ.yml")
+  writeLines("id: ZZ", g)
+  expect_false(known())
+  unlink(g)
+  # an option, another build
+  withr::with_options(list(tflspec.made_up = 1), expect_false(known()))
+  local({
+    b <- .code_hash_rec$builds
+    on.exit(.code_hash_rec$builds <- b, add = TRUE)
+    .code_hash_rec$builds[["tflspec"]] <- "another"
+    expect_false(known())
+  })
+  expect_true(known())
+  # a kept file cut short
+  k <- .spec_titles_kept(s$path)$file
+  writeBin(as.raw(1:9), k)
+  expect_false(known())
+  expect_identical(cb_readings(x <- .spec_titles(s$path)), 1L)
+  expect_true(known())
+  # the SPEC changed while it was read: not kept
+  expect_error(.spec_titles_make(s$path, file.path(dirname(k), "x.rds"), "another"), "changed while it was read")
+  expect_false(file.exists(file.path(dirname(k), "x.rds")))
+  # the oldest go
+  local_mocked_bindings(.spec_titles_max = 2L)
+  old <- file.path(dirname(k), c("o1.rds", "o2.rds"))
+  for (i in 1:2) {
+    saveRDS(1, old[i])
+    Sys.setFileTime(old[i], Sys.time() - 1000 * (3 - i))
+  }
+  .spec_titles_make(s$path, k, x$md5)
+  expect_identical(file.exists(c(k, old)), c(TRUE, FALSE, TRUE))
+})
+
+test_that("the run's files are looked at each time: an RTF deleted, a program failed since are seen", {
+  local_home()
+  s <- cb_run("CB7")
+  b <- "20260101_100000_report"
+  st <- function() {
+    r <- combine_batch_reports(s, b)
+    r$state[match(c("DM", "VS"), r$output_id)]
+  }
+  expect_identical(st(), c("ok", "ok"))
+  unlink(file.path(s$path, "runs", b, "output", "tfl", "DM.rtf"))
+  expect_identical(st(), c("not made", "ok"))
+  f <- file.path(s$path, "runs", b, "run.csv")
+  r <- utils::read.csv(f, colClasses = "character")
+  r$status[r$output_id == "VS"] <- "ERROR"
+  utils::write.csv(r, f, row.names = FALSE)
+  expect_identical(st(), c("not made", "failed"))
 })
 
 test_that("the two lists: the run's good reports chosen, in tflspec's order; the others not choosable", {
   rows <- data.frame(output_id = c("DM", "AE", "VS"), number = c("Table 14.1.1", "Table 14.3.1", "Table 14.3.4"),
                      title = c("Demographics", "Adverse Events", "Vital Signs"),
-                     state = c("ok", "failed", "ok"), in_set = TRUE, stringsAsFactors = FALSE)
-  h <- as.character(.combine_panes(rows, sets = list(Safety = c("AE", "VS")),
-                                   sections = c(DM = "14.1", AE = "14.3", VS = "14.3")))
+                     section = c("14.1", "14.3", "14.3"), state = c("ok", "failed", "ok"), in_set = TRUE,
+                     stringsAsFactors = FALSE)
+  h <- as.character(.combine_panes(rows, sets = list(Safety = c("AE", "VS"))))
   right <- sub(".*id=\"cmb_right\"", "", h)
   left <- sub("id=\"cmb_right\".*", "", h)
   expect_true(regexpr("data-id=\"DM\"", right) < regexpr("data-id=\"VS\"", right))
@@ -211,7 +295,7 @@ test_that("the two lists: the run's good reports chosen, in tflspec's order; the
   expect_true(regexpr("<label for=\"batch_combine_book_page\"", f) < regexpr("<input id=\"batch_combine_book_page\"", f))
 })
 
-test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends the right list's order", {
+test_that("the Runs tab's dialog: what is kept is shown with it, no SPEC read and no process; Combine sends the right list's order", {
   local_home()
   s <- cb_study("CB4")
   for (id in c("DM", "VS", "AE")) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
@@ -222,7 +306,7 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
   # a report the run was asked for and left out
   cat("Not run  : AE\n", file = file.path(s$path, "runs", b, "batch.txt"), append = TRUE)
   s <- open_study(s$path)
-  .combine_rows_keep(s, b, combine_batch_reports(s, b), .combine_rows_stamp(s, b))
+  .spec_titles(s$path)
   said <- list()
   testthat::local_mocked_bindings(showNotification = function(ui, ..., type = "default") {
     said[[length(said) + 1L]] <<- list(text = paste(as.character(ui), collapse = ""), type = type)
@@ -242,9 +326,20 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     if (!is.null(r)) taken[[length(taken) + 1L]] <<- r
     r
   })
+  shown <- NULL
+  local_mocked_bindings(showModal = function(ui, session) shown <<- as.character(ui), .package = "shiny")
+  jobs <- 0L
+  job <- .combine_job
+  local_mocked_bindings(.combine_job = function(...) {
+    jobs <<- jobs + 1L
+    job(...)
+  })
   shiny::testServer(server_for("CB4"), {
-    session$setInputs(batch_combine = 1)
-    h <- paste(as.character(output$batch_combine_list$html), collapse = "")
+    expect_identical(cb_readings(session$setInputs(batch_combine = 1)), 0L)
+    expect_identical(jobs, 0L)
+    h <- paste(shown, collapse = "")
+    expect_no_match(h, "id=\"batch_combine_ok\"[^>]*disabled")
+    expect_match(h, "class=\"rp-cmb-room\"", fixed = TRUE)
     expect_match(h, "id=\"cmb_right\"", fixed = TRUE)
     expect_match(h, "AE", fixed = TRUE)
     # (the made-up run keeps no copy of its SPEC: said above the lists)
@@ -260,6 +355,46 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     expect_length(grep(paste0(" ", b, "$"), ls(.combine_jobs)), 0L)
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
+})
+
+test_that("the Runs tab's dialog with nothing kept: Combine can't be pressed till the lists are there; one process reads the SPEC", {
+  local_home()
+  s <- cb_run("CB8")
+  shown <- NULL
+  local_mocked_bindings(showModal = function(ui, session) shown <<- as.character(ui), .package = "shiny")
+  jobs <- character()
+  job <- .combine_job
+  local_mocked_bindings(.combine_job = function(key, ...) {
+    jobs <<- c(jobs, key)
+    job(key, ...)
+  })
+  # (held as if a run had just started and its titles were still being made)
+  go <- withr::local_tempfile()
+  hold <- withr::local_tempfile(lines = sprintf("while (!file.exists(%s)) Sys.sleep(0.05)",
+                                                deparse(normalizePath(go, "/", mustWork = FALSE))))
+  withr::with_envvar(c(R_PROFILE = hold), .spec_titles_ahead(s$path))
+  shiny::testServer(server_for("CB8"), {
+    session$setInputs(batch_combine = 1)
+    expect_match(paste(shown, collapse = ""), "id=\"batch_combine_ok\"[^>]*disabled")
+    # (its styles and the lists' room are there from the start: nothing moves when they come)
+    expect_match(paste(shown, collapse = ""), "<style>[^<]*[.]rp-cmb-opts")
+    expect_match(paste(shown, collapse = ""), "rp-cmb-room[^>]*id=\"batch_combine_list\"")
+    expect_match(paste(as.character(output$batch_combine_list$html), collapse = ""), "spinner-border")
+    expect_length(jobs, 1L)
+    # (closed meanwhile: its result is no one's; pressed again, the same process is waited for)
+    expect_match(paste(shown, collapse = ""), "batch_combine_closed", fixed = TRUE)
+    session$setInputs(batch_combine_closed = 1)
+    expect_null(output$batch_combine_list)
+    session$setInputs(batch_combine = 2)
+    expect_length(jobs, 1L)
+    file.create(go)
+    .combine_jobs[[jobs]]$px$wait(180000)
+    session$elapse(1000)
+    h <- paste(as.character(output$batch_combine_list$html), collapse = "")
+    expect_match(h, "id=\"cmb_right\"", fixed = TRUE)
+    expect_match(h, "disabled = false", fixed = TRUE)
+    expect_length(jobs, 1L)
+  })
 })
 
 test_that("a table whose analysis failed in the run is \"failed\" here as it is an error in the report list, and so is a figure that reads its ARD", {

@@ -52,7 +52,7 @@
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
-    if (isTRUE(pv$waiting)) return(shiny::div(class = "small text-muted", t("Loading ...")))
+    if (isTRUE(pv$card_first)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
@@ -105,11 +105,6 @@
     o <- p$outputs
     info <- lapply(o$output_id, function(id) report_info(p, id))
     type <- vapply(info, `[[`, "", "type")
-    # the ARD's state as the ARD step has it (worked out once, for both;
-    # a run in the background does not draw the table again for it)
-    st <- tryCatch(shiny::isolate(ard_state()), error = function(e) NULL)
-    ard_of <- if (!is.null(st)) st$state[match(o$output_id, st$output_id)] else
-      rep(NA_character_, nrow(o))
     # the datasets the report reads (lower case, as the files are named);
     # a step of its own code, said after them
     data <- vapply(seq_len(nrow(o)), function(i) {
@@ -122,9 +117,6 @@
       }
       txt
     }, "")
-    # the ARD's state, on hover
-    data_tip <- ifelse(is.na(ard_of), "",
-                       paste("ARD:", t(unname(.ard_state_labels[ard_of]))))
     # the title (the titles sheet's lines; without them, the report's
     # description), cut short in the list; whole on hover
     titles <- vapply(o$output_id, function(id) .report_title(p, id), "",
@@ -149,9 +141,41 @@
       how = vapply(o$output_id, function(id) .report_how(p$spec$outputs[[id]], t), "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
-      data = .cell_tip(data, data_tip),
+      data = .ard_tip_cell(o$output_id, data),
       stringsAsFactors = FALSE)
   })
+  # The ARD's state, on hover over a report's data, as the ARD step has it
+  # (worked out once, for both): told after the table is drawn.  Each report's
+  # definition is hashed for it, a little at a time, the page answering
+  # between; another list drawn meanwhile starts its own
+  ard_tips_n <- 0L
+  ard_tips_on <- function(n, parts = NULL) {
+    if (session$isClosed() || !identical(n, ard_tips_n) || !shiny::isolate(has_study())) return(invisible(NULL))
+    if (is.null(parts)) {
+      parts <- .behind_one("tips", shiny::isolate(.ard_hash_parts(current_study())), stopped = list())
+    }
+    if (length(parts)) {
+      left <- .behind_one("tips", .for_a_while(parts, .ard_hash_part), stopped = list())
+      later::later(function() ard_tips_on(n, left), 0.05)
+      return(invisible(NULL))
+    }
+    shiny::withReactiveDomain(session, {
+      # safe: no state is told then, as for a report without an ARD
+      st <- tryCatch(shiny::isolate(ard_state()), error = function(e) NULL)
+      if (!is.null(st) && nrow(st)) {
+        session$sendCustomMessage("ard-tips", as.list(stats::setNames(
+          paste("ARD:", t(unname(.ard_state_labels[st$state]))), st$output_id)))
+      }
+    })
+    invisible(NULL)
+  }
+  shiny::observe({
+    shiny::req(on_list(), has_study())
+    outputs_view()
+    p_ard()
+    n <- ard_tips_n <<- ard_tips_n + 1L
+    session$onFlushed(function() later::later(function() ard_tips_on(n), 0.05), once = TRUE)
+  }, priority = -20)
   output$outputs <- DT::renderDT({
     # (drawn for its own page only: a report added there opens the builder,
     # and the table is drawn when the list is opened next; the page left with
@@ -174,7 +198,7 @@
     # "Title" here is the report's title; t("Title") is the study's
     names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
                   t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
-    v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
+    v$.key <- .report_search_keys(.report_facts_kept(shiny::isolate(rv$p)), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
                   # a double click opens the report, as in the study list
                   callback = DT::JS(
@@ -404,8 +428,10 @@
   copy_ver <- shiny::reactiveVal(0L)
   # (read again only when the study's copy of its series changes: every
   # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  # (and for the page step, not when a study is opened)
   names_key <- NULL
   shiny::observe({
+    if (!step_open("page")) return()
     page_sheets()
     cv <- copy_ver()
     has_p <- !is.null(rv$p)
@@ -421,7 +447,7 @@
     if (!is.null(sp)) names_key <<- key
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
-  })
+  }, priority = 10)
   # (the report, passed on only when it changes: page_report() is worked out
   # again on every edit of the planner)
   page_report_now <- shiny::reactiveVal(NULL)

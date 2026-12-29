@@ -1252,7 +1252,10 @@
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
   d <- .series_copy_root(dir)
   if (!dir.exists(d)) return(NULL)
-  f <- sort(list.files(d, recursive = TRUE, full.names = TRUE))
+  .files_state(sort(list.files(d, recursive = TRUE, full.names = TRUE)))
+}
+# (files as they are now, by name, size and time)
+.files_state <- function(f) {
   fi <- file.info(f, extra_cols = FALSE)
   paste(f, fi$size, as.numeric(fi$mtime))
 }

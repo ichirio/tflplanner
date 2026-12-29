@@ -1,14 +1,12 @@
 # ============================================================================
 #  The light review made in an R process of its own (8-7-7-1, #1203)
 # ----------------------------------------------------------------------------
-#  The app reviews the study again 2 s after edits pause, after a save, an
-#  ARD made (R/srv_report_list.R).  In the session that took 3-4 s for a
-#  study of 100-200 reports, and the next click waited for counts that no
-#  edit needs.  In the app the review is made by a worker -- one R process
-#  kept for the session, its packages loaded and its memos (the rules'
-#  catalog, the last review, the spec's caches) kept from one review to the
-#  next -- and the list keeps the last counts till the new ones come.  The
-#  rows are study_review()'s own, made there as they are here.
+#  A review of a study of 100-200 reports takes 3-4 s.  In the app a check
+#  the user asks for (R/srv_report_list.R) is made by a worker -- one R
+#  process, started at the first check and kept for the session, its packages
+#  loaded and its memos (the rules' catalog, the last review, the spec's
+#  caches) kept from one to the next -- so that nothing on the screen waits
+#  for it.  The rows are study_review()'s own, made there as they are here.
 #
 #    .review_bg_on()     whether the app's reviews go to a worker
 #    .review_bg_new()    a session's worker (its process started at the
@@ -19,9 +17,9 @@
 #    .review_bg_stop()   the process stopped, its folder removed
 #    .review_bg_main()   the worker's loop (in the process)
 #
-#  After a review the same process goes on with what tflspec's check would
-#  stop on (tfl_check_findings()), a report at a time, when the user asks
-#  for a check (4-2-1-2-1): R/check_bg.R.
+#  After the review the same process goes on with what tflspec's check would
+#  stop on (tfl_check_findings()), a report at a time (4-2-1-2-1):
+#  R/check_bg.R.
 # ============================================================================
 
 # In the app (the tests' sessions review in the session, as before);

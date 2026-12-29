@@ -207,42 +207,78 @@ $(document).on('change', '[data-tfl-report] select', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
-  // after it began, off once it has been idle for 0.6 s -- so work in
+  // after it began, off once the server, asked when it is idle, says that
+  // nothing in sight is still to come (.settle_server()) -- so work in
   // several turns shows one steady mark, and a background poll (busy a
-  // moment now and then) shows none.  Only a turn busy for 0.15 s holds
-  // the mark on: a poll's moment (a few ms, 4 times a second while the
-  // review is made in the background) does not keep it on after the work
-  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null, keepT = null;
-  $(document).on('shiny:busy', function() {
-    busyNow = true;
-    clearTimeout(keepT);
-    keepT = setTimeout(function() {
-      keepT = null;
-      if (busyNow) { clearTimeout(offT); offT = null; }
-    }, 150);
-    if (!onT && !ring.contains('rp-ring')) {
-      onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
-    }
-  });
+  // moment now and then) shows none.  Something drawn in sight since the
+  // question: asked again
+  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null;
+  var asks = 0, askT = null, drew = false;
+  function onSoon() {
+    if (!busyNow || onT || window.rpLate || ring.contains('rp-ring')) return;
+    onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
+  }
+  $(document).on('shiny:busy', function() { busyNow = true; onSoon(); });
   // (window.rpLate: the server draws a step the user does not wait for,
-  // .tpl_js -- no mark, till the user does something: then as ever)
+  // .tpl_js -- no mark, till the user does something: then as ever.  Only what
+  // the user does: the page's own words to the server, a drawn step's fields
+  // among them, are no act)
   function rpNotLate() {
     if (!window.rpLate) return;
     window.rpLate = false;
-    if (busyNow && !onT && !ring.contains('rp-ring')) {
-      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
-    }
+    onSoon();
   }
   document.addEventListener('pointerdown', rpNotLate, true);
   document.addEventListener('keydown', rpNotLate, true);
-  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
+  ['input', 'drop'].forEach(function(k) {
+    document.addEventListener(k, function(e) { if (e.isTrusted) rpNotLate(); }, true);
+  });
+  // (another report chosen: on from the choice, not from the server's word --
+  // it may still be at work --, and on while the page covers the report's
+  // form or its step is not drawn yet, where the steps are on the screen)
+  function opening() {
+    var b = document.body.classList, s = document.getElementById('step');
+    return (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')) ||
+      (b.contains('rp-switching') && !!s && s.offsetParent !== null);
+  }
+  // (asked after the page's own word for the outputs drawn, rpKick; an idle
+  // server that does not answer in 5 s holds nothing)
+  function offSoon() {
+    if (offT || askT || !ring.contains('rp-ring')) return;
+    offT = setTimeout(function() {
+      offT = null;
+      if (opening() || window.rpKick) return offSoon();
+      drew = false;
+      askT = setTimeout(function late() {
+        if (busyNow) askT = setTimeout(late, 5000); else answered(true);
+      }, 5000);
+      Shiny.setInputValue('rp_settle', ++asks, {priority: 'event'});
+    }, 20);
+  }
+  function answered(lost) {
+    clearTimeout(askT);
+    askT = null;
+    if (opening() || (!lost && (drew || window.rpKick))) return offSoon();
+    ring.remove('rp-ring');
+    onSoon();
+  }
+  $(document).on('shiny:value shiny:error', function(e) {
+    if (e.target && e.target.offsetParent) drew = true;
+  });
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-settled', function(x) { if (askT && x.n === asks) answered(); });
+  });
+  window.rpRingNow = function() {
+    if (!opening()) return;
+    ring.add('rp-ring');
+    offSoon();
+  };
+  $(document).on('shown.bs.tab', window.rpRingNow);
   $(document).on('shiny:idle', function() {
     busyNow = false;
-    window.rpLate = false;
-    clearTimeout(keepT);
-    keepT = null;
-    if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
+    offSoon();
   });
+  $(document).on('shiny:disconnected', function() { busyNow = false; ring.remove('rp-ring'); });
   // (the session's start is the user's too: the page veiled from its load
   // till the server has been idle for a second -- the start's later steps,
   // the study opened, drawn too: the first screen usable -- or the
@@ -257,6 +293,23 @@ $(document).on('change', '[data-tfl-report] select', function() {
     done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
   });
   $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
+  // (a study being opened: from the server's first answer, which names the
+  // tab to show, till that tab's list has its rows.  The server is idle for a
+  // moment between the two.  Idle for 3 s with no list drawn: let go)
+  var openT = null;
+  function opened() { clearTimeout(openT); h.remove('rp-opening'); }
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); });
+    // (the Runs tab waits for its states: CSS rp-runs-wait)
+    Shiny.addCustomMessageHandler('rp-runs-wait', function(on) { h.toggle('rp-runs-wait', on === true); });
+  });
+  $(document).on('shiny:busy', function() { clearTimeout(openT); });
+  $(document).on('shiny:idle', function() {
+    clearTimeout(openT);
+    if (h.contains('rp-opening')) openT = setTimeout(opened, 3000);
+  });
+  $(document).on('draw.dt', '#outputs', function() { if (h.contains('rp-opening')) setTimeout(opened, 0); });
+  $(document).on('shiny:disconnected', opened);
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
@@ -370,11 +423,11 @@ $(document).on('shiny:connected', function() {
 // waited for some unrelated timer (seconds).  A word to the server once
 // they are bound starts that update.
 (function() {
-  var kick = null;
   $(document).on('shiny:bound', function(e) {
     if (e.bindingType !== 'output') return;
-    clearTimeout(kick);
-    kick = setTimeout(function() {
+    clearTimeout(window.rpKick);
+    window.rpKick = setTimeout(function() {
+      window.rpKick = null;
       Shiny.setInputValue('rp_kick', Date.now(), {priority: 'event'});
     }, 30);
   });

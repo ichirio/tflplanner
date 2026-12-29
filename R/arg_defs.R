@@ -18,18 +18,17 @@
 # copy when `study_dir` is given (tfl_arg_defs(study_dir =)), else from the
 # series folders.  NULL when tflspec has no tfl_arg_defs() or the call
 # stops (a template with no series file yet).  Read once a session
-# (.arg_defs_reset() forgets them; a study's copy again when its file
-# changes).  A function's are read in the open report's scope
-# (.in_cards_scope()): a function of its template's series (tflspec#1096)
-# has defs there only, kept by that scope.
+# (.arg_defs_reset() forgets them; a study's copy again when a definition
+# file of its series changes, .tpl_files_key()).  A function's are read in the
+# open report's scope (.in_cards_scope()): a function of its template's series
+# (tflspec#1096) has defs there only, kept by that scope.
 .arg_defs <- function(fn = NULL, template = NULL, study_dir = NULL) {
   if (is.null(fn) == is.null(template)) return(NULL)
   key <- if (!is.null(fn)) paste0("fn:", fn) else paste0("template:", template)
   sk <- if (!is.null(fn)) .cards_scope_key(fn)
   if (!is.null(sk)) key <- paste0(key, "@", sk)
   if (!is.null(template) && !is.null(study_dir)) {
-    f <- .tpl_copy_file(study_dir, template)
-    key <- paste0(key, "@", study_dir, "@", unname(tools::md5sum(f)))
+    key <- paste0(key, "@", study_dir, "@", .tpl_files_key(dirname(.tpl_copy_file(study_dir, template))))
   }
   if (exists(key, envir = .arg_defs_cache, inherits = FALSE)) {
     return(get(key, envir = .arg_defs_cache, inherits = FALSE))
