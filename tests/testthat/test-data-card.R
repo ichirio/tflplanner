@@ -489,12 +489,20 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
   hold <- TRUE
   going <- .rscript_going
   local_mocked_bindings(.rscript_going = function(w) hold || going(w))
+  runs <- 0L
+  start <- .report_data_glance_start
+  local_mocked_bindings(.report_data_glance_start = function(...) {
+    runs <<- runs + 1L
+    start(...)
+  })
   shiny::testServer(server_for("TDC5"), {
     dc_open(session, output)
     pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    # (opened: at once, and once)
     session$setInputs(table_right = "result")
-    session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
+    session$elapse(1000)
+    expect_identical(runs, 1L)
     hold <<- FALSE
     for (i in 1:120) {
       if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
@@ -508,9 +516,16 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     expect_gt(n, 0L)
     hold <<- TRUE
     session$setInputs(tpl_data_again = 1)
-    session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
     expect_identical(made, n)
+    session$elapse(1000)
+    expect_identical(runs, 2L)
+    # edits one after another: one run, once they pause
+    session$setInputs(tpl_dc1__where = "AGE >= 18")
+    session$setInputs(tpl_dc1__where = "AGE >= 65")
+    expect_identical(runs, 2L)
+    session$elapse(1000)
+    expect_identical(runs, 3L)
   })
 })
 
