@@ -102,26 +102,60 @@
   # redraw the form (closing it, losing the text being typed) at each edit.
   builder_case <- shiny::reactiveVal("none")
   shiny::observe(builder_case(builder_case_now()), priority = 100)
-  # A table whose rows are in the study ARD (made by an official run, the
-  # sample's for one) but not read for the builder yet: read them when its
-  # builder is opened -- no new ARD, only the reading (once a report).
-  auto_read <- new.env()
+  # A table whose ARD rows are kept (made by an official run, the sample's for
+  # one) but not read for the builder yet: read in an R of their own, started
+  # when its builder is opened (once a report); none kept: nothing starts.  The
+  # busy mark waits for it, `read_most` s at most -- less than the page waits
+  # for an answer (5 s, .updating_js), so nothing changes after the mark: the
+  # preview is drawn once, or its place says what to press
+  read_most <- 4
+  read_tried <- character()
+  read_now <- shiny::reactiveVal(NULL)
+  read_error <- shiny::reactiveVal(NULL)
+  .in_sight(session, "ard", function() !is.null(read_now()))
+  read_drop <- function() {
+    r <- shiny::isolate(read_now())
+    if (!is.null(r)) .fetch_ard_drop(r$job)
+  }
+  session$onSessionEnded(read_drop)
+  read_failed <- function(id, e) read_error(list(id = id, text = .error_text(e, t)))
   shiny::observe({
     # (again when a run ends, or the study ARD's status changes in one: the
     # ARD it made is read then)
     rv$status_ver
     ard_state_ver()
-    shiny::req(identical(active_page(), "builder"),
-               identical(builder_case(), "meta"))
-    id <- current()
-    if (isTRUE(auto_read[[id]])) return()
-    st <- tryCatch(.ard_status(shiny::isolate(current_study()), only = id), error = function(e) NULL)
-    if (is.null(st) || !.ard_rows_ready(shiny::isolate(current_study()), id, st)) return()
-    auto_read[[id]] <- TRUE
-    m <- NULL
-    shiny::withProgress(message = sprintf(t("Reading the ARD of %s for the builder"), id),
-                        m <- guarded(fetch_ard(shiny::isolate(current_study()), id)))
-    if (!is.null(m)) rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
+    id <- if (identical(active_page(), "builder") && identical(builder_case(), "meta")) current()
+    s <- if (!is.null(id)) shiny::isolate(current_study())
+    key <- if (!is.null(id)) paste(s$path, id, sep = "\n")
+    was <- shiny::isolate(read_now())
+    if (!is.null(was)) {
+      if (identical(was$key, key)) return()
+      read_drop()
+      read_now(NULL)
+    }
+    if (is.null(id) || key %in% read_tried) return()
+    job <- tryCatch(.fetch_ard_start(s, id, make = FALSE),
+                    tflplanner_no_kept_ard = function(e) NULL, error = identity)
+    if (is.null(job)) return()
+    if (inherits(job, "error")) {
+      read_tried <<- c(read_tried, key)
+      return(read_failed(id, job))
+    }
+    read_now(list(id = id, key = key, job = job, until = Sys.time() + read_most))
+  })
+  shiny::observe({
+    r <- read_now()
+    if (is.null(r)) return()
+    late <- Sys.time() >= r$until
+    if (.fetch_ard_going(r$job)) {
+      if (!late) return(shiny::invalidateLater(50))
+      read_drop()
+    } else {
+      m <- tryCatch(.fetch_ard_finish(r$job), error = identity)
+      if (inherits(m, "error")) read_failed(r$id, m) else rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
+    }
+    read_tried <<- c(read_tried, r$key)
+    read_now(NULL)
   })
   output$builder_note <- shiny::renderUI({
     # (a template report: its card and the right pane say it -- #440)
@@ -139,6 +173,7 @@
                             lang = lang))
       })
     }
+    if (!is.null(read_now())) return(NULL)
     msg <- switch(builder_case(),
       none = t("Choose a report above, or in the list on the left (> opens it)."),
       type = t("The builder is for Tables; Listings and Figures are made in their data code."),

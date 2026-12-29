@@ -5,7 +5,6 @@
 "Drag to order, type to rename; every change is written to the SPEC (YAML) and shown in the code and the preview on the right.","ドラッグで並べ替え、入力で名前を変えられます。変更は SPEC（YAML）に書かれ、右のコードとプレビューに出ます。"
 "No BIGN counts the subjects per %s: a header's (N=n) reads its N from BIGN.","%s ごとの被験者数を数える BIGN がありません。見出しの (N=n) の N は BIGN から読みます。"
 "Count them (then Preview)","数える（そしてプレビュー）"
-"Reading the ARD of %s for the builder","%s の ARD をビルダーのために読んでいます"
 "Table builder","Table ビルダー"
 "Numbers: the ARD's values (stat), rounded here to the decimals below. Formatted text: the values as step %s formatted them (stat_fmt), printed as they are, not rounded here; a row may still put two in one (Mean (SD)).","数値: ARD の値（stat）を、下の桁数でここで丸めます。書式済みの文字: 手順 %s で書式を付けた値（stat_fmt）を、ここでは丸めずそのまま出します。2 つを 1 行にまとめること（Mean (SD)）はできます。"
 "Numbers (stat)","数値 (stat)"

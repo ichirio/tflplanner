@@ -47,12 +47,15 @@
     # no ARD yet: the note above says it, with its button; here only a word
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
+    loading <- shiny::div(class = "small text-muted", t("Loading ..."))
     if (identical(builder_case(), "meta")) {
+      if (!is.null(read_now())) return(loading)
+      if (identical(read_error()$id, current())) return(shiny::div(class = "small text-muted", read_error()$text))
       return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
-    if (isTRUE(pv$card_first)) return(shiny::div(class = "small text-muted", t("Loading ...")))
+    if (isTRUE(pv$card_first)) return(loading)
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
