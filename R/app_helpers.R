@@ -256,7 +256,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
   function headDue() {
     var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
     return Date.now() - tabAt < 5000 && !!id && $('#target').val() === id &&
-      !h.hasClass('shiny-output-error') && !h.find('[data-rp-head]').length;
+      !h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id;
   }
   function opening() {
     var b = document.body.classList, s = document.getElementById('step');

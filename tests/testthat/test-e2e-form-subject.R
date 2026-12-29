@@ -141,7 +141,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     let from = null, most = 0, still = 0;
     for (const t0 = performance.now(); performance.now() - t0 < 30000 && still < 50; await W(10)) {
       const now = performance.now(), b = document.body.classList, seen = document.getElementById('step').offsetParent !== null;
-      const open = b.contains('rp-choosing') || b.contains('rp-switching') || !$('#report_head [data-rp-head]').length;
+      const open = b.contains('rp-choosing') || b.contains('rp-switching') || $('#report_head [data-rp-head]').attr('data-rp-head') !== $('#target').val();
       if (seen && open && !%s) { from = from === null ? now : from; most = Math.max(most, now - from); } else from = null;
       still = rpForm.subject().report !== was && !open ? still + 1 : 0;
     }
