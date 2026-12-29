@@ -44,3 +44,11 @@ test_that("a run that ended between its end file being read and its process bein
   })
   expect_identical(.trial_info(.trial_rd(s, "14.1.1"), 1L, FALSE)$state, "done")
 })
+
+test_that("a run whose end file cannot be read is said as stopped, looked at once more only", {
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  run <- re_run(s, "14.1.1", end = FALSE)
+  file.create(file.path(run, "end.dcf"))
+  expect_identical(.trial_info(.trial_rd(s, "14.1.1"), 1L, FALSE)$state, "error")
+})

@@ -697,7 +697,8 @@
     }
   } else if (!.trial_alive(st$pid, st$created)) {
     # (it may have written its end and gone since end.dcf was read)
-    if (file.exists(file.path(dir, "end.dcf"))) return(.trial_info(rd, n, live))
+    # (one that cannot be read counts as none, .trial_dcf(): not asked again)
+    if (!is.null(.trial_dcf(file.path(dir, "end.dcf")))) return(.trial_info(rd, n, live))
     out$state <- "error"
     out$message <- "The run was stopped before it finished."
   }
