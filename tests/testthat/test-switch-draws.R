@@ -220,3 +220,52 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     expect_identical(told, list(1, 2, 3, 4))
   }))
 })
+
+test_that("a switch does the same work in a study with more reports", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  # every function of the two packages counts its calls
+  n <- new.env()
+  count <- function(k) n[[k]] <- 1L + if (is.null(n[[k]])) 0L else n[[k]]
+  counted <- function(pkg) {
+    ns <- asNamespace(pkg)
+    fns <- Filter(function(f) is.function(f) && identical(environment(f), ns), mget(ls(ns, all.names = TRUE), ns))
+    for (k in names(fns)) body(fns[[k]]) <- bquote({.(count)(.(paste0(pkg, "::", k))); .(body(fns[[k]]))})
+    fns
+  }
+  own <- counted("tflplanner")
+  # known to go through every report or every analysis data (the test draws
+  # what is hidden too): the page step's report information (about 40 ms with
+  # 37 reports), the ARD sheet's grid and the ARD program's text
+  own$.page_report_info_ui <- function(...) NULL
+  own$.tpl_report_ids <- function(...) character()
+  spec <- counted("tflspec")
+  spec$.rp_ard_code <- function(...) character()
+  do.call(local_mocked_bindings, c(own, .package = "tflplanner"))
+  do.call(local_mocked_bindings, c(spec, .package = "tflspec"))
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    open <- function(id) {
+      rm(list = ls(n, all.names = TRUE), envir = n)
+      session$setInputs(target = id)
+      for (i in 1:3) session$elapse(500)
+      unlist(as.list(n, all.names = TRUE))
+    }
+    session$setInputs(nav = "make", step = "content", content_nav = "content")
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1")) open(id)
+    few <- open("T-SW-2")
+    expect_gt(length(few), 100L)
+    p <- rv$p
+    for (i in 1:12) {
+      id <- paste0("T-MORE-", i)
+      o <- p$spec$outputs[["T-SW-1"]]
+      o$id <- o$label <- id
+      p <- .spec_add_output(p, o, label = id, population = "SAF")
+    }
+    rv$p <- p
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1")) open(id)
+    many <- open("T-SW-2")
+    more <- many - ifelse(names(many) %in% names(few), few[names(many)], 0L)
+    expect_identical(names(many)[more >= 12L], character())
+  }))
+})
