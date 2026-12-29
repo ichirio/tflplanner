@@ -55,6 +55,35 @@ test_that("a report's data rows are found in the program that has them, the same
   expect_setequal(ways, c("report", "ard"))
 })
 
+test_that("a report's ARD program is the same from its own rows as from every report's", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  p <- s$planner
+  a <- .with_figures(structure(p$ard, class = "tfl_ard_spec"), p)
+  ids <- intersect(output_ids(p), a$analyses$output_id)
+  expect_gt(length(ids), 10L)
+  for (id in ids) {
+    expect_identical(.report_ard_program(p, id, s$path),
+                     ard_program_code(a, id, dir = s$path, codelists = .study_codelists(p)), label = id)
+  }
+  expect_null(.report_ard_program(p, "none", s$path))
+})
+
+test_that("a report's program that cannot be written is said at its code, its data step shows its data", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  local_mocked_bindings(.report_program = function(...) stop("made up"))
+  suppressWarnings(suppressMessages(shiny::testServer(
+    function(input, output, session) app_server(input, output, session, s), {
+      session$setInputs(target = "T-14-1-2", nav = "make", step = "data")
+      expect_match(output$tpl_data_code, "adsl", fixed = TRUE)
+      expect_no_match(output$tpl_data_code, "made up", fixed = TRUE)
+      expect_error(output$program_table, "made up")
+    })))
+})
+
 test_that("a dataset is shown as its values are, whatever they hold", {
   odd <- c("<b>x</b>", "a & b", "\"q\" 'r'", NA)
   d <- data.frame(v = odd, n = c(1.5, NA, 3, 4), check.names = FALSE)
