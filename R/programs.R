@@ -413,7 +413,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # such as pk_conc's -- are the template's, once it is resolved; a code
   # report, which names its kind's style, has its own)
   if (.names_template(o, study$dir)) {
-    o <- tflspec::tfl_resolve_output(o, study)
+    o <- .resolved_last(o, study)
   }
   own <- identical(tflspec::tfl_content_source(o)$kind, "records")
   parts <- any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
