@@ -100,16 +100,6 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_identical(unlist(js("window.marks")), FALSE)
   idle()
   ring <- "document.documentElement.classList.contains('rp-ring')"
-  covered <- function() js(sprintf("(() => { document.body.classList.add('rp-choosing'); window.rpRingNow(); return %s; })()", ring))
-  expect_false(covered())
-  expect_true(js(sprintf("new Promise(r => { $(document).one('shown.bs.tab', () => r(%s)); $('#nav a[data-value=make]').tab('show'); })", ring)))
-  js("document.body.classList.remove('rp-choosing'); true")
-  expect_true(wait_for(paste0("!", ring)))
-  idle()
-  expect_true(covered())
-  js("document.body.classList.remove('rp-choosing'); true")
-  expect_true(wait_for(paste0("!", ring)))
-  idle()
   # a row pressed and "Make a report" at once: the steps are never there covered
   # or without the report's head and no mark on (the longest such time, in ms)
   js("$('#nav a[data-value=outputs]').tab('show'); true")
@@ -126,16 +116,6 @@ test_that("the old form changes no report, a text typed just before the choice r
     }
     return still < 50 ? 'not open' : most; })()", ring))
   expect_true(is.numeric(bare) && bare < 200, info = paste("bare:", bare))
-  idle()
-  # (short answers one after another are no work of 0.4 s; one of 0.4 s is)
-  turns <- function(ms) {
-    js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), d = $(document);
-      for (const m of %s) { d.trigger('shiny:busy'); await W(m); if (%s) { d.trigger('shiny:idle'); return true; } d.trigger('shiny:idle'); await W(20); }
-      return false; })()", jsonlite::toJSON(ms), ring))
-  }
-  expect_false(turns(rep(150, 8)))
-  expect_true(turns(c(50, 900)))
-  expect_true(wait_for(paste0("!", ring)))
   idle()
 
   # what the screen says of the report open: the field, the list's row, the
@@ -588,6 +568,8 @@ test_that("what comes into a part without a word is the part's: edited at once i
     $(document).on('shiny:value', e => { if (e.target.offsetParent) window.drawn = Date.now(); });
     new MutationObserver(() => { if (!h.classList.contains('rp-ring')) window.off = Date.now(); }).observe(h, {attributes: true, attributeFilter: ['class']});
     return true; })()")
+  # (the steps, in sight as on "Make a report")
+  js("$('body').append('<div id=step>1 data</div>'); true")
   js("rpForm.patience = 500; document.getElementById('b').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|B' && !document.body.classList.contains('rp-choosing')"))
   expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
@@ -625,4 +607,21 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_true(off())
   expect_gt(js("window.off - window.at"), 4500)
   js("$('#step, #report_head').remove(); true")
+  # the form covered while its steps are out of sight (the report list's tab):
+  # no mark; their tab opened while it is covered: the mark with the tab
+  ring <- "document.documentElement.classList.contains('rp-ring')"
+  js("$('body').append('<div id=step style=display:none>1 data</div>').removeAttr('data-rp-id').addClass('rp-choosing'); true")
+  expect_false(js(sprintf("(() => { window.rpRingNow(); return %s; })()", ring)))
+  expect_true(js(sprintf("(() => { $('#step').show(); $(document).trigger('shown.bs.tab'); return %s; })()", ring)))
+  js("$('body').removeClass('rp-choosing'); true")
+  expect_true(off())
+  # short answers one after another are no work of 0.4 s; one of 0.4 s is
+  turns <- function(ms) {
+    js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), d = $(document); let on = false;
+      for (const m of %s) { d.trigger('shiny:busy'); await W(m); on = on || %s; d.trigger('shiny:idle'); await W(20); }
+      return on; })()", jsonlite::toJSON(ms), ring))
+  }
+  expect_false(turns(rep(150, 8)))
+  expect_true(turns(c(50, 900)))
+  expect_true(off())
 })
