@@ -51,6 +51,15 @@
       if (isTRUE(!is.na(st$log) && nzchar(st$log))) shiny::actionLink("trial_log", t("Log"), class = "alert-link ms-2")))
 }
 
+# `then(x)`, `wait` seconds after the page `session` is drawing is sent.  `x`
+# is worked out here, at the press: the timer runs outside any reactive
+# context, and a study first read there stops the app.
+.trial_later <- function(x, wait, then, session) {
+  force(x)
+  force(wait)
+  session$onFlushed(function() later::later(function() then(x), wait), once = TRUE)
+}
+
 .srv_trial <- function() {
   # what the button is doing, a report each: c(id = "preview" | "rtf" | "failed")
   trial_job <- shiny::reactiveVal(list())
@@ -65,15 +74,9 @@
   trial_presses <- list()
   # a step taken once what the one before drew is on the page
   trial_after <- function(x, wait) {
-    # (worked out here, where the press is: the callback runs outside any
-    # reactive context, and reading the study there stops the app)
-    force(x)
-    force(wait)
-    session$onFlushed(function() {
-      later::later(function() {
-        if (!session$isClosed()) trial_guard(x$id, trial_next(c(shiny::isolate(trial_next()), list(x))))
-      }, wait)
-    }, once = TRUE)
+    .trial_later(x, wait, function(x) {
+      if (!session$isClosed()) trial_guard(x$id, trial_next(c(shiny::isolate(trial_next()), list(x))))
+    }, session)
   }
   # what a callback or a poll does: an error of the app's own there ends
   # neither the app nor the session.  It goes to the app's console, the

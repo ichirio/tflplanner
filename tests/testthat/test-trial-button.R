@@ -129,21 +129,16 @@ test_that("a changed `by`: the preview and the RTF both say they are old, before
   })
 })
 
-test_that("a press's next step runs where the app runs it: outside any reactive context", {
-  id <- sample_for_add()
-  tb_clean(id)
-  shiny::testServer(server_for(id), {
-    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
-    suppressWarnings(suppressMessages(session$setInputs(trial_run = 1)))
-    session$flushReact()
-    # (testServer evaluates inside a reactive context, and lets a read
-    # outside one through; the app's timers have neither: a value first read
-    # in the step's callback stops the app there)
-    outside <- function(f) withr::with_options(
-      list(shiny.suppressMissingContextError = FALSE),
-      shiny:::.getReactiveEnvironment()$runWith(NULL, f))
-    expect_no_error(for (i in 1:15) outside(function() later::run_now(0.1)))
-  })
+# (the crash itself shows in a browser only, test-e2e-trial.R: testServer's
+# code runs inside a reactive context)
+test_that("a press's next step is worked out at the press, not when its timer runs", {
+  hit <- FALSE
+  held <- list(onFlushed = function(f, once) NULL)
+  .trial_later({
+    hit <- TRUE
+    list()
+  }, wait = 60, then = identity, session = held)
+  expect_true(hit)
 })
 
 test_that("an error of the app's own in a press's step is said on the line; the press is free again", {
