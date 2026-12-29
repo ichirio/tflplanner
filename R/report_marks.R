@@ -114,3 +114,43 @@
   if (failed) attr(d, "failed") <- TRUE
   d
 }
+
+# The definition check of the analysis step, kept report by report (`kept`:
+# the session's): a report whose own rows -- its own and those of no report,
+# the study's -- are the ones last found good is not read again.  A first
+# check, and one where a report's rows do not hold, is the whole study's as
+# before: what it says is the whole definition's (#1529)
+.ard_check <- function(ard, kept) {
+  cut <- .ard_specs_by_report(ard)
+  ids <- unique(unlist(lapply(unclass(ard), function(d) if (is.data.frame(d)) as.character(d$output_id))))
+  ids <- ids[!is.na(ids) & nzchar(ids) & !startsWith(ids, "@")]
+  # (a study of no report: its own rows alone)
+  if (!length(ids)) ids <- ""
+  own <- stats::setNames(lapply(ids, cut), ids)
+  # the one look across reports: a denominator may name an object or an
+  # analysis data of any report.  A name gone from there is another report's
+  # edit that breaks this one, so the whole is read again
+  across <- sort(intersect(
+    as.character(ard$analyses$denominator),
+    c(as.character(ard$objects$object_id), as.character(ard$analysis_data$data_id))))
+  with <- list(.std_ard_statistics(), .std_ard_methods(), across)
+  holds <- function() {
+    if (!identical(kept$with, with)) return(FALSE)
+    changed <- ids[!vapply(ids, function(id) identical(own[[id]], kept$good[[id]]), NA)]
+    # (most changed -- the study's own rows did: one reading of the whole)
+    if (length(changed) > 3L) return(FALSE)
+    all(vapply(changed, function(id) {
+      # safe: its error is said by the whole check below; a warning is the
+      # Check tab's to say, this one shows errors only
+      tryCatch({
+        suppressWarnings(suppressMessages(.ard_spec(own[[id]])))
+        TRUE
+      }, error = function(e) FALSE)
+    }, NA))
+  }
+  # (stops with the whole definition's message)
+  if (!holds()) .ard_spec_last(ard)
+  kept$with <- with
+  kept$good <- own
+  invisible()
+}
