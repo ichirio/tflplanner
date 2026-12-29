@@ -275,7 +275,9 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
 
 test_that("a study opened makes no card and reads no header, with 8 reports or 37; Make a report makes them once", {
   skip_on_cran()
-  whole <- suppressMessages(sample_study_copy(local_home()))
+  # (the finished sample study: the tests' own has 19 reports)
+  local_home()
+  whole <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   # (the sample's first report names styles only, it has no template card)
   p <- remove_output(whole$planner, "14.1.1")
   ids <- p$outputs$output_id

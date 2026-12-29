@@ -63,7 +63,9 @@ test_that("a regression's form: its fitting function chosen, its formula written
 
 test_that("the analysis step opened counts no data, with 8 reports or 37; the first analysis form counts it once", {
   skip_on_cran()
-  s <- suppressMessages(sample_study_copy(local_home()))
+  # (the finished sample study: the tests' own has 19 reports)
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   ids <- s$planner$outputs$output_id
   expect_length(ids, 37L)
   s8 <- s
