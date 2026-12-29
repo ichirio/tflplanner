@@ -22,7 +22,7 @@ read_app <- function(at, expr, env = parent.frame()) {
       if (!is.null(at$finish)) at$finish()
       invisible(list())
     },
-    .fetch_ard_drop = function(job) at$asked <- c(at$asked, paste("drop", job$id)),
+    .fetch_ard_drop = function(job, ahead = TRUE) at$asked <- c(at$asked, paste("drop", job$id)),
     .env = env)
   s <- read_study()
   suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) {

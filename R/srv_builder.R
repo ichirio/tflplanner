@@ -113,11 +113,11 @@
   read_now <- shiny::reactiveVal(NULL)
   read_error <- shiny::reactiveVal(NULL)
   .in_sight(session, "ard", function() !is.null(read_now()))
-  read_drop <- function() {
+  read_drop <- function(ahead = TRUE) {
     r <- shiny::isolate(read_now())
-    if (!is.null(r)) .fetch_ard_drop(r$job)
+    if (!is.null(r)) .fetch_ard_drop(r$job, ahead = ahead)
   }
-  session$onSessionEnded(read_drop)
+  session$onSessionEnded(function() read_drop(ahead = FALSE))
   read_failed <- function(id, e) read_error(list(id = id, text = .error_text(e, t)))
   shiny::observe({
     # (again when a run ends, or the study ARD's status changes in one: the
