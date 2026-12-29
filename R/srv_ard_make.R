@@ -404,9 +404,9 @@
     }
     ard_cols[["adata_counts"]]
   })
-  # the subjects each data choice reads: counted once when the study is
-  # opened (all its rows), and again only when the data catalog, the
-  # analysis sets or a data file changes
+  # the subjects each data choice reads (all the rows of every dataset):
+  # counted once, and again only when the data catalog, the analysis sets or
+  # a data file changes
   data_counts <- shiny::reactive({
     shiny::req(has_study())
     ds <- rv$p$ard$datasets
@@ -423,9 +423,9 @@
     }
     ard_cols[["counts"]]
   })
-  # counted when the study is opened, not when a form is first drawn
+  # counted when the analysis step is opened, not when a form is first drawn
   shiny::observe({
-    if (has_study()) tryCatch(data_counts(), error = function(e) NULL)
+    if (has_study() && step_open("ard")) tryCatch(data_counts(), error = function(e) NULL)
   }, priority = -10)
   # the dataset and the analysis set the form's data choice stands for
   form_data <- function(r) {

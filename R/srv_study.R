@@ -130,6 +130,12 @@
   }
   # what the ARD definitions (and their state) are made from
   p_ard <- p_part(function(p) list(p$ard, p$sheets$codelists, p$setup, p$study))
+  # Is a step of Make a report on the screen?  (A session without the page's
+  # tabs: all of them.)  What only that step shows waits for it
+  step_open <- function(step) {
+    if (is.null(input$nav)) return(TRUE)
+    identical(input$nav, "make") && identical(input$step, step)
+  }
   # the study open (its folder and id), not each copy of it a save makes
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
@@ -379,16 +385,6 @@
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    # (its programs' states worked out in the background when the record of
-    # their checksums is cold -- a new install, #1204 -- from the study as
-    # this session has it now: the record's keys are this session's)
-    # (current_study() is not defined yet when the first study is set)
-    .runs_state_bg_start(local({
-      cs <- rv$study
-      cs$planner <- rv$p
-      cs$meta[.study_fields()] <- rv$meta
-      cs
-    }))
     rv$want <- output_ids(s$planner)[1L]
     bump()
     rv$status_ver <- rv$status_ver + 1L

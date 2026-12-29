@@ -75,15 +75,45 @@
   })
 
   # -- results -------------------------------------------------------------
+  # Does the record of the programs' checksums vouch for the study's reports?
+  # Looked at once for a study opened, behind its list, a report at a time;
+  # the Runs tab opened before looks itself.  When it does not (a new
+  # install), an R process of its own works the states out
+  runs_look <- new.env(parent = emptyenv())
+  # one more report looked at; TRUE when there is none left to look at
+  runs_look_one <- function() {
+    dir <- shiny::isolate(rv$study$path)
+    p <- shiny::isolate(rv$p)
+    if (!identical(runs_look$dir, dir)) {
+      runs_look$dir <- dir
+      runs_look$left <- .runs_state_ids(p)
+    }
+    if (!length(runs_look$left)) return(TRUE)
+    if (.runs_state_known(p, runs_look$left[[1L]])) runs_look$left <- runs_look$left[-1L] else {
+      runs_look$left <- character()
+      .runs_state_bg_start(shiny::isolate(current_study()))
+    }
+    !length(runs_look$left)
+  }
+  runs_look_ahead <- function(dir) {
+    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
+    if (!runs_look_one()) later::later(function() runs_look_ahead(dir), 0.05)
+    invisible(NULL)
+  }
   status <- shiny::reactive({
     rv$status_ver
     runs_ver()
     input$status_refresh
     shiny::req(has_study())
-    # (the programs' states being worked out in the background: this list
-    # and its log wait, saying so; the rest of the app does not, 8-7-7)
-    if (.runs_state_bg_running(rv$study$path)) {
-      shiny::invalidateLater(1500)
+    # (the programs' states being worked out in the background: this tab has
+    # the ring and takes no click till they stand; the rest of the app does
+    # not wait, 8-7-7)
+    while (!runs_look_one()) {}
+    wait <- .runs_state_bg_running(rv$study$path)
+    if (!identical(wait, runs_look$wait)) session$sendCustomMessage("rp-runs-wait", wait)
+    runs_look$wait <- wait
+    if (wait) {
+      shiny::invalidateLater(500)
       shiny::validate(shiny::need(FALSE, t(
         "Working out the programs' states (the first open after an install), in the background...")))
     }
@@ -106,7 +136,7 @@
                                    paste0(" (", t("edited by hand"), ")"), "")),
       stringsAsFactors = FALSE)
     names(v) <- t(c("Report ID (output_id)", "Type", "State", "When", "Why", "Program"))
-    v$.key <- .report_search_keys(shiny::isolate(picker_rows()), d$output_id)
+    v$.key <- .report_search_keys(.report_facts_kept(shiny::isolate(rv$p)), d$output_id)
     DT::formatStyle(
       .dt(v, selection = "multiple", escape = -(4:5),
           columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),

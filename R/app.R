@@ -99,6 +99,13 @@
          esc(text))
 }
 
+# A report's data in the list: its ARD's state on hover once that is known
+# (the message `ard-tips`, .report_picker_js)
+.ard_tip_cell <- function(output_id, text) {
+  esc <- htmltools::htmlEscape
+  sprintf('<span class="ard-tip" data-ard="%s">%s</span>', esc(output_id, attribute = TRUE), esc(text))
+}
+
 # the sheets whose tab offers help of its own above the grid
 .assisted <- c("tables", "variables", "cells", "col_header")
 

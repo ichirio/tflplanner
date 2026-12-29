@@ -215,6 +215,16 @@
       shiny::tags$details(class = "mt-1", shiny::tags$summary(t("tflspec's message")),
                           shiny::tags$code(class = "small", err)))
   })
+  # (what is the same for every study, read while the study list is on the
+  # screen: R/warm_shared.R; a study opened ends it)
+  shared_warm_on <- function() {
+    if (session$isClosed() || shiny::isolate(has_study())) return(invisible(NULL))
+    if (!.warm_shared_one()) later::later(shared_warm_on, 0.05)
+    invisible(NULL)
+  }
+  if (!identical(Sys.getenv("TESTTHAT"), "true")) {
+    session$onFlushed(function() later::later(shared_warm_on, 0.3), once = TRUE)
+  }
   # (the study's templates read ahead once its screen is drawn, #1086: the
   # dialog's first opening then reads none of them, .tpl_warm(); one a
   # tick, the page answering between)
@@ -1690,9 +1700,17 @@
   }
   # Made ahead once the study's templates are read (tpl_warm_on()), one a
   # tick: the first report opened then waits for none of them
-  tpl_setup_ahead <- function(dir, parts = names(tpl_setup_make)) {
+  tpl_setup_ahead <- function(dir, parts = c("study", "helpers", figs, "fig"),
+                              figs = .fig_setup_ids(shiny::isolate(rv$p))) {
     if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
-    shiny::isolate(tpl_setup_part(parts[[1L]]))
+    # (what the figures' programs use, a figure at a time: recorded by the
+    # process that works out the programs' states, waited for when it runs)
+    if (isTRUE(.runs_state_bg_running(dir))) {
+      later::later(function() tpl_setup_ahead(dir, parts), 1)
+      return(invisible(NULL))
+    }
+    shiny::isolate(if (parts[[1L]] %in% names(tpl_setup_make)) tpl_setup_part(parts[[1L]]) else
+      .with_study_code(.fig_setup_libs(rv$p, parts[[1L]])))
     if (length(parts) > 1L) later::later(function() tpl_setup_ahead(dir, parts[-1L]), 0.05)
   }
   tpl_data_want <- shiny::debounce(shiny::reactive({

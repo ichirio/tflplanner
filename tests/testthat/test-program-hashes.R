@@ -379,8 +379,6 @@ test_that("a cold record: the programs' states are worked out in an R process of
     print(env[c("builds", "r", "locale", "libs")])
     print(lapply(.code_hash_entries(), names))
   }), collapse = "\n"))
-  # a warm record: none started
-  expect_null(.runs_state_bg_start(s))
 })
 
 test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {

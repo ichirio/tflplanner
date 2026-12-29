@@ -93,6 +93,11 @@ html.rp-ring body::before { visibility: visible; }
    (rp-starting, .updating_js): nothing to click before what it needs is there */
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
 html.rp-starting body::before { visibility: visible; }
+/* the Runs tab while its reports' states are worked out by another process
+   (rp-runs-wait, .updating_js): the mark, and no click in the tab; the other
+   tabs can be opened */
+html.rp-runs-wait body:has(.tab-pane.active[data-value='results'])::before { visibility: visible; }
+html.rp-runs-wait .tab-pane[data-value='results'] { pointer-events: none; opacity: .5; }
 @keyframes rp-spin { to { transform: rotate(360deg); } }
 /* a button pressed, till the server has done it (.one_press_js); a short
    act shows nothing */

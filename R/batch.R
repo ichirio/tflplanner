@@ -228,10 +228,10 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 }
 
 # ggplot2, patchwork, dplyr, and what the study's figures use
-.fig_setup_libs <- function(p = NULL) {
+.fig_setup_ids <- function(p) Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                                     as.character(p$outputs$output_id))
+.fig_setup_libs <- function(p = NULL, ids = .fig_setup_ids(p)) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
-                as.character(p$outputs$output_id))
   libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }

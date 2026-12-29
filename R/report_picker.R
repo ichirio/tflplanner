@@ -260,6 +260,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the ARD's state of each report, in the study's list: on hover, whichever
+// page of the table is drawn
+(function() {
+  var tips = {};
+  Shiny.addCustomMessageHandler('ard-tips', function(m) { tips = m; });
+  $(document).on('mouseenter', '.ard-tip', function() {
+    $(this).attr('title', tips[$(this).attr('data-ard')] || null);
+  });
+})();
 // the review's counts (`wait`: not made yet, the same in every row), in the
 // rows of one list, in place too: a click on a row is not lost to a new one
 Shiny.addCustomMessageHandler('rp-review', function(m) {

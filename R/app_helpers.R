@@ -206,6 +206,10 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
+  // (the Runs tab waits for its states: CSS rp-runs-wait)
+  Shiny.addCustomMessageHandler('rp-runs-wait', function(on) {
+    document.documentElement.classList.toggle('rp-runs-wait', on === true);
+  });
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
   // after it began, off once it has been idle for 0.6 s -- so work in
   // several turns shows one steady mark, and a background poll (busy a

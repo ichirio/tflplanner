@@ -10,8 +10,13 @@
 #  study's reports, an R process of its own works them out and writes the
 #  record (8-7-7, 2); only what reads the states -- the Runs tab's list
 #  and log -- waits for it, saying so, and reads them from the record then.
+#  Whether it vouches is looked at behind the study's list, a report at a time
+#  (that look makes three reports' definitions), or by the Runs tab opened
+#  before that.
 #
+#    .runs_state_known()     does the record vouch for a report?
 #    .runs_state_bg_start()  started for a study whose record is cold
+#    .runs_state_bg_main()   what the process does
 #    .runs_state_bg_running() is one working for the study now?
 # ============================================================================
 
@@ -20,15 +25,15 @@
 # Does the record vouch for a few of the study's reports?  (A cold record
 # misses them all: the install's builds are new, or the study never had its
 # states worked out here.)  FALSE when it cannot tell.
-.runs_state_warm <- function(p, n = 3L) {
-  ids <- utils::head(p$outputs$output_id[!is.na(p$outputs$output_id)], n)
-  if (!length(ids)) return(TRUE)
+.runs_state_warm <- function(p) all(vapply(.runs_state_ids(p), function(id) .runs_state_known(p, id), NA))
+.runs_state_ids <- function(p, n = 3L) utils::head(p$outputs$output_id[!is.na(p$outputs$output_id)], n)
+.runs_state_known <- function(p, id) {
   # (a program whose banner names this definition needs no record)
   root <- .code_context$root %||% p$spec$study$dir
-  tryCatch(all(vapply(ids, function(id) {
-    .program_banner_current(p, id, root) ||
-      !is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(p, id))))
-  }, NA)), error = function(e) FALSE)
+  # safe: FALSE for "cannot tell": the states are worked out then
+  tryCatch(.program_banner_current(p, id, root) ||
+             !is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(p, id)))),
+           error = function(e) FALSE)
 }
 
 # Started for an opened study whose record is cold: the process works out
@@ -40,7 +45,6 @@
   tryCatch({
     k <- normalizePath(s$path, winslash = "/", mustWork = FALSE)
     if (isTRUE(.runs_state_bg_running(k))) return(invisible(NULL))
-    if (.runs_state_warm(s$planner)) return(invisible(NULL))
     tmp <- tempfile("runs-state-bg")
     dir.create(tmp)
     # (the same options, libraries and locale: the record's key is the same
@@ -58,7 +62,7 @@
       "options(inp$options)",
       "for (k in names(inp$locale)) if (!identical(Sys.getlocale(k), inp$locale[[k]])) Sys.setlocale(k, inp$locale[[k]])",
       "loadNamespace(\"tflplanner\")",
-      "invisible(tflplanner::study_status(inp$study))"),
+      "invisible(tflplanner:::.runs_state_bg_main(inp$study))"),
       file.path(tmp, "state.R"))
     px <- processx::process$new(
       file.path(R.home("bin"), "Rscript"),
@@ -68,6 +72,13 @@
     assign(k, list(process = px, tmp = tmp), envir = .runs_state_bg)
     invisible(px)
   }, error = function(e) invisible(NULL))
+}
+
+# In the process: the states, and the packages the figures' programs use, for
+# their setup file (.fig_libs() records them)
+.runs_state_bg_main <- function(s) {
+  study_status(s)
+  .with_study_code(.fig_setup_libs(s$planner))
 }
 
 # Is a process working out the study's states?  One that has ended is

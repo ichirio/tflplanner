@@ -603,6 +603,19 @@ study_ard_rows <- function(study, output_id) {
   out
 }
 
+# The fingerprints of `ids` made ahead, for as long as `secs` says (one at
+# least); the ids still to make.  They are kept (.ard_hashes()): who asks
+# for all of them later does not wait
+.ard_hash_ahead <- function(study, ids, secs = 0.1) {
+  end <- proc.time()[["elapsed"]] + secs
+  while (length(ids)) {
+    .ard_hash_variants(study, ids[[1L]])
+    ids <- ids[-1L]
+    if (proc.time()[["elapsed"]] >= end) break
+  }
+  ids
+}
+
 .ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]
 
 # The fingerprint of an output's ARD definition as it is now
