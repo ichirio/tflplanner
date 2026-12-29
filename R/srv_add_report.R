@@ -254,12 +254,14 @@
                            value = TRUE),
            function(fn) try(.schema_of(fn), silent = TRUE)),
       # the study's templates (#1086: the dialog's first opening then reads
-      # none of them, .tpl_warm()); the setup files of a data step's result
+      # none of them, .tpl_warm())
       templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)),
-      # (what the figures' programs use comes from the process that works
-      # out the programs' states, when it runs)
-      wait = function() if (runs_wait()) "later" else TRUE,
-      setup = each(function() names(tpl_setup_make), tpl_setup_part))
+      # the record the process that works out the programs' states wrote,
+      # taken in when it ends
+      wait = function() if (runs_wait()) "later" else TRUE)
+    # (not here: what checks the study's whole ARD definition -- the ARD step's
+    # check, the setup files of a data step's result.  One call of over a
+    # second: made when that tab is opened)
   }
   behind_run <- function(dir, steps) {
     if (session$isClosed() || !length(steps) || !identical(shiny::isolate(rv$study$path), dir)) {

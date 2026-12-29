@@ -49,8 +49,9 @@
 # The pieces still to read: functions, by name
 .warm_shared_left <- function() {
   if (is.null(.warm_shared_env$left)) {
-    pkgs <- c("dplyr", "tidyr", "cards", "ggplot2", "survival", "ggsurvfit", "broom", "cardx",
-              "broom.helpers", "haven")
+    # (ggsurvfit's functions are among tflspec's definitions; it loads Matrix,
+    # the longest piece: 1.3 to 2 s that cannot be cut)
+    pkgs <- c("dplyr", "tidyr", "cards", "ggplot2", "ggsurvfit", "broom", "cardx", "broom.helpers", "haven")
     load <- lapply(stats::setNames(nm = .pkgs_leaf_first(pkgs)), function(p) {
       force(p)
       function() requireNamespace(p, quietly = TRUE)
