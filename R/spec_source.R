@@ -371,6 +371,7 @@
       return(invalid(.old_form_problems(a, s$path), old_form = TRUE))
     }
     s <- a
+    if (!is.null(attr(st, "md5"))) .state_remember(s, home, attr(st, "md5"))
     s$spec <- list(status = "same", files = diff)
     return(.spec_said_keys(s))
   }

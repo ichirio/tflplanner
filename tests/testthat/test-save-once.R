@@ -224,3 +224,49 @@ test_that("tflspec is asked once for the ARD sheets' columns", {
   .normalize_ard_sheet(data.frame(), "analyses")
   expect_identical(n, 1L)
 })
+
+test_that("a study opened with nothing changed: its first save reads no file again, unless another saved since", {
+  skip_on_cran()
+  home <- local_home()
+  id <- once_study(home)$meta$study_id
+  fresh <- function() rm(list = ls(.state_seen, all.names = TRUE), envir = .state_seen)
+  open <- function() suppressMessages(open_study(id, home = home))
+  edit <- function(s, k, text) {
+    s$planner$outputs$description[s$planner$outputs$output_id == k] <- text
+    s
+  }
+  title <- function(k) tflspec::tfl_read_output(file.path(open()$path, "spec", "outputs", paste0(k, ".yml")))$label
+  loads <- 0L
+  load <- .spec_load
+  local_mocked_bindings(.spec_load = function(root, ...) {
+    if (identical(normalizePath(root, "/"), normalizePath(at, "/"))) loads <<- loads + 1L
+    load(root, ...)
+  })
+  fresh()
+  base <- open()
+  at <- base$path
+  loads <- 0L
+  suppressWarnings(suppressMessages(save_study(edit(base, "T-ON-1", "One"), home = home, base = base)))
+  expect_identical(loads, 0L)
+  expect_identical(title("T-ON-1"), "One")
+  # another session's save after the opening: merged, as ever
+  fresh()
+  base <- open()
+  seen <- mget(ls(.state_seen), envir = .state_seen)
+  suppressWarnings(suppressMessages(save_study(edit(base, "T-ON-2", "Another's"), home = home, base = base)))
+  list2env(seen, .state_seen)
+  suppressWarnings(suppressMessages(save_study(edit(base, "T-ON-1", "Two"), home = home, base = base)))
+  expect_identical(title("T-ON-2"), "Another's")
+  expect_identical(title("T-ON-1"), "Two")
+  # the state written while it was read: not the one remembered
+  fresh()
+  f <- .state_file(id, home)
+  read <- .read_state
+  local_mocked_bindings(.read_state = function(...) {
+    x <- read(...)
+    cat("\n", file = f, append = TRUE)
+    x
+  })
+  base <- open()
+  expect_false(identical(.state_seen[[f]]$md5, unname(tools::md5sum(f))))
+})
