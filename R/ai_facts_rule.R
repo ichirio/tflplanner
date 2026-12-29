@@ -412,6 +412,7 @@
 # agent (ai/status.md, the repairs): .ai_gate().  Each line by itself: a text
 # may hold several.
 .ai_values_listed <- function(msg, data) {
+  msg <- as.character(msg)
   rx <- "The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of "
   hit <- which(!is.na(msg) & grepl(rx, msg, perl = TRUE))
   if (!length(hit)) return(msg)
