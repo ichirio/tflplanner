@@ -207,8 +207,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
-  // after it began, off once it has been idle for 0.15 s -- longer than the
-  // table's own wait after an edit (preview_d, 0.1 s) --, so work in
+  // after it began, off once it has been idle for 0.6 s -- so work in
   // several turns shows one steady mark, and a background poll (busy a
   // moment now and then) shows none.  Only a turn busy for 0.15 s holds
   // the mark on: a poll's moment (a few ms, 4 times a second while the
@@ -249,7 +248,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
       offT = null;
       if (busyNow) return;
       if (opening()) offSoon(); else ring.remove('rp-ring');
-    }, 150);
+    }, 600);
   }
   window.rpRingNow = function() { ring.add('rp-ring'); clearTimeout(offT); offT = null; offSoon(); };
   $(document).on('shiny:idle', function() {
