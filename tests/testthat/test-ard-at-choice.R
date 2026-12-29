@@ -112,7 +112,7 @@ test_that("nothing kept: the place says what to press; a read that failed: its e
   })
 })
 
-test_that("a table run officially shows its preview when it is opened, from the run's ARD", {
+test_that("a table run officially: not read when it is opened; its table looked at, from the run's ARD", {
   skip_on_cran()
   local_home()
   s <- read_study()
@@ -121,6 +121,9 @@ test_that("a table run officially shows its preview when it is opened, from the 
   s <- open_study(s$meta$study_id)
   suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = a_table, nav = "make", step = "content", content_nav = "content")
+    session$elapse(200)
+    expect_match(output$builder_preview$html, "Update preview makes its preview here", fixed = TRUE)
+    session$setInputs(step = "page")
     until <- Sys.time() + 60
     while (grepl("Loading", output$builder_preview$html, fixed = TRUE) && Sys.time() < until) {
       Sys.sleep(0.05)

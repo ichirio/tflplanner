@@ -1,19 +1,6 @@
 # A template report's column header argument (spec tflplanner 3-9-1-1): read
 # as the designer shows it, and made to fit when the other arguments change
 
-header_study <- function(home) {
-  s <- suppressMessages(sample_study_copy(home))
-  # (its copy of the series: tflspec's as installed)
-  file.copy(list.files(tflspec::tfl_series_dir("tflspec_v1"), full.names = TRUE),
-            file.path(tflspec::.study_series_root(s$path), "tflspec_v1"), recursive = TRUE, overwrite = TRUE)
-  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
-    "T-HDR", "table", label = "Demographics",
-    template = list(name = "tflspec_v1/t_summary",
-                    args = list(population = "SAF", by = "TRT01A", continuous = "AGE", total = TRUE))), "SAF")
-  s$planner <- .spec_add_output(s$planner, o, label = "Demographics", population = "SAF")
-  suppressWarnings(suppressMessages(save_study(s, home = home)))
-}
-
 test_that("the header argument: known by its type, read as the automatic one until it is edited", {
   skip_on_cran()
   prm <- .tpl_params("tflspec_v1/t_summary")

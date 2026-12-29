@@ -70,15 +70,14 @@ test_that("what a preview is made from: another at each thing the table is made 
 
 # the app on a study whose tables' ARDs are there; `at$made` counts the tables made,
 # `at$open`: the column header's designer is unfolded
-kept_app <- function(s, at, expr, env = parent.frame()) {
+kept_app <- function(s, at, expr) {
   one <- .preview_spec_pages
   two <- .preview_content_pages
   seen <- function() at$made <- (if (is.null(at$made)) 0L else at$made) + 1L
   local_mocked_bindings(
     .preview_spec_pages = function(...) { seen(); one(...) },
     .preview_content_pages = function(...) { seen(); two(...) },
-    .out_seen = function(session, id) isTRUE(at$open),
-    .env = env)
+    .out_seen = function(session, id) isTRUE(at$open))
   suppressWarnings(suppressMessages(shiny::testServer(
     function(input, output, session) app_server(input, output, session, s), {{ expr }})))
 }
@@ -95,9 +94,8 @@ settled <- function(session, output) {
 
 test_that("a table is made only while it is looked at, once, and shown again without making it", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(save_study(suppressMessages(sample_study_copy())))
-  ids <- c("T-14-1-2", "T-14-1-1")
+  s <- header_study(local_home())
+  ids <- c("T-HDR", "T-14-1-1")
   for (id in ids) suppressMessages(fetch_ard(s, id))
   s <- open_study(s$meta$study_id)
   at <- new.env()
@@ -112,7 +110,10 @@ test_that("a table is made only while it is looked at, once, and shown again wit
     session$setInputs(target = "T-NEW")
     session$elapse(1000)
     expect_null(at$made)
-    session$setInputs(target = ids[1L], switch_save = 1)
+    # (nothing left to ask about)
+    rv$saved <- rv$p
+    session$setInputs(target = ids[1L])
+    expect_identical(session$userData$current(), ids[1L])
     # its place says what to press
     session$setInputs(step = "content")
     expect_match(settled(session, output), press, fixed = TRUE)
