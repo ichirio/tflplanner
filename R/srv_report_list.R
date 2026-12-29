@@ -334,6 +334,11 @@
   rp_again <- shiny::reactiveVal(0L)
   switch_ask <- function(v) {
     old <- shiny::isolate(current())
+    if (!is.null(switch_to$v) && identical(v, old)) {
+      # (back to the open one while asked about another: nothing to ask)
+      switch_to$v <- switch_to$from <- NULL
+      shiny::removeModal()
+    }
     if (is.null(old) || is.null(v) || identical(v, old)) return(FALSE)
     unsaved <- isTRUE(shiny::isolate(dirty()))
     lost <- length(shiny::isolate(leaving_loses())) > 0L
@@ -343,10 +348,15 @@
     if (identical(switch_to$v, v)) return(TRUE)
     switch_to$v <- v
     switch_to$from <- old
+    switch_to$n <- (switch_to$n %||% 0L) + 1L
+    # (each answer says which question it was given to)
+    answer <- function(id, label, class) {
+      .btn(id, label, class = class, onclick = sprintf("Shiny.setInputValue('switch_n', %d);", switch_to$n))
+    }
     if (!unsaved) {
       # (a column being made alone: nothing of the study to save or discard)
-      leave_modal(.btn("switch_leave", t("Open without saving"), class = "btn-outline-danger"),
-                  cancel = .btn("switch_cancel", t("Cancel"), class = "btn-default"))
+      leave_modal(answer("switch_leave", t("Open without saving"), "btn-outline-danger"),
+                  cancel = answer("switch_cancel", t("Cancel"), "btn-default"))
       return(TRUE)
     }
     shiny::showModal(shiny::modalDialog(
@@ -354,12 +364,15 @@
       shiny::p(sprintf(t("Save them before opening %s, or discard them (every unsaved change of the study goes)."), v)),
       leaving_note(),
       footer = shiny::tagList(
-        .btn("switch_cancel", t("Cancel"), class = "btn-default"),
-        .btn("switch_discard", t("Discard changes"), class = "btn-outline-danger"),
-        .btn("switch_save", t("Save"), class = "btn-primary")),
+        answer("switch_cancel", t("Cancel"), "btn-default"),
+        answer("switch_discard", t("Discard changes"), "btn-outline-danger"),
+        answer("switch_save", t("Save"), "btn-primary")),
       easyClose = FALSE))
     TRUE
   }
+  # (an answer to a question another has taken the place of is none: the one
+  # asked now stays, and nothing is saved, discarded or opened)
+  switch_mine <- function() is.null(input$switch_n) || input$switch_n == switch_to$n
   switch_done <- function(go_on) {
     v <- switch_to$v
     from <- switch_to$from
@@ -374,14 +387,17 @@
     rp_again(shiny::isolate(rp_again()) + 1L)
   }
   shiny::observeEvent(input$switch_cancel, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(FALSE)
   })
   shiny::observeEvent(input$switch_leave, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(TRUE)
   })
   shiny::observeEvent(input$switch_discard, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     discard_now()
     switch_done(TRUE)
@@ -389,6 +405,7 @@
   # (a save that could not be made says why in its own dialog: the report
   # stays)
   shiny::observeEvent(input$switch_save, {
+    shiny::req(switch_mine())
     shiny::removeModal()
     switch_done(isTRUE(do_save()))
   })

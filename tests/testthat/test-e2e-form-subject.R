@@ -92,8 +92,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     $('#nav a[data-value=study]').tab('show');
     (function f() { const o = $('#studies tbody tr:visible'); saw.push(o.length + (o.is('[data-old]') ? ' old' : ' new')); if (saw.length < 60) requestAnimationFrame(f); })(); true")
   expect_true(wait_for("saw.length === 60", 20))
-  # (its rows are asked of the server: none for a frame or two)
-  expect_identical(setdiff(unlist(js("saw")), "0 new"), "2 new")
+  expect_identical(unique(unlist(js("saw"))), "2 new")
   idle()
   drawn <- unlist(js("draws"))
   expect_identical(sum(drawn == "studies"), 1L, info = paste(drawn, collapse = " "))
@@ -367,7 +366,9 @@ test_that("the old form changes no report, a text typed just before the choice r
   # it, and a text not saved is asked about once and kept
   js("(() => { window.went = []; setInterval(() => { const v = rpForm.subject().report.split('|')[1];
     if (v !== window.went.at(-1)) window.went.push(v); }, 10); return true; })()")
-  for (unsaved in c(FALSE, TRUE)) {
+  # (Cancel: the one before stays, with its text)
+  for (answer in c("", "switch_cancel", "switch_save")) {
+    unsaved <- nzchar(answer)
     from <- js("rpForm.subject().report.split('|')[1]")
     if (unsaved) {
       js("document.getElementById('description').focus(); true")
@@ -390,7 +391,18 @@ test_that("the old form changes no report, a text typed just before the choice r
     if (unsaved) {
       expect_true(wait_for(sprintf("$('.modal.show #switch_save').length && $('.modal.show').text().includes('%s')", to)))
       idle()
-      js("$('#switch_save').click(); true")
+      expect_identical(js("$('.modal').length"), 1L)
+      js(sprintf("$('#%s').click(); true", answer))
+    }
+    if (answer == "switch_cancel") {
+      expect_true(wait_for(sprintf("$('.rp-compact select').val() === '%s'", from)))
+      idle(3000)
+      expect_identical(js("rpForm.subject().report.split('|')[1]"), from)
+      expect_match(js("document.getElementById('description').value"), "kept words", fixed = TRUE)
+      expect_no_match(label(from), "kept words", fixed = TRUE)
+      expect_identical(js("$('.modal.show').length"), 0L)
+      expect_true(js(uncovered))
+      next
     }
     expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", to)))
     idle(3000)
