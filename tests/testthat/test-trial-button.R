@@ -297,9 +297,13 @@ test_that("a listing and a figure make their RTF; a preview with an error starts
     rv$p <- p
     rv$ver <- rv$ver + 1L
     suppressWarnings(suppressMessages(session$setInputs(trial_run = 3)))
-    for (i in 1:20) {
+    # (the preview's ARD is made behind: till the line says how it ended)
+    t0 <- Sys.time()
+    while (!grepl("RTF not made", tb_text(output$trial_line), fixed = TRUE) &&
+           difftime(Sys.time(), t0, units = "secs") < 120) {
       suppressWarnings(suppressMessages(later::run_now(0.2)))
-      suppressWarnings(session$flushReact())
+      suppressWarnings(suppressMessages(session$flushReact()))
+      suppressWarnings(suppressMessages(session$elapse(200)))
     }
     expect_identical(.trial_state(s, "T-14-1-3")$state, "none")
     expect_match(tb_text(output$trial_line), "RTF not made", fixed = TRUE)
@@ -480,6 +484,8 @@ test_that("the study's files changed while the texts were made: no RTF from a mi
   x <- .trial_start(s, "T-14-1-3", stamp = stamp)
   expect_identical(x$state, "error")
   expect_match(x$message, "The study's files changed", fixed = TRUE)
+})
+
 # ---- the ARD made behind the press (8-7-7-1) ---------------------------------
 
 # a press, up to the run it starts: the report's job, not waited for
@@ -535,13 +541,15 @@ test_that("the press does not wait for the ARD; another report is chosen meanwhi
   })
 })
 
-test_that("one press works out this report only", {
+test_that("one press works out this report only, each thing once, and draws no card again", {
   id <- sample_for_add()
   tb_clean(id)
   s <- open_study(id)
   tb_forget_ard(s, "T-14-1-3")
   asked <- new.env()
   asked$ids <- list()
+  asked$own <- character()
+  asked$writes <- 0L
   note <- function(fn, id) asked$ids[[fn]] <- c(asked$ids[[fn]], if (is.null(id)) "(every report)" else id)
   shiny::testServer(server_for(id), {
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
@@ -550,7 +558,18 @@ test_that("one press works out this report only", {
     state0 <- ard_preview_state
     status0 <- .ard_status
     fetch0 <- .fetch_ard_start
+    own0 <- .own_r_start
+    start0 <- .trial_start
+    card <- as.character(output$tpl_card$html)
     testthat::local_mocked_bindings(
+      .own_r_start = function(fun, ...) {
+        asked$own <- c(asked$own, fun)
+        own0(fun, ...)
+      },
+      .trial_start = function(...) {
+        asked$writes <- asked$writes + 1L
+        start0(...)
+      },
       .ard_print = function(study, output_id, ...) {
         note("print", output_id)
         print0(study, output_id, ...)
@@ -569,7 +588,11 @@ test_that("one press works out this report only", {
       })
     x <- tb_press(session, s, "T-14-1-3", 1)
     expect_identical(x$state, "done")
+    # one ARD made, the programs' texts once, one write of the run's files
     expect_identical(asked$ids$run, "T-14-1-3")
+    expect_length(asked$own, 1L)
+    expect_identical(asked$writes, 1L)
+    expect_identical(as.character(output$tpl_card$html), card)
     expect_identical(unique(unlist(asked$ids, use.names = FALSE)), "T-14-1-3")
   })
 })
@@ -625,4 +648,79 @@ test_that("a definition changed while the preview is made: the RTF is of the pre
     session$elapse(700)
     expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
   })
+})
+
+# ---- while a preview is made (8-7-7-1) ---------------------------------------
+
+tb_pane <- c("T-14-1-3" = "builder_preview", "F-14-2-3" = "tpl_fig_out", "L-16-2-7" = "lf_preview_out")
+
+test_that("a preview being made: said in its own place, the page not blocked, a second report opens", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    pane <- function(r) paste(as.character(output[[tb_pane[[r]]]]$html), collapse = "")
+    n <- 0
+    for (r in names(tb_pane)) {
+      session$setInputs(target = r, nav = "make", step = "content", content_nav = "content")
+      session$elapse(500)
+      expect_false(grepl("Making the preview", pane(r), fixed = TRUE), info = r)
+      funs <- new.env()
+      funs$asked <- character()
+      own0 <- .own_r_start
+      local({
+        testthat::local_mocked_bindings(withProgress = function(...) stop("the page is blocked"),
+                                        .package = "shiny", .env = environment())
+        testthat::local_mocked_bindings(.own_r_start = function(fun, ...) {
+          funs$asked <- c(funs$asked, fun)
+          own0(fun, ...)
+        }, .env = environment())
+        n <<- n + 1
+        job <- tb_started(session, r, n)
+        session$elapse(200)
+        expect_match(pane(r), "rp-making.*Making the preview", info = r)
+        # a second report: its own pane, which says nothing of this one's
+        other <- if (r == "T-14-1-3") "F-14-2-3" else "T-14-1-3"
+        session$setInputs(target = other)
+        session$elapse(500)
+        expect_false(grepl("Making the preview", pane(other), fixed = TRUE), info = r)
+        session$setInputs(target = r)
+        session$elapse(200)
+        if (job$w$p$is_alive()) expect_match(pane(r), "Making the preview", fixed = TRUE, info = r)
+        tb_over(session)
+        session$elapse(700)
+        expect_false(grepl("Making the preview", pane(r), fixed = TRUE), info = r)
+        expect_false(dir.exists(job$tmp), info = r)
+      })
+      # a figure's and a listing's preview: one, in an R of its own
+      if (r != "T-14-1-3") {
+        expect_identical(sum(funs$asked %in% c(".figure_preview", ".listing_preview")), 1L, info = r)
+        tb_wait(session, s, r, c(NA_character_, NA_character_))
+        session$elapse(700)
+        last <- pane(r)
+        # pressed again: the last one stays, dimmed, while the next is made
+        n <- n + 1
+        tb_started(session, r, n)
+        session$elapse(200)
+        expect_match(pane(r), "Making the preview.*opacity: \\.4", info = r)
+        tb_over(session)
+      }
+    }
+  })
+})
+
+test_that("a figure's preview: another press and the session's end stop its R: no process, no folder", {
+  id <- sample_for_add()
+  tb_clean(id)
+  first <- last <- NULL
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "F-14-2-3", nav = "make", step = "content", content_nav = "content")
+    first <<- tb_started(session, "F-14-2-3", 1)
+    last <<- tb_started(session, "F-14-2-3", 2)
+    expect_false(identical(first$tmp, last$tmp))
+    expect_true(tb_gone(first))
+    session$close()
+  })
+  expect_true(tb_gone(last))
 })

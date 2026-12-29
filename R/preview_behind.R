@@ -4,8 +4,8 @@
 # was at the press.
 
 # -> list(a = the ARD read or made for it (.preview_ard(); NULL: the figure
-# reads none), png = its pages' files in `dir`, or error = the words for it)
-.figure_preview <- function(study, id, kept, dir) {
+# reads none), png = its pages, each a file's bytes, or error = the words for it)
+.figure_preview <- function(study, id, kept) {
   words <- function(x) tr(x, tflplanner_language())
   p <- study$planner
   .with_study_context(study$path, {
@@ -31,14 +31,14 @@
       .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
       save <- getExportedValue("ggplot2", "ggsave")
-      dir.create(dir, recursive = TRUE, showWarnings = FALSE)
       # (a figure of several pages: a list of plots, each its own page)
-      f <- vapply(.fig_page_list(g), function(x) {
-        f <- tempfile("tplfig", tmpdir = dir, fileext = ".png")
+      png <- lapply(.fig_page_list(g), function(x) {
+        f <- tempfile("tplfig", fileext = ".png")
+        on.exit(unlink(f))
         save(f, x, width = 7.3, height = 4.2, dpi = 110)
-        f
-      }, "")
-      list(a = a, png = unname(f))
+        readBin(f, "raw", file.size(f))
+      })
+      list(a = a, png = unname(png))
     }, error = function(e) list(a = a, error = .error_text(e, words)))
   })
 }

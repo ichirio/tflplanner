@@ -209,6 +209,9 @@
     # safe: x$ard is the ARD the preview made, not a planner's ard table
     .trial_start(x$study, x$id, x$ard, x$ard_id %||% x$id,
                  made = function() .trial_texts_finish(x$job), stamp = x$stamp)
+    # (the run's state before the job goes: the line is never drawn with
+    # neither, which would say "no RTF yet" of a press still going)
+    if (identical(x$id, current())) trial_state(c(.trial_state(x$study, x$id), list(id = x$id)))
     set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)
   }
@@ -218,6 +221,12 @@
   making <- shiny::reactiveVal(list())
   # (a test waits for them)
   session$userData$making <- making
+  # is a preview of the report on the screen being made?  (its pane says so;
+  # told only when that changes, so no pane is drawn again for another's)
+  being_made <- .changed_only(shiny::reactive({
+    id <- current()
+    !is.null(id) && !is.null(making()[[id]]$shown)
+  }))
   trial_drop <- function(ids) {
     now <- shiny::isolate(making())
     ids <- intersect(ids, names(now))

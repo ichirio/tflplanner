@@ -6,7 +6,7 @@
 utils::globalVariables(c(
   "adata_close", "adata_drv", "adata_unfinished", "leave_ask", "leave_modal", "leave_stop",
   "leaving_loses", "leaving_note", "leaving_words", "renamed_note", "batch_list_reset", "bform", "bnew", "dlg_made", "last_pv",
-  "behind_show", "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard", "tpl_fig_made",
+  "behind_show", "being_made", "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard", "tpl_fig_made",
   "bcur", "bpart", "bpart_name",
   ".stack_flag_words", "active_page", "adata_cols", "adata_count_words",
   "adata_counts", "adata_derive_now", "adata_edit", "adata_pick",

@@ -140,10 +140,11 @@
     # (most changed -- the study's own rows did: one reading of the whole)
     if (length(changed) > 3L) return(FALSE)
     all(vapply(changed, function(id) {
-      # safe: its error is said by the whole check below; a warning is the
-      # Check tab's to say, this one shows errors only
+      # (its error is said by the whole check below; a warning is the Check
+      # tab's to say, this one shows errors only)
+      # safe: a failed look is the whole check's to say
       tryCatch({
-        suppressWarnings(suppressMessages(.ard_spec(own[[id]])))
+        suppressWarnings(suppressMessages(.ard_spec(own[[id]])))  # safe: the Check tab says warnings
         TRUE
       }, error = function(e) FALSE)
     }, NA))

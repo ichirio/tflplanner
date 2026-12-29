@@ -1444,9 +1444,7 @@
     }
     key <- tpl_def_key(id)
     study <- current_study()
-    job <- .own_r_start(".figure_preview",
-                        list(study = study, id = id, kept = tpl_fig_made(), dir = tempfile("tplfig")),
-                        study$path)
+    job <- .own_r_start(".figure_preview", list(study = study, id = id, kept = tpl_fig_made()), study$path)
     list(job = job, shown = function() {
       res <- tryCatch(.own_r_finish(job), error = function(e) list(error = .error_text(e, t)))
       src <- .fig_ard_source(rv$p, id)
@@ -1461,7 +1459,12 @@
             rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
           }
         }
-        tpl_fig(list(id = id, key = key, png = res$png, error = res$error))
+        png <- if (!is.null(res$png)) vapply(res$png, function(bytes) {
+          f <- tempfile("tplfig", fileext = ".png")
+          writeBin(bytes, f)
+          f
+        }, "")
+        tpl_fig(list(id = id, key = key, png = png, error = res$error))
       })
       if (!is.null(res$error)) return(list(ok = FALSE))
       if (!src$kind %in% c("own", "table")) return(list(ok = TRUE))
@@ -1477,22 +1480,27 @@
     r <- tpl_fig()
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
-    body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
+    images <- function(png) {
+      n <- length(png)
+      lapply(seq_len(n), function(i) shiny::tagList(
+        if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
+        shiny::tags$img(
+          src = paste0("data:image/png;base64,",
+                       jsonlite::base64_enc(readBin(png[[i]], "raw", file.size(png[[i]])))),
+          class = "d-block mb-2",
+          style = "max-width: min(100%, 760px); border: 1px solid #dee2e6")))
+    }
+    body <- if (length(miss)) tpl_missing_alert(miss) else if (isTRUE(being_made())) {
+      .making_ui(if (identical(r$id, id) && !is.null(r$png)) images(r$png), t)
+    } else if (is.null(r) || !identical(r$id, id)) {
       run_made_note(id) %||% shiny::p(class = "small text-muted", t("Trial run draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
     } else {
-      n <- length(r$png)
       shiny::tagList(
         if (old) shiny::p(class = "small text-warning mb-1", t("Changed since this preview")),
-        lapply(seq_len(n), function(i) shiny::tagList(
-          if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
-          shiny::tags$img(
-            src = paste0("data:image/png;base64,",
-                         jsonlite::base64_enc(readBin(r$png[[i]], "raw", file.size(r$png[[i]])))),
-            class = "d-block mb-2",
-            style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))))
+        images(r$png))
     }
     # (not a card: it sits in the Result tab; the expanded code is in
     # R code)

@@ -565,6 +565,8 @@
     miss <- if (!is.null(tp) && .is_template_listing(rv$p, id)) .tpl_missing(tp$name, tp$args, rv$p$spec$study)
     if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
+    pages <- function() preview_html(r$pages, max_pages = 2L, align = "left")
+    if (isTRUE(being_made())) return(.making_ui(if (!is.null(r$pages)) pages(), t))
     if (is.null(r)) {
       return(run_made_note(id) %||% shiny::p(class = "small text-muted",
                       t("Trial run shows the listing's first pages.")))
@@ -579,7 +581,7 @@
       },
       shiny::p(class = "small text-muted",
                sprintf(t("%d pages"), length(r$pages))),
-      preview_html(r$pages, max_pages = 2L, align = "left"))
+      pages())
   })
   .srv_keep(environment())
 }
