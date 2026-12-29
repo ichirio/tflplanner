@@ -58,8 +58,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     idle()
   }
   save <- function() {
-    js("document.querySelector('#save').click(); true")
-    Sys.sleep(1)
+    .e2e_save(js, wait_for)
     idle()
   }
   spec <- file.path(base, "studies", "SAMPLE-01", "spec")
