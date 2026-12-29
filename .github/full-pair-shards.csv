@@ -1,0 +1,8 @@
+file,shard
+test-switch-draws.R,1
+test-steps-on-open.R,2
+test-open-draws.R,2
+test-srv-add-report-gaps.R,2
+test-data-card.R,2
+test-e2e-form-subject.R,3
+test-ard-form-a5.R,3
