@@ -193,7 +193,7 @@
     trial_job(list())
   }, ignoreInit = TRUE)
   session$onSessionEnded(function() {
-    for (x in shiny::isolate(trial_going())) .fetch_ard_drop(x$job)
+    for (x in shiny::isolate(trial_going())) .fetch_ard_drop(x$job, ahead = FALSE)
   })
   # (looked at until they end; the screen is free meanwhile, 8-7-7-1)
   shiny::observe({
