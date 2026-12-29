@@ -438,9 +438,6 @@
   output$builder_ard_card <- shiny::renderUI({
     id <- current()
     shiny::req(!is.null(id), identical(report_kind(), "table"))
-    m <- meta_of(id)
-    pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-    pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
     btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
@@ -448,7 +445,9 @@
                       help_tip(t(.preview_tip)))
     # (a template report's: in its analysis step's result, #1290)
     if (!is.null(.tpl_of(rv$p, id))) return(btn)
-    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
+    pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
+    pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
+    shiny::tagList(btn, .ard_card_ui(ard_card_summary(meta_of(id), page_by = pb, tr = t), t))
   })
   shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
