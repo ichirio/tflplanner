@@ -1,3 +1,6 @@
 file,shard
+test-tests-local-scope.R,1
+test-ai-style.R,1
+test-ai-api-jobs-view.R,1
+test-srv-first-table-gaps.R,1
 test-switch-draws.R,1
-test-sample-one-heavy.R,1
