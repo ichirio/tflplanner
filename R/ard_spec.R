@@ -691,29 +691,25 @@ study_ard_rows <- function(study, output_id) {
 # rule (fetch_ard(), ard_preview_state()): the one the last preview made
 # (`kept`: its id, its .ard_print() and its `ard`) while what it is made from
 # is the same; else the study's rows of the report while they are the
-# definition's as it is now -- the latest official run's, say; else made, in
-# the R started ahead (`making`: called first, to say so)
-.preview_ard <- function(study, id, kept = NULL, force = FALSE, making = NULL) {
+# definition's as it is now -- the latest official run's, say; else made
+.preview_ard <- function(study, id, kept = NULL) {
   print <- .ard_print(study, id)
   # (one made here is kept in tflplanner's home, as a table's is: an app
   # started again reads it)
   file <- tryCatch(sub("[.]rds$", "_fig.rds", .meta_file(study, id)), error = function(e) NA_character_)
-  if (!force && !(identical(kept$id, id) && identical(kept$print, print)) && isTRUE(file.exists(file))) {
+  if (!(identical(kept$id, id) && identical(kept$print, print)) && isTRUE(file.exists(file))) {
     kept <- tryCatch(readRDS(file), error = function(e) NULL)
   }
-  if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
+  if (identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
   a <- NULL
-  if (!force) {
-    st <- tryCatch(.ard_status(study, only = id), error = function(e) NULL)
-    if (!is.null(st) && isTRUE(tryCatch(.ard_rows_ready(study, id, st), error = function(e) FALSE))) {
-      rows <- tryCatch(study_ard_rows(study, id), error = function(e) NULL)
-      if (NROW(rows)) a <- list(ard = rows, seconds = 0)
-    }
+  st <- tryCatch(.ard_status(study, only = id), error = function(e) NULL)
+  if (!is.null(st) && isTRUE(tryCatch(.ard_rows_ready(study, id, st), error = function(e) FALSE))) {
+    rows <- tryCatch(study_ard_rows(study, id), error = function(e) NULL)
+    if (NROW(rows)) a <- list(ard = rows, seconds = 0)
   }
   if (is.null(a)) {
     print <- .ard_print(study, id, own = TRUE)
-    if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
-    if (!is.null(making)) making()
+    if (identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
     a <- c(.run_ard(study, id, warm = TRUE), list(id = id, print = print))
     if (!is.null(a$ard) && !is.na(file)) {
       dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
