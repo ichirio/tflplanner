@@ -784,3 +784,29 @@ test_that("a badge says the file the value is written in, by tflspec's record; n
   expect_match(b, 'title="Written in x/y.yml"', fixed = TRUE)
   expect_false(grepl("Written in", as.character(from_badge("template:tflspec_v1/x")), fixed = TRUE))
 })
+
+test_that("in the app: a value picked is saved where the base template's default is another one since", {
+  dc_server_report("TDC10")
+  s <- open_study("TDC10")
+  base <- .tpl_copy_file(s$path, "tflspec_v1/t_summary")
+  y <- readLines(base, encoding = "UTF-8")
+  at <- grep("^  page_by:", y)
+  at <- at + match(TRUE, grepl("^    default: ~", y[-seq_len(at)]))
+  y[at] <- "    default: SEX"
+  writeLines(y, base, useBytes = TRUE)
+  writeLines(c("spec_version: 3", "name: own_leaf", "label: Own", "extends: t_summary"),
+             file.path(dirname(base), "own_leaf.yml"))
+  nm <- "tflspec_v1/own_leaf"
+  s$planner <- add_output(s$planner, "T-OWN", "Own title", type = "table", template = list(
+    name = nm, by = "TRT01A", population = "SAF", continuous = "AGE"))
+  suppressMessages(save_study(s))
+  shiny::testServer(server_for("TDC10"), {
+    session$setInputs(target = "T-OWN", nav = "make", step = "content", content_nav = "content")
+    expect_identical(.tpl_params(nm)$page_by$default, "SEX")
+    # the base alone changed, the app open
+    y[at] <- "    default: ~"
+    writeLines(y, base, useBytes = TRUE)
+    session$setInputs(tpl_tflspec_v1_own_leaf__page_by = "SEX")
+    expect_identical(as.character(.tpl_of(session$userData$rv$p, "T-OWN")$args$page_by), "SEX")
+  })
+})

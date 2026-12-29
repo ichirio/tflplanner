@@ -47,10 +47,13 @@
   out <- lapply(seq_len(nrow(s)), function(i) {
     files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
     nms <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)), recycle0 = TRUE)
-    rows <- lapply(which(is.null(only) | nms %in% only), function(k) {
+    wanted <- which(is.null(only) | nms %in% only)
+    if (!length(wanted)) return(NULL)
+    files_key <- .tpl_files_key(dirname(files[[1L]]))
+    rows <- lapply(wanted, function(k) {
       nm <- nms[[k]]
       fl <- files[[k]]
-      h <- .tpl_series_head(nm, fl, dir)
+      h <- .tpl_series_head(nm, fl, dir, files_key)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
     })
@@ -64,14 +67,15 @@
 # tflspec reads its definition (`name` "<series>/<t>", `file` its file):
 # its `extends:` chain folded, its kind the one kind its blocks and cards
 # take (tflspec's kinds table, else a table), a style when the definition
-# holds a style's keys only.  Kept by the file's time: the lists ask often.
+# holds a style's keys only.  Kept by .tpl_files_key(): the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
 # own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
 # table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
-.tpl_series_head <- function(name, file, dir = NULL) {
-  key <- paste(name, file, as.numeric(file.mtime(file)), dir %||% "")
+# `files_key`: the folder's, from a caller that asks for each of its templates.
+.tpl_series_head <- function(name, file, dir = NULL, files_key = .tpl_files_key(dirname(file))) {
+  key <- paste(name, file, files_key, dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")
@@ -92,6 +96,13 @@
   h
 }
 .tpl_head_cache <- new.env(parent = emptyenv())
+# What a kept reading of a template is good for: every definition file of its
+# folder (`templates`: a template extends others of it, and is read with
+# them) and the series' own file beside it, by size and time
+.tpl_files_key <- function(templates) {
+  .code_hash_md5(.files_state(c(sort(list.files(templates, "[.]yml$", full.names = TRUE)),
+                                file.path(dirname(templates), "series.yml"))))
+}
 
 # a name as a part of an input's id (letters, digits and _)
 .tpl_id_part <- function(x) gsub("[^A-Za-z0-9_]", "_", x)
@@ -1101,7 +1112,7 @@
   if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
   cf <- if (!is.null(dir)) .tpl_copy_file(dir, name)
   copy <- !is.null(cf) && file.exists(cf)
-  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", unname(tools::md5sum(cf))))
+  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", .tpl_files_key(dirname(cf))))
   hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
   if (!is.null(hit)) return(hit$rows)
   .series_dir_option()
