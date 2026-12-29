@@ -58,3 +58,27 @@ test_that("spec: 2-4-1-6 (tfl_dev 02-plan): a template's parameters are made onc
   expect_gt(length(p1), 0L)
   expect_identical(made, 1L)
 })
+
+test_that("a template is read again when one it extends has changed", {
+  local_home()
+  .arg_defs_reset()
+  withr::defer(.arg_defs_reset())
+  s <- new_study("S1")
+  d <- dirname(.tpl_copy_file(s$path, paste0(test_series, "/x")))
+  writeLines(c("name: own_base", "label: Base", "params:", "  aaa: {type: string}", "data:",
+               "  - {id: ADSL, from: ADSL}"), file.path(d, "own_base.yml"))
+  writeLines(c("name: own_leaf", "extends: own_base"), file.path(d, "own_leaf.yml"))
+  nm <- paste0(test_series, "/own_leaf")
+  f <- .tpl_copy_file(s$path, nm)
+  defs <- .arg_defs(template = nm, study_dir = s$path)
+  expect_identical(defs$name, "aaa")
+  expect_identical(.tpl_series_head(nm, f, s$path)$label, "Base")
+  expect_identical(.arg_defs(template = nm, study_dir = s$path), defs)
+  expect_identical(.tpl_data_def_rows(nm, s$path)[[1L]]$from, "ADSL")
+  # the leaf's own file as it was
+  writeLines(c("name: own_base", "label: Another base", "params:", "  aaa: {type: string}", "  bbb: {type: string}", "data:",
+               "  - {id: ADSL, from: ADLB}"), file.path(d, "own_base.yml"))
+  expect_identical(.arg_defs(template = nm, study_dir = s$path)$name, c("aaa", "bbb"))
+  expect_identical(.tpl_series_head(nm, f, s$path)$label, "Another base")
+  expect_identical(.tpl_data_def_rows(nm, s$path)[[1L]]$from, "ADLB")
+})
