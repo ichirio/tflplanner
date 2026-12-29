@@ -140,7 +140,9 @@
     if (!identical(x$path, rv$study$path)) return(set_job(x$id, NULL))
     if (identical(x$step, "preview")) {
       if (!identical(x$id, current())) return(set_job(x$id, NULL))
-      x$stamp <- .trial_stamp(x$study, x$id)
+      # safe: a definition that cannot be printed has no stamp; the run's start
+      # reads it again and says the error on the trial's line
+      x$stamp <- tryCatch(.trial_stamp(x$study, x$id), error = function(e) NULL)
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
         notify(.error_text(e, t), "error")
         list(ok = FALSE)
@@ -148,7 +150,7 @@
       if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
       set_job(x$id, "rtf")
       # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
-      return(trial_after(c(x[c("id", "n", "path", "study", "stamp")],
+      return(trial_after(c(x[intersect(c("id", "n", "path", "study", "stamp"), names(x))],
                            list(step = "rtf", ard = pv$ard, ard_id = pv$ard_id)), 0.4))
     }
     # (a table's pane says its own error: no RTF from a preview with one;
