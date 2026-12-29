@@ -70,9 +70,38 @@ test_that("the old form changes no report, a text typed just before the choice r
   label <- function(id) yaml::read_yaml(file.path(spec, "outputs", paste0(id, ".yml")))$label
   n_refused <- function() if (file.exists(refused)) length(readLines(refused)) else 0L
 
+  # the list of studies that comes once its tab is left (a slow start), and one
+  # drawn again while another tab is open: whole when the tab is opened
   invisible(b$Page$navigate(url, timeout_ = 90))
-  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm"))
+  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm && $('#studies').hasClass('shiny-bound-output')"))
+  app$suspend()
+  js("$('#nav a[data-value=make]').tab('show'); true")
+  Sys.sleep(0.5)
+  app$resume()
+  expect_true(wait_for("rpForm.subject().study === 'SAMPLE-01'"))
   idle(3000)
+  js("$('#nav a[data-value=study]').tab('show'); true")
+  expect_true(wait_for("/OTHER/.test($('#studies tbody').text())", 10))
+  js("$('#studies tbody tr').attr('data-old', 1); $('#nav a[data-value=make]').tab('show'); true")
+  idle()
+  js("Shiny.setInputValue('refresh_studies', 1, {priority: 'event'}); true")
+  expect_true(wait_for("HTMLWidgets.getInstance(document.getElementById('studies')).data", 20))
+  # (each frame from the press on: the list of before is never in sight; with
+  # none put aside a tab opened draws no table)
+  js("window.saw = []; window.draws = []; $(document).on('preInit.dt', (e) => { draws.push($(e.target).closest('.datatables').attr('id')); });
+    $('#nav a[data-value=study]').tab('show');
+    (function f() { const o = $('#studies tbody tr:visible'); saw.push(o.length + (o.is('[data-old]') ? ' old' : ' new')); if (saw.length < 60) requestAnimationFrame(f); })(); true")
+  expect_true(wait_for("saw.length === 60", 20))
+  # (its rows are asked of the server: none for a frame or two)
+  expect_identical(setdiff(unlist(js("saw")), "0 new"), "2 new")
+  idle()
+  drawn <- unlist(js("draws"))
+  expect_identical(sum(drawn == "studies"), 1L, info = paste(drawn, collapse = " "))
+  for (tab in c("make", "study", "make")) {
+    js(sprintf("$('#nav a[data-value=%s]').tab('show'); true", tab))
+    idle()
+  }
+  expect_identical(unlist(js("draws")), drawn)
   js("$('#nav a[data-value=make]').tab('show'); true")
   expect_true(wait_for("$('.rp-picker .rp-item').length > 3"))
   # (nothing checked: a dash in each; a check asked for: its counts come into
@@ -310,6 +339,23 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_identical(covers(), c(TRUE, FALSE))
   expect_identical(marked(), "F-14-2-3")
   expect_identical(js("document.getElementById('description').value"), label("F-14-2-3"))
+  # ... the last pressed while the server is at work on the one before, sooner
+  # or later in it: the busy mark goes off once, with the last one there
+  js("(() => { const h = document.documentElement.classList; let on = false; window.offs = [];
+    new MutationObserver(() => { const now = h.contains('rp-ring'); if (on && !now) window.offs.push(rpForm.subject().report.split('|')[1]); on = now; })
+      .observe(document.documentElement, {attributes: true}); return true; })()")
+  for (ms in c(150, 500, 1000, 1500)) {
+    open("F-14-2-3", "page")
+    js("window.offs = []; true")
+    at_work <- js(sprintf("(async () => { document.querySelector('%s').click(); await new Promise(r => setTimeout(r, %d));
+      const on = document.documentElement.classList.contains('rp-ring'); document.querySelector('%s').click(); return on; })()",
+      item(reports[1L]), ms, item(reports[2L])))
+    expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", reports[2L])))
+    idle()
+    if (ms < 1000) expect_true(at_work, info = paste("pressed after", ms, "ms"))
+    if (at_work) expect_identical(unlist(js("window.offs")), reports[2L], info = paste("pressed after", ms, "ms"))
+  }
+  open("F-14-2-3", "page")
   # (no edit: nothing to save, no file changed.  The fields the server fills
   # say each report's text back, late: none may be taken for an edit)
   save()
