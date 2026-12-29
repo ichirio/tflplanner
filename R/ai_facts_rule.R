@@ -406,11 +406,11 @@
   .ai_rest_said(.ai_flag_said(.ai_values_listed(msg, facts), facts), study_dir, facts())
 }
 
-# The sentences of a known form: the values they list of the data by the rule, the others said as a number; what it says
-# of one subject alone left out.  What the person reads on the screen is the
-# message's own text; this is for what is sent and what is written for the
-# agent (ai/status.md, the repairs): .ai_gate().  Each line by itself: a text
-# may hold several.
+# The sentences of a known form: the values they list of the data by the rule,
+# the others said as a number; what it says of one subject alone left out.
+# What the person reads on the screen is the message's own text; this is for
+# what is sent and what is written for the agent (ai/status.md, the repairs):
+# .ai_gate().  Each line by itself: a text may hold several.
 .ai_values_listed <- function(msg, data) {
   msg <- as.character(msg)
   rx <- "The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of "
@@ -469,14 +469,14 @@
 }
 
 # The review's "The population flag SAFFL of ADSL has the values ..., not Y /
-# N.": each value named when it may be
+# N.": each value named when it may be, Y and N always (no subject's words)
 .ai_flag_said <- function(msg, data) {
   rx <- "The population flag (\\S+) of \\S+ has the values (.*), not Y / N"
   for (i in grep(rx, msg, perl = TRUE)) {
     m <- regmatches(msg[i], regexec(rx, msg[i], perl = TRUE))[[1L]]
     x <- .ai_values_of(m[2L], data())
     v <- strsplit(m[3L], ", ", fixed = TRUE)[[1L]]
-    v[!v %in% c(x$shown, x$codes)] <- .ai_a_value
+    v[!v %in% c("Y", "N", x$shown, x$codes)] <- .ai_a_value
     msg[i] <- sub(paste0(" has the values ", m[3L], ", not Y / N"),
                   paste0(" has the values ", paste(v, collapse = ", "), ", not Y / N"), msg[i], fixed = TRUE)
   }
@@ -490,9 +490,11 @@
 # The names of tflspec's exported functions and of their arguments
 .ai_function_names <- function() {
   if (is.null(.ai_facts_memo$functions)) {
-    fns <- mget(getNamespaceExports("tflspec"), envir = asNamespace("tflspec"), inherits = TRUE, ifnotfound = list(NULL))
+    fns <- mget(getNamespaceExports("tflspec"), envir = asNamespace("tflspec"), inherits = TRUE,
+                ifnotfound = list(NULL))
     fns <- fns[vapply(fns, is.function, NA)]
-    .ai_facts_memo$functions <- unique(c(names(fns), unlist(lapply(fns, function(f) names(formals(f))), use.names = FALSE)))
+    args <- unlist(lapply(fns, function(f) names(formals(f))), use.names = FALSE)
+    .ai_facts_memo$functions <- unique(c(names(fns), args))
   }
   .ai_facts_memo$functions
 }
@@ -515,7 +517,8 @@
   codes <- unlist(lapply(data$codelists, .ai_list_codes), use.names = FALSE)
   shared <- tolower(c(one("shared"), codes))
   alone <- one("alone")
-  alone <- alone[!tolower(alone) %in% shared]
+  # (a flag's Y and N are no subject's words)
+  alone <- alone[!tolower(alone) %in% c(shared, "y", "n")]
   if (!length(alone) && !isTRUE(data$unread)) return(msg)
   names <- tolower(c(one("names"), data$names, .ai_function_names()))
   known <- NULL

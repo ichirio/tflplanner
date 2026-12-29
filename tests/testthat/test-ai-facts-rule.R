@@ -696,6 +696,36 @@ test_that("the review's flag values go through the rule", {
                    "The population flag ARM of ADSL has the values Drug, (a value), not Y / N.")
 })
 
+test_that("a flag's Y and N are always named, also with no study folder or when one subject has it", {
+  s <- "The population flag SAFFL of ADSL has the values Y, N, q, not Y / N."
+  want <- "The population flag SAFFL of ADSL has the values Y, N, (a value), not Y / N."
+  expect_identical(.ai_values_said(s, NULL), want)
+  id <- sprintf("ZZ-9-%03d", 1:3)
+  flag <- list(.ai_facts_of(data.frame(USUBJID = id, SAFFL = c("Y", "Y", "N"), stringsAsFactors = FALSE)))
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) list(sets = flag),
+                                  .ai_known_words = function(study_dir) "")
+  expect_identical(said(s), want)
+})
+
+# A study folder with one of its two datasets missing: what a draft's file says
+# is still quoted whole
+test_that("with a dataset not readable, the report's title, a column's label and a format stay whole", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "spec"))
+  dir.create(file.path(d, "adam"))
+  dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE)
+  haven::write_xpt(data.frame(USUBJID = c("ZZ-9-001", "ZZ-9-002"), SEX = c("F", "M")), file.path(d, "adam", "adsl.xpt"))
+  writeLines(c("datasets:", "  - {dataset: ADSL, level: ADaM, path: adam/adsl.xpt}",
+               "  - {dataset: ADAE, level: ADaM, path: adam/adae.xpt}"), file.path(d, "spec", "data.yml"))
+  writeLines(c("title: Summary of Demographic Characteristics", "columns: [{label: 'Active Dose (mg)'}]",
+               "plan_cells: {continuous: {Mean: '{mean:.1f}'}}"), file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml"))
+  expect_true(.ai_study_facts_of(d)$unread)
+  whole <- c(title = "no page for \"Summary of Demographic Characteristics\"", label = "no column \"Active Dose (mg)\"",
+             format = "the format \"{mean:.1f}\" has no statistic")
+  for (k in names(whole)) expect_identical(.ai_values_said(whole[[k]], d), whole[[k]], info = k)
+  expect_identical(.ai_values_said("no page for \"Seen nowhere\"", d), "no page for (a value)")
+})
+
 test_that("tfl_ai_review() says the flag's values by the rule; with no study folder there are none to name", {
   testthat::local_mocked_bindings(.ai_review_yml = function(file, cat) {
     list(rows = list(.rv("A04", NA_character_, "populations", "SAF", "where", args = c("SAFFL", "ADSL", "Yes, q"))),
