@@ -339,6 +339,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
+  # (its setup code read now: a series with none stops here)
+  setup_code(study = src_series$dir, series = series)
   .make_dir(path)
   for (d in study_layout()) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
@@ -349,7 +351,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
   .study_series_copy(path, series, src_series$dir)
   .study_own_files_copy(planner$spec$study$dir, path, study_id, p)
-  for (m in if (!is.null(planner)) .study_copy_left(planner)) message(m)
+  for (m in if (is.null(planner)) .home_setup_left(series, std) else .study_copy_left(planner)) message(m)
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
