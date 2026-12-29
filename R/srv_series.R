@@ -5,9 +5,10 @@
   study_dir <- shiny::reactiveVal(NULL)
   shiny::observe({
     study_dir(rv$study$path)
-    # (the template cards read a template from the open study's copy)
+    # (a template is read from the open study's copy: known before anything
+    # of this flush reads one)
     .tpl_study_dir(rv$study$path)
-  })
+  }, priority = 20000)
   session$onSessionEnded(function() .tpl_study_dir(NULL))
   # (the card has no Save of its own (#753): its edits go into the study in
   # memory, `series_edits`, and the top-right Save writes them into the

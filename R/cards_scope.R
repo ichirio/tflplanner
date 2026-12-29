@@ -36,9 +36,7 @@
   own <- NULL
   if (!is.null(output) && .cards_scope_ok()) {
     if (inherits(output, "tfl_output") && inherits(study, "tfl_study_spec")) {
-      r <- tryCatch(suppressWarnings(suppressMessages(tflspec::tfl_resolve_output(output, study))),
-                    error = function(e) NULL)
-      if (!is.null(r)) output <- r
+      output <- .tpl_resolve_kept(output, study) %||% output
     }
     # (the scope's own entries: those tfl_schema() lists in it only)
     base <- names(tflspec::tfl_schema())

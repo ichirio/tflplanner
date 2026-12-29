@@ -140,7 +140,8 @@
   # field_ctx(), plain values)
   tpl_widget <- function(input_id, prm, value, dataset = NULL, params = list(), args = list(),
                          label = tpl_label(prm), say_first = FALSE, tpl = NULL,
-                         none = FALSE, rows = NULL, name = tpl) {
+                         none = FALSE, rows = NULL, name = tpl,
+                         series = .tpl_series_values(rv$p$spec$study, name)) {
     data <- tpl_data()
     type <- .tpl_type(prm, tpl_all_cols())
     s <- .field_tpl_shown(value, prm)
@@ -169,7 +170,7 @@
     # (a !series default: the series' value shown light, as candidates --
     # only an entry typed over is the report's, canon 1.39)
     if (identical(type, "table") && !s$unset && !is.null(name)) {
-      fc$candidates <- .tpl_series_value(rv$p$spec$study, name, prm)
+      fc$candidates <- .tpl_series_value(rv$p$spec$study, name, prm, series)
     }
     field_ui(input_id, prm$name, prm, value, fc)
   }
@@ -1042,8 +1043,8 @@
     tpl_field_items(tp$name, unique(.tpl_missing(tp$name, tp$args, p$spec$study)))
   }
   # arguments of the template `name`, each with its step and its field's id
-  tpl_field_items <- function(name, args) lapply(args, function(a) {
-    sec <- .tpl_arg_section(name, a)
+  tpl_field_items <- function(name, args, prm = .tpl_params(name)) lapply(args, function(a) {
+    sec <- .tpl_arg_section(name, a, prm)
     if (!sec %in% names(.step_labels)) sec <- "content"
     list(arg = a, step = sec, field = tpl_iid(name, a))
   })
@@ -1093,7 +1094,7 @@
       if (!is.null(wait)) return(wait)
     }
     tpl_part_drawn[[part]] <- id
-    ui <- tpl_card_make(id, part)
+    ui <- if (identical(part, "head")) tpl_head_make(id) else tpl_card_make(id, part)
     if (is.null(ui)) {
       tpl_on_page[[part]] <- NULL
       return(NULL)
@@ -1141,20 +1142,21 @@
     if (is.null(tp)) return(NULL)
     prm_all <- .tpl_params(tp$name)
     prm <- .tpl_shown(prm_all)
-    tpl_observe(tp$name, prm)
+    # (what is asked of each argument is read once, here, and handed down)
+    sec_of <- vapply(names(prm), function(a) .tpl_arg_section(tp$name, a, prm_all), "")
+    tpl_observe(tp$name, prm[sec_of %in% part])
     args <- tp$args
     # (the template's data rows and the report's own: their ids the report's
     # data, their datasets the columns a vars(<id>) offers)
     drows <- .tpl_data_rows(tp$name, args, prm_all, own = .dcard_own(p$spec$outputs[[id]]))
-    sec_of <- vapply(names(prm), function(a) .tpl_arg_section(tp$name, a), "")
-    miss <- .tpl_missing(tp$name, args, p$spec$study)
     # (the required arguments empty, said in the step they are drawn in)
-    miss_all <- miss
-    miss <- miss[vapply(miss, function(a) .tpl_arg_section(tp$name, a), "") %in% part]
+    miss <- .tpl_missing(tp$name, args, p$spec$study)
     # (what a save refuses by a rule of the template: said here before it,
     # in the head and at the arguments the rule names)
     refused <- .tpl_refused(p, id)
-    ref_items <- if (!is.null(refused)) tpl_field_items(tp$name, intersect(refused$args, names(prm)))
+    ref_items <- if (!is.null(refused)) {
+      tpl_field_items(tp$name, intersect(refused$args, names(prm)), prm_all)
+    }
     ref_here <- Filter(function(x) identical(x$step, part), ref_items)
     ref_first <- if (length(ref_here)) ref_here[[1L]]$arg
     kind <- report_info(p, id)$type
@@ -1234,7 +1236,7 @@
     }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
-      x <- .tpl_series_default(prm[[a]], study, tp$name)
+      x <- .tpl_series_default(prm[[a]], study, tp$name, series_values())
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
@@ -1250,13 +1252,13 @@
       w <- tpl_widget(tpl_iid(tp$name, a), x,
                       args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
                       params = prm,
-                      args = args, rows = drows, name = tp$name, tpl = tp$name,
+                      args = args, rows = drows, name = tp$name, tpl = tp$name, series = series_values(),
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", from)))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
-      shiny::div(class = paste("rp-tpl-arg-row", if (a %in% c(miss_all, refused$args)) "rp-tpl-missing"),
+      shiny::div(class = paste("rp-tpl-arg-row", if (a %in% c(miss, refused$args)) "rp-tpl-missing"),
                  .tpl_arg_marked(
                    shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
@@ -1294,7 +1296,7 @@
     }
     # the data step's rows, a card each (R/data_card.R)
     dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(
-      id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss_all,
+      id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss,
       param_ui = function(a, label) {
         # (one under a longer text: its own meaning, its name the mark after it)
         # (a meaning that ends with the name: without it, as builder_label() does)
@@ -1304,52 +1306,62 @@
               shiny::span(class = "rp-label rp-label-arg", shiny::span(class = "rp-meaning", say)))
       }))
     # (this step's ones, said as the head says them)
-    missing_alert <- if (length(miss)) {
-      tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
+    missing_alert <- tpl_missing_alert(Filter(function(x) identical(x$step, part),
+                                              tpl_field_items(tp$name, miss, prm_all)))
+    none <- !any(sec_of %in% part) && is.null(dcard)
+    # (a template with no page arguments: no card, the step is the page's)
+    if (none && part == "page") return(NULL)
+    # (a step the template puts nothing in: no card, the step starts
+    # empty and the report's function cards define it -- unless a
+    # template item of the step was left out by its `when:`: the card
+    # stays, to say which and why, plan 18.2)
+    if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
+                                    .tpl_conditions(p, id, part))) {
+      return(NULL)
     }
-    if (part != "head") {
-      none <- !any(sec_of %in% part) && is.null(dcard)
-      # (a template with no page arguments: no card, the step is the page's)
-      if (none && part == "page") return(NULL)
-      # (a step the template puts nothing in: no card, the step starts
-      # empty and the report's function cards define it -- unless a
-      # template item of the step was left out by its `when:`: the card
-      # stays, to say which and why, plan 18.2)
-      if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
-                                      .tpl_conditions(p, id, part))) {
-        return(NULL)
-      }
-      # (the data step: a frame a data row, the step's arguments in their
-      # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
-      # an argument no row reads in a frame of its own after them)
-      cond <- .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang)
-      if (!is.null(dcard)) {
-        rest <- block(part, skip = attr(dcard, "placed"))
-        gap <- function(x) if (!is.null(x)) shiny::div(class = "mb-2", x)
-        return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
-          class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
-      }
-      return(bslib::card(
-        class = "mb-2 border-primary",
-        bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
-        # (its argument rows as far apart as a card's fields: .5rem)
-        bslib::card_body(
-          gap = ".5rem",
-          missing_alert,
-          # (the analysis set is the template's argument of role population,
-          # drawn by its definition among the step's arguments; no line of
-          # its own above them)
-          block(part),
-          # (the template's items placed only when a param says so, and why
-          # one is left out: plan 18.2)
-          cond,
-          if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
+    # (the data step: a frame a data row, the step's arguments in their
+    # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
+    # an argument no row reads in a frame of its own after them)
+    cond <- .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang)
+    if (!is.null(dcard)) {
+      rest <- block(part, skip = attr(dcard, "placed"))
+      gap <- function(x) if (!is.null(x)) shiny::div(class = "mb-2", x)
+      return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
+        class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
     }
-    # (the head: "to check", the required arguments empty in any step, each a
+    bslib::card(
+      class = "mb-2 border-primary",
+      bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
+      # (its argument rows as far apart as a card's fields: .5rem)
+      bslib::card_body(
+        gap = ".5rem",
+        missing_alert,
+        # (the analysis set is the template's argument of role population,
+        # drawn by its definition among the step's arguments; no line of
+        # its own above them)
+        block(part),
+        # (the template's items placed only when a param says so, and why
+        # one is left out: plan 18.2)
+        cond,
+        if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step."))))
+  }
+  # ... and the template's own card, above the steps (NULL: none)
+  tpl_head_make <- function(id) {
+    p <- shiny::isolate(rv$p)
+    tp <- .tpl_of(p, id)
+    if (is.null(tp)) return(NULL)
+    prm_all <- .tpl_params(tp$name)
+    args <- tp$args
+    kind <- report_info(p, id)$type
+    refused <- .tpl_refused(p, id)
+    desc <- .tpl_desc_of(tp$name)
+    # ("to check", the required arguments empty in any step, each a
     # link to its field in its step -- they are put in here, not in the add
     # dialog, 2-4-1)
-    head_missing <- if (!is.null(refused)) .tpl_refused_alert(refused, ref_items, t) else
-      tpl_missing_alert(tpl_missing_items(id, p))
+    head_missing <- if (!is.null(refused)) {
+      .tpl_refused_alert(refused, tpl_field_items(
+        tp$name, intersect(refused$args, names(.tpl_shown(prm_all))), prm_all), t)
+    } else tpl_missing_alert(tpl_missing_items(id, p))
     others <- .tpl_list(kind, rv$study$path)$name
     # (a template outside the study's series -- an old study's, which this
     # tflspec still reads -- shown as the one chosen, greyed: not offered)
@@ -1404,8 +1416,7 @@
             # (for later: greyed)
             shiny::tags$li(shiny::tags$a(class = "dropdown-item disabled", href = "#",
                                          t("Save as a template ..."))))),
-        if (nzchar(.tpl_desc_of(tp$name))) shiny::div(class = "small text-muted w-100",
-                                                      t(.tpl_desc_of(tp$name))),
+        if (nzchar(desc)) shiny::div(class = "small text-muted w-100", t(desc)),
         head_missing, head_extra)))
   }
   # a template figure: drawn here from the template's items
