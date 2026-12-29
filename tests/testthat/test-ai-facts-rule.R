@@ -630,3 +630,78 @@ test_that("a message to the AI has the number of the subjects it names, ids of n
   # (a list as far as it is of ids)
   expect_identical(said("subjects 1001, 1002, 2050", number), "subjects <2 subjects>, 2050")
 })
+
+# ---- a sentence of no known form -----------------------------------------------
+
+# Two made-up datasets: values of one subject and of several, a free text, a
+# variable with a code list, numbers and a parameter's codes
+rest_facts <- function(unread = FALSE) {
+  id <- sprintf("ZZ-9-%03d", 1:8)
+  sl <- data.frame(USUBJID = id, AGE = c(34, 41, 41, 52, 52, 60, 60, 67), RACE = c("WHITE", "WHITE", "ASIAN", "ASIAN", "Other Pacific", "WHITE", "ASIAN", "M2"),
+                   SITEGR1 = c("Q", rep("North", 7)), DTHCAUS = c("Fall at home", "Fall at home", rep(NA, 6)), ARM = rep(c("Drug", "Placebo"), 4),
+                   PARAMCD = c("ZBL", rep("HGB", 7)), stringsAsFactors = FALSE)
+  attr(sl$DTHCAUS, "label") <- "Cause of Death, Specify"
+  list(sets = list(.ai_facts_of(sl)), unread = unread, names = "ADSL", codelists = list(SEX = c(F = "Female", M = "Male")))
+}
+rest_mocks <- function(unread = FALSE, known = "", env = parent.frame()) {
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) rest_facts(unread),
+                                  .ai_known_words = function(study_dir) known, .env = env)
+}
+said <- function(x) .ai_values_said(x, "x")
+
+test_that("a sentence of no known form: a value two subjects have stays, one subject's is said as a value", {
+  rest_mocks()
+  expect_identical(said("the arm \"Drug\" of \"WHITE\""), "the arm \"Drug\" of \"WHITE\"")
+  expect_identical(said("no row for \"Other Pacific\" here"), "no row for (a value) here")
+  expect_identical(said("the groups are WHITE, Other Pacific and ASIAN."), "the groups are WHITE, (a value) and ASIAN.")
+  # free text, though two subjects share it
+  expect_identical(said("cannot use Fall at home"), "cannot use (a value)")
+  # R's own words and its quotes
+  expect_identical(said("object 'Other Pacific' not found"), "object (a value) not found")
+  expect_identical(said("(the number `M2` is of more than one value)"), "(the number (a value) is of more than one value)")
+  # a piece of one subject's value
+  expect_identical(said("bad value \"Other Pac\""), "bad value (a value)")
+  # a code list names it
+  expect_identical(said("the value \"Female\""), "the value \"Female\"")
+})
+
+test_that("a sentence of no known form: a short value or a number as a value; a count stays", {
+  rest_mocks()
+  expect_identical(said("the group Q of SITEGR1 has 1 subject"), "the group (a value) of SITEGR1 has 1 subject")
+  expect_identical(said("the value 34 of AGE, the value 41 too"), "the value (a value) of AGE, the value 41 too")
+  expect_identical(said("\"67\" is not expected"), "(a value) is not expected")
+  # no value is meant: a count, a number after other words
+  expect_identical(said("34 records of 67 subjects; analysis 52"), "34 records of 67 subjects; analysis 52")
+  expect_identical(said("at 34 records of Q sites"), "at 34 records of Q sites")
+})
+
+test_that("a sentence of no known form: names are never replaced", {
+  rest_mocks(known = "title: Other Pacific\nrows: 67")
+  expect_identical(said("\"Other Pacific\" and the value 67"), "\"Other Pacific\" and the value 67")
+  # a variable, a dataset, a parameter's code (one subject's), a function, an argument, a report's line
+  s <- "`PARAMCD` \"ZBL\" of ADSL: tfl_check_spec(path) says \"AGE\"; report t_14_1_1"
+  expect_identical(said(s), s)
+  expect_identical(said(c("nothing to say", NA, "")), c("nothing to say", NA, ""))
+})
+
+test_that("a sentence of no known form: with data that cannot all be read, a quoted text that is no name is replaced", {
+  rest_mocks(unread = TRUE)
+  expect_identical(said("\"Seen nowhere\" in \"AGE\""), "(a value) in \"AGE\"")
+  expect_identical(said("\"WHITE\""), "\"WHITE\"")
+})
+
+test_that("the review's flag values go through the rule", {
+  rest_mocks()
+  expect_identical(said("The population flag ARM of ADSL has the values Drug, q, not Y / N."),
+                   "The population flag ARM of ADSL has the values Drug, (a value), not Y / N.")
+})
+
+test_that("tfl_ai_review() says the flag's values by the rule; with no study folder there are none to name", {
+  testthat::local_mocked_bindings(.ai_review_yml = function(file, cat) {
+    list(rows = list(.rv("A04", NA_character_, "populations", "SAF", "where", args = c("SAFFL", "ADSL", "Yes, q"))),
+         kinds = "report", assumptions = NULL)
+  })
+  f <- withr::local_tempfile(fileext = ".yml", lines = "kind: table")
+  r <- tfl_ai_review(f, write = FALSE)
+  expect_match(r$message, "has the values (a value), (a value), not Y / N", fixed = TRUE)
+})

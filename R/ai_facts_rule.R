@@ -9,8 +9,8 @@
 #
 #    - the ADaM summary (tfl_ai_adam_summary(): the values a variable has,
 #      the codes a pair of variables gives);
-#    - the messages of the check and of a build that list values
-#      (.ai_values_said(), in .ai_gate());
+#    - the messages of the check and of a build (.ai_values_said(), in
+#      .ai_gate()): the forms it knows, then every other sentence;
 #    - the words of a figure held back (.ai_fig_facts());
 #    - the figure or table of an ARD by subject (.ai_by_subject());
 #    - the rows of a table and the labels of a figure of groups: a category
@@ -248,7 +248,33 @@
          coded = !ids && (length(attr(v, "labels", exact = TRUE)) > 0L || .ai_has_twin(d, nm)))
   })
   names(out) <- toupper(names(d))
-  structure(Filter(Negate(is.null), out), subjects = length(unique(key[!is.na(key)])))
+  structure(Filter(Negate(is.null), out), subjects = length(unique(key[!is.na(key)])), told = .ai_told_of(d))
+}
+
+# Every value of one dataset, numbers and dates too, for a sentence of no
+# known form (.ai_rest_said()): `shared` (two subjects have it, or a code list
+# names it), `alone` (the others: of one subject, or of a free text), `names`
+# (the variables, and the parameters' codes).  A subject's id is left to the
+# ids' own rule (.ai_no_subjects())
+.ai_told_of <- function(d) {
+  key <- d[[tflspec::.subject_key()]]
+  shared <- alone <- character()
+  for (nm in names(d)) {
+    v <- d[[nm]]
+    if (is.list(v) || .ai_subject_var(nm)) next
+    n <- .ai_value_subjects(v, key)
+    two <- if (.ai_free_label(as.character(attr(v, "label", exact = TRUE) %||% NA)[1L])) {
+      logical(length(n))
+    } else if (length(attr(v, "labels", exact = TRUE)) || .ai_has_twin(d, nm)) {
+      !logical(length(n))
+    } else {
+      n >= 2L
+    }
+    shared <- c(shared, names(n)[two])
+    alone <- c(alone, names(n)[!two])
+  }
+  codes <- unlist(lapply(d[toupper(names(d)) == "PARAMCD"], function(v) unique(as.character(v))), use.names = FALSE)
+  list(shared = unique(trimws(shared)), alone = unique(trimws(alone)), names = c(names(d), codes))
 }
 
 # Those of the study's datasets (spec/data.yml's list) that can be read: list(sets,
@@ -256,7 +282,8 @@
 .ai_study_facts_of <- function(study_dir) {
   st <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_study_spec(study_dir))),
                  error = function(e) NULL)
-  out <- lapply(st$data$datasets %||% list(), function(z) {
+  sets <- st$data$datasets %||% list()
+  out <- lapply(sets, function(z) {
     p <- z$path
     if (!is.character(p) || length(p) != 1L || is.na(p)) return(NULL)
     if (!grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) p <- file.path(study_dir, p)
@@ -269,8 +296,11 @@
     }
     .ai_facts_memo[[k]]
   })
+  # (not all read: what a value of the data is, cannot be told)
+  unread <- is.null(st) || any(vapply(out, is.null, NA))
+  named <- vapply(seq_along(sets), function(i) as.character(sets[[i]]$dataset %||% names(sets)[i] %||% i)[1L], "")
   out <- Filter(Negate(is.null), out)
-  list(sets = out, codelists = st$codelists, subjects = vapply(out, function(d) as.integer(attr(d, "subjects") %||% 0L), 1L))
+  list(sets = out, unread = unread, names = named, codelists = st$codelists, subjects = vapply(out, function(d) as.integer(attr(d, "subjects") %||% 0L), 1L))
 }
 
 # The words of the data one subject alone has (or of a free text), which the
@@ -358,20 +388,36 @@
   paste(said, collapse = " ")
 }
 
-# A message of the check or of a build as the AI may have it: the values it
-# lists of the data by the rule, the others said as a number; what it says
+# A message of the check or of a build as the AI may have it: the sentences
+# of a known form first (.ai_values_listed()), then whatever value of the
+# data is still in it (.ai_rest_said())
+.ai_values_said <- function(msg, study_dir) {
+  msg <- as.character(msg)
+  if (all(is.na(msg) | !nzchar(msg))) return(msg)
+  # (the data are read once a call)
+  got <- NULL
+  facts <- function() {
+    if (is.null(got)) {
+      # (no study folder: no data whose values a sentence could hold)
+      got <<- if (is.null(study_dir)) list(sets = list(), codelists = NULL) else .ai_study_facts_of(study_dir)
+    }
+    got
+  }
+  .ai_rest_said(.ai_flag_said(.ai_values_listed(msg, facts), facts), study_dir, facts())
+}
+
+# The sentences of a known form: the values they list of the data by the rule, the others said as a number; what it says
 # of one subject alone left out.  What the person reads on the screen is the
 # message's own text; this is for what is sent and what is written for the
 # agent (ai/status.md, the repairs): .ai_gate().  Each line by itself: a text
 # may hold several.
-.ai_values_said <- function(msg, study_dir) {
-  msg <- as.character(msg)
+.ai_values_listed <- function(msg, data) {
   rx <- "The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of "
   hit <- which(!is.na(msg) & grepl(rx, msg, perl = TRUE))
   if (!length(hit)) return(msg)
   facts <- NULL
   values <- function(var) {
-    if (is.null(facts)) facts <<- if (is.null(study_dir)) list(sets = list(), codelists = NULL) else .ai_study_facts_of(study_dir)
+    if (is.null(facts)) facts <<- data()
     .ai_values_of(var, facts)
   }
   # (a sentence that lists values: its variable, and where the list stands)
@@ -419,4 +465,97 @@
   n <- sub("^.* (\\([0-9]+ records?\\))$", "\\1", v)
   lv <- vapply(sub(" \\([0-9]+ records?\\)$", "", v), told, "")
   sub(b[1L], paste0("): ", paste(lv, n, collapse = ", "), "; "), s, fixed = TRUE)
+}
+
+# The review's "The population flag SAFFL of ADSL has the values ..., not Y /
+# N.": each value named when it may be
+.ai_flag_said <- function(msg, data) {
+  rx <- "The population flag (\\S+) of \\S+ has the values (.*), not Y / N"
+  for (i in grep(rx, msg, perl = TRUE)) {
+    m <- regmatches(msg[i], regexec(rx, msg[i], perl = TRUE))[[1L]]
+    x <- .ai_values_of(m[2L], data())
+    v <- strsplit(m[3L], ", ", fixed = TRUE)[[1L]]
+    v[!v %in% c(x$shown, x$codes)] <- .ai_a_value
+    msg[i] <- sub(paste0(" has the values ", m[3L], ", not Y / N"),
+                  paste0(" has the values ", paste(v, collapse = ", "), ", not Y / N"), msg[i], fixed = TRUE)
+  }
+  msg
+}
+
+# ---- every other sentence ------------------------------------------------------
+
+.ai_a_value <- "(a value)"
+
+# The names of tflspec's exported functions and of their arguments
+.ai_function_names <- function() {
+  if (is.null(.ai_facts_memo$functions)) {
+    fns <- mget(getNamespaceExports("tflspec"), envir = asNamespace("tflspec"), inherits = TRUE, ifnotfound = list(NULL))
+    fns <- fns[vapply(fns, is.function, NA)]
+    .ai_facts_memo$functions <- unique(c(names(fns), unlist(lapply(fns, function(f) names(formals(f))), use.names = FALSE)))
+  }
+  .ai_facts_memo$functions
+}
+
+# A sentence of no known form: a value of the data stays in it when two
+# subjects share it in some variable or a code list names it, and is
+# "(a value)" when one subject has it or its variable is free text.  Names are
+# never replaced: variables, datasets, parameter codes, functions, arguments,
+# and any word of the study's own files or of the draft (.ai_known_words()).
+# What is looked at: a text in quotes; a word of the data (a letter in it,
+# three characters or more) wherever it stands; a shorter one and a number
+# after "value", "level", "group" or "at".  What cannot be told falls towards
+# replacing: a quoted text that is a piece of one subject's value, and, when
+# not all the datasets could be read, any quoted text that is no name
+.ai_rest_said <- function(msg, study_dir, data) {
+  todo <- which(!is.na(msg) & nzchar(msg))
+  if (!length(todo)) return(msg)
+  told <- lapply(data$sets, attr, "told")
+  one <- function(k) unique(unlist(lapply(told, `[[`, k), use.names = FALSE))
+  codes <- unlist(lapply(data$codelists, .ai_list_codes), use.names = FALSE)
+  shared <- tolower(c(one("shared"), codes))
+  alone <- one("alone")
+  alone <- alone[!tolower(alone) %in% shared]
+  if (!length(alone) && !isTRUE(data$unread)) return(msg)
+  names <- tolower(c(one("names"), data$names, .ai_function_names()))
+  known <- NULL
+  # (which of `v` are names, or words of the study's own files)
+  is_name <- function(v) {
+    if (is.null(known)) known <<- if (is.null(study_dir)) "" else .ai_known_words(study_dir)
+    tolower(v) %in% names | .ai_known_label(v, known)
+  }
+  of_one <- tolower(alone)
+  quoted_alone <- function(v) {
+    v <- trimws(v)
+    low <- tolower(v)
+    if (!nzchar(v) || low %in% shared || v %in% c("<subject>", "<value>") || is_name(v)) return(FALSE)
+    low %in% of_one || isTRUE(data$unread) || (nchar(v) >= 4L && any(grepl(low, of_one, fixed = TRUE)))
+  }
+  # (R's quotes and its backticks: a backticked text is a name unless it is
+  # one subject's value)
+  quoted <- paste0("\"([^\"\n]*)\"|\u201c([^\u201d\n]*)\u201d|\u2018([^\u2019\n]*)\u2019|",
+                   "(?<![A-Za-z0-9])'([^'\n]+)'(?![A-Za-z0-9])")
+  words <- alone[nchar(alone) >= 3L & grepl("[[:alpha:]]", alone)]
+  # (the longest first: a text before a word of it)
+  words <- words[order(-nchar(words))]
+  after <- paste0("(?i)(?<![A-Za-z0-9_])(?:values?|levels?|groups?|at)(?: is| are|:| =)? \\K",
+                  "[^ ,;:()\"'`]+?(?=$|[ ,;:()]|[.](?:$| ))",
+                  "(?! (?:records?|subjects?|patients?|values?|levels?|groups?)(?![A-Za-z]))")
+  replace <- function(s, rx, is_alone) {
+    m <- gregexpr(rx, s, perl = TRUE)
+    if (m[[1L]][1L] < 0L) return(s)
+    regmatches(s, m) <- list(vapply(regmatches(s, m)[[1L]], function(x) if (is_alone(x)) .ai_a_value else x, "",
+                                    USE.NAMES = FALSE))
+    s
+  }
+  msg[todo] <- vapply(msg[todo], function(s) {
+    s <- replace(s, quoted, function(q) quoted_alone(substr(q, 2L, nchar(q) - 1L)))
+    s <- replace(s, "`[^`\n]+`", function(q) {
+      v <- substr(q, 2L, nchar(q) - 1L)
+      tolower(v) %in% of_one && !is_name(v)
+    })
+    here <- words[vapply(words, grepl, NA, x = s, fixed = TRUE)]
+    for (w in here[!is_name(here)]) s <- gsub(.ai_word(w), .ai_a_value, s, perl = TRUE)
+    replace(s, after, function(v) tolower(v) %in% of_one && !is_name(v))
+  }, "", USE.NAMES = FALSE)
+  msg
 }
