@@ -27,8 +27,7 @@
 # "code_templates" or "settings" (the settings sheet of the copy's
 # company_standards.xlsx, tflplanner's own workbook: tflplanner's built-in
 # settings when it has none).
-.study_part <- function(part) {
-  root <- .code_context$root
+.study_part <- function(part, root = .code_context$root) {
   if (is.null(root) || !dir.exists(root)) return(company_standards()[[part]])
   f <- .study_part_file(root, part)
   if (is.null(f)) return(.builtin_standards()$settings)
@@ -64,8 +63,8 @@
 }
 
 # the catalogs the engine and the app read (.study_part())
-.std_ard_methods <- function() {
-  m <- .study_part("ard_methods")
+.std_ard_methods <- function(root = .code_context$root) {
+  m <- .study_part("ard_methods", root)
   # a column the company's workbook did not have (read as all blank,
   # spec 7-2-2-2) is left out, so tflspec gives each method the core
   # series' value, as for its own catalog without it: blank would say
@@ -80,6 +79,19 @@
 # the methods' columns tflspec fills from the core series when a catalog
 # has none (tflspec#1215: its .method_col())
 .std_series_default_cols <- c("form", "blank_as_missing")
+
+# `expr` with the ARD methods and statistics of the study in `dir`, its copy
+# of its series', as the ones tflspec's functions read (tfl_ard_methods()):
+# a company's own method is one a review and an AI draft may name.  No
+# study, or one with no copy of a series yet: `expr` as it is
+.with_study_catalogs <- function(dir, expr) {
+  if (is.null(dir) || !length(.study_series_copy_of(list(spec = list(study = list(dir = dir))))$series)) {
+    return(expr)
+  }
+  old <- options(tflspec.ard_methods = .std_ard_methods(dir), tflspec.ard_statistics = .std_ard_statistics(root = dir))
+  on.exit(options(old), add = TRUE)
+  expr
+}
 
 # The keyword a method stands for: its own name, or the keyword whose
 # function it names (`cards::ard_tabulate` -> `categorical`; tflspec makes
@@ -106,8 +118,8 @@
   m[keep, , drop = FALSE]
 }
 
-.std_ard_statistics <- function(kind = NULL) {
-  d <- .study_part("ard_statistics")
+.std_ard_statistics <- function(kind = NULL, root = .code_context$root) {
+  d <- .study_part("ard_statistics", root)
   if (!is.null(kind)) d <- d[d$kind %in% kind, , drop = FALSE]
   rownames(d) <- NULL
   d

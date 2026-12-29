@@ -311,7 +311,7 @@ srv_header_arg.R,swallowed,3
 srv_report_list.R,tables,5
 srv_series.R,suppressed,1
 srv_study.R,suppressed,8
-srv_study.R,swallowed,14
+srv_study.R,swallowed,13
 srv_study.R,tables,11
 srv_toc.R,suppressed,1
 srv_toc.R,swallowed,3

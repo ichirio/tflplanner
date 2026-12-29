@@ -103,11 +103,8 @@
   }
   if (!is.null(given$study_dir)) {
     d <- given$study_dir
-    if (!is.character(d) || length(d) != 1L || !dir.exists(d)) {
-      tflspec::.ard_stop(sprintf("%s: `study_dir` is the study folder (tfl_ai_study_init()).", fn))
-    }
+    out$study_dir <- .ai_ctx_study_dir(d, fn)
     st <- tflspec::tfl_read_study_spec(d)
-    out$study_dir <- normalizePath(d, winslash = "/")
     if (is.null(out[["study"]]) && !is.null(st$study$study_id)) {
       out[["study"]] <- .ai_ctx_study(Filter(Negate(is.null), list(
         study_id = st$study$study_id, title = st$study$title)), fn)
