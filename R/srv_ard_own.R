@@ -69,7 +69,7 @@
     k <- match(shiny::isolate(own_pick()) %||% "", d$name)
     .dt(v, selection = list(mode = "single", selected = if (!is.na(k)) k),
         language = list(emptyTable = t("No ARD function of one's own yet: New function... starts one from a template.")))
-  })
+  }, server = FALSE)
   own_pick <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$own_list_rows_selected, {
     d <- own_data()
@@ -359,7 +359,7 @@
     DT::formatStyle(
       .dt(v, selection = "single", language = list(emptyTable = t("No ARD taken in yet."))),
       names(v)[10L], color = "#b91c1c")
-  })
+  }, server = FALSE)
   imp_sel <- shiny::reactive({
     d <- imp_data()
     i <- input$imp_list_rows_selected

@@ -92,8 +92,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     $('#nav a[data-value=study]').tab('show');
     (function f() { const o = $('#studies tbody tr:visible'); saw.push(o.length + (o.is('[data-old]') ? ' old' : ' new')); if (saw.length < 60) requestAnimationFrame(f); })(); true")
   expect_true(wait_for("saw.length === 60", 20))
-  # (its rows are asked of the server: none for a frame or two)
-  expect_identical(setdiff(unlist(js("saw")), "0 new"), "2 new")
+  expect_identical(unique(unlist(js("saw"))), "2 new")
   idle()
   drawn <- unlist(js("draws"))
   expect_identical(sum(drawn == "studies"), 1L, info = paste(drawn, collapse = " "))
