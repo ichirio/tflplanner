@@ -57,7 +57,7 @@
 # ... of the template's analyses: the results' names, and its definition's own
 # (an item made only when an argument asks for it, a name of several)
 .acard_template_ids <- function(items, name, study_dir) {
-  def <- tryCatch(.tflspec_fn(".tpl_def")(name, study_dir), error = function(e) NULL)
+  def <- .tflspec_fn(".tpl_def")(name, study_dir)
   unique(c(unlist(lapply(items, .acard_ids)), vapply(Filter(is.list, def$analysis %||% list()), .item_id, "")))
 }
 
@@ -216,6 +216,7 @@
     if (length(gone)) say(k, "Not a column of the data row %s: %s", one("data"), paste(gone, collapse = ", "))
   }
   if (inherits(e[["where"]], "tfl_r")) {
+    # safe: what is no R condition is said on the next line, at its field
     ok <- tryCatch(length(parse(text = as.character(e[["where"]]), keep.source = FALSE)) == 1L, error = function(err) FALSE)
     if (!ok) say("where", "The subset is not an R condition: %s", as.character(e[["where"]]))
   }

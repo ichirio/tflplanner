@@ -72,6 +72,7 @@
     ad <- .adata_rows(p, id)
     d <- shiny::isolate(tpl_data())
     names(d) <- toupper(names(d))
+    # safe: the view only read, in the form tflspec's column rule takes
     ard <- structure(p$ard, class = "tfl_ard_spec")
     list(ids = ad$data_id, cols = function(what) {
       .tflspec_fn(".sby_columns")(ard, ad, what, function(ds) d[[toupper(ds)]])
@@ -80,12 +81,16 @@
   acard_checked <- function(st, card, id = current()) {
     p <- shiny::isolate(rv$p)
     d <- acard_data(id)
+    # safe: a data code that is not read is said on its own card; its methods are not known here
+    own <- tryCatch(shiny::isolate(own_data())$name, error = function(e) NULL)
+    # safe: the view only read, for the names a denominator may have
+    dens <- c(.tflspec_fn(".den_words"), p$ard$populations$population_id, p$ard$datasets$dataset)
     others <- Filter(function(x) !identical(x$cid, card$cid) || is.null(card$cid), st$cards)
     .acard_problems(
       card$item, st$defs, ids = c(st$ids, unlist(lapply(others, function(x) .acard_ids(x$item)))),
-      data = d$ids, cols = d$cols, own = tryCatch(shiny::isolate(own_data())$name, error = function(e) NULL),
+      data = d$ids, cols = d$cols, own = own,
       needs = function(m) tryCatch({ .need_ard_methods(m); NULL }, error = function(e) .error_text(e, t)),
-      dens = c(.tflspec_fn(".den_words"), p$ard$populations$population_id, p$ard$datasets$dataset), t = t)
+      dens = dens, t = t)
   }
 
   # The step's part for report `id` (tpl_card_make() draws it); a listing has
