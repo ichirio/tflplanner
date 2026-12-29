@@ -15,6 +15,7 @@
   # study's copies, spec/series/<series>/series.yml -- .series_save_edits())
   .series_server(input, output, session, study_dir = study_dir, t = t,
                  notify = notify, copies_ver = tpl_copies_ver,
+                 copied = function() do_reload(own = TRUE),
                  planner = list(get = function() rv$p, set = function(p) rv$p <- p))
 }
 
@@ -104,7 +105,8 @@
 # `notify(msg, type)`: how a message is shown; tflspec's errors as they are.
 # `copies_ver`: a reactive value the app moves when it copies a template
 # into the study (a template report added, R/srv_add_report.R): the copies
-# are read again.
+# are read again.  `copied()`: called when the card copied a file again (the
+# reports' analyses are read from it).
 # `planner`: the study in memory, list(get, set) (the app's rv$p).  The
 # card has no Save of its own (#753): an edit of the study's values goes at
 # once into the planner's `series_edits` (series -> the study's own values
@@ -118,7 +120,7 @@
                              shiny::showNotification(msg, type = type)
                            },
                            copies_ver = shiny::reactiveVal(0L),
-                           planner = NULL) {
+                           planner = NULL, copied = function() NULL) {
   .series_dir_option()
   ok <- .series_available()
   if (is.null(planner)) {
@@ -410,6 +412,7 @@
     }
     rv$copy_ver <- rv$copy_ver + 1L
     notify(sprintf(t("Copied %s again from the source."), id))
+    copied()
   }
   shiny::observeEvent(input$series_recopy, {
     dir <- study_dir()

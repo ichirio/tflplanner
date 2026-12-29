@@ -130,6 +130,12 @@
   }
   # what the ARD definitions (and their state) are made from
   p_ard <- p_part(function(p) list(p$ard, p$sheets$codelists, p$setup, p$study))
+  # Is a step of Make a report on the screen?  (A session without the page's
+  # tabs: all of them.)  What only that step shows waits for it
+  step_open <- function(step) {
+    if (is.null(input$nav)) return(TRUE)
+    identical(input$nav, "make") && identical(input$step, step)
+  }
   # the study open (its folder and id), not each copy of it a save makes
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
@@ -324,6 +330,9 @@
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
+    # (no report is open without its study: what reads it before current_now()
+    # is asked would stop, and the session with it)
+    current(NULL)
     .use_study(NULL)
     bump()
   }
@@ -342,6 +351,21 @@
       unfinished(e)
       NULL
     })
+  }
+  # A report the server chooses: a study opened (its first), one added or
+  # copied.  It is the one chosen (target(), current()) from here on, not from
+  # when the page has it back: what the page's chooser still says till then --
+  # nothing yet, the report before (`was`) -- is no choice (#440)
+  tgt_sent <- shiny::reactiveVal(NULL)
+  report_choose <- function(id) {
+    rv$want <- id
+    was <- shiny::isolate(input$target)
+    tgt_sent(if (length(id) == 1L && !is.na(id) && !identical(id, was)) list(id = id, was = was))
+  }
+  # (while the study has it)
+  tgt_pick <- function() {
+    id <- tgt_sent()$id
+    if (!is.null(id) && !is.null(rv$p) && id %in% output_ids(rv$p)) id
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
@@ -380,17 +404,7 @@
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    # (its programs' states worked out in the background when the record of
-    # their checksums is cold -- a new install, #1204 -- from the study as
-    # this session has it now: the record's keys are this session's)
-    # (current_study() is not defined yet when the first study is set)
-    .runs_state_bg_start(local({
-      cs <- rv$study
-      cs$planner <- rv$p
-      cs$meta[.study_fields()] <- rv$meta
-      cs
-    }))
-    rv$want <- output_ids(s$planner)[1L]
+    report_choose(output_ids(s$planner)[1L])
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
@@ -662,8 +676,9 @@
   # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
   # (`defer_modal`: the caller shows its own dialog first; the one that says the files do not read
-  # follows when that is closed, see `renew_lines_closed`)
-  do_reload <- function(defer_modal = FALSE) {
+  # follows when that is closed, see `renew_lines_closed`; `own`: the app
+  # itself wrote the files, and has said so)
+  do_reload <- function(defer_modal = FALSE, own = FALSE) {
     shiny::removeModal()
     shiny::req(has_study())
     id <- rv$study$meta$study_id
@@ -685,6 +700,7 @@
     })
     if (is.null(s)) return()
     say_save_notes(s$path)
+    if (own) s$spec <- list(status = "same", files = spec_status(id))
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
     rv$saved_meta <- s$meta[.study_fields()]
@@ -707,7 +723,7 @@
       rv$meta <- rv$saved_meta
     }
     bump()
-    notify(if (identical(s$spec$status, "adopted"))
+    if (!own) notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
     if (isTRUE(rv$draft_waits) && !defer_modal) offer_draft(rv$study)
@@ -768,7 +784,7 @@
       # defined further down -- called, not taken, here)
       # (`item`: a card of the builder to bring into view, a verb's name)
       open_report = function(id, item = NULL) shiny::withReactiveDomain(session, {
-        rv$want <- id
+        report_choose(id)
         shiny::updateSelectInput(session, "target", selected = id)
         go("tables")
         if (length(item) == 1L && !is.na(item) && nzchar(item)) {
@@ -821,13 +837,16 @@
     # (only one of this version, judged from its heads; an old one is not
     # opened: its mark is in the list, 1-1-8-6)
     if (!is.null(last) && .opens_at_start(last)) {
-      start <- tryCatch(open_study(last), tflplanner_save_unfinished = function(e) e,
-                        error = function(e) NULL)
+      start <- .session_study(last)
     }
   }
   # (not opened for a save that did not finish: said, no study open)
   if (inherits(start, "tflplanner_save_unfinished")) {
     shiny::isolate(unfinished(start))
+    start <- NULL
+  }
+  if (inherits(start, "tflplanner_several_series")) {
+    shiny::isolate(notify(.error_text(start, t), "error"))
     start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
@@ -1060,7 +1079,9 @@
       options = list(dom = if (nrow(v) > 10L) "ft" else "t", paging = FALSE,
                      ordering = FALSE, scrollY = "50vh",
                      scrollCollapse = TRUE))
-  })
+  }, server = FALSE)
+  # (its rows come with it: none asked for after it is drawn, a list without
+  # rows in sight meanwhile)
   # drawn also while the Study tab is hidden: a study made or copied from
   # another tab (the new study's step moves to the report list) is in the
   # list when the tab is shown again -- a hidden output invalidated waits for
@@ -1745,7 +1766,10 @@
       if (!is.null(note)) notify(t(note), "warning")
       rv$studies_ver <- rv$studies_ver + 1L
       # (`then`: from the message of an AI send that ended, its result)
-      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else bslib::nav_select("nav", "outputs")
+      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else {
+        session$sendCustomMessage("rp-opening", TRUE)
+        bslib::nav_select("nav", "outputs")
+      }
     }
   }
   see_ai_job <- function() {
@@ -1801,15 +1825,7 @@
         shiny::selectInput("ns_src", t("Copy from"),
                            stats::setNames(studies()$study_id,
                                            studies()$study_id))),
-      # (the sample comes with its own copy; a study copied takes the copy of
-      # the study it is copied from, when it has one)
-      shiny::conditionalPanel(
-        "input.ns_from != 'sample'",
-        .series_select_input("ns_series", t, width = "100%"),
-        shiny::conditionalPanel(
-          "input.ns_from == 'study'",
-          shiny::p(class = "small text-muted",
-                   t("A study with its own copy of the series gives the new study that copy, as it is.")))),
+      .new_study_series_ui(t),
       shiny::textInput("ns_id",
                        t("Study ID (the folder name: letters, digits . _ -)"),
                        value = switch(from, sample = next_sample_id(),
@@ -1855,6 +1871,11 @@
   output$ns_id_check <- shiny::renderUI({
     msg <- ns_id_problem(input$ns_id)
     if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
+  })
+  output$ns_series_copied <- shiny::renderUI({
+    d <- studies()
+    path <- d$path[match(shiny::req(input$ns_src), d$study_id)]
+    if (!is.na(path)) .series_copied_input(path, t)
   })
   # the sample suggests its own ID; another choice leaves the field to you
   shiny::observeEvent(input$ns_from, {
@@ -1924,7 +1945,7 @@
       # (the series: the copied study's own copy, else the one chosen)
       ser <- .study_series_copy_of(src$planner)$series
       made <- guarded(create_study(
-        trimws(input$ns_id), series = if (length(ser)) ser[[1L]] else input$ns_series,
+        trimws(input$ns_id), series = if (length(ser)) ser else if (is.null(src)) input$ns_series else input$ns_series_src,
         title = blank(input$ns_title), compound = blank(input$ns_compound),
         phase = blank(input$ns_phase),
         description = blank(input$ns_description), planner = src$planner,
@@ -2439,26 +2460,10 @@
     })
 
   # -- the report chosen in the sidebar --------------------------------
-  # (a report the server chose -- added, copied: after_id_change() -- not
-  # come back from the page yet is the one: drawn again meanwhile, the
-  # list must not send the page's old one -- the report before would be
-  # drawn between, #440)
-  tgt_sent <- new.env()
+  # (the page's word: the server's own choice, report_choose(), is over)
   shiny::observeEvent(input$target, {
-    tgt_sent$v <- NULL
+    if (!input$target %in% c("", tgt_sent()$was)) tgt_sent(NULL)
   }, priority = 200)
-  # (the pick, while it is the page's news: none once the page shows it or
-  # after 3 s -- the page sends nothing when it already showed that report)
-  tgt_pick <- function() {
-    v <- tgt_sent$v
-    if (is.null(v)) return(NULL)
-    if (identical(shiny::isolate(input$target), v) ||
-        difftime(Sys.time(), tgt_sent$t %||% Sys.time(), units = "secs") > 3) {
-      tgt_sent$v <- NULL
-      return(NULL)
-    }
-    v
-  }
   # The list is drawn again at every change of the study (rv$ver).  It says
   # which report is chosen only when the server chooses one itself -- the
   # first fill (the start report), a report added or copied (rv$want, the
@@ -2473,7 +2478,7 @@
     rv$ver
     p <- shiny::isolate(rv$p)
     ids <- if (is.null(p)) character() else output_ids(p)
-    pick <- tgt_pick()
+    pick <- shiny::isolate(tgt_pick())
     cur <- pick %||% shiny::isolate(input$target)
     ch <- if (is.null(p)) c("-" = .all_rows) else
       stats::setNames(list(

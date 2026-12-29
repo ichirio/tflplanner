@@ -519,10 +519,10 @@
     if (is.null(a) || !nrow(a)) return(NULL)
     tryCatch(tflspec::tfl_ard_conditions(a), error = function(e) NULL)
   })
-  # an analysis's items of the review (its row of `analyses`): its errors,
-  # and what to check (the subjects per group counted twice among them)
+  # an analysis's items of the review's rules (its row of `analyses`): its
+  # errors, and what to check (the subjects per group counted twice among them)
   st_problems <- function(tg, id, level = "error") {
-    r <- review_now()
+    r <- report_review(tg)
     if (is.null(r) || !nrow(r)) return(character())
     k <- r$sheet == "analyses" & !is.na(r$output_id) & r$output_id == tg &
       r$row == id & r$level %in% level
