@@ -1,7 +1,6 @@
 # The app's light review made by the session's worker, an R process of its
 # own (R/review_bg.R, #1203): its rows are the session's study_review()'s
-# after each kind of edit, an edit does not wait for them, the last rows
-# are kept till the new ones come.
+# after each kind of edit, and nothing on the screen waits for them.
 
 # (slow: its tests write study folders and start R processes -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
@@ -111,19 +110,21 @@ test_that("the worker's rows are the session's study_review() after each kind of
   expect_false(.review_bg_pending(w2))
 })
 
-test_that("in the app an edit does not wait for the review: the last rows kept till the worker's come", {
+test_that("in the app a check asked for is the worker's; an edit while it runs leaves its report not known", {
   local_home()
   s <- suppressMessages(sample_study_copy())
-  old <- options(tflplanner.review_background = TRUE)
-  on.exit(options(old), add = TRUE)
-  # (the worker's rows held back while the test looks at the screen that waits
-  # for them: a slow computer has them before it has looked)
+  withr::local_options(tflplanner.review_background = TRUE)
+  # (what the worker gives is held back while the test looks at the screen
+  # that waits for it: a slow computer has it before it has looked)
   held <- TRUE
   take <- .review_bg_take
-  local_mocked_bindings(.review_bg_take = function(w) if (!held) take(w))
+  check <- .check_bg_take
+  local_mocked_bindings(.review_bg_take = function(w) if (!held) take(w),
+                        .check_bg_take = function(w) if (!held) check(w))
   shiny::testServer(server_for(s$meta$study_id), {
-    review_now <- session$userData$review_now
-    waiting <- session$userData$review_waiting
+    state <- session$userData$check_state
+    rows <- session$userData$check_now
+    known <- function() setdiff(shiny::isolate(session$userData$review_counts())$output_id, ".study")
     rv <- session$userData$rv
     # (the list's counts, sent into its rows)
     counts <- NULL
@@ -135,62 +136,46 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
       on.exit(held <<- TRUE)
       for (i in seq_len(1200L)) {
         session$elapse(300)
-        if (!waiting()) return(TRUE)
+        if (!state()$running) return(TRUE)
         Sys.sleep(0.1)
       }
       FALSE
     }
-    here <- function() {
-      st <- open_study(s$path)
-      st$planner <- rv$p
-      study_review(st, data = "cached", ard = TRUE, lang = "en")
-    }
-    session$setInputs(nav = "make")
+    ids <- s$planner$outputs$output_id
+    session$setInputs(nav = "make", target = ids[1L])
     session$elapse(2100)
-    # sent to the worker, not made here: the list's counts "..." meanwhile
-    expect_true(waiting())
-    expect_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
-    expect_true(settle())
-    r1 <- review_now()
-    expect_s3_class(r1, "tfl_review")
-    expect_equal(r1, here())
-    expect_type(counts$n, "list")
-    expect_null(counts$wait)
-    # an edit: the review sent once the edits pause, the last rows shown
-    # meanwhile
+    expect_false(state()$running)
+    session$setInputs(`review-light` = 1)
+    # sent to the worker, not made here: nothing known meanwhile
+    expect_true(state()$running)
+    expect_null(rows())
+    expect_match(output$`rp-list`$html, "Not checked", fixed = TRUE)
     edits <- .bg_edits(rv$p)
+    now <- edits$description(rv$p)
+    edited <- ids[now$outputs$description != rv$p$outputs$description]
+    rv$p <- now
+    session$flushReact()
+    expect_true(settle())
+    # (the study as it was when asked)
+    want <- study_review(s, data = "cached", ard = TRUE, lang = "en")
+    expect_true(all(want$message %in% rows()$message))
+    expect_setequal(known(), setdiff(ids, edited))
+    expect_setequal(setdiff(names(counts$n), ".study"), setdiff(ids, edited))
+    # an edit after it: the rows stay, nothing runs
+    was <- rows()
     rv$p <- edits$populations(rv$p)
     session$flushReact()
     session$elapse(2100)
-    expect_true(waiting())
-    expect_identical(review_now(), r1)
+    expect_false(state()$running)
+    expect_identical(rows(), was)
+    expect_identical(known(), character())
+    # asked again: the study as it is now, a row of it gone to
+    session$setInputs(`review-light` = 2)
+    expect_identical(rows(), was)
     expect_true(settle())
-    r2 <- review_now()
-    expect_true("R05" %in% r2$rule)
-    expect_equal(r2, here())
-    # the worker's rows come while a report is being opened: the counts are
-    # the old ones till it is open, then the new ones
-    hold <- get("review_hold", envir = environment(waiting))
-    rv$p <- edits$datasets(rv$p)
-    session$flushReact()
-    session$elapse(2100)
-    expect_true(waiting())
-    was <- counts
-    hold(TRUE)
-    expect_true(settle())
-    expect_identical(review_now(), r2)
-    expect_identical(counts, was)
-    hold(FALSE)
-    session$flushReact()
-    r3 <- review_now()
-    expect_equal(r3, here())
-    expect_false(identical(r3, r2))
-    n <- .review_counts(r3)
-    n <- n[n$error + n$check + n$hand > 0L, ]
-    expect_setequal(names(counts$n), n$output_id)
-    expect_false(identical(counts, was))
-    # a row of the worker's, gone to
-    k <- which(r2$rule == "R05")[1L]
-    expect_no_error(session$userData$review_jump(r2[k, , drop = FALSE]))
+    expect_true("R05" %in% rows()$rule)
+    expect_setequal(known(), ids)
+    k <- which(rows()$rule == "R05")[1L]
+    expect_no_error(session$userData$review_jump(rows()[k, , drop = FALSE]))
   })
 })

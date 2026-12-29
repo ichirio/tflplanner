@@ -10,7 +10,7 @@
 # ============================================================================
 
 # one read of a dataset's values a file version (path, time, size)
-.ai_ids_memo <- new.env(parent = emptyenv())
+.ai_subject_ids_memo <- new.env(parent = emptyenv())
 
 # A number as a count or a level is written ("12", "0.5"): alone in a text
 # it names no one and stays ("0001" is not one)
@@ -100,13 +100,13 @@
     # a large file, slow to read whole, by its times)
     k <- paste(normalizePath(p, winslash = "/"), fi$size, as.numeric(fi$mtime), as.numeric(fi$ctime),
                if (fi$size <= 2e7) tools::md5sum(p))
-    if (is.null(.ai_ids_memo[[k]])) {
+    if (is.null(.ai_subject_ids_memo[[k]])) {
       ids <- tryCatch(suppressMessages(suppressWarnings(
         .ai_ids_of(tflspec::.ai_read_adam(p, z$dataset, st)))), error = function(e) NULL)
       if (is.null(ids)) return(NULL)
-      .ai_ids_memo[[k]] <- ids
+      .ai_subject_ids_memo[[k]] <- ids
     }
-    .ai_ids_memo[[k]]
+    .ai_subject_ids_memo[[k]]
   })
   one <- function(k) unique(as.character(unlist(lapply(got, `[[`, k), use.names = FALSE)))
   not <- vapply(got, is.null, NA)

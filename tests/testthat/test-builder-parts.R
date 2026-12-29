@@ -309,17 +309,17 @@ test_that("the part's page in the preview is found by its first row", {
   pg <- function(label, x) structure(list(data = data.frame(row_label = label, X = x, check.names = FALSE,
                                                            stringsAsFactors = FALSE)), class = "rtftable")
   pages <- structure(list(pg(c("a", "b"), c("1", "2")), pg(c("c", "  Summary", "n"), c("9", "", "80"))),
-                     part_first = first)
+                     part_first = function() first)
   expect_identical(.part_start_page(pages, "summary"), 2L)
   expect_true(is.na(.part_start_page(pages, "other")))
-  expect_true(is.na(.part_start_page(structure(list(pg("a", "1")), part_first = first), "summary")))
+  expect_true(is.na(.part_start_page(structure(list(pg("a", "1")), part_first = function() first), "summary")))
   note <- function(pages, lang = "en") as.character(.part_page_note(pages, "summary", lang))
   expect_match(note(pages), "The part is on page 2.", fixed = TRUE)
   expect_match(note(pages), 'data-part-page="2"', fixed = TRUE)
   expect_match(note(pages, "ja"),
                "部分は 2 ページ目にあります。", fixed = TRUE)
   # not found: the line that says where to look, and nothing to scroll to
-  none <- note(structure(list(pg("a", "1")), part_first = first))
+  none <- note(structure(list(pg("a", "1")), part_first = function() first))
   expect_match(none, "see the later pages", fixed = TRUE)
   expect_no_match(none, "data-part-page", fixed = TRUE)
 })
@@ -420,7 +420,17 @@ test_that("a part that stops the table is left out of the preview, whatever its 
   # as a normalize_ard() case
   objs <- c(.preview_records(s$planner, "T-14-1-2", s$path),
             list(ard = ard_raw(s, "T-14-1-2")))
+  # (the table is made again for its parts' places only when they are asked for, once)
+  looked <- 0L
+  rows_of <- .part_first_rows
+  local_mocked_bindings(.part_first_rows = function(full) {
+    looked <<- looked + 1L
+    rows_of(full)
+  })
   pages <- .preview_content_pages(s$planner, "T-14-1-2", objs)
+  expect_identical(looked, 0L)
+  expect_true(all(is.na(c(.part_start_page(pages, "no part"), .part_start_page(pages, "none")))))
+  expect_identical(looked, 1L)
   expect_gt(length(pages), 0L)
   expect_identical(attr(pages, "dropped_parts"), "demog")
   expect_match(attr(pages, "part_errors")[["demog"]], "column key")
