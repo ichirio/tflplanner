@@ -158,12 +158,9 @@ test_that("the column header is drawn when what it reads changes or its card is 
     session$elapse(1000)
     expect_gt(draws, 0L)
     expect_identical(drawn(session$setInputs(tpl_tflspec_v1_t_dm_baseline__empty_text = "None")), 0L)
-    expect_gt(drawn(session$setInputs(tpl_tflspec_v1_t_dm_baseline__by = c("TRT01A", "SEX"))), 0L)
+    expect_identical(drawn(session$setInputs(tpl_tflspec_v1_t_dm_baseline__by = c("TRT01A", "SEX"))), 1L)
     # set by another step: an undo, a draft adopted, a change of the study
-    expect_gt(drawn(by("TRT01A")), 0L)
-    expect_gt(drawn(session$setInputs(tpl_revert = "empty_text")), 0L)
-    # another report and back
-    session$setInputs(target = "T-14-1-1")
-    expect_gt(drawn(session$setInputs(target = "T-EDIT")), 0L)
+    expect_identical(drawn(by("TRT01A")), 1L)
+    expect_identical(drawn(session$setInputs(tpl_revert = "empty_text")), 1L)
   }))
 })

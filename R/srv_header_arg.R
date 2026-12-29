@@ -36,8 +36,18 @@
   # what the header is read from: its report and argument, the columns of the
   # page's preview, and what the report's arguments make of it -- not the
   # arguments themselves: one the header does not read leaves it (#1529)
+  # (the last reading, and what it was made from: tflspec is asked again only
+  # when the report, its study or its copy of the series differ)
+  hda_read <- function(p, id, given) {
+    from <- list(id, given, p$spec$outputs[[id]], p$spec$study, .series_copy_state(p$spec$study$dir))
+    if (!identical(from, hda_was$from)) {
+      hda_was$f <- tryCatch(.header_arg_read(p, id, given), error = function(e) e)
+      hda_was$from <- from
+    }
+    hda_was$f
+  }
   hda_reads <- function(h) {
-    f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
+    f <- hda_read(rv$p, h$id, h$args[[h$a]])
     read <- if (inherits(f, "error")) conditionMessage(f) else
       f[c("cells", "keys", "auto", "names", "edited", "none")]
     c(h[c("id", "iid", "name", "a")], list(read = read, page = hda_page()))
@@ -78,7 +88,7 @@
       hda_draw()
       return()
     }
-    f <- tryCatch(.header_arg_read(shiny::isolate(rv$p), h$id, hda_of(h$id)$args[[h$a]]), error = function(e) e)
+    f <- shiny::isolate(hda_read(rv$p, h$id, hda_of(h$id)$args[[h$a]]))
     hda_was$id <- h$id
     hda_was$error <- if (inherits(f, "error")) .error_text(f, t)
     hda_was$keys <- f$keys
