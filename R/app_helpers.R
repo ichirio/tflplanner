@@ -566,6 +566,26 @@ $(document).on('click', '#save', function() {
   wrap();
   jQuery(wrap);
 })();
+// One dialog at a time, the last one asked for.  Shiny puts it into the page
+// in the place of the one before, which knows nothing of it: one still waiting
+// for its backdrop then came up beside it, out of every button's reach; one
+// just closing gave the page its scroll back.  (Those emptied are Bootstrap 5's
+// own steps, taken when a transition ends)
+(function() {
+  var up = null;
+  $(document).on('show.bs.modal', function(e) {
+    if (e.target.id !== 'shiny-modal') return;
+    var M = window.bootstrap && bootstrap.Modal;
+    var old = up && up !== e.target && M && M.getInstance(up);
+    up = e.target;
+    if (!old) return;
+    old._showElement = old._hideModal = old._focustrap.activate = old._scrollBar.reset = function() {};
+    old._focustrap.deactivate();
+    old._backdrop.dispose();
+    old._element.remove();
+  });
+  $(document).on('hidden.bs.modal', function(e) { if (up === e.target) up = null; });
+})();
 $(document).on('hidden.bs.modal', function() {
   if (!document.querySelector('.modal.show')) {
     document.body.style.removeProperty('overflow');
