@@ -166,7 +166,7 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
   # (the programs' states worked out here, not by a process of its own)
   local_mocked_bindings(.runs_state_warm = function() TRUE)
   shiny::testServer(server_for("DR"), {
-    session$setInputs(nav = "results")
+    session$setInputs(nav = "results", target = .all_rows)
     expect_match(output$log, "Choose a report to see what its last preview printed", fixed = TRUE)
     session$setInputs(status_rows_selected = 2L)
     expect_identical(output$log, "VS has not been run yet.")
@@ -634,7 +634,7 @@ test_that("the run chosen stays the one chosen when a new run comes above it", {
   dr_notes()
   shiny::testServer(server_for("DRS"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "results")
+    session$setInputs(nav = "results", target = .all_rows)
     output$batches
     session$setInputs(batches_rows_selected = 1L)
     expect_identical(output$log_title, "Log: 20260102_100000_all")

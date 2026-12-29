@@ -119,7 +119,9 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   heard <- function(id) isTRUE(wait_for(sprintf("window.__ev.indexOf('%s') >= 0", id), secs = 10))
   # (idle for a second and a half on end: right after a press the app may not have begun on it yet, and what
   # the test does next -- a file mended -- would be seen by the press before)
+  # (counted from this call on: a calm noted by the one before says nothing about the press since)
   idle <- function() {
+    js("window.__idle = null; true")
     wait_for(sprintf("(() => { if (!(%s)) { window.__idle = null; return false; } window.__idle = window.__idle || Date.now(); return Date.now() - window.__idle > 1500; })()", quiet), secs = 120)
   }
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))
@@ -261,23 +263,25 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_identical(e$twice(), 0L)
 })
 
-test_that("started with no study: the first report opened shows its first step", {
+for (wide in c(1100, 1600)) test_that(paste("started with no study: the first report opened shows its first step, at", wide), {
   e <- e2e_spec_app(function(path) .set_config("last_study", NULL))
+  e$b$Emulation$setDeviceMetricsOverride(width = wide, height = 900, deviceScaleFactor = 1, mobile = FALSE)
   expect_true(e$idle())
   expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
   e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
   # (the opening ends on the report list: a tab pressed before that would be left again)
   expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
   expect_true(e$idle())
-  e$shot("first-report-1-study-open")
+  e$shot(paste0("first-report-1-study-open-", wide))
   e$press("#nav a[data-value=make]")
-  # (above the reports are two rows that are none)
-  expect_true(e$wait_for("$('.rp-picker .rp-list .rp-item:visible').length > 0"))
+  # (the first report of the list is the one open, with nothing chosen; the
+  # step's own pane is on the page: its link says which)
+  shown <- e$wait_for("$($('#step a.active').attr('href')).is(':visible')", secs = 30)
   expect_true(e$idle())
-  e$shot("first-report-2-make")
-  e$press(".rp-picker .rp-list .rp-item")
-  shown <- e$wait_for("$('#tpl_card_data').is(':visible') && $('#tpl_card_data').text().trim().length > 0")
-  e$shot("first-report-3-report-open")
+  e$shot(paste0("first-report-2-make-", wide))
   expect_true(shown)
+  # (as the server's head says it: the chooser lists every report)
+  expect_match(e$js("document.getElementById('report_head').innerText"), "T-14-0-1", fixed = TRUE)
   expect_identical(e$js("$('#step a.active').attr('data-value')"), "data")
+  expect_true(e$js("document.querySelector($('#step a.active').attr('href')).innerText.trim().length > 0"))
 })
