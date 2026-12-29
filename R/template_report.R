@@ -278,10 +278,12 @@
 .tpl_secs_for <- function(name) if (.tpl_is_series(name)) .tpl_arg_steps else .tpl_builtin_parts
 .tpl_is_map <- function(v) is.list(v) && !is.null(names(v))
 
+# The names of a template's own parameters (none for one not found)
+.tpl_own_names <- function(name) tryCatch(names(.tpl_params(name)), error = function(e) character())
+
 # A report's template arguments as one map (`t`: its `template:`)
 .tpl_args_of <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
   if (!.tpl_is_series(name)) {
     args <- as.list(t$args %||% list())
     for (k in .tpl_builtin_parts) {
@@ -294,7 +296,9 @@
   out <- list()
   for (k in setdiff(names(t), "name")) {
     v <- t[[k]]
-    if (k %in% c("args", .tpl_arg_steps) && !k %in% own && .tpl_is_map(v)) {
+    # (no parameter can be named `args`; for a step's name the template's
+    # definitions say, read only when a map stands under it)
+    if (.tpl_is_map(v) && (k == "args" || (k %in% .tpl_arg_steps && !k %in% .tpl_own_names(name)))) {
       for (a in names(v)) out[a] <- list(v[[a]])
     } else {
       out[k] <- list(v)
@@ -308,9 +312,9 @@
 # form, a built-in template's parts
 .tpl_step_secs <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
-  ks <- setdiff(intersect(names(t), .tpl_secs_for(name)), own)
-  ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  ks <- intersect(names(t), .tpl_secs_for(name))
+  ks <- ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  if (length(ks)) setdiff(ks, .tpl_own_names(name)) else ks
 }
 
 # A report's `template:` with its arguments written.  A series template
