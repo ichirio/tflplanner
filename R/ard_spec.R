@@ -128,7 +128,7 @@
 # flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
 # rows of the reports.  NULL when there are none.
 # A report whose definition tflspec does not read is left out, the others are
-# made; an ask for every report's rows says which, as a warning (to the
+# made; an ask for every report's rows says which, as a message (to the
 # console), once until the reports left out are others.
 # `ids`: these reports' rows only (NULL: every report's).  Each report's rows
 # are kept with what they are made from and made again only when that is no
@@ -207,9 +207,10 @@
   # the whole view if the app has read it for this state, else that report's
   # part, kept -- the whole one takes eight times as long after an edit.  A
   # view one report's rows stop: each report's rows alone)
-  whole <- if (length(stale) && !is.null(p$ard)) {
-    if (length(stale) > 1L) .cl_ok(.cl_read(.ard_spec_last(p$ard)))
-    else .ard_spec_kept(p$ard)
+  # safe: the view only read, as .report_reads() cuts it by report; nothing written to it
+  view <- p$ard
+  whole <- if (length(stale) && !is.null(view)) {
+    if (length(stale) > 1L) .cl_ok(.cl_read(.ard_spec_last(view))) else .ard_spec_kept(view)
   }
   # (several to make: one read of them all, then cut by report; a report
   # that stops it: each alone)
@@ -228,7 +229,7 @@
       # (a report whose definition is not read is its own fault: its lists
       # are left out, its program and its status say the error)
       .cl_read(report_codelists(sp$study, sp$outputs[id], of(function(x) x %in% id),
-                                spec = whole %||% if (!is.null(p$ard)) .ard_spec_part(reads[[id]]$ard),
+                                spec = whole %||% if (!is.null(view)) .ard_spec_part(reads[[id]]$ard),
                                 header_cols = cols))
     }
     .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value)
@@ -244,8 +245,8 @@
   if (is.null(ids)) {
     at <- paste("study", sp$study$dir)
     if (length(left) && !identical(.cl_memo$said[[at]], left)) {
-      warning("The code lists of these reports are left out, their definition is not read: ",
-              paste(left, collapse = ", "), call. = FALSE)
+      message("The code lists of these reports are left out, their definition is not read: ",
+              paste(left, collapse = ", "))
     }
     .cl_memo$said[[at]] <- left
   }
@@ -270,6 +271,7 @@
   sp <- p$spec
   left <- character()
   for (id in .spec_ahead_reports(p)) {
+    # safe: one report's sheets that are ahead taken into a copy of the objects; the planner stays as it is
     one <- .cl_read(.spec_sync(p, p$spec$meta, only = id)$spec)
     if (inherits(one, "condition")) left <- c(left, id) else sp$outputs[[id]] <- one$outputs[[id]]
   }
@@ -315,6 +317,7 @@
 .report_reads <- function(p, ids, outputs) {
   series <- .series_copy_md5(p$spec$study$dir)
   lapply(stats::setNames(nm = ids), function(id) {
+    # safe: the one place that reads the view for the code lists; a copy cut to the report
     ard <- p$ard
     for (n in names(ard)) {
       x <- ard[[n]]
