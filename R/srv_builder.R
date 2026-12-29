@@ -103,8 +103,9 @@
   builder_case <- shiny::reactiveVal("none")
   shiny::observe(builder_case(builder_case_now()), priority = 100)
   # A table whose ARD rows are kept (made by an official run, the sample's for
-  # one) but not read for the builder yet: read in an R of their own, started
-  # when its builder is opened (once a report); none kept: nothing starts.  The
+  # one) but not read for the builder yet: read in an R of their own (once a
+  # report) when its builder is opened -- a template report's, whose form needs
+  # no ARD, when its table is (preview_needed()); none kept: nothing starts.  The
   # busy mark waits for it, `read_most` s at most -- less than the page waits
   # for an answer (5 s, .updating_js), so nothing changes after the mark: the
   # preview is drawn once, or its place says what to press
@@ -124,7 +125,8 @@
     # ARD it made is read then)
     rv$status_ver
     ard_state_ver()
-    id <- if (identical(active_page(), "builder") && identical(builder_case(), "meta")) current()
+    id <- if (identical(builder_case(), "meta") &&
+              (preview_needed() || (identical(active_page(), "builder") && is.null(.tpl_of(rv$p, current()))))) current()
     s <- if (!is.null(id)) shiny::isolate(current_study())
     key <- if (!is.null(id)) paste(s$path, id, sep = "\n")
     was <- shiny::isolate(read_now())

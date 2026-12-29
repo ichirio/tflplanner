@@ -315,13 +315,16 @@
   })
   # the preview's ARD of a report: missing, outdated, current
   # (ard_preview_state(): what it was made from against now)
-  preview_state <- function(id) {
+  preview_state_of <- function(id) {
     rv$ard_ver
     rv$p
     if (is.null(id) || !has_study()) return(NA_character_)
     tryCatch(ard_preview_state(shiny::isolate(current_study()), id),
              error = function(e) NA_character_)
   }
+  # (the open report's worked out once for all that read it)
+  preview_state_now <- shiny::reactive(preview_state_of(current()))
+  preview_state <- function(id) if (identical(id, current())) preview_state_now() else preview_state_of(id)
   # A report an official run has made, with nothing changed since (its mark in
   # the report list), and no preview of it here yet: said, with the way to
   # the run's RTF, in place of "no ARD yet".  NULL otherwise
@@ -545,6 +548,7 @@
       rv$ard_ver <- rv$ard_ver + 1L
       return(invisible(TRUE))
     }
+    preview_ask(id)
     s <- current_study()
     t0 <- Sys.time()
     # (analyses not in the report list: their ARD made to be seen, alone)

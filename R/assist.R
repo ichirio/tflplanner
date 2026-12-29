@@ -327,12 +327,13 @@ fetch_ard <- function(study, output_id, timeout = 300,
   paste(txt, .ard_made_print(.ard_made_now(study, output_id), output_id, own), sep = "|")
 }
 
-# What a figure's or a listing's preview is made from, to say when it has
-# changed since (a table's: .ard_print()): the report's definition and its
+# What a report's preview is made from, to say when it has changed since and
+# to find the one kept (R/kept_preview.R): the report's definition and its
 # line of the report list, the study's (the analysis sets, the options and
-# styles, the code lists), its setup, templates and copies of series, the data files, and the analyses of the
-# table whose ARD the figure reads.  Not the time the study was saved, nor
-# the levels noted from the data files (those are looked at themselves)
+# styles, the code lists), its setup, templates and copies of series, the data
+# files, what its ARD is made from (.ard_print(), with the packages; the ARD of
+# the table a figure reads too), and tflplanner.  Not the time the study was
+# saved, nor the levels noted from the data files (those are looked at themselves)
 .preview_print <- function(study, id) {
   p <- study$planner
   sp <- .code_spec(p)
@@ -343,8 +344,10 @@ fetch_ard <- function(study, output_id, timeout = 300,
   ds <- p$ard$datasets$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
+  own <- .installed_now("tflplanner")
   list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
-       if (identical(src$kind, "table")) .ard_print(study, src$id))
+       .ard_print(study, id), if (identical(src$kind, "table") && !identical(src$id, id)) .ard_print(study, src$id),
+       own$version, own$built)
 }
 
 # What the source data know and the ARD does not: a variable's label, and

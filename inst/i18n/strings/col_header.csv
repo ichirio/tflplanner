@@ -32,7 +32,7 @@
 "The normalized ARD: %s (%d rows)","正規化した ARD: %s（%d 行）"
 "All the columns (%d)","すべての列（%d）"
 "The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out.","帳票自身のページ：その YAML ファイルの page:（左で編集）。書いていないところは、選んだページの設定（style:、無ければ試験のもの）が埋めます。"
-"No data to show yet: Update preview makes this table's ARD.","表示するデータがまだありません。「プレビューを更新」でこの Table の ARD を作ります。"
+"Update preview draws the table.","「プレビューを更新」で Table を描きます。"
 "normalize_ard() stopped:","normalize_ard() が止まりました:"
 "The table is shown without it.","Table はそのパートを除いて表示しています。"
 "The part %s stopped: %s","部分 %s でエラーになりました: %s"

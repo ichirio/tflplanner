@@ -526,8 +526,13 @@
     }
   })
   lf_pv <- shiny::reactiveVal(NULL)
-  shiny::observeEvent(current(), {
-    if (!identical(lf_pv()$id, current())) lf_pv(NULL)
+  # (a listing opened: the one kept for its definition as it is, R/kept_preview.R)
+  shiny::observeEvent(list(current(), active_page()), {
+    id <- current()
+    if (identical(lf_pv()$id, id)) return()
+    key <- if (!is.null(id) && identical(active_page(), "lf")) lf_def_key(id)
+    made <- if (!is.null(key)) .preview_kept(rv$study, id, key[[1L]])
+    lf_pv(if (!is.null(made)) c(list(id = id, key = key), made))
   })
   shiny::observeEvent(input$lf_preview, {
     # (an edit made just before the press is in the preview too)
@@ -544,14 +549,13 @@
     if (!.is_template_listing(rv$p, id) && !nrow(lf_rows(rv$p, "listing_cols", id))) {
       return(lf_pv(list(error = t("The listing has no columns yet: add them to the table of columns (below the form)."))))
     }
-    r <- NULL
-    shiny::withProgress(message = sprintf(t("Preview of %s"), id), {
-      r <- tryCatch(list(pages = preview_listing(current_study(), id)),
-                    error = function(e) list(error = .error_text(e, t)))
-    })
-    r$id <- id
-    r$key <- lf_def_key(id)
-    lf_pv(r)
+    key <- lf_def_key(id)
+    t0 <- proc.time()[["elapsed"]]
+    r <- shiny::withProgress(message = sprintf(t("Preview of %s"), id),
+                             tryCatch(list(pages = preview_listing(current_study(), id)),
+                                      error = function(e) list(error = .error_text(e, t))))
+    lf_pv(c(list(id = id, key = key), r))
+    if (!is.null(r$pages)) .preview_keep(rv$study, id, r, key[[1L]], proc.time()[["elapsed"]] - t0)
   }
   # what the preview was made from: as a figure's, and the listing's rows and
   # columns; the pane says when it has changed

@@ -1440,6 +1440,8 @@
         t("Required arguments are empty: %s. The preview waits for them."), paste(miss, collapse = ", "))))
       return()
     }
+    from <- tpl_def_key(id)
+    t0 <- proc.time()[["elapsed"]]
     res <- shiny::withProgress(message = sprintf(t("Preview of %s"), id), tryCatch({
       r <- tflspec::tfl_resolve_output(p$spec$outputs[[id]], p$spec$study)
       d <- tpl_data()
@@ -1476,11 +1478,23 @@
         save(f, x, width = 7.3, height = 4.2, dpi = 110)
         f
       }, "")
-      list(id = id, png = unname(f))
+      png <- lapply(unname(f), function(x) readBin(x, "raw", file.size(x)))
+      unlink(f)
+      list(id = id, png = png)
     }, error = function(e) list(id = id, error = .error_text(e, t))))
-    res$key <- tpl_def_key(id)
+    res$key <- from
     tpl_fig(res)
+    if (!is.null(res$png)) .preview_keep(rv$study, id, res["png"], from, proc.time()[["elapsed"]] - t0)
   }
+  # (a figure opened: the one kept for its definition as it is, R/kept_preview.R)
+  shiny::observeEvent(list(current(), active_page()), {
+    id <- current()
+    if (is.null(id) || !identical(active_page(), "content") || identical(tpl_fig()$id, id) ||
+        !identical(report_kind(), "figure") || is.null(.tpl_of(rv$p, id))) return()
+    key <- tpl_def_key(id)
+    made <- .preview_kept(rv$study, id, key)
+    if (!is.null(made)) tpl_fig(c(list(id = id, key = key), made))
+  })
   # what a preview was made from; the pane says when it has changed since
   tpl_def_key <- function(id) tryCatch(.preview_print(current_study(), id), error = function(e) NULL)
   # (Update preview refreshes what the tabs show: the tab shown stays --
@@ -1525,7 +1539,7 @@
           if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
           shiny::tags$img(
             src = paste0("data:image/png;base64,",
-                         jsonlite::base64_enc(readBin(r$png[[i]], "raw", file.size(r$png[[i]])))),
+                         jsonlite::base64_enc(r$png[[i]])),
             class = "d-block mb-2",
             style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))))
     }

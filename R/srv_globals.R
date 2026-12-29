@@ -28,7 +28,7 @@ utils::globalVariables(c(
   "method_note", "need_current", "notify", "on_list", "output_digits_ui",
   "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "p_part", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
-  "preview_button", "preview_now", "program_text", "read_grid",
+  "preview_ask", "preview_button", "preview_needed", "preview_now", "program_text", "read_grid",
   "refresh_marks", "report_kind", "report_review", "review_counts",
   "review_jump", "run_marks", "session", "st_arg_default",
   "st_conditions", "st_default", "st_drawn", "st_id", "st_kind",

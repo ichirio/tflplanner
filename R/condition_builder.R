@@ -484,6 +484,8 @@ condition_builder_ui <- function(id, lang = "en") {
 
 # Is an output not on the page, or not in view (a reactive read)
 .out_hidden <- function(session, id) isTRUE(session$clientData[[paste0("output_", id, "_hidden")]])
+# ... is it in view for certain: one the page has not said yet is not
+.out_seen <- function(session, id) isFALSE(session$clientData[[paste0("output_", id, "_hidden")]])
 
 # `data` a reactive of the data the values come from (NULL: no data, the
 # variables and values typed in); `value` a reactive of the condition now

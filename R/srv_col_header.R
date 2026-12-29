@@ -515,11 +515,47 @@
     norm_cache[[id]] <- list(key = key, d = d)
     d
   }
-  # (the last table made for each template report: shown dimmed while its
-  # ARD is outdated)
+  # the last table of each report, with what it was made from: shown while that
+  # is so (dimmed while its ARD is outdated); the one of an earlier session is
+  # read from its file (R/kept_preview.R)
   last_pv <- new.env(parent = emptyenv())
-  # A report just opened: its card is drawn first, and its table once that
-  # card is on the page (the page step's picture is the table: no wait there)
+  pv_from <- shiny::reactive({
+    id <- current()
+    rv$ard_ver
+    rv$p
+    shiny::req(id)
+    # safe: what cannot be told is made anew, and not kept
+    tryCatch(.preview_print(shiny::isolate(current_study()), id), error = function(e) NULL)
+  })
+  pv_known <- function(id, from) {
+    last <- last_pv[[id]]
+    if (is.null(from)) return(NULL)
+    if (identical(last$from, from)) return(last)
+    made <- .preview_kept(rv$study, id, from)
+    if (!is.null(made$pages)) last_pv[[id]] <- c(made, list(from = from))
+  }
+  # Is the table made when none is known: while it is being looked at -- the
+  # page step or the column header's designer is open; or it is on the screen
+  # already (made or shown there, or asked for: preview_ask()), and an edit
+  # beside it is drawn.  A report opened, or added, makes none
+  table_on <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(current(), table_on(NULL), ignoreNULL = FALSE, priority = 20000)
+  preview_ask <- function(id) table_on(id)
+  hdr_open <- function() {
+    h <- hda_of(current())
+    !is.null(h) && hda_seen(h) && .out_seen(session, paste0(h$iid, "__hdr"))
+  }
+  on_page <- function() identical(input$step, "page")
+  preview_needed <- .changed_only(function() {
+    on_page() || hdr_open() ||
+      (!is.null(table_on()) && identical(table_on(), current()) && identical(active_page(), "builder") &&
+         identical(input$table_right %||% "result", "result"))
+  })
+  # (no table is asked for at all on the other steps)
+  preview_seen <- .changed_only(function() identical(active_page(), "builder") || on_page() || hdr_open())
+  # A report just opened: its card is drawn first, and its table, when it is
+  # one to make, once that card is on the page (the page step's picture is the
+  # table: no wait there)
   pv_wait <- shiny::reactiveVal(NULL)
   shiny::observeEvent(current(), {
     id <- current()
@@ -531,22 +567,39 @@
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
-    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
+    # (what to press: said in this one place)
+    none <- list(id = id, none = TRUE, error = t("Update preview draws the table."))
+    if (!preview_seen()) return(none)
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
     if (length(miss)) {
       return(list(id = id, error = .tpl_missing_say(miss, t)))
     }
+    from <- pv_from()
+    known <- pv_known(id, from)
+    if (!is.null(known)) return(list(id = id, pages = known$pages, note = known$note))
     # a template report whose ARD is outdated (the badge's idea of it,
     # preview_state()): no new table from the old ARD -- an edit that needs a
     # new ARD would only draw an error; Update preview makes it
-    if (!is.null(.tpl_of(rv$p, id)) && identical(preview_state(id), "outdated")) {
-      return(c(last_pv[[id]], list(id = id, stale = TRUE)))
+    state <- preview_state(id)
+    if (!is.null(.tpl_of(rv$p, id)) && identical(state, "outdated")) {
+      return(list(id = id, stale = TRUE, pages = last_pv[[id]]$pages))
     }
-    keep <- function(r) {
-      if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
-      r
+    if (!preview_needed()) return(none)
+    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
+    t0 <- proc.time()[["elapsed"]]
+    keep <- function(pages, note = NULL) {
+      made <- list(pages = pages, note = note)
+      last_pv[[id]] <- c(made, list(from = from))
+      # (kept for the next session, behind; not one made from an ARD that is
+      # another than the definition's now)
+      if (identical(state, "current") || !.report_uses_ard(rv$p, id)) {
+        study <- rv$study
+        took <- proc.time()[["elapsed"]] - t0
+        session$onFlushed(function() .preview_keep(study, id, made, from, took), once = TRUE)
+      }
+      c(list(id = id), made)
     }
     # a table of records, or one with parts: its content on its records
     # and its ARD (.preview_content_pages())
@@ -560,12 +613,10 @@
           r
         }
         objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
-        if (!length(objs)) {
-          return(list(id = id, error = t("No data to show yet: Update preview makes this table's ARD.")))
-        }
+        if (!length(objs)) return(none)
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
-        keep(list(id = id, pages = pages, note = .dropped_parts_note(pages, t)))
+        keep(pages, .dropped_parts_note(pages, t))
       }, error = function(e) list(id = id, error = .error_text(e, t))))
     }
     d <- tryCatch(preview_data(rv$p, id), error = function(e) e)
@@ -574,11 +625,17 @@
     }
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
-      return(list(id = id, error = ard_data_error(rv$study, id) %||%
-                    t("No data to show yet: Update preview makes this table's ARD.")))
+      err <- ard_data_error(rv$study, id)
+      return(if (is.null(err)) none else list(id = id, error = err))
     }
-    tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
+    tryCatch(keep(preview_cached(rv$p, id, d)),
              error = function(e) list(id = id, error = .error_text(e, t)))
+  })
+  # (a table drawn stays drawn through the edits beside it)
+  shiny::observe({
+    # safe: an error is the preview's own, said in its place
+    pv <- tryCatch(preview(), error = function(e) NULL)
+    if (length(pv$pages) && !isTRUE(pv$stale)) table_on(pv$id)
   })
   # a change typed in the builder: drawn once the typing stops; another
   # report: drawn at once (the waiting is for the typing, and a debounced
@@ -604,7 +661,6 @@
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
-  on_page <- function() identical(input$step, "page")
   shiny::observe({
     page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
   }, priority = 1)
