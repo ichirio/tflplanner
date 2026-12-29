@@ -37,7 +37,7 @@
   rows <- NULL
   f_make <- NULL
   if (from_definition) {
-    # (one that cannot be read: made anew, where it may be)
+    # safe: one that cannot be read is made anew, where it may be; else the error is said
     none <- function(e) if (make) NULL else stop(e)
     st <- tryCatch(.ard_status(study, only = output_id), error = none)
     where <- .ard_rows_where(study, output_id, st)
@@ -205,8 +205,8 @@
 }
 
 .fetch_ard_drop <- function(job, ahead = TRUE) {
-  going <- isTRUE(try(job$w$p$is_alive(), silent = TRUE))
-  try(job$w$p$kill(), silent = TRUE)
+  going <- job$w$p$is_alive()
+  if (going) job$w$p$kill()
   unlink(c(job$tmp, job$w$out, job$w$boot), recursive = TRUE)
   # (the next R is started ahead, as after a run read to its end: reports looked
   # through quickly drop one after the other; `ahead = FALSE`: the session ends)
