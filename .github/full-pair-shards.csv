@@ -1,0 +1,9 @@
+file,shard
+test-trial-tabs.R,1
+test-tabset-numbers.R,1
+test-source-ascii.R,1
+test-app-robust.R,2
+test-builder-preview.R,3
+test-tests-local-scope.R,3
+test-ai-draft.R,3
+test-e2e-spec-dialog.R,3
