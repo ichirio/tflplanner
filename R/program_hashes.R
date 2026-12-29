@@ -65,6 +65,12 @@
     stats::setNames(unname(tools::md5sum(f)), f)
   }))
   o <- options()
+  # (tflspec.ai_home, the folder of the company's references for the AI, is
+  # read by the AI's screens alone (R/ai_reference.R, R/ai_style.R), by no maker
+  # of a program.  It is set from the home known when the package is loaded, and
+  # follows another only at its setup or in the app: a session that names its
+  # home later had another text here, and made every ARD program again)
+  o$tflspec.ai_home <- NULL
   # (the makers ask which packages are installed and what they export: a
   # library folder's time changes when a package is installed, updated or
   # removed in it)

@@ -470,3 +470,28 @@ test_that("an own ARD function file edited: a save writes the ARD programs with 
   suppressMessages(save_study(open_study(s$path)))
   expect_identical(file.mtime(prog), t0)
 })
+
+test_that("the AI's folder is in no program: another one makes none again; any other option of tflspec does", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(save_study(sample_study_copy(home)))
+  .use_study(s$path)
+  old <- options(tflspec.ai_home = file.path(home, "ai"))
+  on.exit(options(old), add = TRUE)
+  programs <- function() {
+    a <- s$planner$ard
+    ids <- output_ids(s$planner)
+    c(lapply(ids, function(id) .body_hash(program_code(s$planner, id))),
+      lapply(.ard_report_ids(s$planner), function(id) .body_hash(
+        ard_program_code(.ard_spec_last(a), id, dir = s$path, codelists = .study_codelists(s$planner)))))
+  }
+  key <- .code_hash_env()
+  expect_false(is.null(key))
+  was <- programs()
+  options(tflspec.ai_home = file.path(home, "elsewhere"))
+  expect_identical(.code_hash_env(), key)
+  expect_identical(programs(), was)
+  opt <- options(tflspec.once_test = "x")
+  on.exit(options(opt), add = TRUE)
+  expect_false(identical(.code_hash_env(), key))
+})
