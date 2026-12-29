@@ -15,7 +15,11 @@ tb_wait <- function(session, study, id, before, secs = 120) {
     # (the app's own timers: the line looks at the run again)
     session$elapse(700)
     x <- .trial_state(study, id)
-    if (x$state %in% c("done", "error") && !identical(c(x$rtf, x$since), before)) return(x)
+    if (x$state %in% c("done", "error") && !identical(c(x$rtf, x$since), before)) {
+      # (it may have ended after the line's last look: one more, then)
+      session$elapse(700)
+      return(x)
+    }
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > secs) stop("the trial did not end: ", x$state)
   }
 }
