@@ -657,8 +657,9 @@
   # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
   # (`defer_modal`: the caller shows its own dialog first; the one that says the files do not read
-  # follows when that is closed, see `renew_lines_closed`)
-  do_reload <- function(defer_modal = FALSE) {
+  # follows when that is closed, see `renew_lines_closed`; `own`: the app
+  # itself wrote the files, and has said so)
+  do_reload <- function(defer_modal = FALSE, own = FALSE) {
     shiny::removeModal()
     shiny::req(has_study())
     id <- rv$study$meta$study_id
@@ -680,6 +681,7 @@
     })
     if (is.null(s)) return()
     say_save_notes(s$path)
+    if (own) s$spec <- list(status = "same", files = spec_status(id))
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
     rv$saved_meta <- s$meta[.study_fields()]
@@ -702,7 +704,7 @@
       rv$meta <- rv$saved_meta
     }
     bump()
-    notify(if (identical(s$spec$status, "adopted"))
+    if (!own) notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
     if (isTRUE(rv$draft_waits) && !defer_modal) offer_draft(rv$study)
