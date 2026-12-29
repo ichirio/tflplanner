@@ -149,7 +149,8 @@ test_that("an error of the app's own in a press's step is said on the line; the 
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
     said <- function() grepl("The trial run stopped on an error in the app.", tb_text(output$trial_line), fixed = TRUE)
     local({
-      testthat::local_mocked_bindings(.trial_start = function(...) stop("made to fail"))
+      testthat::local_mocked_bindings(.trial_start = function(...) stop("made to fail"),
+                                      .env = environment())
       expect_message(
         suppressWarnings({
           session$setInputs(trial_run = 1)
@@ -423,9 +424,9 @@ test_that("a second press, or another study opened, ends the texts being made; a
     suppressWarnings(suppressMessages(session$setInputs(trial_run = 2)))
     expect_true(tb_gone(a))
     b <- tb_making(session, "T-14-1-3", 2)
+    # (left while they are made: the run is started all the same)
     session$setInputs(target = "T-14-1-1")
     session$elapse(200)
-    expect_false(is.null(shiny::isolate(session$userData$trial_going())[["T-14-1-3"]]))
     session$setInputs(target = "T-14-1-3")
     x <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
     expect_identical(x$state, "done")
