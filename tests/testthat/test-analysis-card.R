@@ -225,3 +225,62 @@ test_that("an edit and a remove leave the other analyses and the template's as t
     for (id in c("OLD1", "BIGN")) expect_identical(part(ac_file(s), id), part(file, id))
   })
 })
+
+test_that("saved and opened again it is the same report; drawn and sent back, nothing is written", {
+  skip_on_cran()
+  skip_if_quick()
+  local_home()
+  s <- ac_study()
+  made <- NULL
+  shiny::testServer(server_for(s$meta$study_id), {
+    open_report(session, "T-R1", nav = "make", step = "ard")
+    tpl_reopen(session, "T-R1")
+    ac_add(session, output, list(id = "ADDED", method = "categorical", variables = "RACE",
+                                 where = tflspec::tfl_r("AGE >= 65")))
+    session$setInputs(save = 1L)
+    made <<- ac_report(session)
+  })
+  expect_identical(vapply(made$ard$analyses, .item_id, ""), "ADDED")
+  expect_identical(open_study(s$meta$study_id)$planner$spec$outputs[["T-R1"]], made)
+  file <- ac_file(s)
+  shiny::testServer(server_for(s$meta$study_id), {
+    open_report(session, "T-R1", nav = "make", step = "ard")
+    tpl_reopen(session, "T-R1")
+    do.call(session$setInputs, sent_inputs(ac_html(session, output)))
+    expect_false(shiny::isolate(session$userData$dirty()))
+    expect_identical(ac_report(session), made)
+    session$setInputs(save = 1L)
+  })
+  expect_identical(ac_file(s), file)
+})
+
+test_that("an edit in a card works out its own report alone, once", {
+  skip_on_cran()
+  skip_if_quick()
+  local_home()
+  s <- ac_study()
+  asked <- list()
+  resolve <- tflspec::tfl_resolve_output
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
+    if (!...length()) asked[[length(asked) + 1L]] <<- list(id = output$id, what = rlang::hash(list(output, study)))
+    resolve(output, study, ...)
+  }, .package = "tflspec")
+  shiny::testServer(server_for(s$meta$study_id), {
+    open_report(session, "T-R1", nav = "make", step = "ard")
+    tpl_reopen(session, "T-R1")
+    cid <- ac_add(session, output, list(id = "ADDED", method = "categorical", variables = "RACE"))
+    for (v in list("SEX", c("SEX", "RACE"))) {
+      was <- length(asked)
+      ap_set(session, paste0(cid, "__variables"), v)
+      ac_html(session, output)
+      now <- asked[-seq_len(was)]
+      expect_identical(unique(vapply(now, `[[`, "", "id")), "T-R1")
+      expect_length(now, 1L)
+    }
+    # (a value sent again is no edit)
+    was <- length(asked)
+    ap_set(session, paste0(cid, "__variables"), c("SEX", "RACE"))
+    ac_html(session, output)
+    expect_length(asked, was)
+  })
+})
