@@ -86,6 +86,41 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return $(x).children('.rp-review-n').length < 2; })"))
   reports <- c("T-14-1-1", "T-14-1-3")
 
+  # the busy mark: a row of the report list pressed covers the form, which is
+  # out of sight: no mark for that.  "Make a report" opened while it is
+  # covered: the mark at once
+  js("(() => { const h = document.documentElement.classList, b = document.body.classList, W = window.marks = []; let on = false;
+    new MutationObserver(() => { const c = b.contains('rp-choosing'); if (c && !on) W.push(h.contains('rp-ring')); on = c; })
+      .observe(document.body, {attributes: true}); return true; })()")
+  js("$('#nav a[data-value=outputs]').tab('show'); true")
+  expect_true(wait_for("$('#outputs tbody tr').length > 3 && $('#outputs tbody tr').is(':visible')"))
+  idle()
+  js("$('#outputs tbody tr:not(.selected) td:first-child')[0].dispatchEvent(new MouseEvent('click', {bubbles: true})); true")
+  expect_true(wait_for("window.marks.length"))
+  expect_identical(unlist(js("window.marks")), FALSE)
+  idle()
+  ring <- "document.documentElement.classList.contains('rp-ring')"
+  covered <- function() js(sprintf("(() => { document.body.classList.add('rp-choosing'); window.rpRingNow(); return %s; })()", ring))
+  expect_false(covered())
+  expect_true(js(sprintf("new Promise(r => { $(document).one('shown.bs.tab', () => r(%s)); $('#nav a[data-value=make]').tab('show'); })", ring)))
+  js("document.body.classList.remove('rp-choosing'); true")
+  expect_true(wait_for(paste0("!", ring)))
+  idle()
+  expect_true(covered())
+  js("document.body.classList.remove('rp-choosing'); true")
+  expect_true(wait_for(paste0("!", ring)))
+  idle()
+  # (short answers one after another are no work of 0.4 s; one of 0.4 s is)
+  turns <- function(ms) {
+    js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), d = $(document);
+      for (const m of %s) { d.trigger('shiny:busy'); await W(m); if (%s) { d.trigger('shiny:idle'); return true; } d.trigger('shiny:idle'); await W(20); }
+      return false; })()", jsonlite::toJSON(ms), ring))
+  }
+  expect_false(turns(rep(150, 8)))
+  expect_true(turns(c(50, 900)))
+  expect_true(wait_for(paste0("!", ring)))
+  idle()
+
   # what the screen says of the report open: the field, the list's row, the
   # page form (its titles ...); as read from the files, for each
   screen <- function(id) {
