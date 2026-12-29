@@ -211,3 +211,16 @@ test_that("fig_setup.R's text is made again only for another source of it", {
   .fig_setup_code()
   expect_identical(n, 5L)
 })
+
+test_that("tflspec is asked once for the ARD sheets' columns", {
+  n <- 0L
+  tpl <- tflspec::tfl_ard_spec_template
+  local_mocked_bindings(tfl_ard_spec_template = function(...) {
+    n <<- n + 1L
+    tpl(...)
+  }, .package = "tflspec")
+  .ard_sheets_kept$cols <- NULL
+  expect_identical(.ard_sheets(), lapply(tpl(), names))
+  .normalize_ard_sheet(data.frame(), "analyses")
+  expect_identical(n, 1L)
+})
