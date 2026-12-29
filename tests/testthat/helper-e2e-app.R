@@ -8,3 +8,12 @@
                 "if (!isTRUE(tryCatch(ps::ps_is_running(ps::ps_handle(%dL)), error = function(e) FALSE))) quit('no');",
                 "later::later(w, 5) }; w();"), as.integer(pid))
 }
+
+# The study saved as a user does, and the save over: the button that said
+# "Saving..." is gone and a new one can be pressed, as after every press, with
+# files written or none.  `js`, `wait_for`: the test's own.
+.e2e_save <- function(js, wait_for) {
+  js("(() => { const b = document.querySelector('#save'); b.dataset.pressed = '1'; b.click(); return true; })()")
+  testthat::expect_true(wait_for("$('#save').length && !$('#save')[0].dataset.pressed && !$('#save').prop('disabled')", 60),
+                        info = "the save ended")
+}
