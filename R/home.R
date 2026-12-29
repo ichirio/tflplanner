@@ -521,8 +521,7 @@ studies_root <- function(home = tflplanner_home()) {
 }
 # What is said of a change of the study's copy of its series, taken in at an
 # opening (its English, the key of its translation)
-.copy_read_msg <- paste("The study's copy of its series (spec/series/) was changed, and the reports are read with it as it is now.",
-                        "No earlier copy of it is kept, so this change cannot be left out here.")
+.copy_read_msg <- "The study's copy of its series (spec/series/) was changed, and the reports are read with it as it is now. No earlier copy of it is kept, so this change cannot be left out here."
 # Why the files cannot be written back from the last save (`st`: its state), or NULL
 .no_write_back <- function(st) if (!length(st$text)) .no_text_msg(st, "save")
 
