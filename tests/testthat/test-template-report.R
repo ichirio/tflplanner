@@ -461,6 +461,22 @@ test_that("4-1-2-5 a step's objects: their names, a glance kept at Trial run, on
                          "What this step's program made the last time it ran. Choosing one only changes what is shown: nothing runs again."))
 })
 
+test_that("a dataset's first rows on a step's result are one text, not a tag a cell", {
+  body <- function(d) .tpl_obj_body("d", list(rows = nrow(d), subjects = 1L, kind = "data", head = d), tr)
+  # (tags made: the same for 2 columns as for 60)
+  tags <- function(x) if (inherits(x, "shiny.tag")) 1L + tags(x$children) else if (is.list(x)) sum(vapply(x, tags, 1L)) else 0L
+  wide <- as.data.frame(matrix(seq_len(1200), 20))
+  expect_identical(tags(body(wide)), tags(body(wide[1:2])))
+  d <- data.frame(A = c(1.5, NA), B = factor(c("a<b", "c&d")), C = c(NA, "xx"))
+  h <- gsub("[[:space:]]*\n[[:space:]]*", "", as.character(body(d)))
+  expect_match(h, "<thead><tr><th>A</th><th>B</th><th>C</th></tr>", fixed = TRUE)
+  expect_match(h, "<td>1.5</td><td>a&lt;b</td><td></td></tr>", fixed = TRUE)
+  expect_match(h, "<tr><td></td><td>c&amp;d</td><td>xx</td></tr>", fixed = TRUE)
+  none <- as.character(body(d[0, ]))
+  expect_match(none, "<th>B</th>", fixed = TRUE)
+  expect_no_match(none, "<td>", fixed = TRUE)
+})
+
 test_that("a sample's Fit to width: one script for the table's preview and the first page", {
   expect_match(.fit_js, "KINDS = {pv: ['.rp-pv-wrap', 'table.rp-pv'], page: ['.rp-page-wrap', '.rp-page']}", fixed = TRUE)
   expect_false(grepl("rpPageFit", .result_tabs_js, fixed = TRUE))
