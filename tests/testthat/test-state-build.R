@@ -211,6 +211,92 @@ test_that("8-4-8-1: a report whose template the packages installed now cannot re
   }))
 })
 
+# the kept state as another build or an earlier form left it, `file` (its path
+# in the study) as it is now taken for what the app wrote
+.sb_other <- function(x, file = NULL, format = NULL) {
+  f <- .state_file("SAMPLE-01", x$home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$made_by$tflspec <- "0.0.1"
+  if (!is.null(format)) st$format <- format
+  if (!is.null(file)) st$files[[file]] <- as.list(.spec_fingerprints(x$path)[[file]])
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+}
+
+test_that("8-4-8-1: a template report with a required value not given yet is unfinished, not unread", {
+  x <- .sb_study()
+  s <- .sb_open(x)
+  unfinished <- function(p, id, args) .spec_add_output(p, tflspec::tfl_output(id, "figure",
+    template = .tpl_write_args(list(name = "tflspec_v1/f_rate_plot"), args)))
+  # (one by its template's rule, row_var or events; one by a required argument)
+  s$planner <- unfinished(s$planner, "F-RULE", list(from = "ADAE", population = "SAF", by = "TRT01A", ref_group = "Control"))
+  s$planner <- unfinished(s$planner, "F-NONE", list(from = "ADAE"))
+  suppressMessages(save_study(s, home = x$home))
+  files <- file.path(x$path, .spec_files_yaml(x$path))
+  md5 <- tools::md5sum(files)
+  for (format in list(NULL, 2L)) {
+    .sb_other(x, format = format)
+    expect_no_message(s <- open_study("SAMPLE-01", home = x$home))
+    expect_identical(s$spec$status, "same")
+    # said where it is worked on: the card's and the preview's list of what is empty
+    expect_setequal(.tpl_missing_report(s$planner, "F-RULE"), c("row_var", "events"))
+    expect_true(length(.tpl_missing_report(s$planner, "F-NONE")) > 0L)
+    # ... and Check's errors (R/check_bg.R)
+    sp <- s$planner$spec
+    said <- tflspec::tfl_check_findings(sp$study, output_id = c("F-RULE", "F-NONE"), reports = sp$outputs)
+    expect_setequal(said$output_id[said$level %in% "error"], c("F-RULE", "F-NONE"))
+    suppressMessages(save_study(s, home = x$home, base = s))
+    expect_identical(tools::md5sum(files), md5)
+  }
+  # an argument the template does not take, in the same report: unread
+  r <- "spec/outputs/F-RULE.yml"
+  y <- readLines(file.path(x$path, r), encoding = "UTF-8")
+  writeLines(append(y, "  gone_arg: yes", grep("name: tflspec_v1/f_rate_plot", y)), file.path(x$path, r), useBytes = TRUE)
+  .sb_other(x, r)
+  pr <- .unread_templates(.sb_open(x), c("F-RULE", "F-NONE"))
+  expect_identical(pr$file, r)
+  expect_match(pr$message, "gone_arg", fixed = TRUE)
+})
+
+test_that("8-4-8-1: a study open as last saved, its files not read, is not saved over them", {
+  x <- .sb_study()
+  r <- paste0("spec/outputs/", x$id, ".yml")
+  y <- readLines(file.path(x$path, r), encoding = "UTF-8")
+  writeLines(append(y, "  gone_arg: yes", grep("^  name: ", y)[1L]), file.path(x$path, r), useBytes = TRUE)
+  .sb_other(x, r)
+  now <- function() .save_snapshot(x$path)
+  before <- now()
+  s <- .sb_open(x)
+  expect_identical(s$spec$status, "invalid")
+  mine <- s
+  mine$planner$outputs$description[1L] <- "Edited"
+  e <- tryCatch(suppressMessages(save_study(mine, home = x$home, base = s)), error = identity)
+  expect_s3_class(e, "tflplanner_spec_invalid")
+  expect_match(conditionMessage(e), "gone_arg", fixed = TRUE)
+  expect_identical(now(), before)
+  # in the app: the lines to change are shown, the edit stays
+  shown <- character()
+  local_mocked_bindings(showModal = function(ui, ...) shown <<- c(shown, as.character(ui)), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    p <- rv$p
+    p$outputs$description[1L] <- "Edited"
+    rv$p <- p
+    session$flushReact()
+    shown <<- character()
+    session$setInputs(save = 1)
+    expect_match(paste(shown, collapse = ""), "gone_arg", fixed = TRUE)
+    expect_identical(rv$p$outputs$description[1L], "Edited")
+  }))
+  expect_identical(now(), before)
+  # the file put right and read again: saved
+  writeLines(y, file.path(x$path, r), useBytes = TRUE)
+  s <- suppressMessages(reload_from_spec("SAMPLE-01", home = x$home))
+  s$planner$outputs$description[1L] <- "Edited"
+  s <- suppressMessages(save_study(s, home = x$home))
+  expect_identical(.sb_open(x)$planner$outputs$description[1L], "Edited")
+})
+
 test_that("8-4-8-1: files nobody changed, a package OLDER than the study was last opened with: updating is the advice", {
   x <- .sb_study()
   .sb_open(x)

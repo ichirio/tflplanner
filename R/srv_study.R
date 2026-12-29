@@ -913,6 +913,11 @@
                       .error_text(e, t), easyClose = TRUE))
                     NULL
                   },
+                  # (open as last saved, its files not read: what is wrong in them)
+                  tflplanner_spec_invalid = function(e) {
+                    spec_modal()
+                    NULL
+                  },
                   error = function(e) {
                     notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
                     NULL
