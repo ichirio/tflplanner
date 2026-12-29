@@ -742,6 +742,8 @@
   })
   output$ard_fn_list <- shiny::renderUI({
     n <- st_drawn()
+    # (no analysis open: no form to list them in)
+    if (is.null(st_live$id)) return(NULL)
     now <- shiny::isolate(st_method())
     # folded until "Change": made when it is opened, not with every form
     # (its hundred rows were most of the drawing of a form); a search or a
