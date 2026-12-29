@@ -228,7 +228,8 @@ test_that("tflspec is asked once for the ARD sheets' columns", {
 test_that("a study opened with nothing changed: its first save reads no file again, unless another saved since", {
   skip_on_cran()
   home <- local_home()
-  id <- once_study(home)$meta$study_id
+  s <- once_study(home)
+  id <- s$meta$study_id
   fresh <- function() rm(list = ls(.state_seen, all.names = TRUE), envir = .state_seen)
   open <- function() suppressMessages(open_study(id, home = home))
   edit <- function(s, k, text) {
@@ -239,12 +240,11 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   loads <- 0L
   load <- .spec_load
   local_mocked_bindings(.spec_load = function(root, ...) {
-    if (identical(normalizePath(root, "/"), normalizePath(at, "/"))) loads <<- loads + 1L
+    if (identical(normalizePath(root, "/"), normalizePath(s$path, "/"))) loads <<- loads + 1L
     load(root, ...)
   })
   fresh()
   base <- open()
-  at <- base$path
   loads <- 0L
   suppressWarnings(suppressMessages(save_study(edit(base, "T-ON-1", "One"), home = home, base = base)))
   expect_identical(loads, 0L)
@@ -269,4 +269,26 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   })
   base <- open()
   expect_false(identical(.state_seen[[f]]$md5, unname(tools::md5sum(f))))
+})
+
+test_that("a save reads no file of the series' copy for its record, unless one is another", {
+  skip_on_cran()
+  home <- local_home()
+  s <- once_study(home)
+  files <- file.path(s$path, .series_copy_files(s$path))
+  expect_gt(length(files), 0L)
+  read <- character()
+  md5 <- .md5_text
+  local_mocked_bindings(.md5_text = function(files, ...) {
+    read <<- c(read, files)
+    md5(files, ...)
+  })
+  .write_state(s, home)
+  expect_identical(intersect(read, files), character())
+  cat("\n# a note\n", file = files[1L], append = TRUE)
+  .write_state(s, home)
+  expect_identical(intersect(read, files), files[1L])
+  rec <- .read_state(s$meta$study_id, home)$files
+  expect_identical(rec[[.series_copy_files(s$path)[1L]]]$md5, unname(md5(files[1L])))
+  expect_true(all(.spec_diff(rec, .spec_fingerprints(s$path))$status == "same"))
 })

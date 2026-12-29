@@ -721,7 +721,9 @@ studies_root <- function(home = tflplanner_home()) {
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
-  new$files <- `attr<-`(.spec_fingerprints(study$path), "root", NULL)
+  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (by the last record: a file of the series' copy as it was is not read)
+  new$files <- `attr<-`(.spec_fingerprints(study$path, old$files), "root", NULL)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
@@ -735,8 +737,7 @@ studies_root <- function(home = tflplanner_home()) {
   }
   # (the new state as JSON once, and as read back once)
   nj <- .json(new)
-  if (file.exists(f)) {
-    old <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  if (!is.null(old)) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
