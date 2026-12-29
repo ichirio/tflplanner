@@ -64,7 +64,7 @@
     at <- match(was %||% NA_character_, d$name)
     .dt(.scl_table(d, t), selection = list(mode = "single", selected = if (!is.na(at)) at),
         language = list(emptyTable = t("The study has no code list.")))
-  })
+  }, server = FALSE)
   scl_name <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$scl_list_rows_selected, {
     d <- scl_lists()

@@ -164,7 +164,7 @@
                   selection = list(mode = "single", selected = sel, target = "row"),
                   options = list(dom = "t", paging = FALSE, ordering = FALSE),
                   class = "compact")
-  })
+  }, server = FALSE)
   # the study's copies (tfl_template_status()), read again when they change
   copies <- shiny::reactive({
     rv$copy_ver
