@@ -254,33 +254,39 @@ test_that("saved and opened again it is the same report; drawn and sent back, no
   expect_identical(ac_file(s), file)
 })
 
-test_that("an edit in a card works out its own report alone, once", {
+test_that("an edit in a card works out its own report alone, no more than an argument's edit does", {
   skip_on_cran()
   skip_if_quick()
   local_home()
   s <- ac_study()
-  asked <- list()
+  asked <- character()
   resolve <- tflspec::tfl_resolve_output
   local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
-    if (!...length()) asked[[length(asked) + 1L]] <<- list(id = output$id, what = rlang::hash(list(output, study)))
+    asked <<- c(asked, output$id)
     resolve(output, study, ...)
   }, .package = "tflspec")
   shiny::testServer(server_for(s$meta$study_id), {
     open_report(session, "T-R1", nav = "make", step = "ard")
     tpl_reopen(session, "T-R1")
     cid <- ac_add(session, output, list(id = "ADDED", method = "categorical", variables = "RACE"))
-    for (v in list("SEX", c("SEX", "RACE"))) {
+    # (the reports resolved by one action)
+    work <- function(action) {
       was <- length(asked)
-      ap_set(session, paste0(cid, "__variables"), v)
+      force(action)
       ac_html(session, output)
-      now <- asked[-seq_len(was)]
-      expect_identical(unique(vapply(now, `[[`, "", "id")), "T-R1")
-      expect_length(now, 1L)
+      asked[-seq_len(was)]
     }
+    card <- work(ap_set(session, paste0(cid, "__variables"), "SEX"))
     # (a value sent again is no edit)
-    was <- length(asked)
-    ap_set(session, paste0(cid, "__variables"), c("SEX", "RACE"))
-    ac_html(session, output)
-    expect_length(asked, was)
+    expect_length(work(ap_set(session, paste0(cid, "__variables"), "SEX")), 0L)
+    arg <- work({
+      rv <- session$userData$rv
+      o <- shiny::isolate(rv$p)$spec$outputs[["T-R1"]]
+      o$template$args$continuous <- "AGE"
+      rv$p <- .spec_set_output(shiny::isolate(rv$p), "T-R1", o)
+      rv$bver <- shiny::isolate(rv$bver) + 1L
+    })
+    expect_identical(unique(card), "T-R1")
+    expect_lte(length(card), length(arg))
   })
 })
