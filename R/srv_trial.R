@@ -126,8 +126,12 @@
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     n <- (trial_presses[[id]] %||% 0L) + 1L
     trial_presses[[id]] <<- n
+    trial_drop(id)
     set_job(id, "preview")
-    trial_after(list(id = id, step = "preview", n = n, path = rv$study$path), 0.05)
+    # (the study as it is at this press: the RTF is made from it, whatever is
+    # edited while it is put together)
+    trial_after(list(id = id, step = "preview", n = n, path = rv$study$path,
+                     study = current_study()), 0.05)
   })
   trial_step <- function(x) {
     # (a later press of the report takes the earlier one's place)
@@ -136,6 +140,7 @@
     if (!identical(x$path, rv$study$path)) return(set_job(x$id, NULL))
     if (identical(x$step, "preview")) {
       if (!identical(x$id, current())) return(set_job(x$id, NULL))
+      x$stamp <- .trial_stamp(x$study, x$id)
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
         notify(.error_text(e, t), "error")
         list(ok = FALSE)
@@ -143,8 +148,8 @@
       if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
       set_job(x$id, "rtf")
       # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
-      return(trial_after(list(id = x$id, step = "rtf", n = x$n, path = x$path,
-                              ard = pv$ard, ard_id = pv$ard_id), 0.4))
+      return(trial_after(c(x[c("id", "n", "path", "study", "stamp")],
+                           list(step = "rtf", ard = pv$ard, ard_id = pv$ard_id)), 0.4))
     }
     # (a table's pane says its own error: no RTF from a preview with one;
     # preview() and not preview_now(), whose value waits for typing to stop
@@ -152,11 +157,51 @@
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(set_job(x$id, "failed"))
     }
+    # (the programs' texts take seconds: made behind, the run started when
+    # they are there)
+    x$job <- .trial_texts_start(x$study, x$id, !is.null(x$ard), x$ard_id %||% x$id)
+    going <- shiny::isolate(trial_going())
+    going[[x$id]] <- x
+    trial_going(going)
+  }
+  trial_texts_there <- function(x) {
+    # (the run cannot be put together at all: the job's folder goes too)
+    on.exit(.fetch_ard_drop(x$job), add = TRUE)
     # safe: x$ard is the ARD the preview made, not a planner's ard table
-    .trial_start(current_study(), x$id, x$ard, x$ard_id %||% x$id)
+    .trial_start(x$study, x$id, x$ard, x$ard_id %||% x$id,
+                 made = function() .trial_texts_finish(x$job), stamp = x$stamp)
     set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)
   }
+  # what is being made behind, one job a report.  A later press of the report,
+  # another study opened and the session's end stop them; a switch of report
+  # does not
+  trial_going <- shiny::reactiveVal(list())
+  # (a test waits for them)
+  session$userData$trial_going <- trial_going
+  trial_drop <- function(ids) {
+    going <- shiny::isolate(trial_going())
+    ids <- intersect(ids, names(going))
+    if (!length(ids)) return(invisible())
+    for (id in ids) .fetch_ard_drop(going[[id]]$job)
+    trial_going(going[setdiff(names(going), ids)])
+  }
+  shiny::observeEvent(rv$study$path, {
+    trial_drop(names(shiny::isolate(trial_going())))
+    trial_job(list())
+  }, ignoreInit = TRUE)
+  session$onSessionEnded(function() {
+    for (x in shiny::isolate(trial_going())) .fetch_ard_drop(x$job)
+  })
+  # (looked at until they end; the screen is free meanwhile, 8-7-7-1)
+  shiny::observe({
+    going <- trial_going()
+    if (!length(going)) return()
+    over <- names(going)[!vapply(going, function(x) .rscript_going(x$job$w), NA)]
+    if (!length(over)) return(shiny::invalidateLater(200))
+    trial_going(going[setdiff(names(going), over)])
+    shiny::isolate(for (x in going[over]) trial_guard(x$id, trial_texts_there(x)))
+  })
   shiny::observeEvent(trial_next(), {
     queue <- trial_next()
     if (!length(queue)) return()

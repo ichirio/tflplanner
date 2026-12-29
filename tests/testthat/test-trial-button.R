@@ -236,6 +236,7 @@ test_that("typing goes on while the RTF is made, and the run is said to be of th
     repeat {
       later::run_now(0.2)
       session$flushReact()
+      session$elapse(200)
       if (.trial_state(s, "T-14-1-3")$state %in% c("waiting", "running")) break
       if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("the run did not start")
     }
@@ -340,6 +341,7 @@ test_that("closing the session ends the background run", {
     for (i in 1:600) {
       suppressWarnings(suppressMessages(later::run_now(0.2)))
       session$flushReact()
+      session$elapse(200)
       if (length(.trial_runs())) px <<- .trial_runs()[[1L]]$px
       if (!is.null(px)) break
     }
@@ -371,4 +373,107 @@ test_that("the line beside the button, state by state", {
   expect_match(text(run, NULL, TRUE, TRUE), "Making the RTF.*Download.*Changed since")
   expect_match(text(utils::modifyList(done, list(state = "waiting")), NULL, FALSE, TRUE),
                "Waiting for its turn", fixed = TRUE)
+})
+
+# ---- the programs' texts, made behind the press ------------------------------
+
+# a press, until the texts are being made (the preview is there)
+tb_making <- function(session, id, n) {
+  suppressWarnings(suppressMessages(session$setInputs(trial_run = n)))
+  t0 <- Sys.time()
+  repeat {
+    suppressWarnings(suppressMessages(later::run_now(0.2)))
+    session$flushReact()
+    job <- shiny::isolate(session$userData$trial_going())[[id]]
+    if (!is.null(job)) return(job$job)
+    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("no texts are being made")
+  }
+}
+tb_gone <- function(job) {
+  job$w$p$wait(10000L)
+  !job$w$p$is_alive() && !dir.exists(job$tmp)
+}
+
+test_that("the texts made behind are the ones made here, from the study as it was given", {
+  id <- sample_for_add()
+  s <- open_study(id)
+  for (r in c("T-14-1-3", "L-16-2-7", "F-14-2-3")) {
+    job <- .trial_texts_start(s, r, FALSE, r)
+    job$w$p$wait(300000L)
+    got <- .trial_texts_finish(job)
+    # (a time written into a text is the run's own)
+    undated <- function(x) lapply(x, function(v) if (is.character(v)) {
+      gsub("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{5,8}", "", v)
+    } else v)
+    expect_identical(undated(got), undated(.trial_made(s, r, FALSE, r)))
+    expect_false(dir.exists(job$tmp))
+  }
+})
+
+test_that("a second press, or another study opened, ends the texts being made; a switch of report does not", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    a <- tb_making(session, "T-14-1-3", 1)
+    expect_match(tb_text(output$trial_line), "Making the RTF", fixed = TRUE)
+    suppressWarnings(suppressMessages(session$setInputs(trial_run = 2)))
+    expect_true(tb_gone(a))
+    b <- tb_making(session, "T-14-1-3", 2)
+    session$setInputs(target = "T-14-1-1")
+    session$elapse(200)
+    expect_false(is.null(shiny::isolate(session$userData$trial_going())[["T-14-1-3"]]))
+    session$setInputs(target = "T-14-1-3")
+    x <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
+    expect_identical(x$state, "done")
+    expect_false(dir.exists(b$tmp))
+
+    c1 <- tb_making(session, "T-14-1-3", 3)
+    rv$study$path <- paste0(rv$study$path, "-other")
+    session$flushReact()
+    expect_true(tb_gone(c1))
+    expect_length(shiny::isolate(session$userData$trial_going()), 0L)
+  })
+})
+
+test_that("closing the session ends the texts being made: no process, no folder", {
+  id <- sample_for_add()
+  tb_clean(id)
+  job <- NULL
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    job <<- tb_making(session, "T-14-1-3", 1)
+    session$close()
+  })
+  expect_true(tb_gone(job))
+})
+
+test_that("texts that cannot be made are said on the trial's line", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    job <- tb_making(session, "T-14-1-3", 1)
+    # (the R that makes them stops with nothing written)
+    job$w$p$kill()
+    x <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
+    expect_identical(x$state, "error")
+    expect_match(x$message, "The program texts could not be made.", fixed = TRUE)
+    expect_match(tb_text(output$trial_line), "The RTF could not be made", fixed = TRUE)
+    expect_false(dir.exists(job$tmp))
+  })
+})
+
+test_that("the study's files changed while the texts were made: no RTF from a mix", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  stamp <- .trial_stamp(s, "T-14-1-3")
+  cat("\n", file = file.path(s$path, "study.yml"), append = TRUE)
+  x <- .trial_start(s, "T-14-1-3", stamp = stamp)
+  expect_identical(x$state, "error")
+  expect_match(x$message, "The study's files changed", fixed = TRUE)
 })

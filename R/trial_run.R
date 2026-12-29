@@ -411,11 +411,11 @@
 
 # `ard`: the preview's ARD of report `ard_id` (a figure may print a table's
 # numbers); NULL: the ARD programs run
-.trial_start <- function(study, id, ard = NULL, ard_id = id) {
+.trial_start <- function(study, id, ard = NULL, ard_id = id, made = NULL, stamp = NULL) {
   key <- .trial_key()
   tag <- .trial_tag(study, id)
   rm(list = intersect(tag, ls(.trial_failed, all.names = TRUE)), envir = .trial_failed)
-  tryCatch(.trial_begin(study, id, ard, ard_id, key), error = function(e) {
+  tryCatch(.trial_begin(study, id, ard, ard_id, key, made, stamp), error = function(e) {
     msg <- trimws(strsplit(conditionMessage(e), "\n", fixed = TRUE)[[1L]][1L])
     assign(tag, list(message = msg, since = .trial_time()), envir = .trial_failed)
   })
@@ -433,11 +433,66 @@
   p
 }
 
-.trial_begin <- function(study, id, ard, ard_id, key) {
-  .check_spec_read(study)
+# What a trial takes from the study's definition: the programs' texts and what
+# goes with them.  It takes seconds, so the screen's press has it made in an R
+# of its own (.trial_texts_start(), R/trial_texts.R); `given`: the preview's
+# ARD of report `ard_id` is there, its program is not run
+.trial_made <- function(study, id, given, ard_id) {
   p <- .trial_planner(study)
   # safe: only asks whether the report is listed
   if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
+  root <- study$path
+  # the texts, made from the screen's planner in the study's code context; the
+  # series card's unsaved values are in the series the texts are made from
+  done <- .trial_series_edited(root, p)
+  on.exit(done(), add = TRUE)
+  made <- .with_study_context(root, {
+    reads <- .trial_reads(p, id)
+    need <- if (given) setdiff(reads, ard_id) else reads
+    ards <- list()
+    # (an ARD given: its own program is made too, for the populations it
+    # tags with; it is not run)
+    a <- .save_ard(p, root, ids = union(need, intersect(reads, ard_id)), look = function(code, f) {
+      ards[[basename(f)]] <<- code
+      invisible()
+    })
+    if (length(need) && !is.null(attr(a, "problem")) && is.null(attr(a, "spec"))) {
+      stop("The ARD definition does not hold: ", attr(a, "problem"), call. = FALSE)
+    }
+    si <- .study_setup_inputs(p, spec = attr(a, "spec"))
+    list(report = program_code(p, id),
+         ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
+         pops = .trial_populations(ards[[.ard_prog_name(ard_id)]]),
+         setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
+         helpers = study_helpers_code())
+  })
+  own <- Filter(function(r) !identical(.spec_part(r)$kind, "series"), names(p$spec$text))
+  c(made, list(info = report_info(p, id), own_text = p$spec$text[own],
+               series_edits = p$series_edits))
+}
+
+# The study's files a trial copies as they are on file
+.trial_copies <- function(root) {
+  c(.trial_programs_walk(root), .trial_series_walk(root),
+    if (file.exists(file.path(root, "study.yml"))) "study.yml")
+}
+
+# A study as it was at the press: what the run says it was made from
+# (.trial_changed()), and its files the run is to copy, by their content --
+# taken at the press, as the run is put together seconds later
+.trial_stamp <- function(study, id) {
+  list(print = .trial_print(study, id), files = .trial_look(study),
+       copied = .trial_copied(study$path))
+}
+.trial_copied <- function(root) {
+  f <- .trial_copies(root)
+  stats::setNames(unname(tools::md5sum(file.path(root, f))), f)
+}
+
+# `made`: a function giving .trial_made()'s list (NULL: made here); `stamp`:
+# the study as it was at the press (.trial_stamp(); NULL: as it is now)
+.trial_begin <- function(study, id, ard, ard_id, key, made = NULL, stamp = NULL) {
+  .check_spec_read(study)
   root <- study$path
   rd <- .trial_rd(study, id)
   dir.create(rd, recursive = TRUE, showWarnings = FALSE)
@@ -456,39 +511,18 @@
   .trial_tidy(rd, keep = .trial_latest(rd))
   n <- max(c(.trial_numbers(rd), .trial_latest(rd), 0L), na.rm = TRUE) + 1L
   run <- file.path(rd, n)
-  info <- report_info(p, id)
-  # the texts, made from the screen's planner in the study's code context; the
-  # series card's unsaved values are in the series the texts are made from
-  done <- .trial_series_edited(root, p)
-  on.exit(done(), add = TRUE)
-  made <- .with_study_context(root, {
-    reads <- .trial_reads(p, id)
-    need <- if (is.null(ard)) reads else setdiff(reads, ard_id)
-    ards <- list()
-    # (an ARD given: its own program is made too, for the populations it
-    # tags with; it is not run)
-    a <- .save_ard(p, root, ids = union(need, intersect(reads, ard_id)), look = function(code, f) {
-      ards[[basename(f)]] <<- code
-      invisible()
-    })
-    if (length(need) && !is.null(attr(a, "problem")) && is.null(attr(a, "spec"))) {
-      stop("The ARD definition does not hold: ", attr(a, "problem"), call. = FALSE)
-    }
-    si <- .study_setup_inputs(p, spec = attr(a, "spec"))
-    list(report = program_code(p, id),
-         ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
-         pops = .trial_populations(ards[[.ard_prog_name(ard_id)]]),
-         setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
-         helpers = study_helpers_code())
-  })
-  done()
+  made <- if (is.null(made)) .trial_made(study, id, !is.null(ard), ard_id) else made()
+  if (!is.null(stamp) && !identical(stamp$copied, .trial_copied(root))) {
+    stop("The study's files changed while the RTF was being made ready: press Trial run again.",
+         call. = FALSE)
+  }
+  info <- made$info
   prog <- file.path("programs", "tfl", info$program)
   texts <- c(stats::setNames(list(made$report), prog),
              stats::setNames(made$ards, file.path("programs", "ard", names(made$ards))),
              list("programs/study_setup.R" = made$setup,
                   "programs/study_helpers.R" = made$helpers))
-  copy <- c(.trial_programs_walk(root), .trial_series_walk(root),
-            if (file.exists(file.path(root, "study.yml"))) "study.yml")
+  copy <- .trial_copies(root)
   # input/: only what the programs read (an imported ARD)
   inp <- if (dir.exists(file.path(root, "input"))) file.path("input", list.files(file.path(root, "input"), recursive = TRUE)) else character()
   if (length(inp)) {
@@ -519,16 +553,16 @@
   }
   # study.yml and the study's spec files as the object has them, over the
   # copies (the series: copied above, the card's values written below)
-  own <- Filter(function(r) !identical(.spec_part(r)$kind, "series"), names(p$spec$text))
+  own <- names(made$own_text)
   .trial_path_check(run, own)
-  texts <- c(texts[setdiff(names(texts), own)], p$spec$text[own])
+  texts <- c(texts[setdiff(names(texts), own)], made$own_text)
   for (f in c(prog, prog_ards)) texts[[f]] <- .trial_marks(texts[[f]])
   for (f in names(texts)) {
     dir.create(file.path(run, dirname(f)), recursive = TRUE, showWarnings = FALSE)
     writeLines(texts[[f]], file.path(run, f), useBytes = FALSE)
   }
   # the series card's unsaved values go into the trial's own copy of the series
-  if (length(p$series_edits)) .series_save_edits(run, p$series_edits)
+  if (length(made$series_edits)) .series_save_edits(run, made$series_edits)
   # the data are read where they are (run_paths.R, as an official run's)
   rootn <- normalizePath(root, "/", mustWork = FALSE)
   writeLines(c(sprintf(".tfl_data_root <- %s", encodeString(rootn, quote = "\"")),
@@ -539,9 +573,10 @@
     saveRDS(.trial_ard_file(ard, ard_id, made$pops), file.path(run, ard_rds))
   }
   writeLines(.trial_driver(c(prog_ards, prog), rtf), file.path(run, "go.R"))
-  pr <- .trial_print(study, id)
+  pr <- stamp$print %||% .trial_print(study, id)
   .trial_put_dcf(c(list(state = "waiting", started = .trial_time(), id = id, prog = prog,
-                        rtf = rtf, pid = "", created = "", files = .trial_look(study)), owner, pr),
+                        rtf = rtf, pid = "", created = "",
+                        files = stamp$files %||% .trial_look(study)), owner, pr),
                  file.path(run, "start.dcf"))
   ok <- TRUE
   .trial_run_put(key, tag, list(dir = run, id = id, px = NULL, waiting = TRUE))

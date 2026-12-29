@@ -15,3 +15,5 @@
 "Makes the preview, then the RTF with the report's own program, from the screen as it is (nothing need be saved). The files go to the study's trial/ folder; the study's definition and programs are not changed.","画面の今の内容（保存していない変更を含む）から、プレビューを作り、続けて帳票のプログラムで RTF を作ります。作った物は試験の trial/ に置きます。試験の定義とプログラムは変えません。"
 "Waiting for its turn","順番待ち"
 "The trial run stopped on an error in the app.","アプリのエラーで仮実行が止まりました。"
+"The study's files changed while the RTF was being made ready: press Trial run again.","RTF の準備中に試験のファイルが変わりました。もう一度「仮実行」を押してください。"
+"The program texts could not be made.","プログラムを作れませんでした。"
