@@ -152,17 +152,57 @@ test_that("a figure's packages are recorded with its checksum; a record without 
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   hashes_skip_new_library(libs)
   expect_identical(n, 0L)
-  # a record of an earlier version, the checksum with no packages: not known,
-  # so each program is made once
+  # a record of an earlier version, the checksum with no packages, and no
+  # program in the study: each is made once
   f <- .code_hash_file()
   e <- readRDS(f)
   expect_true(id %in% names(e))
   saveRDS(e[!endsWith(names(e), " libs")], f)
+  unlink(list.files(file.path(s$path, study_layout()[["programs_tfl"]]), "[.]R$", full.names = TRUE))
   hashes_fresh()
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   expect_identical(n, length(cards))
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   expect_identical(n, length(cards))
+})
+
+test_that("without a record the figures' packages are read from the study's programs, none made; not from one edited by hand", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  figs <- Filter(function(id) identical(report_info(s$planner, id)$type, "figure"), s$planner$outputs$output_id)
+  dir <- file.path(s$path, study_layout()[["programs_tfl"]])
+  file_of <- function(id) file.path(dir, report_info(s$planner, id)$program)
+  made <- character()
+  prog <- program_code
+  local_mocked_bindings(program_code = function(x, output_id, ...) {
+    made <<- c(made, output_id)
+    c(prog(x, output_id, ...), if (identical(output_id, figs[1L])) "p <- ggsurvfit(fit)")
+  })
+  # (the first figure's program written with a call of ggsurvfit's)
+  unlink(file_of(figs[1L]))
+  hashes_fresh()
+  hashes_title_save(s$meta$study_id)
+  expect_true(any(grepl("ggsurvfit(fit)", readLines(file_of(figs[1L])), fixed = TRUE)))
+  setup <- readLines(file.path(dir, .fig_setup_file))
+  expect_true("library(ggsurvfit)" %in% setup)
+  # the first save of a new build: no checksum of this build is there
+  no_record <- function() {
+    hashes_fresh()
+    unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+    made <<- character()
+  }
+  no_record()
+  now <- hashes_title_save(s$meta$study_id)
+  expect_identical(intersect(made, figs), character())
+  expect_identical(readLines(file.path(dir, .fig_setup_file)), setup)
+  # its call taken out by hand: the definition's program says it, not the file
+  x <- readLines(file_of(figs[1L]))
+  writeLines(x[!grepl("ggsurvfit(", x, fixed = TRUE)], file_of(figs[1L]))
+  no_record()
+  .use_study(s$path)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(now$planner))
+  expect_identical(made, figs[1L])
 })
 
 test_that("a program edited by hand is written again whatever the record says", {
