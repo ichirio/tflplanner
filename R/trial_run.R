@@ -696,6 +696,8 @@
       out$message <- "The run was not started."
     }
   } else if (!.trial_alive(st$pid, st$created)) {
+    # (it may have written its end and gone since end.dcf was read)
+    if (file.exists(file.path(dir, "end.dcf"))) return(.trial_info(rd, n, live))
     out$state <- "error"
     out$message <- "The run was stopped before it finished."
   }
@@ -752,6 +754,14 @@
   newest <- if (length(nums)) max(nums)
   cur <- if (!is.null(newest) && (is.na(lat) || newest > lat))
     .trial_info(rd, newest, .trial_is_live(key, rd, newest))
+  # (it ended since .trial_settle() looked: settled now, else neither the
+  # latest nor a run still going would be said -- "no RTF yet" for good)
+  if (!is.null(cur) && identical(cur$state, "done") && .trial_settle(rd, key)) {
+    .trial_look(study)
+    lat <- .trial_latest(rd)
+    good <- .trial_info(rd, lat, FALSE)
+    cur <- NULL
+  }
   out <- if (!is.null(good) && identical(good$state, "done")) {
     list(state = "done", made = good$made, started = good$started, rtf = good$rtf,
          log = good$log, message = "", since = NA_character_)
