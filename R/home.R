@@ -701,7 +701,9 @@ studies_root <- function(home = tflplanner_home()) {
 .read_state <- function(id, home = tflplanner_home()) {
   f <- .state_file(id, home)
   if (!file.exists(f)) return(NULL)
-  jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (its md5 before it is read: written meanwhile, it is not the one on disk)
+  md5 <- unname(tools::md5sum(f))
+  structure(jsonlite::fromJSON(f, simplifyVector = FALSE), md5 = md5)
 }
 
 # The state with the fingerprint of each definition file as it is now
@@ -719,7 +721,9 @@ studies_root <- function(home = tflplanner_home()) {
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
-  new$files <- `attr<-`(.spec_fingerprints(study$path), "root", NULL)
+  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (by the last record: a file of the series' copy as it was is not read)
+  new$files <- `attr<-`(.spec_fingerprints(study$path, old$files), "root", NULL)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
@@ -733,8 +737,7 @@ studies_root <- function(home = tflplanner_home()) {
   }
   # (the new state as JSON once, and as read back once)
   nj <- .json(new)
-  if (file.exists(f)) {
-    old <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  if (!is.null(old)) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
@@ -833,12 +836,13 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 # The state file as this process last wrote it, and the planner it wrote it
-# from (.merge_saved(): a save from that planner with the file unchanged
-# since has nothing to merge)
+# from -- or read it, nothing changed since, and the planner it opened
+# (`md5`: of the file as it was read) -- (.merge_saved(): a save from that planner with the file unchanged
+# since has nothing to merge; .last_save(): the study as saved, not read again)
 .state_seen <- new.env()
-.state_remember <- function(study, home) {
+.state_remember <- function(study, home, md5 = unname(tools::md5sum(f))) {
   f <- .state_file(study$meta$study_id, home)
   if (file.exists(f)) {
-    .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = study$planner)
+    .state_seen[[f]] <- list(md5 = md5, planner = study$planner, path = study$path)
   }
 }
