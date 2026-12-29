@@ -89,7 +89,13 @@ test_that("report files added, changed, removed, renamed, and two at once: as a 
     o <- tflspec::tfl_read_output(file_of(s, id))
     o$label <- "Changed outside"
     tflspec::tfl_write_output(o, file_of(s, id))
-    same_as_whole(s, TRUE, paste("changed", id))
+    b <- same_as_whole(s, TRUE, paste("changed", id))
+    # (its title in the report list is as it was, so the view's sheets say no
+    # change: its definition is another, and that is said)
+    expect_identical(b$spec$status, "adopted", info = id)
+    expect_identical(b$spec$outputs, id, info = id)
+    expect_identical(b$planner$spec$outputs[[id]]$label, "Changed outside", info = id)
+    expect_false("Changed outside" %in% b$planner$outputs$description, info = id)
   }
   # a comment alone: touched, by the short way too
   cat("# a note\n", file = file_of(s, one), append = TRUE)
