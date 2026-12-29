@@ -281,7 +281,8 @@ test_that("reports chosen in the study's list draw no card; Make a report opened
     app_server(input, output, session, s)
   }, {
     card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
-    session$setInputs(nav = "outputs", step = "content", content_nav = "content")
+    # (another than the first of the list, which is open from the start)
+    session$setInputs(nav = "outputs", step = "content", content_nav = "content", target = "T-SW-2")
     cards <<- scopes <<- character()
     modes <<- list()
     for (id in c("T-SW-1", "T-SW-2", "T-SW-1", "T-SW-2", "T-SW-1")) {
