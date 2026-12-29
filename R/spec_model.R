@@ -257,14 +257,8 @@
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
     have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
   }
-  # (several series in one study are on hold, canon 12-05, not designed out:
-  # the sheets' bridge takes one series, so it stops here, naming them)
-  if (length(have$series) > 1L) {
-    stop("The study copies several series (", paste(have$series, collapse = ", "),
-         "): the planner works with a study of one series for now. Keep the copy the ",
-         "reports use under spec/series/ and move the others out of the study.", call. = FALSE)
-  }
   if (length(have$series)) {
+    .check_one_series(have$dir)
     return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
                 own = TRUE))
   }
