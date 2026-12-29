@@ -1,4 +1,5 @@
-say <- function(...) cat("SAY", ..., "\n")
+said <- character()
+say <- function(...) said <<- c(said, paste(...))
 same <- function(a, b, at = "") {
   if (identical(a, b)) return(invisible())
   if (is.list(a) && is.list(b)) {
@@ -66,5 +67,5 @@ test_that("the worker's record of the 37-report study", {
       say("figure programs made", length(made_now))
     })))
   }
-  expect_true(TRUE)
+  for (x in said) fail(paste("SAY", gsub("[\r\n]+", " / ", x)))
 })
