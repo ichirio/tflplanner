@@ -556,6 +556,37 @@ test_that("no grid function calls the sheets' converter", {
   }
 })
 
+# (a grid redrawn loses the person's selection and scroll: after an edit no grid
+# is drawn again, unless the server changed a value -- then that one alone)
+test_that("one cell edited draws no grid again; a line given its number draws its own alone", {
+  skip_on_cran()
+  g <- grid_study()
+  g <- grid_saved(g, g$s$planner)
+  drawn <- new.env()
+  real <- .grid
+  local_mocked_bindings(.grid = function(d, sheet, ...) {
+    drawn$sheets <- c(drawn$sheets, sheet)
+    real(d, sheet, ...)
+  })
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$setInputs(nav = "make", step = "page", target = "T-14-1-1C", page_sheets_open = TRUE)
+    grids <- paste0("hot_", setdiff(c(table_sheets(), report_sheets()), "codelists"))
+    look <- function() {
+      session$flushReact()
+      for (id in grids) output[[id]]
+    }
+    add <- function(row) function(data, hdr) c(data, list(do.call(a_row, c(list(hdr), row))))
+    look()
+    drawn$sheets <- NULL
+    grid_send(session, output, "hot_tokens", add(list(name = "ONE", value = "v")))
+    look()
+    expect_null(drawn$sheets)
+    grid_send(session, output, "hot_footer", add(list(left = "No number typed")))
+    look()
+    expect_identical(drawn$sheets, "footer")
+  })
+})
+
 # ---- kept rows: what a person typed and the SPEC cannot hold (p$kept) -------
 
 kept_study <- function(env = parent.frame()) {

@@ -177,12 +177,14 @@
   page_ver <- shiny::reactiveVal(0L)
   # each grid's rows as it holds them
   shown <- new.env(parent = emptyenv())
-  renumbered <- shiny::reactiveVal(0L)
+  # (a grid the server changed a value of is drawn again, and no other one)
+  renumbered <- shiny::reactiveValues()
+  redraw <- function(sheets) for (s in sheets) renumbered[[s]] <- (shiny::isolate(renumbered[[s]]) %||% 0L) + 1L
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
     key <- shiny::reactive(paste(sh, input$target, rv$ver, rv$ard_ver,
-                                 if (sh %in% report_sheets()) page_ver(), renumbered(),
+                                 if (sh %in% report_sheets()) page_ver(), renumbered[[sh]] %||% 0L,
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
@@ -227,7 +229,7 @@
       if (!identical(w$p, rv$p)) rv$p <- w$p
       # (a line given its number, or a header's or footer's lines kept or put
       # back: the grids drawn again, to show it)
-      if (isTRUE(w$numbered) || isTRUE(w$moved)) renumbered(renumbered() + 1L)
+      redraw(c(if (isTRUE(w$numbered)) sh, if (isTRUE(w$moved)) .kept_bands))
       # the table's builder shows the sheets: drawn again from them
       if (sh %in% table_sheets() && identical(active_page(), "builder")) {
         rv$bver <- rv$bver + 1L
