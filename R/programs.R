@@ -75,7 +75,19 @@ report_info <- function(x, output_id) {
 # a listing its dataset, a figure the datasets its design reads (or, without
 # a design, the ones it registers); a step of its own code, the ones it
 # registers (report_datasets()).  In the order first used.
+# Kept for the planner last asked about: a save asks for every report's three
+# times (study_setup.R, batch.R's ARD and report programs)
 .report_datasets <- function(x, output_id, type = report_info(x, output_id)$type) {
+  if (!identical(.datasets_memo$x, x)) {
+    .datasets_memo$x <- x
+    .datasets_memo$ds <- list()
+  }
+  key <- paste(type, output_id)
+  if (is.null(.datasets_memo$ds[[key]])) .datasets_memo$ds[[key]] <- .report_datasets_read(x, output_id, type)
+  .datasets_memo$ds[[key]]
+}
+.datasets_memo <- new.env(parent = emptyenv())
+.report_datasets_read <- function(x, output_id, type) {
   ds <- switch(type,
     table = {
       a <- x$ard$analyses

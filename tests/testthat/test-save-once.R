@@ -154,3 +154,29 @@ test_that("two planners are the same for the programs but for the save's own rec
     function(q) { q$spec["base"] <- list(NULL); q })
   for (f in others) expect_false(.same_for_programs(p, f(p)))
 })
+
+test_that("the datasets of the reports are worked out once a save, and again for another planner", {
+  skip_on_cran()
+  home <- local_home()
+  s <- once_study(home)
+  asked <- character()
+  work <- .report_datasets_read
+  local_mocked_bindings(.report_datasets_read = function(x, output_id, type) {
+    asked <<- c(asked, paste(output_id, type))
+    work(x, output_id, type)
+  })
+  mine <- s
+  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-ON-1"] <- "One"
+  s <- suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
+  expect_true(all(output_ids(s$planner) %in% sub(" .*", "", asked)))
+  expect_identical(anyDuplicated(asked), 0L)
+  # (each part they are read from: the ARD's rows, the report's own registers)
+  p <- s$planner
+  k <- which(!is.na(p$ard$analyses$output_id) & is.na(p$ard$analyses$data))[1L]
+  id <- p$ard$analyses$output_id[k]
+  expect_false("ADOTHER" %in% .report_datasets(p, id))
+  q <- p
+  q$ard$analyses$dataset[k] <- "ADOTHER"
+  expect_true("ADOTHER" %in% .report_datasets(q, id))
+  expect_false("ADOTHER" %in% .report_datasets(p, id))
+})
