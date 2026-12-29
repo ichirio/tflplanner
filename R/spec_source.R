@@ -332,9 +332,12 @@
   chg <- .changed_parts(n, r)
   anew <- !length(changed) && .other_build(st)
   # (a report read before whose template the packages installed now do not
-  # read: its file and why, 8-4-8-1; the study stays as last saved)
-  if (length(chg) && anew) {
-    problems <- .unread_templates(r, .changed_outputs(s, r, chg))
+  # read, or no longer reads once the study's copy of its series changed -- a
+  # renewed one: its file and why, 8-4-8-1; the study stays as last saved)
+  if (length(chg) && (anew || unrecorded || any(.in_series_copy(changed)))) {
+    ids <- .changed_outputs(s, r, chg)
+    where <- r$planner$spec$where
+    problems <- .unread_templates(r, setdiff(ids, names(where)[where %in% changed]))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = isTRUE(attr(problems, "old_form")),
                      not_changed = TRUE, packages = .package_changes(st))
