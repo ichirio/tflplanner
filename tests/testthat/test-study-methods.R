@@ -88,9 +88,15 @@ test_that("the review knows the kind of the study's own method (A05), and does n
     "AGE" %in% x$row[x$rule == "A05"]
   }
   expect_true(a05())
+  # ... and what the open report's own forms say of it
+  id <- rows$output_id[rows$rule == "A05" & rows$row == "AGE"][1L]
+  kept <- new.env()
+  own <- function() as.data.frame(.review_of_report(s, id, "en", kept))
+  expect_true("AGE" %in% own()$row[own()$rule == "A05"])
   # its methods file changed since: not the rows of before
   g <- file.path(s$path, "spec", "series", "acme_v1", "ard_methods.yml")
   m <- tflspec::tfl_read_ard_methods(g)
   tflspec::tfl_write_ard_methods(m[m$method != "acme_summary", ], g)
   expect_false(a05())
+  expect_false("AGE" %in% own()$row[own()$rule == "A05"])
 })
