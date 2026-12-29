@@ -207,8 +207,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
-  // after it began, off once it has been idle for 0.15 s -- longer than the
-  // table's own wait after an edit (preview_d, 0.1 s) --, so work in
+  // after it began, off once it has been idle for 0.6 s -- so work in
   // several turns shows one steady mark, and a background poll (busy a
   // moment now and then) shows none.  Only a turn busy for 0.15 s holds
   // the mark on: a poll's moment (a few ms, 4 times a second while the
@@ -226,7 +225,9 @@ $(document).on('change', '[data-tfl-report] select', function() {
     }
   });
   // (window.rpLate: the server draws a step the user does not wait for,
-  // .tpl_js -- no mark, till the user does something: then as ever)
+  // .tpl_js -- no mark, till the user does something: then as ever.  Only what
+  // the user does: the page's own words to the server, a drawn step's fields
+  // among them, are no act)
   function rpNotLate() {
     if (!window.rpLate) return;
     window.rpLate = false;
@@ -236,25 +237,34 @@ $(document).on('change', '[data-tfl-report] select', function() {
   }
   document.addEventListener('pointerdown', rpNotLate, true);
   document.addEventListener('keydown', rpNotLate, true);
-  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
+  ['input', 'drop'].forEach(function(k) {
+    document.addEventListener(k, function(e) { if (e.isTrusted) rpNotLate(); }, true);
+  });
   // (another report chosen: on from the choice, not from the server's word --
   // it may still be at work --, and on while the page covers the report's
-  // form or its step is not drawn yet)
+  // form or its step is not drawn yet, where the steps are on the screen)
   function opening() {
-    var b = document.body.classList;
-    return b.contains('rp-switching') || (b.contains('rp-choosing') && !b.contains('rp-choosing-lost'));
+    var b = document.body.classList, s = document.getElementById('step');
+    return (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')) ||
+      (b.contains('rp-switching') && !!s && s.offsetParent !== null);
   }
   function offSoon() {
     if (!offT) offT = setTimeout(function() {
       offT = null;
       if (busyNow) return;
       if (opening()) offSoon(); else ring.remove('rp-ring');
-    }, 150);
+    }, 600);
   }
-  window.rpRingNow = function() { ring.add('rp-ring'); clearTimeout(offT); offT = null; offSoon(); };
+  window.rpRingNow = function() {
+    if (!opening()) return;
+    ring.add('rp-ring');
+    clearTimeout(offT);
+    offT = null;
+    offSoon();
+  };
+  $(document).on('shown.bs.tab', window.rpRingNow);
   $(document).on('shiny:idle', function() {
     busyNow = false;
-    window.rpLate = false;
     clearTimeout(keepT);
     keepT = null;
     offSoon();
