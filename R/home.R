@@ -828,11 +828,11 @@ studies_root <- function(home = tflplanner_home()) {
 
 # The state file as this process last wrote it, and the planner it wrote it
 # from (.merge_saved(): a save from that planner with the file unchanged
-# since has nothing to merge)
+# since has nothing to merge; .last_save(): the study as saved, not read again)
 .state_seen <- new.env()
 .state_remember <- function(study, home) {
   f <- .state_file(study$meta$study_id, home)
   if (file.exists(f)) {
-    .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = study$planner)
+    .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = study$planner, path = study$path)
   }
 }

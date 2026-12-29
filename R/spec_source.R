@@ -59,6 +59,103 @@
 
 # ---------------------------------------------------------------- reading
 
+# The study of the last save (`was`, .study_of_state()) with the reports whose
+# files alone changed since (`changed`): those files read, their reports' rows
+# of the view made again, every other report as it was.  What .read_spec()
+# gives; NULL when that is to read them all: a file of the whole study
+# changed (the report list only in the entries of these reports is none), a
+# file holds several reports, a report is in two files, or anything is said
+# while they are read -- .read_spec() then says it, with its file
+.read_reports <- function(was, root, changed) {
+  sp <- was$planner$spec
+  toc <- tflspec::.study_path("toc")
+  files <- setdiff(changed, toc)
+  if (is.null(sp) || !length(files) || !all(startsWith(files, paste0(tflspec::.study_path("outputs"), "/")))) {
+    return(NULL)
+  }
+  # safe: the full read that follows says what stopped or warned here
+  say_whole <- function(cnd) NULL
+  tryCatch({
+    new <- lapply(files[file.exists(file.path(root, files))], function(f) {
+      o <- tflspec::tfl_read_output(file.path(root, f))
+      if (!inherits(o, "tfl_output")) stop("several reports in a file")
+      list(file = f, output = o, text = readLines(file.path(root, f), encoding = "UTF-8", warn = FALSE))
+    })
+    now <- vapply(new, function(x) x$output$id, "")
+    then <- sp$where[sp$where %in% files]
+    kept <- !names(sp$outputs) %in% names(then)
+    if (anyDuplicated(then) || anyDuplicated(now) || any(now %in% names(sp$outputs)[kept])) return(NULL)
+    ids <- union(names(then), now)
+    if (toc %in% changed) {
+      study <- .study_spec_read(root)
+      attr(study, "key_problems") <- NULL
+      if (!.same_but_entries(sp$study, study, ids)) return(NULL)
+      sp$study <- study
+      sp$text[[toc]] <- readLines(file.path(root, toc), encoding = "UTF-8", warn = FALSE)
+    }
+    where <- c(sp$where[names(sp$where) %in% names(sp$outputs)[kept]],
+               stats::setNames(vapply(new, `[[`, "", "file"), now))
+    # (as .spec_load() has them: the reports by the folder's list of files, the texts by name)
+    where <- where[order(match(where, file.path(tflspec::.study_path("outputs"), list.files(
+      file.path(root, tflspec::.study_path("outputs")), "\\.ya?ml$", recursive = TRUE))))]
+    sp$outputs <- c(sp$outputs[kept], stats::setNames(lapply(new, `[[`, "output"), now))[names(where)]
+    sp$where <- where
+    sp$text[files] <- NULL
+    sp$text[vapply(new, `[[`, "", "file")] <- lapply(new, `[[`, "text")
+    sp$text <- sp$text[order(names(sp$text), method = "radix")]
+    sp$origin <- .saved_origin(sp$outputs)
+    p <- was$planner
+    p$spec <- sp
+    for (id in ids) p <- .spec_view_output(p, id)
+    was$planner <- .study_spec_keys(.view_in_order(p))
+    attr(was, "problems") <- .spec_problems()
+    was
+  }, warning = say_whole, error = say_whole)
+}
+
+# The study of the last save, its spec with it (`s`: .study_from_state()).  The
+# planner this session wrote the state from, when the state on disk is still
+# that one: nothing to read again
+.last_save <- function(st, s, home) {
+  f <- .state_file(s$meta$study_id, home)
+  seen <- .state_seen[[f]]
+  if (is.null(seen$planner$spec) || !identical(seen$path, s$path) || !file.exists(f) ||
+      !identical(unname(tools::md5sum(f)), seen$md5)) return(.study_of_state(st, s$path))
+  s$planner <- seen$planner
+  s$planner$spec <- .spec_now(seen$planner)
+  s$planner <- .spec_rebase(s$planner, s$meta)
+  s
+}
+
+# Two readings of the study's own files the same but for the report list's
+# entries of the reports `ids`: every other entry as it was, in its order
+.same_but_entries <- function(a, b, ids) {
+  others <- function(x) {
+    e <- x$toc$outputs %||% list()
+    x$toc["outputs"] <- list(e[!.toc_ids(e) %in% ids])
+    x
+  }
+  identical(others(a), others(b))
+}
+
+# The view's reports in the order a full read has them, the ARD's and the
+# listings' rows with them: the study's rows, the reports of the list in its
+# order, then the others by their files.  (The table sheets' rows are read by
+# report: a report read again has its rows last)
+.view_in_order <- function(p) {
+  ids <- unique(c(.toc_ids(p$spec$study$toc$outputs), names(p$spec$outputs)))
+  sorted <- function(d) {
+    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
+    d <- d[order(match(d$output_id, ids, nomatch = 0L)), , drop = FALSE]
+    rownames(d) <- NULL
+    d
+  }
+  for (part in c("ard", "lf")) p[[part]][] <- lapply(p[[part]], sorted)
+  p$outputs <- sorted(p$outputs)
+  p$fig_designs <- p$fig_designs[order(match(names(p$fig_designs), ids))]
+  p
+}
+
 # A study's definition read from its files -- the YAML spec, whole, and
 # study.yml -- over `s` (a study; its planner and meta are what a file that
 # does not read keeps).  Problems -- an error or a warning of a reader --
@@ -255,7 +352,14 @@
   rec_files <- names(st$files) %||% character()
   needed <- any(startsWith(rec_files, paste0(tflspec::.study_path("outputs"), "/")) |
                   rec_files == tflspec::.study_path("toc"))
-  r <- .read_spec(s, s$path, outputs_needed = needed)
+  # (the study as of the last save.  Whatever keeps its lines from being read:
+  # the files on disk do read)
+  was <- if (length(changed)) tryCatch(.last_save(st, s, home), error = function(e) {
+    message("tflplanner: the files as they were at the last save were not read: ", conditionMessage(e))
+    NULL
+  })
+  r <- (if (!full) .read_reports(was, s$path, changed)) %||%
+    .read_spec(s, s$path, outputs_needed = needed)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   if (.has_errors(problems)) {
@@ -283,12 +387,7 @@
   }
   # (what changed in meaning, unit by unit, with what is answered together with
   # it; a state of an earlier form, or whose lines do not read any more, does
-  # not say what the files were: the files that changed.  Whatever keeps the
-  # last save's own lines from being read: the files on disk do read)
-  was <- tryCatch(.study_of_state(st, s$path), error = function(e) {
-    message("tflplanner: the files as they were at the last save were not read: ", conditionMessage(e))
-    NULL
-  })
+  # not say what the files were: the files that changed)
   chg <- if (is.null(was)) {
     paste0("file:", changed)
   } else {
@@ -299,9 +398,12 @@
   }
   outputs <- if (is.null(was)) .files_reports(r, changed) else .unit_reports(chg)
   # checked as an import is: its R cells, its figure designs, the programs of
-  # the reports it touches written and parsed
+  # the reports it touches written and parsed (nothing but reports changed:
+  # the ARD definitions of these alone)
   if (length(chg)) {
-    problems <- rbind(problems, .check_spec(r, intersect(outputs, names(r$planner$spec$outputs))))
+    problems <- rbind(problems, .check_spec(
+      r, intersect(outputs, names(r$planner$spec$outputs)),
+      whole = !all(.unit_kind(chg) %in% c("report", "entry"))))
     if (.has_errors(problems)) return(invalid(problems))
   }
   .keep_draft_base(s$meta$study_id, home)
@@ -416,11 +518,20 @@ reload_from_spec <- function(study, home = tflplanner_home()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
-  s <- .adopt_spec(st, home, full = TRUE)
+  .reload_study(st, home, full = TRUE)
+}
+
+# (`full`: every file, as the person asks for; else what changed since the state `st`)
+.reload_study <- function(st, home, full = .reads_whole(st)) {
+  s <- .adopt_spec(st, home, full = full)
   if (identical(s$spec$status, "invalid")) stop(.spec_invalid_condition(s$spec$problems, s$spec))
   .set_config("last_study", s$meta$study_id, home)
   s
 }
+
+# Is every definition file of a state's study to be read, whichever changed?  A
+# state with no record of them, of an earlier form, or made by other packages
+.reads_whole <- function(st) is.null(st$files) || .state_is_old(st) || .other_build(st)
 
 #' @rdname reload_from_spec
 #' @export
@@ -431,7 +542,7 @@ write_spec <- function(study, home = tflplanner_home()) {
   # (no file changed: they are the last save, and are read, not written over --
   # one the packages installed now do not read stops the save)
   if (!is.null(st$files) && all(.spec_diff(st$files, .spec_fingerprints(st$path))$status == "same")) {
-    s <- .adopt_spec(st, home, full = .state_is_old(st) || .other_build(st))
+    s <- .adopt_spec(st, home, full = .reads_whole(st))
     return(save_study(s, home = home))
   }
   why <- .no_write_back(st)
