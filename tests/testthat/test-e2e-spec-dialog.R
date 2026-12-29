@@ -89,6 +89,10 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
       const r = b.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;
       const e = document.elementFromPoint(x, y); return {x: x, y: y, ok: !!(e && (e === b || b.contains(e))), over: e ? (e.id || e.className || e.tagName) + ' in ' + ((e.closest('.modal,.shiny-notification') || {}).className || '-') : 'nothing'}; })()",
                                   jsonlite::toJSON(selector, auto_unbox = TRUE)))
+  shot <- function(name) {
+    dir.create(shots <- file.path(Sys.getenv("TFLPLANNER_E2E_SHOTS", tempdir())), FALSE, TRUE)
+    writeBin(jsonlite::base64_dec(b$Page$captureScreenshot(format = "png")$data), file.path(shots, paste0(gsub("[^A-Za-z0-9]+", "-", name), ".png")))
+  }
   press <- function(selector) {
     # (the app may begin on something between the two: both are asked until the button is free)
     pos <- NULL
@@ -101,8 +105,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     expect_false(is.null(pos), info = paste("no button", selector))
     if (!isTRUE(pos$ok)) {
       # (what lies there is told, and shown in a picture next to the test's log)
-      dir.create(shots <- file.path(Sys.getenv("TFLPLANNER_E2E_SHOTS", tempdir())), FALSE, TRUE)
-      writeBin(jsonlite::base64_dec(b$Page$captureScreenshot(format = "png")$data), file.path(shots, paste0("over-", gsub("[^A-Za-z0-9]+", "-", selector), ".png")))
+      shot(paste0("over-", selector))
     }
     expect_true(isTRUE(pos$ok), info = paste("something else lies over", selector, ":", pos$over))
     js("window.__ev = []; true")
@@ -137,7 +140,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   # one wrapper, one open dialog, the dialog's buttons known to the server's side (Shiny's input binding)
   # (a dialog is on the page a moment before Shiny binds what is in it)
   bound <- function(ids) vapply(ids, function(i) isTRUE(wait_for(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i), secs = 10)), NA)
-  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, press_again = press_again, heard = heard, idle = idle,
+  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, shot = shot, press = press, press_again = press_again, heard = heard, idle = idle,
        titles = titles, dialog_ready = dialog_ready, bound = bound, app = app,
        twice = function() length(js("window.__twice")),
        wrappers = function() js("document.querySelectorAll('#shiny-modal-wrapper').length"),
@@ -263,11 +266,18 @@ test_that("started with no study: the first report opened shows its first step",
   expect_true(e$idle())
   expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
   e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
-  expect_true(e$wait_for("$('#nav a[data-value=make]').is(':visible')", secs = 120))
+  # (the opening ends on the report list: a tab pressed before that would be left again)
+  expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
   expect_true(e$idle())
-  e$js("$('#nav a[data-value=make]').tab('show'); true")
-  expect_true(e$wait_for("$('.rp-picker .rp-item').length > 0"))
-  e$js("$('.rp-picker .rp-item').first().trigger('click'); true")
-  expect_true(e$wait_for("$('#tpl_card_data').is(':visible') && $('#tpl_card_data').text().trim().length > 0"))
+  e$shot("first-report-1-study-open")
+  e$press("#nav a[data-value=make]")
+  # (above the reports are two rows that are none)
+  expect_true(e$wait_for("$('.rp-picker .rp-list .rp-item:visible').length > 0"))
+  expect_true(e$idle())
+  e$shot("first-report-2-make")
+  e$press(".rp-picker .rp-list .rp-item")
+  shown <- e$wait_for("$('#tpl_card_data').is(':visible') && $('#tpl_card_data').text().trim().length > 0")
+  e$shot("first-report-3-report-open")
+  expect_true(shown)
   expect_identical(e$js("$('#step a.active').attr('data-value')"), "data")
 })
