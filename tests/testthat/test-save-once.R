@@ -78,6 +78,8 @@ test_that("a save of one report edited makes its program once, and does not buil
     suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
   }
   made <- set <- character()
+  looked <- character()
+  due <- .program_due
   prog <- program_code
   put <- .spec_set_output
   reader <- tflspec::tfl_read_output
@@ -85,6 +87,10 @@ test_that("a save of one report edited makes its program once, and does not buil
     program_code = function(x, output_id, ...) {
       made <<- c(made, output_id)
       prog(x, output_id, ...)
+    },
+    .program_due = function(p, id, root) {
+      looked <<- c(looked, id)
+      due(p, id, root)
     },
     .spec_set_output = function(p, output_id, ...) {
       set <<- c(set, output_id)
@@ -97,8 +103,10 @@ test_that("a save of one report edited makes its program once, and does not buil
     if (startsWith(path, s$path)) read <<- c(read, basename(path))
     reader(path, ...)
   }, .package = "tflspec")
-  made <- set <- character()
+  made <- set <- looked <- character()
   s <- save(s, "T-ON-1", "Two")
+  # (each program looked at once, before anything is written)
+  expect_identical(looked, output_ids(s$planner))
   # (no widths of its own to compare, none written: its file is read by nobody
   # here but the default widths, .read_outputs_some())
   expect_lte(length(read), 1L)
@@ -106,4 +114,43 @@ test_that("a save of one report edited makes its program once, and does not buil
   expect_identical(set, character())
   written <- basename(s$files$file[s$files$status != "unchanged"])
   expect_setequal(written, c("T-ON-1.yml", "toc.yml", "T-ON-1.R"))
+})
+
+test_that("a report the save itself changes is looked at again: its program is the one of what is saved", {
+  skip_on_cran()
+  home <- local_home()
+  s <- once_study(home)
+  # (the widths step writes a title no edit had)
+  local_mocked_bindings(tfl_fill_widths = function(study_dir, output_id = NULL, ...) {
+    f <- file.path(study_dir, "spec", "outputs", paste0(output_id, ".yml"))
+    o <- tflspec::tfl_read_output(f)
+    o$content <- c(o$content, list(tflspec::tfl_item("plan_columns", list(widths = list(row_label = 3.21, .values = 1)))))
+    tflspec::tfl_write_output(o, f)
+    invisible(output_id)
+  }, .package = "tflspec")
+  mine <- s
+  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-ON-1"] <- "One"
+  s <- suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
+  f <- file.path(s$path, "programs", "tfl", "T-ON-1.R")
+  expect_match(paste(readLines(f), collapse = "\n"), "3.21", fixed = TRUE)
+  expect_identical(.body_hash(readLines(f)), .body_hash(.with_study_code(program_code(s$planner, "T-ON-1"))))
+})
+
+test_that("two planners are the same for the programs but for the save's own records", {
+  skip_on_cran()
+  p <- once_study(local_home())$planner
+  expect_false(.same_for_programs(NULL, p))
+  q <- p
+  q$spec$text <- q$spec$origin <- q$spec$copy <- NULL
+  q$spec$study$study$updated <- "another"
+  attr(q, "changed") <- "a file"
+  expect_true(.same_for_programs(p, q))
+  others <- list(
+    function(q) { q$outputs$description[1L] <- "another"; q },
+    function(q) { q$ard$analyses$label[1L] <- "another"; q },
+    function(q) { q$setup <- "x <- 1"; q },
+    function(q) { q$spec$outputs[[1L]]$label <- "another"; q },
+    function(q) { q$spec$study$study$settings$note <- "another"; q },
+    function(q) { q$spec["base"] <- list(NULL); q })
+  for (f in others) expect_false(.same_for_programs(p, f(p)))
 })

@@ -124,8 +124,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .use_study(root)
   # (an import's was read with the copy it brings, `first`)
   if (is.null(first)) study$planner <- p <- .view_of_copy(p, meta, root)
+  # (what it found of each program, for what is written below)
+  looked <- NULL
   if (hold) {
     study <- .hold_back(study, meta)
+    looked <- study$looked
+    study$looked <- NULL
     p <- study$planner
   }
   lay <- study_layout()
@@ -191,7 +195,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (the study's copy of its series written here: what the check of the programs
   # read of it is read again)
   wrote <- substring(files$file[files$status != "unchanged"], nchar(root) + 2L)
-  if (!is.null(first) || outside || any(.is_series_file(wrote))) .code_hash_forget()
+  if (!is.null(first) || outside || any(.is_series_file(wrote))) {
+    .code_hash_forget()
+    looked <- NULL
+  }
   # the reports saved here say their column widths (R/save_widths.R)
   # (the planner as saved before them: what the app compares its own with)
   if (isTRUE(fill_widths)) {
@@ -205,8 +212,13 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                             showWarnings = FALSE)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
+  # (anything a program is written from another than when it was looked at --
+  # widths filled in: every one is looked at again)
+  if (!.same_for_programs(looked$p, p)) looked <- NULL
   for (id in setdiff(names(progs), names(study$unwritten))) {
-    x <- .program_due(p, id, root)
+    x <- looked$due[[id]]
+    # (its file written by someone since: looked at again)
+    if (is.null(x) || !identical(x$md5, unname(tools::md5sum(x$file)))) x <- .program_due(p, id, root)
     f <- x$file
     if (!x$due) {
       # (recorded as current for this definition: the next state needs no
@@ -272,25 +284,51 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 }
 
 # A report's program in a save: list(file, def, state, due = whether it is written
-# again): its definition's md5 and state worked out once
+# again, md5 = the file as it was looked at): its definition's md5 and state worked
+# out once
 .program_due <- function(p, id, root) {
   f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
+  md5 <- unname(tools::md5sum(f))
   def <- .program_def_md5(p, id)
   state <- .program_state(p, id, f, def)
-  list(file = f, def = def, state = state, due = !state %in% c("current", "todo"))
+  list(file = f, def = def, state = state, due = !state %in% c("current", "todo"), md5 = md5)
+}
+
+# Are the programs of two planners the same, for all .program_due() asks of
+# them: all of the view, and of the spec all but the save's records (its texts,
+# its stamps, where the study is)
+.same_for_programs <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(FALSE)
+  view <- function(p) {
+    sp <- p$spec
+    if (!is.null(sp)) {
+      sp <- sp[c("base", "where", "outputs", "study")]
+      sp$study$dir <- NULL
+      sp$study$study[c("created", "updated", "tflplanner")] <- NULL
+    }
+    p <- unclass(p)
+    attributes(p) <- list(names = names(p))
+    p["spec"] <- list(sp)
+    p
+  }
+  identical(view(a), view(b))
 }
 
 # The errors of the programs a save of `p` would write and cannot, by the reports'
 # ids.  Looked at is every report whose program is due: one edited, and all those
-# a shared thing changed for (a set, a dataset, a code list, a setting, a template)
+# a shared thing changed for (a set, a dataset, a code list, a setting, a template).
+# (attribute `due`: what .program_due() said of each)
 .programs_refused <- function(p, root, ids = all) {
   # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
   all <- p$outputs$output_id
+  due <- list()
   why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
-    if (.program_due(p, id, root)$due) .program_code_last(p, id)
+    x <- .program_due(p, id, root)
+    if (x$due) .program_code_last(p, id)
+    due[[id]] <<- x
     NULL
   }, error = identity))
-  Filter(Negate(is.null), why)
+  structure(Filter(Negate(is.null), why), due = due)
 }
 
 # The study, its spec in step with its view (`meta`: the fields it is saved with),
@@ -308,7 +346,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (one with no spec yet is written whole, .save_yaml_spec())
   if (!is.null(study$planner$spec$base)) study$planner <- p
   why <- .programs_refused(p, root)
-  if (!length(why)) return(study)
+  if (!length(why)) {
+    study$looked <- list(p = p, due = attr(why, "due"))
+    return(study)
+  }
   # (files that do not read: nothing to keep the report as -- the save stops with its error)
   on_file <- tryCatch(.spec_load(root), error = function(e) stop(why[[1L]]))
   file_meta <- .read_meta(root)
