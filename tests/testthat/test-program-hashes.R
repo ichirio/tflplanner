@@ -405,6 +405,13 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$A$k0, "old")
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
+  # a full record of older entries: the one just made elsewhere is kept
+  full <- stats::setNames(rep(list("old"), .code_hash_keep), paste0("o", seq_len(.code_hash_keep)))
+  .code_hash_rec$entries <- list(A = full)
+  saveRDS(list(A = c(list(new = "now"), full[-.code_hash_keep])), f)
+  .code_hash_take_file()
+  expect_identical(.code_hash_rec$entries$A$new, "now")
+  expect_length(.code_hash_rec$entries$A, .code_hash_keep)
 })
 
 test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {
