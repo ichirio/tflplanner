@@ -92,8 +92,9 @@
     }
     if (tab && runs_look$cold && is.null(runs_look$saved)) runs_look$saved <- .runs_state_saved(p, dir)
     # (from the start for a study with figures, whose setup file a save writes
-    # with what their programs use; else when the list asks and the saved ones do not tell)
-    if (runs_look$cold && !runs_look$started && (length(.fig_setup_ids(p)) || isFALSE(runs_look$saved))) {
+    # with what their programs use, or with ARDs, whose programs the report
+    # list's marks ask for; else when the list asks and the saved ones do not tell)
+    if (runs_look$cold && !runs_look$started && (length(.fig_setup_ids(p)) || length(.ard_report_ids(p)) || isFALSE(runs_look$saved))) {
       runs_look$started <- TRUE
       .runs_state_bg_start(shiny::isolate(current_study()))
     }
