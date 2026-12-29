@@ -1150,7 +1150,9 @@
       options = list(dom = if (nrow(v) > 10L) "ft" else "t", paging = FALSE,
                      ordering = FALSE, scrollY = "50vh",
                      scrollCollapse = TRUE))
-  })
+  }, server = FALSE)
+  # (its rows come with it: none asked for after it is drawn, a list without
+  # rows in sight meanwhile)
   # drawn also while the Study tab is hidden: a study made or copied from
   # another tab (the new study's step moves to the report list) is in the
   # list when the tab is shown again -- a hidden output invalidated waits for
