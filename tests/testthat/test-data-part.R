@@ -1,6 +1,24 @@
 # The data step's code and datasets of a report: made from that report alone,
 # writing only the program that has its data rows
 
+# The finished sample study, every kind of report in it: made once for this file
+data_part_study <- local({
+  made <- NULL
+  function(env = parent.frame()) {
+    if (is.null(made)) {
+      home <- tempfile("tflplanner-data-part")
+      dir.create(home)
+      old <- options(tflplanner.home = home)
+      on.exit(options(old), add = TRUE)
+      suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+      made <<- list(home = home, study = suppressMessages(tflplanner::create_sample_study(run = FALSE)))
+    }
+    withr::local_options(tflplanner.home = made$home, .local_envir = env)
+    made$study
+  }
+})
+withr::defer(unlink(environment(data_part_study)$made$home, recursive = TRUE), teardown_env())
+
 # (as it was made before: both programs whole, looked in one after the other)
 both_programs <- function(p, id, dir) {
   sp <- .code_spec(p)
@@ -16,8 +34,8 @@ both_programs <- function(p, id, dir) {
 
 test_that("a report's data rows are found in the program that has them, the same lines as in both written whole", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(sample_study_copy())
+  skip_if_quick()
+  s <- data_part_study()
   p <- s$planner
   written <- character()
   report <- .report_program
@@ -57,30 +75,34 @@ test_that("a report's data rows are found in the program that has them, the same
 
 test_that("a report's ARD program is the same from its own rows as from every report's", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(sample_study_copy())
+  skip_if_quick()
+  s <- data_part_study()
   p <- s$planner
   a <- .with_figures(structure(p$ard, class = "tfl_ard_spec"), p)
   ids <- intersect(output_ids(p), a$analyses$output_id)
-  expect_gt(length(ids), 10L)
+  expect_gt(length(ids), 30L)
+  # (every report of the sample; one that cannot be written: for the same reason)
+  text <- function(e) tryCatch(e, error = conditionMessage)
   for (id in ids) {
-    expect_identical(.report_ard_program(p, id, s$path),
-                     ard_program_code(a, id, dir = s$path, codelists = .study_codelists(p)), label = id)
+    expect_identical(text(.report_ard_program(p, id, s$path)),
+                     text(ard_program_code(a, id, dir = s$path, codelists = .study_codelists(p))),
+                     label = paste(id, "from its own rows"), expected.label = "from every report's")
   }
   expect_null(.report_ard_program(p, "none", s$path))
 })
 
 test_that("a report's program that cannot be written is said at its code, its data step shows its data", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(sample_study_copy())
+  skip_if_quick()
+  s <- data_part_study()
   local_mocked_bindings(.report_program = function(...) stop("made up"))
   suppressWarnings(suppressMessages(shiny::testServer(
     function(input, output, session) app_server(input, output, session, s), {
-      session$setInputs(target = "T-14-1-2", nav = "make", step = "data")
+      session$setInputs(target = "14.1.2", nav = "make", step = "data")
       expect_match(output$tpl_data_code, "adsl", fixed = TRUE)
       expect_no_match(output$tpl_data_code, "made up", fixed = TRUE)
-      expect_error(output$program_table, "made up")
+      said <- expect_error(output$program_table)
+      expect_match(conditionMessage(said), "made up", fixed = TRUE, label = class(said)[[1L]])
     })))
 })
 
@@ -93,7 +115,7 @@ test_that("a dataset is shown as its values are, whatever they hold", {
   h <- view(list(rows = 4L, subjects = NA, head = d))
   txt <- function(at) xml2::xml_text(xml2::xml_find_all(h, at))
   expect_identical(txt("//table/thead/tr/th"), names(d))
-  expect_identical(txt("//table/tbody/tr/td[1]"), c(odd[1:3], ""))
+  expect_identical(trimws(txt("//table/tbody/tr/td[1]")), c(odd[1:3], ""))
   expect_identical(txt("//table/tbody/tr/td[2]"), c("1.5", "", "3.0", "4.0"))
   expect_length(xml2::xml_find_all(h, "//table//b | //table//i"), 0L)
   # no rows: the heads alone

@@ -282,7 +282,7 @@ spec_yaml.R,pasted_code,1
 spec_yaml.R,swallowed,3
 spec_yaml.R,tables,6
 srv_add_report.R,swallowed,10
-srv_add_report.R,tables,5
+srv_add_report.R,tables,3
 srv_ard_analysis.R,swallowed,7
 srv_ard_analysis.R,tables,12
 srv_ard_data.R,suppressed,1
