@@ -119,6 +119,8 @@ test_that("a report whose definition is not read is left out by name, the others
     .cl_memo$reports <- list()
     expect_warning(cl <- .study_codelists(p), "left out.*: 14[.]1[.]2$")
     expect_false("14.1.2" %in% cl$output_id)
+    # said once for this state, not at each ask
+    expect_silent(.study_codelists(p))
     for (id in c("14.1.1", "14.1.3")) {
       one <- cl[cl$output_id %in% id, , drop = FALSE]
       rownames(one) <- NULL

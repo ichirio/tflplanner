@@ -128,7 +128,8 @@
 # flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
 # rows of the reports.  NULL when there are none.
 # A report whose definition tflspec does not read is left out, the others are
-# made; an ask for every report's rows says which, as a warning.
+# made; an ask for every report's rows says which, as a warning (to the
+# console), once until the reports left out are others.
 # `ids`: these reports' rows only (NULL: every report's).  Each report's rows
 # are kept with what they are made from and made again only when that is no
 # longer identical(): the report's object, its own list rows, what it reads
@@ -240,9 +241,13 @@
   if (NROW(rest)) parts <- c(parts, list(report_codelists(sp$study, list(), rest)))
   cl <- do.call(rbind, parts)
   if (!is.null(cl)) rownames(cl) <- NULL
-  if (is.null(ids) && length(left)) {
-    warning("The code lists of these reports are left out, their definition is not read: ",
-            paste(left, collapse = ", "), call. = FALSE)
+  if (is.null(ids)) {
+    at <- paste("study", sp$study$dir)
+    if (length(left) && !identical(.cl_memo$said[[at]], left)) {
+      warning("The code lists of these reports are left out, their definition is not read: ",
+              paste(left, collapse = ", "), call. = FALSE)
+    }
+    .cl_memo$said[[at]] <- left
   }
   .cl_rows_or_null(cl)
 }
@@ -277,6 +282,7 @@
 .cl_memo$reports <- list()
 .cl_memo$made <- 0L
 .cl_memo$parts <- list()
+.cl_memo$said <- list()
 
 # The view as read, if the app has read it for this state (.ard_spec_last());
 # NULL if not
