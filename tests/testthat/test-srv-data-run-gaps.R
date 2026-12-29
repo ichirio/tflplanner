@@ -163,6 +163,8 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
   s <- dr_study("DR")
   dr_batch(s, "20260101_100000_all", status = "OK")
   dr_notes()
+  # (the programs' states worked out here, not by a process of its own)
+  local_mocked_bindings(.runs_state_warm = function() TRUE)
   shiny::testServer(server_for("DR"), {
     session$setInputs(nav = "results")
     expect_match(output$log, "Choose a report to see what its last preview printed", fixed = TRUE)
@@ -191,6 +193,8 @@ test_that("the log starts with its own error lines, then the whole log", {
   s <- dr_study("DRE")
   dr_notes()
   d <- fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR")
+  # (the programs' states worked out here, not by a process of its own)
+  local_mocked_bindings(.runs_state_warm = function() TRUE)
   shiny::testServer(server_for("DRE"), {
     session$setInputs(nav = "results", status_rows_selected = 1L)
     expect_match(output$log, "^Errors in this log:\na made-up failure\n")
