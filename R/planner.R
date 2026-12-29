@@ -399,6 +399,7 @@ output_ids <- function(x) {
 .check_id_free <- function(x, id, except = NULL) {
   hit <- .id_taken(x, id, except)
   if (is.na(hit)) return(invisible(id))
+  # safe: only which reports there are is read
   if (!hit %in% x$outputs$output_id) .stop_said(.id_planned_msg, id, hit)
   kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
   kind <- .type_labels[[kind]] %||% kind

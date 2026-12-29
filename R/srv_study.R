@@ -917,6 +917,11 @@
                       .error_text(e, t), easyClose = TRUE))
                     NULL
                   },
+                  # (open as last saved, its files not read: what is wrong in them)
+                  tflplanner_spec_invalid = function(e) {
+                    spec_modal()
+                    NULL
+                  },
                   error = function(e) {
                     notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
                     NULL
@@ -2200,15 +2205,10 @@
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
-  # the study's rounding: options.yml's `rounding:` (a study with no spec
-  # yet: its study sheet's key, which the bridge writes there)
+  # the study's rounding: options.yml's `rounding:`
   shiny::observeEvent(input$rounding, {
     v <- input$rounding
     if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
-    if (is.null(rv$p$spec)) {
-      rv$p$study[["rounding"]] <- v
-      return()
-    }
     p2 <- guarded(.spec_set_rounding(rv$p, v))
     if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
@@ -2217,7 +2217,8 @@
     v <- trimws(input$study_treatment)
     v <- if (nzchar(v)) v else NA_character_
     if (!identical(.study_setting(rv$p, "treatment"), v)) {
-      rv$p$study[["treatment"]] <- v
+      p2 <- guarded(.spec_set_study_value(rv$p, c("settings", "treatment"), v))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$study_folder, .open_folder(rv$study$path))

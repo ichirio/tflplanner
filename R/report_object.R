@@ -33,8 +33,11 @@
 .ard_on_object <- function(before, after, first = FALSE) {
   if (.ard_held(after) || is.null(before$spec) || is.null(after$spec)) return(after)
   sheets <- .ard_item_sheets()
+  # (the study's own sheets -- datasets, populations, study keys: the study's object)
+  study <- .study_sheets_put(before, after)
+  all_sheets <- c(sheets, .study_ard_sheets)
   ids <- unique(unlist(lapply(sheets, function(s) .ard_changed_reports(before$ard[[s]], after$ard[[s]]))))
-  if (!length(ids)) return(after)
+  if (!length(ids)) return(if (is.null(study)) after else .rest_of(study, before, after, all_sheets))
   tpl <- ids[vapply(ids, function(id) !is.null(.tpl_of(before, id)), NA)]
   if (length(tpl)) {
     stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
@@ -42,7 +45,7 @@
   }
   # (put into the study as it was before the change, which its SPEC is in step
   # with: nothing of it is bridged for that)
-  x <- before
+  x <- if (is.null(study)) before else study
   new <- if (first) setdiff(ids, names(before$spec$outputs))
   for (id in new) x <- .ard_rows_from(x, after, id)
   x <- .spec_in_step(x)
@@ -55,7 +58,7 @@
   }
   for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
   for (s in sheets) x$ard[[s]] <- .ard_no_report(x$ard[[s]], after$ard[[s]])
-  .rest_of(x, before, after, sheets)
+  .rest_of(x, before, after, all_sheets)
 }
 # A report's SPEC written, and its line of the TOC's file with it when its set
 # is another now (the list on the screen shows the report's; the view and the

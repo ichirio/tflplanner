@@ -686,7 +686,9 @@ set_report_population <- function(x, output_id, population) {
     o$population[i] <- new
     x$outputs <- o
     # (a listing's own set, which report_population() reads first)
+    # safe: a planner with no SPEC has these rows only
     lr <- x$lf$listings
+    # safe: a planner with no SPEC has these rows only
     if (!is.null(lr$population_id)) x$lf$listings$population_id[lr$output_id %in% output_id] <- new
   }
   before <- .adata_rows(x, output_id)$data_id
