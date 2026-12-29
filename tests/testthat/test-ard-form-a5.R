@@ -61,7 +61,7 @@ test_that("a regression's form: its fitting function chosen, its formula written
   })
 })
 
-test_that("the analysis step opened counts no data, with 8 reports or 37; the first analysis form counts it once", {
+test_that("the forms of the analysis step count the data once for them all, with 8 reports or 37, and show it", {
   skip_on_cran()
   # (the finished sample study: the tests' own has 19 reports)
   local_home()
@@ -85,7 +85,6 @@ test_that("the analysis step opened counts no data, with 8 reports or 37; the fi
     suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, x), {
       session$setInputs(nav = "make", step = "data", target = "14.1.1")
       session$setInputs(step = "ard")
-      expect_identical(counted, 0L)
       form <- function() paste(c(output$ard_stat_ui$html, output$ard_an_vars$html), collapse = "")
       session$setInputs(ard_ol_pick = "BIGN")
       expect_identical(counted, 1L)

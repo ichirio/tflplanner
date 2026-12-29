@@ -284,7 +284,7 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
   first <- ids[1L]
   expect_false(is.null(.tpl_of(p, first)))
   p <- .spec_add_output(p, tflspec::tfl_set_report_set(tflspec::tfl_output(
-    "T-LAST", "table", label = "Last", template = list(name = "tflspec_v1/t_shift", args = list(by = "TRT01A"))), "SAF"),
+    "16.9.9", "table", label = "Last", template = list(name = "tflspec_v1/t_shift", args = list(by = "TRT01A"))), "SAF"),
     label = "Last", population = "SAF")
   expect_identical(nrow(p$outputs), 37L)
   withr::local_options(tflplanner.steps_late = TRUE)
@@ -345,7 +345,7 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
     }))
     out
   }
-  p8 <- Reduce(remove_output, ids[-(1:8)], remove_output(p, "T-LAST"))
+  p8 <- Reduce(remove_output, ids[-(1:8)], remove_output(p, "16.9.9"))
   few <- opened(p8)
   many <- opened(p)
   expect_identical(few$opening, list())
