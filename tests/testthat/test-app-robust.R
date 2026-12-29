@@ -886,7 +886,10 @@ test_that("a study opened has its first report open at once, before the page's c
     session$elapse(5000)
     expect_identical(now(), first)
     expect_match(output$report_head$html, first, fixed = TRUE)
-    # what the page says after that is a choice: the report, then every row
+    # a chooser still empty is no choice
+    session$setInputs(target = "")
+    expect_identical(now(), first)
+    # what the page says after that is one: the report, then every row
     session$setInputs(target = first)
     expect_identical(now(), first)
     session$setInputs(target = .all_rows)
@@ -898,5 +901,13 @@ test_that("a study opened has its first report open at once, before the page's c
     session$userData$rv$p <- remove_output(session$userData$rv$p, second)
     session$flushReact()
     expect_identical(now(), first)
+    # another one chosen with that not saved: asked, and the page step behind
+    # the question stays the open report's
+    session$setInputs(step = "page")
+    form <- output$page_form$html
+    expect_match(form, "pg-", fixed = TRUE)
+    session$setInputs(target = output_ids(s$planner)[3L])
+    expect_identical(now(), first)
+    expect_identical(output$page_form$html, form)
   })))
 })

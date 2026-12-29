@@ -343,14 +343,16 @@
     })
   }
   # A report the server chooses: a study opened (its first), one added or
-  # copied.  It is the open one (current()) from here on, not from when the
-  # page has it back: what the page's chooser still says till then -- nothing
-  # yet, the report before -- is no choice (#440)
-  tgt_sent <- new.env()
+  # copied.  It is the one chosen (target(), current()) from here on, not from
+  # when the page has it back: what the page's chooser still says till then --
+  # nothing yet, the report before (`was`) -- is no choice (#440)
+  tgt_sent <- shiny::reactiveVal(NULL)
   report_choose <- function(id) {
     rv$want <- id
-    tgt_sent$v <- if (length(id) == 1L && !is.na(id)) id
+    was <- shiny::isolate(input$target)
+    tgt_sent(if (length(id) == 1L && !is.na(id) && !identical(id, was)) list(id = id, was = was))
   }
+  tgt_pick <- function() shiny::isolate(tgt_sent())$id
   set_study <- function(s) {
     rv$adopting <- FALSE
     rv$draft_waits <- FALSE
@@ -776,7 +778,7 @@
       # defined further down -- called, not taken, here)
       # (`item`: a card of the builder to bring into view, a verb's name)
       open_report = function(id, item = NULL) shiny::withReactiveDomain(session, {
-        rv$want <- id
+        report_choose(id)
         shiny::updateSelectInput(session, "target", selected = id)
         go("tables")
         if (length(item) == 1L && !is.na(item) && nzchar(item)) {
@@ -2448,12 +2450,8 @@
   # -- the report chosen in the sidebar --------------------------------
   # (the page's word: the server's own choice, report_choose(), is over)
   shiny::observeEvent(input$target, {
-    tgt_sent$v <- NULL
+    if (!input$target %in% c("", tgt_sent()$was)) tgt_sent(NULL)
   }, priority = 200)
-  tgt_pick <- function() {
-    if (identical(shiny::isolate(input$target), tgt_sent$v)) tgt_sent$v <- NULL
-    tgt_sent$v
-  }
   # The list is drawn again at every change of the study (rv$ver).  It says
   # which report is chosen only when the server chooses one itself -- the
   # first fill (the start report), a report added or copied (rv$want, the

@@ -391,10 +391,6 @@
     s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
     if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
   })
-  page_report <- shiny::reactive({
-    id <- target()
-    if (is.null(rv$p) || is.na(id) || !id %in% rv$p$outputs$output_id) NULL else id
-  })
   # the study's style definitions (its copy of the series, else the installed
   # one's): the bar and the dialog are drawn again only when they change (or
   # the report does) -- a select drawn again while one edits would send its
@@ -422,13 +418,6 @@
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
-  # (the report, passed on only when it changes: page_report() is worked out
-  # again on every edit of the planner)
-  page_report_now <- shiny::reactiveVal(NULL)
-  shiny::observe({
-    id <- page_report()
-    if (!identical(id, shiny::isolate(page_report_now()))) page_report_now(id)
-  })
   # (no copy of the series: its page is the installed series', read only,
   # and a button copies it -- never without a click, decision 12-03)
   copy_note <- function(sp, ch) {
@@ -441,7 +430,7 @@
   output$page_pattern_bar <- shiny::renderUI({
     def_names()
     copy_ver()
-    id <- page_report_now()
+    id <- current()
     sp <- .pgs_spec(shiny::isolate(rv$p))
     if (is.null(sp)) return(NULL)
     if (is.null(id)) {
@@ -479,7 +468,7 @@
   shiny::observeEvent(input$pat_edit, {
     sp <- .pgs_spec(rv$p)
     shiny::req(!is.null(sp))
-    id <- page_report()
+    id <- current()
     ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
     pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch))
             else NA_character_)
@@ -564,7 +553,7 @@
   # only the user's change, of the report it was drawn for (#418): a code
   # report's style (its template)
   shiny::observeEvent(input$page_pattern_by, {
-    id <- page_report()
+    id <- current()
     shiny::req(id)
     v <- .report_pick(input$page_pattern_by, id)
     if (!length(v)) return()
@@ -576,7 +565,7 @@
   output$page_form <- shiny::renderUI({
     page_sheets()
     copy_ver()
-    id <- page_report()
+    id <- current()
     if (is.null(id)) return(NULL)
     pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t, lang)
@@ -589,9 +578,9 @@
   # the form's target: the report chosen, or -- in the pattern dialog -- a
   # pattern (@name) or Standard
   pg_id <- function(v) {
-    if (is.null(v)) return(page_report())
+    if (is.null(v)) return(current())
     id <- .pg_target_id(v)
-    if (!is.na(id) && !.is_pattern_id(id) && !identical(id, page_report())) return(NULL)
+    if (!is.na(id) && !.is_pattern_id(id) && !identical(id, current())) return(NULL)
     id
   }
   shiny::observeEvent(input$pg_edit, {

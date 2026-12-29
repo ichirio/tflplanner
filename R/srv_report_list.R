@@ -374,12 +374,10 @@
   # of the normalized text (the rows keep their numbers)
   shiny::observeEvent(input$outputs_q, .report_dt_set_search(session, "outputs", input$outputs_q))
   shiny::observeEvent(input$status_q, .report_dt_set_search(session, "status", input$status_q))
-  target <- shiny::reactive(.target_value(input$target))
+  # (the one the server has just chosen comes before what the page still says)
+  target <- shiny::reactive(.target_value(tgt_sent()$id %||% input$target))
   current_now <- shiny::reactive({
-    # (a report the server has just chosen is the one before the page says
-    # so: report_choose())
-    tg0 <- target()
-    tg <- tgt_pick() %||% tg0
+    tg <- target()
     ids <- rv$p$outputs$output_id
     if (is.na(tg) || !nzchar(tg) || !length(ids)) return(NULL)
     if (tg %in% ids) return(tg)
