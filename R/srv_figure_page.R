@@ -583,9 +583,13 @@
     id <- page_report()
     now <- if (!is.null(id)) {
       p <- rv$p
+      # safe: read only, to tell whether what the form is made from changed
       o <- p$outputs
-      list(id, o[o$output_id == id, names(o) != "description", drop = FALSE], p$spec$outputs[[id]],
-           p$spec$study, p$study, .adata_rows(p, id), p$ard$populations, study_open(), rv$discard_ver)
+      row <- o[o$output_id == id, names(o) != "description", drop = FALSE]
+      # safe: read only, as above
+      sets <- p$ard$populations
+      list(id, row, p$spec$outputs[[id]], p$spec$study, p$study, .adata_rows(p, id), sets,
+           study_open(), rv$discard_ver)
     }
     if (!identical(now, shiny::isolate(form_from()))) form_from(now)
   }, priority = 1)
