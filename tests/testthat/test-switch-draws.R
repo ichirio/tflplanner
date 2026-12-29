@@ -37,6 +37,9 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     if (!...length()) asked <<- c(asked, rlang::hash(list(output, study)))
     resolve(output, study, ...)
   }, .package = "tflspec")
+  # (what is got ready behind an opened study comes by the clock: on a slow
+  # machine in the middle of what is counted here)
+  local_mocked_bindings(.behind_one = function(...) TRUE)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     now <- function(id) sum(asked == rlang::hash(list(rv$p$spec$outputs[[id]], rv$p$spec$study)))
