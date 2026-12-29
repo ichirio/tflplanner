@@ -36,8 +36,11 @@
   # what the header is read from: its report and argument, the columns of the
   # page's preview, and what the report's arguments make of it -- not the
   # arguments themselves: one the header does not read leaves it (#1529)
-  # (the last reading, and what it was made from: tflspec is asked again only
-  # when the report, its study or its copy of the series differ)
+  # (one reading is kept, and what it was made from: the report's id, the
+  # argument as given, the report, the study and the study's copy of the
+  # series.  tflspec is asked again when one of these differs.  It holds
+  # nothing of the data: the columns come from the preview, hda_page().  What
+  # .header_arg_read() comes to read besides belongs in this key)
   hda_read <- function(p, id, given) {
     from <- list(id, given, p$spec$outputs[[id]], p$spec$study, .series_copy_state(p$spec$study$dir))
     if (!identical(from, hda_was$from)) {

@@ -466,9 +466,13 @@
   # to code -- is the report's, not a step's: one card above the steps
   # (tpl_head), seen from every step.
   tpl_ver <- shiny::reactiveVal(0L)
-  # counted when a step's card is drawn anew: what sits in a card (the column
-  # header's) is drawn then, not when the card stays on the page (#1529)
+  # counted when a report's card is drawn anew: what sits in a card (the column
+  # header's) is drawn then, not when the card stays on the page (#1529).  Not
+  # when the card drawn before it was another report's: what sits in it is
+  # then drawn for what it reads of this one
   tpl_new_card <- shiny::reactiveVal(0L)
+  # (the report of the card last drawn, by step)
+  tpl_carded <- new.env()
   # (a write the page shows already, tpl_write(redraw = FALSE): the card is
   # left as it is while this flush is drawn -- it stands for "drawn as it was",
   # which the page keeps, .tpl_js)
@@ -1133,6 +1137,7 @@
     ui <- if (identical(part, "head")) tpl_head_make(id) else tpl_card_make(id, part, made)
     if (is.null(ui)) {
       tpl_on_page[[part]] <- NULL
+      tpl_carded[[part]] <- id
       return(NULL)
     }
     now <- list(id = id, ver = ver, ui = ui, top = made$top, marks = made$marks)
@@ -1164,7 +1169,8 @@
       if (identical(tpl_part_drawn[[part]], id)) tpl_on_page[[part]] <- tpl_page_key(id)
     }, once = TRUE)
     if (identical(part, "head")) return(ui)
-    tpl_new_card(shiny::isolate(tpl_new_card()) + 1L)
+    if (identical(tpl_carded[[part]], id)) tpl_new_card(shiny::isolate(tpl_new_card()) + 1L)
+    tpl_carded[[part]] <- id
     shiny::tagList(ui, shiny::tags$input(
       id = paste0("tpl_bound_", part), type = "text", value = now$n,
       class = "d-none", tabindex = "-1", `aria-hidden` = "true"))

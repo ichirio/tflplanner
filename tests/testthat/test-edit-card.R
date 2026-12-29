@@ -157,6 +157,14 @@ test_that("the column header is drawn when what it reads changes or its card is 
     invisible(output$tpl_card$html)
     session$elapse(1000)
     expect_gt(draws, 0L)
+    # another report and back: drawn once (before an edit: the study saved,
+    # so the switch is taken without a question)
+    session$setInputs(target = "T-14-1-1")
+    session$elapse(1000)
+    invisible(output$tpl_card$html)
+    expect_identical(session$userData$current(), "T-14-1-1")
+    expect_identical(drawn(session$setInputs(target = "T-EDIT")), 1L)
+    expect_identical(session$userData$current(), "T-EDIT")
     expect_identical(drawn(session$setInputs(tpl_tflspec_v1_t_dm_baseline__empty_text = "None")), 0L)
     expect_identical(drawn(session$setInputs(tpl_tflspec_v1_t_dm_baseline__by = c("TRT01A", "SEX"))), 1L)
     # set by another step: an undo, a draft adopted, a change of the study

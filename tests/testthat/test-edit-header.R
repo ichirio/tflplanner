@@ -61,9 +61,14 @@ test_that("new columns of the data and a change of the study reach the header", 
     expect_gt(draws, n)
     expect_identical(reads, was)
     # a change of the study: read again
-    p <- rv$p
+    before <- p <- rv$p
     p$spec$study$analysis_note <- "changed"
     rv$p <- p
+    settle()
+    expect_gt(reads, was)
+    # an undo (the study as it was, put back): read again, no argument changed
+    was <- reads
+    rv$p <- before
     settle()
     expect_gt(reads, was)
   }))
