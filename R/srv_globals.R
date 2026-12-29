@@ -6,7 +6,7 @@
 utils::globalVariables(c(
   "adata_close", "adata_drv", "adata_unfinished", "leave_ask", "leave_modal", "leave_stop",
   "leaving_loses", "leaving_note", "leaving_words", "renamed_note", "batch_list_reset", "bform", "bnew", "dlg_made", "last_pv",
-  "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard", "tpl_fig_made",
+  "behind_show", "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard", "tpl_fig_made",
   "bcur", "bpart", "bpart_name",
   ".stack_flag_words", "active_page", "adata_cols", "adata_count_words",
   "adata_counts", "adata_derive_now", "adata_edit", "adata_pick",
@@ -24,7 +24,7 @@ utils::globalVariables(c(
   "first_subjects", "first_subjects_file", "fn_code", "fn_entries",
   "fn_label", "form_data", "go", "grids_drawn", "guarded", "has_study",
   "hdr_uid", "hdr_ver", "imp_row", "imp_study", "imp_ver", "input",
-  "key_levels", "lang", "lf_show_preview", "meta_of", "method_label",
+  "key_levels", "lang", "lf_show_start", "meta_of", "method_label",
   "method_note", "need_current", "notify", "on_list", "output_digits_ui",
   "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "p_part", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
@@ -36,6 +36,6 @@ utils::globalVariables(c(
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",
   "start_first_table", "step_is_code", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
-  "tpl_fig_draw", "tpl_hold_btn", "tpl_missing_items",
+  "tpl_fig_start", "tpl_hold_btn", "tpl_missing_items",
   "tpl_iid", "tpl_names", "tpl_ver", "tpl_write", "uc_res"
 ))

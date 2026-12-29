@@ -1428,56 +1428,45 @@
   tpl_fig_ard <- shiny::reactiveVal(NULL)
   # (the ARD the last preview read: read again while it stands, .preview_ard())
   tpl_fig_made <- shiny::reactiveVal(NULL)
-  tpl_fig_draw <- function() {
+  # The preview of a figure from a template: drawn in an R of its own.  NULL:
+  # nothing to wait for (tpl_fig() says why); else list(job, shown), `shown()`
+  # once .fetch_ard_going(job) is FALSE: its result is taken in, and the ARD
+  # it was drawn from given back
+  tpl_fig_start <- function() {
     id <- current()
     p <- rv$p
-    if (is.null(id) || is.null(.tpl_of(p, id))) return()
+    if (is.null(id) || is.null(.tpl_of(p, id))) return(NULL)
     miss <- .tpl_missing(.tpl_of(p, id)$name, .tpl_of(p, id)$args, p$spec$study)
     if (length(miss)) {
       tpl_fig(list(id = id, key = tpl_def_key(id), error = sprintf(
         t("Required arguments are empty: %s. The preview waits for them."), paste(miss, collapse = ", "))))
-      return()
+      return(NULL)
     }
-    res <- shiny::withProgress(message = sprintf(t("Preview of %s"), id), tryCatch({
-      r <- tflspec::tfl_resolve_output(p$spec$outputs[[id]], p$spec$study)
-      d <- tpl_data()
-      names(d) <- tolower(names(d))
-      # a figure that reads an ARD (forest_hr): the ARD of its analyses made
-      # for the preview, as a table template's preview makes its own (not
-      # the report's own ARD file, which may not be made); tfl_content_run() adds
-      # the helpers (ard_stats ...) when it has `ard`
-      src <- .fig_ard_source(p, id)
-      if (src$kind %in% c("own", "table")) {
-        a <- .preview_ard(current_study(), src$id, tpl_fig_made(), making = function() {
-          shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
-                                                    NROW(ard_rows(p, "analyses", src$id))))
-        })
-        if (is.null(a$ard)) stop(paste(t("The preview's ARD could not be made:"), a$error), call. = FALSE)
-        tpl_fig_made(a)
-        d$ard <- a$ard
-        if (identical(src$kind, "own")) {
-          # (the ARD result tab shows it; what it was made from says when it is outdated)
-          ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
-          tpl_fig_ard(list(id = id, print = a$print))
-          rv$ard_ver <- rv$ard_ver + 1L
+    key <- tpl_def_key(id)
+    study <- current_study()
+    job <- .own_r_start(".figure_preview",
+                        list(study = study, id = id, kept = tpl_fig_made(), dir = tempfile("tplfig")),
+                        study$path)
+    list(job = job, shown = function() {
+      res <- tryCatch(.own_r_finish(job), error = function(e) list(error = .error_text(e, t)))
+      src <- .fig_ard_source(rv$p, id)
+      behind_show(id, function() {
+        a <- res$a
+        if (!is.null(a)) {
+          tpl_fig_made(a)
+          if (identical(src$kind, "own")) {
+            # (the ARD result tab shows it; what it was made from says when it is outdated)
+            ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
+            tpl_fig_ard(list(id = id, print = a$print))
+            rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
+          }
         }
-      }
-      # (the study: the figure draws its report's set's subjects only, as
-      # its program does -- canon 11-15; a set tflspec cannot make them
-      # for stops with its message, said below as any error of the preview)
-      .local_study_rounding(p$spec$study)
-      g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
-      save <- getExportedValue("ggplot2", "ggsave")
-      # (a figure of several pages: a list of plots, each its own page)
-      f <- vapply(.fig_page_list(g), function(x) {
-        f <- tempfile("tplfig", fileext = ".png")
-        save(f, x, width = 7.3, height = 4.2, dpi = 110)
-        f
-      }, "")
-      list(id = id, png = unname(f))
-    }, error = function(e) list(id = id, error = .error_text(e, t))))
-    res$key <- tpl_def_key(id)
-    tpl_fig(res)
+        tpl_fig(list(id = id, key = key, png = res$png, error = res$error))
+      })
+      if (!is.null(res$error)) return(list(ok = FALSE))
+      if (!src$kind %in% c("own", "table")) return(list(ok = TRUE))
+      list(ok = TRUE, ard = res$a$ard, ard_id = src$id)
+    })
   }
   # what a preview was made from; the pane says when it has changed since
   tpl_def_key <- function(id) tryCatch(.preview_print(current_study(), id), error = function(e) NULL)

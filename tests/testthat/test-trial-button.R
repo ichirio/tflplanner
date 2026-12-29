@@ -387,8 +387,8 @@ tb_making <- function(session, id, n) {
     suppressWarnings(suppressMessages(later::run_now(0.2)))
     session$flushReact()
     job <- shiny::isolate(session$userData$making())[[id]]
-    # (the ARD's job, if one is made first, has its `done`)
-    if (!is.null(job) && is.null(job$done)) return(job$job)
+    # (the preview's job, if one is made first, has its `shown`)
+    if (!is.null(job) && is.null(job$shown)) return(job$job)
     session$elapse(200)
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("no texts are being made")
   }

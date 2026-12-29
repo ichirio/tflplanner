@@ -89,28 +89,47 @@
     })
   }
 
+  # what was made behind for report `id` is put on the screen (`show()`) at
+  # once when that report is on it, else when it is chosen again: the report
+  # now on the screen keeps what it shows
+  behind_held <- list()
+  behind_show <- function(id, show) {
+    if (identical(id, shiny::isolate(current()))) return(show())
+    behind_held[[id]] <<- show
+  }
+  shiny::observeEvent(current(), {
+    show <- behind_held[[current()]]
+    if (is.null(show)) return()
+    behind_held[[current()]] <<- NULL
+    show()
+  }, priority = 10)
+
   # The preview of the report, as its kind's panes show it: list(ok), and for
   # one that reads an ARD the ARD it was made from (`ard`, of report `ard_id`);
-  # or, while the ARD is being made behind, list(job, done) of do_preview()
+  # or, while it is being made behind, list(job, shown): `shown()` gives that
+  # list once the job is over
   trial_preview <- function(id) {
     kind <- report_kind()
     if (identical(kind, "figure")) {
       # (a figure of its own code is drawn by Run the code, in its step)
       if (is.null(.tpl_of(rv$p, id))) return(list(ok = TRUE))
-      tpl_fig_draw()
-      r <- tpl_fig()
-      if (is.null(r) || !is.null(r$error)) return(list(ok = FALSE))
-      src <- .fig_ard_source(rv$p, id)
-      if (!src$kind %in% c("own", "table")) return(list(ok = TRUE))
-      return(list(ok = TRUE, ard = tpl_fig_made()$ard, ard_id = src$id))
+      r <- tpl_fig_start()
+      return(r %||% list(ok = FALSE))
     }
     if (identical(kind, "listing")) {
-      lf_show_preview(id)
-      return(list(ok = is.null(lf_pv()$error)))
+      r <- lf_show_start(id)
+      return(r %||% list(ok = FALSE))
     }
     r <- do_preview(id, behind = TRUE)
-    if (is.list(r)) return(r)
-    trial_table(id, isTRUE(r))
+    if (!is.list(r)) return(trial_table(id, isTRUE(r)))
+    list(job = r$job, shown = function() {
+      err <- NULL
+      m <- tryCatch(.fetch_ard_finish(r$job), error = function(e) {
+        err <<- e
+        NULL
+      })
+      trial_table(id, isTRUE(r$done(m, err)))
+    })
   }
   # ... a table's, once do_preview() is through
   trial_table <- function(id, ok) {
@@ -193,8 +212,8 @@
     set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)
   }
-  # what is being made behind, one job a report: its ARD (with do_preview()'s
-  # `done`), then the programs' texts.  A later press of the report, another
+  # what is being made behind, one job a report: its preview (with its
+  # `shown`), then the programs' texts.  A later press of the report, another
   # study opened and the session's end stop it; a switch of report does not
   making <- shiny::reactiveVal(list())
   # (a test waits for them)
@@ -207,6 +226,7 @@
     making(now[setdiff(names(now), ids)])
   }
   shiny::observeEvent(rv$study$path, {
+    behind_held <<- list()
     trial_drop(names(shiny::isolate(making())))
     trial_job(list())
   }, ignoreInit = TRUE)
@@ -221,17 +241,9 @@
     if (!length(over)) return(shiny::invalidateLater(200))
     making(now[setdiff(names(now), over)])
     shiny::isolate(for (x in now[over]) {
-      trial_guard(x$id, if (is.null(x$done)) trial_texts_there(x) else trial_fetched(x))
+      trial_guard(x$id, if (is.null(x$shown)) trial_texts_there(x) else trial_shown(x, x$shown()))
     })
   })
-  trial_fetched <- function(x) {
-    err <- NULL
-    m <- tryCatch(.fetch_ard_finish(x$job), error = function(e) {
-      err <<- e
-      NULL
-    })
-    trial_shown(x, trial_table(x$id, isTRUE(x$done(m, err))))
-  }
   shiny::observeEvent(trial_next(), {
     queue <- trial_next()
     if (!length(queue)) return()
