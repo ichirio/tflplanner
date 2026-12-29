@@ -499,20 +499,21 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 }
 
 # The study's own lists the report takes by a column's name until it writes its
-# own (SR1546: spec/defaults.yml `codelists:`, tflspec's resolved report holds
-# them flagged `open`): list(variable, text, rows), in the study's order.  A
-# report with a list of its own for the column, a data row's `levels:` for it,
-# or a define list on it, has none for that column.
+# own (SR1546: spec/defaults.yml `codelists:`, the rows .study_codelists() flags
+# `open` -- kept, so no report is resolved to draw the card): list(variable,
+# text, rows), in the study's order.  A report with a list of its own for the
+# column, a data row's `levels:` for it, or a define list on it, has none.
 .codelist_held_lines <- function(p, output_id) {
-  cl <- .tpl_resolved(p, output_id)$codelists
-  held <- Filter(function(x) isTRUE(attr(x, "open")), cl %||% list())
-  lapply(stats::setNames(names(held), names(held)), function(v) {
-    rows <- held[[v]]
-    value <- vapply(rows, function(r) as.character(r$value), "")
-    label <- vapply(rows, function(r) as.character(r$label %||% NA_character_), "")
+  cl <- .study_codelists(p, output_id)
+  if (is.null(cl)) return(list())
+  held <- cl[cl$open %in% TRUE, , drop = FALSE]
+  lapply(split(held, factor(held$variable, unique(held$variable))), function(d) {
+    value <- d$value
+    label <- d$label
     lab <- ifelse(is.na(label) | label == value, "", paste0(" \u2192 ", label))
-    list(variable = v, text = paste0(value, lab, collapse = ", "),
-         rows = data.frame(variable = v, value = value, label = ifelse(is.na(label), value, label),
+    list(variable = d$variable[1L], text = paste0(value, lab, collapse = ", "),
+         rows = data.frame(variable = d$variable[1L], value = value,
+                           label = ifelse(is.na(label), value, label),
                            order = as.character(seq_along(value)), stringsAsFactors = FALSE))
   })
 }
