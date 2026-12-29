@@ -110,7 +110,7 @@ tb_change_by <- function(rv, id) {
   rv$ver <- rv$ver + 1L
 }
 
-test_that("a press draws the table once in each place that shows it", {
+test_that("a press draws the table once in each place that shows it, and not again when nothing is new", {
   id <- sample_for_add()
   drawn <- 0L
   real <- preview_html
@@ -120,9 +120,12 @@ test_that("a press draws the table once in each place that shows it", {
   })
   # (the preview alone: no program is run behind it)
   local_mocked_bindings(.trial_texts_start = function(...) stop("not run here"))
+  s <- open_study(id)
+  ds <- s$planner$ard$datasets$path
+  f <- .data_file(s$path, ds[!is.na(ds) & nzchar(ds)])[1L]
   shiny::testServer(server_for(id), {
-    press <- function(n) {
-      suppressWarnings(suppressMessages(session$setInputs(trial_run = n)))
+    press <- function() {
+      suppressWarnings(suppressMessages(press_preview(session)))
       for (i in 1:8) {
         later::run_now(0.1)
         suppressWarnings(suppressMessages(session$flushReact()))
@@ -130,11 +133,18 @@ test_that("a press draws the table once in each place that shows it", {
       }
     }
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
-    press(1)
+    press()
+    # (a data file of another time: the next press makes the ARD again)
+    was <- file.mtime(f)
+    Sys.setFileTime(f, was - 86400)
     drawn <<- 0L
-    press(2)
+    press()
     # (the content step and the page step, each on its pane and in its window)
     expect_identical(drawn, 4L)
+    drawn <<- 0L
+    press()
+    expect_identical(drawn, 0L)
+    Sys.setFileTime(f, was)
   })
   tb_clean(id)
 })
