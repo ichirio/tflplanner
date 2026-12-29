@@ -236,7 +236,8 @@
   # (a figure whose items are only values and models has no ARD program)
   ard_ids <- if (is.null(spec)) character() else .ard_report_ids(p)
   for (id in intersect(outputs, output_ids(p))) {
-    code <- tryCatch(program_code(p, id), error = function(e) e)
+    # (kept: a save of the study as read writes this one)
+    code <- tryCatch(.program_code_last(p, id), error = function(e) e)
     if (inherits(code, "error")) {
       # (the report named in the message: the row and column are a cell's)
       out <- rbind(out, .problem_rows(.sheet_file("outputs", "", output_id = id), "", "", "",

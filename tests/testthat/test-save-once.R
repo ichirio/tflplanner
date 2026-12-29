@@ -292,3 +292,23 @@ test_that("a save reads no file of the series' copy for its record, unless one i
   expect_identical(rec[[.series_copy_files(s$path)[1L]]]$md5, unname(md5(files[1L])))
   expect_true(all(.spec_diff(rec, .spec_fingerprints(s$path))$status == "same"))
 })
+
+test_that("a report's file changed outside and taken in: its program is made for the check, and not again by the save", {
+  skip_on_cran()
+  home <- local_home()
+  s <- once_study(home)
+  f <- file.path(s$path, "spec", "outputs", "T-14-1-3.yml")
+  writeLines(sub("^label: .*", "label: Changed outside", readLines(f, encoding = "UTF-8")), f, useBytes = TRUE)
+  made <- character()
+  prog <- program_code
+  local_mocked_bindings(program_code = function(x, output_id, ...) {
+    made <<- c(made, output_id)
+    prog(x, output_id, ...)
+  })
+  now <- suppressMessages(reload_from_spec(s$meta$study_id, home = home))
+  expect_identical(made, "T-14-1-3")
+  now <- suppressWarnings(suppressMessages(.save_study(now, home, now, fill_widths = TRUE, stops = "ask", hold = TRUE)))
+  expect_identical(made, "T-14-1-3")
+  code <- readLines(file.path(s$path, "programs", "tfl", "T-14-1-3.R"))
+  expect_identical(.body_hash(code), .body_hash(.with_study_code(prog(now$planner, "T-14-1-3"))))
+})
