@@ -82,3 +82,19 @@ test_that("a template is read again when one it extends has changed", {
   expect_identical(.tpl_series_head(nm, f, s$path)$label, "Another base")
   expect_identical(.tpl_data_def_rows(nm, s$path)[[1L]]$from, "ADLB")
 })
+
+test_that("a template extends the definitions of its own folder only, those .tpl_files_key() has", {
+  # (tflspec's rule: another series', in the same study, stops.  Should it
+  # be allowed one day, the key must have that series' files too)
+  local_home()
+  s <- new_study("S1")
+  base <- dirname(dirname(.tpl_copy_file(s$path, paste0(test_series, "/x"))))
+  ext <- file.path(dirname(base), "own_ext")
+  dir.create(file.path(ext, "templates"), recursive = TRUE)
+  writeLines(sub(test_series, "own_ext", readLines(file.path(base, "series.yml")), fixed = TRUE), file.path(ext, "series.yml"))
+  writeLines("name: own_base", file.path(base, "templates", "own_base.yml"))
+  for (up in c("own_base", paste0(test_series, "/own_base"))) {
+    writeLines(c("name: own_leaf", paste0("extends: ", up)), file.path(ext, "templates", "own_leaf.yml"))
+    expect_error(tflspec::tfl_arg_defs(template = "own_ext/own_leaf", study_dir = s$path), "extends")
+  }
+})
