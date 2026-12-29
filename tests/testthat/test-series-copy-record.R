@@ -193,3 +193,33 @@ test_that("a file of the copy copied again in the app is taken in, unsaved chang
     expect_identical(rv$saved$outputs$description, "Another title")
   })
 })
+
+test_that("what the app itself writes into the copy is no change made outside: the next save goes through", {
+  local_home()
+  s <- scr_study()
+  ok <- function(s) expect_identical(unique(spec_status(s)$status), "same")
+  # a style's page, at a save
+  was <- readLines(scr_copy(s, "templates/page_standard.yml"), warn = FALSE)
+  s$planner$style_edits <- list("tflspec_v1/page_standard" = list(rtf_page = list(orientation = "portrait")))
+  s <- suppressMessages(save_study(s))
+  expect_false(identical(readLines(scr_copy(s, "templates/page_standard.yml"), warn = FALSE), was))
+  ok(s)
+  ok(suppressMessages(save_study(s)))
+  # the series copied for a page: the files the copy lacks
+  unlink(scr_copy(s, "templates/page_small.yml"))
+  s <- scr_open(s)
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", target = scr_id, step = "page")
+    p <- rv$p
+    p$outputs$description <- "Another title"
+    rv$p <- p
+    session$flushReact()
+    session$setInputs(pg_copy_series = 1)
+    expect_true(file.exists(scr_copy(s, "templates/page_small.yml")))
+    ok(s)
+    expect_identical(rv$p$outputs$description, "Another title")
+    session$setInputs(save = 1)
+    expect_identical(rv$saved$outputs$description, "Another title")
+  })
+})
