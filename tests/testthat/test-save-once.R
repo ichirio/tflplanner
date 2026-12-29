@@ -1,0 +1,100 @@
+# A save makes what it writes, once: the spec an edit leaves is the one its
+# files read back as, so nothing is taken for changed by the save itself
+
+# A study with every kind of report: the sample's (reports written as their own
+# items, a listing, figures), and reports made from a template with no items of
+# their own, with some, and one whose content is R of its own
+once_study <- function(home) {
+  s <- suppressMessages(sample_study_copy(home))
+  add <- function(p, o, set = "SAF") .spec_add_output(p, tflspec::tfl_set_report_set(o, set), label = o$label, population = set)
+  tpl <- function(id, kind = "table", name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A")) {
+    tflspec::tfl_output(id, kind, label = id, template = list(name = name, args = args))
+  }
+  s$planner <- add(s$planner, tpl("T-ON-1"))
+  own <- tpl("T-ON-2")
+  own$content <- list(tflspec::tfl_item("plan_missing", list(text = "None")))
+  s$planner <- add(s$planner, own)
+  own_code <- list(name = c("tflspec_v1/page_standard", "tflspec_v1/style_table"))
+  r <- tflspec::tfl_output("T-ON-3", "table", label = "T-ON-3", template = own_code)
+  r$content <- tflspec::tfl_r("rtfreporter::rtf_table(data.frame(a = 1))")
+  s$planner <- .spec_add_output(s$planner, r, label = "T-ON-3")
+  s$planner <- .spec_add_output(s$planner, tflspec::tfl_output("T-ON-4", "table", label = "T-ON-4", template = own_code),
+                                label = "T-ON-4")
+  suppressWarnings(suppressMessages(save_study(s, home = home)))
+}
+# a report's file text, read
+once_read <- function(lines) {
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f))
+  writeLines(lines, f, useBytes = TRUE)
+  tflspec::tfl_read_output(f)
+}
+
+test_that("every kind of report edited in the view is, in the spec, what its file reads back as", {
+  skip_on_cran()
+  s <- once_study(local_home())
+  p <- s$planner
+  # (each on its own: a part of one is not another's)
+  p$outputs$description <- paste(p$outputs$description, "edited")
+  sp <- .spec_sync(p, s$meta)$spec
+  ids <- names(sp$outputs)
+  expect_true(all(c("T-ON-1", "T-ON-2", "T-ON-3", "T-ON-4") %in% ids))
+  expect_setequal(vapply(sp$outputs, `[[`, "", "kind"), c("table", "listing", "figure"))
+  for (id in ids) {
+    expect_match(sp$outputs[[id]]$label, "edited", info = id)
+    expect_identical(sp$outputs[[id]], once_read(sp$text[[sp$where[[id]]]]), info = id)
+  }
+})
+
+test_that("a report whose items are all taken away is written so and read back so; one with none stays without", {
+  skip_on_cran()
+  s <- once_study(local_home())
+  items <- function(id, p) length(p$spec$outputs[[id]]$content)
+  file_of <- function(id) readLines(file.path(s$path, "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8")
+  expect_identical(items("T-ON-2", s$planner), 1L)
+  before <- file_of("T-ON-1")
+  o <- s$planner$spec$outputs[["T-ON-2"]]
+  o$content <- list()
+  s$planner <- .spec_set_output(s$planner, "T-ON-2", o)
+  s$planner$outputs$description[s$planner$outputs$output_id == "T-ON-1"] <- "Another title"
+  s <- suppressWarnings(suppressMessages(save_study(s)))
+  expect_identical(items("T-ON-2", s$planner), 0L)
+  expect_identical(once_read(file_of("T-ON-2"))$content, list())
+  expect_false(any(grepl("plan_missing", file_of("T-ON-2"))))
+  # (its title is all that is another in the file)
+  after <- file_of("T-ON-1")
+  expect_identical(after[!startsWith(after, "label:")], before[!startsWith(before, "label:")])
+  again <- suppressMessages(open_study(s$meta$study_id))$planner$spec$outputs
+  expect_identical(again[c("T-ON-1", "T-ON-2")], s$planner$spec$outputs[c("T-ON-1", "T-ON-2")])
+})
+
+test_that("a save of one report edited makes its program once, and does not build it again in the view", {
+  skip_on_cran()
+  home <- local_home()
+  s <- once_study(home)
+  save <- function(s, id, title) {
+    mine <- s
+    mine$planner$outputs$description[mine$planner$outputs$output_id == id] <- title
+    suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
+  }
+  made <- set <- character()
+  prog <- program_code
+  put <- .spec_set_output
+  local_mocked_bindings(
+    program_code = function(x, output_id, ...) {
+      made <<- c(made, output_id)
+      prog(x, output_id, ...)
+    },
+    .spec_set_output = function(p, output_id, ...) {
+      set <<- c(set, output_id)
+      put(p, output_id, ...)
+    })
+  # (the first gives the report the widths it has not, where it needs some)
+  s <- save(s, "T-ON-1", "One")
+  made <- set <- character()
+  s <- save(s, "T-ON-1", "Two")
+  expect_identical(made, "T-ON-1")
+  expect_identical(set, character())
+  written <- basename(s$files$file[s$files$status != "unchanged"])
+  expect_setequal(written, c("T-ON-1.yml", "toc.yml", "T-ON-1.R"))
+})

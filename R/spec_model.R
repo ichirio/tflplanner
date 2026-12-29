@@ -946,7 +946,8 @@
   # the arguments the edit changed (not the template's items all over again)
   tc <- .spec_tpl_items(spec[[1L]], w1, n1, study)
   if (!is.null(tc)) {
-    n1["content"] <- list(if (length(tc)) tc)
+    # (none of its own: an empty list, as its file reads back)
+    n1["content"] <- list(tc)
     w1["content"] <- list(spec[[1L]]$content)
   }
   m <- .merge3(spec[[1L]], w1, n1)
