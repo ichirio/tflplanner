@@ -480,10 +480,10 @@ test_that("in the app: a template row given another id: written as new_id, the r
 test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
   dc_server_report("TDC5")
   made <- 0L
-  fig_setup <- .fig_setup_code
-  local_mocked_bindings(.fig_setup_code = function(...) {
+  setup <- study_setup_code
+  local_mocked_bindings(study_setup_code = function(...) {
     made <<- made + 1L
-    fig_setup(...)
+    setup(...)
   })
   # (the R said to run on while `hold`: the test does not race it)
   hold <- TRUE
@@ -511,6 +511,49 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
     expect_identical(made, n)
+  })
+})
+
+test_that("in the app: a data step's result makes no other report's program for its setup files", {
+  dc_server_report("TDC8")
+  s <- open_study("TDC8")
+  tab <- "T-DC-1"
+  fig <- "F-DC-1"
+  add <- function(id, type, template) {
+    s$planner <<- add_output(s$planner, id, "Own title", type = type, template = template)
+  }
+  add(tab, "table", list(name = "tflspec_v1/t_summary", by = "TRT01A", population = "SAF", continuous = "AGE"))
+  for (id in c(fig, "F-DC-2")) {
+    add(id, "figure", list(name = "tflspec_v1/f_km", from = "ADTTE", param = "OS", by = "TRT01A", population = "SAF"))
+  }
+  suppressMessages(save_study(s))
+  expect_gt(length(.fig_setup_ids(s$planner)), 1L)
+  asked <- character()
+  files <- list()
+  libs <- .fig_libs
+  local_mocked_bindings(
+    .runs_state_warm = function() TRUE,
+    .fig_libs = function(p, output_id) {
+      asked <<- c(asked, output_id)
+      libs(p, output_id)
+    },
+    .report_data_glance_start = function(study, id, run, ..., setup) {
+      files[[id]] <<- list(names = names(setup), sources = any(grepl(.fig_setup_path(), run, fixed = TRUE)))
+      NULL
+    })
+  shiny::testServer(server_for("TDC8"), {
+    look <- function(id, tabs) {
+      asked <<- character()
+      do.call(session$setInputs, c(list(nav = "make", step = "data", target = id), stats::setNames(list("result"), tabs)))
+      for (i in 1:3) session$elapse(1000)
+    }
+    look(tab, "table_right")
+    expect_setequal(files[[tab]]$names, c(.study_setup_path(), .study_helpers_path()))
+    expect_identical(asked, character())
+    look(fig, "fig_right")
+    expect_type(files[[fig]]$names, "character")
+    expect_identical(.fig_setup_path() %in% files[[fig]]$names, files[[fig]]$sources)
+    expect_true(all(asked %in% fig))
   })
 })
 

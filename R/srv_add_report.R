@@ -1706,9 +1706,10 @@
     j <- shiny::isolate(tpl_data_job())
     if (!is.null(j)) .report_data_glance_drop(j$job)
   })
-  # (the setup files as a save would write them now -- the saved ones may be
-  # older than the study's data and figures --, by their paths: the same for
-  # every report, written again only when the study changed)
+  # (the setup files the report's code `run` sources, as a save would write
+  # them now -- the saved ones may be older than the study's data --, by their
+  # paths: written again only when the study changed.  The figures' one with
+  # this report's packages alone: no other figure's program is made for it)
   tpl_setup_kept <- list(key = NULL, files = list())
   tpl_setup_make <- list(
     study = function() {
@@ -1717,21 +1718,21 @@
                       .study_setup_path())
     },
     helpers = function() stats::setNames(list(study_helpers_code()), .study_helpers_path()),
-    fig = function() {
-      stats::setNames(list(.fig_setup_code(rv$p)), file.path(study_layout()[["programs_tfl"]], .fig_setup_file))
-    })
+    fig = function(id) stats::setNames(list(.fig_setup_code(rv$p, id)), .fig_setup_path()))
   # (one that cannot be written: none of them, the saved ones run)
-  tpl_setup_part <- function(part) {
+  tpl_setup_part <- function(part, ...) {
+    kept <- paste(c(part, ...), collapse = " ")
     key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
     if (!identical(tpl_setup_kept$key, key)) tpl_setup_kept <<- list(key = key, files = list())
-    if (is.null(tpl_setup_kept$files[[part]])) {
-      tpl_setup_kept$files[[part]] <<- tryCatch(.with_study_code(tpl_setup_make[[part]]()),
+    if (is.null(tpl_setup_kept$files[[kept]])) {
+      tpl_setup_kept$files[[kept]] <<- tryCatch(.with_study_code(tpl_setup_make[[part]](...)),
                                                 error = function(e) FALSE)
     }
-    tpl_setup_kept$files[[part]]
+    tpl_setup_kept$files[[kept]]
   }
-  tpl_setup_now <- function() {
-    f <- lapply(names(tpl_setup_make), tpl_setup_part)
+  tpl_setup_now <- function(id, run) {
+    f <- c(list(tpl_setup_part("study"), tpl_setup_part("helpers")),
+           if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) list(tpl_setup_part("fig", id)))
     if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
   }
   tpl_data_want <- shiny::debounce(shiny::reactive({
@@ -1742,18 +1743,8 @@
                  rv$ard_ver %||% 0)
     list(id = id, code = tpl_data_code(), again = again)
   }), 800)
-  # (its setup files name what the figures' programs use: while the process
-  # that works that out runs, it is waited for, R/runs_state_bg.R)
-  tpl_data_ready <- shiny::reactive({
+  shiny::observeEvent(tpl_data_want(), {
     w <- tpl_data_want()
-    if (runs_wait()) {
-      shiny::invalidateLater(500)
-      shiny::req(FALSE)
-    }
-    w
-  })
-  shiny::observeEvent(tpl_data_ready(), {
-    w <- tpl_data_ready()
     old <- tpl_data_res()
     if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
     dc <- w$code
@@ -1772,7 +1763,7 @@
         names(d) <- make.names(tolower(names(d)))
         d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
         job <- .report_data_glance_start(current_study(), w$id, run, dc$targets, data = d, at = at,
-                                         setup = tpl_setup_now())
+                                         setup = tpl_setup_now(w$id, run))
         if (is.null(job)) .report_data_glance_end(NULL) else {
           tpl_data_job(list(want = w, job = job))
           # (this report's made before stay while it runs)

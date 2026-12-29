@@ -217,15 +217,18 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # code uses (ggsurvfit for a KM ...), the figure
 # style of the company standards, and fig_sized() -- tflspec writes it
 # (tfl_setup_program(), G5-1b)
-.fig_setup_code <- function(p = NULL) {
+# (`ids`: the figures whose packages it attaches)
+.fig_setup_code <- function(p = NULL, ids = .fig_setup_ids(p)) {
   s <- company_standards()
   ctx <- .setup_context_args()
-  libs <- .fig_setup_libs(p)
+  libs <- .fig_setup_libs(p, ids)
   tflspec::tfl_setup_program(
     "fig_setup", standards = s[c("figure_settings", "figure_colours", "figure_markers")],
     attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
     layout = study_layout())
 }
+
+.fig_setup_path <- function() file.path(study_layout()[["programs_tfl"]], .fig_setup_file)
 
 # ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_ids <- function(p) Filter(function(id) identical(report_info(p, id)$type, "figure"),
@@ -380,7 +383,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   put(.batch_cache$code, file.path("programs", .batch_file))
   # the figure style, written once here (the reports' page setup is
   # study_setup.R's page section)
-  put(.fig_setup_code(p), file.path(lay[["programs_tfl"]], .fig_setup_file))
+  put(.fig_setup_code(p), .fig_setup_path())
   # a report_setup.R of before (tflspec#1038): no program sources it now
   old <- if (is.null(look)) .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
   if (!is.null(old)) out[nrow(out) + 1L, ] <- old

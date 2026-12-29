@@ -76,9 +76,8 @@
 
   # -- results -------------------------------------------------------------
   # Were the programs' states worked out with this install?  Looked at once
-  # for a study opened, behind its list, or by the first that needs them (the
-  # Runs tab, a data step's result).  When not, an R process of its own works
-  # them out; TRUE while it does
+  # for a study opened, behind its list, or by the Runs tab when it is first.
+  # When not, an R process of its own works them out; TRUE while it does
   runs_look <- new.env(parent = emptyenv())
   # `tab`: for the Runs tab's list, which does not wait when the programs saved
   # are the definition's
@@ -92,8 +91,8 @@
       runs_look$saved <- NULL
     }
     if (tab && runs_look$cold && is.null(runs_look$saved)) runs_look$saved <- .runs_state_saved(p, dir)
-    # (from the start for the figures, whose setup file asks what their
-    # programs use; else when the list asks and the saved ones do not tell)
+    # (from the start for a study with figures, whose setup file a save writes
+    # with what their programs use; else when the list asks and the saved ones do not tell)
     if (runs_look$cold && !runs_look$started && (length(.fig_setup_ids(p)) || isFALSE(runs_look$saved))) {
       runs_look$started <- TRUE
       .runs_state_bg_start(shiny::isolate(current_study()))
