@@ -251,9 +251,7 @@
       # the packages and the functions' definitions, when the study was opened
       # before they were read; the table cards' definitions
       shared = function() .warm_shared_one(study = TRUE),
-      cards = each(function() grep("^(table_plan|plan_)", tryCatch(names(tflspec::tfl_schema()), error = function(e) character()),
-                           value = TRUE),
-           function(fn) try(.schema_of(fn), silent = TRUE)),
+      cards = each(function() grep("^(table_plan|plan_)", names(tflspec::tfl_schema()), value = TRUE), .schema_of),
       # the study's templates (#1086: the dialog's first opening then reads
       # none of them, .tpl_warm())
       templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)))
