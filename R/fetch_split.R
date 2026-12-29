@@ -204,8 +204,12 @@
   invisible(m)
 }
 
-.fetch_ard_drop <- function(job) {
+.fetch_ard_drop <- function(job, ahead = TRUE) {
+  going <- isTRUE(try(job$w$p$is_alive(), silent = TRUE))
   try(job$w$p$kill(), silent = TRUE)
   unlink(c(job$tmp, job$w$out, job$w$boot), recursive = TRUE)
+  # (the next R is started ahead, as after a run read to its end: reports looked
+  # through quickly drop one after the other; `ahead = FALSE`: the session ends)
+  if (going && ahead && is.null(.pv_workers$w)) .pv_worker_start(job$w$wd)
   invisible(NULL)
 }

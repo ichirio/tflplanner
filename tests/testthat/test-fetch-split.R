@@ -90,3 +90,17 @@ test_that("asked not to make an ARD, a start takes the kept rows or stops: it ne
   })
   expect_identical(started, n)
 })
+
+test_that("a run dropped while it goes has the next R started ahead, once; at the session's end none", {
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  ahead <- character()
+  local_mocked_bindings(.pv_worker_start = function(wd) ahead <<- c(ahead, wd), .package = "tflplanner")
+  job <- tflplanner:::.fetch_ard_start(s, "14.1.1")
+  tflplanner:::.fetch_ard_drop(job)
+  job$w$p$wait(10000L)
+  tflplanner:::.fetch_ard_drop(job)
+  expect_identical(ahead, s$path)
+  tflplanner:::.fetch_ard_drop(tflplanner:::.fetch_ard_start(s, "14.1.1"), ahead = FALSE)
+  expect_length(ahead, 1L)
+})
