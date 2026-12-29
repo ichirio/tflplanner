@@ -297,7 +297,7 @@ srv_ard_make.R,tables,29
 srv_ard_own.R,tables,10
 srv_builder_rows.R,suppressed,4
 srv_builder_rows.R,swallowed,3
-srv_builder.R,swallowed,12
+srv_builder.R,swallowed,11
 srv_col_header.R,suppressed,2
 srv_col_header.R,swallowed,7
 srv_col_header.R,tables,1
