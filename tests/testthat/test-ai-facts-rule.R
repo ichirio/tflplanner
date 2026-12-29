@@ -703,6 +703,11 @@ test_that("a sentence of no known form: only a value found as it is written, and
   # counts, a shared number, a plain word of the sentence's own
   s <- "2 of 9 rows (N = 9), a group of 3 subjects, at least one value of 41 is \"WHITE, ASIAN\""
   expect_identical(said(s), s)
+  # a number with a point is never a count
+  expect_identical(said("no analysis of 73.46 groups by"), "no analysis of (a value) groups by")
+  expect_identical(said("2 of 73.46 rows (N = 73.46)"), "2 of (a value) rows (N = (a value))")
+  # a value that ends at a quote or a backtick
+  expect_identical(said("Write `x = 73.46` in the args"), "Write `x = (a value)` in the args")
 })
 
 test_that("a subject's id is in no sentence that is said, of a known form or not", {

@@ -515,14 +515,17 @@
 #   - after "value", "level", "group", "at", "=" or "of", a list piece by
 #     piece: a piece with a digit in it is "(a value)" unless proven, a name or
 #     a count ("3 records", "2 of 5", "N = 9"); a shorter word of one
-#     subject's value too (not after "of")
+#     subject's value too (not after "of").  A count is a whole number only
 .ai_rest_said <- function(msg, study_dir, data) {
   # (no study folder: no data whose values a sentence could hold)
   todo <- which(!is.na(msg) & nzchar(msg))
   if (!length(todo) || is.null(study_dir)) return(msg)
   told <- lapply(data$sets, attr, "told")
   one <- function(k) unique(unlist(lapply(told, `[[`, k), use.names = FALSE))
-  codes <- unlist(lapply(data$codelists, .ai_list_codes), use.names = FALSE)
+  # (a code list names its codes and their labels)
+  codes <- unlist(lapply(data$codelists, function(cl) {
+    c(names(cl), if (is.list(cl)) lapply(cl, function(x) if (is.list(x)) c(x$value, x$label) else x) else unname(cl))
+  }), use.names = FALSE)
   # (a flag's Y and N are no subject's words)
   shared <- tolower(c(one("shared"), codes, "y", "n"))
   alone <- one("alone")
@@ -562,9 +565,9 @@
   piece <- paste0("(?!(?:values?|levels?|groups?|at|of|is|are)(?![A-Za-z0-9_]))",
                   "(?:[0-9]{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -][0-9]{4}|",
                   "[^ \n,;:()\"'`]", "(?:[^ \n,;:()\"'`]|:(?=[0-9])|,(?=[0-9]{3}(?![0-9])))*?",
-                  "(?=$|[ \n;()]|,(?![0-9]{3}(?![0-9]))|:(?![0-9])|[.](?:$|[ \n])))")
-  after <- paste0("(?i)(?:(?<![A-Za-z0-9_])(?:(?:values?|levels?|groups?|at)(?: is| are|:| ==?)?|(?<![0-9] )of)|",
-                  "(?<!(?<![A-Za-z0-9_])n) ==?) \\K", piece, "(?:(?:", joins, ")", piece, ")*")
+                  "(?=$|[ \n;()\"`\u201d\u2019]|'(?![A-Za-z])|,(?![0-9]{3}(?![0-9]))|:(?![0-9])|[.](?:$|[ \n])))")
+  after <- paste0("(?i)(?:(?<![A-Za-z0-9_])(?:(?:values?|levels?|groups?|at)(?: is| are|:| ==?)?|of)|",
+                  " ==?) \\K", piece, "(?:(?:", joins, ")", piece, ")*")
   # (what a number counts)
   counted <- paste0("(?i)^ (?:records?|rows?|subjects?|patients?|participants?|values?|levels?|groups?|columns?|",
                     "lines?|pages?|reports?|datasets?|variables?|files?|times?|characters?|decimals?|digits?)(?![A-Za-z])")
@@ -593,8 +596,11 @@
         !grepl("(?i)(?:values?|levels?|groups?|at) of $", before, perl = TRUE)
       at <- gregexpr(joins, found)
       v <- regmatches(found, at, invert = TRUE)[[1L]]
+      # ("3 records", "2 of 5", "N = 9"; a number with a point is never a count)
       count <- logical(length(v))
       count[length(v)] <- grepl(counted, rest, perl = TRUE)
+      count[1L] <- count[1L] || grepl("(?i)(?:[0-9] of|(?<![A-Za-z0-9_])n ==?) $", before, perl = TRUE)
+      count <- count & grepl("^[0-9]+(?:,[0-9]{3})*$", v)
       v[!count] <- vapply(v[!count], piece_said, "", of = of)
       s <- paste0(substr(s, 1L, m[k] - 1L), paste0(v, c(regmatches(found, at)[[1L]], ""), collapse = ""), rest)
     }
