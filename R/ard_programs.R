@@ -77,6 +77,14 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
   .with_study_code(.ard_program_code(spec, output_id, date, dir, codelists))
 }
 
+# Report `id`'s ARD program as planner `p` has it now, from the study's rows
+# and the report's own alone: it holds nothing of the other reports, whose
+# rows took the longer the more there are.  NULL: no analyses
+.report_ard_program <- function(p, id, dir) {
+  a <- .with_figures(structure(.sheets_only(p["ard"], id)$ard, class = "tfl_ard_spec"), p)
+  if (any(a$analyses$output_id %in% id)) ard_program_code(a, id, dir = dir, codelists = .study_codelists(p))
+}
+
 # The company's ARD catalogs, as tflspec's ARD programs and study_setup.R's
 # ARD section take them
 .ard_standards <- function() {
