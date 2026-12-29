@@ -871,12 +871,12 @@
   })
   # the card drawn: "Loading ..." taken away when it is the report opened,
   # and a new template report's preview started after it
-  tpl_card_drawn <- function(id) {
+  tpl_card_drawn <- function(id, preview = TRUE) {
     .tpl_trace("argument card drawn")
     if (!identical(tpl_ready$id, id)) return(invisible())
     tpl_ready$id <- NULL
     tpl_ready_send()
-    tpl_autoprev_try(id)
+    if (preview) tpl_autoprev_try(id)
     invisible()
   }
   # (a new table's first preview: once its required arguments are all there
@@ -889,7 +889,9 @@
   tpl_card_ui <- function() {
     id <- current()
     shiny::req(id)
-    card <- tpl_card_draw(id, "content")
+    # (one that cannot be drawn says so in its place: nothing more to wait for)
+    card <- withCallingHandlers(tpl_card_draw(id, "content"),
+                                error = function(e) tpl_card_drawn(id, preview = FALSE))
     tpl_card_drawn(id)
     card
   }

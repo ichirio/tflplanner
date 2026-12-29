@@ -236,13 +236,29 @@ $(document).on('change', '[data-tfl-report] select', function() {
   document.addEventListener('pointerdown', rpNotLate, true);
   document.addEventListener('keydown', rpNotLate, true);
   $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
+  // (another report chosen: on from the choice, not from the server's word --
+  // it may still be at work --, and on while the page covers the report's
+  // form or its step is not drawn yet)
+  function opening() {
+    var b = document.body.classList;
+    return b.contains('rp-switching') || (b.contains('rp-choosing') && !b.contains('rp-choosing-lost'));
+  }
+  function offSoon() {
+    if (!offT) offT = setTimeout(function() {
+      offT = null;
+      if (busyNow) return;
+      if (opening()) offSoon(); else ring.remove('rp-ring');
+    }, 600);
+  }
+  window.rpRingNow = function() { ring.add('rp-ring'); clearTimeout(offT); offT = null; offSoon(); };
   $(document).on('shiny:idle', function() {
     busyNow = false;
     window.rpLate = false;
     clearTimeout(keepT);
     keepT = null;
-    if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
+    offSoon();
   });
+  $(document).on('shiny:disconnected', function() { busyNow = false; ring.remove('rp-ring'); });
   // (the session's start is the user's too: the page veiled from its load
   // till the server has been idle for a second -- the start's later steps,
   // the study opened, drawn too: the first screen usable -- or the

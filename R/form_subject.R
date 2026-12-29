@@ -91,7 +91,11 @@
     covered[kind] = true;
     wantAt = asks;
     $('[data-rp-forms=' + kind + ']').prop('inert', true);
-    if (kind === 'report') $('body').addClass('rp-choosing');
+    if (kind === 'report') {
+      $('body').addClass('rp-choosing');
+      // (the busy mark at once: .updating_js)
+      if (window.rpRingNow) window.rpRingNow();
+    }
     if (!slow) slow = setInterval(late, 1000);
     late.since = late.since || Date.now();
     askSoon();

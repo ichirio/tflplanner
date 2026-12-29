@@ -386,7 +386,7 @@ fs_page <- function(refused, taken, port) {
   options(tflplanner.form_refused_file = refused)
   ns <- asNamespace("tflplanner")
   ui <- shiny::fluidPage(
-    shiny::tags$script(shiny::HTML(ns$.form_subject_js)), shiny::tags$script(shiny::HTML(ns$.keep_typing_js)),
+    shiny::tags$script(shiny::HTML(ns$.updating_js)), shiny::tags$script(shiny::HTML(ns$.form_subject_js)), shiny::tags$script(shiny::HTML(ns$.keep_typing_js)),
     shiny::actionButton("b", "B"), shiny::actionButton("c", "C"), shiny::actionButton("z", "Z"), shiny::actionButton("i", "I"),
     shiny::actionButton("e", "E"), shiny::checkboxInput("p", "P", FALSE),
     shiny::selectInput("target", "T", c("A", "W"), selectize = FALSE),
@@ -523,21 +523,28 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_identical(said(), 1L)
   # the cover comes off when a part ends with an error; while the server works
   # long it says so; without an answer it offers the way out
+  # (the busy mark: with the choice itself, before the server has said a word;
+  # off with the cover, also after a choice that fails, one refused, and none)
   state <- function() js("['rp-choosing', 'rp-choosing-long', 'rp-choosing-lost'].filter(c => document.body.classList.contains(c)).join()")
   js("document.getElementById('e').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|E' && $('#outer').hasClass('shiny-output-error')"))
   expect_true(wait_for("!document.body.classList.contains('rp-choosing') && !$('[inert]').length"))
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
   js("rpForm.patience = 500; document.getElementById('b').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|B' && !document.body.classList.contains('rp-choosing')"))
-  js("(() => { const e = document.getElementById('target'); e.value = 'W';
-    e.dispatchEvent(new Event('change', {bubbles: true})); return true; })()")
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
+  expect_true(js("(() => { const e = document.getElementById('target'); e.value = 'W';
+    e.dispatchEvent(new Event('change', {bubbles: true}));
+    return document.documentElement.classList.contains('rp-ring'); })()"))
   expect_match(state(), "^rp-choosing")
   expect_true(wait_for("document.body.classList.contains('rp-choosing-long')"))
   expect_true(wait_for("rpForm.subject().report === 'S|W' && !document.body.classList.contains('rp-choosing')"))
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
   js("(() => { const s = Shiny.setInputValue; Shiny.setInputValue = (n, ...a) => n === 'rp_form_ask' ? 0 : s(n, ...a);
     document.getElementById('b').click(); return true; })()")
   expect_true(wait_for("document.body.classList.contains('rp-choosing-lost')"))
   expect_identical(js("$('[data-rp-forms]').prop('inert')"), TRUE)
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
   js("document.getElementById('rp_choosing_show').click(); true")
   expect_identical(state(), "")
   expect_identical(js("$('[inert]').length"), 0L)

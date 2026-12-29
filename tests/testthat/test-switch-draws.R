@@ -172,3 +172,20 @@ test_that("the review is not made or told again for a switch, and is for each th
     expect_identical(count(env$review_hold(FALSE)), c(1L, 1L))
   }))
 })
+
+test_that("a report whose card cannot be drawn takes the cover and the busy mark off too, with no preview", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  told <- character()
+  local_mocked_bindings(.tpl_card_groups = function(...) stop("made up"))
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) told <<- c(told, type)
+    app_server(input, output, session, s)
+  }, {
+    session$setInputs(nav = "make", step = "content", content_nav = "content")
+    told <<- character()
+    session$setInputs(target = "T-SW-1")
+    expect_error(output$tpl_card, "made up")
+    expect_identical(intersect(told, c("rp-tpl-mode", "rp-report-ready")), c("rp-tpl-mode", "rp-report-ready"))
+  })))
+})
