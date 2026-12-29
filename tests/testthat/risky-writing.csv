@@ -252,7 +252,7 @@ run_programs.R,tables,1
 run_zip.R,suppressed,1
 run_zip.R,swallowed,1
 runner.R,tables,3
-runs_state_bg.R,swallowed,3
+runs_state_bg.R,swallowed,2
 runs_state_bg.R,tables,2
 sample_big.R,suppressed,2
 sample_big.R,tables,1
@@ -282,7 +282,7 @@ spec_source.R,swallowed,7
 spec_yaml.R,pasted_code,1
 spec_yaml.R,swallowed,3
 spec_yaml.R,tables,6
-srv_add_report.R,swallowed,11
+srv_add_report.R,swallowed,10
 srv_add_report.R,tables,5
 srv_ard_analysis.R,swallowed,7
 srv_ard_analysis.R,tables,12
@@ -291,7 +291,7 @@ srv_ard_data.R,swallowed,11
 srv_ard_data.R,tables,25
 srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,tables,9
-srv_ard_make.R,swallowed,13
+srv_ard_make.R,swallowed,10
 srv_ard_make.R,tables,29
 srv_ard_own.R,tables,10
 srv_builder_rows.R,suppressed,4
@@ -305,7 +305,7 @@ srv_data_run.R,tables,5
 srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
-srv_figure_page.R,swallowed,1
+srv_figure_page.R,swallowed,0
 srv_figure_page.R,tables,14
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
