@@ -136,7 +136,7 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     # a dataset with no file: the Data tab, the catalog's row
     tg <- .review_target(data.frame(output_id = NA_character_, sheet = "datasets", row = "ADSL",
                                     field = "path", area = "data", stringsAsFactors = FALSE), p)
-    expect_identical(tg$nav, list(nav = "data", data_nav = "datasets"))
+    expect_identical(tg$nav, list(nav = "study_data", data_nav = "datasets"))
     expect_identical(tg$grid, "hot_ard_datasets")
     expect_identical(tg$keycols, "dataset")
     # a figure's piece: the content step

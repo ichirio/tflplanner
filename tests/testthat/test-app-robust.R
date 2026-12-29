@@ -857,3 +857,13 @@ test_that("a grid's edit that is refused: the grid is drawn again from the study
     expect_identical(grid()$data, w$data)
   }))
 })
+
+test_that("the tabs hidden while no study is open share their value with no tab set inside them", {
+  # (Shiny hides every pane of that value, of the tab sets inside too, and
+  # takes its `active` off: a step shown again was empty, 8-7-7)
+  html <- as.character(app_ui())
+  for (v in .study_tabs) {
+    n <- lengths(regmatches(html, gregexpr(sprintf('<div class="tab-pane[^>]*data-value="%s"', v), html)))
+    expect_identical(n, 1L, info = v)
+  }
+})

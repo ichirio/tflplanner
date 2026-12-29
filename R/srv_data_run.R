@@ -28,7 +28,7 @@
   # the Data tab opened: the files that have no row get one (once a study)
   data_seen <- shiny::reactiveVal("")
   shiny::observeEvent(list(input$nav, study_open()), {
-    if (!identical(input$nav, "data") || !has_study()) return()
+    if (!identical(input$nav, "study_data") || !has_study()) return()
     id <- rv$study$meta$study_id
     if (identical(data_seen(), id)) return()
     data_seen(id)

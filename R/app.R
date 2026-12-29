@@ -10,7 +10,7 @@
 
 .all_rows <- "__all__"
 .default_rows <- "__default__"
-.study_tabs <- c("data", "outputs", "make", "results")
+.study_tabs <- c("study_data", "outputs", "make", "results")
 
 .sheet_labels <- c(
   tables = "tables: roles", variables = "variables",

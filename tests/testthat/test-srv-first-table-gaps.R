@@ -286,7 +286,7 @@ test_that("the datasets grid shows the catalog row with its file's size, and the
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- jsonlite::fromJSON(output[["hot_ard_datasets"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)
     expect_true("size_kb" %in% hdr)
@@ -311,7 +311,7 @@ test_that("a dataset row with a file shows its size in KB, and a file outside th
                                     path = c("data/adam/adsl.rds",
                                              file.path(elsewhere, "adae.rds")),
                                     derive = NA_character_, stringsAsFactors = FALSE))
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- jsonlite::fromJSON(output[["hot_ard_datasets"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)
     size <- vapply(w$data, function(r) r[[match("size_kb", hdr)]], "")
@@ -333,7 +333,7 @@ test_that("an edit in the datasets grid is written to the catalog, a stale grid'
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     # a grid drawn for another folder (its key is not this one's): ignored
     datasets_grid_event(session, output, key = "datasets|sdtm|0|0|0",
                         set = c(dataset = "OLD"))
@@ -353,7 +353,7 @@ test_that("a row added in the ADaM folder's grid is of level ADaM; an unreadable
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     datasets_grid_event(session, output, add_row = TRUE)
     ds <- ard_rows(rv$p, "datasets", "")
     expect_identical(ds$dataset[1L], "ADSL")
@@ -378,7 +378,7 @@ test_that("a grid event with no change that is not a row added or removed writes
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     before <- rv$p
     datasets_grid_event(session, output)
     expect_identical(rv$p, before)
@@ -397,7 +397,7 @@ test_that("the note under the grid names the files with no row, and the dataset 
                          data.frame(dataset = c("ADSL", "ADSL"), level = "ADaM",
                                     path = c("data/adam/adsl.rds", NA),
                                     derive = NA_character_, stringsAsFactors = FALSE))
-    session$setInputs(nav = "data", data_pill = "adam", data_refresh = 1)
+    session$setInputs(nav = "study_data", data_pill = "adam", data_refresh = 1)
     h <- output$catalog_files_note$html
     # (Refresh makes the rows: the file with no row yet is named)
     expect_match(h, "A dataset name is in the catalog twice: ADSL", fixed = TRUE)
@@ -410,7 +410,7 @@ test_that("files added in the Data tab are copied into the folder and get a cata
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     up <- file.path(withr_tempdir(), "upload")
     dir.create(up)
     saveRDS(data.frame(USUBJID = "S-1"), file.path(up, "adae.rds"))
@@ -456,7 +456,7 @@ test_that("a new study's data files in another form (.xpt) are used: added toget
   shiny::testServer(server_for("UP"), {
     rv <- session$userData$rv
     adam <- file.path(rv$study$path, "data", "adam")
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     # two together: one the catalog has, one it does not
     session$setInputs(data_upload = sent("adsl.xpt", "adqs.xpt"))
     expect_identical(path_of(rv$p, "ADSL"), "data/adam/adsl.xpt")

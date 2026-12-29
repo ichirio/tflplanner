@@ -257,3 +257,17 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_true(e$wait_for("!document.getElementById('spec_reload')"))
   expect_identical(e$twice(), 0L)
 })
+
+test_that("started with no study: the first report opened shows its first step", {
+  e <- e2e_spec_app(function(path) .set_config("last_study", NULL))
+  expect_true(e$idle())
+  expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
+  e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
+  expect_true(e$wait_for("$('#nav a[data-value=make]').is(':visible')", secs = 120))
+  expect_true(e$idle())
+  e$js("$('#nav a[data-value=make]').tab('show'); true")
+  expect_true(e$wait_for("$('.rp-picker .rp-item').length > 0"))
+  e$js("$('.rp-picker .rp-item').first().trigger('click'); true")
+  expect_true(e$wait_for("$('#tpl_card_data').is(':visible') && $('#tpl_card_data').text().trim().length > 0"))
+  expect_identical(e$js("$('#step a.active').attr('data-value')"), "data")
+})

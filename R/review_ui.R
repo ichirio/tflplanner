@@ -284,7 +284,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     out$key <- if (grepl(" / ", key, fixed = TRUE)) sub("^.*? / ", "", key) else ""
   } else if (sheet %in% c("datasets", "populations") || identical(area, "data")) {
     s <- if (sheet %in% c("datasets", "populations")) sheet else "datasets"
-    out$nav <- list(nav = "data", data_nav = s)
+    out$nav <- list(nav = "study_data", data_nav = s)
     out$grid <- paste0("hot_ard_", s)
     out$keycols <- keys[[s]]
   } else if (identical(sheet, "analysis_data")) {
