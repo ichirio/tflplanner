@@ -33,7 +33,16 @@
     header_columns(lev, names(pv$pages[[1L]]$data),
                    Filter(function(x) is.null(.header_kv(x, hda_was$keys)), unique(used)))
   }
-  # read again when the report's own arguments change otherwise than by this
+  # what the header is read from: its report and argument, the columns of the
+  # page's preview, and what the report's arguments make of it -- not the
+  # arguments themselves: one the header does not read leaves it (#1529)
+  hda_reads <- function(h) {
+    f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
+    read <- if (inherits(f, "error")) conditionMessage(f) else
+      f[c("cells", "keys", "auto", "names", "edited", "none")]
+    c(h[c("id", "iid", "name", "a")], list(read = read, page = hda_page()))
+  }
+  # read again when what it is read from changes otherwise than by this
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
@@ -42,7 +51,7 @@
   # (before the header is read below)
   hda_src <- .changed_only(function() {
     h <- hda_of(current())
-    if (!is.null(h)) c(h, list(page = hda_page()))
+    if (!is.null(h)) hda_reads(h)
   }, priority = 1)
   # (no reader of `ver` itself: it would run again for its own draw)
   hda_draw <- function() hda$ver <- shiny::isolate(hda$ver) + 1L
@@ -64,7 +73,7 @@
       hda_draw()
       return()
     }
-    f <- tryCatch(.header_arg_read(shiny::isolate(rv$p), h$id, h$args[[h$a]]), error = function(e) e)
+    f <- tryCatch(.header_arg_read(shiny::isolate(rv$p), h$id, hda_of(h$id)$args[[h$a]]), error = function(e) e)
     hda_was$id <- h$id
     hda_was$error <- if (inherits(f, "error")) .error_text(f, t)
     hda_was$keys <- f$keys
@@ -120,7 +129,7 @@
     output[[paste0(iid, "__hdr")]] <- shiny::renderUI({
       hda$ver
       # (the card drawn again: its fields as the report has them)
-      tpl_ver()
+      tpl_new_card()
       shiny::isolate({
         # (with what was typed and written since the last draw)
         if (!is.null(hda_was$typed)) hda$lines <- hda_was$typed
@@ -187,7 +196,7 @@
       hda_was$cells <- cells
       hda_was$typed <- lines
       hda_was$names <- attr(fit$header, "lines")
-      hda_was$src <- c(hda_of(h$id), list(page = hda_src()$page))
+      hda_was$src <- shiny::isolate(hda_reads(hda_of(h$id)))
       if (flip) draw <- TRUE
       hda_was$edited <- !is.null(args[[h$a]])
     }
