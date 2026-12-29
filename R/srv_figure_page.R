@@ -573,14 +573,31 @@
     rv$p <- p2
     page_ver(page_ver() + 1L)
   }, ignoreInit = TRUE)
-  output$page_form <- shiny::renderUI({
+  # what the form of a report is made from beside page_sheets(): a change of
+  # the study that leaves it (the report's description typed) draws no form,
+  # and asks for no spec of it (#1529).  Another study, or the changes
+  # discarded: drawn, a field may hold a text that was not written.  What
+  # .page_form_ui() comes to read besides belongs in this key
+  form_from <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    id <- page_report()
+    now <- if (!is.null(id)) {
+      p <- rv$p
+      o <- p$outputs
+      list(id, o[o$output_id == id, names(o) != "description", drop = FALSE], p$spec$outputs[[id]],
+           p$spec$study, p$study, .adata_rows(p, id), p$ard$populations, study_open(), rv$discard_ver)
+    }
+    if (!identical(now, shiny::isolate(form_from()))) form_from(now)
+  }, priority = 1)
+  # (an equal form isn't sent again: the page keeps its fields)
+  output$page_form <- .send_if_new(shiny::renderUI({
     page_sheets()
     copy_ver()
-    id <- page_report()
+    id <- form_from()[[1L]]
     if (is.null(id)) return(NULL)
     pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t, lang)
-  })
+  }), page_marker)
   page_write <- function(p2) {
     if (is.null(p2)) return()
     rv$p <- p2
