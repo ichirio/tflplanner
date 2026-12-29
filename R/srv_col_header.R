@@ -540,6 +540,10 @@
     }
     keep <- function(r) {
       if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
+      # (a table drawn from an ARD its definition has left behind: said as
+      # old, 4-1-7-7.  Here, not in preview_now(): a press would draw the
+      # table twice)
+      if (!is.null(r$pages) && identical(preview_state(id), "outdated")) r$stale <- TRUE
       r
     }
     # a table of records, or one with parts: its content on its records
@@ -591,9 +595,6 @@
     id <- current()
     pv <- preview_d()
     if (!identical(pv$id, id) || isTRUE(pv$card_first)) pv <- preview()
-    # (a table drawn from an ARD its definition has left behind: said as old,
-    # 4-1-7-7)
-    if (!is.null(pv$pages) && identical(preview_state(id), "outdated")) pv$stale <- TRUE
     pv
   })
   # the page step's picture reads it here: a table made again with nothing

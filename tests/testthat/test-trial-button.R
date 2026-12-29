@@ -110,6 +110,35 @@ tb_change_by <- function(rv, id) {
   rv$ver <- rv$ver + 1L
 }
 
+test_that("a press draws the table once in each place that shows it", {
+  id <- sample_for_add()
+  drawn <- 0L
+  real <- preview_html
+  local_mocked_bindings(preview_html = function(...) {
+    drawn <<- drawn + 1L
+    real(...)
+  })
+  # (the preview alone: no program is run behind it)
+  local_mocked_bindings(.trial_texts_start = function(...) stop("not run here"))
+  shiny::testServer(server_for(id), {
+    press <- function(n) {
+      suppressWarnings(suppressMessages(session$setInputs(trial_run = n)))
+      for (i in 1:8) {
+        later::run_now(0.1)
+        suppressWarnings(suppressMessages(session$flushReact()))
+        session$elapse(100)
+      }
+    }
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    press(1)
+    drawn <<- 0L
+    press(2)
+    # (the content step and the page step, each on its pane and in its window)
+    expect_identical(drawn, 4L)
+  })
+  tb_clean(id)
+})
+
 test_that("a changed `by`: the preview and the RTF both say they are old, before the button", {
   id <- sample_for_add()
   tb_clean(id)
