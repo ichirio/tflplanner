@@ -225,23 +225,54 @@
   if (!identical(Sys.getenv("TESTTHAT"), "true")) {
     session$onFlushed(function() later::later(shared_warm_on, 0.3), once = TRUE)
   }
-  # (the study's templates read ahead once its screen is drawn, #1086: the
-  # dialog's first opening then reads none of them, .tpl_warm(); one a
-  # tick, the page answering between)
-  tpl_warm_on <- function(dir, nm = NULL) {
-    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
-    if (is.null(nm)) {
-      nm <- .tpl_warm_names(dir)
-    } else {
-      .tpl_warm_one(dir, nm[[1L]])
-      nm <- nm[-1L]
+  # What the other tabs show, made behind the first screen of a study opened:
+  # one queue, in the order the tabs are likely to be opened, a piece at a
+  # time, the page answering between.  A tab opened before its turn makes its
+  # own part itself.  A step gives TRUE when it has no piece left, "later" when it
+  # is to be asked again in a second.
+  behind_steps <- function(dir) {
+    # (`all`: what there is to do, asked when its turn comes; `one`: does one of it)
+    each <- function(all, one) {
+      left <- NULL
+      function() {
+        left <<- if (is.null(left)) as.list(all()) else .for_a_while(left, one)
+        !length(left)
+      }
     }
-    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05) else
-      later::later(function() tpl_setup_ahead(dir), 0.05)
+    list(
+      # Make a report's list: the ARD definitions' hashes, then the marks
+      hashes = each(function() .ard_hash_parts(current_study()), .ard_hash_part), marks = marks_ahead,
+      # the programs' states (Runs): a process started when they are not known
+      states = function() {
+        runs_wait()
+        TRUE
+      },
+      # the packages and the functions' definitions, when the study was opened
+      # before they were read; the table cards' definitions
+      shared = function() .warm_shared_one(study = TRUE),
+      cards = each(function() grep("^(table_plan|plan_)", tryCatch(names(tflspec::tfl_schema()), error = function(e) character()),
+                           value = TRUE),
+           function(fn) try(.schema_of(fn), silent = TRUE)),
+      # the study's templates (#1086: the dialog's first opening then reads
+      # none of them, .tpl_warm()); the setup files of a data step's result
+      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)),
+      # (what the figures' programs use comes from the process that works
+      # out the programs' states, when it runs)
+      wait = function() if (runs_wait()) "later" else TRUE,
+      setup = each(function() names(tpl_setup_make), tpl_setup_part))
+  }
+  behind_run <- function(dir, steps) {
+    if (session$isClosed() || !length(steps) || !identical(shiny::isolate(rv$study$path), dir)) {
+      return(invisible(NULL))
+    }
+    done <- .behind_timed(names(steps)[1L], shiny::isolate(steps[[1L]]()))
+    if (isTRUE(done)) steps <- steps[-1L]
+    later::later(function() behind_run(dir, steps), if (identical(done, "later")) 1 else 0.05)
+    invisible(NULL)
   }
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
-    session$onFlushed(function() later::later(function() tpl_warm_on(dir)), once = TRUE)
+    session$onFlushed(function() later::later(function() behind_run(dir, behind_steps(dir)), 0.3), once = TRUE)
   })
   tpl_modal_ui <- function() {
     # (the list as a tree: the kind's templates by what each extends, then
@@ -1698,21 +1729,6 @@
     f <- lapply(names(tpl_setup_make), tpl_setup_part)
     if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
   }
-  # Made ahead once the study's templates are read (tpl_warm_on()), one a
-  # tick: the first report opened then waits for none of them
-  tpl_setup_ahead <- function(dir, parts = c("study", "helpers", figs, "fig"),
-                              figs = .fig_setup_ids(shiny::isolate(rv$p))) {
-    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
-    # (what the figures' programs use, a figure at a time: recorded by the
-    # process that works out the programs' states, waited for when it runs)
-    if (isTRUE(.runs_state_bg_running(dir))) {
-      later::later(function() tpl_setup_ahead(dir, parts), 1)
-      return(invisible(NULL))
-    }
-    shiny::isolate(if (parts[[1L]] %in% names(tpl_setup_make)) tpl_setup_part(parts[[1L]]) else
-      .with_study_code(.fig_setup_libs(rv$p, parts[[1L]])))
-    if (length(parts) > 1L) later::later(function() tpl_setup_ahead(dir, parts[-1L]), 0.05)
-  }
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
@@ -1721,8 +1737,18 @@
                  rv$ard_ver %||% 0)
     list(id = id, code = tpl_data_code(), again = again)
   }), 800)
-  shiny::observeEvent(tpl_data_want(), {
+  # (its setup files name what the figures' programs use: while the process
+  # that works that out runs, it is waited for, R/runs_state_bg.R)
+  tpl_data_ready <- shiny::reactive({
     w <- tpl_data_want()
+    if (runs_wait()) {
+      shiny::invalidateLater(500)
+      shiny::req(FALSE)
+    }
+    w
+  })
+  shiny::observeEvent(tpl_data_ready(), {
+    w <- tpl_data_ready()
     old <- tpl_data_res()
     if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
     dc <- w$code

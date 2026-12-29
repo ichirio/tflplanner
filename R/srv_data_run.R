@@ -75,30 +75,18 @@
   })
 
   # -- results -------------------------------------------------------------
-  # Does the record of the programs' checksums vouch for the study's reports?
-  # Looked at once for a study opened, behind its list, a report at a time;
-  # the Runs tab opened before looks itself.  When it does not (a new
-  # install), an R process of its own works the states out
+  # Were the programs' states worked out with this install?  Looked at once
+  # for a study opened, behind its list, or by the first that needs them (the
+  # Runs tab, a data step's result).  When not, an R process of its own works
+  # them out; TRUE while it does
   runs_look <- new.env(parent = emptyenv())
-  # one more report looked at; TRUE when there is none left to look at
-  runs_look_one <- function() {
+  runs_wait <- function() {
     dir <- shiny::isolate(rv$study$path)
-    p <- shiny::isolate(rv$p)
     if (!identical(runs_look$dir, dir)) {
       runs_look$dir <- dir
-      runs_look$left <- .runs_state_ids(p)
+      if (!.runs_state_warm()) .runs_state_bg_start(shiny::isolate(current_study()))
     }
-    if (!length(runs_look$left)) return(TRUE)
-    if (.runs_state_known(p, runs_look$left[[1L]])) runs_look$left <- runs_look$left[-1L] else {
-      runs_look$left <- character()
-      .runs_state_bg_start(shiny::isolate(current_study()))
-    }
-    !length(runs_look$left)
-  }
-  runs_look_ahead <- function(dir) {
-    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
-    if (!runs_look_one()) later::later(function() runs_look_ahead(dir), 0.05)
-    invisible(NULL)
+    .runs_state_bg_running(dir)
   }
   status <- shiny::reactive({
     rv$status_ver
@@ -108,8 +96,7 @@
     # (the programs' states being worked out in the background: this tab has
     # the ring and takes no click till they stand; the rest of the app does
     # not wait, 8-7-7)
-    while (!runs_look_one()) {}
-    wait <- .runs_state_bg_running(rv$study$path)
+    wait <- runs_wait()
     if (!identical(wait, runs_look$wait)) session$sendCustomMessage("rp-runs-wait", wait)
     runs_look$wait <- wait
     if (wait) {

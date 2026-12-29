@@ -155,18 +155,23 @@
 # (as .tpl_study_dir() is told it).  The names read, invisibly; none when
 # the folder is not there or a template cannot be read.
 .tpl_warm <- function(dir) {
-  nm <- .tpl_warm_names(dir)
+  nm <- if (!is.null(dir)) .tpl_warm_names(dir)
   for (n in nm) .tpl_warm_one(dir, n)
   invisible(nm)
 }
 # (the app reads them one a tick, so that a click is answered between:
-# all of them in one go held the page about 1.5 s, #1203)
-.tpl_warm_names <- function(dir) {
-  if (is.null(dir) || !dir.exists(dir)) return(character())
-  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
-  if (is.data.frame(tp)) tp$name else character()
+# all of them in one go held the page about 1.5 s, #1203; their names are the
+# files', no definition read for them.  `dir` NULL: the installed series')
+.tpl_warm_files <- function(dir) {
+  if (!is.null(dir) && !dir.exists(dir)) return(character())
+  s <- (if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir))()
+  s <- s[!duplicated(s$name), , drop = FALSE]
+  f <- lapply(s$path, function(p) sort(list.files(tflspec::.series_templates_dir(p), "\\.yml$", full.names = TRUE)))
+  stats::setNames(unlist(f), paste0(rep(s$name, lengths(f)), "/", sub("\\.yml$", "", basename(as.character(unlist(f))))))
 }
-.tpl_warm_one <- function(dir, name) {
+.tpl_warm_names <- function(dir) names(.tpl_warm_files(dir))
+.tpl_warm_one <- function(dir, name, file = .tpl_copy_file(dir, name)) {
+  tryCatch(.tpl_series_head(name, file, dir), error = function(e) NULL)
   tryCatch(.arg_defs(template = name, study_dir = dir), error = function(e) NULL)
   # (its data rows too: the dialog and the data step read them)
   tryCatch(.tpl_data_def_rows(name, dir), error = function(e) NULL)

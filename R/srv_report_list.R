@@ -45,15 +45,13 @@
     attr(d, "seq") <- mark_clock$n
     d
   })
-  # Made ahead while the study's list is on the screen, a few reports at a
-  # time, the page answering between: Make a report opened ends what is left
-  marks_ahead <- function(dir) {
-    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
-    if (shiny::isolate(reports_seen())) return(runs_look_ahead(dir))
+  # Made ahead behind the study's list (behind_run()), a few reports at a
+  # time: Make a report opened ends what is left.  TRUE: none left
+  marks_ahead <- function() {
+    if (shiny::isolate(reports_seen())) return(TRUE)
     marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = shiny::isolate(rv$status_ver),
                                           was = marks_memo$rows, secs = 0.1)
-    later::later(function() if (length(marks_memo$rows$todo)) marks_ahead(dir) else runs_look_ahead(dir), 0.05)
-    invisible(NULL)
+    !length(marks_memo$rows$todo)
   }
   # The rows as the list at the left (and the Check tab's) shows them: a moment after an edit or a
   # save, when what was edited is on the screen (every report's row is worked

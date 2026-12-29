@@ -93,6 +93,9 @@ html.rp-ring body::before { visibility: visible; }
    (rp-starting, .updating_js): nothing to click before what it needs is there */
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
 html.rp-starting body::before { visibility: visible; }
+/* ... and while a study is opened, till its list has its rows (rp-opening) */
+html.rp-opening body::after { visibility: visible; background: rgba(255,255,255,.35); }
+html.rp-opening body::before { visibility: visible; }
 /* the Runs tab while its reports' states are worked out by another process
    (rp-runs-wait, .updating_js): the mark, and no click in the tab; the other
    tabs can be opened */

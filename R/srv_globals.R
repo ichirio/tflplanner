@@ -30,7 +30,7 @@ utils::globalVariables(c(
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
   "preview_button", "preview_now", "program_text", "read_grid",
   "refresh_marks", "report_kind", "review_counts", "review_hold",
-  "review_jump", "review_now", "run_marks", "runs_look_ahead", "session", "st_arg_default",
+  "review_jump", "review_now", "run_marks", "runs_wait", "session", "st_arg_default",
   "st_conditions", "st_default", "st_drawn", "st_id", "st_kind",
   "st_method", "st_parent_of", "st_problems", "st_role", "st_row",
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",

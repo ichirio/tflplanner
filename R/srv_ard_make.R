@@ -7,23 +7,8 @@
   shiny::observeEvent(input$fetch2, do_preview())
   # the R a preview runs in, started as the study opens (and again after
   # each preview): its wait is not the person's (R/preview_worker.R)
-  # -- and what a first preview reads once, read once the page is drawn:
-  # the ARD definition read and checked, then the table cards' argument
-  # definitions, one a tick (each about 0.07 s: the page answers between)
-  warm_cards <- function(fns) {
-    if (!length(fns) || session$isClosed()) return(invisible(NULL))
-    try(.schema_of(fns[[1L]]), silent = TRUE)
-    later::later(function() warm_cards(fns[-1L]), 0.05)
-  }
-  shiny::observeEvent(rv$study$path, {
-    .pv_worker_start(rv$study$path)
-    later::later(function() {
-      if (session$isClosed()) return()
-      shiny::withReactiveDomain(session, shiny::isolate(try(ard_valid(), silent = TRUE)))
-      fns <- tryCatch(names(tflspec::tfl_schema()), error = function(e) character())
-      warm_cards(grep("^(table_plan|plan_)", fns, value = TRUE))
-    }, 1)
-  })
+  # -- what a first preview reads once is read behind_run(), too
+  shiny::observeEvent(rv$study$path, .pv_worker_start(rv$study$path))
   session$onSessionEnded(.pv_worker_stop)
   output$ard_summary <- shiny::renderUI({
     m <- meta_of(current())

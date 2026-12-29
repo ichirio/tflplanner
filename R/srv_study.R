@@ -1740,7 +1740,10 @@
       if (!is.null(note)) notify(t(note), "warning")
       rv$studies_ver <- rv$studies_ver + 1L
       # (`then`: from the message of an AI send that ended, its result)
-      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else bslib::nav_select("nav", "outputs")
+      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else {
+        session$sendCustomMessage("rp-opening", TRUE)
+        bslib::nav_select("nav", "outputs")
+      }
     }
   }
   see_ai_job <- function() {

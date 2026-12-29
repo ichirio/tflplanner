@@ -146,13 +146,13 @@
   })
   # The ARD's state, on hover over a report's data, as the ARD step has it
   # (worked out once, for both): told after the table is drawn.  Each report's
-  # definition is hashed for it: a few reports a tick, the page answering
+  # definition is hashed for it, a little at a time, the page answering
   # between; another list drawn meanwhile starts its own
   ard_tips_n <- 0L
-  ard_tips_on <- function(n, ids) {
+  ard_tips_on <- function(n, parts = shiny::isolate(.ard_hash_parts(current_study()))) {
     if (session$isClosed() || !identical(n, ard_tips_n) || !shiny::isolate(has_study())) return(invisible(NULL))
-    if (length(ids)) {
-      left <- .ard_hash_ahead(shiny::isolate(current_study()), ids)
+    if (length(parts)) {
+      left <- .for_a_while(parts, .ard_hash_part)
       later::later(function() ard_tips_on(n, left), 0.05)
       return(invisible(NULL))
     }
@@ -164,16 +164,14 @@
           paste("ARD:", t(unname(.ard_state_labels[st$state]))), st$output_id)))
       }
     })
-    # (then the marks of Make a report's list, the next tab to open)
-    marks_ahead(shiny::isolate(rv$study$path))
+    invisible(NULL)
   }
   shiny::observe({
     shiny::req(on_list(), has_study())
     outputs_view()
     p_ard()
-    ids <- .ard_report_ids(shiny::isolate(rv$p))
     n <- ard_tips_n <<- ard_tips_n + 1L
-    session$onFlushed(function() later::later(function() ard_tips_on(n, ids), 0.05), once = TRUE)
+    session$onFlushed(function() later::later(function() ard_tips_on(n), 0.05), once = TRUE)
   }, priority = -20)
   output$outputs <- DT::renderDT({
     # (drawn for its own page only: a report added there opens the builder,

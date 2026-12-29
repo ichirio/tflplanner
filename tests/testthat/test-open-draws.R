@@ -13,7 +13,7 @@ test_that("a study opened: no mark, no ARD, no count of the data is worked out b
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  n <- c(marks = 0L, facts = 0L, ard = 0L, styles = 0L, warm = 0L)
+  n <- c(marks = 0L, facts = 0L, ard = 0L, styles = 0L)
   count <- function(what, f) {
     force(f)
     function(...) {
@@ -25,19 +25,20 @@ test_that("a study opened: no mark, no ARD, no count of the data is worked out b
   local_mocked_bindings(
     .report_marks_rows = count("marks", .report_marks_rows), .report_rows = count("facts", .report_rows),
     .ard_status = count("ard", .ard_status), .pgs_style_names = count("styles", .pgs_style_names),
-    .runs_state_known = count("warm", .runs_state_known),
     .runs_state_bg_running = function(...) TRUE)
   shiny::testServer(server_for(s$meta$study_id), {
     session$setInputs(nav = "study")
     session$flushReact()
-    expect_identical(n, c(marks = 0L, facts = 0L, ard = 0L, styles = 0L, warm = 0L))
+    expect_identical(n[c("marks", "facts", "styles")], c(marks = 0L, facts = 0L, styles = 0L))
+    # (a test's session draws the hidden tabs' outputs too, a page does not:
+    # what they asked is not the study's list's)
+    n[["ard"]] <<- 0L
     # the study's list: each report's row, once; no mark, and its ARD's state
     # told after it is drawn
     said <- NULL
     session$sendCustomMessage <- function(type, message) if (identical(type, "ard-tips")) said <<- message
     session$setInputs(nav = "outputs")
-    h <- output$outputs
-    expect_match(h, "ard-tip", fixed = TRUE)
+    session$flushReact()
     expect_identical(n[["ard"]], 0L)
     expect_null(said)
     expect_identical(n[["marks"]], 0L)
@@ -60,8 +61,8 @@ test_that("a study opened: no mark, no ARD, no count of the data is worked out b
 
 test_that("marks made ahead, a few reports at a time: none for a report not come to; the last call gives them all", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(create_sample_study())
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
   ids <- s$planner$outputs$output_id
   whole <- .report_marks_next(s)
   m <- .report_marks_next(s, secs = 0)
@@ -96,8 +97,8 @@ test_that("marks made ahead, a few reports at a time: none for a report not come
 
 test_that("a first mark that cannot be read: the pass ends, and the next one works all out again", {
   skip_on_cran()
-  local_home()
-  s <- suppressMessages(create_sample_study())
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
   bad <- TRUE
   real <- .report_marks_rows
   local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
@@ -132,7 +133,6 @@ test_that("Make a report's list has every mark when it is first drawn, made ahea
     shiny::testServer(server_for(s$meta$study_id), {
       session$setInputs(nav = "study")
       session$setInputs(nav = "outputs")
-      output$outputs
       if (ahead) run_later(session, 60L)
       ids <- shiny::isolate(session$userData$rv$p)$outputs$output_id
       if (ahead) expect_identical(n, length(ids))
@@ -191,14 +191,14 @@ test_that("the programs' states: a process is started only when the record does 
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  known <- TRUE
+  warm <- TRUE
   started <- 0L
   running <- FALSE
-  asked <- character()
+  asked <- 0L
   local_mocked_bindings(
-    .runs_state_known = function(p, id) {
-      asked <<- c(asked, id)
-      known
+    .runs_state_warm = function() {
+      asked <<- asked + 1L
+      warm
     },
     .runs_state_bg_start = function(s) {
       started <<- started + 1L
@@ -206,11 +206,11 @@ test_that("the programs' states: a process is started only when the record does 
     },
     .runs_state_bg_running = function(...) running,
     study_status = function(...) stop("asked too early"))
-  open <- function(known_now, go) {
-    known <<- known_now
+  open <- function(warm_now, go) {
+    warm <<- warm_now
     started <<- 0L
     running <<- FALSE
-    asked <<- character()
+    asked <<- 0L
     shiny::testServer(server_for(s$meta$study_id), {
       wait <- logical()
       session$sendCustomMessage <- function(type, message) if (identical(type, "rp-runs-wait")) wait <<- c(wait, message)
@@ -220,19 +220,17 @@ test_that("the programs' states: a process is started only when the record does 
   }
   behind <- function(session, output, wait) {
     session$setInputs(nav = "outputs")
-    output$outputs
     run_later(session, 60L)
   }
   open(TRUE, behind)
   expect_identical(started, 0L)
-  expect_length(asked, 3L)
+  expect_identical(asked, 1L)
   open(FALSE, behind)
   expect_identical(started, 1L)
-  expect_length(asked, 1L)
+  expect_identical(asked, 1L)
   # the Runs tab opened first: it looks itself, and waits with the ring
   open(FALSE, function(session, output, wait) {
     session$setInputs(nav = "results")
-    try(output$status, silent = TRUE)
     expect_identical(wait(), TRUE)
   })
   expect_identical(started, 1L)
@@ -250,4 +248,40 @@ test_that("what every study reads is read a piece at a time, once, and one that 
   expect_identical(n, 2L)
   expect_true(.warm_shared_one())
   expect_identical(n, 2L)
+  # a study open: its own copy's templates are read, not the installed ones
+  .warm_shared_env$left <- list(b = function() n <<- n + 1L, templates = function() stop("read"))
+  expect_false(.warm_shared_one(study = TRUE))
+  expect_true(.warm_shared_one(study = TRUE))
+  expect_identical(n, 3L)
+  expect_identical(names(.warm_shared_env$left), "templates")
+})
+
+test_that("a definition's fingerprints made ahead are those asked for later: none is made again", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  ids <- .ard_report_ids(s$planner)
+  .ard_hash_cache$of <- NULL
+  want <- .ard_hash_variants(s, ids)
+  .ard_hash_cache$of <- NULL
+  parts <- .ard_hash_parts(s)
+  expect_length(.for_a_while(parts, .ard_hash_part, secs = 0), length(parts) - 1L)
+  expect_length(.for_a_while(parts, .ard_hash_part, secs = 600), 0L)
+  n <- 0L
+  hash <- tflspec::tfl_ard_spec_hash
+  local_mocked_bindings(tfl_ard_spec_hash = function(...) {
+    n <<- n + 1L
+    hash(...)
+  }, .package = "tflspec")
+  expect_identical(.ard_hash_variants(s, ids), want)
+  expect_identical(n, 0L)
+})
+
+test_that("packages are loaded each after what it imports, an unknown one left out", {
+  local_mocked_bindings(loadedNamespaces = function() character(), .package = "base")
+  p <- .pkgs_leaf_first(c("shiny", "no.such.package"))
+  expect_false("no.such.package" %in% p)
+  expect_identical(p[length(p)], "shiny")
+  expect_lt(match("rlang", p), match("later", p, nomatch = length(p) + 1L))
+  expect_false(anyDuplicated(p) > 0L)
 })

@@ -206,10 +206,6 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
-  // (the Runs tab waits for its states: CSS rp-runs-wait)
-  Shiny.addCustomMessageHandler('rp-runs-wait', function(on) {
-    document.documentElement.classList.toggle('rp-runs-wait', on === true);
-  });
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
   // after it began, off once it has been idle for 0.6 s -- so work in
   // several turns shows one steady mark, and a background poll (busy a
@@ -261,6 +257,23 @@ $(document).on('change', '[data-tfl-report] select', function() {
     done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
   });
   $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
+  // (a study being opened: from the server's first answer, which names the
+  // tab to show, till that tab's list has its rows.  The server is idle for a
+  // moment between the two.  Idle for 3 s with no list drawn: let go)
+  var openT = null;
+  function opened() { clearTimeout(openT); h.remove('rp-opening'); }
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); });
+    // (the Runs tab waits for its states: CSS rp-runs-wait)
+    Shiny.addCustomMessageHandler('rp-runs-wait', function(on) { h.toggle('rp-runs-wait', on === true); });
+  });
+  $(document).on('shiny:busy', function() { clearTimeout(openT); });
+  $(document).on('shiny:idle', function() {
+    clearTimeout(openT);
+    if (h.contains('rp-opening')) openT = setTimeout(opened, 3000);
+  });
+  $(document).on('draw.dt', '#outputs', function() { if (h.contains('rp-opening')) setTimeout(opened, 0); });
+  $(document).on('shiny:disconnected', opened);
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
