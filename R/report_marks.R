@@ -48,6 +48,34 @@
   x
 }
 
+# The reports whose own files are the ones that differ between two
+# .marks_files(): a report's file, its report and ARD programs.  character()
+# for none; NULL for "all": any other file, the runs' index, the folder
+.marks_touched <- function(study, was, now) {
+  if (identical(was, now)) return(character())
+  if (is.null(was) || !identical(was[1:2], now[1:2])) return(NULL)
+  stamp <- function(x) stats::setNames(paste(x[[3L]][[2L]], x[[3L]][[3L]]), x[[3L]][[1L]])
+  a <- stamp(was)
+  b <- stamp(now)
+  k <- union(names(a), names(b))
+  f <- k[!mapply(identical, unname(a[k]), unname(b[k]))]
+  p <- study$planner
+  lay <- study_layout()
+  ids <- p$outputs$output_id
+  own <- function(f) {
+    name <- sub("[.][^.]*$", "", basename(f))
+    for (id in ids[ids %in% c(name, sub("^ard_", "", name))]) {
+      if (identical(f, file.path(study$path, tflspec::.study_path("outputs"), paste0(id, ".yml"))) ||
+          identical(f, file.path(study$path, lay[["programs_ard"]], .ard_prog_name(id))) ||
+          identical(f, file.path(study$path, lay[["programs_tfl"]], report_info(p, id)$program))) return(id)
+    }
+    NA_character_
+  }
+  out <- vapply(f, own, "", USE.NAMES = FALSE)
+  if (anyNA(out)) return(NULL)
+  unique(out)
+}
+
 # The reports whose rows may differ between two planners: character() for
 # none, NULL for "all, or it cannot be told".  The view's own rows
 # (.body_changed_reports()) and the spec's reports, both.  A report added or
@@ -133,9 +161,11 @@
   reads <- function(ids) lapply(stats::setNames(nm = ids), function(i)
     tryCatch(.report_ard_ids(p, i, makes), error = function(e) i))
   redo <- NULL
-  if (!is.null(was) && !is.null(makes) && identical(was$ard, ard) && identical(was$ver, ver) &&
-      identical(was$files, files) && identical(was$at, at)) {
+  touched <- if (!is.null(was)) .marks_touched(study, was$files, files)
+  if (!is.null(was) && !is.null(makes) && !is.null(touched) && identical(was$ard, ard) &&
+      identical(was$ver, ver) && identical(was$at, at)) {
     redo <- .marks_changed(p, was$p)
+    if (!is.null(redo)) redo <- union(redo, touched)
   }
   if (is.null(redo)) {
     rd <- reads(all)

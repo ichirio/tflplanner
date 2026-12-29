@@ -83,13 +83,23 @@ test_that("a change of anything shared works out every row", {
   x$meta$title <- "Another title"
   all_again(x, what = "the study's fields")
   all_again(s, ver = 2L, what = "what the caller counts")
-  # each file a mark reads: a program, what it sources, the series, the
-  # preview's log
-  for (f in c(list.files(file.path(s$path, "programs"), "[.]R$", recursive = TRUE, full.names = TRUE)[1:2],
-              list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L])) {
+  # a file of the series is every report's
+  m <- .report_marks_next(s)
+  f <- list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L]
+  Sys.setFileTime(f, Sys.time() + 60)
+  all_again(s, what = f)
+  # a report's own file -- its program, its definition -- is its row's (and
+  # theirs that read its ARD)
+  one <- ids[1L]
+  for (f in c(file.path(s$path, study_layout()[["programs_tfl"]], report_info(s$planner, one)$program),
+              file.path(s$path, "spec", "outputs", paste0(one, ".yml")))) {
+    expect_true(file.exists(f), info = f)
     m <- .report_marks_next(s)
     Sys.setFileTime(f, Sys.time() + 60)
-    all_again(s, what = f)
+    n <- 0L
+    got <- .report_marks_next(s, was = m)
+    expect_true(n >= 1L && n < length(ids), info = f)
+    expect_equal(got$d, real(s, ids, TRUE), info = f)
   }
   m <- .report_marks_next(s)
   log <- file.path(s$path, study_layout()[["logs_preview"]], "new.log")
