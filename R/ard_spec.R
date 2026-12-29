@@ -8,8 +8,13 @@
 # standards' (sheets ard_methods and ard_statistics); every call to the
 # engine passes them.
 
-# the sheets of an ARD definition and their columns (tflspec's)
-.ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
+# the sheets of an ARD definition and their columns (tflspec's: the same as
+# long as it is loaded, so made once -- a report written asks some 30 times)
+.ard_sheets <- function() {
+  if (is.null(.ard_sheets_made$cols)) .ard_sheets_made$cols <- lapply(tflspec::tfl_ard_spec_template(), names)
+  .ard_sheets_made$cols
+}
+.ard_sheets_made <- new.env(parent = emptyenv())
 
 # A part of the inputs the reports and their programs use (canon 12-09,
 # 12-12): while a study is open (.use_study()), the study's copy of its
