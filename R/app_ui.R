@@ -962,7 +962,7 @@ app_ui <- function(lang = "en") {
     # the study's data in one place: on the left what there is (files, ARDs,
     # definitions), on the right the one chosen
     bslib::nav_panel(
-      t("Data"), value = "data", `data-rp-forms` = "study",
+      t("Data"), value = "study_data", `data-rp-forms` = "study",
       bslib::navset_pill_list(
         id = "data_nav", widths = c(2, 10), well = FALSE,
         bslib::nav_item(shiny::div(class = "small text-muted fw-bold mt-2 px-2", t("Files and datasets"))),

@@ -130,14 +130,14 @@ test_that("the Data tab puts the files without a row into the catalog once, and 
     expect_false(any(grepl("adsl", rv$p$ard$datasets$path)))
     session$setInputs(nav = "outputs")
     expect_false(any(grepl("adsl", rv$p$ard$datasets$path)))
-    session$setInputs(nav = "data")
+    session$setInputs(nav = "study_data")
     expect_true(all(c("data/adam/adsl.rds", "data/sdtm/dm.rds") %in% rv$p$ard$datasets$path))
     expect_true("In the data catalog now: ADSL, DM" %in% vapply(notes(), function(x) x$text, ""))
     # a row the user took away is not put back by opening the tab again
     rv$p$ard$datasets <- rv$p$ard$datasets[rv$p$ard$datasets$path != "data/sdtm/dm.rds", ,
                                            drop = FALSE]
     session$setInputs(nav = "outputs")
-    session$setInputs(nav = "data")
+    session$setInputs(nav = "study_data")
     expect_false("data/sdtm/dm.rds" %in% rv$p$ard$datasets$path)
     # no dataset chosen: a hint; one chosen: its size and first rows
     expect_match(output$data_dim$html, "Click a dataset in the list", fixed = TRUE)

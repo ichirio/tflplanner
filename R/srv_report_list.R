@@ -441,7 +441,7 @@
   on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
-    # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
+    # (`adata`: the analysis data, step 1)
     step <- switch(where, adata = "data", ard = "ard",
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)
