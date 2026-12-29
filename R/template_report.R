@@ -2330,6 +2330,40 @@ $(document).on('shiny:connected', function() {
   unique(vapply(Filter(length, m), `[[`, "", 2L))
 }
 
+# The setup files ONE report's code `run` sources, by the paths it sources them
+# at (each its lines), as a save would write them now -- the saved ones may be
+# older than the study's data.  The study's setup and the helpers; the figures'
+# file only when `run` sources it, with this report's packages alone: no other
+# figure's program is made (a save, and a run of all, write it for every figure:
+# .fig_setup_code()).  `kept`: an environment of the caller's, where the files
+# stay until the study, the company's standards or the code options change.
+# One that cannot be written: none of them (list()), the saved ones run and the
+# save says why.
+.report_setup_files <- function(p, meta, output_id, run, kept = new.env(parent = emptyenv())) {
+  key <- list(p, meta, company_standards(), .code_context$opts)
+  if (!identical(kept$key, key)) {
+    kept$key <- key
+    kept$files <- list()
+  }
+  made <- function(name, path, code) {
+    if (is.null(kept$files[[name]])) {
+      kept$files[[name]] <- tryCatch(stats::setNames(list(.with_study_code(code())), path),
+                                     error = function(e) FALSE)
+    }
+    kept$files[[name]]
+  }
+  f <- list(
+    made("study", .study_setup_path(), function() {
+      i <- .study_setup_inputs(p)
+      study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+    }),
+    made("helpers", .study_helpers_path(), study_helpers_code),
+    if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) {
+      made(paste("fig", output_id), .fig_setup_path(), function() .fig_setup_code(p, output_id))
+    })
+  if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
+}
+
 # The datasets a report's data rows' code makes: `run` (the program up to
 # the end of that code) run as the program runs -- in another R, from the
 # study folder -- and each data frame `targets` names, as list(rows,

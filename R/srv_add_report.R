@@ -1706,35 +1706,8 @@
     j <- shiny::isolate(tpl_data_job())
     if (!is.null(j)) .report_data_glance_drop(j$job)
   })
-  # (the setup files the report's code `run` sources, as a save would write
-  # them now -- the saved ones may be older than the study's data --, by their
-  # paths: written again only when the study changed.  The figures' one with
-  # this report's packages alone: no other figure's program is made for it)
-  tpl_setup_kept <- list(key = NULL, files = list())
-  tpl_setup_make <- list(
-    study = function() {
-      i <- .study_setup_inputs(rv$p)
-      stats::setNames(list(study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)),
-                      .study_setup_path())
-    },
-    helpers = function() stats::setNames(list(study_helpers_code()), .study_helpers_path()),
-    fig = function(id) stats::setNames(list(.fig_setup_code(rv$p, id)), .fig_setup_path()))
-  # (one that cannot be written: none of them, the saved ones run)
-  tpl_setup_part <- function(part, ...) {
-    kept <- paste(c(part, ...), collapse = " ")
-    key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
-    if (!identical(tpl_setup_kept$key, key)) tpl_setup_kept <<- list(key = key, files = list())
-    if (is.null(tpl_setup_kept$files[[kept]])) {
-      tpl_setup_kept$files[[kept]] <<- tryCatch(.with_study_code(tpl_setup_make[[part]](...)),
-                                                error = function(e) FALSE)
-    }
-    tpl_setup_kept$files[[kept]]
-  }
-  tpl_setup_now <- function(id, run) {
-    f <- c(list(tpl_setup_part("study"), tpl_setup_part("helpers")),
-           if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) list(tpl_setup_part("fig", id)))
-    if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
-  }
+  # (the study's setup files, written again only when the study changed)
+  tpl_setup_kept <- new.env(parent = emptyenv())
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
@@ -1763,7 +1736,7 @@
         names(d) <- make.names(tolower(names(d)))
         d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
         job <- .report_data_glance_start(current_study(), w$id, run, dc$targets, data = d, at = at,
-                                         setup = tpl_setup_now(w$id, run))
+                                         setup = .report_setup_files(rv$p, rv$study$meta, w$id, run, tpl_setup_kept))
         if (is.null(job)) .report_data_glance_end(NULL) else {
           tpl_data_job(list(want = w, job = job))
           # (this report's made before stay while it runs)

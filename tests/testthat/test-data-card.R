@@ -557,6 +557,43 @@ test_that("in the app: a data step's result makes no other report's program for 
   })
 })
 
+test_that("the setup files of one report are kept until the study changes, never an old one", {
+  dc_server_report("TDC9")
+  s <- open_study("TDC9")
+  made <- character()
+  setup <- study_setup_code
+  fig <- .fig_setup_code
+  local_mocked_bindings(
+    study_setup_code = function(...) {
+      made <<- c(made, "study")
+      setup(...)
+    },
+    .fig_setup_code = function(p, ids) {
+      made <<- c(made, ids)
+      fig(p, ids)
+    })
+  kept <- new.env()
+  files <- function(p, id, run) .report_setup_files(p, s$meta, id, run, kept)
+  src <- sprintf("source(\"%s\")", .fig_setup_path())
+  a <- files(s$planner, "A", "x <- 1")
+  expect_named(a, c(.study_setup_path(), .study_helpers_path()))
+  expect_identical(files(s$planner, "B", "x <- 1"), a)
+  expect_identical(made, "study")
+  # (a figure's: its own packages alone, once)
+  figs <- .fig_setup_ids(s$planner)[1:2]
+  for (id in c(figs, figs)) expect_named(files(s$planner, id, src), c(names(a), .fig_setup_path()))
+  expect_identical(made, c("study", figs))
+  # another definition: made anew, with what it says now
+  p <- s$planner
+  p$setup <- "changed_setup <- 1"
+  b <- files(p, "A", "x <- 1")
+  expect_identical(made, c("study", figs, "study"))
+  expect_true(any(grepl("changed_setup <- 1", b[[1L]], fixed = TRUE)))
+  # one that cannot be written: none, the saved ones run
+  local_mocked_bindings(study_setup_code = function(...) stop("no"))
+  expect_identical(.report_setup_files(p, s$meta, "A", "x <- 1"), list())
+})
+
 test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
   withr::local_options(tflplanner.steps_late = TRUE)
   dc_server_report("TDC6")
