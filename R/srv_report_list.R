@@ -34,7 +34,9 @@
     # their files
     # (study_status() writes every program again: slow for a big study)
     # (the rows of the reports an edit changed alone, R/report_marks.R)
-    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), seen, rv$status_ver,
+    # (an edit's bump of the status is no change outside: .status_edited())
+    outside <- rv$status_ver - (shiny::isolate(rv$status_edits) %||% 0L)
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), seen, outside,
                                           marks_memo$rows)
     d <- marks_memo$rows$d
     mark_clock$n <- mark_clock$n + 1

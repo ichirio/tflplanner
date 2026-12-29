@@ -32,12 +32,35 @@
   file.path(root, unique(unlist(lapply(f, .program_sources))))
 }
 
+# A view without the rows of the reports `ids` (added or gone: their own,
+# which no other report's row is made from)
+.marks_without <- function(x, ids) {
+  if (!length(ids)) return(x)
+  if (is.data.frame(x)) {
+    if (!"output_id" %in% names(x)) return(x)
+    x <- x[!x$output_id %in% ids, , drop = FALSE]
+    rownames(x) <- NULL
+    return(x)
+  }
+  if (!is.list(x)) return(x)
+  x[] <- lapply(x, .marks_without, ids)
+  if (!is.null(x$fig_designs)) x$fig_designs <- x$fig_designs[!names(x$fig_designs) %in% ids]
+  x
+}
+
 # The reports whose rows may differ between two planners: character() for
 # none, NULL for "all, or it cannot be told".  The view's own rows
-# (.body_changed_reports()) and the spec's reports, both.
+# (.body_changed_reports()) and the spec's reports, both.  A report added or
+# gone is one of them; the others in another order are "all".
 .marks_changed <- function(p, was) {
   a <- .planner_body(p)
   b <- .planner_body(was)
+  now <- a$outputs$output_id
+  old <- b$outputs$output_id
+  new <- setdiff(now, old)
+  gone <- setdiff(old, now)
+  a <- .marks_without(a, new)
+  b <- .marks_without(b, gone)
   ids <- character()
   if (!identical(a, b)) {
     # (any error: it cannot be told, so all)
@@ -47,13 +70,48 @@
   }
   sa <- p$spec
   sb <- was$spec
+  ids <- unique(c(ids, new, gone))
   if (identical(sa, sb)) return(ids)
   # (what else a spec holds -- its text, its base -- is no part of a mark;
   # its study is, with every report's object)
-  if (is.null(sa) || is.null(sb) || !identical(sa$study, sb$study) ||
-      !identical(names(sa$outputs), names(sb$outputs))) return(NULL)
-  o <- names(sa$outputs)
-  union(ids, o[!vapply(o, function(i) identical(sa$outputs[[i]], sb$outputs[[i]]), NA)])
+  if (is.null(sa) || is.null(sb)) return(NULL)
+  # (the study but for the TOC's entries, each its report's own)
+  shared <- function(s) {
+    x <- s$study
+    x$toc$outputs <- NULL
+    x
+  }
+  if (!identical(shared(sa), shared(sb))) return(NULL)
+  # each report's object and TOC entry, by ID; the order is the list's own
+  # (.body_changed_reports() above)
+  entries <- function(s) {
+    e <- s$study$toc$outputs %||% list()
+    stats::setNames(e, vapply(e, function(i) as.character(i$id %||% ""), ""))
+  }
+  differ <- function(a, b) {
+    k <- union(names(a), names(b))
+    k[!vapply(k, function(i) identical(a[[i]], b[[i]]), NA)]
+  }
+  unique(c(ids, differ(sa$outputs, sb$outputs), differ(entries(sa), entries(sb))))
+}
+
+# An edit of one report: what reads the statuses hears it, and it is counted,
+# so that the marks' memo can tell it from a change outside the definition (a
+# run ended, a file written) -- an edit's own change it finds in the planner
+.status_edited <- function(rv) {
+  shiny::isolate({
+    rv$status_ver <- rv$status_ver + 1L
+    rv$status_edits <- (rv$status_edits %||% 0L) + 1L
+  })
+}
+
+# What a mark is made from besides the planner and the study's files: the
+# packages, the code options, the company's catalogs and tflspec's methods
+.marks_outside <- function() {
+  libs <- .libPaths()
+  methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
+  list(libs, .came_at(libs), .code_context$opts, .code_hash_rec$builds,
+       .std_ard_statistics(), .std_ard_methods(), .files_stamp(methods))
 }
 
 # The rows (`d`) and what they were made from; `was`: what this gave before.
@@ -63,7 +121,7 @@
   p <- study$planner
   # safe: only which reports there are is read
   all <- p$outputs$output_id
-  ver <- list(ver, study$meta)
+  ver <- list(ver, study$meta, .marks_outside())
   files <- .marks_files(study)
   # (the programs as they were source the same files)
   src <- if (!is.null(was) && identical(was$files, files)) was$src else .marks_sourced(study$path)
@@ -76,7 +134,7 @@
     tryCatch(.report_ard_ids(p, i, makes), error = function(e) i))
   redo <- NULL
   if (!is.null(was) && !is.null(makes) && identical(was$ard, ard) && identical(was$ver, ver) &&
-      identical(was$files, files) && identical(was$at, at) && identical(was$makes, makes)) {
+      identical(was$files, files) && identical(was$at, at)) {
     redo <- .marks_changed(p, was$p)
   }
   if (is.null(redo)) {
@@ -85,11 +143,18 @@
   } else {
     rd <- was$reads
     d <- was$d
+    # (a report added or gone, or an ARD: any report may read another now)
+    moved <- !identical(all, d$output_id) || !identical(was$makes, makes)
+    if (moved) rd <- reads(all) else if (length(redo)) rd[redo] <- reads(redo)
+    if (moved || length(redo)) {
+      redo <- all[vapply(all, function(i) i %in% redo || !identical(rd[[i]], was$reads[[i]]) ||
+                           any(c(rd[[i]], was$reads[[i]]) %in% redo), NA)]
+      d <- d[match(all, d$output_id), , drop = FALSE]
+      rownames(d) <- NULL
+    }
     if (length(redo)) {
-      rd[redo] <- reads(redo)
-      redo <- all[all %in% redo | vapply(rd[all], function(r) any(r %in% redo), NA)]
       new <- .report_marks_rows(study, redo, ard)
-      k <- match(redo, d$output_id)
+      k <- match(redo, all)
       for (cn in names(d)) d[[cn]][k] <- new[[cn]]
     }
   }
