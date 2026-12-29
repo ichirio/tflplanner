@@ -307,7 +307,7 @@ srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
 srv_figure_page.R,swallowed,1
-srv_figure_page.R,tables,14
+srv_figure_page.R,tables,13
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3
