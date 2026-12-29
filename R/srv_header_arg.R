@@ -39,10 +39,15 @@
     pv <- tryCatch(preview_now(), error = function(e) NULL)
     if (isTRUE(pv$waiting)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
   })
+  # (only while the step it is drawn in is open: till then the header stays
+  # the one read last, and is no one's to write, hda_write())
+  hda_seen <- function(h) !isTRUE(tpl_late()) || identical(input$step %||% "data", .tpl_arg_section(h$name, h$a))
   # (before the header is read below)
   hda_src <- .changed_only(function() {
     h <- hda_of(current())
-    if (!is.null(h)) c(h, list(page = hda_page()))
+    if (is.null(h)) return(NULL)
+    if (!hda_seen(h)) return(shiny::isolate(hda_src()))
+    c(h, list(page = hda_page()))
   }, priority = 1)
   # (no reader of `ver` itself: it would run again for its own draw)
   hda_draw <- function() hda$ver <- shiny::isolate(hda$ver) + 1L
@@ -164,7 +169,7 @@
   # columns need is not written: said, and drawn as it was
   hda_write <- function(lines, draw = FALSE, sel = NULL) {
     h <- hda_of(current())
-    if (is.null(h) || isTRUE(hda_was$wait) || !identical(h$iid, hda$key)) return()
+    if (is.null(h) || isTRUE(hda_was$wait) || !identical(h$iid, hda$key) || !identical(h$id, hda_was$src$id)) return()
     cells <- .header_list(header_write(lines))
     if (!identical(cells, hda_was$cells)) {
       fit <- tryCatch(.header_arg_fit(rv$p, h$id, h$args, h$a, cells), error = function(e) e)

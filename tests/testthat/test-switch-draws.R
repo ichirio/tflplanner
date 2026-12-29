@@ -127,6 +127,39 @@ test_that("the column header is read once for a report opened, again for its arg
   }))
 })
 
+test_that("the column header is read only while its step is open: switched on another step, then opened", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  read <- character()
+  header <- .header_arg_read
+  local_mocked_bindings(.header_arg_read = function(p, output_id, given) {
+    read <<- c(read, output_id)
+    header(p, output_id, given)
+  })
+  step <- .tpl_arg_section("tflspec_v1/t_shift", "col_header")
+  expect_identical(step, "content")
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    does <- function(...) {
+      read <<- character()
+      session$setInputs(...)
+      for (i in 1:5) session$elapse(500)
+      read
+    }
+    does(target = "T-SW-1", nav = "make", step = step, content_nav = "content")
+    was <- rv$p$spec$outputs
+    expect_identical(does(step = "data"), character())
+    expect_identical(does(target = "T-SW-2"), character())
+    expect_identical(does(tpl_tflspec_v1_t_shift__by = c("TRT01A", "SEX")), character())
+    expect_identical(rv$p$spec$outputs[["T-SW-1"]], was[["T-SW-1"]])
+    expect_identical(unique(does(step = step)), "T-SW-2")
+    # (nothing new since: not read again)
+    expect_identical(does(step = "data"), character())
+    expect_identical(does(step = step), character())
+  }))
+})
+
 test_that("a report whose card cannot be drawn takes the cover and the busy mark off too, with no preview", {
   skip_on_cran()
   s <- switch_study(local_home())
