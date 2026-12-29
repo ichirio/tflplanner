@@ -582,9 +582,10 @@
     id <- current()
     if (!on_make() || !isTRUE(tpl_late()) || is.null(tpl_now())) return()
     if (!identical(tpl_part_for$head, id)) {
-      tpl_ready$id <- id
       tpl_parts_open(id)
-      return(tpl_mode_send(TRUE, ready = FALSE, id = id))
+      # (the open step's card is drawn in this flush, the ring goes after it:
+      # the content step's own, not open, need not be drawn again)
+      return(tpl_mode_send(TRUE, id = id))
     }
     tpl_step_show()
   }, priority = 98)
