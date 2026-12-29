@@ -110,7 +110,7 @@ tfl_ai_tasks <- function() .ai_task_table()
   toc = c("study", "toc_fields", "reports", "datasets", "language"),
   figure = c(
     "study", "output_id", "titles", "population", "datasets",
-    "templates", "language", "shell"
+    "templates", "language", "shell", "study_dir"
   ),
   table = c(
     "study", "outputs", "shell", "datasets", "study_dir", "examples",
@@ -155,7 +155,8 @@ tfl_ai_tasks <- function() .ai_task_table()
 #'   datasets themselves, a named list of data frames, of which only the
 #'   names, the labels (the `label` attribute) and the kinds are taken.
 #' @param templates `figure`: the templates the answer may take (names of
-#'   the series' figure templates, `<series>/<template>`); `NULL` for all.
+#'   the study's series' figure templates, `<series>/<template>`); `NULL`
+#'   for all.
 #' @param toc_fields `toc`: the columns the answer fills, among
 #'   `output_id` (always), `type`, `title`, `population`, `footnote`,
 #'   `program`, `file`, `note`, `section`, `datasets`, `label`
@@ -172,6 +173,8 @@ tfl_ai_tasks <- function() .ai_task_table()
 #' @param study_dir `table`: the study folder ([tfl_ai_study_init()]): its
 #'   `spec/data.yml` (the analysis sets the reports name) and
 #'   `spec/defaults.yml` (the study's code lists and metadata) go into the prompt.
+#'   `figure`: the study folder, whose series' templates the answer may take
+#'   (`NULL`: those of the series tflspec ships).
 #' @param examples `table`: reviewed report files of this study
 #'   (`spec/outputs/<id>.yml` paths) that the new reports follow -- a
 #'   family's first table, corrected by hand, for the rest of the family.
@@ -226,13 +229,17 @@ tfl_ai_context <- function(task, study = NULL, output_id = NULL,
   }
   out$population <- .ai_ctx_population(given$population, fn)
   out$datasets <- .ai_ctx_datasets(given$datasets, fn)
-  out$templates <- .ai_ctx_templates(given$templates, fn)
+  out$templates <- .ai_ctx_templates(given$templates, fn, given$study_dir)
   if (task == "toc") {
     out$toc_fields <- .ai_ctx_toc_fields(given$toc_fields, fn)
   }
   out$reports <- .ai_ctx_reports(given$reports, fn)
   out$language <- .ai_ctx_string(given$language, "language", fn)
   if (task == "table") out <- .ai_ctx_table(out, given, fn)
+  if (task == "figure" && !is.null(given$study_dir)) {
+    out$study_dir <- .ai_ctx_study_dir(given$study_dir, fn)
+    out$series <- .ai_study_series(given$study_dir)
+  }
   if (task == "figure" && !is.null(given$shell)) out$shell <- .ai_ctx_fig_shell(given$shell, out$output_id, fn)
   out <- out[!vapply(out, is.null, NA)]
   structure(out, class = "tfl_ai_context")
@@ -389,9 +396,17 @@ print.tfl_ai_context <- function(x, ...) {
   do.call(rbind, rows)
 }
 
-.ai_ctx_templates <- function(x, fn) {
+# the study folder a context is given, as an absolute path
+.ai_ctx_study_dir <- function(d, fn) {
+  if (!is.character(d) || length(d) != 1L || !dir.exists(d)) {
+    tflspec::.ard_stop(sprintf("%s: `study_dir` is the study folder (tfl_ai_study_init()).", fn))
+  }
+  normalizePath(d, winslash = "/")
+}
+
+.ai_ctx_templates <- function(x, fn, study_dir = NULL) {
   if (is.null(x)) return(NULL)
-  known <- .ai_templates_shown("figure")$name
+  known <- .ai_templates_shown("figure", study_dir)$name
   bad <- setdiff(x, known)
   if (!is.character(x) || length(bad)) {
     tflspec::.ard_stop(sprintf(

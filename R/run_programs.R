@@ -12,7 +12,7 @@
 # state: "missing", "generated" (made from an earlier definition), or for one
 # edited by hand "kept" (the SPEC has not changed for it since it was
 # written), "changed", or "unknown" (that cannot be told); "unwritten": the
-# SPEC gives no program (its code stops).
+# SPEC gives no program (its code stops; `why`).
 # Attribute `problem`: why the ARD definition makes no program, or NULL.
 .programs_behind <- function(study, ids, tfl = TRUE, batch = FALSE) {
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
@@ -37,10 +37,9 @@
     if (tfl) for (id in ids) {
       x <- .program_due(p, id, root)
       if (!x$due) next
-      # (why is said by the Check, P03)
-      code <- tryCatch(.program_code_last(p, id), error = function(e) NULL)
-      if (is.null(code)) {
-        behind[[length(behind) + 1L]] <- list(file = x$file, state = "unwritten", id = id)
+      code <- tryCatch(.program_code_last(p, id), error = identity)
+      if (inherits(code, "error")) {
+        behind[[length(behind) + 1L]] <- list(file = x$file, state = "unwritten", id = id, why = conditionMessage(code))
       } else look(code, x$file, x$state, x$def, id)
     }
     ard <- .save_ard(p, root, ids = ids, look = look)
@@ -88,7 +87,7 @@
       !identical(normalizePath(st$path, "/", FALSE), normalizePath(study$path, "/", FALSE))) {
     return(NULL)
   }
-  diff <- .spec_diff(st$files, .spec_fingerprints(st$path))
+  diff <- .spec_diff(st$files, .spec_fingerprints(st$path, st$files))
   if (any(diff$status != "same")) stop(.spec_changed_condition(diff))
   # (its reports' own files too, as when it is opened)
   s <- .spec_attach(.study_from_state(st))
@@ -118,6 +117,8 @@
     files <- vapply(behind, function(b) sub(paste0(s$path, "/"), "", b$file, fixed = TRUE), "")
     unknown <- state %in% c("unknown", "unwritten")
     not_run <- lapply(stats::setNames(nm = c("unknown", "unwritten")), function(k) files[state == k])
+    # (with the reason: the Check lists those of the last save alone)
+    not_run$unwritten <- sprintf("%s (%s)", not_run$unwritten, unlist(lapply(behind, `[[`, "why")))
     of <- lapply(behind, `[[`, "id")
     stopped <- unique(unlist(of[unknown]))
     if (length(stopped)) {
@@ -161,7 +162,7 @@
   changed = "Edited by hand, and the SPEC changed since: written again from the SPEC, the edited one kept in programs/.edited/: %s.",
   kept = "Edited by hand, run as it is: %s.",
   unknown = "Not run: %s was edited by hand, and it can't be told whether the SPEC changed since. Save the study with save_study(): the program is written anew, and the edited one is kept in programs/.edited/.",
-  unwritten = "Not run: %s can't be written from the SPEC. The Check tab (study_review()) says why.",
+  unwritten = "Not run, for they can't be written from the SPEC: %s.",
   stopped = "Not run: %s, which reads the ARD of a report that was not run.")
 # (on the screen: the button's name)
 .run_programs_unknown_ui <- "Not run: %s was edited by hand, and it can't be told whether the SPEC changed since. Press [Save]: the program is written anew, and the edited one is kept in programs/.edited/."

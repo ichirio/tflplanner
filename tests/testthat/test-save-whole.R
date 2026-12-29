@@ -525,6 +525,7 @@ test_that("a report whose program cannot be written as its file is either keeps 
   .drop_draft("SAMPLE-01")
   rm(list = ls(.state_cache), envir = .state_cache)
   s <- suppressMessages(open_study("SAMPLE-01"))
+  expect_identical(s$refused, dm)
   st <- study_status(s)
   k <- st$output_id == dm
   expect_identical(st$program_state[k], "unwritten")
@@ -534,8 +535,22 @@ test_that("a report whose program cannot be written as its file is either keeps 
   r <- study_review(s, data = "none", ard = FALSE, lang = "en")
   expect_identical(r$output_id[r$rule == "P03"], dm)
   expect_match(r$message[r$rule == "P03"], "the program of T-14-1-3 stops", fixed = TRUE)
+  # (only what the last save could not write is looked at)
+  asked <- NULL
+  real <- .programs_refused
+  local({
+    local_mocked_bindings(.programs_refused = function(p, root, ids) {
+      asked <<- c(asked, ids)
+      real(p, root, ids)
+    })
+    study_review(s, data = "none", ard = FALSE)
+    expect_identical(asked, dm)
+    s$refused <- character()
+    expect_false("P03" %in% study_review(s, data = "none", ard = FALSE)$rule)
+    expect_identical(asked, dm)
+  })
   # a run leaves it out, with words; with it alone, nothing runs
-  expect_message(step <- .programs_in_step(s, c(dm, km), batch = TRUE), "can't be written from the SPEC", fixed = TRUE)
+  expect_message(step <- .programs_in_step(s, c(dm, km), batch = TRUE), "T-14-1-3.R (the program of T-14-1-3 stops)", fixed = TRUE)
   expect_true(dm %in% step$stopped)
   expect_false(km %in% step$stopped)
   expect_error(suppressMessages(.programs_in_step(s, dm)), basename(prog), fixed = TRUE, class = "tflplanner_programs_unknown")

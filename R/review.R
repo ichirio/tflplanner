@@ -163,8 +163,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #' @noRd
 review_problems <- function(x, output_id = NULL, facts = NULL,
                             lang = tflplanner_language()) {
-  r <- .review_planner(x, facts)
-  r <- .review_narrow(r, output_id)
+  r <- .review_narrow(.review_planner(x, facts), output_id)
   .review_language(.review_off(r), lang)
 }
 
@@ -190,6 +189,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # The review of a planner: tflspec's rules on its sheets, and the report
 # list's own
 .review_planner <- function(p, facts = NULL) {
+  # (by the ARD methods of the study's copy of its series)
+  dir <- p$spec$study$dir
+  if (is.null(dir) || .spec_is_view_dir(dir)) dir <- .code_context$root
+  .with_study_catalogs(dir, .review_planner_rules(p, facts))
+}
+.review_planner_rules <- function(p, facts) {
   st <- p$study[!is.na(p$study)]
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review
@@ -662,11 +667,14 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 }
 
 # P03: a report no program can be written for from its definition: a save leaves
-# its program as it was, a run leaves it out
+# its program as it was, a run leaves it out.  Looked at are those the last save could not
+# write (`refused`), alone: another edited since is told by its save, one that a
+# newer package cannot write by the next save or run.  To make every report's
+# program here took 100 s for 200 of them
 .rule_p03 <- function(study) {
   root <- study$path
-  if (is.null(root) || !dir.exists(root)) return(NULL)
-  why <- .code_hash_pass(.programs_refused(study$planner, root))
+  if (is.null(root) || !dir.exists(root) || !length(study$refused)) return(NULL)
+  why <- .code_hash_pass(.programs_refused(study$planner, root, study$refused))
   .review_bind(unname(Map(function(id, e) {
     .rv_row("P03", id, "programs", report_info(study$planner, id)$program, "", args = conditionMessage(e))
   }, names(why), why)))

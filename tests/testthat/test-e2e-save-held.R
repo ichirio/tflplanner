@@ -33,15 +33,10 @@ held_make <- function(e) {
   expect_true(e$wait_for("$('.rp-picker .rp-item').length > 3"))
   e$idle()
 }
-# a report pressed in the list.  The review, made in the background, draws the
-# list again when it ends: a press at that moment falls on a row no longer
-# there.  Made once more, and told, until the list keeps its rows when the review ends
+# a report pressed in the list
 held_pick <- function(e, id) {
-  for (i in 1:2) {
-    e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", id))
-    if (e$heard("rp-pick")) return(invisible())
-    if (i == 1L) message("a second press was needed on the list's row ", id)
-  }
+  e$press(sprintf(".rp-picker .rp-item[data-id=\"%s\"]", id))
+  expect_true(e$heard("rp-pick"))
 }
 # a report chosen, its title's end typed at; `answers`: the buttons of the
 # dialogs that choosing it brings

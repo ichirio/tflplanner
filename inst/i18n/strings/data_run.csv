@@ -129,7 +129,7 @@
 "The run's file of %s is no longer there: %s","%s の実行のファイルがありません：%s"
 "Written again from the SPEC before the run: %s.","実行の前に SPEC から書き直しました: %s。"
 "Edited by hand, and the SPEC changed since: written again from the SPEC, the edited one kept in programs/.edited/: %s.","手で編集されていて、その後 SPEC も変わったため、SPEC から書き直しました（編集したものは programs/.edited/ に残しています）: %s。"
-"Not run: %s can't be written from the SPEC. The Check tab (study_review()) says why.","実行しませんでした: %s は SPEC から書けません。理由は「チェック」タブ（study_review()）にあります。"
+"Not run, for they can't be written from the SPEC: %s.","SPEC からプログラムを書けないため、実行しませんでした: %s。"
 "%d report(s) left out of the run: %s.","実行から外した帳票が %d 本あります: %s。"
 "Edited by hand, run as it is: %s.","手で編集されたプログラムを、そのまま実行します: %s。"
 "Not run: %s was edited by hand, and it can't be told whether the SPEC changed since. Press [Save]: the program is written anew, and the edited one is kept in programs/.edited/.","実行しませんでした: %s は手で編集されていて、その後 SPEC が変わったかどうかを判断できません。［保存］を押すと、プログラムを書き直し、編集したものは programs/.edited/ に残します。"

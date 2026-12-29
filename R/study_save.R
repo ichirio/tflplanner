@@ -106,9 +106,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # any is read
   root <- study$path
   rec <- .read_state(study$meta$study_id, home)$files
-  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
+  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root, rec))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  # (the copy of its series is not written by a save: nothing of it to put away)
+  diff <- diff[!.is_series_file(diff$file), , drop = FALSE]
   .check_spec_read(study)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
@@ -120,6 +122,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   meta$created <- old_meta$created %||% format(Sys.Date())
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
+  # (an import's was read with the copy it brings, `first`)
+  if (is.null(first)) study$planner <- p <- .view_of_copy(p, meta, root)
   if (hold) {
     study <- .hold_back(study, meta)
     p <- study$planner
@@ -253,6 +257,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .code_hash_flush()
   .save_step("before commit")
   still_mine()
+  study$refused <- as.character(c(names(study$unwritten), setdiff(names(study$held$why), names(study$unwritten))))
   .write_state(study, home, save = job$id)
   done <- TRUE
   .save_step("committed")
@@ -278,8 +283,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # The errors of the programs a save of `p` would write and cannot, by the reports'
 # ids.  Looked at is every report whose program is due: one edited, and all those
 # a shared thing changed for (a set, a dataset, a code list, a setting, a template)
-.programs_refused <- function(p, root, ids = p$outputs$output_id) {
-  why <- lapply(stats::setNames(nm = intersect(ids, p$outputs$output_id)), function(id) tryCatch({
+.programs_refused <- function(p, root, ids = all) {
+  # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
+  all <- p$outputs$output_id
+  why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
     if (.program_due(p, id, root)$due) .program_code_last(p, id)
     NULL
   }, error = identity))

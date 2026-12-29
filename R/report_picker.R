@@ -260,6 +260,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the review's counts (`wait`: not made yet, the same in every row), in the
+// rows of one list, in place too: a click on a row is not lost to a new one
+Shiny.addCustomMessageHandler('rp-review', function(m) {
+  $(document.getElementById(m.box)).find('.rp-item').each(function() {
+    var h = m.wait || m.n[$(this).attr('data-id')];
+    $(this).children('.rp-review-n').remove();
+    if (h) $(this).children('.rp-title').after(h);
+  });
+});
 // the report chosen: marked in place, kept in sight in the list's own scroll
 Shiny.addCustomMessageHandler('rp-now', function(m) {
   var box = $(document.getElementById(m.box));
@@ -435,6 +444,16 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     # again at each report opened, #1203)
     counts_now <- shiny::reactiveVal(NULL)
     shiny::observe(counts_now(counts()), priority = 100)
+    # (put in place, as the marks are, once what this flush draws is sent: a
+    # list drawn in it for another reason has them already)
+    shiny::observeEvent(counts_now(), session$onFlushed(function() {
+      cn <- shiny::isolate(counts_now())
+      n <- lapply(stats::setNames(nm = cn$output_id), review_n, cn = cn)
+      session$sendCustomMessage("rp-review", list(
+        box = session$ns("list"),
+        wait = if (isTRUE(attr(cn, "waiting"))) as.character(review_n("", cn)),
+        n = lapply(Filter(Negate(is.null), n), as.character)))
+    }, once = TRUE), ignoreNULL = FALSE, ignoreInit = TRUE)
     output$list <- shiny::renderUI({
       redraw()
       d <- shiny::isolate(last$d) %||% rows()
@@ -444,7 +463,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         k <- match(names(mk$marks), d$output_id)
         d$state[k[!is.na(k)]] <- unname(mk$marks[!is.na(k)])
       }
-      cn <- counts_now()
+      cn <- shiny::isolate(counts_now())
       # (the report chosen: marked in place when it changes, rp-now -- the
       # whole list was drawn again at each report opened, #1203)
       now_v <- shiny::isolate(now()) %||% ""

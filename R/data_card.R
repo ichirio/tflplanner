@@ -98,7 +98,8 @@
 # template's arguments (`params`, their names; NULL: not asked) is a name
 # inside its definition, no word of the screen: that field is blank.
 .dcard_tpl <- function(o, study, raw = NULL, params = NULL) {
-  bare <- .dcard_put_rows(o, NULL)
+  # (one that writes none is that report as it is)
+  bare <- if (is.null(o$data) && !length(o$ard$analysis_data)) o else .dcard_put_rows(o, NULL)
   res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study)) %||% list())
   raw <- Filter(.dcard_is_row, raw %||% list())
   # (each row keeps the template's text of it: attribute "raw")

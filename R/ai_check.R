@@ -102,7 +102,9 @@ tfl_ai_check <- function(answer, context = NULL) {
     figure = if (!is.null(answer$report)) {
       .ai_check_figure(answer, context)
     },
-    table = if (!is.null(answer$header)) .ai_check_table(answer, context)
+    table = if (!is.null(answer$header)) {
+      .with_study_catalogs(context$study_dir, .ai_check_table(answer, context))
+    }
   )
   p <- rbind(p, more %||% .ai_problems(), ra)
   p <- p[!duplicated(p), , drop = FALSE]
@@ -282,7 +284,7 @@ tfl_ai_repair_prompt <- function(answer, problems = NULL, context = NULL) {
   parts <- .ai_problem_parts(problems$where, task)
   schema <- if (length(parts)) {
     paste0("\nThe schema of ", paste(parts, collapse = ", "), ":\n\n",
-           .ai_schema(task, parts), "\n")
+           .ai_schema(task, parts, context$study_dir), "\n")
   } else {
     ""
   }
