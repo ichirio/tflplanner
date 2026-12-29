@@ -584,6 +584,12 @@
   # report: drawn at once (the waiting is for the typing, and a debounced
   # value would still be the report before)
   preview_d <- shiny::debounce(preview, 100)
+  .in_sight(session, "preview", function() {
+    if (!identical(active_page(), "builder")) return(FALSE)
+    said <- function(x) tryCatch(x(), error = identity)
+    pv <- said(preview)
+    isTRUE(pv$waiting) || !identical(pv, said(preview_d))
+  })
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()

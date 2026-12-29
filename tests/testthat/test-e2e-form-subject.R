@@ -404,6 +404,7 @@ fs_page <- function(refused, taken, port) {
       Sys.sleep(4)
     }, ignoreInit = TRUE)
     ns$.form_subject_server(session, list(report = function() now()), identity)
+    ns$.settle_server(session)
     output$outer <- shiny::renderUI({
       input$z
       if (now() == "S|E") stop("made up")
@@ -531,9 +532,15 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_true(wait_for("rpForm.subject().report === 'S|E' && $('#outer').hasClass('shiny-output-error')"))
   expect_true(wait_for("!document.body.classList.contains('rp-choosing') && !$('[inert]').length"))
   expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
+  # (it goes soon after the last thing drawn in sight: no fixed wait, 0.6 s once)
+  js("(() => { window.drawn = window.off = 0; const h = document.documentElement;
+    $(document).on('shiny:value', e => { if (e.target.offsetParent) window.drawn = Date.now(); });
+    new MutationObserver(() => { if (!h.classList.contains('rp-ring')) window.off = Date.now(); }).observe(h, {attributes: true, attributeFilter: ['class']});
+    return true; })()")
   js("rpForm.patience = 500; document.getElementById('b').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|B' && !document.body.classList.contains('rp-choosing')"))
   expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
+  expect_lt(js("window.off - window.drawn"), 500)
   expect_true(js("(() => { const e = document.getElementById('target'); e.value = 'W';
     e.dispatchEvent(new Event('change', {bubbles: true}));
     return document.documentElement.classList.contains('rp-ring'); })()"))

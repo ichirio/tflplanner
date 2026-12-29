@@ -188,3 +188,33 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
     expect_true("rp-report-ready" %in% told)
   })))
 })
+
+test_that("the busy mark may go once the preview is there; steps drawn behind do not hold it", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  told <- list()
+  suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) if (type == "rp-settled") told <<- c(told, message$n)
+    app_server(input, output, session, s)
+  }, {
+    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
+    for (i in 1:5) session$elapse(500)
+    session$setInputs(target = "T-SW-2")
+    # (the preview's own wait is not over)
+    session$setInputs(rp_settle = 1)
+    expect_length(told, 0L)
+    session$elapse(150)
+    expect_identical(told, list(1))
+    # hidden steps still to be drawn, nothing in sight: answered at once
+    session$setInputs(rp_settle = 2)
+    expect_identical(told, list(1, 2))
+    session$setInputs(tpl_step_next = list(id = "T-SW-2", n = 1))
+    session$setInputs(rp_settle = 3)
+    expect_identical(told, list(1, 2, 3))
+    # on a step without the preview its wait holds nothing
+    session$setInputs(step = "data", target = "T-SW-1")
+    session$setInputs(rp_settle = 4)
+    expect_identical(told, list(1, 2, 3, 4))
+  }))
+})

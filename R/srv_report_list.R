@@ -307,6 +307,7 @@
   .form_subject_server(session, list(
     report = function() paste0(rv$study$meta$study_id, "|", current() %||% input$target),
     study = function() rv$study$meta$study_id %||% ""), t)
+  .settle_server(session)
   # Another report chosen while the study has unsaved changes: asked first
   # -- Save (then open it), Discard (every unsaved change, then open it) or
   # Cancel (stay on this one).  The forms apply their edits at once, so the

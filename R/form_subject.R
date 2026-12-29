@@ -295,7 +295,7 @@
       return;
     }
     // (nor Shiny's own words, .clientdata_...: which outputs are in sight)
-    if (/^([.]|rp_form_|rp_kick$)/.test(e.name)) return;
+    if (/^([.]|rp_form_|rp_(kick|settle)$)/.test(e.name)) return;
     delete stamps[e.name];
     if (e.binding && /tabInput|Tab/i.test(e.binding.name || '')) return;
     var el = e.el && e.el.jquery ? e.el[0] : e.el;
