@@ -450,7 +450,7 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
     unname(v[nzchar(v)])
   }
-  expect_identical(vals("nav"), c("study", "data", "ai", "outputs", "make", "review", "results"))
+  expect_identical(vals("nav"), c("study", "study_data", "ai", "outputs", "make", "review", "results"))
   expect_identical(vals("step"), c("data", "ard", "content", "page"))
   # (the Content step has no tabs of its own)
   expect_identical(vals("content_nav"), character())
