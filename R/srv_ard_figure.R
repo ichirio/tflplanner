@@ -125,7 +125,7 @@
     cn <- review_counts()
     k <- if (!is.null(cn)) match(id, cn$output_id) else NA
     counts <- if (is.na(k)) {
-      shiny::span(class = "ms-2 text-muted small", title = t(.not_checked_words), t("Not checked"))
+      shiny::span(class = "ms-2 text-muted small", title = t(.count_unknown_words), t("Not checked"))
     } else {
       parts <- lapply(names(.review_level_words), function(l) {
         n <- cn[[l]][k]

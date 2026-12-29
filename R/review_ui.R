@@ -275,7 +275,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
 
 # output_id x level counts of the reports `ids` known, 0 too (the study's rows
 # under ".study").  One that is not there is not known to have none
-.not_checked_words <- "Not checked, or changed since the last check (Check tab)"
+.count_unknown_words <- "Not checked, or changed since the last check (Check tab)"
 .review_counts <- function(r, ids) {
   id <- ifelse(is.na(r$output_id), ".study", r$output_id)
   out <- data.frame(output_id = ids, stringsAsFactors = FALSE)
