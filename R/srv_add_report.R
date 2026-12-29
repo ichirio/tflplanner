@@ -230,6 +230,7 @@
   # time, the page answering between.  A tab opened before its turn makes its
   # own part itself.  A step gives TRUE when it has no piece left; one that
   # stops is dropped, the next ones go on.
+  marks_due <- FALSE
   behind_steps <- function(dir) {
     # (`all`: what there is to do, asked when its turn comes; `one`: does one of it)
     each <- function(all, one) {
@@ -247,18 +248,20 @@
         runs_asked(dir)
         TRUE
       },
-      # Make a report's list: the ARD definitions' hashes, then the marks -- at
-      # the end while that process works, whose checksums they are told by
+      # Make a report's list: the ARD definitions' hashes, then the marks -- when
+      # that process has ended while it works: they are told by its checksums
       hashes = each(function() .ard_hash_parts(current_study()), .ard_hash_part),
-      marks = function() runs_wait() || marks_ahead(),
+      marks = function() {
+        marks_due <<- runs_wait()
+        marks_due || marks_ahead()
+      },
       # the packages and the functions' definitions, when the study was opened
       # before they were read; the table cards' definitions
       shared = function() .warm_shared_one(study = TRUE),
       cards = each(function() grep("^(table_plan|plan_)", names(tflspec::tfl_schema()), value = TRUE), .schema_of),
       # the study's templates (#1086: the dialog's first opening then reads
       # none of them, .tpl_warm())
-      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)),
-      marks_left = function() !runs_wait() && marks_ahead())
+      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)))
     # (not here: what checks the study's whole ARD definition -- the ARD step's
     # check, the setup files of a data step's result.  One call of over a
     # second: made when that tab is opened)
@@ -276,7 +279,9 @@
   runs_asked <- shiny::reactiveVal(NULL)
   shiny::observe({
     shiny::req(runs_asked(), identical(runs_asked(), rv$study$path))
-    if (runs_wait()) shiny::invalidateLater(1000)
+    if (runs_wait()) return(shiny::invalidateLater(1000))
+    if (marks_due) behind_run(runs_asked(), list(marks = marks_ahead))
+    marks_due <<- FALSE
   })
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path

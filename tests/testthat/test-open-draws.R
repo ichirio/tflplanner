@@ -368,6 +368,7 @@ test_that("the marks made ahead wait for the process that makes the ARD programs
     run_later(session, 60L)
     expect_identical(marked, character())
     running <<- FALSE
+    session$elapse(1000)
     for (i in 1:20) if (!setequal(marked, s$planner$outputs$output_id)) run_later(session, 30L)
     expect_setequal(marked, s$planner$outputs$output_id)
   })
