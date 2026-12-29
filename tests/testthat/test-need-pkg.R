@@ -214,7 +214,7 @@ test_that("Trial run: an ARD that fails for want of a package says the package, 
     .package = "shiny")
   # the ARD's own program stops, as it does without ratesci
   testthat::local_mocked_bindings(
-    fetch_ard = function(...) stop("Error in ard_risk_diff(): its interval needs ratesci", call. = FALSE))
+    .fetch_ard_start = function(...) stop("Error in ard_risk_diff(): its interval needs ratesci", call. = FALSE))
   missing_pkgs("ratesci")
   for (lang in c("en", "ja")) {
     testthat::local_mocked_bindings(tflplanner_language = function() lang)

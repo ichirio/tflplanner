@@ -52,15 +52,16 @@ test_that("Trial run says the rule and runs nothing that could only fail", {
   said <- character()
   runs <- 0L
   note <- .error_note_ui
+  not_run <- function(...) {
+    runs <<- runs + 1L
+    stop("not to be run")
+  }
   testthat::local_mocked_bindings(
     .error_note_ui = function(msg, ...) {
       said <<- c(said, paste(as.character(msg), collapse = " "))
       note(msg, ...)
     },
-    fetch_ard = function(...) {
-      runs <<- runs + 1L
-      stop("not to be run")
-    })
+    fetch_ard = not_run, .fetch_ard_start = not_run)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     session$setInputs(target = "T-REF", nav = "make", step = "content", content_nav = "content")

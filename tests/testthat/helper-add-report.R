@@ -84,3 +84,19 @@ press_preview <- function(session) {
   }
   session$flushReact()
 }
+
+# A figure's preview worked out in this R, not in one of its own, so that a
+# test's mock of what it calls reaches it (R/preview_behind.R)
+figure_preview_here <- function(env = parent.frame()) {
+  start <- .own_r_start
+  finish <- .own_r_finish
+  testthat::local_mocked_bindings(
+    .own_r_start = function(fun, args, wd, ...) {
+      if (!identical(fun, ".figure_preview")) return(start(fun, args, wd, ...))
+      # (a job that is over already)
+      list(w = list(p = list(is_alive = function() FALSE), until = Sys.time()), tmp = tempfile(),
+           value = do.call(fun, args, envir = asNamespace("tflplanner")))
+    },
+    .own_r_finish = function(job, ...) if ("value" %in% names(job)) job$value else finish(job, ...),
+    .env = env)
+}

@@ -151,10 +151,12 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   expect_s3_class(e, "tflspec_template_args_missing")
   shown <- gc717_watch()
   ran <- 0L
-  local_mocked_bindings(fetch_ard = function(...) {
+  # (Trial run starts the ARD's run, the app's own previews wait for it)
+  not_run <- function(...) {
     ran <<- ran + 1L
     stop("not to be run")
-  })
+  }
+  local_mocked_bindings(fetch_ard = not_run, .fetch_ard_start = not_run)
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T-717-1")
