@@ -12,8 +12,10 @@ switch_study <- function(home) {
   suppressWarnings(suppressMessages(save_study(s, home = home)))
 }
 
-# every function of the package counts its calls in `n`; `known`: made to do nothing
-counted <- function(pkg, n, known = character(), env = parent.frame()) {
+# every function of the package counts its calls in `n`; `known`: made to do
+# nothing.  Till the end of `env`, the test's own: asked for inside a
+# testServer(), whose frame never ends, they stay for the files after this one
+counted <- function(pkg, n, known = character(), env) {
   ns <- asNamespace(pkg)
   count <- function(k) n[[k]] <- 1L + if (is.null(n[[k]])) 0L else n[[k]]
   fns <- Filter(function(f) is.function(f) && identical(environment(f), ns), mget(ls(ns, all.names = TRUE), ns))
@@ -28,6 +30,7 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
   skip_on_cran()
   home <- local_home()
   s <- switch_study(home)
+  test <- environment()
   asked <- character()
   resolve <- tflspec::tfl_resolve_output
   local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
@@ -53,8 +56,8 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     # hidden too): the page step's report information (about 40 ms with 37
     # reports), the ARD sheet's grid and the ARD program's text
     n <- new.env()
-    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"))
-    counted("tflspec", n, ".rp_ard_code")
+    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"), test)
+    counted("tflspec", n, ".rp_ard_code", test)
     # (nothing unsaved: a switch would be asked about first)
     saved <- function() {
       rv$saved <- rv$p
@@ -268,4 +271,8 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     session$setInputs(rp_settle = 4)
     expect_identical(told, list(1, 2, 3, 4))
   }))
+})
+
+test_that("what this file made count or do nothing is itself again", {
+  expect_false(identical(body(tflspec:::.rp_ard_code), quote(character())))
 })
