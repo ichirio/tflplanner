@@ -73,7 +73,8 @@ test_that("step 3 of a figure: its size, and its first page says where its figur
     expect_match(output$page_form$html, "data-act=\"fig_native\"", fixed = TRUE)
     session$setInputs(pg_act = list(act = "fig_native", target = "F-1"))
     expect_false(identical(page_value_from(rv$p, "report", "figure_width_in", "F-1")$from, "own"))
-    # a table: no figure size
+    # a table: no figure size  (nothing unsaved: a switch would be asked about first)
+    rv$saved <- rv$p
     session$setInputs(target = "T-1")
     expect_no_match(output$page_form$html, "width_twips", fixed = TRUE)
   })
