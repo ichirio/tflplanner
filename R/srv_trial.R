@@ -140,8 +140,9 @@
     if (!identical(x$path, rv$study$path)) return(set_job(x$id, NULL))
     if (identical(x$step, "preview")) {
       if (!identical(x$id, current())) return(set_job(x$id, NULL))
-      # safe: a definition that cannot be printed has no stamp; the run's start
-      # reads it again and says the error on the trial's line
+      # (a definition that cannot be printed has no stamp: the run's start reads
+      # it again and says the error on the trial's line)
+      # safe: the error is said by the run's start
       x$stamp <- tryCatch(.trial_stamp(x$study, x$id), error = function(e) NULL)
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
         notify(.error_text(e, t), "error")
@@ -161,6 +162,7 @@
     }
     # (the programs' texts take seconds: made behind, the run started when
     # they are there)
+    # safe: x$ard is the ARD the preview made, only asked whether it is there
     x$job <- .trial_texts_start(x$study, x$id, !is.null(x$ard), x$ard_id %||% x$id)
     going <- shiny::isolate(trial_going())
     going[[x$id]] <- x
