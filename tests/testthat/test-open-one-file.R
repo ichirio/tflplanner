@@ -50,6 +50,8 @@ same_as_whole <- function(s, short, what) {
   state <- function() {
     x <- .read_state(id, home)
     x$saved <- NULL
+    # (its file's md5: the time it was saved is in it)
+    attr(x, "md5") <- NULL
     by_report(x)
   }
   a <- suppressMessages(.adopt_spec(st, home))
