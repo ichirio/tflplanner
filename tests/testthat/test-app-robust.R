@@ -891,5 +891,12 @@ test_that("a study opened has its first report open at once, before the page's c
     expect_identical(now(), first)
     session$setInputs(target = .all_rows)
     expect_null(now())
+    # the open report gone from the study: the first one, at once
+    second <- output_ids(s$planner)[2L]
+    session$setInputs(target = second)
+    expect_identical(now(), second)
+    session$userData$rv$p <- remove_output(session$userData$rv$p, second)
+    session$flushReact()
+    expect_identical(now(), first)
   })))
 })

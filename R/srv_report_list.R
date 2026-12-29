@@ -376,12 +376,16 @@
   shiny::observeEvent(input$status_q, .report_dt_set_search(session, "status", input$status_q))
   target <- shiny::reactive(.target_value(input$target))
   current_now <- shiny::reactive({
-    # (a report the server has just chosen -- added, copied -- is the one
-    # before the page says so: tgt_sent, #440)
+    # (a report the server has just chosen is the one before the page says
+    # so: report_choose())
     tg0 <- target()
     tg <- tgt_pick() %||% tg0
-    if (!is.null(rv$p) && !is.na(tg) && nzchar(tg) &&
-        tg %in% rv$p$outputs$output_id) tg else NULL
+    ids <- rv$p$outputs$output_id
+    if (is.na(tg) || !nzchar(tg) || !length(ids)) return(NULL)
+    if (tg %in% ids) return(tg)
+    # (the one the page has is gone -- deleted, discarded: the first, as the
+    # chooser is told; one with rows but not on the report list is no report)
+    if (!tg %in% output_ids(rv$p)) ids[1L]
   })
   # The report chosen, passed on only when it changes.  It reads rv$p (is
   # the report still there?), which every edit writes: as a reactive, each

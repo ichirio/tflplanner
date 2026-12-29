@@ -263,21 +263,22 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_identical(e$twice(), 0L)
 })
 
-test_that("started with no study: the first report opened shows its first step", {
+for (wide in c(1100, 1600)) test_that(paste("started with no study: the first report opened shows its first step, at", wide), {
   e <- e2e_spec_app(function(path) .set_config("last_study", NULL))
+  e$b$Emulation$setDeviceMetricsOverride(width = wide, height = 900, deviceScaleFactor = 1, mobile = FALSE)
   expect_true(e$idle())
   expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
   e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
   # (the opening ends on the report list: a tab pressed before that would be left again)
   expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
   expect_true(e$idle())
-  e$shot("first-report-1-study-open")
+  e$shot(paste0("first-report-1-study-open-", wide))
   e$press("#nav a[data-value=make]")
   # (the first report of the list is the one open, with nothing chosen; the
   # step's own pane is on the page: its link says which)
   shown <- e$wait_for("$($('#step a.active').attr('href')).is(':visible')", secs = 30)
   expect_true(e$idle())
-  e$shot("first-report-2-make")
+  e$shot(paste0("first-report-2-make-", wide))
   expect_true(shown)
   # (as the server's head says it: the chooser lists every report)
   expect_match(e$js("document.getElementById('report_head').innerText"), "T-14-0-1", fixed = TRUE)
