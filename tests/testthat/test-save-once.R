@@ -180,3 +180,34 @@ test_that("the datasets of the reports are worked out once a save, and again for
   expect_true("ADOTHER" %in% .report_datasets(q, id))
   expect_false("ADOTHER" %in% .report_datasets(p, id))
 })
+
+test_that("fig_setup.R's text is made again only for another source of it", {
+  skip_on_cran()
+  local_home()
+  n <- 0L
+  make <- tflspec::tfl_setup_program
+  std <- company_standards()
+  local_mocked_bindings(tfl_setup_program = function(file, ...) {
+    if (file == "fig_setup") n <<- n + 1L
+    make(file, ...)
+  }, .package = "tflspec")
+  libs <- c("ggplot2", "patchwork", "dplyr")
+  local_mocked_bindings(company_standards = function(...) std, .fig_setup_libs = function(p) libs)
+  .fig_setup_cache$key <- NULL
+  code <- .fig_setup_code()
+  expect_identical(.fig_setup_code(), code)
+  expect_identical(n, 1L)
+  # (each source, by itself)
+  std$figure_settings$value[1L] <- "another"
+  expect_false(identical(.fig_setup_code(), code))
+  expect_identical(n, 2L)
+  libs <- c(libs, "ggsurvfit")
+  expect_true("library(ggsurvfit)" %in% .fig_setup_code())
+  old <- options(tflspec.once_test = "x")
+  on.exit(options(old), add = TRUE)
+  .fig_setup_code()
+  expect_identical(n, 4L)
+  local_mocked_bindings(.setup_context_args = function() list(attached = "dplyr", study_code = TRUE))
+  .fig_setup_code()
+  expect_identical(n, 5L)
+})
