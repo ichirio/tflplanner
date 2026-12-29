@@ -134,6 +134,14 @@
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What an output with fields a person edits is drawn for: .send_if_new()'s
+  # `drawn_for`.  The page's copy may hold what the person typed; after
+  # another report or study, the study read again, an undo or a discard it
+  # is sent again though equal to the last one
+  page_marker <- function() {
+    list(current(), study_open(), rv$study, rv$discard_ver, input$series_undo,
+         input$b_card_undo, input$open_discard, input$draft_discard)
+  }
   # What a session keeps by report ID is the open study's: the same ID in
   # another study is another report, so all of it goes when the study changes
   # (made by the parts after this one, there by the time this runs)
