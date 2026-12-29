@@ -25,9 +25,10 @@ test_that("a table's cell edited: the ARD state and the report list are not work
   real_status <- .ard_status
   real_rows <- .report_rows
   local_mocked_bindings(
-    .ard_status = function(...) {
-      if (!in_runs()) n$ard <- n$ard + 1L
-      real_status(...)
+    # (of the open report alone: its preview button's own look)
+    .ard_status = function(study, from = "working", only = NULL) {
+      if (!in_runs() && length(only) != 1L) n$ard <- n$ard + 1L
+      real_status(study, from, only)
     },
     .report_rows = function(...) {
       n$rows <- n$rows + 1L

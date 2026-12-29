@@ -100,7 +100,7 @@ templates/f_rate_plot.yml:
     version: 0.0.24.9239
     template: f_rate_plot
   at: 2026-12-28 02:21:22
-  md5: fff189af5c5fa4e2e67a11bc276c5715
+  md5: 5e869abc55e9e1564327e8dc9f9898f8
 templates/f_scatter_ref.yml:
   from:
     source: package
@@ -254,7 +254,7 @@ templates/t_event.yml:
     version: 0.0.24.9239
     template: t_event
   at: 2026-12-28 02:21:22
-  md5: 3e0224fd1f29bbd8407fa7aed5ed7b3f
+  md5: e4fe58b82a4d308c313ea21adbea05b2
 templates/t_hierarchy.yml:
   from:
     source: package

@@ -41,6 +41,7 @@
   for (n in c("int", "int#hex", "int#oct", "int#na", "float", "float#fix", "float#exp", "float#base60",
               "float#inf", "float#neginf", "float#nan", "bool#yes", "bool#no", "null",
               "timestamp", "timestamp#ymd", "timestamp#iso8601", "timestamp#spaced")) h[[n]] <- txt
+  # safe: a file's own lines, joined to be read
   yaml::yaml.load(paste(lines, collapse = "\n"), handlers = h)
 }
 
@@ -81,6 +82,7 @@
   if (!is.null(attr(out, "unmerged"))) return(out)
   # (the merged text must read as the new one; if it does not, the merge is at fault --
   # lines of the old file that do not fit the change -- and the new text is written whole)
+  # safe: a merge that does not read is taken below: the new text is written whole
   got <- tryCatch(.yaml_norm(.yaml_strict(out)), error = function(e) NULL)
   if (is.null(got) || !identical(got, want)) {
     return(structure(new, unmerged = "the old file's lines did not merge with the change"))
@@ -197,6 +199,7 @@
 .yaml_with_note <- function(new, old, was) {
   if (length(new) != 1L || length(old) != 1L || !grepl("[[:space:]]#", old)) return(new)
   bare <- sub("[[:space:]]+#.*$", "", old)
+  # safe: a line that does not read alone takes no comment over
   v <- tryCatch(.yaml_strict(trimws(bare))[[1L]], error = function(e) NULL)
   if (identical(v, was)) paste0(new, substring(old, nchar(bare) + 1L)) else new
 }
@@ -248,6 +251,13 @@
     free <- setdiff(seq_along(ko)[vapply(vo, function(e) identical(rest(e), rest(vn[[n]])), NA)], at)
     if (length(free)) at[n] <- free[1L]
   }
+  # (the blank lines after the last entry end the list, not that entry: a new entry
+  # goes before them)
+  n_old <- length(eo$items)
+  last <- eo$items[[n_old]]
+  k_end <- max(which(nzchar(trimws(last))))
+  end <- last[-seq_len(k_end)]
+  eo$items[[n_old]] <- last[seq_len(k_end)]
   items <- lapply(seq_along(kn), function(n) {
     k <- at[n]
     if (is.na(k)) return(.yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
@@ -256,7 +266,7 @@
     tryCatch(.yaml_item_changed(eo$items[[k]], vo[[k]], chunks, vn[[n]], eo$ind),
              tfl_yaml_unmerged = function(e) .yaml_dash(shift(.yaml_undash(en$items[[n]], en$ind)), eo$ind))
   })
-  c(eo$head, unlist(items))
+  c(eo$head, unlist(items), end)
 }
 
 # ---- a change of the study's object -----------------------------------------------
@@ -290,15 +300,20 @@
   # (a study key the object has no more: not set)
   gone <- setdiff(intersect(names(p$study), c(.study_own_settings, "rounding")), names(v$study))
   for (k in gone) p$study[[k]] <- NA_character_
+  # safe: here the view is made from the object
   p$setup <- v$setup
   for (s in c("datasets", "populations", "study")) {
+    # safe: here the view is made from the object
     if (!identical(p$ard[[s]], v$ard[[s]])) p$ard[[s]] <- v$ard[[s]]
   }
+  # safe: here the view is made from the object
   tk <- p$sheets$tokens
   if (is.data.frame(tk) && "output_id" %in% names(tk)) {
     mine <- v$sheets$tokens
     mine <- if (is.data.frame(mine)) mine[is.na(mine$output_id), , drop = FALSE] else mine
+    # safe: here the view is made from the object
     p$sheets$tokens <- rbind(mine, tk[!is.na(tk$output_id), , drop = FALSE])
+    # safe: here the view is made from the object
     rownames(p$sheets$tokens) <- NULL
   }
   if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)

@@ -531,6 +531,25 @@
   .spec_base_put(key, .spec_bridge(base, meta, style, codelists, company, seed))
 }
 
+# The base's bridge for reports `only`, kept as the whole one is: the edits
+# of one report each bridged the same base for it again.  The last one alone;
+# the study's copy of its series, which the bridge starts from, is compared
+# by its files.
+.spec_cut_cache <- new.env(parent = emptyenv())
+.spec_bridge_cut_base <- function(base, meta, style, codelists, company, seed, only) {
+  k <- .spec_cut_cache
+  f <- list.files(seed$from, recursive = TRUE, full.names = TRUE)
+  fi <- file.info(f, extra_cols = FALSE)
+  key <- list(base, .spec_meta(meta), style, codelists, company, seed, sort(only),
+              f, fi$size, as.numeric(fi$mtime))
+  if (!is.null(k$was) && identical(k$key, key) && dir.exists(k$was$dir)) return(k$was)
+  was <- .spec_bridge(base, meta, style, codelists, company, seed, only = only)
+  if (!is.null(k$was)) unlink(k$was$dir, recursive = TRUE)
+  k$key <- key
+  k$was <- was
+  was
+}
+
 # The bridge of a base from a kept one that differs from it only in what
 # reaches study.yml alone (the study's fields, .planner_core()): its files
 # copied, study.yml bridged anew (#738: a save of a title, or of a study
@@ -616,16 +635,17 @@
     all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
   if (cut) {
     now <- tryCatch(.spec_bridge(body, meta, style, scl, sco, seed, only = only), error = function(e) NULL)
-    was <- if (!is.null(now)) tryCatch(.spec_bridge(sp$base, sp$meta, style, scl, sco, seed, only = only),
+    was <- if (!is.null(now)) tryCatch(.spec_bridge_cut_base(sp$base, sp$meta, style, scl, sco, seed, only),
                                        error = function(e) NULL)
     own <- function(b) b$text[!vapply(names(b$text), function(r)
       .spec_part(r)$kind %in% c("output", "toc"), NA)]
     if (is.null(now) || is.null(was) || !identical(own(now), own(was))) {
-      for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
+      unlink(now$dir, recursive = TRUE)
       now <- was <- NULL
       cut <- FALSE
     } else {
-      on.exit(unlink(c(now$dir, was$dir), recursive = TRUE), add = TRUE)
+      # (the base's folder is kept for the next edit, .spec_bridge_cut_base())
+      on.exit(unlink(now$dir, recursive = TRUE), add = TRUE)
       # (the reports' TOC entries as the cut bridge writes them: taken into
       # the spec's TOC below, its file left to the caller -- a report's
       # description, file or program read from the TOC, #1203 G1 review)
@@ -727,7 +747,8 @@
             # the view's is put onto it, key by key, and the file's lines of the rest stay -- a
             # key the view leaves out, as the retired `program:` default, is the object's still)
             sp$study["study"] <- list(.list_apply_diff(sp$study$study, was_st, mine))
-            x <- .yaml_lines_changed(.study_object_lines(sp$study, "study"), old_text)
+            x <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old_text)$lines,
+                                     old_text)
             attr(x, "unmerged") <- NULL
             sp$text[[r]] <- x
           } else {
@@ -1096,7 +1117,7 @@
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
   # a report's file no longer in the definition
-  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file()))) {
+  for (r in .save_unused(root, .spec_files_yaml(root), c(names(text), .study_file()))) {
     if (isTRUE(own(r))) {
       unlink(file.path(root, r))
       files[nrow(files) + 1L, ] <- list(file.path(root, r), "removed")
@@ -1393,7 +1414,7 @@
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
-    .stop_said("The report %s shares its file %s with others: it cannot be changed here.", output_id, rel)
+    .stop_said("The report %s shares its file %s with others. Give each report a file of its own to change it here.", output_id, rel)
   }
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
@@ -1480,8 +1501,8 @@
     }
   }
   for (s in names(p$lf %||% .empty_lf())) {
-    new <- lf_rows(v, s, output_id)
-    if (!same_rows(lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
+    new <- .view_lf_rows(v, s, output_id)
+    if (!same_rows(.view_lf_rows(p, s, output_id), new)) p <- .put_lf_rows(p, s, output_id, no_id(new))
   }
   fd <- .fig_list(v, output_id)
   if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)

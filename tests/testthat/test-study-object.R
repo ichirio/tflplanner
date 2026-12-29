@@ -25,6 +25,17 @@ so_files <- function(s) {
   stats::setNames(lapply(f, function(r) readLines(file.path(root, r), encoding = "UTF-8", warn = FALSE)), f)
 }
 
+# a view's rows with one more
+so_add <- function(d, ...) {
+  new <- d[NA_integer_, , drop = FALSE]
+  v <- list(...)
+  for (n in names(v)) new[[n]] <- v[[n]]
+  rbind(d, new)
+}
+
+# the study's object in memory is what its files give when read
+so_same <- function(s) expect_identical(s$planner$spec$study, .spec_load(s$path)$study)
+
 # the study changed by `edit`, saved, and opened again: the files and the study
 so_cycle <- function(s, edit) {
   before <- so_files(s)
@@ -32,6 +43,8 @@ so_cycle <- function(s, edit) {
   s <- suppressMessages(save_study(s))
   after <- so_files(s)
   again <- suppressMessages(open_study(s$meta$study_id))
+  so_same(s)
+  so_same(again)
   list(study = s, again = again, before = before, after = after,
        changed = names(after)[!vapply(names(after), function(n) identical(after[[n]], before[[n]]), NA)])
 }
@@ -170,4 +183,72 @@ test_that("the study's view facts are made from the object, and nobody in R/ ass
   # (the view made from a state or a spec: read in, not a screen's write)
   allowed <- "^(home|planner|study_merge|sample)[.]R:"
   expect_identical(code[hit & !grepl(allowed, code)], character())
+})
+
+test_that("after each kind of study edit the object is the one the files give, on a new study and on the sample", {
+  local_home()
+  for (s in list(suppressMessages(create_study("XYZ-001", "tflspec_v1")), suppressMessages(sample_study_copy()))) {
+    s <- suppressMessages(open_study(s$meta$study_id))
+    so_same(s)
+    edits <- list(
+      token = function(p) set_study_token(p, "SPONSOR_NAME", "ACME"),
+      setup = function(p) set_study_setup_text(p, "library(dplyr)"),
+      datasets = function(p) {
+        d <- ard_rows(p, "datasets", "")
+        set_ard_rows(p, "datasets", "", so_add(d, dataset = "ADXX", path = "data/adam/adxx.rds"))
+      },
+      populations = function(p) {
+        d <- ard_rows(p, "populations", "")
+        set_ard_rows(p, "populations", "", so_add(d, population_id = "NEWP", label = "A new set", dataset = "ADSL"))
+      },
+      rounding = function(p) set_study_settings(p, rounding = if (identical(.forced_rounding(p), "r")) "sas" else "r"))
+    for (e in names(edits)) {
+      r <- so_cycle(s, edits[[e]])
+      expect_gt(length(r$changed), 0L, label = paste(s$meta$study_id, e, "files changed"))
+      s <- r$again
+    }
+  }
+})
+
+test_that("one title changed is the title's lines of the files that say it, and nothing else changes", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  s <- suppressMessages(save_study(suppressMessages(open_study(s$meta$study_id))))
+  files <- function() {
+    f <- c("study.yml", list.files(file.path(s$path, c("spec", "programs")), recursive = TRUE, full.names = TRUE))
+    f[1L] <- file.path(s$path, f[1L])
+    stats::setNames(lapply(f, function(x) grep("^updated:|^# +Checksum", readLines(x, encoding = "UTF-8", warn = FALSE),
+                                               invert = TRUE, value = TRUE)), substring(f, nchar(s$path) + 2L))
+  }
+  before <- files()
+  s$meta$title <- "A title typed anew"
+  s <- suppressMessages(save_study(s))
+  after <- files()
+  changed <- names(after)[!vapply(names(after), function(n) identical(after[[n]], before[[n]]), NA)]
+  expect_true("study.yml" %in% changed)
+  expect_true(all(changed %in% c("study.yml", "programs/study_setup.R")))
+  for (n in changed) {
+    expect_length(after[[n]], length(before[[n]]))
+    # (the study's file says it once; the setup program says it where it sets it)
+    if (n == "study.yml") expect_identical(sum(after[[n]] != before[[n]]), 1L)
+    expect_match(after[[n]][after[[n]] != before[[n]]], "A title typed anew", fixed = TRUE)
+  }
+})
+
+test_that("a new entry of a list goes before the blank lines at the list's end; the old lines stay", {
+  x <- readLines(testthat::test_path("..", "..", "inst", "sample", "SAMPLE-01", "spec", "data.yml"),
+                 encoding = "UTF-8", warn = FALSE)
+  at <- grep("^[a-z_]+:", x)
+  i <- which(at == grep("^populations:", x))
+  end <- if (i < length(at)) at[i + 1L] - 1L else length(x)
+  txt <- append(x, "", after = end)
+  s <- so_study(data = txt)
+  d <- ard_rows(s$planner, "populations", "")
+  q <- set_ard_rows(s$planner, "populations", "", so_add(d, population_id = "NEWP", label = "A new set", dataset = "ADSL"))
+  now <- q$spec$text[["spec/data.yml"]]
+  new <- which(now == "  - id: NEWP")
+  expect_length(new, 1L)
+  expect_true(nzchar(trimws(now[new - 1L])))
+  added <- length(now) - length(txt)
+  expect_identical(now[-seq.int(new, length.out = added)], txt)
 })

@@ -1,0 +1,7 @@
+name: x_outer
+label: Trace outer
+extends: x_trace
+params:
+  q_in: {type: string, required: false, default: ""}
+derive:
+  ca_t: {value: !r "{q_in}"}

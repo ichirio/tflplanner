@@ -1,0 +1,32 @@
+name: x_trace
+label: Trace
+extends: t_summary
+params:
+  p_when: {type: logical, required: false, default: false}
+  p_ca: {type: string, required: false, default: ""}
+  p_derive: {type: string, required: false, default: ""}
+  p_off: {type: string, required: false, default: ""}
+  p_flag: {type: string, required: false, default: a}
+  p_other: {type: string, required: false, default: ""}
+  p_free: {required: false, default: ""}
+  p_use: {type: logical, required: false, default: true}
+derive:
+  d_r: {value: !r "{p_derive}"}
+  ca_t: {value: "{p_ca}"}
+  never: {if: "{p_flag}", is: zzz, then: true}
+  is_b: {if: "{p_flag}", is: b, then: true}
+content:
+  - plan_filter: {where: "{d_r}"}
+    id: cb
+  - plan_filter: {where: !r "{ca_t}"}
+    id: ca
+    when: "{p_when}"
+  - plan_filter: {where: !r "{p_off}"}
+    id: cc
+    when: "{never}"
+  - plan_filter: {where: !r "{p_other}"}
+    id: cd
+    when: "{is_b}"
+  - plan_filter: {where: !r "{p_free}"}
+    id: ce
+    when: "{p_use}"

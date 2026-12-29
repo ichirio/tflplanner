@@ -152,3 +152,101 @@ test_that("the page form's section wins over the report's own token of that name
   expect_identical(q$outputs$section[q$outputs$output_id == "14.1.3"], "14.1 New")
   expect_null(q$spec$outputs[["14.1.3"]]$page$tokens[["OUTPUT_SECTION"]])
 })
+
+# rl_study()'s planner with the plan's own words on its planned entry
+rl_planned <- function(...) {
+  p <- .spec_in_step(rl_study(parent.frame())$planner)
+  e <- .toc_entries(p)
+  e[["14.1.3.1"]] <- utils::modifyList(e[["14.1.3.1"]], list(...))
+  .spec_set_toc(p, e)
+}
+
+test_that("a copy or a new name on a planned id keeps the plan's title and section, has the report's set, and says so", {
+  skip_on_cran()
+  p <- rl_planned(section = "14.7 Planned", population = "XX", sets = "Topline")
+  p$spec$text[["spec/outputs/14.1.2.yml"]] <- c("# by hand", p$spec$text[["spec/outputs/14.1.2.yml"]])
+  set <- report_population(p, "14.1.2")
+  for (how in c("copy", "rename")) {
+    f <- if (how == "copy") copy_output else rename_output
+    expect_message(q <- f(p, "14.1.2", "14.1.3.1"), paste0(
+      "^14.1.3.1 keeps its planned title and section[.] Its analysis set is the report's, ", set, " [(]planned: XX[)][.]\n$"),
+      info = how)
+    rl_holds(q, how)
+    row <- q$outputs[q$outputs$output_id == "14.1.3.1", ]
+    expect_identical(c(row$description, row$section, row$population, row$batches),
+                     c("Planned only", "14.7 Planned", set, "Topline"), info = how)
+    expect_identical(q$spec$outputs[["14.1.3.1"]]$label, "Planned only", info = how)
+    expect_identical(.o_population(q$spec$outputs[["14.1.3.1"]], q$spec$study), set, info = how)
+    expect_identical(q$spec$text[["spec/outputs/14.1.3.1.yml"]][1L], "# by hand", info = how)
+    expect_identical("14.1.2" %in% rl_ids(q), how == "copy", info = how)
+  }
+  # (a long title, on two lines of the file: the rest is the copied file's lines)
+  long <- paste(rep("A long planned title", 8L), collapse = " ")
+  p <- rl_planned(label = long)
+  p$spec$text[["spec/outputs/14.1.2.yml"]] <- c("# by hand", p$spec$text[["spec/outputs/14.1.2.yml"]])
+  suppressMessages(q <- copy_output(p, "14.1.2", "14.1.3.1"))
+  expect_identical(q$spec$outputs[["14.1.3.1"]]$label, long)
+  expect_identical(q$spec$text[["spec/outputs/14.1.3.1.yml"]][1L], "# by hand")
+  # (the set planned is the copied report's: not named)
+  p <- rl_planned(population = set)
+  expect_message(copy_output(p, "14.1.2", "14.1.3.1"), "^14.1.3.1 keeps its planned title[.]\n$")
+  # (nothing planned but the id: the copied report's title and section, nothing said)
+  p <- rl_planned(label = NULL)
+  expect_no_message(q <- copy_output(p, "14.1.2", "14.1.3.1"))
+  rl_holds(q, "nothing planned")
+  expect_identical(q$outputs$description[q$outputs$output_id == "14.1.3.1"],
+                   p$outputs$description[p$outputs$output_id == "14.1.2"])
+})
+
+test_that("a new report on a planned id keeps the planned value of what is left empty", {
+  skip_on_cran()
+  p <- rl_planned(section = "14.7 Planned")
+  q <- add_output(p, "14.1.3.1", description = "Typed", template = list(name = "tflspec_v1/t_dm_baseline"))
+  rl_holds(q, "add")
+  row <- q$outputs[q$outputs$output_id == "14.1.3.1", ]
+  expect_identical(c(row$description, row$section), c("Typed", "14.7 Planned"))
+  # (its set too, in the report as in the list; a set given wins)
+  tp <- list(name = "tflspec_v1/t_dm_baseline")
+  sets <- setdiff(p$ard$populations$population_id, report_population(q, "14.1.3.1"))
+  p <- rl_planned(population = sets[1L])
+  q <- add_output(p, "14.1.3.1", description = "Typed", template = tp)
+  expect_identical(report_population(q, "14.1.3.1"), sets[1L])
+  expect_identical(.o_population(q$spec$outputs[["14.1.3.1"]], q$spec$study), sets[1L])
+  q <- add_output(p, "14.1.3.1", description = "Typed", template = tp, population = "SAF")
+  expect_identical(report_population(q, "14.1.3.1"), "SAF")
+})
+
+test_that("an id the TOC plans in other letters is refused, the same letters are not", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  e <- .toc_entries(p)
+  p <- .spec_set_toc(p, c(e, list(`T-9` = list(id = "T-9", kind = "table"))))
+  for (f in list(function(id) copy_output(p, "14.1.2", id), function(id) rename_output(p, "14.1.2", id))) {
+    e <- expect_error(f("t-9"), "The TOC plans 't-9' as 'T-9'", fixed = TRUE)
+    expect_match(.error_text(e, function(x) tr(x, "ja")), "[\u3040-\u30ff]")
+    expect_true("T-9" %in% f("T-9")$outputs$output_id)
+  }
+})
+
+test_that("a report set renamed or removed is so in the reports the TOC plans too", {
+  skip_on_cran()
+  p <- rl_planned(sets = c("Topline", "Final"))
+  p <- set_batch(p, "Topline", "14.1.2")
+  planned <- function(q) unlist(.toc_entries(q)[["14.1.3.1"]]$sets)
+  expect_identical(planned(p), c("Topline", "Final"))
+  expect_error(rename_batch(p, "Topline", "Final"), "exists already")
+  q <- rename_batch(p, "Topline", "First")
+  expect_identical(planned(q), c("First", "Final"))
+  expect_identical(batch_sets(q), list(First = "14.1.2"))
+  expect_identical(planned(remove_batch(p, "Topline")), "Final")
+  rl_holds(q, "sets")
+})
+
+test_that("an order that leaves reports out keeps them, at the end in their old order", {
+  skip_on_cran()
+  p <- .spec_in_step(rl_study()$planner)
+  ids <- p$outputs$output_id
+  q <- .set_list_order(p, ids[3:2])
+  expect_identical(q$outputs$output_id, ids[c(3L, 2L, seq_along(ids)[-(2:3)])])
+  expect_setequal(rl_ids(q), rl_ids(p))
+})

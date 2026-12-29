@@ -58,6 +58,9 @@ print.rtfstudy <- function(x, ...) {
 #' Such a save stops (class `tflplanner_spec_changed`, its `files` the
 #' files changed): open the study again, or [reload_from_spec()], to take
 #' the files in; or write them back from the last save ([write_spec()]).
+#' A study whose files do not read (open as it was last saved) is not
+#' saved either (class `tflplanner_spec_invalid`): put them right, then
+#' [reload_from_spec()].
 #'
 #' @param spec `"check"` (the default) stops when a definition file was
 #'   changed outside tflplanner; `"overwrite"` writes over it, after copying
@@ -111,6 +114,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  .check_spec_read(study)
   # (a definition written whole: the reports the view has not changed since
   # the state it came from, their files as they were saved)
   kept <- if (is.null(p$spec)) .spec_kept_texts(was, diff$file[diff$status == "same"])
@@ -214,6 +218,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
     still_mine()
+    # (a report no longer there: its program stays, the user's to take away)
+    .save_unused(file.path(root, lay[["programs_tfl"]]),
+                 list.files(file.path(root, lay[["programs_tfl"]]), "[.][Rr]$"), unname(progs))
     for (d in names(defs)) .program_defs_put(d, defs[[d]])
     ard_files <- .save_ard(p, root)
     .save_step("ard")
