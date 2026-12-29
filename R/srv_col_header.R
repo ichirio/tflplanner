@@ -532,7 +532,26 @@
     if (is.null(from)) return(NULL)
     if (identical(last$from, from)) return(last)
     made <- .preview_kept(rv$study, id, from)
-    if (!is.null(made$pages)) last_pv[[id]] <- c(made, list(from = from))
+    if (is.null(made$pages)) return(NULL)
+    # (where its parts start is not kept: made from the report, at the first look)
+    if (isTRUE(attr(made$pages, "part_first"))) {
+      p <- rv$p
+      attr(made$pages, "part_first") <- .once_made(function() attr(content_pages(p, id), "part_first")())
+    }
+    last_pv[[id]] <- c(made, list(from = from))
+  }
+  # A table of records, or one with parts: its content on its records and its
+  # ARD (.preview_content_pages()); NULL: neither is there
+  content_pages <- function(p, id) {
+    key <- .table_dataset_lines(p, id)
+    hit <- rec_cache[[id]]
+    recs <- if (!is.null(hit) && identical(hit$key, key)) hit$d else {
+      r <- .preview_records(p, id, rv$study$path)
+      rec_cache[[id]] <- list(key = key, d = r)
+      r
+    }
+    objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
+    if (length(objs)) .preview_content_pages(p, id, objs)
   }
   # Is the table made when none is known: while it is being looked at -- the
   # page step or the column header's designer is open; or it is on the screen
@@ -601,20 +620,10 @@
       }
       c(list(id = id), made)
     }
-    # a table of records, or one with parts: its content on its records
-    # and its ARD (.preview_content_pages())
     if (isTRUE(.preview_by_content(rv$p, id))) {
       return(tryCatch({
-        key <- .table_dataset_lines(rv$p, id)
-        hit <- rec_cache[[id]]
-        recs <- if (!is.null(hit) && identical(hit$key, key)) hit$d else {
-          r <- .preview_records(rv$p, id, rv$study$path)
-          rec_cache[[id]] <- list(key = key, d = r)
-          r
-        }
-        objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
-        if (!length(objs)) return(none)
-        pages <- .preview_content_pages(rv$p, id, objs)
+        pages <- content_pages(rv$p, id)
+        if (is.null(pages)) return(none)
         # (a part the table is shown without: said above it)
         keep(pages, .dropped_parts_note(pages, t))
       }, error = function(e) list(id = id, error = .error_text(e, t))))

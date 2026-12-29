@@ -14,6 +14,8 @@
 # Written whole or not at all; the one kept before stays till then
 .preview_keep <- function(study, id, made, from, seconds = Inf, home = tflplanner_home()) {
   if (is.null(from)) return(invisible(FALSE))
+  # (that it has parts, not the function that finds them: it holds the plan with its data)
+  if (is.function(attr(made$pages, "part_first"))) attr(made$pages, "part_first") <- TRUE
   f <- .preview_file(study, id, home)
   tmp <- paste0(f, ".tmp-", Sys.getpid())
   on.exit(unlink(tmp), add = TRUE)

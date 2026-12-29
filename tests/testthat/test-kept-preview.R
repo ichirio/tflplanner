@@ -15,6 +15,13 @@ test_that("a preview is kept whole or not at all, and read back only for what it
   # what it was made from is not known: neither kept nor found
   expect_false(.preview_keep(s, id, made, NULL))
   expect_null(.preview_kept(s, id, NULL))
+  # that it has parts, not the function that finds them (with the plan, its data)
+  big <- stats::runif(1e5)
+  parts <- list(pages = structure(made$pages, part_first = function() big))
+  expect_true(.preview_keep(s, id, parts, from))
+  expect_identical(.preview_kept(s, id, from)$pages, structure(made$pages, part_first = TRUE))
+  expect_lt(file.size(.preview_file(s, id)), 1e4)
+  expect_true(.preview_keep(s, id, made, from))
   # beside the ARD in tflplanner's home, nothing of it in the study, nothing half written
   f <- .preview_file(s, id)
   expect_true(startsWith(normalizePath(f, "/"), normalizePath(tflplanner_home(), "/")))

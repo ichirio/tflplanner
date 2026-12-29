@@ -285,12 +285,15 @@
 }
 
 # ... of a plan, worked out at the first call
-.part_first_later <- function(plan) {
+.part_first_later <- function(plan) .once_made(function() .part_first_rows(
+  # safe: a table that cannot be made whole has no part to find: the page is not known
+  tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL)))
+
+# What `make` gives, made at the first call and kept
+.once_made <- function(make) {
   made <- NULL
   function() {
-    if (is.null(made)) made <<- list(.part_first_rows(
-      # safe: a table that cannot be made whole has no part to find: the page is not known
-      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL)))
+    if (is.null(made)) made <<- list(make())
     made[[1L]]
   }
 }
