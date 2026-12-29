@@ -278,8 +278,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # The errors of the programs a save of `p` would write and cannot, by the reports'
 # ids.  Looked at is every report whose program is due: one edited, and all those
 # a shared thing changed for (a set, a dataset, a code list, a setting, a template)
-.programs_refused <- function(p, root, ids = p$outputs$output_id) {
-  why <- lapply(stats::setNames(nm = intersect(ids, p$outputs$output_id)), function(id) tryCatch({
+.programs_refused <- function(p, root, ids = all) {
+  # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
+  all <- p$outputs$output_id
+  why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
     if (.program_due(p, id, root)$due) .program_code_last(p, id)
     NULL
   }, error = identity))

@@ -232,6 +232,7 @@
   # copy where that one reads -- what is changed meanwhile is merged by it once
   # the files are mended.  One with none is said when it is needed: do_reload())
   invalid <- function(problems, ...) {
+    # safe: a kept copy that does not read either is said by do_reload()
     s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
     s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
     s
@@ -1006,7 +1007,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   if (!.has_errors(problems)) {
     out <- .read_in_step(r)
     outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out), meaning = TRUE))
-    if (anew) problems <- rbind(problems, .unread_templates(r, outputs))
+    if (anew) problems <- rbind(problems, .unread_templates(r, names(r$planner$spec$outputs)))
   }
   attr(out, "problems") <- problems
   attr(out, "outputs") <- outputs

@@ -37,7 +37,7 @@
     if (tfl) for (id in ids) {
       x <- .program_due(p, id, root)
       if (!x$due) next
-      # (why is said by the Check, P03)
+      # safe: why it cannot be written is said by the Check, P03
       code <- tryCatch(.program_code_last(p, id), error = function(e) NULL)
       if (is.null(code)) {
         behind[[length(behind) + 1L]] <- list(file = x$file, state = "unwritten", id = id)
