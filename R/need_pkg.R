@@ -134,12 +134,11 @@
   rec <- .code_hash_key("report", output_id, .program_key(p, output_id))
   libs <- .code_hash_get(prog, rec)
   if (is.null(libs)) {
-    # (not recorded what a file says: it may be of another build than the record's)
-    file <- .program_code_saved(p, output_id)
-    code <- file %||% tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
+    code <- .program_code_saved(p, output_id) %||%
+      tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
     if (is.null(code)) return(character())
     libs <- if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else ""
-    if (is.null(file)) .code_hash_put(prog, rec, libs)
+    .code_hash_put(prog, rec, libs)
   }
   libs[nzchar(libs)]
 }
