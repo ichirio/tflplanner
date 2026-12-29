@@ -80,6 +80,7 @@
   if (!file.exists(f)) return(NULL)
   # (a record that cannot be read -- cut off by a full disk or a killed R --
   # counts as none: its run is shown as not there)
+  # safe: a record that cannot be read names no run, shown as not there
   tryCatch(as.list(read.dcf(f)[1L, ]), error = function(e) NULL)
 }
 
@@ -124,6 +125,7 @@
   # object, the study's and the data files)
   list(def = .with_study_context(study$path, .trial_obj_md5(list(.program_def_md5(p, id),
                                                                 .preview_print(study, id)))),
+       # safe: only hashed, to see whether the screen has changed
        setup = .trial_obj_md5(list(p$setup, study$meta[.study_fields()])),  # (not the time of a save)
        series = .trial_obj_md5(p$series_edits),
        pkgs = paste(vapply(c("tflspec", "tflplanner", "rtfreporter"), function(k) {
@@ -163,6 +165,7 @@
   if (!grepl("^[0-9]{1,9}$", pid) || !grepl("^[0-9]+([.][0-9]+)?$", created)) return(FALSE)
   if (!.run_alive(list(pid = pid, created = created))) return(FALSE)
   # (NA: it ended between the two looks, or the system won't say)
+  # safe: NA: the process ended between two looks
   st <- tryCatch(ps::ps_status(ps::ps_handle(as.integer(pid))), error = function(e) NA_character_)
   !isTRUE(st %in% c("zombie", "dead"))
 }
@@ -433,6 +436,7 @@
 .trial_begin <- function(study, id, ard, ard_id, key) {
   .check_spec_read(study)
   p <- .trial_planner(study)
+  # safe: only asks whether the report is listed
   if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
   root <- study$path
   rd <- .trial_rd(study, id)
@@ -619,6 +623,7 @@
     if (!is.null(e$px)) {
       pid <- e$px$get_pid()
       # (an error here: the process has ended already)
+      # safe: the process has ended already
       try(e$px$kill_tree(), silent = TRUE)
       .trial_slot_drop(pid)
     }
@@ -738,6 +743,7 @@
 
 .trial_changed <- function(study, id) {
   # (NA, not known, when anything stops: the screen says it as changed)
+  # safe: NA is 'not known', which the screen says as changed
   tryCatch({
     rd <- .trial_rd(study, id)
     lat <- .trial_latest(rd)
