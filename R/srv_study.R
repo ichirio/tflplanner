@@ -822,13 +822,16 @@
     # (only one of this version, judged from its heads; an old one is not
     # opened: its mark is in the list, 1-1-8-6)
     if (!is.null(last) && .opens_at_start(last)) {
-      start <- tryCatch(open_study(last), tflplanner_save_unfinished = function(e) e,
-                        error = function(e) NULL)
+      start <- .session_study(last)
     }
   }
   # (not opened for a save that did not finish: said, no study open)
   if (inherits(start, "tflplanner_save_unfinished")) {
     shiny::isolate(unfinished(start))
+    start <- NULL
+  }
+  if (inherits(start, "tflplanner_several_series")) {
+    shiny::isolate(notify(.error_text(start, t), "error"))
     start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
@@ -1802,15 +1805,7 @@
         shiny::selectInput("ns_src", t("Copy from"),
                            stats::setNames(studies()$study_id,
                                            studies()$study_id))),
-      # (the sample comes with its own copy; a study copied takes the copy of
-      # the study it is copied from, when it has one)
-      shiny::conditionalPanel(
-        "input.ns_from != 'sample'",
-        .series_select_input("ns_series", t, width = "100%"),
-        shiny::conditionalPanel(
-          "input.ns_from == 'study'",
-          shiny::p(class = "small text-muted",
-                   t("A study with its own copy of the series gives the new study that copy, as it is.")))),
+      .new_study_series_ui(t),
       shiny::textInput("ns_id",
                        t("Study ID (the folder name: letters, digits . _ -)"),
                        value = switch(from, sample = next_sample_id(),
@@ -1856,6 +1851,11 @@
   output$ns_id_check <- shiny::renderUI({
     msg <- ns_id_problem(input$ns_id)
     if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
+  })
+  output$ns_series_copied <- shiny::renderUI({
+    d <- studies()
+    path <- d$path[match(shiny::req(input$ns_src), d$study_id)]
+    if (!is.na(path)) .series_copied_input(path, t)
   })
   # the sample suggests its own ID; another choice leaves the field to you
   shiny::observeEvent(input$ns_from, {
@@ -1925,7 +1925,7 @@
       # (the series: the copied study's own copy, else the one chosen)
       ser <- .study_series_copy_of(src$planner)$series
       made <- guarded(create_study(
-        trimws(input$ns_id), series = if (length(ser)) ser[[1L]] else input$ns_series,
+        trimws(input$ns_id), series = if (length(ser)) ser else if (is.null(src)) input$ns_series else input$ns_series_src,
         title = blank(input$ns_title), compound = blank(input$ns_compound),
         phase = blank(input$ns_phase),
         description = blank(input$ns_description), planner = src$planner,
