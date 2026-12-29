@@ -336,10 +336,15 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
       # (nor is the page told to ask for the other steps')
       out$asked <<- "rp-steps-late" %in% sent
       made <<- list()
+      sent <<- character()
       session$setInputs(nav = "make")
       out$make <<- made
-      card <- if (step == "data") "tpl_card_data" else "tpl_card"
-      expect_match(paste(output[[card]]$html, collapse = ""), paste0("tpl_bound_", step), fixed = TRUE)
+      # (the ring over the steps goes with this very draw, whichever step is
+      # open: nothing else may come to take it away)
+      out$ring <<- intersect(sent, c("rp-tpl-mode", "rp-report-ready"))
+      card <- if (step == "content") "tpl_card" else paste0("tpl_card_", step)
+      # (this report's template asks nothing of the page step: no card there)
+      if (step != "page") expect_match(paste(output[[card]]$html, collapse = ""), paste0("tpl_bound_", step), fixed = TRUE)
       expect_false(grepl("Loading ...", paste(output$tpl_card_head$html, collapse = ""), fixed = TRUE))
       made <<- list()
       session$setInputs(nav = "outputs")
@@ -361,6 +366,10 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
   # (what is made for the content step alone waits for it)
   data <- opened(p8, "data")
   expect_identical(data$opening, list())
+  for (step in c("data", "ard", "content", "page")) {
+    got <- if (step == "data") data else if (step == "content") few else opened(p8, step)
+    expect_identical(got$ring, c("rp-tpl-mode", "rp-report-ready"), label = step)
+  }
   expect_identical(of(data$make, "card"), list(c("card", first)))
   expect_identical(of(data$make, "header"), list())
 })
