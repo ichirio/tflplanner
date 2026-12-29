@@ -291,17 +291,21 @@
                    packages = .package_changes(st)))
   }
   r <- .read_in_step(r)
-  # Files nobody changed, read by other packages or for a state of an earlier
-  # form: their reading, taken as it is; no program is checked for it, but a
-  # report whose template the packages installed now do not read is said, its
-  # file and why (8-4-8-1): the study stays as last saved
-  # (a copy of the series not recorded by this build's own save: compared below)
-  if (!length(changed) && (!unrecorded || .state_is_old(st) || .other_build(st))) {
-    problems <- .unread_templates(r, names(r$planner$spec$outputs))
-    if (.has_errors(problems)) {
-      return(invalid(problems, old_form = isTRUE(attr(problems, "old_form")),
+  # A report nobody changed whose template no longer reads -- by the packages
+  # installed now, or by the study's copy of its series, changed (a renewed
+  # one) -- is said, its file and why (8-4-8-1): the study stays as last saved
+  if (!length(changed) || any(.is_series_file(changed))) {
+    where <- r$planner$spec$where
+    unread <- .unread_templates(r, names(where)[!where %in% changed])
+    if (.has_errors(unread)) {
+      return(invalid(unread, old_form = isTRUE(attr(unread, "old_form")),
                      not_changed = TRUE, packages = .package_changes(st)))
     }
+  }
+  # Files nobody changed, read by other packages or for a state of an earlier
+  # form: their reading, taken as it is; no program is checked for it
+  # (a copy of the series not recorded by this build's own save: compared below)
+  if (!length(changed) && (!unrecorded || .state_is_old(st) || .other_build(st))) {
     .keep_draft_base(s$meta$study_id, home)
     .write_state(r, home)
     r$spec <- list(status = "same", files = diff)
