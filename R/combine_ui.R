@@ -8,14 +8,12 @@
 # study of 200 reports moves at once.  "Combine" sends the right list's ids
 # (input `batch_combine_ids`).
 
-# rows: combine_batch_reports()'s; sets: batch_sets(); sections: output_id
-# -> section
-.combine_panes <- function(rows, sets = list(), sections = character(), t = identity) {
+# rows: combine_batch_reports()'s; sets: batch_sets()
+.combine_panes <- function(rows, sets = list(), t = identity) {
   item <- function(i) {
     r <- rows[i, ]
     off <- r$state != "ok"
-    sec <- unname(sections[r$output_id])
-    if (length(sec) != 1L || is.na(sec)) sec <- ""
+    sec <- if (is.na(r$section)) "" else r$section
     in_sets <- names(sets)[vapply(sets, function(s) r$output_id %in% s, NA)]
     label <- paste(c(r$number, r$title), collapse = "  ")
     shiny::tags$div(
@@ -29,8 +27,7 @@
         sprintf("(%s)", if (r$state == "failed") t("failed in the run") else t("not made in the run"))))
   }
   ok <- which(rows$state == "ok")
-  secs <- sort(unique(stats::na.omit(unname(sections[rows$output_id]))))
-  secs <- secs[nzchar(secs)]
+  secs <- sort(unique(rows$section[!is.na(rows$section) & nzchar(rows$section)]))
   pick <- function(id, all, choices) {
     shiny::tags$select(id = id, class = "form-select form-select-sm", onchange = "rpCmb.filter()",
                        shiny::tags$option(value = "", all),

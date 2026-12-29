@@ -178,9 +178,7 @@ codelists.R,swallowed,2
 codelists.R,tables,8
 col_header_form.R,suppressed,3
 col_header_form.R,swallowed,2
-combine_batch.R,suppressed,3
-combine_batch.R,swallowed,5
-combine_batch.R,tables,1
+combine_batch.R,swallowed,4
 condition_builder.R,swallowed,3
 data_card.R,pasted_code,1
 data_card.R,swallowed,3
@@ -302,7 +300,7 @@ srv_col_header.R,suppressed,2
 srv_col_header.R,swallowed,7
 srv_col_header.R,tables,1
 srv_data_run.R,swallowed,7
-srv_data_run.R,tables,5
+srv_data_run.R,tables,4
 srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
