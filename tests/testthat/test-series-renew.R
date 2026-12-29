@@ -197,6 +197,36 @@ test_that("after the renewal the lines to change come first, then the dialog tha
   }))
 })
 
+test_that("a renewed copy that a report as saved no longer reads with: the lines, then the dialog, its line changed: read", {
+  x <- old_copy_study(registered = TRUE)
+  # (saved by older packages, its files as recorded: only the renewal changes one)
+  sf <- .state_file("OLD-001")
+  st <- jsonlite::fromJSON(sf, simplifyVector = FALSE)
+  st$files <- `attr<-`(.spec_fingerprints(x$path), "root", NULL)
+  st$made_by$tflplanner <- "0.0.2.9100 R 4.6.1; ; 2026-11-01 10:00:00 UTC; unix"
+  writeLines(jsonlite::toJSON(st, auto_unbox = TRUE, pretty = TRUE, null = "null"), sf)
+  shown <- list()
+  testthat::local_mocked_bindings(showModal = function(ui, session = NULL) shown[[length(shown) + 1L]] <<- as.character(ui), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("OLD-001"), {
+    rv <- session$userData$rv
+    expect_identical(rv$spec$status, "invalid")
+    session$setInputs(spec_renew = 1L)
+    shown <<- list()
+    session$setInputs(renew_ok = 1L)
+    expect_identical(rv$spec$status, "invalid")
+    expect_identical(basename(rv$spec$problems$file), "F-14-2-4.yml")
+    expect_length(shown, 1L)
+    session$setInputs(renew_lines_closed = 1L)
+    expect_length(shown, 2L)
+    expect_match(shown[[2L]], "The definition files do not read", fixed = TRUE)
+    expect_false(grepl("spec_writeback", shown[[2L]], fixed = TRUE))
+    rf <- file.path(x$path, "spec", "outputs", "F-14-2-4.yml")
+    writeLines(sub("^  ref:", "  ref_group:", readLines(rf, warn = FALSE)), rf)
+    session$setInputs(spec_reload_m = 1L)
+    expect_false(identical(rv$spec$status, "invalid"))
+  }))
+})
+
 test_that("a refusal of the files carries whether they are of the old form, and a reading of them again keeps it", {
   x <- old_copy_study(registered = TRUE)
   e <- tryCatch(reload_from_spec("OLD-001"), error = function(e) e)

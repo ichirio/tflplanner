@@ -1162,9 +1162,9 @@
 # A parameter whose default is a `!series` value, with that value as its
 # default: a field shows what applies (canon 11-19), and a value sent back as
 # shown is no edit.  A table's stays its own: it shows the series' rows light
-.tpl_series_default <- function(prm, study, name) {
+.tpl_series_default <- function(prm, study, name, values = .tpl_series_values(study, name)) {
   if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
-    prm$default <- .tpl_series_value(study, name, prm)
+    prm$default <- .tpl_series_value(study, name, prm, values)
   }
   prm
 }
@@ -1243,23 +1243,16 @@
 # `categorical`).  Read from tflspec's condition
 # (tflspec_template_args_missing: its template, arguments and whether one
 # of them is enough), never from its message.  NULL: none, or another
-# error (said where the report is run).  The last answer is kept per
-# report: the preview asks at each edit.
-.tpl_rule_cache <- new.env(parent = emptyenv())
+# error (said where the report is run).
 .tpl_rule_missing <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
   if (is.null(o)) return(NULL)
-  key <- list(o, p$spec$study)
-  hit <- .tpl_rule_cache[[output_id]]
-  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
-  # (only its error is read: what else it says is the run's to say)
-  value <- tryCatch({
-    suppressWarnings(suppressMessages(tflspec::tfl_resolve_output(o, p$spec$study)))
+  # (only its error is read)
+  tryCatch({
+    .resolved_kept(o, p$spec$study, .series_copy_state(p$spec$study$dir))
     NULL
   }, tflspec_template_args_missing = .tpl_args_missing_of,
   tflspec_template_refused = .tpl_refused_of, error = function(e) NULL)
-  assign(output_id, list(key = key, value = value), envir = .tpl_rule_cache)
-  value
 }
 
 # tflspec's required-argument error as data
@@ -1348,7 +1341,7 @@
 .tpl_args_missing_text <- function(template, args, any = FALSE, t = identity) {
   prm <- .tpl_params(template)
   heads <- vapply(args, function(a) .tpl_arg_heading(prm[[a]] %||% list(name = a), t), "")
-  secs <- vapply(args, function(a) .tpl_arg_section(template, a), "")
+  secs <- vapply(args, function(a) .tpl_arg_section(template, a, prm), "")
   join <- if (isTRUE(any)) t("%s or %s") else t("%s and %s")
   what <- Reduce(function(x, y) sprintf(join, x, y), unname(heads))
   steps <- paste(unique(vapply(secs, function(s) t(.step_labels[[s]]), "")), collapse = ", ")
@@ -1391,19 +1384,24 @@
 # A save that stopped, on screen: that nothing was saved (a save that stops
 # puts the files back, R/save_journal.R), the report it stopped at and the
 # argument as its card's heading names it, then the error.  `p`: the
-# planner that was not saved, `was`: as last saved.
-.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL) {
+# planner that was not saved, `was`: as last saved.  `asked`: for the dialog that
+# asks whether to go on (.save_held_modal()), which says itself that not all is saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL, asked = FALSE) {
   at <- .save_refused_at(conditionMessage(e), p, was)
-  lead <- if (!is.null(held)) {
-    # (`held`: this report alone was not saved, .hold_back())
-    if (is.null(at$field)) sprintf(t("Report %s was not saved, the rest was:"), held) else
-      sprintf(t("Report %s was not saved, the rest was. %s:"), held, .tpl_arg_heading(at$field, t))
-  } else if (is.null(at)) {
-    t("Nothing was saved.")
-  } else if (is.null(at$field)) {
-    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  # (`held`: this report alone was not saved, .hold_back(); it also says whose
+  # error stopped the whole save)
+  id <- held %||% at$report %||% e$refused_report
+  field <- if (!is.null(at$field)) .tpl_arg_heading(at$field, t)
+  lead <- if (is.null(id)) t("Nothing was saved.") else if (asked) {
+    if (is.null(field)) sprintf(t("Report %s can't be saved:"), id) else
+      sprintf(t("Report %s can't be saved. %s:"), id, field)
+  } else if (!is.null(held)) {
+    if (is.null(field)) sprintf(t("Report %s was not saved, the rest was:"), id) else
+      sprintf(t("Report %s was not saved, the rest was. %s:"), id, field)
+  } else if (is.null(field)) {
+    sprintf(t("Nothing was saved. Report %s:"), id)
   } else {
-    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+    sprintf(t("Nothing was saved. Report %s, %s:"), id, field)
   }
   # (the field named: what is wrong with its value, not the template and the
   # argument once more)
@@ -1462,9 +1460,9 @@
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
-.tpl_arg_section <- function(template, argument) {
+.tpl_arg_section <- function(template, argument, prm = .tpl_params(template)) {
   # (a series template's def: its step)
-  st <- .arg_def(.tpl_defs(template), argument)$step
+  st <- prm[[argument]]$arg_step
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
@@ -2014,7 +2012,7 @@ $(document).on('shiny:connected', function() {
   sp <- tryCatch(.code_spec(p), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || is.null(.tpl_spec_name(o))) return(character())
-  res <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  res <- .tpl_resolve_kept(o, sp$study)
   code <- tryCatch(tflspec::tfl_content_code(res, study = .content_study(res, sp$study)),
                    error = function(e) character())
   in_call <- vapply(attr(res, "template")$rest %||% list(), function(it) {

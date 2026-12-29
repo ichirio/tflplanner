@@ -126,6 +126,8 @@
 # current   untouched, and what tflplanner would write now
 # todo      untouched, still the TODO data part
 # generated untouched, but the definition has moved on: saving rewrites it
+# unwritten not the definition's, and no program can be written from that
+#           (attribute `why`: the error): the file is of an earlier one
 # edited    changed by hand: saving writes it again (the edited one kept
 #           in programs/.edited/)
 # A report's program as the definition writes it, kept while the
@@ -379,7 +381,9 @@
   # before: the definition's md5 takes in more than the program reads, so
   # a new one does not by itself mean a new program)
   state <- if (.program_def_current(f, chk, def, .program_def_md5_old(p, id))) .program_state_file(have, chk) else
-    .program_state_read(f, .program_hash_last(p, id))
+    tryCatch(.program_state_read(f, .program_hash_last(p, id)), error = function(e) structure("unwritten", why = e))
+  # (not kept: what stopped it may be mended with the definition the same)
+  if (state == "unwritten") return(state)
   .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
 }

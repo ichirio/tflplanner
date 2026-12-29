@@ -255,6 +255,7 @@
   p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
   attr(p, "not_converted") <- NULL
   p$spec <- sp
+  p$spec$copy <- .study_series_md5(sp$study$dir)
   .spec_rebase(.spec_codelist_refs(p), meta)
 }
 
@@ -271,6 +272,16 @@
   for (f in names(e$text)) p$spec$text[[f]] <- e$text[[f]]
   if (length(e$text)) p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
+}
+
+# The file of the study's copy each of the edits `e` (.other_edits()) goes into
+.edit_files <- function(e) {
+  at <- function(series) file.path(tflspec::.study_path("series"), series)
+  list(style_edits = vapply(names(e$style_edits), function(k) {
+         tflspec::.series_template_file(at(sub("/.*$", "", k)), sub("^[^/]*/", "", k))
+       }, "", USE.NAMES = FALSE),
+       series_edits = vapply(names(e$series_edits), function(s) tflspec::.series_spec_file(at(s)), "", USE.NAMES = FALSE),
+       text = names(e$text))
 }
 
 # Does the study `now` hold anything `saved` does not?  The one comparison: of
@@ -291,21 +302,36 @@
 # Three states of a study: `mine` (a draft, a session's unsaved changes) and
 # `now` (the definition files taken in) were both made from `base`.  list(study
 # = `now` with what `mine` changed, conflicts = the units both changed in one
-# place, left as `now` has them, mine = the study with `mine`'s of those)
-.merge_studies <- function(base, mine, now) {
+# place, left as `now` has them, mine = the study with `mine`'s of those).
+# `files`: the files that differ (.spec_diff()): one of the study's copy of its
+# series `mine` edits too is changed by both
+.merge_studies <- function(base, mine, now, files = NULL) {
   here <- .study_units(mine)
   renamed <- .renames(mine$planner)
   m <- .merge_units(.study_units(base), .study_units(now), here, renamed)
   theirs <- now$planner
-  now$planner <- .put_other_edits(now$planner, .other_edits(mine$planner))
+  edits <- rest <- .other_edits(mine$planner)
+  at <- .edit_files(edits)
+  both <- intersect(unlist(at), files$file[files$status %in% c("changed", "removed")])
+  for (k in names(at)) rest[[k]] <- if (!all(at[[k]] %in% both)) edits[[k]][!at[[k]] %in% both]
+  now$planner <- .put_other_edits(now$planner, rest)
   out <- .put_units(now, m$take, m$ids, m$reorder, renamed)
   # (kept rows: by report and sheet, as a save's merge)
-  out$planner <- .kept_merge(base$planner, out$planner, theirs, .spec_now(out$planner))
-  keep <- if (length(m$clash)) {
-    k <- setdiff(m$clash, .order_unit)
-    .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash, renamed)
+  kept <- function(s) {
+    s$planner <- .kept_merge(base$planner, s$planner, theirs, .spec_now(s$planner))
+    s
   }
-  list(study = out, conflicts = m$clash, mine = keep)
+  out <- kept(out)
+  clash <- c(m$clash, paste0("file:", both, recycle0 = TRUE))
+  keep <- if (length(clash)) {
+    k <- setdiff(m$clash, .order_unit)
+    s <- .put_units(out, stats::setNames(here[k], k), m$ids, .order_unit %in% m$clash, renamed)
+    # (`edits` has this session's own kept rows: merged again, so what the other
+    # changed stays, and by the reports of `s`, whose header may be off again)
+    s$planner <- .put_other_edits(s$planner, edits)
+    kept(s)
+  }
+  list(study = out, conflicts = clash, mine = keep)
 }
 
 # The units in words, one each: the report, the field, the key and its file

@@ -58,6 +58,9 @@ print.rtfstudy <- function(x, ...) {
 #' Such a save stops (class `tflplanner_spec_changed`, its `files` the
 #' files changed): open the study again, or [reload_from_spec()], to take
 #' the files in; or write them back from the last save ([write_spec()]).
+#' A study whose files do not read (open as it was last saved) is not
+#' saved either (class `tflplanner_spec_invalid`): put them right, then
+#' [reload_from_spec()].
 #'
 #' @param spec `"check"` (the default) stops when a definition file was
 #'   changed outside tflplanner; `"overwrite"` writes over it, after copying
@@ -103,24 +106,24 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # any is read
   root <- study$path
   rec <- .read_state(study$meta$study_id, home)$files
-  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
+  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root, rec))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
-  # (open as last saved, its files not read: its view has none of their
-  # templates and lines, and written whole it would take them from every report)
-  if (spec == "check" && identical(study$spec$status, "invalid")) {
-    stop(.spec_invalid_condition(study$spec$problems, study$spec))
-  }
+  # (the copy of its series is not written by a save: nothing of it to put away)
+  diff <- diff[!.is_series_file(diff$file), , drop = FALSE]
+  .check_spec_read(study)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
-  study$held <- NULL
+  study$held <- study$unwritten <- NULL
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
+  # (an import's was read with the copy it brings, `first`)
+  if (is.null(first)) study$planner <- p <- .view_of_copy(p, meta, root)
   if (hold) {
     study <- .hold_back(study, meta)
     p <- study$planner
@@ -202,7 +205,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                             showWarnings = FALSE)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
-  for (id in names(progs)) {
+  for (id in setdiff(names(progs), names(study$unwritten))) {
     x <- .program_due(p, id, root)
     f <- x$file
     if (!x$due) {
@@ -254,6 +257,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .code_hash_flush()
   .save_step("before commit")
   still_mine()
+  study$refused <- as.character(c(names(study$unwritten), setdiff(names(study$held$why), names(study$unwritten))))
   .write_state(study, home, save = job$id)
   done <- TRUE
   .save_step("committed")
@@ -279,8 +283,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # The errors of the programs a save of `p` would write and cannot, by the reports'
 # ids.  Looked at is every report whose program is due: one edited, and all those
 # a shared thing changed for (a set, a dataset, a code list, a setting, a template)
-.programs_refused <- function(p, root) {
-  why <- lapply(stats::setNames(nm = p$outputs$output_id), function(id) tryCatch({
+.programs_refused <- function(p, root, ids = all) {
+  # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
+  all <- p$outputs$output_id
+  why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
     if (.program_due(p, id, root)$due) .program_code_last(p, id)
     NULL
   }, error = identity))
@@ -293,6 +299,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # `held`: list(why = the errors, by the reports' ids; units, ids, renamed = what
 # was held, for .put_units()).  When the error is not of a changed report alone,
 # or nothing else changed, the save stops with it.
+# `unwritten`: the errors of the reports whose program cannot be written as their
+# files are either: no doing of this save, so their programs stay as they are
 .hold_back <- function(study, meta) {
   root <- study$path
   p <- .spec_in_step(study$planner, meta)
@@ -302,20 +310,28 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   why <- .programs_refused(p, root)
   if (!length(why)) return(study)
   # (files that do not read: nothing to keep the report as -- the save stops with its error)
-  there <- tryCatch(.study_units(list(meta = .read_meta(root)), .spec_load(root)), error = function(e) stop(why[[1L]]))
+  on_file <- tryCatch(.spec_load(root), error = function(e) stop(why[[1L]]))
+  file_meta <- .read_meta(root)
+  there <- tryCatch(.study_units(list(meta = file_meta), on_file), error = function(e) stop(why[[1L]]))
   now <- .study_units(study, sp)
   renamed <- .renames(p)
   changed <- .changed_units(there, now)
   whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)
   k <- changed[whole[-seq_along(why)] %in% whole[seq_along(why)]]
+  # (the error says whose it is)
+  refuse <- function(i) stop(`[[<-`(why[[i]], "refused_report", names(why)[i]))
   # (kept rows are no change that a save could go on with, so they never keep a
   # refused report from being said)
-  if (setequal(k, changed) && !length(unlist(.other_edits(p)[c("style_edits", "series_edits", "text")]))) {
-    stop(why[[1L]])
+  if (length(k) && setequal(k, changed) &&
+      !length(unlist(.other_edits(p)[c("style_edits", "series_edits", "text")]))) {
+    refuse(1L)
   }
-  # (a report with no change of its own is refused for a shared thing)
-  shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)]
-  if (any(shared)) stop(why[[which(shared)[1L]]])
+  study$unwritten <- why[names(why) %in% names(.programs_refused(.planner_of_spec(on_file, file_meta[.study_fields()]), root, names(why)))]
+  # (a report with no change of its own, written as the files are: refused for a
+  # shared thing changed here)
+  shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)] & !names(why) %in% names(study$unwritten)
+  if (any(shared)) refuse(which(shared)[1L])
+  if (!length(k)) return(study)
   study <- .put_units(study, stats::setNames(there[k], k), attr(there, "ids"), renamed = renamed)
   study$held <- list(why = why, units = stats::setNames(now[k], k), ids = attr(now, "ids"), renamed = renamed)
   study

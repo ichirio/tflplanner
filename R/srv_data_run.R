@@ -201,12 +201,6 @@
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
     if (dirty() && !do_save()) return()
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
-    # the runner that can leave reports out (a study saved by an earlier
-    # tflplanner has an older one)
-    if ((length(exclude) || length(set) || isTRUE(data)) &&
-        is.null(guarded(.save_batch_programs(rv$p, rv$study$path)))) {
-      return()
-    }
     before <- list_batches(rv$study)$batch
     # the programs written again before the run, or edited by hand (5-2-11,
     # 5-2-11-1): said now, and with the run's end
@@ -231,6 +225,11 @@
       # (the files changed since the study was opened: the save's dialog)
       tflplanner_spec_changed = function(e) {
         do_save()
+        NULL
+      },
+      # (its files not read: what is wrong in them)
+      tflplanner_spec_invalid = function(e) {
+        spec_modal()
         NULL
       }))
     if (is.null(px)) return()
@@ -873,10 +872,10 @@
       }
       combine_done(res)
       shiny::showNotification(shiny::tagList(
-        sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
-                NROW(res$included), basename(res$file)),
+        paste(c(sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
+                        NROW(res$included), basename(res$file)), .left_out_text(res$not_run, t)), collapse = " "),
         if (isTRUE(app_local())) shiny::tags$div(shiny::actionLink("batch_combined_open", t("Open it")))),
-        type = "message", duration = 20, id = "batch_combined")
+        type = if (length(res$not_run)) "warning" else "message", duration = 20, id = "batch_combined")
     }
     shiny::isolate(combine_mine(left))
     if (length(left)) shiny::invalidateLater(1000)
@@ -1056,13 +1055,15 @@
                                        units = "secs"))
         # (in the list's words: its reports and their ARDs, not programs)
         n <- .run_counts(b$path)
-        notify(said(if (b$state == "done") {
+        left_out <- .run_left_out(b$path)
+        notify(said(paste(c(if (b$state == "done") {
           sprintf(t("The official run is done: %d reports and %d ARDs without error (%s, %s)."),
                   n$reports, n$ards, took, b$batch)
         } else {
           sprintf(t("The official run ended with errors: %d of %d programs failed (%s, %s)."),
                   b$errors, b$programs, took, b$batch)
-        }), if (b$state == "done") "message" else "warning")
+        }, .left_out_text(left_out, t)), collapse = " ")),
+        if (b$state == "done" && !length(left_out)) "message" else "warning")
         # (what the programs warned of: issues.csv, not only a count in batch.txt)
         w <- n$warnings
         if (nrow(w)) {

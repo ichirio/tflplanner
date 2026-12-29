@@ -198,18 +198,11 @@
 
 # The series the study's page comes from: its one copied series (tflspec's
 # .report_fold_series()), else tflspec's own (a study not saved, or with no
-# copy).  A study that copies several stops: there is no main series
-# (canon 12-04), the series is named, never guessed
+# copy).  A study that copies several stops (.check_one_series())
 .pgs_study_series <- function(st) {
   dir <- if (is.list(st)) st$dir
   if (is.character(dir) && length(dir) == 1L && !is.na(dir) && dir.exists(dir)) {
-    root <- .series_copy_root(dir)
-    have <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-    have <- have[file.exists(tflspec::.series_spec_file(file.path(root, have)))]
-    if (length(have) > 1L) {
-      stop("The study copies ", length(have), " series (", paste(have, collapse = ", "),
-           "): name the series (<series>/<template>); a study has no main series.", call. = FALSE)
-    }
+    .check_one_series(dir)
   }
   f <- .pgs_tflspec_fn(".report_fold_series")
   s <- if (is.function(f) && is.list(st)) tryCatch(f(st), error = function(e) NULL)

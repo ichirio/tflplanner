@@ -42,7 +42,8 @@ test_that("a save records each definition file's fingerprint", {
   s <- spec_study()
   st <- .read_state("SP-1", home)
   expect_identical(st$format, .state_format)
-  expect_setequal(names(st$files), .spec_files_yaml(s$path))
+  # (and each file of the study's copy of its series, which its reports are read with)
+  expect_setequal(names(st$files), c(.spec_files_yaml(s$path), .series_copy_files(s$path)))
   expect_true(all(c("study.yml", "spec/toc.yml", "spec/outputs/T-1.yml",
                     "spec/outputs/T-2.yml") %in% names(st$files)))
   expect_identical(st$files[["spec/outputs/T-1.yml"]]$md5,

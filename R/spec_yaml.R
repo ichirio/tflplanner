@@ -47,6 +47,7 @@
   }
   p <- .planner_from_spec(sp$study, sp$outputs)
   p$spec <- sp
+  p$spec$copy <- .study_series_md5(root)
   # (the view made from the object, in step with it: the program of a report is the object's
   # -- a `program:` its file says is used -- whichever way the planner was made)
   .spec_ensure(p)
@@ -390,6 +391,8 @@
     files <- rbind(files, .style_save_edits(root, p$style_edits))
     p$style_edits <- NULL
   }
+  # (the programs written next are of the copy as it is written now)
+  p <- .view_of_copy(p, meta, root)
   # (what is saved is what the next renames are renamed from)
   p$spec$origin <- .saved_origin(p$spec$outputs)
   attr(files, "planner") <- p
@@ -398,6 +401,20 @@
 
 # Is a file (its path in the study) one of the study's copy of its series?
 .is_series_file <- function(f) startsWith(as.character(f), paste0(study_layout()[["spec"]], "/series/"))
+
+# The planner whose view is read with the study's copy of its series as it is
+# now: one read with another (a value of the copy saved now, another session's
+# save, the last save written back) is read again from its spec, its analyses
+# and values being the copy's
+.view_of_copy <- function(p, meta, root) {
+  if (is.null(p$spec)) return(p)
+  now <- .study_series_md5(root)
+  if (!is.null(p$spec$copy) && !identical(p$spec$copy, now)) {
+    p <- .put_other_edits(.planner_of_spec(.spec_in_step(p, meta)$spec, meta), .other_edits(p))
+  }
+  p$spec$copy <- now
+  p
+}
 
 # The planner without the spec texts of the study's copy of its series
 # (spec/series/...): all of them, or the files `rels` (paths in the study).

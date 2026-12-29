@@ -78,9 +78,11 @@ test_that("a renamed report held back leaves the old one's file and entry as the
 })
 
 # the question after a save that held report `id` back
-.sw_asked <- function(dlg, id, said = sprintf("Report %s was not saved, the rest was: ", id)) {
+# (it names the report also when nothing else was to be saved)
+.sw_asked <- function(dlg, id, go = "Open anyway") {
   expect_match(dlg$last, "held_go", fixed = TRUE)
-  expect_match(dlg$last, said, fixed = TRUE)
+  expect_match(dlg$last, go, fixed = TRUE)
+  expect_match(dlg$last, sprintf("Report %s can't be saved: ", id), fixed = TRUE)
   expect_match(dlg$last, sprintf("the program of %s stops", id), fixed = TRUE)
   # (once: not in a notification too)
   expect_false(any(grepl(sprintf("the program of %s stops", id), dlg$said, fixed = TRUE)))
@@ -99,7 +101,7 @@ test_that("another study asked for with a report held back: asked, back stays, g
     session$setInputs(nav = "studies", studies_rows_selected = match("S2", list_studies()$study_id), open_study = 1)
     session$setInputs(open_save = 1)
     .sw_asked(dlg, dm)
-    # not answered, or "Back": as it was
+    # not answered, or "Go back": as it was
     expect_identical(rv$study$meta$study_id, "SAMPLE-01")
     expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
     expect_true(session$userData$dirty())
@@ -110,7 +112,7 @@ test_that("another study asked for with a report held back: asked, back stays, g
     dlg$said <- NULL
     # (the rest is saved by now: nothing more was)
     session$setInputs(open_save = 2)
-    .sw_asked(dlg, dm, "Nothing was saved.")
+    .sw_asked(dlg, dm)
     session$setInputs(held_go = 2)
     expect_identical(rv$study$meta$study_id, "S2")
     # opened again: the change is offered back
@@ -139,7 +141,7 @@ test_that("closing with a report held back: asked, also after the question about
     rv$p <- .sw_note(rv$p, dm, "Mine")
     rv$p <- .sw_note(rv$p, km, "Another's")
     session$setInputs(close_app = 1, close_save = 1)
-    .sw_asked(dlg, dm)
+    .sw_asked(dlg, dm, "Close anyway")
     expect_identical(closed, 0L)
     # a program that would stop, and the report held back
     rv$p <- .sw_note(rv$p, km, "Another's again")
@@ -147,7 +149,7 @@ test_that("closing with a report held back: asked, also after the question about
     session$setInputs(close_save = 2)
     expect_match(dlg$last, "save_stops_ok", fixed = TRUE)
     session$setInputs(save_stops_ok = 1)
-    .sw_asked(dlg, dm)
+    .sw_asked(dlg, dm, "Close anyway")
     expect_identical(closed, 0L)
     session$setInputs(held_go = 1)
     expect_identical(closed, 1L)
@@ -174,7 +176,7 @@ test_that("another report asked for with one held back: asked, the change stays 
     session$setInputs(target = dm)
     session$setInputs(target = km)
     session$setInputs(switch_save = 2)
-    .sw_asked(dlg, dm, "Nothing was saved.")
+    .sw_asked(dlg, dm)
     session$setInputs(held_go = 1)
     expect_identical(session$userData$current(), km)
     expect_identical(rv$p$spec$outputs[[dm]]$note, "Mine")
@@ -487,6 +489,72 @@ test_that("a new report with the id of one renamed and deleted, held back: the d
   back <- .put_units(out, out$held$units, out$held$ids, renamed = out$held$renamed)$planner
   expect_true("T-X" %in% names(back$spec$outputs))
   expect_false(any(grepl("the old one's", back$spec$text[["spec/toc.yml"]], fixed = TRUE)))
+})
+
+test_that("a report whose program cannot be written as its file is either keeps no other report from being saved", {
+  s <- .sw_study()
+  dlg <- .sw_dialogs()
+  .sw_refuse(dm)
+  # (nothing kept of the programs made before, nor from what: a new session after an update)
+  local_mocked_bindings(.program_hash_last = function(p, id) .body_hash(.program_code_last(p, id)))
+  unlink(.def_file(file.path(s$path, study_layout()[["programs_tfl"]])))
+  rm(list = ls(.state_cache), envir = .state_cache)
+  expect_named(.programs_refused(s$planner, s$path), dm)
+  prog <- file.path(s$path, study_layout()[["programs_tfl"]], report_info(s$planner, dm)$program)
+  was <- list(readLines(prog), readLines(.sw_file(s, dm)))
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    # another report edited alone: saved, all of it, the program said
+    rv$p <- .sw_note(rv$p, km, "Another's")
+    session$setInputs(save = 1)
+    expect_true("note: Another's" %in% readLines(.sw_file(s, km)))
+    expect_false(session$userData$dirty())
+    expect_match(paste(dlg$said, collapse = " "), sprintf("The program of report %s could not be written", dm), fixed = TRUE)
+    # it edited too: held, the other saved
+    dlg$said <- NULL
+    rv$p <- .sw_note(.sw_note(rv$p, dm, "Mine"), km, "Once more")
+    session$setInputs(save = 2)
+    expect_true("note: Once more" %in% readLines(.sw_file(s, km)))
+    expect_match(paste(dlg$said, collapse = " "), sprintf("Report %s was not saved, the rest was", dm), fixed = TRUE)
+    expect_true(session$userData$dirty())
+    expect_identical(rv$p$spec$outputs[[dm]]$note, "Mine")
+  })
+  expect_identical(list(readLines(prog), readLines(.sw_file(s, dm))), was)
+  # its program is not taken for the definition's, also when the study is opened anew
+  .drop_draft("SAMPLE-01")
+  rm(list = ls(.state_cache), envir = .state_cache)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  expect_identical(s$refused, dm)
+  st <- study_status(s)
+  k <- st$output_id == dm
+  expect_identical(st$program_state[k], "unwritten")
+  expect_identical(st$status[k], "error")
+  expect_match(st$error[k], "the program of T-14-1-3 stops", fixed = TRUE)
+  expect_false(any(st$program_state[!k] == "unwritten"))
+  r <- study_review(s, data = "none", ard = FALSE, lang = "en")
+  expect_identical(r$output_id[r$rule == "P03"], dm)
+  expect_match(r$message[r$rule == "P03"], "the program of T-14-1-3 stops", fixed = TRUE)
+  # (only what the last save could not write is looked at)
+  asked <- NULL
+  real <- .programs_refused
+  local({
+    local_mocked_bindings(.programs_refused = function(p, root, ids) {
+      asked <<- c(asked, ids)
+      real(p, root, ids)
+    })
+    study_review(s, data = "none", ard = FALSE)
+    expect_identical(asked, dm)
+    s$refused <- character()
+    expect_false("P03" %in% study_review(s, data = "none", ard = FALSE)$rule)
+    expect_identical(asked, dm)
+  })
+  # a run leaves it out, with words; with it alone, nothing runs
+  expect_message(step <- .programs_in_step(s, c(dm, km), batch = TRUE), "T-14-1-3.R (the program of T-14-1-3 stops)", fixed = TRUE)
+  expect_true(dm %in% step$stopped)
+  expect_false(km %in% step$stopped)
+  expect_error(suppressMessages(.programs_in_step(s, dm)), basename(prog), fixed = TRUE, class = "tflplanner_programs_unknown")
+  expect_identical(readLines(prog), was[[1L]])
 })
 
 test_that("taking changes in: one choice a report, its file and entry together, and what changed is said", {

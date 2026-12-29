@@ -28,7 +28,10 @@ The definition files are the study's source (#274): a save never writes
 over one changed outside tflplanner since it last wrote or read them.
 Such a save stops (class \code{tflplanner_spec_changed}, its \code{files} the
 files changed): open the study again, or \code{\link[=reload_from_spec]{reload_from_spec()}}, to take
-the files in; or write them back from the last save (\code{\link[=write_spec]{write_spec()}}).}
+the files in; or write them back from the last save (\code{\link[=write_spec]{write_spec()}}).
+A study whose files do not read (open as it was last saved) is not
+saved either (class \code{tflplanner_spec_invalid}): put them right, then
+\code{\link[=reload_from_spec]{reload_from_spec()}}.}
 
 \item{spec}{\code{"check"} (the default) stops when a definition file was
 changed outside tflplanner; \code{"overwrite"} writes over it, after copying

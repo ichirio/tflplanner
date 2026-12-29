@@ -447,7 +447,9 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #'   keeps the R session's output open until it ends, so a script that
 #'   reads R's output through a pipe waits for the run.
 #' @return `run_batch()`: with `wait = TRUE`, a list: `ok`, `batch` (the
-#'   batch folder), `result` (its run.csv), `output` (what the run
+#'   batch folder), `result` (its run.csv), `left_out` (the
+#'   reports asked for and not run: their program cannot be written from the
+#'   SPEC, say; `output` tells why), `output` (what the run
 #'   printed); otherwise the process.  `list_batches()`: a data frame, one
 #'   row a batch folder, the newest first, with its `state` -- `"done"`
 #'   (every program without error), `"failed"` (`errors` of `programs`),
@@ -506,6 +508,14 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   if ("tfl" %in% parts) {
     .need_report_pkgs(study$planner, .batch_report_ids(study$planner, only, exclude, batch), study = study)
   }
+  # the programs made from the SPEC as it is on file, never from the one
+  # before: looked at once, here, before anything runs
+  step <- .programs_in_step(study, .batch_report_ids(study$planner, only, exclude, batch),
+                            tfl = "tfl" %in% parts, batch = TRUE)
+  if (!is.null(step$problem)) {
+    stop("Not run: the ARD definition does not hold, and the ARD programs there ",
+         "are of the one before:\n", step$problem, call. = FALSE)
+  }
   # leaving reports out, a named batch: the runner that knows how (a study
   # saved by an earlier tflplanner has an older programs/batch.R)
   runner <- readLines(file.path(study$path, "programs", .batch_file), warn = FALSE)
@@ -515,14 +525,6 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     stop("programs/batch.R was written by an earlier tflplanner and cannot leave ",
          "reports out, run a named batch or keep the data: save the study to ",
          "write it again.", call. = FALSE)
-  }
-  # the programs made from the SPEC as it is on file, never from the one
-  # before: looked at once, here, before anything runs
-  step <- .programs_in_step(study, .batch_report_ids(study$planner, only, exclude, batch),
-                            tfl = "tfl" %in% parts, batch = TRUE)
-  if (!is.null(step$problem)) {
-    stop("Not run: the ARD definition does not hold, and the ARD programs there ",
-         "are of the one before:\n", step$problem, call. = FALSE)
   }
   exclude <- c(exclude, step$stopped)
   before <- list_batches(study)$batch
@@ -547,7 +549,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
     env = c(.child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard"), notify = FALSE),
-            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
+            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n"),
+            TFLPLANNER_RUN_LEFT_OUT = paste(step$stopped, collapse = ", ")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before, out = out),
                   error = function(e) NULL)
@@ -561,7 +564,15 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   list(ok = identical(px$get_exit_status(), 0L), batch = dir,
        result = if (!is.null(csv) && file.exists(csv))
          utils::read.csv(csv, colClasses = "character"),
-       output = c(step$said, txt))
+       left_out = step$stopped, output = c(step$said, txt))
+}
+
+# The reports an official run was asked for and did not run (.programs_in_step()),
+# as its batch.txt says
+.run_left_out <- function(dir) {
+  bt <- file.path(dir, "batch.txt")
+  x <- if (file.exists(bt)) grep("^Not run +: ", readLines(bt, warn = FALSE), value = TRUE)
+  as.character(unlist(strsplit(sub("^Not run +: ", "", x), ", ", fixed = TRUE)))
 }
 
 # The ARD each report reads, by the rules of the code a figure's program runs

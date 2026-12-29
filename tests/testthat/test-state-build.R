@@ -393,6 +393,53 @@ test_that("8-4-3: an edit made while the files do not read: the changes of befor
   expect_match(paste(readLines(.draft_file("SAMPLE-01", x$home)), collapse = ""), "Edited meanwhile", fixed = TRUE)
 })
 
+test_that("8-4-3: an edit made while the files do not read is merged once they are mended, and saved", {
+  for (way in c("changed by hand", "not read by this build", "no copy kept")) {
+    x <- .sb_study()
+    f <- file.path(x$path, "spec", "outputs", paste0(x$id, ".yml"))
+    y <- readLines(f, encoding = "UTF-8")
+    bad <- if (way == "changed by hand") c(y, "note: [broken") else append(y, "  gone_arg: yes", grep("^  name: ", y)[1L])
+    writeLines(bad, f, useBytes = TRUE)
+    if (way != "changed by hand") {
+      # (saved so, by an older tflspec that read it)
+      st <- jsonlite::fromJSON(.state_file("SAMPLE-01", x$home), simplifyVector = FALSE)
+      rel <- paste0("spec/outputs/", x$id, ".yml")
+      st$made_by <- list(tflspec = "0.0.1")
+      st$files[[rel]] <- as.list(.spec_fingerprints(x$path)[[rel]])
+      st$text[[rel]] <- as.list(bad)
+      if (way == "no copy kept") st$text <- NULL
+      writeLines(enc2utf8(.json(st)), .state_file("SAMPLE-01", x$home), useBytes = TRUE)
+    }
+    said <- character()
+    local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)), .package = "shiny")
+    suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_identical(rv$spec$status, "invalid", info = way)
+      p <- rv$p
+      p$outputs$description[p$outputs$output_id == "T-14-1-3"] <- "Edited meanwhile"
+      rv$p <- p
+      session$flushReact()
+      writeLines(c("# mended", y), f, useBytes = TRUE)
+      session$setInputs(spec_reload = 1)
+      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+      if (way == "no copy kept") {
+        expect_match(said[length(said)], "what was not saved has to be made again", fixed = TRUE)
+        expect_true(session$userData$dirty())
+      } else {
+        expect_false(identical(rv$spec$status, "invalid"), info = way)
+        session$setInputs(save = 1)
+        expect_false(session$userData$dirty(), info = way)
+      }
+    }))
+    expect_identical(readLines(f, encoding = "UTF-8"), c("# mended", y), info = way)
+    if (way != "no copy kept") {
+      o <- .sb_open(x)$planner$outputs
+      expect_identical(o$description[o$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+    }
+  }
+})
+
 test_that("8-4-3: a draft is written whole or not at all; one cut off is said and kept", {
   x <- .sb_study()
   s <- .sb_open(x)

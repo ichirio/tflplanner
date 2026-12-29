@@ -78,6 +78,7 @@ register_study <- function(path, home = tflplanner_home()) {
   # (a save that did not finish, before study.yml is read, #1125)
   if (dir.exists(path)) .check_unfinished_save(path)
   meta <- .read_meta(path)
+  .check_one_series(path)
   id <- .check_study_id(meta$study_id)
   st <- .read_state(id, home)
   if (!is.null(st) &&

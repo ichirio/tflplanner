@@ -219,8 +219,15 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
   fake_run(s$path, b, ids = c("DM", "VS", "AE"), status = c("OK", "OK", "Error"),
            files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
+  # a report the run was asked for and left out
+  cat("Not run  : AE\n", file = file.path(s$path, "runs", b, "batch.txt"), append = TRUE)
   s <- open_study(s$path)
   .combine_rows_keep(s, b, combine_batch_reports(s, b), .combine_rows_stamp(s, b))
+  said <- list()
+  testthat::local_mocked_bindings(showNotification = function(ui, ..., type = "default") {
+    said[[length(said) + 1L]] <<- list(text = paste(as.character(ui), collapse = ""), type = type)
+    invisible("id")
+  }, .package = "shiny")
   # (the combining has ended when the app first looks, as a slow machine has
   # it: the app takes the result itself, whenever it comes)
   start <- .combine_bg_start
@@ -247,6 +254,8 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     expect_length(taken, 1L)
     expect_null(taken[[1L]]$error)
     expect_identical(taken[[1L]]$included$output_id, c("VS", "DM"))
+    expect_match(said[[length(said)]]$text, "2 reports in combined.rtf. 1 report(s) left out of the run: AE.", fixed = TRUE)
+    expect_identical(said[[length(said)]]$type, "warning")
     # (and the job forgotten)
     expect_length(grep(paste0(" ", b, "$"), ls(.combine_jobs)), 0L)
   })
