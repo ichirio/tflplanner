@@ -310,6 +310,23 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_identical(covers(), c(TRUE, FALSE))
   expect_identical(marked(), "F-14-2-3")
   expect_identical(js("document.getElementById('description').value"), label("F-14-2-3"))
+  # ... the last pressed while the server is at work on the one before, sooner
+  # or later in it: the busy mark goes off once, with the last one there
+  js("(() => { const h = document.documentElement.classList; let on = false; window.offs = [];
+    new MutationObserver(() => { const now = h.contains('rp-ring'); if (on && !now) window.offs.push(rpForm.subject().report.split('|')[1]); on = now; })
+      .observe(document.documentElement, {attributes: true}); return true; })()")
+  for (ms in c(150, 500, 1000, 1500)) {
+    open("F-14-2-3", "page")
+    js("window.offs = []; true")
+    at_work <- js(sprintf("(async () => { document.querySelector('%s').click(); await new Promise(r => setTimeout(r, %d));
+      const on = document.documentElement.classList.contains('rp-ring'); document.querySelector('%s').click(); return on; })()",
+      item(reports[1L]), ms, item(reports[2L])))
+    expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", reports[2L])))
+    idle()
+    if (ms < 1000) expect_true(at_work, info = paste("pressed after", ms, "ms"))
+    if (at_work) expect_identical(unlist(js("window.offs")), reports[2L], info = paste("pressed after", ms, "ms"))
+  }
+  open("F-14-2-3", "page")
   # (no edit: nothing to save, no file changed.  The fields the server fills
   # say each report's text back, late: none may be taken for an edit)
   save()
