@@ -12,8 +12,10 @@ switch_study <- function(home) {
   suppressWarnings(suppressMessages(save_study(s, home = home)))
 }
 
-# every function of the package counts its calls in `n`; `known`: made to do nothing
-counted <- function(pkg, n, known = character(), env = parent.frame()) {
+# every function of the package counts its calls in `n`; `known`: made to do
+# nothing.  Till the end of `env`, the test's own: asked for inside a
+# testServer(), whose frame never ends, they stay for the files after this one
+counted <- function(pkg, n, known = character(), env) {
   ns <- asNamespace(pkg)
   count <- function(k) n[[k]] <- 1L + if (is.null(n[[k]])) 0L else n[[k]]
   fns <- Filter(function(f) is.function(f) && identical(environment(f), ns), mget(ls(ns, all.names = TRUE), ns))
@@ -28,6 +30,7 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
   skip_on_cran()
   home <- local_home()
   s <- switch_study(home)
+  test <- environment()
   asked <- character()
   resolve <- tflspec::tfl_resolve_output
   local_mocked_bindings(tfl_resolve_output = function(output, study, ...) {
@@ -53,8 +56,8 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     # hidden too): the page step's report information (about 40 ms with 37
     # reports), the ARD sheet's grid and the ARD program's text
     n <- new.env()
-    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"))
-    counted("tflspec", n, ".rp_ard_code")
+    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"), env = test)
+    counted("tflspec", n, ".rp_ard_code", env = test)
     # (nothing unsaved: a switch would be asked about first)
     saved <- function() {
       rv$saved <- rv$p
@@ -268,4 +271,97 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     session$setInputs(rp_settle = 4)
     expect_identical(told, list(1, 2, 3, 4))
   }))
+})
+
+test_that("a study opened makes no card and reads no header, with 8 reports or 37; Make a report makes them once", {
+  skip_on_cran()
+  # (the finished sample study: the tests' own has 19 reports)
+  local_home()
+  whole <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  # (the sample's first report names styles only, it has no template card)
+  p <- remove_output(whole$planner, "14.1.1")
+  ids <- p$outputs$output_id
+  first <- ids[1L]
+  expect_false(is.null(.tpl_of(p, first)))
+  p <- .spec_add_output(p, tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-LAST", "table", label = "Last", template = list(name = "tflspec_v1/t_shift", args = list(by = "TRT01A"))), "SAF"),
+    label = "Last", population = "SAF")
+  expect_identical(nrow(p$outputs), 37L)
+  withr::local_options(tflplanner.steps_late = TRUE)
+  made <- list()
+  note <- function(what, id) made[[length(made) + 1L]] <<- c(what, id)
+  filled <- .tpl_filled
+  scope <- .cards_scope_set
+  header <- .header_arg_read
+  local_mocked_bindings(
+    # (asked once by each card of a step)
+    .tpl_filled = function(p, id, ...) {
+      note("card", id)
+      filled(p, id, ...)
+    },
+    .cards_scope_set = function(output = NULL, study = NULL) {
+      if (!is.null(output)) note("scope", output$id)
+      scope(output, study)
+    },
+    .header_arg_read = function(p, output_id, ...) {
+      note("header", output_id)
+      header(p, output_id, ...)
+    },
+    # (no table: this session draws what is hidden too, the preview's place
+    # among it, which the app leaves until it is in sight)
+    .preview_by_content = function(...) TRUE, .table_dataset_lines = function(...) stop("no table"),
+    .runs_state_bg_start = function(...) NULL, .runs_state_bg_running = function(...) FALSE)
+  # (`step`: the one open, as another study may have left it)
+  opened <- function(p, step = "content") {
+    s <- whole
+    s$planner <- p
+    out <- list()
+    sent <- character()
+    suppressMessages(shiny::testServer(function(input, output, session) {
+      session$sendCustomMessage <- function(type, message) sent <<- c(sent, type)
+      app_server(input, output, session, s)
+    }, {
+      made <<- list()
+      session$setInputs(nav = "study", step = step, content_nav = "content")
+      session$setInputs(nav = "outputs")
+      for (i in 1:10) {
+        later::run_now(0.06)
+        session$elapse(1000)
+      }
+      expect_identical(session$userData$current(), first)
+      out$opening <<- made
+      # (nor is the page told to ask for the other steps')
+      out$asked <<- "rp-steps-late" %in% sent
+      made <<- list()
+      session$setInputs(nav = "make")
+      out$make <<- made
+      card <- if (step == "data") "tpl_card_data" else "tpl_card"
+      expect_match(paste(output[[card]]$html, collapse = ""), paste0("tpl_bound_", step), fixed = TRUE)
+      expect_false(grepl("Loading ...", paste(output$tpl_card_head$html, collapse = ""), fixed = TRUE))
+      made <<- list()
+      session$setInputs(nav = "outputs")
+      session$setInputs(nav = "make")
+      out$again <<- made
+    }))
+    out
+  }
+  p8 <- Reduce(remove_output, ids[-(1:8)], remove_output(p, "T-LAST"))
+  few <- opened(p8)
+  many <- opened(p)
+  expect_identical(few$opening, list())
+  expect_false(few$asked)
+  of <- function(x, what) Filter(function(m) m[1L] == what, x)
+  expect_identical(of(few$make, "card"), list(c("card", first)))
+  expect_identical(of(few$make, "scope"), list(c("scope", first)))
+  expect_identical(of(few$again, "card"), list())
+  expect_identical(many, few)
+  # (what is made for the content step alone waits for it)
+  data <- opened(p8, "data")
+  expect_identical(data$opening, list())
+  expect_identical(of(data$make, "card"), list(c("card", first)))
+  expect_identical(of(data$make, "header"), list())
+})
+
+test_that("what this file made count or do nothing is itself again", {
+  expect_false(identical(body(tflspec:::.rp_ard_code), quote(character())))
 })
