@@ -44,6 +44,7 @@
   }
   if (!is.list(x)) return(x)
   x[] <- lapply(x, .marks_without, ids)
+  # safe: rows left out of a copy only compared, never written back
   if (!is.null(x$fig_designs)) x$fig_designs <- x$fig_designs[!names(x$fig_designs) %in% ids]
   x
 }
@@ -61,6 +62,7 @@
   f <- k[!mapply(identical, unname(a[k]), unname(b[k]))]
   p <- study$planner
   lay <- study_layout()
+  # safe: only which reports there are is read
   ids <- p$outputs$output_id
   own <- function(f) {
     name <- sub("[.][^.]*$", "", basename(f))
@@ -235,9 +237,11 @@
     # (most changed -- the study's own rows did: one reading of the whole)
     if (length(changed) > 3L) return(FALSE)
     all(vapply(changed, function(id) {
-      # safe: its error is said by the whole check below; a warning is the
-      # Check tab's to say, this one shows errors only
+      # (its error is said by the whole check below; a warning is the Check
+      # tab's to say, this one shows errors only)
+      # safe: the error is said by the whole check below
       tryCatch({
+        # safe: warnings are the Check tab's
         suppressWarnings(suppressMessages(.ard_spec(own[[id]])))
         TRUE
       }, error = function(e) FALSE)
