@@ -56,8 +56,8 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     # hidden too): the page step's report information (about 40 ms with 37
     # reports), the ARD sheet's grid and the ARD program's text
     n <- new.env()
-    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"), test)
-    counted("tflspec", n, ".rp_ard_code", test)
+    counted("tflplanner", n, c(".page_report_info_ui", ".tpl_report_ids"), env = test)
+    counted("tflspec", n, ".rp_ard_code", env = test)
     # (nothing unsaved: a switch would be asked about first)
     saved <- function() {
       rv$saved <- rv$p

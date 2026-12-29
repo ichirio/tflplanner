@@ -300,11 +300,12 @@ test_that("the datasets grid shows the catalog row with its file's size, and the
 test_that("a dataset row with a file shows its size in KB, and a file outside the study folder is said", {
   local_home()
   catalog_study()
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
     dir.create(file.path(rv$study$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
     saveRDS(data.frame(USUBJID = "S-1"), file.path(rv$study$path, "data", "adam", "adsl.rds"))
-    elsewhere <- withr_tempdir()
+    elsewhere <- withr_tempdir(env = test_frame)
     saveRDS(data.frame(USUBJID = "S-2"), file.path(elsewhere, "adae.rds"))
     rv$p <- set_ard_rows(rv$p, "datasets", "",
                          data.frame(dataset = c("ADSL", "ADAE"), level = "ADaM",
@@ -408,10 +409,11 @@ test_that("files added in the Data tab are copied into the folder and get a cata
   local_home()
   catalog_study()
   shown <- watch_screen()
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
     session$setInputs(nav = "study_data", data_pill = "adam")
-    up <- file.path(withr_tempdir(), "upload")
+    up <- file.path(withr_tempdir(env = test_frame), "upload")
     dir.create(up)
     saveRDS(data.frame(USUBJID = "S-1"), file.path(up, "adae.rds"))
     writeLines("x", file.path(up, "readme.txt"))
