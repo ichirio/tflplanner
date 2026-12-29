@@ -342,7 +342,6 @@
   tpl_pending <- new.env()
   tpl_mode_send <- function(tpl, kind = "", loading = TRUE, ready = loading, id = NULL) {
     session$sendCustomMessage("rp-tpl-mode", list(tpl = isTRUE(tpl), loading = loading, id = id))
-    if (loading && !isTRUE(shiny::isolate(review_hold()))) review_hold(TRUE)
     if (ready) tpl_ready_send()
   }
   # "Loading ..." taken away once the flush now running is done; a
@@ -363,8 +362,6 @@
     session$onFlushed(function() {
       if (session$isClosed()) return()
       session$sendCustomMessage("rp-report-ready", TRUE)
-      review_last$held <- NULL
-      review_hold(FALSE)
     }, once = TRUE)
   }
   shiny::observeEvent(current(), {
@@ -894,12 +891,12 @@
   })
   # the card drawn: "Loading ..." taken away when it is the report opened,
   # and a new template report's preview started after it
-  tpl_card_drawn <- function(id) {
+  tpl_card_drawn <- function(id, preview = TRUE) {
     .tpl_trace("argument card drawn")
     if (!identical(tpl_ready$id, id)) return(invisible())
     tpl_ready$id <- NULL
     tpl_ready_send()
-    tpl_autoprev_try(id)
+    if (preview) tpl_autoprev_try(id)
     invisible()
   }
   # (a new table's first preview: once its required arguments are all there
@@ -912,7 +909,11 @@
   tpl_card_ui <- function() {
     id <- current()
     shiny::req(id)
-    card <- tpl_card_draw(id, "content")
+    # (one that cannot be drawn says so in its place: nothing more to wait for.
+    # One that only waits for a value, a req(), is still to come)
+    card <- withCallingHandlers(tpl_card_draw(id, "content"), error = function(e) {
+      if (!inherits(e, "shiny.silent.error")) tpl_card_drawn(id, preview = FALSE)
+    })
     tpl_card_drawn(id)
     card
   }
@@ -1839,7 +1840,7 @@
       r <- tpl_data_res()
       # (an analysis that stops the ARD's program: in the check's words)
       if (identical(r$id, id) && isTRUE(r$code$ard) && !is.null(r$error)) {
-        said <- .review_ard_errors(review_now(), id, t)
+        said <- .review_ard_errors(report_review(id), id, t)
         if (length(said)) r$error <- said
       }
       .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))

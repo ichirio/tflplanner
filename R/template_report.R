@@ -37,7 +37,8 @@
 # template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
-.tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL) {
+# `only`: these names alone, no other file read.
+.tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL, only = NULL) {
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
@@ -45,9 +46,10 @@
   s <- s[!duplicated(s$name), , drop = FALSE]
   out <- lapply(seq_len(nrow(s)), function(i) {
     files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
-    if (!length(files)) return(NULL)
-    rows <- lapply(files, function(fl) {
-      nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
+    nms <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)), recycle0 = TRUE)
+    rows <- lapply(which(is.null(only) | nms %in% only), function(k) {
+      nm <- nms[[k]]
+      fl <- files[[k]]
       h <- .tpl_series_head(nm, fl, dir)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
@@ -103,8 +105,8 @@
 }
 
 # A template's one line for the list: its label (the series template's);
-# "" for none
-.tpl_desc_of <- function(name, series = .tpl_series_templates()) {
+# "" for none.  By itself it reads that template alone, not all of them
+.tpl_desc_of <- function(name, series = .tpl_series_templates(only = name)) {
   lab <- series$label[match(name, series$name)]
   if (length(lab) && !is.na(lab)) lab else ""
 }
@@ -1698,18 +1700,20 @@ $(document).on('shiny:connected', function() {
   // content's (.result_tabs_css)
   function rpArdTabs(on) { $('body').toggleClass('rp-ard', !!on); }
   Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on); });
+  // a report being opened: its steps covered (at most 30 s), the busy mark on
+  function loading(cls) {
+    $('body').addClass(cls + ' rp-switching');
+    if (window.rpRingNow) window.rpRingNow();
+    clearTimeout(timer);
+    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+  }
   Shiny.addCustomMessageHandler('rp-tpl-mode', function(x) {
     if (x.id) document.body.setAttribute('data-rp-id', x.id);
     headCheck();
     $('body').toggleClass('rp-tpl', !!x.tpl);
     // (rp-ard-tabs says whether it makes an ARD once the report is known)
     if (!x.tpl) rpArdTabs(false);
-    if (x.loading) {
-      $('body').addClass('rp-switching');
-      clearTimeout(timer);
-      // (never left on: at most 30 s)
-      timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
-    }
+    if (x.loading) loading('');
   });
   Shiny.addCustomMessageHandler('rp-tpl-card-show', function(x) {
     setTimeout(function() {
@@ -1731,9 +1735,7 @@ $(document).on('shiny:connected', function() {
     var sz = sel && sel.selectize;
     if (!sz || !sz.items.some(function(v) { return !(sz.options[v] || {}).style; })) return;
     if ($(this).prop('disabled')) return;
-    $('body').addClass('rp-tpl rp-switching rp-adding');
-    clearTimeout(timer);
-    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+    loading('rp-tpl rp-adding');
   });
   // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
   // once the page is idle and its busy mark gone

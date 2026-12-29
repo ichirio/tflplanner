@@ -127,48 +127,64 @@ test_that("the column header is read once for a report opened, again for its arg
   }))
 })
 
-test_that("the review is not made or told again for a switch, and is for each thing it is made from", {
+test_that("the column header is read only while its step is open: switched on another step, then opened", {
   skip_on_cran()
-  home <- local_home()
-  s <- switch_study(home)
-  made <- told <- 0L
-  review <- study_review
-  local_mocked_bindings(study_review = function(...) {
-    made <<- made + 1L
-    review(...)
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  read <- character()
+  header <- .header_arg_read
+  local_mocked_bindings(.header_arg_read = function(p, output_id, given) {
+    read <<- c(read, output_id)
+    header(p, output_id, given)
   })
+  step <- .tpl_arg_section("tflspec_v1/t_shift", "col_header")
+  expect_identical(step, "content")
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
-    env <- environment(session$userData$review_waiting)
-    shiny::observe({
-      session$userData$review_now()
-      told <<- told + 1L
-    })
-    session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
-    session$elapse(5000)
-    count <- function(...) {
-      made <<- told <<- 0L
-      force(list(...))
-      session$flushReact()
-      session$elapse(3000)
-      c(made, told)
+    does <- function(...) {
+      read <<- character()
+      session$setInputs(...)
+      for (i in 1:5) session$elapse(500)
+      read
     }
-    title <- function(v) {
-      p <- rv$p
-      p$outputs$description[p$outputs$output_id == "T-SW-2"] <- v
-      rv$p <- p
-    }
-    expect_identical(count(session$setInputs(target = "T-SW-2")), c(0L, 0L))
-    expect_identical(count(title("Another title")), c(1L, 1L))
-    expect_identical(count(rv$status_ver <- rv$status_ver + 1L), c(1L, 1L))
-    expect_identical(count(rv$ard_ver <- rv$ard_ver + 1L), c(1L, 1L))
-    expect_identical(count(env$review_ver(env$review_ver() + 1L)), c(1L, 1L))
-    expect_identical(count(rv$spec <- c(rv$spec, list(again = TRUE))), c(1L, 1L))
-    expect_identical(count(env$review_deep(list(p = rv$p, rows = NULL))), c(1L, 1L))
-    # an edit while a report is being opened: the last review till it is
-    # open, then the edit's
-    env$review_hold(TRUE)
-    expect_identical(count(title("A third title")), c(0L, 0L))
-    expect_identical(count(env$review_hold(FALSE)), c(1L, 1L))
+    does(target = "T-SW-1", nav = "make", step = step, content_nav = "content")
+    was <- rv$p$spec$outputs
+    expect_identical(does(step = "data"), character())
+    expect_identical(does(target = "T-SW-2"), character())
+    expect_identical(does(tpl_tflspec_v1_t_shift__by = c("TRT01A", "SEX")), character())
+    expect_identical(rv$p$spec$outputs[["T-SW-1"]], was[["T-SW-1"]])
+    expect_identical(unique(does(step = step)), "T-SW-2")
+    # (nothing new since: not read again)
+    expect_identical(does(step = "data"), character())
+    expect_identical(does(step = step), character())
   }))
+})
+
+test_that("a report whose card cannot be drawn takes the cover and the busy mark off too, with no preview", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  told <- character()
+  card <- NULL
+  groups <- .tpl_card_groups
+  local_mocked_bindings(.tpl_card_groups = function(...) if (is.null(card)) groups(...) else card())
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) told <<- c(told, type)
+    app_server(input, output, session, s)
+  }, {
+    session$setInputs(nav = "make", step = "content", content_nav = "content")
+    of <- function(id, with) {
+      told <<- character()
+      card <<- with
+      session$setInputs(target = id)
+      intersect(told, c("rp-tpl-mode", "rp-report-ready"))
+    }
+    expect_identical(of("T-SW-1", function() stop("made up")), c("rp-tpl-mode", "rp-report-ready"))
+    expect_error(output$tpl_card, "made up")
+    # (one that waits for a value is not there yet: the cover stays till it is)
+    expect_identical(of("T-SW-2", function() shiny::req(FALSE)), "rp-tpl-mode")
+    card <<- NULL
+    session$setInputs(tpl_switch_cancel = 1)
+    expect_match(output$tpl_card$html, "tpl_bound_content", fixed = TRUE)
+    expect_true("rp-report-ready" %in% told)
+  })))
 })
