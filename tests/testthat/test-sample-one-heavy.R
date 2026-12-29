@@ -16,11 +16,19 @@ heavy_sample <- function(run, env = parent.frame()) {
   suppressMessages(tflplanner::create_sample_study(run = run))
 }
 
+# What the first programs that did not run said: a failure names its reason,
+# also where only its text is kept
+run_said <- function(b) {
+  r <- b$result[b$result$status != "OK", , drop = FALSE]
+  paste(c(sprintf("%d of %d not OK", nrow(r), nrow(b$result)),
+          sprintf("%s %s: %s %s", r$part, r$output_id, r$status, r$note)[seq_len(min(3L, nrow(r)))]),
+        collapse = " // ")
+}
+
 test_that("the finished sample's programs all run (ARD, then the reports)", {
   s <- heavy_sample(run = FALSE)
   b <- suppressMessages(run_batch(s, c("ard", "tfl")))
-  if (!isTRUE(b$ok)) print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
-  expect_true(b$ok)
+  expect_true(b$ok, info = run_said(b))
   expect_setequal(study_status(s)$status, "ok")
 })
 
@@ -28,8 +36,7 @@ test_that("the study with its results runs again, one report, without an error",
   s <- heavy_sample(run = TRUE)
   id <- s$planner$outputs$output_id[1L]
   b <- suppressMessages(run_batch(s, only = id))
-  if (!isTRUE(b$ok)) print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
-  expect_true(b$ok)
+  expect_true(b$ok, info = run_said(b))
   expect_identical(nrow(list_batches(s)), 2L)
   # the others are still the shipped run's, current
   expect_setequal(study_status(s)$status, "ok")
@@ -48,7 +55,7 @@ test_that("in a folder with a blank and a Japanese letter, a page made with the 
   rtf <- report_info(s$planner, id)$file
   made <- list.files(file.path(s$path, "runs"), full.names = TRUE)
   b <- suppressMessages(run_batch(s, only = id))
-  expect_true(b$ok)
+  expect_true(b$ok, info = run_said(b))
   bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))
   # (the time of the footer and the run's own name are no part of it)
   plain <- function(f) {
@@ -66,7 +73,7 @@ test_that("the shipped results are what the SPEC and the templates make now", {
   ids <- c(p$outputs$output_id[type == "table"][1L], p$outputs$output_id[type == "figure"][1L])
   ids <- ids[!is.na(ids)]
   b <- suppressMessages(run_batch(s, only = ids))
-  if (!isTRUE(b$ok)) print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
+  expect_true(b$ok, info = run_said(b))
   # the times of the footers and a figure's picture bytes are no part of it
   plain <- function(f) {
     x <- paste(readLines(f, warn = FALSE, encoding = "latin1"), collapse = "\n")
@@ -101,8 +108,7 @@ test_that("14.1.6 (t_summary), given the safety set and the actual arm, is 14.1.
   writeLines(sub("by: TRT01P", "by: TRT01A", txt, fixed = TRUE), f, useBytes = TRUE)
   s <- suppressMessages(save_study(open_study(s$path)))
   b <- suppressMessages(run_batch(s, only = c("14.1.3", "14.1.6")))
-  if (!isTRUE(b$ok)) print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
-  expect_true(b$ok)
+  expect_true(b$ok, info = run_said(b))
   bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))
   # the whole page but the report's number (title, program, file) and the footer's time
   page <- function(id) {
