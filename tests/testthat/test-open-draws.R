@@ -25,7 +25,7 @@ test_that("a study opened: no mark, no ARD, no count of the data is worked out b
   local_mocked_bindings(
     .report_marks_rows = count("marks", .report_marks_rows), .report_rows = count("facts", .report_rows),
     .ard_status = count("ard", .ard_status), .pgs_style_names = count("styles", .pgs_style_names),
-    .runs_state_bg_running = function(...) TRUE)
+    .runs_state_bg_running = function(...) TRUE, .runs_state_saved = function(...) FALSE)
   shiny::testServer(server_for(s$meta$study_id), {
     session$setInputs(nav = "study")
     session$flushReact()
@@ -195,7 +195,9 @@ test_that("the programs' states: a process is started only when the record does 
   started <- 0L
   running <- FALSE
   asked <- 0L
+  saved <- FALSE
   local_mocked_bindings(
+    .runs_state_saved = function(...) saved,
     .runs_state_warm = function() {
       asked <<- asked + 1L
       warm
@@ -234,6 +236,17 @@ test_that("the programs' states: a process is started only when the record does 
     expect_identical(wait(), TRUE)
   })
   expect_identical(started, 1L)
+  # the programs saved are the definition's: the list does not wait
+  saved <- TRUE
+  open(FALSE, function(session, output, wait) {
+    session$setInputs(nav = "results")
+    expect_identical(wait(), FALSE)
+  })
+  # (the process still works for the figures' setup file; no figure: none)
+  expect_identical(started, 1L)
+  local_mocked_bindings(.fig_setup_ids = function(...) character())
+  open(FALSE, behind)
+  expect_identical(started, 0L)
 })
 
 test_that("what every study reads is read a piece at a time, once, and one that stops is left to who needs it", {

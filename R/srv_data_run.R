@@ -80,13 +80,25 @@
   # Runs tab, a data step's result).  When not, an R process of its own works
   # them out; TRUE while it does
   runs_look <- new.env(parent = emptyenv())
-  runs_wait <- function() {
+  # `tab`: for the Runs tab's list, which does not wait when the programs saved
+  # are the definition's
+  runs_wait <- function(tab = FALSE) {
     dir <- shiny::isolate(rv$study$path)
+    p <- shiny::isolate(rv$p)
     if (!identical(runs_look$dir, dir)) {
       runs_look$dir <- dir
-      if (!.runs_state_warm()) .runs_state_bg_start(shiny::isolate(current_study()))
+      runs_look$cold <- !.runs_state_warm()
+      runs_look$started <- FALSE
+      runs_look$saved <- NULL
     }
-    .runs_state_bg_running(dir)
+    if (tab && runs_look$cold && is.null(runs_look$saved)) runs_look$saved <- .runs_state_saved(p, dir)
+    # (from the start for the figures, whose setup file asks what their
+    # programs use; else when the list asks and the saved ones do not tell)
+    if (runs_look$cold && !runs_look$started && (length(.fig_setup_ids(p)) || isFALSE(runs_look$saved))) {
+      runs_look$started <- TRUE
+      .runs_state_bg_start(shiny::isolate(current_study()))
+    }
+    !(tab && isTRUE(runs_look$saved)) && .runs_state_bg_running(dir)
   }
   status <- shiny::reactive({
     rv$status_ver
@@ -96,7 +108,7 @@
     # (the programs' states being worked out in the background: this tab has
     # the ring and takes no click till they stand; the rest of the app does
     # not wait, 8-7-7)
-    wait <- runs_wait()
+    wait <- runs_wait(tab = TRUE)
     if (!identical(wait, runs_look$wait)) session$sendCustomMessage("rp-runs-wait", wait)
     runs_look$wait <- wait
     if (wait) {

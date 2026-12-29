@@ -15,6 +15,7 @@
 #  was edited since is worked out by the Runs tab, as after any edit).
 #
 #    .runs_state_warm()      is that mark there?
+#    .runs_state_saved()     are the first reports' states told without it?
 #    .runs_state_bg_start()  started for an opened study without it
 #    .runs_state_bg_main()   what the process does
 #    .runs_state_bg_running() is one working for the study now?
@@ -26,6 +27,19 @@
 # what makes programs today (.code_hash_env())?  No program is made to tell
 .runs_state_mark <- "every program"
 .runs_state_warm <- function() !is.null(.code_hash_get(.runs_state_mark, .code_hash_key("mark", "", NULL)))
+
+# Are the first reports' states told at once?  Their saved programs name the
+# definition there is now, or their checksums are in the record (this session
+# saved them).  Asked by the Runs tab only -- the whole definition is checked
+# for it, a second and more
+.runs_state_saved <- function(p, root, n = 3L) {
+  ids <- utils::head(p$outputs$output_id[!is.na(p$outputs$output_id)], n)
+  # safe: not told is not saved: the states are then worked out
+  tryCatch(all(vapply(ids, function(id) {
+    .program_banner_current(p, id, root) ||
+      !is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(p, id))))
+  }, NA)), error = function(e) FALSE)
+}
 
 # Started for an opened study whose record is cold: the process works out
 # its states (study_status() of the study as given: the record written).  One at a

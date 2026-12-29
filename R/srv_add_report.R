@@ -228,8 +228,7 @@
   # What the other tabs show, made behind the first screen of a study opened:
   # one queue, in the order the tabs are likely to be opened, a piece at a
   # time, the page answering between.  A tab opened before its turn makes its
-  # own part itself.  A step gives TRUE when it has no piece left, "later" when it
-  # is to be asked again in a second.
+  # own part itself.  A step gives TRUE when it has no piece left.
   behind_steps <- function(dir) {
     # (`all`: what there is to do, asked when its turn comes; `one`: does one of it)
     each <- function(all, one) {
@@ -245,6 +244,7 @@
       # the programs' states (Runs): a process started when they are not known
       states = function() {
         runs_wait()
+        runs_asked(dir)
         TRUE
       },
       # the packages and the functions' definitions, when the study was opened
@@ -255,10 +255,7 @@
            function(fn) try(.schema_of(fn), silent = TRUE)),
       # the study's templates (#1086: the dialog's first opening then reads
       # none of them, .tpl_warm())
-      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)),
-      # the record the process that works out the programs' states wrote,
-      # taken in when it ends
-      wait = function() if (runs_wait()) "later" else TRUE)
+      templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)))
     # (not here: what checks the study's whole ARD definition -- the ARD step's
     # check, the setup files of a data step's result.  One call of over a
     # second: made when that tab is opened)
@@ -267,11 +264,17 @@
     if (session$isClosed() || !length(steps) || !identical(shiny::isolate(rv$study$path), dir)) {
       return(invisible(NULL))
     }
-    done <- .behind_timed(names(steps)[1L], shiny::isolate(steps[[1L]]()))
-    if (isTRUE(done)) steps <- steps[-1L]
-    later::later(function() behind_run(dir, steps), if (identical(done, "later")) 1 else 0.05)
+    if (isTRUE(.behind_timed(names(steps)[1L], shiny::isolate(steps[[1L]]())))) steps <- steps[-1L]
+    if (length(steps)) later::later(function() behind_run(dir, steps), 0.05)
     invisible(NULL)
   }
+  # (the record the process that works out the programs' states wrote is taken
+  # in when it ends: asked every second while it runs)
+  runs_asked <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    shiny::req(runs_asked(), identical(runs_asked(), rv$study$path))
+    if (runs_wait()) shiny::invalidateLater(1000)
+  })
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
     session$onFlushed(function() later::later(function() behind_run(dir, behind_steps(dir)), 0.3), once = TRUE)
