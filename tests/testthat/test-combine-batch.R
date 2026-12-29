@@ -332,6 +332,7 @@ test_that("the Runs tab's dialog: what is kept is shown with it, no SPEC read an
     expect_identical(jobs, 0L)
     h <- paste(shown, collapse = "")
     expect_no_match(h, "id=\"batch_combine_ok\"[^>]*disabled")
+    expect_match(h, "class=\"rp-cmb-room\"", fixed = TRUE)
     expect_match(h, "id=\"cmb_right\"", fixed = TRUE)
     expect_match(h, "AE", fixed = TRUE)
     # (the made-up run keeps no copy of its SPEC: said above the lists)
@@ -366,6 +367,9 @@ test_that("the Runs tab's dialog with nothing kept: Combine can't be pressed til
   shiny::testServer(server_for("CB8"), {
     session$setInputs(batch_combine = 1)
     expect_match(paste(shown, collapse = ""), "id=\"batch_combine_ok\"[^>]*disabled")
+    # (its styles and the lists' room are there from the start: nothing moves when they come)
+    expect_match(paste(shown, collapse = ""), "<style>[^<]*[.]rp-cmb-opts")
+    expect_match(paste(shown, collapse = ""), "rp-cmb-room[^>]*id=\"batch_combine_list\"")
     expect_match(paste(as.character(output$batch_combine_list$html), collapse = ""), "spinner-border")
     expect_length(jobs, 1L)
     # (closed meanwhile: its result is no one's; pressed again, the same process is waited for)
