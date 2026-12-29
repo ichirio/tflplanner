@@ -472,6 +472,8 @@
     r <- guarded(.pgs_copy_series(sp))
     if (is.null(r)) return()
     notify(t("The series is copied into the study."), "message")
+    # (files the app wrote: taken in, or the next save took them for a change made outside)
+    do_reload(own = TRUE)
     copy_ver(copy_ver() + 1L)
   })
   # -- the dialog: a style definition of the study's copy, on the same form

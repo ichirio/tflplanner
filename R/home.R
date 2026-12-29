@@ -445,16 +445,15 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .draft_base_file(s$meta$study_id, home)
   if (!file.exists(f)) return(as_is)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  files <- .spec_diff(st$files, .spec_fingerprints(s$path))
-  changed <- files$file[files$status != "same"]
-  if (!length(changed)) {
+  files <- .spec_diff(st$files, .spec_fingerprints(s$path, st$files))
+  if (all(files$status == "same")) {
     if (!isTRUE(attr(d, "other_build"))) return(as_is)
     d$planner <- .put_other_edits(.planner_of_spec(d$planner$spec, d$meta), .other_edits(d$planner))
     return(list(study = d, conflicts = character()))
   }
   base <- .study_of_state(st, s$path)
   if (is.null(base)) stop(.no_text_msg(st, "draft"), call. = FALSE)
-  .merge_studies(base, d, s)
+  .merge_studies(base, d, s, files)
 }
 
 # A draft read back: the study with its spec.  A draft that does not come
@@ -520,6 +519,10 @@ studies_root <- function(home = tflplanner_home()) {
 .no_text_msg <- function(st, what) {
   .no_text_msgs[[if ((st$format %||% 1L) < .state_format) "old" else "unread"]][[what]]
 }
+# What is said of a change of the study's copy of its series, taken in at an
+# opening (its English, the key of its translation)
+.copy_read_msg <- paste("The study's copy of its series (spec/series/) was changed, and the reports are read with it as it is now.",
+                        "No earlier copy of it is kept, so this change cannot be left out here.")
 # Why the files cannot be written back from the last save (`st`: its state), or NULL
 .no_write_back <- function(st) if (!length(st$text)) .no_text_msg(st, "save")
 
@@ -624,6 +627,8 @@ studies_root <- function(home = tflplanner_home()) {
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner),
        refused = if (length(study$refused)) as.list(study$refused),
+       # (the copy of its series the view was read with, .view_of_copy())
+       copy = study$planner$spec$copy,
        # (in one order: the folder's list and a save's differ in it; none for
        # a planner whose files do not read: .study_of_state() then has none)
        text = if (length(text)) text[order(names(text), method = "radix")])
@@ -724,6 +729,7 @@ studies_root <- function(home = tflplanner_home()) {
     x$files <- NULL
     x$format <- NULL
     x$made_by <- NULL
+    x$copy <- NULL
     x
   }
   # (the new state as JSON once, and as read back once)

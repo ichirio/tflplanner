@@ -205,6 +205,7 @@
 .spec_attach <- function(s) {
   sp <- tryCatch(.spec_load(s$path), error = .old_form_reraise)
   s$planner$spec <- sp
+  if (!is.null(sp)) s$planner$spec$copy <- .study_series_md5(s$path)
   # (a report's list that is one of the study's: its rows as the study's
   # lists are now -- spec/defaults.yml read again, R/codelist_refs.R)
   s$planner <- .spec_codelist_refs(s$planner)
@@ -1589,8 +1590,10 @@
 # alone (a row of a sheet with an output_id, a report's figure design):
 # their ids; NULL when anything else differs too (the study's rows, a
 # sheet's columns, the list of reports or its order) or nothing does.  A
-# sheet the same in both is not looked into.
-.body_changed_reports <- function(a, b) {
+# sheet the same in both is not looked into.  `own`: the reports' ids whatever
+# else differs (a view edited keeps the study's rows no report uses any more,
+# which reading it again leaves out)
+.body_changed_reports <- function(a, b, own = FALSE) {
   if (is.null(a) || is.null(b)) return(NULL)
   own_id <- function(o) {
     o <- as.character(o)
@@ -1616,10 +1619,10 @@
     }
     identical(rest(da), rest(db))
   }
-  if (!identical(names(a), names(b))) return(NULL)
+  if (!own && !identical(names(a), names(b))) return(NULL)
   # (a report added or gone, or the reports in another order: the study's
   # list of reports, spec/toc.yml, differs -- no report's own rows)
-  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
+  if (!own && !identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
   for (g in names(a)) {
     if (identical(a[[g]], b[[g]])) next
     if (identical(g, "fig_designs")) {
@@ -1629,11 +1632,14 @@
       next
     }
     if (is.data.frame(a[[g]])) {
-      if (!one(a[[g]], b[[g]])) return(NULL)
+      if (!one(a[[g]], b[[g]]) && !own) return(NULL)
       next
     }
-    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
-    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) {
+      if (own) next
+      return(NULL)
+    }
+    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]]) && !own) return(NULL)
   }
   if (length(ids)) unique(ids)
 }

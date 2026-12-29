@@ -87,7 +87,7 @@
       !identical(normalizePath(st$path, "/", FALSE), normalizePath(study$path, "/", FALSE))) {
     return(NULL)
   }
-  diff <- .spec_diff(st$files, .spec_fingerprints(st$path))
+  diff <- .spec_diff(st$files, .spec_fingerprints(st$path, st$files))
   if (any(diff$status != "same")) stop(.spec_changed_condition(diff))
   # (its reports' own files too, as when it is opened)
   s <- .spec_attach(.study_from_state(st))

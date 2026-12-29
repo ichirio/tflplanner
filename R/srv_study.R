@@ -285,6 +285,7 @@
       shiny::p(class = "small mb-1",
                t("spec/ or study.yml is not as the app saved it. Choose the parts to take in; the rest stay as the study was.")),
       files,
+      if (any(.is_series_file(sp$files$file))) shiny::p(class = "small", t(.copy_read_msg)),
       shiny::checkboxGroupInput("adopt_parts", t("Parts that differ (take in the ones checked): the study's \u2192 the files'"),
                                 choices, selected = unname(choices), width = "100%"),
       shiny::p(class = "small text-muted",
@@ -665,8 +666,9 @@
   # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
   # (`defer_modal`: the caller shows its own dialog first; the one that says the files do not read
-  # follows when that is closed, see `renew_lines_closed`)
-  do_reload <- function(defer_modal = FALSE) {
+  # follows when that is closed, see `renew_lines_closed`; `own`: the app
+  # itself wrote the files, and has said so)
+  do_reload <- function(defer_modal = FALSE, own = FALSE) {
     shiny::removeModal()
     shiny::req(has_study())
     id <- rv$study$meta$study_id
@@ -694,8 +696,9 @@
     say_save_notes(s$path)
     # (before anything of the session is changed: a merge that stops is said,
     # and the unsaved changes stay as they are)
-    m <- if (unsaved) guarded(.merge_studies(base, mine, s))
+    m <- if (unsaved) guarded(.merge_studies(base, mine, s, s$spec$files))
     if (unsaved && is.null(m)) return()
+    if (own) s$spec <- list(status = "same", files = spec_status(id))
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
     rv$saved_meta <- s$meta[.study_fields()]
@@ -714,7 +717,7 @@
       rv$meta <- rv$saved_meta
     }
     bump()
-    notify(if (identical(s$spec$status, "adopted"))
+    if (!own) notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
     if (isTRUE(rv$draft_waits) && !defer_modal) offer_draft(rv$study)

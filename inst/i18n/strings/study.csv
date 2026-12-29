@@ -262,6 +262,7 @@
 "They were written by an earlier tflplanner: the saved study is as it was, and what was not saved has to be made again.","前の版の tflplanner が書いたものです。保存した試験はそのままです。保存していなかった変更は、もう一度行ってください。"
 "The last save was made by an earlier tflplanner, which kept no copy of the files: they cannot be written back.","最後の保存は前の版の tflplanner が行ったもので、ファイルの写しを残していません。そのため、保存した内容に書き戻すことはできません。"
 "The last save was made by an earlier tflplanner, which kept no copy of the files, so no part can be left out this time: the study is now as the files say.","最後の保存は前の版の tflplanner が行ったもので、ファイルの写しを残していません。そのため、今回は一部だけを取り込まないことはできません。試験は、今のファイルの内容になりました。"
+"The study's copy of its series (spec/series/) was changed, and the reports are read with it as it is now. No earlier copy of it is kept, so this change cannot be left out here.","試験にあるシリーズのコピー（spec/series/）が変更されたため、帳票は今のコピーで読み込みました。変更前のコピーは残していないので、この変更だけを取り込まないことはできません。"
 "The definition files could not be read when they were written: the saved study is as it was, and what was not saved has to be made again.","書いたときに定義ファイルを読み込めなかったため、戻せる内容がありません。保存した試験はそのままです。保存していなかった変更は、もう一度行ってください。"
 "The definition files could not be read at the last save, so no copy of them was kept: they cannot be written back.","最後の保存のときに定義ファイルを読み込めなかったため、写しを残していません。そのため、保存した内容に書き戻すことはできません。"
 "The files as they were at the last save cannot be read, so no part can be left out this time: the study is now as the files say.","最後に保存したときのファイルの内容を読み込めません。そのため、今回は一部だけを取り込まないことはできません。試験は、今のファイルの内容になりました。"

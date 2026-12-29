@@ -606,6 +606,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s <- .study_from_state(st)
   s$path <- root
   s$planner$spec <- .spec_from_text(st$text, root)
+  s$planner$spec$copy <- st$copy
   s$planner <- .spec_rebase(s$planner, s$meta)
   s
 }
