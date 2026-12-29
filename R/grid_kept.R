@@ -85,7 +85,7 @@
 # the place of (`old`): those of a report that is not there any more go, and
 # the header's and footer's lines whose file has lines
 .kept_carry <- function(p, old) {
-  gone <- setdiff(old$outputs$output_id, p$outputs$output_id)
+  gone <- setdiff(output_ids(old), output_ids(p))
   for (sheet in names(old$kept)) {
     rows <- .kept_rows(old, sheet)
     p <- .kept_set(p, sheet, "", rows[!rows$output_id %in% gone, , drop = FALSE])

@@ -84,7 +84,10 @@
 # "last:99") in the order they print
 .grid_line_order <- function(keys) {
   rank <- ifelse(startsWith(keys, "first:"), 1L, ifelse(startsWith(keys, "last:"), 3L, 2L))
-  n <- suppressWarnings(as.integer(sub("^(first|last):", "", keys)))
+  num <- sub("^(first|last):", "", keys)
+  n <- rep(NA_integer_, length(num))
+  whole <- grepl("^[0-9]{1,9}$", num)
+  n[whole] <- as.integer(num[whole])
   keys[order(rank, is.na(n), n, keys)]
 }
 
@@ -401,7 +404,7 @@
 # The reports a grid's filter shows: "" every report, NA the study's own
 # rows, an id that report
 .grid_ids <- function(sp, p, target) {
-  if (identical(target, "")) return(intersect(p$outputs$output_id, names(sp$outputs)))
+  if (identical(target, "")) return(intersect(output_ids(p), names(sp$outputs)))
   if (is.na(target)) character() else intersect(target, names(sp$outputs))
 }
 

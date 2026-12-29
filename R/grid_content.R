@@ -341,6 +341,7 @@
   if (!inherits(x, "tfl_r")) {
     return(if (is.character(x) && length(x) == 1L) c(when = NA, template = x))
   }
+  # safe: R text that does not parse is no row the grid can say: the entry stays as written
   e <- tryCatch(str2lang(as.character(unclass(x))), error = function(e) NULL)
   if (!is.call(e) || !identical(e[[1L]], as.name("~")) || length(e) != 3L ||
       !is.character(e[[3L]])) return(NULL)
@@ -473,9 +474,8 @@
   if (!length(tk)) return(template)
   numbers <- function(x) {
     v <- .split_list(gsub(",", "|", x %||% NA_character_, fixed = TRUE))
-    n <- suppressWarnings(as.integer(v))
-    if (anyNA(n) || any(n < 0L)) .stop_said("The digits are a whole number, not %s.", x)
-    n
+    if (!all(grepl("^ *[0-9]{1,9} *$", v))) .stop_said("The digits are a whole number, not %s.", x)
+    as.integer(v)
   }
   f <- numbers(digits)
   g <- numbers(signif)
@@ -577,8 +577,8 @@
     args <- .builder_args(its, "plan_digits") %||% list()
     v <- unlist(dg(now))
     args[".rows"] <- list(if (length(v)) {
-      n <- suppressWarnings(as.integer(v))
-      as.list(if (anyNA(n)) v else stats::setNames(n, names(v)))
+      whole <- all(grepl("^ *-?[0-9]{1,9} *$", v))
+      as.list(if (whole) stats::setNames(as.integer(v), names(v)) else v)
     })
     items <- c(items, list(list(fn = "plan_digits", args = Filter(Negate(is.null), args),
                                 drop_empty = TRUE)))

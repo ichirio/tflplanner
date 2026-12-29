@@ -748,6 +748,60 @@ test_that("kept rows stay when files changed from outside are taken in", {
 })
 
 # what p$kept may hold, and who writes it
+test_that("a report renamed with its kept lines, and another session's kept row of another report: both stay", {
+  skip_on_cran()
+  g <- kept_study()
+  id <- g$id
+  other <- "T-14-1-1"
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", "FALSE"))
+  lines <- .kept_rows(g$s$planner, "header", id)$left
+  open <- function() suppressMessages(open_study("SAMPLE-01", home = g$home))
+  base_a <- open()
+  a <- base_a
+  base_b <- open()
+  b <- base_b
+  d <- .grid_rows(b$planner, "variables", other)
+  d[nrow(d) + 1L, ] <- NA
+  d$label[nrow(d)] <- "Theirs, no variable yet"
+  b$planner <- .grid_write(b$planner, "variables", other, d)$p
+  expect_identical(.kept_rows(b$planner, "variables", other)$label, "Theirs, no variable yet")
+  suppressMessages(save_study(b, home = g$home, base = base_b))
+  a$planner <- rename_output(a$planner, id, "T-NEW")
+  suppressMessages(save_study(a, home = g$home, base = base_a))
+  now <- open()$planner
+  expect_identical(.kept_rows(now, "header", "T-NEW")$left, lines)
+  expect_identical(nrow(.kept_rows(now, "header", id)), 0L)
+  expect_identical(.kept_rows(now, "variables", other)$label, "Theirs, no variable yet")
+})
+
+test_that("kept rows edited alone and saved: no file of the study changes, and nothing is left unsaved", {
+  skip_on_cran()
+  g <- kept_study()
+  id <- g$id
+  g <- grid_saved(g, switch_band(g$s$planner, id, "page_header", "FALSE"))
+  files <- function() {
+    f <- sort(list.files(g$s$path, recursive = TRUE, all.files = TRUE, full.names = TRUE))
+    stats::setNames(unname(tools::md5sum(f)), sub(g$s$path, "", f, fixed = TRUE))
+  }
+  before <- files()
+  shiny::testServer(server_for("SAMPLE-01"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "page", target = id, page_sheets_open = TRUE)
+    grid_send(session, output, "hot_header", function(data, hdr) {
+      data[[1L]][[match("left", hdr)]] <- "Changed while off"
+      data
+    })
+    session$flushReact()
+    expect_true(session$userData$dirty())
+    session$setInputs(save = 1)
+    session$flushReact()
+    expect_false(session$userData$dirty())
+  })
+  expect_identical(files(), before)
+  s <- suppressMessages(open_study("SAMPLE-01", home = g$home))
+  expect_identical(.kept_rows(s$planner, "header", id)$left[1L], "Changed while off")
+})
+
 test_that("nothing but a switched-off band's lines and a row without its key is ever kept", {
   skip_on_cran()
   g <- kept_study()

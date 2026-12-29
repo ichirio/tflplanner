@@ -203,12 +203,12 @@
     # (a part: its cards as they are, none put on)
     bform$fresh <- if (part) FALSE else {
       o <- tryCatch(.spec_output(shiny::isolate(rv$p), id), error = function(e) NULL)
-      tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), o$content %||% list())
+      tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
       # (a table whose content has a card of the plan's is defined, with or
       # without a table_plan(): its cards are its own -- a report written
       # as content cards was otherwise new at each opening, its cards put
       # on again and the study unsaved by opening it)
-      cards <- vapply(o$content %||% list(), function(it) it$fn %||% "", "")
+      cards <- vapply(.content_items(o), function(it) it$fn %||% "", "")
       if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
         !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
     }
@@ -1207,10 +1207,9 @@
     it <- bform$items[[at[1L]]]
     shiny::req(isTRUE(it$present) || isTRUE(it$added))
     e <- if (length(e) != 1L || is.na(e) || !nzchar(trimws(e))) NA_character_ else trimws(e)
-    # (the condition as the builder writes it: the same one read back,
-    # written another way, is no change)
+    # (the field's own echo: the text it was given, word for word)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (.cond_echo_same(e, old)) return()
+    if (identical(e, trimws(old))) return()
     args <- it$args %||% list()
     # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
     args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)

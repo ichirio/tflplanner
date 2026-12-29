@@ -196,6 +196,7 @@
 }
 .o_data_items <- function(o) if (.o_data_rows_in_data(o)) o$data else o$ard$analysis_data
 .o_put_data_items <- function(o, items) {
+  was <- vapply(.o_data_items(o), .item_id, "")
   if (!length(items)) items <- NULL
   if (.o_data_rows_in_data(o) ||
         (identical(o$kind, "figure") && is.null(o[["data"]]) && !length(o$ard$analyses))) {
@@ -203,8 +204,11 @@
   } else {
     o$ard$analysis_data <- items
     # (a listing prints its last data row, as tflspec reads its file: a row renamed,
-    # added below it or taken away is another name there)
-    if (identical(o$kind, "listing") && (is.null(o[["data"]]) || .o_prints_row(o[["data"]]))) {
+    # added below it or taken away is another name there; one that names a row
+    # above the last keeps it)
+    printed <- as.character(unlist(o$data$data))
+    above <- length(printed) == 1L && !printed %in% utils::tail(was, 1L) && printed %in% vapply(items, .item_id, "")
+    if (identical(o$kind, "listing") && !above && (is.null(o[["data"]]) || .o_prints_row(o[["data"]]))) {
       o$data <- if (length(items)) list(source = "dataset", data = as.character(items[[length(items)]]$id))
     }
   }

@@ -13,12 +13,17 @@
 # cell by cell.
 .resolve_row <- function(x, sheet, output_id) {
   d <- x$sheets[[sheet]]
-  row <- d[is.na(d$output_id), , drop = FALSE][1L, , drop = FALSE]
-  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
-  if (nrow(own)) {
-    for (cn in names(own)) if (!is.na(own[[cn]][1L])) row[[cn]] <- own[[cn]][1L]
+  # (column by column: asked several times for every report at each drawing
+  # of the report list, and taking rows of a data frame is most of the time)
+  base <- which(is.na(d$output_id))[1L]
+  own <- which(d$output_id == output_id)[1L]
+  row <- lapply(unclass(d), `[`, base)
+  if (!is.na(own)) for (cn in names(row)) {
+    v <- d[[cn]][own]
+    if (!is.na(v)) row[[cn]] <- v
   }
-  as.list(row)
+  attributes(row) <- list(names = names(row))
+  row
 }
 
 .fill_id <- function(x, id) gsub("{output_id}", id, x, fixed = TRUE)
@@ -377,6 +382,10 @@ data_lines <- function(x, output_id, todo = TRUE) {
   if (!length(dc)) NULL else unlist(dc, use.names = FALSE)
 }
 
+# A report's content as its list of items; a content of R of its own (tfl_r,
+# one string) has none
+.content_items <- function(o) if (inherits(o$content, "tfl_r")) list() else o$content %||% list()
+
 # A listing made from a template (`template: {name: listing, ...}`) that is
 # not a code report, or one converted to code from it (content kept): its
 # program and its preview are the content (tflspec::tfl_content_code()),
@@ -392,7 +401,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # style, PR-3b: no template report.)
   from_template <- is.list(o$template) && !is.null(o$template$name) && .names_template(o, sp$study$dir)
   converted <- !is.null(o) && !from_template && identical(tflspec::tfl_content_source(o)$kind, "records") &&
-    any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_listing"), NA)) &&
+    any(vapply(.content_items(o), function(it) identical(it$fn, "plan_listing"), NA)) &&
     any(nzchar(trimws(stats::na.omit(lf_rows(x, "listings", output_id)$content_more))))
   !is.null(o) && !inherits(o$content, "tfl_r") && (from_template || converted) &&
     !.is_code_step(x, output_id, "data") && !.is_code_step(x, output_id, "content")
@@ -407,7 +416,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
     o <- tflspec::tfl_resolve_output(o, study)
   }
   own <- identical(tflspec::tfl_content_source(o)$kind, "records")
-  parts <- any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+  parts <- any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
   if (!own && !parts) return(list())
   tflspec::tfl_data_code(o, study, ard = FALSE)
 }

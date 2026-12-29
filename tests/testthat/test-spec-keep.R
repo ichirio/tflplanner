@@ -69,10 +69,12 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
     # the code lists' editor (1-1's dialog): every variable
     session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
+    # (the header is switched off: its lines are the grid's, no longer in the old view)
+    rows_of <- function(p, sh, id) if (sh == "header") .grid_rows(p, sh, id) else sheet_rows(p, sh, id)
     for (sh in c(names(text_sheets), "page", "report")) {
       before <- rv$p
       grid_id <- if (sh == "codelists") "cl21_hot" else paste0("hot_", sh)
-      d <- sheet_rows(before, sh, "T1")
+      d <- rows_of(before, sh, "T1")
       # one cell changed: the last column of the first row (the page and
       # the report: a setting of the right type)
       # (a code list's `list` cell names one of the study's lists, which the
@@ -86,7 +88,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
       if (sh == "page") { col <- "margin_bottom_in"; new <- "0.9" }
       if (sh == "report") { col <- "watermark"; new <- "FINAL" }
       grid_edit(session, output, grid_id, 1L, col, new)
-      after <- sheet_rows(rv$p, sh, "T1")
+      after <- rows_of(rv$p, sh, "T1")
       want <- d
       want[[col]][1L] <- new
       expect_identical(after, want, info = sh)

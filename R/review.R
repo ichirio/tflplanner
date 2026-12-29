@@ -379,6 +379,8 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     }
     loc <- tr(tpl, lang)
     a <- r$args[[i]]
+    # (the names of the checks that did not run, and the reason in tflspec's words)
+    if (r$rule[i] %in% c("K42", "K44")) a <- .not_checked_words(a, lang)
     if (!identical(loc, tpl)) {
       m <- tryCatch(do.call(sprintf, c(list(loc), as.list(a))), error = function(e) NA)
       if (!is.na(m)) r$message[i] <- m

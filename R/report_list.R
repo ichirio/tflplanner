@@ -50,7 +50,9 @@
     rownames(d) <- NULL
     d
   }
+  # safe: the view's report list made again from the TOC's entries
   p$outputs <- put(p$outputs)
+  # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
   p
 }
@@ -69,13 +71,14 @@
   if (identical(e, .toc_entries(p))) p else .spec_set_toc(p, e)
 }
 
-# The list in the order `ids`; an entry of the TOC with no SPEC yet stays
-# after the one it follows
+# The list in the order `ids` (a report they leave out: at the end, in its old
+# order); an entry of the TOC with no SPEC yet stays after the one it follows
 .set_list_order <- function(p, ids) {
   p <- .spec_in_step(p)
   e <- .toc_entries(p)
+  # safe: only the order of the reports is read
   known <- intersect(p$outputs$output_id, names(e))
-  toc <- .toc_take(list(outputs = e), list(outputs = e[known]), list(outputs = e[intersect(ids, known)]))
+  toc <- .toc_take(list(outputs = e), list(outputs = e[known]), list(outputs = e[union(intersect(ids, known), known)]))
   .spec_set_toc(p, toc$outputs)
 }
 
@@ -89,21 +92,70 @@
 }
 
 # That report written under the id `to`, with its file's own lines (its
-# comments and layout) where they read as the same report
-.put_report_as <- function(p, output, lines, to) {
+# comments and layout; those of `keys`, which are other now, the writer's)
+# where they read as the same report
+.put_report_as <- function(p, output, lines, to, keys = "id") {
   output$id <- to
   p <- .spec_set_output(p, to, output)
   rel <- p$spec$where[[to]]
-  at <- grep("^id:", lines)
-  if (length(at) == 1L) {
-    lines[at] <- grep("^id:", p$spec$text[[rel]], value = TRUE)[1L]
-    f <- tempfile("tflplanner-output", fileext = ".yml")
-    on.exit(unlink(f), add = TRUE)
-    writeLines(enc2utf8(lines), f, useBytes = TRUE)
-    if (identical(tflspec::tfl_read_output(f), p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
+  # (a key's lines: its own and the indented ones under it, a long text's)
+  at <- function(x, k) {
+    part <- cumsum(!grepl("^( |$)", x))
+    which(part %in% part[startsWith(x, paste0(k, ":"))])
   }
+  for (k in keys) {
+    i <- at(lines, k)
+    if (length(i)) lines <- append(lines[-i], p$spec$text[[rel]][at(p$spec$text[[rel]], k)], i[1L] - 1L)
+  }
+  f <- tempfile("tflplanner-output", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  # (lines that do not read, as a text of another build cut: the writer's)
+  # safe: lines that do not read are not kept: the writer's stay
+  back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+  if (identical(back, p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
   .list_from_toc(p)
 }
+
+# The report `r` (.report_of_file()), copied or renamed, in the planner `p`
+# under its entry `own`'s id.  One the TOC plans (an entry of `entries`, no
+# file yet) keeps its planned title and section, and has the report's set
+.put_in_toc <- function(p, r, entries, own) {
+  to <- own$id
+  plan <- entries[[to]]
+  kept <- Filter(Negate(.is_blank), plan[intersect(c("label", "section"), names(plan))])
+  own[names(kept)] <- kept
+  # (no set, too)
+  if (!is.null(plan)) entries[[to]]["population"] <- NULL
+  p <- .spec_set_toc(p, .toc_entry_in(entries, own))
+  if (!is.null(kept$label)) r$output$label <- kept$label
+  p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
+  # (a token of the report's page would win over what is kept)
+  over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
+  for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
+  if (!is.null(plan)) .plan_note(p, to, plan, kept)
+  p
+}
+# ... and the message that says what it `kept`, with the set when it is not the
+# planned one
+.plan_note <- function(p, to, plan, kept) {
+  set <- report_population(p, to)
+  other <- !.is_blank(plan$population) && !identical(set, as.character(plan$population))
+  notes <- c(
+    if (length(kept)) list(list(key = .plan_msg[[paste(sort(names(kept)), collapse = "_")]], args = list(to))),
+    if (other && is.na(set)) list(list(key = .plan_msg[["no_set"]], args = list(plan$population))),
+    if (other && !is.na(set)) list(list(key = .plan_msg[["set"]], args = list(set, plan$population))))
+  if (!length(notes)) return(invisible())
+  message(structure(class = c("tflplanner_plan_note", "message", "condition"),
+                    list(message = paste0(.plan_note_text(notes), "\n"), call = NULL, notes = notes)))
+}
+.plan_note_text <- function(notes, t = identity) paste(vapply(notes, .note_text, "", t), collapse = " ")
+.plan_msg <- c(
+  label_section = "%s keeps its planned title and section.",
+  label = "%s keeps its planned title.",
+  section = "%s keeps its planned section.",
+  set = "Its analysis set is the report's, %s (planned: %s).",
+  no_set = "The report has no analysis set (planned: %s).")
 
 #' @rdname add_output
 #' @export
@@ -116,8 +168,7 @@ copy_output <- function(x, from, to) {
   # (a program or a file of its own name would be written by both)
   own <- e[[from]][setdiff(names(e[[from]]), c("sets", "program", "file"))]
   own$id <- to
-  p <- .spec_set_toc(r$p, .toc_entry_in(e, own))
-  .kept_follow(.put_report_as(p, r$output, r$text, to), from, to, copy = TRUE)
+  .kept_follow(.put_in_toc(r$p, r, e, own), from, to, copy = TRUE)
 }
 
 #' @rdname add_output
@@ -131,12 +182,13 @@ rename_output <- function(x, from, to) {
   e <- .toc_entries(r$p)
   own <- e[[from]]
   own$id <- to
-  # (an id the TOC plans already: into the planned entry)
-  planned <- !is.null(e[[to]])
-  if (planned) e <- .toc_entry_in(e[names(e) != from], own) else e[[from]] <- own
   origin <- r$p$spec$origin
-  p <- .spec_set_toc(.spec_set_output(r$p, from, NULL), e, renamed = if (!planned) stats::setNames(to, from))
-  p <- .put_report_as(p, r$output, r$text, to)
+  p <- .spec_set_output(r$p, from, NULL)
+  p <- if (is.null(e[[to]])) {
+    # (its entry in its place, with its own lines)
+    e[[from]] <- own
+    .put_report_as(.spec_set_toc(p, e, renamed = stats::setNames(to, from)), r$output, r$text, to)
+  } else .put_in_toc(p, r, e[names(e) != from], own)
   # (it is still the report of the study as saved that it was, if it was one)
   if (from %in% names(origin)) names(origin)[names(origin) == from] <- to
   p$spec$origin <- origin
@@ -200,6 +252,9 @@ remove_output <- function(x, output_id) {
   adds <- length(o$content) || length(rows) || length(o$ard$analyses)
   # (the styles picked with it left out: the template is what it is made by)
   name <- gsub("[+]style_[^+]*", "", c(as.character(o$template$name), "")[[1L]])
-  paste0(htmltools::htmlEscape(paste0(t("Template"), ": ", name)),
+  # (every report has a template: none is a fault, its reason on hover)
+  how <- if (nzchar(name)) htmltools::htmlEscape(paste0(t("Template"), ": ", name)) else
+    .cell_tip(t("Template missing"), t("Its file names no template; every report has one."))
+  paste0(how,
          if (adds) paste0("<span class=\"text-nowrap\">", htmltools::htmlEscape(t(" + processing")), "</span>"))
 }
