@@ -93,6 +93,14 @@ html.rp-ring body::before { visibility: visible; }
    (rp-starting, .updating_js): nothing to click before what it needs is there */
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
 html.rp-starting body::before { visibility: visible; }
+/* ... and while a study is opened, till its list has its rows (rp-opening) */
+html.rp-opening body::after { visibility: visible; background: rgba(255,255,255,.35); }
+html.rp-opening body::before { visibility: visible; }
+/* the Runs tab while its reports' states are worked out by another process
+   (rp-runs-wait, .updating_js): the mark, and no click in the tab; the other
+   tabs can be opened */
+html.rp-runs-wait body:has(.tab-pane.active[data-value='results'])::before { visibility: visible; }
+html.rp-runs-wait .tab-pane[data-value='results'] { pointer-events: none; opacity: .5; }
 @keyframes rp-spin { to { transform: rotate(360deg); } }
 /* a button pressed, till the server has done it (.one_press_js); a short
    act shows nothing */
@@ -410,7 +418,27 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
   shiny::actionButton(id, label, class = class, ...)
 }
 
+# The page.  Shiny gives each set of tabs a number of four digits by chance
+# and finds a tab's body by it: with two sets of one number (about one page in
+# a hundred, with the sets there are) a tab pressed left the body of the one
+# before standing.  Such a page is made again.
 app_ui <- function(lang = "en") {
+  repeat {
+    ui <- .app_ui_made(lang)
+    if (!anyDuplicated(.tabset_numbers(ui))) return(ui)
+  }
+}
+
+# The numbers of the sets of tabs in a piece of UI, one a set
+.tabset_numbers <- function(x) {
+  if (!is.list(x)) return(NULL)
+  if (!inherits(x, "shiny.tag")) return(unlist(lapply(x, .tabset_numbers), use.names = FALSE))
+  at <- x$attribs
+  c(if (grepl("tab-content", paste(at[names(at) == "class"], collapse = " "), fixed = TRUE)) at[["data-tabsetid"]],
+    .tabset_numbers(x$children))
+}
+
+.app_ui_made <- function(lang) {
   t <- function(x) tr(x, lang)
   two <- bslib::breakpoints(sm = 12, lg = c(5, 7))
   lay_btn <- function(...) {
@@ -954,7 +982,7 @@ app_ui <- function(lang = "en") {
     # the study's data in one place: on the left what there is (files, ARDs,
     # definitions), on the right the one chosen
     bslib::nav_panel(
-      t("Data"), value = "data", `data-rp-forms` = "study",
+      t("Data"), value = "study_data", `data-rp-forms` = "study",
       bslib::navset_pill_list(
         id = "data_nav", widths = c(2, 10), well = FALSE,
         bslib::nav_item(shiny::div(class = "small text-muted fw-bold mt-2 px-2", t("Files and datasets"))),

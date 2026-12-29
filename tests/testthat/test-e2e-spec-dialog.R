@@ -89,6 +89,10 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
       const r = b.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;
       const e = document.elementFromPoint(x, y); return {x: x, y: y, ok: !!(e && (e === b || b.contains(e))), over: e ? (e.id || e.className || e.tagName) + ' in ' + ((e.closest('.modal,.shiny-notification') || {}).className || '-') : 'nothing'}; })()",
                                   jsonlite::toJSON(selector, auto_unbox = TRUE)))
+  shot <- function(name) {
+    dir.create(shots <- file.path(Sys.getenv("TFLPLANNER_E2E_SHOTS", tempdir())), FALSE, TRUE)
+    writeBin(jsonlite::base64_dec(b$Page$captureScreenshot(format = "png")$data), file.path(shots, paste0(gsub("[^A-Za-z0-9]+", "-", name), ".png")))
+  }
   press <- function(selector) {
     # (the app may begin on something between the two: both are asked until the button is free)
     pos <- NULL
@@ -101,8 +105,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
     expect_false(is.null(pos), info = paste("no button", selector))
     if (!isTRUE(pos$ok)) {
       # (what lies there is told, and shown in a picture next to the test's log)
-      dir.create(shots <- file.path(Sys.getenv("TFLPLANNER_E2E_SHOTS", tempdir())), FALSE, TRUE)
-      writeBin(jsonlite::base64_dec(b$Page$captureScreenshot(format = "png")$data), file.path(shots, paste0("over-", gsub("[^A-Za-z0-9]+", "-", selector), ".png")))
+      shot(paste0("over-", selector))
     }
     expect_true(isTRUE(pos$ok), info = paste("something else lies over", selector, ":", pos$over))
     js("window.__ev = []; true")
@@ -116,7 +119,9 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   heard <- function(id) isTRUE(wait_for(sprintf("window.__ev.indexOf('%s') >= 0", id), secs = 10))
   # (idle for a second and a half on end: right after a press the app may not have begun on it yet, and what
   # the test does next -- a file mended -- would be seen by the press before)
+  # (counted from this call on: a calm noted by the one before says nothing about the press since)
   idle <- function() {
+    js("window.__idle = null; true")
     wait_for(sprintf("(() => { if (!(%s)) { window.__idle = null; return false; } window.__idle = window.__idle || Date.now(); return Date.now() - window.__idle > 1500; })()", quiet), secs = 120)
   }
   titles <- function() unlist(js("Array.from(document.querySelectorAll('.modal.show .modal-title')).map(e => e.innerText)"))
@@ -137,7 +142,7 @@ e2e_spec_app <- function(prepare, env = parent.frame()) {
   # one wrapper, one open dialog, the dialog's buttons known to the server's side (Shiny's input binding)
   # (a dialog is on the page a moment before Shiny binds what is in it)
   bound <- function(ids) vapply(ids, function(i) isTRUE(wait_for(sprintf("(() => { const e = document.getElementById('%s'); return !!(e && $(e).data('shiny-input-binding')); })()", i), secs = 10)), NA)
-  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, press = press, press_again = press_again, heard = heard, idle = idle,
+  list(base = base, path = s$path, b = b, js = js, wait_for = wait_for, shot = shot, press = press, press_again = press_again, heard = heard, idle = idle,
        titles = titles, dialog_ready = dialog_ready, bound = bound, app = app,
        twice = function() length(js("window.__twice")),
        wrappers = function() js("document.querySelectorAll('#shiny-modal-wrapper').length"),
@@ -256,4 +261,27 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_true(e$wait_for("document.querySelectorAll('.modal.show').length === 0"))
   expect_true(e$wait_for("!document.getElementById('spec_reload')"))
   expect_identical(e$twice(), 0L)
+})
+
+for (wide in c(1100, 1600)) test_that(paste("started with no study: the first report opened shows its first step, at", wide), {
+  e <- e2e_spec_app(function(path) .set_config("last_study", NULL))
+  e$b$Emulation$setDeviceMetricsOverride(width = wide, height = 900, deviceScaleFactor = 1, mobile = FALSE)
+  expect_true(e$idle())
+  expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
+  e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
+  # (the opening ends on the report list: a tab pressed before that would be left again)
+  expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
+  expect_true(e$idle())
+  e$shot(paste0("first-report-1-study-open-", wide))
+  e$press("#nav a[data-value=make]")
+  # (the first report of the list is the one open, with nothing chosen; the
+  # step's own pane is on the page: its link says which)
+  shown <- e$wait_for("$($('#step a.active').attr('href')).is(':visible')", secs = 30)
+  expect_true(e$idle())
+  e$shot(paste0("first-report-2-make-", wide))
+  expect_true(shown)
+  # (as the server's head says it: the chooser lists every report)
+  expect_match(e$js("document.getElementById('report_head').innerText"), "T-14-0-1", fixed = TRUE)
+  expect_identical(e$js("$('#step a.active').attr('data-value')"), "data")
+  expect_true(e$js("document.querySelector($('#step a.active').attr('href')).innerText.trim().length > 0"))
 })
