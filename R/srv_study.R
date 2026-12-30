@@ -2152,10 +2152,10 @@
                         t(c("r (half to even)", "sas (half away from zero)"))),
         selected = v(r)),
       # (chosen from ADSL's variables, or typed: written when chosen, not
-      # at each letter)
+      # at each letter.  ADSL alone is read for them, not all the study's data)
       local({
         now <- v(.study_setting(shiny::isolate(rv$p), "treatment"))
-        adsl <- tryCatch(names(.tpl_data_cols(rv$study$path, shiny::isolate(rv$p))[[tflspec::.subject_data()]]), error = function(e) character())
+        adsl <- tryCatch(names(.tpl_data_cols(rv$study$path, shiny::isolate(rv$p), only = tflspec::.subject_data())[[1L]]), error = function(e) character())
         shiny::selectizeInput(
           "study_treatment",
           with_tip(t("Treatment variable (settings.treatment)"),

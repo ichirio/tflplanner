@@ -361,9 +361,10 @@
 # through spec/data.yml's paths and readers (`planner`'s datasets, as the
 # programs read them -- an .xpt too, #518), else the .rds files under data/.
 # Read again when data.yml's rows or the files change (a path pointed at the
-# .xpt given, a file replaced); none read is not kept.
+# .xpt given, a file replaced); none read is not kept.  `only`: this dataset
+# alone, from those kept or read for this ask.
 .tpl_cols_cache <- new.env()
-.tpl_data_cols <- function(root, planner = NULL) {
+.tpl_data_cols <- function(root, planner = NULL, only = NULL) {
   if (is.null(root)) return(list())
   dt <- if (!is.null(planner)) planner$ard$datasets
   ds <- if (!is.null(dt)) toupper(stats::na.omit(dt$dataset))
@@ -376,18 +377,21 @@
   rows <- if (length(ds)) do.call(paste, c(lapply(dt, as.character), sep = ","))
   key <- paste(c(normalizePath(root, "/", mustWork = FALSE), sort(rows), files,
                  format(as.numeric(file.mtime(files)), digits = 15)), collapse = "|")
-  if (!is.null(.tpl_cols_cache[[key]])) return(.tpl_cols_cache[[key]])
+  asked <- function(x) if (is.null(only)) rep(TRUE, length(x)) else x %in% only
+  kept <- .tpl_cols_cache[[key]]
+  if (!is.null(kept)) return(kept[asked(names(kept))])
   out <- if (length(ds)) {
-    .study_data(list(planner = planner, path = root), ds)
+    .study_data(list(planner = planner, path = root), ds[asked(ds)])
   } else {
     o <- list()
-    for (f in files) {
-      d <- tryCatch(readRDS(f), error = function(e) NULL)
-      if (is.data.frame(d)) o[[toupper(sub("\\.[^.]*$", "", basename(f)))]] <- d
+    of <- toupper(sub("\\.[^.]*$", "", basename(files)))
+    for (i in which(asked(of))) {
+      d <- tryCatch(readRDS(files[i]), error = function(e) NULL)
+      if (is.data.frame(d)) o[[of[i]]] <- d
     }
     o
   }
-  if (length(out)) .tpl_cols_cache[[key]] <- out
+  if (length(out) && is.null(only)) .tpl_cols_cache[[key]] <- out
   out
 }
 

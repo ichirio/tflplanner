@@ -241,6 +241,11 @@
       }
     }
     list(
+      # the study's data, which the forms of Make a report offer the columns of
+      data = function() {
+        tpl_data()
+        TRUE
+      },
       # the programs' states (Runs) and the ARD programs' checksums: a process
       # started when they are not known
       states = function() {
