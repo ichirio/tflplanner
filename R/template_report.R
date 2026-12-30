@@ -1708,6 +1708,25 @@ $(document).on('shiny:connected', function() {
       });
     });
   });
+  // (what a field says as its card is bound is no one's edit: the card's
+  // number goes with it, <id>__card, and is taken back with the next thing a
+  // person does in it -- .tpl_late_say())
+  var told = {};
+  $(document).on('shiny:bound', function(e) {
+    if (e.bindingType !== 'input') return;
+    var el = e.target;
+    el.rpBinding = true;
+    // (Shiny says the values bound at once, before any timer)
+    setTimeout(function() { el.rpBinding = false; }, 0);
+  });
+  $(document).on('shiny:inputchanged', function(e) {
+    if (e.isDefaultPrevented() || !/^tpl_.*__/.test(e.name)) return;
+    var n = e.binding && e.el && e.el.rpBinding ?
+      $(e.el).parents('.shiny-html-output').children('input[id^=tpl_bound_]').val() : null;
+    if (!n && !told[e.name]) return;
+    told[e.name] = n;
+    Shiny.setInputValue(e.name + '__card', n || null);
+  });
   // (a card the server says is as drawn: left as it is, with the focus in it --
   // a template's, or the analysis form after its own edit was applied)
   $(document).on('shiny:value', function(e) {
@@ -2184,17 +2203,12 @@ $(document).on('shiny:connected', function() {
   identical(environment(x), environment(y)) || identical(made(x), made(y))
 }
 
-# A value a field says that is not its current one but is one a write of it
-# replaced within `window` seconds: a field drawn from an older card saying
-# its old value back, not an edit.  `past`: data frame of v (the values) and
-# t (their times, seconds); `val`, `now` likewise.  (A write's say-back came
-# 2-6 s after it when measured; 15 s is the margin; the tests, which run on
-# machines that take longer, widen it with option tflplanner.tpl_stale_window.)
-.tpl_stale_say <- function(val, past, now,
-                           window = getOption("tflplanner.tpl_stale_window",
-                                              15)) {
-  if (is.null(past) || !nrow(past)) return(FALSE)
-  any(past$v == val & now - past$t <= window)
+# Is what a field says late: said as a card was bound (`card`, its number, the
+# page's <id>__card; NULL: a person's edit), and that card drawn no later than
+# the field's last write (`wrote`, the number of the last card drawn then;
+# NULL: never written)?  Such a card shows the value from before.
+.tpl_late_say <- function(card, wrote) {
+  !is.null(card) && !is.null(wrote) && as.integer(card) <= wrote
 }
 
 # ---- the data view: what the code of the report's data rows makes ---------
