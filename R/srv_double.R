@@ -529,27 +529,20 @@
   shiny::observeEvent(current(), {
     if (!identical(lf_pv()$id, current())) lf_pv(NULL)
   })
-  # The preview of a listing: its data part run in an R of its own.  NULL:
-  # nothing to wait for (lf_pv() says why); else list(job, shown), as a
-  # figure's (tpl_fig_start())
-  lf_show_start <- function(id) {
+  lf_show_preview <- function(id) {
     # (a template listing's columns are the template's `columns` argument,
     # not rows of the table: its definition says when they are missing)
     if (!.is_template_listing(rv$p, id) && !nrow(lf_rows(rv$p, "listing_cols", id))) {
-      lf_pv(list(error = t("The listing has no columns yet: add them to the table of columns (below the form)."),
-                 id = id))
-      return(NULL)
+      return(lf_pv(list(error = t("The listing has no columns yet: add them to the table of columns (below the form)."))))
     }
-    key <- lf_def_key(id)
-    study <- current_study()
-    job <- .own_r_start(".listing_preview", list(study = study, id = id), study$path)
-    list(job = job, shown = function() {
-      r <- tryCatch(.own_r_finish(job), error = function(e) list(error = .error_text(e, t)))
-      r$id <- id
-      r$key <- key
-      behind_show(id, function() lf_pv(r))
-      list(ok = is.null(r$error))
+    r <- NULL
+    shiny::withProgress(message = sprintf(t("Preview of %s"), id), {
+      r <- tryCatch(list(pages = preview_listing(current_study(), id)),
+                    error = function(e) list(error = .error_text(e, t)))
     })
+    r$id <- id
+    r$key <- lf_def_key(id)
+    lf_pv(r)
   }
   # what the preview was made from: as a figure's, and the listing's rows and
   # columns; the pane says when it has changed
@@ -565,8 +558,6 @@
     miss <- if (!is.null(tp) && .is_template_listing(rv$p, id)) .tpl_missing(tp$name, tp$args, rv$p$spec$study)
     if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
-    pages <- function() preview_html(r$pages, max_pages = 2L, align = "left")
-    if (isTRUE(being_made())) return(.making_ui(if (!is.null(r$pages)) pages(), t))
     if (is.null(r)) {
       return(run_made_note(id) %||% shiny::p(class = "small text-muted",
                       t("Trial run shows the listing's first pages.")))
@@ -581,7 +572,7 @@
       },
       shiny::p(class = "small text-muted",
                sprintf(t("%d pages"), length(r$pages))),
-      pages())
+      preview_html(r$pages, max_pages = 2L, align = "left"))
   })
   .srv_keep(environment())
 }

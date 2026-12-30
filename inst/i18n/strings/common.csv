@@ -336,6 +336,7 @@
 "Use letters, digits, '.', '_' or '-' only (e.g. ABC-101).","使えるのは英字・数字・「.」「_」「-」だけです（例: ABC-101）。"
 "A study with this ID is already registered.","この ID の試験はすでに登録されています。"
 "not made yet","未作成"
+"Preview of %s","%s のプレビュー"
 "numbers","数値"
 "counts","度数"
 "Made","作成済み"

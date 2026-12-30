@@ -283,7 +283,6 @@ test_that("a figure of several pages: each page a plot, all of them in the previ
   expect_length(.fig_page_list(list(a = g, b = g)), 2L)
   id <- sample_for_add()
   watch_add()
-  figure_preview_here()
   shiny::testServer(server_for(id), {
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
                       modal_id = "F-PG-1", modal_desc = "Own title", modal_section = "")

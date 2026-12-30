@@ -58,7 +58,6 @@ test_that("a template figure with a set: its preview and its expanded code are t
       run(output, data, study = study)
     },
     .package = "tflspec")
-  figure_preview_here()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",

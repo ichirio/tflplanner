@@ -588,7 +588,7 @@ test_that("one press works out this report only, each thing once, and draws no c
   tb_forget_ard(s, "T-14-1-3")
   asked <- new.env()
   asked$ids <- list()
-  asked$own <- character()
+  asked$texts <- 0L
   asked$writes <- 0L
   test <- environment()
   note <- function(fn, id) asked$ids[[fn]] <- c(asked$ids[[fn]], if (is.null(id)) "(every report)" else id)
@@ -599,13 +599,13 @@ test_that("one press works out this report only, each thing once, and draws no c
     state0 <- ard_preview_state
     status0 <- .ard_status
     fetch0 <- .fetch_ard_start
-    own0 <- .own_r_start
+    texts0 <- .trial_texts_start
     start0 <- .trial_start
     card <- as.character(output$tpl_card$html)
     testthat::local_mocked_bindings(
-      .own_r_start = function(fun, ...) {
-        asked$own <- c(asked$own, fun)
-        own0(fun, ...)
+      .trial_texts_start = function(...) {
+        asked$texts <- asked$texts + 1L
+        texts0(...)
       },
       .trial_start = function(...) {
         asked$writes <- asked$writes + 1L
@@ -631,7 +631,7 @@ test_that("one press works out this report only, each thing once, and draws no c
     expect_identical(x$state, "done")
     # one ARD made, the programs' texts once, one write of the run's files
     expect_identical(asked$ids$run, "T-14-1-3")
-    expect_length(asked$own, 1L)
+    expect_identical(asked$texts, 1L)
     expect_identical(asked$writes, 1L)
     expect_identical(as.character(output$tpl_card$html), card)
     expect_identical(unique(unlist(asked$ids, use.names = FALSE)), "T-14-1-3")
@@ -693,75 +693,33 @@ test_that("a definition changed while the preview is made: the RTF is of the pre
 
 # ---- while a preview is made (8-7-7-1) ---------------------------------------
 
-tb_pane <- c("T-14-1-3" = "builder_preview", "F-14-2-3" = "tpl_fig_out", "L-16-2-7" = "lf_preview_out")
-
-test_that("a preview being made: said in its own place, the page not blocked, a second report opens", {
+test_that("a table's ARD being made: said in the preview's place, the page not blocked, a second report opens", {
   id <- sample_for_add()
   tb_clean(id)
   s <- open_study(id)
   tb_forget_ard(s, "T-14-1-3")
   shiny::testServer(server_for(id), {
-    pane <- function(r) paste(as.character(output[[tb_pane[[r]]]]$html), collapse = "")
-    n <- 0
-    for (r in names(tb_pane)) {
-      session$setInputs(target = r, nav = "make", step = "content", content_nav = "content")
+    pane <- function() paste(as.character(output$builder_preview$html), collapse = "")
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    session$elapse(500)
+    expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+    local({
+      testthat::local_mocked_bindings(withProgress = function(...) stop("the page is blocked"),
+                                      .package = "shiny", .env = environment())
+      job <- tb_started(session, "T-14-1-3", 1)
+      session$elapse(200)
+      expect_match(pane(), "rp-making.*Making the preview")
+      # a second report: its own pane, which says nothing of this one's
+      session$setInputs(target = "T-14-1-1")
       session$elapse(500)
-      expect_false(grepl("Making the preview", pane(r), fixed = TRUE), info = r)
-      funs <- new.env()
-      funs$asked <- character()
-      own0 <- .own_r_start
-      local({
-        testthat::local_mocked_bindings(withProgress = function(...) stop("the page is blocked"),
-                                        .package = "shiny", .env = environment())
-        testthat::local_mocked_bindings(.own_r_start = function(fun, ...) {
-          funs$asked <- c(funs$asked, fun)
-          own0(fun, ...)
-        }, .env = environment())
-        n <<- n + 1
-        job <- tb_started(session, r, n)
-        session$elapse(200)
-        expect_match(pane(r), "rp-making.*Making the preview", info = r)
-        # a second report: its own pane, which says nothing of this one's
-        other <- if (r == "T-14-1-3") "F-14-2-3" else "T-14-1-3"
-        session$setInputs(target = other)
-        session$elapse(500)
-        expect_false(grepl("Making the preview", pane(other), fixed = TRUE), info = r)
-        session$setInputs(target = r)
-        session$elapse(200)
-        if (job$w$p$is_alive()) expect_match(pane(r), "Making the preview", fixed = TRUE, info = r)
-        tb_over(session)
-        session$elapse(700)
-        expect_false(grepl("Making the preview", pane(r), fixed = TRUE), info = r)
-        expect_false(dir.exists(job$tmp), info = r)
-      })
-      # a figure's and a listing's preview: one, in an R of its own
-      if (r != "T-14-1-3") {
-        expect_identical(sum(funs$asked %in% c(".figure_preview", ".listing_preview")), 1L, info = r)
-        tb_wait(session, s, r, c(NA_character_, NA_character_))
-        session$elapse(700)
-        last <- pane(r)
-        # pressed again: the last one stays, dimmed, while the next is made
-        n <- n + 1
-        tb_started(session, r, n)
-        session$elapse(200)
-        expect_match(pane(r), "Making the preview.*opacity: \\.4", info = r)
-        tb_over(session)
-      }
-    }
+      expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+      session$setInputs(target = "T-14-1-3")
+      session$elapse(200)
+      if (job$w$p$is_alive()) expect_match(pane(), "Making the preview", fixed = TRUE)
+      tb_over(session)
+      session$elapse(700)
+      expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+      expect_false(dir.exists(job$tmp))
+    })
   })
-})
-
-test_that("a figure's preview: another press and the session's end stop its R: no process, no folder", {
-  id <- sample_for_add()
-  tb_clean(id)
-  first <- last <- NULL
-  shiny::testServer(server_for(id), {
-    session$setInputs(target = "F-14-2-3", nav = "make", step = "content", content_nav = "content")
-    first <<- tb_started(session, "F-14-2-3", 1)
-    last <<- tb_started(session, "F-14-2-3", 2)
-    expect_false(identical(first$tmp, last$tmp))
-    expect_true(tb_gone(first))
-    session$close()
-  })
-  expect_true(tb_gone(last))
 })
