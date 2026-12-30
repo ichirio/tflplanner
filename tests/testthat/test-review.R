@@ -50,8 +50,6 @@ test_that("the AI review of a study gives the Check screen's rows, false ones le
   rules <- rules$rule[!rules$area %in% "program"]
   said <- function(r) sort(paste(r$rule, r$output_id, r$message)[r$rule %in% rules])
   both <- function() {
-    # (kept rows are by the planner, not by the style's file edited below)
-    .review_memo$planner_key <- NULL
     list(check = said(study_review(open_study(s$path), data = "none", lang = "en")),
          ai = said(tfl_ai_review(s$path, write = FALSE)))
   }
