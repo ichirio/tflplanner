@@ -292,8 +292,7 @@
   q <- saved$planner
   if (identical(p, q)) return(FALSE)
   if (!identical(.other_edits(p), .other_edits(q))) return(TRUE)
-  view <- function(x) .put_other_edits(.planner_body(x), NULL)
-  in_step <- function(x) !is.null(x$spec$base) && identical(view(x), view(x$spec$base))
+  in_step <- function(x) !is.null(x$spec$base) && identical(.planner_body(x), .planner_body(x$spec$base))
   if (!in_step(p) || !in_step(q)) return(TRUE)
   length(.changed_units(.study_units(now, p$spec), .study_units(saved, q$spec))) > 0L
 }
