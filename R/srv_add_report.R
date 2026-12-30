@@ -830,7 +830,8 @@
         if (!identical(text, said)) {
           # (a box of several lines where one line was: drawn)
           if (grepl("\n", text, fixed = TRUE) && !grepl("\n", said, fixed = TRUE)) tpl_edited <<- NULL else
-            session$sendInputMessage(tpl_iid(name, a), list(value = text))
+            # (while it still holds what was sent: a text typed since stays)
+            .text_unless_typed(session, tpl_iid(name, a), text)
         }
       } else if (!identical(as_key(held), as_key(said))) tpl_edited <<- NULL
       keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())

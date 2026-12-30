@@ -59,7 +59,10 @@
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
-    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) {
+      # (its chips show the counts)
+      list(pv$id, names(pv$pages[[1L]]$data), attr(pv$pages, "header_tokens"))
+    }
   })
   # (only while the step it is drawn in is open: till then the header stays
   # the one read last, and is no one's to write, hda_write())

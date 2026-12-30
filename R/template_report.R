@@ -863,12 +863,8 @@
   raw <- tryCatch(switch(type,
     flag = isTRUE(shown),
     number = .num_or_null(shown),
-    text = if (is.null(shown)) "" else .tpl_show(shown),
-    r = .tpl_r_text(shown),
-    # (a list the rows cannot show is drawn as its YAML box)
-    list = .tpl_list_text(shown, prm) %||% .tpl_yaml_block(shown),
+    text = , r = , list = , lines = if (is.null(shown) && type == "text") "" else .tpl_field_text(shown, type, prm),
     columns = .tpl_list_text(shown, prm),
-    lines = .tpl_lines_text(shown),
     table = .tpl_table_state(shown, prm),
     vars = , chips = , choices = , picks = as.character(shown %||% character()),
     levels = if (isTRUE(prm$multiple)) as.character(shown %||% character()) else
@@ -1984,6 +1980,7 @@ $(document).on('shiny:connected', function() {
          text = .tpl_show(x),
          r = .tpl_r_text(x),
          lines = .tpl_lines_text(x),
+         # (a list the rows cannot show is drawn as its YAML box)
          list = .tpl_list_text(x, prm) %||% .tpl_yaml_block(x))
 }
 

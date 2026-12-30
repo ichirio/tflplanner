@@ -75,10 +75,9 @@ test_that("two fields typed one after the other, and a text kept otherwise than 
     rv <- session$userData$rv
     args <- function() .tpl_of(rv$p, "T-EDIT")$args
     put <- list()
-    if (bindingIsLocked("sendInputMessage", session)) unlockBinding("sendInputMessage", session)
-    # (the arguments' fields only: other parts update their inputs too)
-    session$sendInputMessage <- function(inputId, message) {
-      if (startsWith(inputId, "tpl_tflspec")) put[[inputId]] <<- message$value
+    if (bindingIsLocked("sendCustomMessage", session)) unlockBinding("sendCustomMessage", session)
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "tfl-text-unless-typed")) put[[message$id]] <<- message[c("was", "value")]
     }
     session$setInputs(target = "T-EDIT", nav = "make", step = "content", content_nav = "content")
     keep <- "<!--rp-keep-->"
@@ -97,7 +96,8 @@ test_that("two fields typed one after the other, and a text kept otherwise than 
     session$setInputs(tpl_tflspec_v1_t_dm_baseline__total_label = "  E  ")
     expect_identical(as.character(output$tpl_card$html), keep)
     expect_identical(args()$total_label, "E")
-    expect_identical(put$tpl_tflspec_v1_t_dm_baseline__total_label, "E")
+    # (only while the field still holds what was sent: a text typed since stays)
+    expect_identical(put[[grep("total_label$", names(put))]], list(was = "  E  ", value = "E"))
     # ... which the field says back: no edit
     ver <- rv$bver
     session$setInputs(tpl_tflspec_v1_t_dm_baseline__total_label = "E")
