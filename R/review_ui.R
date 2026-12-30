@@ -304,9 +304,12 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
               keycols = character(), key = key, field = r$field, row_index = NA)
   if (sheet %in% setdiff(table_sheets(), "codelists")) {
     out$go <- "tables"
-    out$nav <- list(table_right = "spec", table_sheet = sheet)
-    out$grid <- paste0("hot_", sheet)
-    out$keycols <- keys[[sheet]] %||% character()
+    # (`tables` has no grid: its cards are in the content step)
+    if (sheet != "tables") {
+      out$nav <- list(table_right = "spec", table_sheet = sheet)
+      out$grid <- paste0("hot_", sheet)
+      out$keycols <- keys[[sheet]] %||% character()
+    }
   } else if (identical(area, "figure") && identical(sheet, "report")) {
     # a figure's ARD source and its analyses: the figure's step 2
     out$go <- "ard"

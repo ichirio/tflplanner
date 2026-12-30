@@ -119,8 +119,12 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
                       area = "table", stringsAsFactors = FALSE)
     tg <- .review_target(row, session$userData$rv$p)
     expect_identical(tg$go, "tables")
-    expect_identical(tg$nav$table_sheet, "tables")
-    expect_identical(tg$grid, "hot_tables")
+    # (its cards are there: no grid to flash)
+    expect_null(tg$grid)
+    row$sheet <- "cells"
+    tg <- .review_target(row, session$userData$rv$p)
+    expect_identical(tg$nav$table_sheet, "cells")
+    expect_identical(tg$grid, "hot_cells")
     # an analysis: its outline row picked
     tg <- .review_target(data.frame(output_id = "T1", sheet = "analyses", row = "SEX",
                                     field = "by", area = "ard", stringsAsFactors = FALSE),
