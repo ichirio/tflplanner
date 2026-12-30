@@ -107,7 +107,7 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
                   list(label = label, section = section, population = population))
   entry <- c(list(id = id, kind = output$kind), given)
   p <- .spec_set_toc(p, .toc_entry_in(e, entry))
-  .list_from_toc(.spec_set_output(p, id, output))
+  .list_new_report(.spec_set_output(p, id, output), id)
 }
 
 # A report's analysis set in its spec/toc.yml line too (the TOC and the

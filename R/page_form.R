@@ -465,7 +465,7 @@ $(document).on('shiny:value', function(e) {
   if (identical(name, "OUTPUT_SECTION")) {
     x <- .set_toc_key(x, "section", stats::setNames(list(if (!.is_blank(value)) value), id))
     # (a token of the report's own, which would win over it, goes)
-    own <- x$spec$outputs[[id]]$page$tokens[["OUTPUT_SECTION"]]
+    own <- x$spec$outputs[[id]]$tokens[["OUTPUT_SECTION"]]
     return(if (is.null(own)) x else .pgs_set_token(x, id, name, NULL))
   }
   .pgs_set_token(x, id, name, if (.is_blank(value)) NULL else value)

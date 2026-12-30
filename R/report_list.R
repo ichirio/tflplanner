@@ -34,7 +34,7 @@
 
 # The list's rows and order from the TOC, whose entries were `was`: the
 # columns of an entry's changed keys, in the view and in the base alike
-.list_from_toc <- function(p, was = .toc_entries(p)) {
+.list_from_toc <- function(p, was) {
   now <- .toc_entries(p)
   cols <- c(label = "description", section = "section", population = "population", sets = "batches", datasets = "datasets")
   put <- function(d) {
@@ -55,6 +55,12 @@
   # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
   p
+}
+
+# ... and a report's that was not in it: all its entry says
+.list_new_report <- function(p, id) {
+  e <- .toc_entries(p)
+  .list_from_toc(p, e[setdiff(names(e), id)])
 }
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
@@ -114,7 +120,7 @@
   # safe: lines that do not read are not kept: the writer's stay
   back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
   if (identical(back, p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
-  .list_from_toc(p)
+  .list_new_report(p, to)
 }
 
 # The report `r` (.report_of_file()), copied or renamed, in the planner `p`
@@ -132,7 +138,7 @@
   p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
   # (a token of the report's page would win over what is kept)
   over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
-  for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
+  for (k in intersect(over, names(r$output$tokens))) p <- .pgs_set_token(p, to, k, NULL)
   if (!is.null(plan)) .plan_note(p, to, plan, kept)
   p
 }
