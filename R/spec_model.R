@@ -1226,7 +1226,16 @@
 # 3.5 s at each edit or save of one report, #1203); .spec_sync() bridges whole
 # itself when the cut cannot hold.  (`...`: its other arguments)
 .spec_sync_ahead <- function(p, meta, ...) {
-  .spec_sync(p, meta, ..., only = if (identical(.spec_meta(meta), p$spec$meta)) .spec_ahead_reports(p))
+  only <- .spec_ahead_reports(p)
+  # (the study's fields changed too: after the reports, each its own short way)
+  if (length(only) && !identical(.spec_meta(meta), p$spec$meta)) {
+    # safe: the same one sync, its two parts one after the other
+    p <- .spec_sync(p, p$spec$meta, ..., only = only)
+    # (it is no part of the view: with it the view is not the base's)
+    attr(p, "changed") <- NULL
+    only <- NULL
+  }
+  .spec_sync(p, meta, ..., only = only)
 }
 
 # The reports a planner's view is ahead of its spec by, when it is by their
