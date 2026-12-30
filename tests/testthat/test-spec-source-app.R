@@ -349,6 +349,46 @@ test_that("a comment the app wrote itself, or that goes to another file, keeps n
   expect_length(.take_save_notes(root), 1L)
 })
 
+test_that("a comment that also stands in another file, or whose file goes with the save, is kept in a copy", {
+  root <- withr::local_tempdir()
+  put <- function(rel, x) {
+    dir.create(dirname(file.path(root, rel)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(root, rel))
+  }
+  kept <- function() sort(basename(list.files(file.path(root, "spec", ".backup"), recursive = TRUE)))
+  put("spec/outputs/T-1.yml", c("id: T-1", "# to confirm"))
+  put("spec/outputs/T-2.yml", c("id: T-2", "# to confirm"))
+  put("spec/outputs/T-3.yml", c("id: T-3", "# mine"))
+  t2 <- c("id: T-2", "# to confirm")
+  # renamed only: the comment goes along
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "# to confirm"), "spec/outputs/T-2.yml" = t2,
+                             "spec/outputs/T-9.yml" = c("id: T-9", "# mine")), own = function(rel) TRUE)
+  expect_identical(kept(), character())
+  # T-1 edited, T-3 renamed and edited: written without their comments
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "a: 1"), "spec/outputs/T-2.yml" = t2,
+                             "spec/outputs/T-9.yml" = c("id: T-9", "a: 1")), own = function(rel) TRUE)
+  expect_identical(kept(), c("T-1.yml", "T-3.yml"))
+  expect_length(.take_save_notes(root), 2L)
+  # a file the save leaves where it is keeps its comments itself
+  unlink(file.path(root, "spec", ".backup"), recursive = TRUE)
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "# to confirm"), "spec/outputs/T-2.yml" = t2))
+  expect_identical(kept(), character())
+})
+
+test_that("two backups in one second are two folders", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "spec"))
+  writeLines("study_id: A", file.path(root, "study.yml"))
+  at <- as.POSIXct("2026-12-30 03:16:29", tz = "UTC")
+  local_mocked_bindings(Sys.time = function() at, .package = "base")
+  one <- .back_up_spec(root)
+  writeLines("study_id: B", file.path(root, "study.yml"))
+  two <- .back_up_spec(root)
+  expect_identical(two, paste0(one, "-2"))
+  expect_identical(readLines(file.path(one, "study.yml")), "study_id: A")
+  expect_identical(readLines(file.path(two, "study.yml")), "study_id: B")
+})
+
 test_that("a YAML file's comments, and what only looks like one", {
   expect_identical(.yaml_comments(c(
     "# one", "a: 1  # two", "b: \"x # no\"", "c: 'it''s # no'", "d: a#no", "code: |-", "  # R's own", "", "  x <- 1 # too",
