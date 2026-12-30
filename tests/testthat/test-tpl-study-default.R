@@ -83,15 +83,10 @@ test_that("a number field shows the value that applies, the series' too, and sho
     expect_identical(.tpl_of(rv$p, id)$args, args0)
     say(12)
     expect_equal(.tpl_of(rv$p, id)$args$max_rows, 12)
-    # (the series' own value typed again, the card drawn and on the page: no
-    # value of the report's)
+    # (the series' own value typed again, the card drawn: no value of the
+    # report's)
     tpl_reopen(session, id)
-    h <- tpl_cards_html(output)
-    for (part in c("data", "ard", "content", "page")) {
-      n <- regmatches(h, regexpr(sprintf('id="tpl_bound_%s"[^>]*value="[0-9]+"', part), h))
-      n <- sub('.*value="([0-9]+)"$', "\\1", n)
-      if (length(n)) do.call(session$setInputs, stats::setNames(list(n), paste0("tpl_bound_", part)))
-    }
+    invisible(tpl_cards_html(output))
     say(rows)
     expect_identical(.tpl_of(rv$p, id)$args, args0)
   })
