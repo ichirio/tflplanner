@@ -22,7 +22,7 @@
   rv <- .app_values(
     study = NULL, p = NULL, saved = NULL, meta = NULL, saved_meta = NULL,
     ver = 0L, want = NULL, job = NULL, job_what = NULL, status_ver = 0L,
-    studies_ver = 0L, ard_ver = 0L, save_ver = 0L, spec = NULL,
+    studies_ver = 0L, ard_ver = 0L, press_ver = 0L, save_ver = 0L, spec = NULL,
     spec_merge = NULL, adopting = FALSE, draft_waits = FALSE)
   bump <- function() rv$ver <- rv$ver + 1L
   # an ARD method's name and note as the user reads them: the translation
