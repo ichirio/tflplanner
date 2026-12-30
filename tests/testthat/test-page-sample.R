@@ -54,6 +54,8 @@ test_that("a page's layers are read once for one drawing, and anew for the next 
   skip_on_cran()
   home <- local_home()
   p <- suppressMessages(sample_study_copy(home))$planner
+  # (written before the reads are counted: the writer reads the layers itself)
+  p2 <- .pgs_set_token(p, "T-14-1-1", "OUTPUT_TITLE", "A new title")
   reads <- 0L
   read <- .pgs_layers_read
   testthat::local_mocked_bindings(.pgs_layers_read = function(sp, target) {
@@ -64,7 +66,6 @@ test_that("a page's layers are read once for one drawing, and anew for the next 
   expect_identical(reads, 1L)
   # (the next drawing reads them again, and shows what changed: the title
   # and, in the other lines' grey texts, what it now prints)
-  p2 <- set_page_token(p, "T-14-1-1", "OUTPUT_TITLE", "A new title")
   h2 <- as.character(.page_form_ui(p2, "T-14-1-1", identity))
   expect_identical(reads, 2L)
   expect_false(grepl("A new title", h, fixed = TRUE))
@@ -100,8 +101,8 @@ test_that("a report's analysis set and section are its tokens unless a row says 
   }
   expect_identical(tk(x)$value, c("Safety", "Efficacy"))
   # (T-2's own row wins; then one for every report)
-  y <- set_page_token(x, "T-2", "OUTPUT_SECTION", "Its own")
+  y <- .pgs_set_token(x, "T-2", "OUTPUT_SECTION", "Its own")
   expect_setequal(paste(tk(y)$output_id, tk(y)$value), c("T-1 Safety", "T-2 Its own"))
-  y <- set_page_token(x, NA_character_, "OUTPUT_SECTION", "All")
+  y <- .pgs_set_token(x, NA_character_, "OUTPUT_SECTION", "All")
   expect_identical(tk(y)$value, "All")
 })

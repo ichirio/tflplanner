@@ -126,7 +126,7 @@ test_that("a study made before loses its copies of the study's fields on save", 
   x <- set_study_token(x, "STUDY_ID", "OLD-7")
   x <- set_study_token(x, "STUDY_TITLE", "An old title")
   x <- add_output(x, "T-1", type = "table")
-  x <- set_sheet_rows(x, "tokens", "T-1", data.frame(name = "OUTPUT_TITLE", value = "Its title"))
+  x <- .pgs_set_token(x, "T-1", "OUTPUT_TITLE", "Its title")
   y <- .study_field_tokens_out(x)
   # (tflspec makes them from study.yml; a study row of the same name stops)
   expect_identical(study_token(y, "STUDY_ID"), NA_character_)
