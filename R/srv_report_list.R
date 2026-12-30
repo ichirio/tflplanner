@@ -25,6 +25,8 @@
   shiny::observeEvent(study_open(), {
     if (!is.null(input$nav) && !input$nav %in% c("make", "review")) reports_seen(FALSE)
   }, priority = 100)
+  # (an edit's bump of the status is no change outside: .status_edited())
+  outside <- function() rv$status_ver - (shiny::isolate(rv$status_edits) %||% 0L)
   picker_rows <- shiny::reactive({
     rv$ver
     rv$status_ver
@@ -38,7 +40,7 @@
     # their files
     # (study_status() writes every program again: slow for a big study)
     # (the rows of the reports an edit changed alone, R/report_marks.R)
-    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = rv$status_ver,
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = outside(),
                                           was = marks_memo$rows)
     d <- marks_memo$rows$d
     mark_clock$n <- mark_clock$n + 1
@@ -49,7 +51,7 @@
   # time: Make a report opened ends what is left.  TRUE: none left
   marks_ahead <- function() {
     if (shiny::isolate(reports_seen())) return(TRUE)
-    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = shiny::isolate(rv$status_ver),
+    marks_memo$rows <- .report_marks_next(shiny::isolate(current_study()), ver = shiny::isolate(outside()),
                                           was = marks_memo$rows, secs = 0.1)
     !length(marks_memo$rows$todo)
   }

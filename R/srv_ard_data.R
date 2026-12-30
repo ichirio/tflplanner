@@ -1336,11 +1336,12 @@
     }
   })
 
+  ard_checked <- new.env(parent = emptyenv())
   ard_valid <- shiny::reactive({
     shiny::req(has_study())
     tryCatch({
-      # (the one kept, as the preview reads it, #1203)
-      .ard_spec_last(rv$p$ard)
+      # (the reports whose rows changed alone, R/report_marks.R)
+      .ard_check(rv$p$ard, ard_checked)
       NULL
     }, error = function(e) .error_text(e, t))
   })

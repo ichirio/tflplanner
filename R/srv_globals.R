@@ -38,5 +38,5 @@ utils::globalVariables(c(
   "start_first_table", "step_is_code", "step_open", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
   "to_make", "tpl_fig_draw", "tpl_hold_btn", "tpl_missing_items",
-  "tpl_iid", "tpl_names", "tpl_ver", "tpl_write", "uc_res"
+  "tpl_iid", "tpl_names", "tpl_new_card", "tpl_ver", "tpl_write", "uc_res"
 ))

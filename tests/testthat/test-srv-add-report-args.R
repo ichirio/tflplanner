@@ -277,9 +277,10 @@ test_that("a template with no argument of role population: no population field, 
                       modal_tpl_table = "tflspec_v1/t_summary", modal_id = "T-NR-1", modal_desc = "Own title")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments in the builder, spec 2-4-1: no field of a set)
-    tpl_fill(session, output, "T-NR-1", list(by = "TRT01A"))
+    # (read before the value: an edit leaves the card as it is drawn)
     h <- paste0(add_html(output$tpl_card_data$html), add_html(output$tpl_card_ard$html),
                 add_html(output$tpl_card$html))
+    tpl_fill(session, output, "T-NR-1", list(by = "TRT01A"))
     expect_false(grepl("tpl_tflspec_v1_t_summary__population", h, fixed = TRUE))
     expect_match(h, 'id="tpl_tflspec_v1_t_summary__by"', fixed = TRUE)
     expect_identical(.tpl_of(rv$p, "T-NR-1")$args$by, "TRT01A")

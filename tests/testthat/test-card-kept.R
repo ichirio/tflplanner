@@ -46,12 +46,11 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     part <- .tpl_arg_section("tflspec_v1/t_shift", "empty_text")
     n <- kept_n(h[[part]], part)
     expect_length(n, 1L)
-    # the first value given: its own card has a badge to press now, the others stay
+    # the first value given: the badge to press is sent alone (test-edit-card.R),
+    # every card stays
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
     h <- cards()
-    expect_match(h[[part]], "tpl_revert", fixed = TRUE)
-    expect_match(h[[part]], 'value="A1"', fixed = TRUE)
-    expect_true(all(unlist(h[setdiff(names(h), part)]) == keep))
+    expect_true(all(unlist(h) == keep))
     # another value: the page shows it already, nothing is drawn
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A2")
     expect_true(all(unlist(cards()) == keep))
@@ -137,7 +136,8 @@ test_that("a field that follows another argument, and a value changed elsewhere,
     # (the control group of the risk difference: the values of `by`)
     offers <- function(h) {
       at <- regexpr("tpl_tflspec_v1_t_hierarchy__ref_group", h, fixed = TRUE)
-      substr(h, at, at + 2500L)
+      rest <- substring(h, at)
+      substr(rest, 1L, regexpr("</select>", rest, fixed = TRUE))
     }
     expect_match(offers(h), "<option value=\"Drug X\"", fixed = TRUE)
     session$setInputs(tpl_tflspec_v1_t_hierarchy__by = "SEX")
