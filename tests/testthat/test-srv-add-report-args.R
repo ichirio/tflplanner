@@ -167,6 +167,9 @@ test_that("a switch to t_summary and back keeps the report's set by one rule, as
 test_that("a template with no population: no ARD run and no error note, the preview waits; its field's tip is the usual one", {
   # (t_summary: its analysis set an argument with no default, A2-T)
   id <- sample_for_add()
+  # (the set is taken out right after it was put in: a person takes longer than
+  # .tpl_stale_say()'s seconds, this test does not since the preview is made behind)
+  withr::local_options(tflplanner.tpl_stale_window = 0)
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv

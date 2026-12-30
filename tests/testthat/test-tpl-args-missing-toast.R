@@ -21,12 +21,12 @@ watch_toasts <- function(env = parent.frame()) {
     showModal = function(ui, session = NULL) invisible(),
     removeModal = function(session = NULL) invisible(),
     .package = "shiny", .env = env)
-  local_mocked_bindings(
-    fetch_ard = function(study, output_id, ...) {
-      seen$fetched <- c(seen$fetched, output_id)
-      stop("(the ARD code ran)", call. = FALSE)
-    },
-    .env = env)
+  ran <- function(study, output_id, ...) {
+    seen$fetched <- c(seen$fetched, output_id)
+    stop("(the ARD code ran)", call. = FALSE)
+  }
+  # (Trial run starts the ARD's run, the app's own previews wait for it)
+  local_mocked_bindings(fetch_ard = ran, .fetch_ard_start = ran, .env = env)
   seen
 }
 toast_texts <- function(seen) trimws(vapply(seen$notes, function(n) n$text, ""))
