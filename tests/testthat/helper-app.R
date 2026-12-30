@@ -84,6 +84,14 @@ new_study <- function(study_id, ...) create_study(study_id, series = test_series
 # (a planner of no study bridges with the test series: .planner_series())
 options(tflplanner.series = test_series)
 
+# A study with these rows: `p`, a planner whose rows (sheets, ard, lf, outputs) the test
+# wrote, with the spec those rows say.  The app itself writes the spec, never the rows
+# (#1513); this is the one place where a test goes the other way.
+rows_planner <- function(p) {
+  p$spec <- NULL
+  .spec_ensure(p)
+}
+
 # A template report's arguments put in the builder, as after Add (spec
 # 2-4-1: the dialog asks none): the report chosen, its cards drawn (their
 # fields' observers then bound), then each field set.

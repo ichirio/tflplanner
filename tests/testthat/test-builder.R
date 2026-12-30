@@ -12,7 +12,7 @@ dm_study_planner <- function() {
     template = c("{n:.0f} ({p:.1f%})", "{N}", "{mean} ({sd})", "{median}",
                  "{min}, {max}"),
     digits = c(NA, "0", "1,2", "1", "0")), "cells")
-  p
+  rows_planner(p)
 }
 
 dm_ard <- function() {
