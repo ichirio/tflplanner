@@ -323,3 +323,74 @@ test_that("an empty card added stays when the report's sheets are edited after i
     expect_true(fn %in% .content_fns(q$spec$outputs[["T-AD"]]$content), info = fn)
   }
 })
+
+test_that("a second cell look is added, written beside the first and taken back (tflplanner#1513)", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  s$planner <- .builder_item_write(s$planner, "T-AD", "plan_cell_style", list(cols = "row_label", bold = TRUE))
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
+  before <- readBin(f, "raw", 1e6)
+  looks <- function(p) Filter(function(it) it$fn == "plan_cell_style", builder_items(p, "T-AD"))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    expect_true("plan_cell_style" %in% .plan_addable(session$userData$bform$items))
+    session$setInputs(b_add_pick = "plan_cell_style")
+    session$elapse(1000)
+    expect_false(is.null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2")))
+    # (an empty one waits: not a third)
+    expect_false("plan_cell_style" %in% .plan_addable(session$userData$bform$items))
+    # taken away again, unwritten: gone
+    session$setInputs(b_card_remove = list(path = "plan_cell_style#2", t = 1))
+    session$elapse(1000)
+    expect_null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2"))
+    session$setInputs(b_add_pick = "plan_cell_style")
+    session$elapse(1000)
+    v <- stats::setNames(list("row_label", "TRUE"),
+                         paste0("b", session$userData$bform$n, "_card_plan_cell_style_2", c("__cols", "__italic")))
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_length(looks(rv$p), 2L)
+    session$setInputs(save = 2)
+    session$elapse(1000)
+  })
+  again <- open_study("BS")$planner
+  expect_length(looks(again), 2L)
+  expect_true(isTRUE(looks(again)[[1L]]$args$bold))
+  expect_true(isTRUE(looks(again)[[2L]]$args$italic))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    session$setInputs(b_card_remove = list(path = "plan_cell_style#2", t = 2))
+    session$elapse(1000)
+    session$setInputs(save = 3)
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("a named set of cell rows chosen on the plan_cells() card is written, and taken back", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
+  cells <- function(p) .builder_args(builder_items(p, "T-AD"), "plan_cells")
+  preset <- names(cell_presets())[1L]
+  want <- cells(add_preset(s$planner, "T-AD", preset))
+  expect_false(identical(want, cells(s$planner)))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    session$setInputs(b_cell_set = preset)
+    session$elapse(1000)
+    expect_identical(cells(rv$p), want)
+    session$setInputs(save = 2)
+    session$elapse(1000)
+  })
+  expect_identical(cells(open_study("BS")$planner), want)
+})

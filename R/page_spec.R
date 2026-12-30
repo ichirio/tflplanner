@@ -87,7 +87,8 @@
          choices = c("left", "center", "right")),
     list(arg = "auto_title", label = "Title from the table's name", kind = "logical"),
     list(arg = "title_label_align", label = "Title's alignment", kind = "choice",
-         choices = c("left", "center", "right"))),
+         choices = c("left", "center", "right")),
+    list(arg = "cont_title", label = "Continued title", kind = "text")),
   rtf_figures = list(
     list(arg = "width_twips", label = "Width (in)", kind = "inches"),
     list(arg = "height_twips", label = "Height (in)", kind = "inches"),
@@ -682,18 +683,18 @@
   # a definition of the study's copy: the planner's unsaved `style_edits`
   # (the study's save writes them, .style_save_edits()); the tokens are
   # study.yml's
-  id <- .pgs_def_id(sp, target)
-  ch <- .pgs_chain(sp$study, id)
-  if (is.null(ch)) stop("No definition ", id, " (tflspec cannot read it).", call. = FALSE)
-  if (!ch$copied) {
-    stop("The study has no copy of the series ", ch$series, ": its page is the installed ",
-         "series' (read only). Copy the series into the study first.", call. = FALSE)
-  }
   old_tk <- old$tokens
   old$tokens <- NULL
   new_tk <- page$tokens
   page$tokens <- NULL
   if (!identical(page %||% list(), old)) {
+    id <- .pgs_def_id(sp, target)
+    ch <- .pgs_chain(sp$study, id)
+    if (is.null(ch)) stop("No definition ", id, " (tflspec cannot read it).", call. = FALSE)
+    if (!ch$copied) {
+      stop("The study has no copy of the series ", ch$series, ": its page is the installed ",
+           "series' (read only). Copy the series into the study first.", call. = FALSE)
+    }
     own <- .pgs_unflat_page(page, TRUE) %||% list()
     e <- p$style_edits %||% list()
     nm <- sub("^[^/]*/", "", id)

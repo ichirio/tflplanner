@@ -621,6 +621,8 @@
       sets <- p$ard$populations
       list(id, row, p$spec$outputs[[id]], p$spec$study, p$study, .adata_rows(p, id), sets,
            study_open(), rv$discard_ver)
+    } else if (identical(input$target, .default_rows)) {
+      list(NA_character_, rv$p$spec$study, rv$p$study, study_open(), rv$discard_ver)
     }
     if (!identical(now, shiny::isolate(form_from()))) form_from(now)
   }, priority = 1)
@@ -630,6 +632,7 @@
     copy_ver()
     id <- form_from()[[1L]]
     if (is.null(id)) return(NULL)
+    if (is.na(id)) return(.page_std_ui(shiny::isolate(rv$p), t))
     pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t, lang)
   }), page_marker)
@@ -678,6 +681,9 @@
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
       }
       page_write(guarded(.pgs_set_token(p, id, e$name, .pgs_token_value(e$value))))
+    } else if (identical(e$kind, "toc") && !is.na(id) && e$name %in% c("file", "program")) {
+      v <- trimws(e$value %||% "")
+      page_write(guarded(.set_toc_key(p, id, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))

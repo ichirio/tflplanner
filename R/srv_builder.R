@@ -415,7 +415,11 @@
       shiny::uiOutput(bid("warn")),
       # each variable: the common template or its own, its conditions
       # (a KM table's prob / time) -- #454
-      shiny::uiOutput("b_cv_ui"))
+      shiny::uiOutput("b_cv_ui"),
+      # a named set of rows of the company standards (cell_presets()),
+      # written into plan_cells()
+      if (!part) shiny::selectInput("b_cell_set", t("Add cells"), width = "100%", selectize = FALSE,
+        choices = c(stats::setNames("", t("(choose a set)")), stats::setNames(nm = names(cell_presets())))))
     # plan_labels(): each variable's heading, levels and nesting (a summary
     # table; the values-and-labels card of the next step takes them over)
     vr_own <- vr_items
@@ -1005,7 +1009,9 @@
     .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
-    added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
+    # (a second call is kept by its path, "plan_cell_style#2")
+    added <- unique(c(bform$added_by[[id]] %||% character(),
+                      if (.path_k(it$path) > 1L) it$path else it$fn))
     bform$added_by[[id]] <- added
     off <- bform$off_by[[id]] %||% character()
     if (on) {
@@ -1059,8 +1065,9 @@
     shiny::req(!is.null(it), isTRUE(it$removable), identical(id, bcur()))
     undo <- list(id = id, fn = it$fn, added = bform$added_by[[id]], off = bform$off_by[[id]],
                  p = NULL)
-    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$fn)
-    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
+    second <- .path_k(it$path) > 1L
+    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), if (second) it$path else it$fn)
+    if (!second) bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
     if (isTRUE(it$present) && identical(it$from, "own")) {
       undo$p <- rv$p
       p2 <- if (identical(it$fn, "plan_total")) {
@@ -1127,15 +1134,33 @@
         (!is.null(.part_of(id)) && fn %in% .part_skip)) {
       return(notify(sprintf(t("%s cannot be added here: a card the table has already, or no verb of the plan."), fn)))
     }
-    if (tpl && fn %in% bform$made) {
+    n <- sum(vapply(bform$items, function(it) identical(it$fn, fn), NA))
+    if (tpl && fn %in% bform$made && !n) {
       bform$added_by[[id]] <- unique(c(bform$added_by[[id]] %||% character(), fn))
       bform$off_by[[id]] <- setdiff(bform$off_by[[id]] %||% character(), fn)
       bform$just_added <- fn
       rv$bver <- rv$bver + 1L
       return()
     }
-    card_switch(list(fn = fn, path = fn, present = FALSE), TRUE)
+    card_switch(list(fn = fn, path = if (n) paste0(fn, "#", n + 1L) else fn, present = FALSE), TRUE)
   })
+  shiny::observeEvent(input$b_cell_set, builder_guard({
+    id <- bform$id
+    preset <- input$b_cell_set
+    shiny::req(preset %in% names(cell_presets()), !is.null(id), identical(id, bcur()))
+    .waiting_take(session)
+    miss <- .missing_stats(cell_presets()[[preset]]$template, bform$meta$stats %||% character())
+    p2 <- guarded(add_preset(rv$p, id, preset))
+    shiny::updateSelectInput(session, "b_cell_set", selected = "")
+    if (is.null(p2)) return()
+    rv$p <- p2
+    rv$btouched <- TRUE
+    rv$bver <- rv$bver + 1L
+    if (length(miss) && !is.null(bform$meta)) {
+      notify(sprintf(t("The ARD has no %s: add it to the ARD code, or edit the template."),
+                     paste(miss, collapse = ", ")), "warning")
+    }
+  }))
   # the columns changed: the rows' candidates made again (a key taken out
   # of cols offered to the rows; one put in cols no more -- one column is
   # in cols or in rows, not both)

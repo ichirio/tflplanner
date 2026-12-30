@@ -1,0 +1,152 @@
+# The settings the page step's form took over from the sheets' grids
+# (tflplanner#1513): pressed on the form, saved, there when the study is
+# opened again; taken back, the file as before byte for byte
+
+pf_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  s <- suppressMessages(sample_study_copy(home))
+  list(home = home, s = s)
+}
+# the page step of `target`, `steps` run in it with edit() (a field) and
+# save()
+pf_run <- function(s, target, steps) {
+  suppressWarnings(suppressMessages(shiny::testServer(
+    function(input, output, session) app_server(input, output, session, s), {
+      session$setInputs(target = target, nav = "make", step = "page")
+      session$elapse(3000)
+      invisible(output$page_form$html)
+      id <- if (identical(target, .default_rows)) "" else target
+      n <- 0L
+      press <- function(input_name, x) {
+        do.call(session$setInputs, stats::setNames(list(c(list(target = id), x)), input_name))
+        session$elapse(3000)
+        output$page_form$html
+      }
+      steps(list(
+        edit = function(kind, value, fn = "", arg = "", name = "", band = "", line = "", part = "")
+          press("pg_edit", list(kind = kind, fn = fn, arg = arg, name = name, band = band,
+                                line = line, part = part, value = value, n = n <- n + 1L)),
+        act = function(act, name = "", value = "", fn = "", arg = "", band = "", line = "")
+          press("pg_act", list(act = act, name = name, value = value, fn = fn, arg = arg,
+                               band = band, line = line, n = n <- n + 1L)),
+        form = function() output$page_form$html,
+        save = function() {
+          session$setInputs(save = n <- n + 1L)
+          session$elapse(3000)
+        },
+        planner = function() session$userData$rv$p))
+    })))
+}
+pf_again <- function(x) suppressMessages(open_study(x$s$meta$study_id, home = x$home))$planner
+
+test_that("the continued title of a table's later pages: written, in the program, taken back", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  f <- file.path(x$s$path, "spec", "outputs", paste0(id, ".yml"))
+  before <- readBin(f, "raw", 1e6)
+  pf_run(x$s, id, function(do) {
+    expect_match(do$form(), 'data-arg="cont_title"', fixed = TRUE)
+    # (no field for what changes nothing in a report of one table, or stops its program)
+    for (a in c("page_break", "space_before", "first_rows")) {
+      expect_false(grepl(paste0('data-arg="', a, '"'), do$form(), fixed = TRUE), info = a)
+    }
+    do$edit("arg", "(continued)", fn = "rtf_tables", arg = "cont_title")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(page_arg(p, id, "rtf_tables", "cont_title"), "(continued)")
+  prog <- paste(readLines(file.path(x$s$path, study_layout()[["programs_tfl"]], report_info(p, id)$program)), collapse = "\n")
+  expect_match(prog, 'cont_title = "(continued)"', fixed = TRUE)
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    do$edit("arg", "", fn = "rtf_tables", arg = "cont_title")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("the names of a report's RTF file and program: written, the file and program made so, taken back", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  toc <- file.path(x$s$path, "spec", "toc.yml")
+  before <- readBin(toc, "raw", 1e6)
+  was <- report_info(x$s$planner, id)
+  pf_run(x$s, id, function(do) {
+    html <- do$form()
+    expect_match(html, 'data-kind="toc" data-name="file"', fixed = TRUE)
+    do$edit("toc", "t_demog.rtf", name = "file")
+    do$edit("toc", "t_demog.R", name = "program")
+    expect_identical(report_info(do$planner(), id)$program, "t_demog.R")
+    do$save()
+  })
+  p <- pf_again(x)
+  now <- report_info(p, id)
+  expect_identical(basename(now$file), "t_demog.rtf")
+  expect_identical(now$program, "t_demog.R")
+  f <- file.path(x$s$path, study_layout()[["programs_tfl"]], "t_demog.R")
+  expect_true(file.exists(f))
+  expect_match(paste(readLines(f), collapse = "\n"), "t_demog.rtf", fixed = TRUE)
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    do$edit("toc", "", name = "file")
+    do$edit("toc", "", name = "program")
+    do$save()
+  })
+  expect_identical(readBin(toc, "raw", 1e6), before)
+  expect_identical(report_info(pf_again(x), id), was)
+})
+
+test_that("Study standard: the study's own values to insert are added, changed and removed", {
+  skip_on_cran()
+  x <- pf_study()
+  f <- file.path(x$s$path, .study_file())
+  before <- readBin(f, "raw", 1e6)
+  pf_run(x$s, .default_rows, function(do) {
+    html <- do$act("token_add", name = "CUTOFF", value = "2026-01-31")
+    expect_match(html, "{CUTOFF}", fixed = TRUE)
+    html <- do$edit("token", "2026-02-28", name = "CUTOFF")
+    expect_match(html, 'value="2026-02-28"', fixed = TRUE)
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(p$spec$study$study$tokens$CUTOFF, "2026-02-28")
+  x$s$planner <- p
+  pf_run(x$s, .default_rows, function(do) {
+    expect_false(grepl("{CUTOFF}", do$act("token_reset", name = "CUTOFF"), fixed = TRUE))
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("a key no field shows stays when the form is edited beside it", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  s <- x$s
+  # a line's own height, the titles' own text style, a second font, the
+  # table's place on the page
+  o <- s$planner$spec$outputs[[id]]
+  o$page$footnotes <- list("1" = list(left = "A note", row_height_twips = 300L))
+  o$page$rtf_style <- list(titles = list(bold = TRUE))
+  o$page$rtf_document <- list(font_table = list(list(name = "Courier New"), list(name = "MS Mincho")))
+  o$page$rtf_tables <- list(page_break = FALSE, space_before = 2L, first_rows = 12L)
+  s$planner <- .spec_set_output(s$planner, id, o, page_only = TRUE)
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  kept <- function() {
+    y <- paste(readLines(f), collapse = "\n")
+    for (k in c("row_height_twips: 300", "bold: true", "MS Mincho", "page_break: false", "space_before: 2",
+                "first_rows: 12")) expect_match(y, k, fixed = TRUE)
+  }
+  kept()
+  x$s <- s
+  x$s$planner <- pf_again(x)
+  pf_run(x$s, id, function(do) {
+    do$edit("arg", "A4", fn = "rtf_page", arg = "paper_size")
+    do$edit("arg", "TRUE", fn = "rtf_tables", arg = "auto_title")
+    do$save()
+  })
+  kept()
+})

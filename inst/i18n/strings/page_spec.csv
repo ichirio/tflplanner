@@ -31,3 +31,4 @@
 "Give a whole number, 0 or more.","0 以上の整数を入れてください。"
 "Give a number of points, more than 0 and at most 72.","0 より大きく 72 以下のポイント数を入れてください。"
 "Give a number more than 0, or fit.","0 より大きい数値か fit を入れてください。"
+"Continued title","続きのタイトル"

@@ -49,3 +49,5 @@
 "A title row of its own, whole: where the page's heading goes (the rest of the title block is as written)","それだけで 1 行のタイトルにすると、ページの見出しが入る位置になります（ほかのタイトルの行は書いたとおり）"
 "The data's analysis set is ""%s"". The header prints the text written here.","データの解析対象集団は「%s」です。ヘッダーには、ここに書いた文が出ます。"
 "The data has no analysis set. The header prints the text written here.","データに解析対象集団がありません。ヘッダーには、ここに書いた文が出ます。"
+"File names","ファイル名"
+"RTF file","RTF ファイル"

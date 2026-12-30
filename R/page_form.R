@@ -424,6 +424,15 @@ $(document).on('shiny:value', function(e) {
              t("Edited for the whole study (study.yml tokens:), not for each page configuration.")))
 }
 
+# "Study standard" chosen: the study's own values to insert (study.yml
+# `tokens:`), added, changed and removed here
+.page_std_ui <- function(x, t) {
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(NULL)
+  shiny::div(`data-pg-target` = .pg_target(NA_character_), shiny::div(
+    class = "pg-card", shiny::h6(t("Values to insert")), .page_tokens_ui(sp, NA_character_, t)))
+}
+
 .page_tokens_ui <- function(sp, id, t, kind = NULL) {
   d <- .pgs_tokens(sp, id)
   d <- d[!d$name %in% c(.pg_report_tokens, .pg_builtin_names()), , drop = FALSE]
@@ -441,7 +450,9 @@ $(document).on('shiny:value', function(e) {
         `data-kind` = "token", `data-name` = r$name, `data-key` = paste("token", r$name, sep = ":"))
         else shiny::span(class = if (r$omitted) "pg-omit", v),
         if (own) .pg_below(below$from, if (isTRUE(below$unset)) t(.none_word) else .pgs_text(below$value), id, t)),
-      shiny::tags$td(class = "text-nowrap", .pg_badge(r$from, id, t, kind)),
+      shiny::tags$td(class = "text-nowrap",
+        if (own && is.na(id)) shiny::span(class = "pg-badge pg-badge-own", t("Study standard"))
+        else .pg_badge(r$from, id, t, kind)),
       shiny::tags$td(class = "text-nowrap",
         if (own) btn("token_reset", r$name,
                      if (!is.na(below$from)) t("Revert") else t("Remove the value to insert"),
@@ -589,6 +600,23 @@ $(document).on('shiny:value', function(e) {
   })
 }
 
+# The names of the report's RTF file and program (its TOC entry's `file` /
+# `program`; blank: the study's name), folded
+.page_files_ui <- function(x, sp, id, t) {
+  e <- .toc_entries(list(spec = sp))[[id]]
+  info <- report_info(x, id)
+  field <- function(k, label, shown) shiny::div(
+    class = "pg-field",
+    .pg_label(label, k, t = t),
+    shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm", value = e[[k]] %||% "",
+                      placeholder = basename(shown), `data-kind` = "toc", `data-name` = k,
+                      `data-key` = paste0("toc:", k)))
+  shiny::tags$details(
+    class = "pg-card pg-lower",
+    shiny::tags$summary(t("File names")),
+    shiny::div(class = "pg-grid", field("file", t("RTF file"), info$file), field("program", t("Program"), info$program)))
+}
+
 # rtfreporter's tokens: read only, what each is (folded: ten rows to read)
 .page_builtins_ui <- function(t) {
   d <- .pg_builtins()
@@ -674,6 +702,7 @@ $(document).on('shiny:value', function(e) {
       .page_tokens_ui(sp, id, t, kind),
       .page_builtins_ui(t))
     else card(t("Values to insert"), "(rtf_document(tokens =))", .page_study_tokens_ui(sp, t), .page_builtins_ui(t)),
+    if (report) .page_files_ui(x, sp, id, t),
     .page_paper_ui(sp, id, t, kind),
     .page_fn_ui(sp, id, "rtf_style", t, kind,
                 fields = Filter(function(f) !f$arg %in% .page_paper_moved$rtf_style,

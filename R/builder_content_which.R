@@ -119,10 +119,17 @@
 }
 
 # The verbs "Add" offers: the plan's, in the schema's order, less those
-# shown (a verb is one card) and the required
-.plan_addable <- function(items, template = FALSE) {
+# shown (a verb is one card) and the required.  A cell look is added again
+# (.plan_repeat) once every one shown is written.
+.plan_repeat <- "plan_cell_style"
+.plan_shown_fns <- function(items) {
   shown <- vapply(items, function(it) it$fn, "")
-  setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"), shown))
+  empty <- vapply(items, function(it) isFALSE(it$present), NA)
+  setdiff(shown, setdiff(.plan_repeat, shown[empty]))
+}
+.plan_addable <- function(items, template = FALSE) {
+  setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"),
+                         .plan_shown_fns(items)))
 }
 
 # "+ Add a card": every verb of the plan in the pipe's order (the schema's
@@ -131,7 +138,7 @@
 # (`made`: overriding them), then the new ones -- and never its call's own
 # verbs.  A list of list(fn, group, ok).
 .plan_add_menu <- function(items, made = character(), template = FALSE) {
-  shown <- vapply(items, function(it) it$fn, "")
+  shown <- .plan_shown_fns(items)
   rank <- function(f) as.numeric(.schema_of(f)$rank %||% 500)
   fns <- .plan_verbs
   fns <- setdiff(fns, if (template) .tpl_inner_fns else .plan_tier_fns("required"))

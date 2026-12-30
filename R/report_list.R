@@ -54,6 +54,19 @@
   p$outputs <- put(p$outputs)
   # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
+  # (the report's own file and program names are the report sheet's)
+  named <- function(d) {
+    for (id in intersect(names(now), d$output_id)) {
+      for (k in c("file", "program")) {
+        v <- now[[id]][[k]]
+        if (!identical(v, was[[id]][[k]])) d[[k]][d$output_id %in% id] <- v %||% NA_character_
+      }
+    }
+    d
+  }
+  # safe: the two cells of the view's report rows, as the TOC entry says them
+  p$sheets$report <- named(p$sheets$report)
+  if (!is.null(p$spec$base)) p$spec$base$sheets$report <- named(p$spec$base$sheets$report)
   p
 }
 

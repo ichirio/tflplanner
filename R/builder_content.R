@@ -142,10 +142,14 @@ builder_items <- function(x, output_id, meta = NULL) {
 # column's switch, the column header's lines), each placed after the last
 # item that comes before it in the schema's order
 .builder_items_shown <- function(items, always = character()) {
-  have <- vapply(items, function(it) it$fn, "")
   rank <- function(fn) as.numeric(.schema_of(fn)$rank %||% 500)
-  for (fn in setdiff(always, have)) {
-    it <- list(fn = fn, args = list(), from = "own", path = fn, revert = FALSE,
+  # (`always`: a verb, or a path "<verb>#2" for its second call, added when
+  # the first is there and the second is not)
+  for (path in always) {
+    fn <- sub("#.*$", "", path)
+    n <- sum(vapply(items, function(it) it$fn, "") == fn)
+    if (n != .path_k(path) - 1L) next
+    it <- list(fn = fn, args = list(), from = "own", path = path, revert = FALSE,
                present = FALSE)
     r <- rank(fn)
     have <- vapply(items, function(it) it$fn, "")
