@@ -192,7 +192,7 @@ test_that("fig_setup.R's text is made again only for another source of it", {
     make(file, ...)
   }, .package = "tflspec")
   libs <- c("ggplot2", "patchwork", "dplyr")
-  local_mocked_bindings(company_standards = function(...) std, .fig_setup_libs = function(p) libs)
+  local_mocked_bindings(company_standards = function(...) std, .fig_setup_libs = function(p, ...) libs)
   .fig_setup_cache$key <- NULL
   code <- .fig_setup_code()
   expect_identical(.fig_setup_code(), code)

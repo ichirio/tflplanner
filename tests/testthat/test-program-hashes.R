@@ -205,8 +205,8 @@ test_that("without a record the figures' packages are read from the study's prog
   expect_identical(made, figs[1L])
   # what a file says is not recorded: the file gone, its definition's program is asked
   no_record()
-  k <- figs[2L]
-  expect_false("ggsurvfit" %in% .fig_libs(now$planner, k))
+  k <- Filter(function(id) !length(.fig_libs(now$planner, id)), figs)[1L]
+  expect_false(is.na(k))
   expect_false(k %in% made)
   unlink(file_of(k))
   local_mocked_bindings(program_code = function(x, output_id, ...) c(prog(x, output_id, ...), "p <- ggsurvfit(fit)"))
