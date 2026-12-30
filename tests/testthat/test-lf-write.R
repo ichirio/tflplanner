@@ -80,7 +80,8 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
     invisible(f)
   }
   testthat::local_mocked_bindings(.write_lf = windows_lf)
-  s <- suppressMessages(sample_study_copy(home))
+  # (made here: sample_study_copy()'s may have been written by an earlier file)
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
   s <- suppressMessages(open_study(s$meta$study_id, home = home))
   root <- s$path
   texts <- function() {

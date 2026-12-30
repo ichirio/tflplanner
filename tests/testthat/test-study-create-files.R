@@ -14,8 +14,9 @@ test_that("1-2-3-1: the company series' values: are in the study's copy of the s
   f <- file.path(tmp, test_series, tflspec::.series_spec_file())
   lines <- .values_block_set(readLines(f, warn = FALSE), list(any_row_label = "Company label"))
   writeLines(lines, f)
-  old <- options(tflspec.series_dir = tmp)
-  on.exit(options(old), add = TRUE)
+  # (undone before local_home() is: on.exit(add = TRUE) would put the removed
+  # home's folder back after it, for every later file of this R)
+  withr::local_options(tflspec.series_dir = tmp)
   s <- suppressMessages(new_study("VAL1"))
   y <- yaml::read_yaml(file.path(s$path, "spec", "series", test_series, tflspec::.series_spec_file()))
   expect_identical(y$values$any_row_label, "Company label")
