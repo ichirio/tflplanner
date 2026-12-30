@@ -534,7 +534,7 @@ fill_variables <- function(x, output_id, meta,
     lb[["variable"]] <- heads
     set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
   }
-  if (length(set)) x <- .spec_set_items(x, output_id, set)
+  if (length(set)) x <- .spec_set_items(x, output_id, set, changes_only = TRUE)
   attr(x, "changed") <- changed
   x
 }
@@ -569,7 +569,7 @@ fill_tables <- function(x, output_id, meta) {
     set <- c(set, list(list(fn = "plan_sort", args = list(keys = as.list(sort)))))
     changed <- changed + 1L
   }
-  if (length(set)) x <- .spec_set_items(x, output_id, set)
+  if (length(set)) x <- .spec_set_items(x, output_id, set, changes_only = TRUE)
   attr(x, "changed") <- changed
   x
 }
@@ -673,12 +673,13 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
       keep <- if (is.list(old) && !is.null(names(old)) && all(nzchar(names(old)))) old else list()
       pc[[v]] <- c(keep[!names(keep) %in% names(rows)], rows)
     }
-    return(.builder_item_write(x, output_id, "plan_cells", pc))
+    return(.spec_set_item(x, output_id, "plan_cells", pc, changes_only = TRUE))
   }
   if (preset %in% names(header_presets())) {
     rows <- .normalize_sheet(header_presets()[[preset]], "col_header")
     # (the report's own column header replaces the default one whole)
-    return(.builder_item_write(x, output_id, "plan_col_header", list(header = .header_list(rows))))
+    return(.spec_set_item(x, output_id, "plan_col_header", list(header = .header_list(rows)),
+                          changes_only = TRUE))
   }
   stop("No preset '", preset, "'.", call. = FALSE)
 }

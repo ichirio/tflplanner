@@ -1366,9 +1366,10 @@
 # changed is the report's own from then on, the defaults' later changes
 # no longer reaching it -- #417 Q1), or nothing when it is the same.
 # `below_args`: arguments that stay the layers' (the study's rounding).
-.spec_set_item <- function(p, output_id, fn, args, k = 1L, below_args = character()) {
+.spec_set_item <- function(p, output_id, fn, args, k = 1L, below_args = character(),
+                           changes_only = FALSE) {
   .spec_set_items(p, output_id, list(list(fn = fn, args = args %||% list(), k = k,
-                                          below_args = below_args)))
+                                          below_args = below_args)), changes_only = changes_only)
 }
 
 # ... several items of a report at once (one write of its file): `items` a

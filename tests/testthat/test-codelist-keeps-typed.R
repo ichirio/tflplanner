@@ -77,3 +77,38 @@ test_that("the Total column, on and off, leaves a note typed on another sheet", 
   expect_identical(sheet_rows(on, "tables", "T1")$total, "Total")
   expect_identical(sheet_rows(off, "tables", "T1")$total, NA_character_)
 })
+
+test_that("what was typed stays through an open of a report that takes a study list by reference", {
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  id <- s$meta$study_id
+  r <- "14.1.1"
+  o <- .spec_output(s$planner, r)
+  o$codelists$SEX <- list(list = "SEX")
+  s$planner <- .spec_set_output(s$planner, r, o)
+  suppressMessages(save_study(s))
+  s <- suppressMessages(open_study(id))
+  p <- set_sheet_rows(s$planner, "header", r, data.frame(left = "Typed"))
+  s$planner <- set_sheet_rows(p, "columns", r,
+                              data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  suppressMessages(save_study(s))
+  p <- suppressMessages(open_study(id))$planner
+  expect_identical(sheet_rows(p, "header", r)$left, "Typed")
+  expect_identical(sheet_rows(p, "columns", r)$note, "Typed")
+  expect_identical(unique(sheet_rows(p, "codelists", r)$list), "SEX")
+})
+
+test_that("the starting writes (fill, presets) leave a note typed on another sheet", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  s <- new_study("S1", planner = p)
+  typed <- set_sheet_rows(s$planner, "columns", "T1",
+                          data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  meta <- list(keys = list(TRT01A = c("A", "B")), by = "TRT01A", hierarchy = character(),
+               variables = data.frame(variable = "AGEGR1", n_levels = 2L, levels = "<65 | >=65",
+                                      label = "Age group"))
+  wrote <- list(fill_tables(typed, "T1", meta), fill_variables(typed, "T1", meta),
+                add_preset(typed, "T1", names(cell_presets())[1L], variable = "AGE"),
+                add_preset(typed, "T1", names(header_presets())[1L]))
+  for (x in wrote) expect_identical(sheet_rows(x, "columns", "T1")$note, "Typed")
+})
