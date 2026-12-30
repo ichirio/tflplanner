@@ -936,6 +936,14 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .pgs_write(p, target, own)
 }
 
+# A target's whole band: `value` its own lines, !unset (left out), NULL (as
+# the layers below have it)
+.pgs_set_band <- function(p, target, band, value) {
+  own <- .pgs_layers(.pgs_spec(p), target)$own
+  own[band] <- if (!is.null(value)) list(value)
+  .pgs_write(p, target, own)
+}
+
 # A token's text as typed: "(none)" in either language is the token left out
 # here (!unset), as a band's cells read it
 .pgs_token_value <- function(v) {

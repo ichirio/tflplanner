@@ -683,6 +683,9 @@
       page_write(guarded(.set_report_info_spec(p, id, e$name, if (nzchar(v)) v else NA_character_)))
     }
   })
+  # (a report's own lines of a header or footer left out as a whole: given
+  # back when it is taken back, while the study is open)
+  band_was <- new.env()
   shiny::observeEvent(input$pg_act, {
     a <- input$pg_act
     # where a report list's token changes: the report list, step 1, the
@@ -716,6 +719,11 @@
       omit = set_page_line(p, id, a$band, a$line, how = "omit"),
       drop = set_page_line(p, id, a$band, a$line, how = "drop"),
       addline = set_page_line(p, id, a$band, how = "add"),
+      bandoff = {
+        band_was[[paste(rv$study$path, id, a$band)]] <- .pgs_layers(.pgs_spec(p), id)$own[[a$band]]
+        .pgs_set_band(p, id, a$band, tflspec::tfl_unset())
+      },
+      bandon = .pgs_set_band(p, id, a$band, band_was[[paste(rv$study$path, id, a$band)]]),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
