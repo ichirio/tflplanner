@@ -23,7 +23,9 @@ reset_study_codelist(x, name)
 \item{values}{A data frame, a row a value in the order to show them:
 \code{value} as the data has it, and \code{label}, what it is shown as (none or
 blank: the value itself).  With a column \code{order} (as \code{\link[=read_codelist]{read_codelist()}}
-gives), its numbers are the order.}
+gives), its numbers are the order.  The columns \code{colour}, \code{fill},
+\code{shape} and \code{linetype} say how figures draw the value's group; without
+them the list's values keep the ones they have.}
 }
 \value{
 \code{study_codelists()}: a data frame, a row a list: \code{name};

@@ -32,7 +32,9 @@ it, of the variable one level out it sits under, for
 file.  \code{set_codelist()} puts it into a report's rows of the definition's
 \code{codelists} sheet: a value the report has already for the same variable
 is replaced, the others are kept (rows with no \code{under} column keep the
-\code{under} the report's values have).  A code list is a report's (tflspec:
+\code{under} the report's values have).  A value's \code{colour}, \code{fill}, \code{shape}
+and \code{linetype}, which figures draw its group by, are columns too, and are
+kept in the same way.  A code list is a report's (tflspec:
 every row names its report); to use one in several reports, copy it
 (\code{\link[=import_codelist]{import_codelist()}}, \code{standard_codelists()}).  A report's list that is
 one of the study's lists (\code{{list: SEX}} in its file; the sheet's \code{list}

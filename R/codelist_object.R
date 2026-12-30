@@ -33,7 +33,7 @@
       un <- if ("under" %in% names(rows)) rows$under[i] else NA
       if (!is.na(lab) && nzchar(as.character(lab))) it$label <- as.character(lab)
       if (!is.na(un) && nzchar(as.character(un))) it$under <- as.character(un)
-      it
+      c(it, .tflspec_fn(".cl_display_cells")(rows, i))
     })
   }
   out
@@ -42,10 +42,11 @@
 # The lists `new` made from rows, with what those rows do not say kept from the
 # object's lists `old`: a value's (and a reference's) other keys, matched by
 # variable and value, and `label` / `under` when the rows have no such column
-# (`said`: the columns they have).  A value or a list taken away goes with
-# its keys.
+# (`said`: the columns they have).  A figure's `colour`, `fill`, `shape` and
+# `linetype` are always the rows' to say: the column is there when a value has
+# one (.sheet_optional()).  A value or a list taken away goes with its keys.
 .codelists_keep_keys <- function(new, old, said) {
-  written <- c("value", intersect(c("label", "under"), said))
+  written <- c("value", intersect(c("label", "under"), said), .sheet_optional("codelists"))
   keep <- function(x, was) c(x, was[setdiff(names(was), c(written, names(x)))])
   for (v in names(new)) {
     x <- new[[v]]

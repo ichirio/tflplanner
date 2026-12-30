@@ -77,7 +77,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
   # 10-1-8, the series is the source)
   if (!is.null(study)) {
     sr <- .series_codelist_rows(study, none)
-    cl <- rbind(sr, cl[!cl$set %in% sr$set, , drop = FALSE])
+    cl <- .sheet_rbind("codelists", sr, cl[!cl$set %in% sr$set, , drop = FALSE])
   }
   if (!is.null(sets)) cl <- cl[cl$set %in% sets, , drop = FALSE]
   rownames(cl) <- NULL
@@ -99,17 +99,15 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
   if (is.null(from) || !length(cl)) return(like)
   nm <- names(cl)[!from[names(cl)] %in% "study"]
   rows <- lapply(nm, function(k) {
-    x <- cl[[k]]
-    codes <- as.character(names(x) %||% unname(x))
-    r <- like[rep(NA_integer_, length(codes)), , drop = FALSE]
+    d <- .study_codelist_shown(cl, k)
+    r <- like[rep(NA_integer_, nrow(d)), , drop = FALSE]
     r$set <- k
     r$variable <- k
-    r$value <- codes
-    r$label <- as.character(unname(x))
-    r$order <- as.character(seq_along(codes))
+    r[names(d)] <- d
+    r$order <- as.character(seq_len(nrow(d)))
     r
   })
-  do.call(rbind, c(list(like), rows))
+  do.call(.sheet_rbind, c(list("codelists", like), rows))
 }
 
 # The company standards' code lists a new installation has: CDISC's usual
@@ -204,9 +202,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     # (the study's lists -- its series' among them -- before the company's
     # words: 10-1-8)
     ch$variable <- unique(c(vars(), names(shiny::isolate(rv$p)$spec$study$codelists), ch$variable))
-    # (`list` right after `variable`: seen without scrolling)
+    # (`list` right after `variable`: seen without scrolling; a figure's
+    # colours and shapes are not shown: .codelist_carry() keeps them)
     d <- d[c(intersect(c("variable", "list"), names(d)),
-             setdiff(names(d), c("variable", "list")))]
+             setdiff(names(d), c("variable", "list", .sheet_optional("codelists"))))]
     # (a list that is one of the study's -- its `list` cell -- is shown,
     # read only: R/codelist_refs.R; the `list` column is not set here)
     .grid(d, "codelists", key(), ch, read_only = "list",
@@ -252,6 +251,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     # out of step with its spec, and the next sync converts the whole spec
     shown_now <- old[shown(old), , drop = FALSE]
     shown_now$output_id <- NULL
+    d <- .codelist_carry(d, shown_now, .sheet_optional("codelists"))
     # (what the grid cannot change -- a study's list, the `list` column --
     # put back, and said; the grid drawn again from the report)
     d <- .cl_refs_keep(d, shown_now)
@@ -261,8 +261,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
       notify(.cl_refs_kept_text(kept, t, id), "warning")
       bump()
     }
-    if (identical(.normalize_sheet(d, "codelists")[names(shown_now)],
-                  .normalize_sheet(shown_now, "codelists")[names(shown_now)])) return()
+    if (identical(.normalize_sheet(d, "codelists"), .normalize_sheet(shown_now, "codelists"))) return()
     cand <- guarded(.spec_put_codelists(rv$p, id, rbind(keep, d[names(keep)])))
     if (!is.null(cand) &&
         !identical(cand$sheets$codelists, rv$p$sheets$codelists)) rv$p <- cand
