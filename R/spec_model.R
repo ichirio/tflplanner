@@ -1128,8 +1128,6 @@
 # comment the save puts into another file (its block moved there, its report
 # renamed).  A file the save removes (`own(rel)`) is one without comments
 .keep_commented <- function(root, text, own = function(rel) FALSE) {
-  spec <- study_layout()[["spec"]]
-  dir <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"))
   on_disk <- function(r) {
     f <- file.path(root, r)
     if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
@@ -1150,11 +1148,17 @@
       }), use.names = FALSE)
     }
     if (!length(setdiff(lost, moved))) next
-    to <- file.path(dir, if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
-    dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
-    .keep_copy(f, file.path(root, to), copy.date = TRUE)
-    .note_put(root, list(key = .commented_msg, args = list(r, to)))
+    .keep_commented_file(root, r)
   }
+}
+# (the copy of the file `r` of the study, and the word about it)
+.keep_commented_file <- function(root, r) {
+  spec <- study_layout()[["spec"]]
+  to <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"),
+                  if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
+  dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
+  .keep_copy(file.path(root, r), file.path(root, to), copy.date = TRUE)
+  .note_put(root, list(key = .commented_msg, args = list(r, to)))
 }
 .commented_msg <- "The comments (# ...) in %s are not kept by a save from the app. The file with them is kept as %s."
 

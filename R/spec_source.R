@@ -1242,8 +1242,14 @@ import_spec_files <- function(study, path, parts = NULL,
 # same relative paths); the folder.  `series`: the study's copy of its
 # series too (spec/series/), an import that replaces it
 .back_up_spec <- function(root, series = FALSE) {
-  backup <- file.path(root, study_layout()[["spec"]], ".backup",
-                      format(Sys.time(), "%Y%m%d-%H%M%S"))
+  base <- file.path(root, study_layout()[["spec"]], ".backup", format(Sys.time(), "%Y%m%d-%H%M%S"))
+  # (a second one in the same second gets -2, -3, ...)
+  backup <- base
+  n <- 1L
+  while (dir.exists(backup)) {
+    n <- n + 1L
+    backup <- paste0(base, "-", n)
+  }
   # (a copy that cannot be made stops here, before anything is written over)
   done <- FALSE
   on.exit(if (!done) unlink(backup, recursive = TRUE))

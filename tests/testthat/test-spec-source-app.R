@@ -375,6 +375,20 @@ test_that("a comment that also stands in another file, or whose file goes with t
   expect_identical(kept(), character())
 })
 
+test_that("two backups in one second are two folders", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "spec"))
+  writeLines("study_id: A", file.path(root, "study.yml"))
+  at <- as.POSIXct("2026-12-30 03:16:29", tz = "UTC")
+  local_mocked_bindings(Sys.time = function() at, .package = "base")
+  one <- .back_up_spec(root)
+  writeLines("study_id: B", file.path(root, "study.yml"))
+  two <- .back_up_spec(root)
+  expect_identical(two, paste0(one, "-2"))
+  expect_identical(readLines(file.path(one, "study.yml")), "study_id: A")
+  expect_identical(readLines(file.path(two, "study.yml")), "study_id: B")
+})
+
 test_that("a YAML file's comments, and what only looks like one", {
   expect_identical(.yaml_comments(c(
     "# one", "a: 1  # two", "b: \"x # no\"", "c: 'it''s # no'", "d: a#no", "code: |-", "  # R's own", "", "  x <- 1 # too",
