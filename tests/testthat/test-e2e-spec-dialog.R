@@ -135,13 +135,13 @@ test_that("R at work behind the page when Make a report is opened: the busy mark
   expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
   expect_true(e$idle())
   # every 50 ms from the tab's opening: the head not there and no mark
-  e$js("window.__bare = 0; window.__held = 0; $(document).on('shown.bs.tab', () => { if (window.__look) return; window.__look = setInterval(() => {
+  e$js("window.__bare = 0; window.__from = window.__till = 0; $(document).on('shown.bs.tab', () => { if (window.__look) return; window.__look = setInterval(() => {
       if (!$('#step').is(':visible') || $('#report_head [data-rp-head]').length) return;
-      window.__held++; if (!document.documentElement.classList.contains('rp-ring')) window.__bare++; }, 50); }); true")
+      window.__till = Date.now(); window.__from = window.__from || window.__till; if (!document.documentElement.classList.contains('rp-ring')) window.__bare++; }, 50); }); true")
   file.create(hold)
   e$press("#nav a[data-value=make]")
   expect_true(e$wait_for("$('#report_head [data-rp-head]').length === 1", secs = 60))
-  expect_gt(e$js("window.__held"), 100L)
+  expect_gt(e$js("window.__till - window.__from"), 5000)
   expect_identical(as.integer(e$js("window.__bare")), 0L)
   # and it goes when all is there
   expect_true(e$idle())

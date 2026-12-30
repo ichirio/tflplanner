@@ -241,23 +241,22 @@ $(document).on('change', '[data-tfl-report] select', function() {
     var s = document.getElementById('step');
     return !!s && s.offsetParent !== null;
   }
-  function openId() {
-    var id = document.body.getAttribute('data-rp-id');
-    return onSteps() && $('#target').val() === id ? id : null;
-  }
-  function headDue() {
-    var id = openId(), h = $('#report_head');
-    return !!id && !h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id;
+  function partDue() {
+    var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
+    return onSteps() && !!id && $('#target').val() === id &&
+      ((!h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id) ||
+       $('.rp-part-wait, .rp-due').is(':visible'));
   }
   function opening() {
     var b = document.body.classList;
     return onSteps() && (b.contains('rp-switching') ||
-      (Date.now() - tabAt < 5000 && !!openId() && (headDue() || $('.rp-part-wait, .rp-due').is(':visible'))) ||
+      (Date.now() - tabAt < 5000 && partDue()) ||
       (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')));
   }
   // (asked after the page's own word for the outputs drawn, rpKick; an idle
   // server that does not answer in 5 s holds nothing, but while the report's
-  // head is not there: R is at work behind the page, and answers after it)
+  // head or its step's card is not there: R is at work behind the page, and
+  // answers after it)
   function offSoon() {
     if (offT || askT || !ring.contains('rp-ring')) return;
     offT = setTimeout(function() {
@@ -265,7 +264,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
       if (opening() || window.rpKick) return offSoon();
       drew = false;
       askT = setTimeout(function late() {
-        if (busyNow || headDue()) askT = setTimeout(late, 5000); else answered(true);
+        if (busyNow || partDue()) askT = setTimeout(late, 5000); else answered(true);
       }, 5000);
       Shiny.setInputValue('rp_settle', ++asks, {priority: 'event'});
     }, 20);
@@ -295,7 +294,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
     onT = null;
     offSoon();
   });
-  $(document).on('shiny:disconnected', function() { busyNow = false; ring.remove('rp-ring'); });
+  $(document).on('shiny:disconnected', function() { busyNow = false; clearTimeout(askT); ring.remove('rp-ring'); });
   // (the session's start is the user's too: the page veiled from its load
   // till the server has been idle for a second -- the start's later steps,
   // the study opened, drawn too: the first screen usable -- or the
