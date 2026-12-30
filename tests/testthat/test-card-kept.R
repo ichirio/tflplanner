@@ -34,7 +34,6 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
   skip_on_cran()
   home <- local_home()
   s <- kept_study(home)
-  withr::local_options(tflplanner.tpl_stale_window = 3600)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     args <- function() .tpl_of(rv$p, "T-KEPT")$args
@@ -55,16 +54,18 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A2")
     expect_true(all(unlist(cards()) == keep))
     expect_identical(args()$empty_text, "A2")
-    # an old card's say-back, before the last one drawn is on the page: no edit
-    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    # an old card's say-back, as it is bound: no edit
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text__card = n,
+                      tpl_tflspec_v1_t_shift__empty_text = "A1")
     expect_identical(args()$empty_text, "A2")
     h <- cards()
     expect_match(h[[part]], 'value="A2"', fixed = TRUE)
-    # the card drawn last is on the page: the same value typed is an edit
-    do.call(session$setInputs, stats::setNames(
-      list("A2", kept_n(h[[part]], part)),
-      c("tpl_tflspec_v1_t_shift__empty_text", paste0("tpl_bound_", part))))
-    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    # the card drawn says its value as it is bound, and the value typed
+    # over it is an edit
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text__card = kept_n(h[[part]], part),
+                      tpl_tflspec_v1_t_shift__empty_text = "A2")
+    do.call(session$setInputs, list(tpl_tflspec_v1_t_shift__empty_text__card = NULL,
+                                    tpl_tflspec_v1_t_shift__empty_text = "A1"))
     expect_identical(args()$empty_text, "A1")
     expect_true(all(unlist(cards()) == keep))
     # ... and at once back again, the card kept on the page
