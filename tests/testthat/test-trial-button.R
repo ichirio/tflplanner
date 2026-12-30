@@ -735,11 +735,12 @@ test_that("a preview that fails for a report left meanwhile names it, and says w
   tb_clean(id)
   s <- open_study(id)
   tb_forget_ard(s, "T-14-1-3")
+  said <- character()
+  # (for the whole test: in testServer() it would not be put back)
+  testthat::local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)),
+                                  .package = "shiny")
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    said <- character()
-    testthat::local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)),
-                                    .package = "shiny", .env = environment())
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
     job <- tb_started(session, "T-14-1-3", 1)
     job$w$p$kill()
