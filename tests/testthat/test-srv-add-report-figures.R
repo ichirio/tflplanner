@@ -27,7 +27,7 @@ test_that("a template figure with no group (it has no default, PRINCIPLES 1.14):
                       fig_right = "result")
     suppressWarnings(session$setInputs(tpl_tflspec_v1_f_trend__by = ""))
     expect_null(add_args(rv$p, rid)$by)
-    suppressWarnings(session$setInputs(tpl_fig_preview = 1))
+    suppressWarnings(press_preview(session))
     expect_match(add_text(output$tpl_fig_out$html), "Required arguments are empty (the preview waits for them): by (", fixed = TRUE)
     # (Report code: tflspec's message, not an R error)
     expect_match(add_text(output$tpl_code_expanded_fig$html), "by", fixed = TRUE)
@@ -293,13 +293,13 @@ test_that("a figure of several pages: each page a plot, all of them in the previ
                       fig_right = "result")
     imgs <- function() lengths(regmatches(output$tpl_fig_out$html, gregexpr("<img ", output$tpl_fig_out$html)))
     testthat::with_mocked_bindings(
-      suppressWarnings(session$setInputs(tpl_fig_preview = 1)),
+      suppressWarnings(press_preview(session)),
       tfl_content_run = function(...) list(ggplot2::ggplot(), ggplot2::ggplot()), .package = "tflspec")
     expect_identical(imgs(), 2L)
     expect_match(add_text(output$tpl_fig_out$html), "Page 1 of 2.*Page 2 of 2")
     # (one figure: as before, no page said)
     testthat::with_mocked_bindings(
-      suppressWarnings(session$setInputs(tpl_fig_preview = 2)),
+      suppressWarnings(press_preview(session)),
       tfl_content_run = function(...) ggplot2::ggplot(), .package = "tflspec")
     expect_identical(imgs(), 1L)
     expect_false(grepl("Page 1", output$tpl_fig_out$html, fixed = TRUE))

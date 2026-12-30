@@ -517,7 +517,7 @@
         sprintf(t("No analysis of this report is grouped by %s: the ARD has no overall rows to show."), ks[1L]))
       else if (now$on) shiny::div(
         class = "small text-muted",
-        sprintf(t("%d analyses are run over all subjects too: Update preview makes the ARD again."), runs))))
+        sprintf(t("%d analyses are run over all subjects too: Trial run makes the ARD again."), runs))))
   }))
   shiny::observe(builder_guard({
     bform_drawn()
