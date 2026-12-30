@@ -75,7 +75,21 @@
   $(document).on('keydown', function(e) {
     if (held && e.target.id === held.id && e.key === 'Enter') held = null;
   });
+  // (a field of the column header's grid as the server drew it, never said
+  // before, says nothing back: no input, and no pass of the server for it.
+  // The server takes a field not said as the report has it, header_inputs().
+  // One said before -- the same id -- is said: the server holds that text)
+  function drawn(el) {
+    if (!el || !el.closest || !el.closest('.rp-hgrid-wrap')) return false;
+    if (el.tagName === 'SELECT') return el.selectedIndex >= 0 && el.options[el.selectedIndex].defaultSelected;
+    if (el.type === 'checkbox') return el.checked === el.defaultChecked;
+    return el.value === el.defaultValue;
+  }
   $(document).on('shiny:inputchanged', function(e) {
+    if (e.binding && !(e.name in sent) && drawn(e.el)) {
+      e.preventDefault();
+      return;
+    }
     if (held && e.name === held.id) {
       held = null;
       e.preventDefault();

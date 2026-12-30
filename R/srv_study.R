@@ -140,6 +140,14 @@
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What an output with fields a person edits is drawn for: .send_if_new()'s
+  # `drawn_for`.  The page's copy may hold what the person typed; after
+  # another report or study, the study read again, an undo or a discard it
+  # is sent again though equal to the last one
+  page_marker <- function() {
+    list(current(), study_open(), rv$study, rv$discard_ver, input$series_undo,
+         input$b_card_undo, input$open_discard, input$draft_discard)
+  }
   # What a session keeps by report ID is the open study's: the same ID in
   # another study is another report, so all of it goes when the study changes
   # (made by the parts after this one, there by the time this runs)
@@ -1029,7 +1037,9 @@
     if (merged || !.same_planner(.study_spec_keys(mine), now)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    rv$status_ver <- rv$status_ver + 1L
+    # (a save changes what is on disk, not what a report is made from: the
+    # marks see its files, R/report_marks.R)
+    .status_edited(rv)
     rv$studies_ver <- rv$studies_ver + 1L
     n <- sum(s$files$status %in% c("written", "rewritten"))
     re <- sum(s$files$status == "rewritten")

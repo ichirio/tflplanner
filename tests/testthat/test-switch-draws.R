@@ -53,7 +53,8 @@ test_that("a report opened is resolved once for all that reads it; an edit resol
     expect_identical(now("T-SW-1"), 1L)
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "None here")
     expect_identical(now("T-SW-1"), 1L)
-    expect_match(output$tpl_card$html, 'value="None here"', fixed = TRUE)
+    # (the card typed in shows its value already: it stays on the page)
+    expect_identical(as.character(output$tpl_card$html), "<!--rp-keep-->")
     # a switch does the same work in a study with more reports.  Known to go
     # through every report or every analysis data (the test draws what is
     # hidden too): the page step's report information (about 40 ms with 37

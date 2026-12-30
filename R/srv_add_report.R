@@ -513,6 +513,13 @@
   # to code -- is the report's, not a step's: one card above the steps
   # (tpl_head), seen from every step.
   tpl_ver <- shiny::reactiveVal(0L)
+  # counted when a report's card is drawn anew: what sits in a card (the column
+  # header's) is drawn then, not when the card stays on the page (#1529).  Not
+  # when the card drawn before it was another report's: what sits in it is
+  # then drawn for what it reads of this one
+  tpl_new_card <- shiny::reactiveVal(0L)
+  # (the report of the card last drawn, by step)
+  tpl_carded <- new.env()
   # (a write the page shows already, tpl_write(redraw = FALSE): the card is
   # left as it is while this flush is drawn -- it stands for "drawn as it was",
   # which the page keeps, .tpl_js)
@@ -617,7 +624,8 @@
   # something else then
   tpl_drawn <- new.env()
   tpl_draws <- 0L
-  # (the edit being drawn: its report, argument and tpl_ver(); NULL: another
+  # (the edits being drawn: their report, arguments -- one a tpl_ver(), two
+  # fields may come in one flush -- and the last tpl_ver(); NULL: another
   # write, every card is drawn)
   tpl_edited <- NULL
   # (the page may show something else than what was drawn -- a write that
@@ -679,11 +687,12 @@
     }
     rv$p <- p2
     rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
+    .status_edited(rv)
     if (redraw) {
       tpl_ver(tpl_ver() + 1L)
       if (!is.null(edited)) {
-        tpl_edited <<- list(id = id, a = edited, ver = shiny::isolate(tpl_ver()))
+        tpl_edited <<- list(id = id, a = c(if (identical(tpl_edited$id, id)) tpl_edited$a, edited),
+                            ver = shiny::isolate(tpl_ver()))
         session$onFlushed(function() tpl_edited <<- NULL, once = TRUE)
       }
     } else tpl_hold()
@@ -803,9 +812,28 @@
     if (around && !redraw) tpl_tbl_due <<- id
     if (isTRUE(tpl_write(id, args, redraw = redraw, edited = a))) {
       # (written otherwise than the field says it -- the analysis set taken
-      # out is put back, a text of YAML is its value: the card is drawn.  A
-      # table says its state, not its value: drawn when it is to be)
-      if (identical(type, "table") || !identical(as_key(.tpl_of(rv$p, id)$args[[a]]), as_key(said))) tpl_edited <<- NULL
+      # out is put back: the card is drawn.  A table says its state, not its
+      # value: drawn when it is to be)
+      # (a value left at the default is not written and shows as typed; a
+      # field emptied is drawn again, to show the default.  A text kept
+      # otherwise than typed -- blanks at its edges, YAML put in order -- is
+      # put in its field, which stays where it is with the focus)
+      kept <- .tpl_of(rv$p, id)$args[[a]]
+      empty_now <- is.null(kept) && !any(nzchar(as.character(unlist(said))))
+      held <- kept %||% val
+      text <- if (!empty_now && !is.null(held) && is.character(said) && length(said) == 1L) {
+        .tpl_field_text(held, type, prm)
+      }
+      if (empty_now || identical(type, "table")) {
+        tpl_edited <<- NULL
+      } else if (!is.null(text)) {
+        if (!identical(text, said)) {
+          # (a box of several lines where one line was: drawn)
+          if (grepl("\n", text, fixed = TRUE) && !grepl("\n", said, fixed = TRUE)) tpl_edited <<- NULL else
+            # (while it still holds what was sent: a text typed since stays)
+            .text_unless_typed(session, tpl_iid(name, a), text)
+        }
+      } else if (!identical(as_key(held), as_key(said))) tpl_edited <<- NULL
       keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())
       keep <- keep[now - keep$t <= 60, , drop = FALSE]
       tpl_past[[key]] <- structure(
@@ -912,7 +940,7 @@
     if (!identical(p2$spec$outputs[[id]], rv$p$spec$outputs[[id]])) {
       rv$p <- p2
       rv$bver <- rv$bver + 1L
-      rv$status_ver <- rv$status_ver + 1L
+      .status_edited(rv)
       tpl_ver(tpl_ver() + 1L)
       bump()
     }
@@ -1012,7 +1040,7 @@
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
+    .status_edited(rv)
     if (redraw) tpl_ver(tpl_ver() + 1L) else tpl_hold()
     bump()
     invisible(TRUE)
@@ -1163,34 +1191,48 @@
     wait <- tpl_part_wait(id, part)
     if (!is.null(wait)) return(wait)
     tpl_part_drawn[[part]] <- id
-    ui <- if (identical(part, "head")) tpl_head_make(id) else tpl_card_make(id, part)
-    if (is.null(ui)) {
-      tpl_on_page[[part]] <- NULL
-      return(NULL)
-    }
-    now <- list(id = id, ver = ver, ui = ui)
     # (drawn after one edit and nothing else since the card was, or for
-    # another change of the study, a save: the same, it stays on the page)
+    # another change of the study, a save: the card on the page is compared)
     e <- tpl_edited
     e <- if (!is.null(e) && identical(e$id, id) && identical(e$ver, ver)) e$a
     # (never for a card drawn in this same flush: only the last value of a
     # flush is sent, so the page does not have it)
-    if (!is.null(was) && isTRUE(tpl_sent[[part]] == was$n) &&
-        identical(was$id, id) && identical(was$ver, ver - length(e))) {
+    stays <- !is.null(was) && isTRUE(tpl_sent[[part]] == was$n) &&
+      identical(was$id, id) && identical(was$ver, ver - length(e))
+    # (a card that may stay keeps its arguments where they are: one typed in
+    # does not leave "More settings" under the person's hands)
+    made <- list2env(list(top = if (stays) was$top, marks = list(),
+                          typed = if (stays) e, was = if (stays) was$facts))
+    ui <- if (identical(part, "head")) tpl_head_make(id) else tpl_card_make(id, part, made)
+    # (a value typed that changes nothing of the card's form: no card is
+    # made, its badge alone is sent)
+    if (isTRUE(made$kept)) {
+      now <- was
+      now$ver <- ver
+      now$facts <- made$facts
+      now$typed <- union(was$typed, e)
+      now$marks[names(made$marks)] <- made$marks
+      return(tpl_card_stays(id, part, was, now, made$marks))
+    }
+    if (is.null(ui)) {
+      tpl_on_page[[part]] <- NULL
+      tpl_carded[[part]] <- id
+      return(NULL)
+    }
+    now <- list(id = id, ver = ver, ui = ui, top = made$top, marks = made$marks, facts = made$facts)
+    # (fields typed in since the card compared with was made: it says their
+    # old values, so one that now has another than the page's is drawn)
+    typed <- setdiff(was$typed, e)
+    if (stays && all(vapply(typed, function(a) identical(made$facts$args[[a]], was$facts$args[[a]]), NA))) {
       # (as tags first: no HTML is made of a card that stays on the page)
+      e <- c(e, typed)
       same <- .tpl_card_same(ui, was$ui, e)
       if (!same) {
         now$html <- as.character(shiny::tagList(ui))
         old <- was$html %||% as.character(shiny::tagList(was$ui))
         same <- identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))
       }
-      if (same) {
-        now$n <- was$n
-        tpl_drawn[[part]] <- now
-        # (it is on the page and has said its fields: nothing older to come)
-        if (identical(tpl_said[[part]], was$n)) tpl_past_drop(part)
-        return(as_was)
-      }
+      if (same) return(tpl_card_stays(id, part, was, now, now$marks))
     }
     tpl_draws <<- tpl_draws + 1L
     now$n <- as.character(tpl_draws)
@@ -1200,12 +1242,35 @@
       if (identical(tpl_part_drawn[[part]], id)) tpl_on_page[[part]] <- tpl_page_key(id)
     }, once = TRUE)
     if (identical(part, "head")) return(ui)
+    if (identical(tpl_carded[[part]], id)) tpl_new_card(shiny::isolate(tpl_new_card()) + 1L)
+    tpl_carded[[part]] <- id
     shiny::tagList(ui, shiny::tags$input(
       id = paste0("tpl_bound_", part), type = "text", value = now$n,
       class = "d-none", tabindex = "-1", `aria-hidden` = "true"))
   }
-  # a step's card itself (NULL: none)
-  tpl_card_make <- function(id, part) {
+  # the card on the page stays: `now` kept for it, the marks of `marks` that
+  # differ from its own sent
+  tpl_card_stays <- function(id, part, was, now, marks) {
+    now$n <- was$n
+    tpl_drawn[[part]] <- now
+    marks <- Filter(function(m) !identical(m, was$marks[[m$key]]), marks)
+    if (length(marks)) {
+      session$sendCustomMessage("rp-tpl-marks", list(id = id, marks = unname(marks)))
+    }
+    # (it is on the page and has said its fields: nothing older to come)
+    if (identical(tpl_said[[part]], was$n)) tpl_past_drop(part)
+    shiny::HTML("<!--rp-keep-->")
+  }
+  # a step's card itself (NULL: none).  `made`: in, the arguments kept on top
+  # (`top`, NULL: by the card's own rule), and the argument typed (`typed`)
+  # with what the card on the page was made from (`was`); out, those, the
+  # card's marks, what it is made from (`facts`) and whether it stays without
+  # being made (`kept`: NULL is returned)
+  tpl_card_make <- function(id, part, made) {
+    mark <- function(key, x, empty = NULL) {
+      made$marks[[key]] <- list(key = key, html = if (is.null(x)) "" else as.character(x), miss = empty)
+      .tpl_mark(key, x)
+    }
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)
@@ -1297,11 +1362,46 @@
       }
       in_file(.tpl_from_badge(t("Default"), "default", t("The function's default")), a, "default")
     }
+    top <- made$top <- union(made$top %||% chg, refused$args)
     # (the series' values, read once and only for a `!series` default)
     series_read <- NULL
     series_values <- function() {
       if (is.null(series_read)) series_read <<- list(.tpl_series_values(study, tp$name))
       series_read[[1L]]
+    }
+    mark_key <- function(a) sub("^tpl_", "rpm_", tpl_iid(tp$name, a))
+    # (the report's own value: a press on its badge takes it out, 3-3-5)
+    badge <- function(a, x) {
+      from <- from_of(a)
+      if (!is.null(from) && !isTRUE(x$required) && a %in% chg) {
+        from <- .badge_press(from, t, onclick = sprintf(
+          "event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a))
+      }
+      from
+    }
+    # What the card is drawn from, but for how it is put together.  A value
+    # typed (a text, a number) that leaves the rest as it was changes no
+    # form: the card stays, and only the badge of that value is made (#1529)
+    made$facts <- list(
+      name = tp$name, args = args, chg = chg, study = study, kind = kind, drows = drows,
+      report = { o <- p$spec$outputs[[id]]; o$template <- NULL; o }, miss = miss,
+      refused = refused, filled = filled, when = .tpl_conditions(p, id, part),
+      data = tpl_data(), sets = .study_set_rows(p),
+      # safe: the study's datasets only read, to tell whether they are others
+      datasets = p$ard$datasets)
+    # (the arguments typed since the card was: several, when edits came in one flush)
+    typed <- unique(made$typed)
+    if (length(typed) && part != "data" && all(typed %in% names(prm))) {
+      defs <- lapply(prm[typed], .tpl_series_default, study = study, name = tp$name)
+      cols <- tpl_all_cols()
+      if (all(vapply(defs, .tpl_type, "", cols) %in% c("text", "number")) &&
+          .tpl_form_same(made$was, made$facts, typed)) {
+        for (a in typed[sec_of[typed] == part]) {
+          mark(mark_key(a), badge(a, defs[[a]]), a %in% c(miss, refused$args))
+        }
+        made$kept <- TRUE
+        return(NULL)
+      }
     }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
@@ -1313,11 +1413,8 @@
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
       # (the report's own value: a press on its badge takes it out, 3-3-5)
-      from <- from_of(a)
-      if (!is.null(from) && upper && !isTRUE(x$required) && a %in% chg) {
-        from <- .badge_press(from, t, onclick = sprintf(
-          "event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a))
-      }
+      from <- badge(a, x)
+      empty <- a %in% c(miss, refused$args)
       w <- tpl_widget(tpl_iid(tp$name, a), x,
                       args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
                       params = prm,
@@ -1325,14 +1422,14 @@
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
-                                          shiny::span(class = "rp-tpl-arg-marks", from)))
+                                          shiny::span(class = "rp-tpl-arg-marks",
+                                                      mark(mark_key(a), from, empty))))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
-      shiny::div(class = paste("rp-tpl-arg-row", if (a %in% c(miss, refused$args)) "rp-tpl-missing"),
+      shiny::div(class = paste("rp-tpl-arg-row", if (empty) "rp-tpl-missing"),
                  .tpl_arg_marked(
                    shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
-                   list(as.character(from), is.null(nk), is.null(args[[a]]),
-                        .is_unset(args[[a]]), if (identical(a, ref_first)) refused$text)),
+                   list(is.null(nk), .is_unset(args[[a]]), if (identical(a, ref_first)) refused$text)),
                  if (identical(a, ref_first)) shiny::div(
                    class = "rp-field-hint rp-tpl-refused", .error_view(refused$text, t)))
     }
@@ -1341,7 +1438,7 @@
       nm <- setdiff(names(prm)[sec_of %in% secs], skip)
       if (!length(nm)) return(NULL)
       # (one a rule refuses is on top too: never folded away)
-      g <- .tpl_card_groups(prm[nm], args, c(chg, refused$args))
+      g <- .tpl_card_groups(prm[nm], args, top)
       up <- g$up
       low <- g$low
       # (a table's and a listing's analyses and content: a frame for each
@@ -1377,6 +1474,7 @@
     # (this step's ones, said as the head says them)
     missing_alert <- tpl_missing_alert(Filter(function(x) identical(x$step, part),
                                               tpl_field_items(tp$name, miss, prm_all)))
+    miss_mark <- function(x) mark(paste0("tpl_miss_", part), x)
     none <- !any(sec_of %in% part) && is.null(dcard)
     # (the analysis step: the report's own analyses after the arguments,
     # R/srv_analysis_card.R)
@@ -1398,7 +1496,7 @@
     if (!is.null(dcard)) {
       rest <- block(part, skip = attr(dcard, "placed"))
       gap <- function(x) if (!is.null(x)) shiny::div(class = "mb-2", x)
-      return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
+      return(shiny::tagList(miss_mark(gap(missing_alert)), dcard, if (length(rest)) bslib::card(
         class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
     }
     card <- bslib::card(
@@ -1407,7 +1505,7 @@
       # (its argument rows as far apart as a card's fields: .5rem)
       bslib::card_body(
         gap = ".5rem",
-        missing_alert,
+        miss_mark(missing_alert),
         # (the analysis set is the template's argument of role population,
         # drawn by its definition among the step's arguments; no line of
         # its own above them)
