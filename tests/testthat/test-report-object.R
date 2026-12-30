@@ -292,7 +292,7 @@ test_that("Undo takes back the form's change alone: the report list's other chan
   now$outputs$process_code <- NA_character_
   now$outputs$process_code[now$outputs$output_id == "T-14-1-5"] <- "x <- x"
   now <- remove_output(add_output(now, "T-14-9-9", "New", type = "table"), "T-14-1-6")
-  now$outputs <- now$outputs[rev(seq_len(nrow(now$outputs))), ]
+  now <- .set_list_order(now, rev(now$outputs$output_id))
   back <- .form_restore(now, p, mine)
   want <- now$outputs
   want$population[want$output_id == id] <- set_of(p)

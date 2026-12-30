@@ -641,19 +641,19 @@ test_that("step 1 of the sample's T-14-1-1: the set once, the name first, its co
   })
 })
 
-test_that("a form's edits put back as they were: only the parts it changed", {
+test_that("a form's edits put back as they were in a study with no spec: only the parts it changed", {
   p0 <- list(ard = list(analyses = data.frame(a = 1), analysis_data = data.frame(d = 1)),
-             spec = list(x = 1))
+             other = list(x = 1))
   mine <- p0
   mine$ard$analysis_data <- data.frame(d = 2)
   mine$ard$new <- "made"
   now <- mine
   # (another change meanwhile, elsewhere: kept)
-  now$spec$x <- 9
+  now$other$x <- 9
   out <- .form_restore(now, p0, mine)
   expect_identical(out$ard$analysis_data, data.frame(d = 1))
   expect_null(out$ard$new)
-  expect_identical(out$spec$x, 9)
+  expect_identical(out$other$x, 9)
   # nothing written: as it is
   expect_identical(.form_restore(now, p0, NULL), now)
 })

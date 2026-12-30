@@ -87,20 +87,20 @@
   e
 }
 
-# The study `now` with the parts the form changed (from `p0`, as it was
-# opened, to `mine`, its last write) put back as they were in `p0`: a part
-# is an element of the study (`ard`, `spec` ...) or one of its elements
-# (`ard$analyses`), so what else changed meanwhile stays; of a sheet, only
-# the rows the form changed (.form_rows_back()).
+# The study `now` with what the form changed (from `p0`, as it was opened, to
+# `mine`, its last write) put back as it was in `p0`, what else changed
+# meanwhile left as it is.  With a SPEC the objects alone go back
+# (.form_spec_back()); a study whose files cannot be read has its tables alone:
+# a part is an element of it (`ard`, `series_edits` ...) or one of its elements
+# (`ard$analyses`), and of a sheet only the rows the form changed go back
+# (.form_rows_back()).
 .form_restore <- function(now, p0, mine) {
   if (is.null(mine) || is.null(p0)) return(now)
   # (nothing changed since: the study as it was, so it is unsaved no more)
   if (identical(now, mine)) return(p0)
+  if (!is.null(now$spec)) return(.form_spec_back(now, p0, mine))
   is_list <- function(x) is.list(x) && !is.data.frame(x)
-  was <- now
-  # (the reports' SPEC objects: report by report, below)
-  spec <- !is.null(p0$spec) && !is.null(mine$spec) && !is.null(now$spec) && !identical(p0$spec, mine$spec)
-  for (a in setdiff(union(names(p0), names(mine)), if (spec) "spec")) {
+  for (a in union(names(p0), names(mine))) {
     x0 <- p0[[a]]
     x1 <- mine[[a]]
     if (identical(x0, x1)) next
@@ -116,22 +116,88 @@
         .form_rows_back(now[[a]], x0, x1)
     }
   }
-  if (spec) .form_spec_back(was, now, p0$spec$outputs, mine$spec$outputs) else now
+  now
 }
 
-# ... with the reports' SPEC objects: a report nobody changed since the form
-# wrote it is again the object it was (`o0`, before the form; `o1`, as the
-# form wrote it); in one changed elsewhere meanwhile, only the rows' changed
-# keys go back.  `was`: the study before the Undo, `back`: with its rows back.
-.form_spec_back <- function(was, back, o0, o1) {
-  x <- was
-  for (id in intersect(names(o0), names(o1))) {
-    if (identical(o0[[id]], o1[[id]]) || !identical(was$spec$outputs[[id]], o1[[id]])) next
-    if (.has_own_file(x, id)) x <- .spec_set_report(x, id, o0[[id]])
+# ... with a SPEC: the reports' objects, the study's own parts and the keys of
+# the TOC's lines the form changed; the rows are made from them.  A report
+# that shares its file with others is not written as an object: its rows are
+# those of `p0` again.
+.form_spec_back <- function(now, p0, mine) {
+  p0 <- .spec_in_step(p0)
+  mine <- .spec_in_step(mine)
+  x <- .spec_in_step(now)
+  for (id in names(mine$spec$outputs)) {
+    o0 <- p0$spec$outputs[[id]]
+    o1 <- mine$spec$outputs[[id]]
+    o <- x$spec$outputs[[id]]
+    if (identical(o0, o1) || is.null(o)) next
+    if (!.has_own_file(x, id)) {
+      x <- .ard_rows_from(x, p0, id)
+      next
+    }
+    # (no object before the form: none again, or one with no data when
+    # something else was written into it since)
+    if (is.null(o0) && !identical(o, o1)) {
+      o0 <- o1
+      o0$ard <- o0$data <- NULL
+    }
+    x <- .spec_set_report(x, id, .form_object_back(o, o0, o1))
   }
-  back$spec <- x$spec
-  same <- unlist(lapply(.ard_item_sheets(), function(s) .ard_changed_reports(x$ard[[s]], back$ard[[s]])))
-  if (length(same)) .ard_on_object(x, back) else .rest_of(x, was, back, .ard_item_sheets())
+  s0 <- p0$spec$study
+  s1 <- mine$spec$study
+  parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(s0[[k]], s1[[k]]), NA)]
+  if (length(parts)) {
+    x <- .spec_study_edit(x, function(st) {
+      for (k in parts) st[[k]] <- .form_object_back(st[[k]], s0[[k]], s1[[k]])
+      st
+    })
+  }
+  e0 <- .toc_entries(p0)
+  e1 <- .toc_entries(mine)
+  for (id in intersect(names(e1), names(.toc_entries(x)))) {
+    for (k in union(names(e0[[id]]), names(e1[[id]]))) {
+      if (!identical(e0[[id]][[k]], e1[[id]][[k]])) x <- .set_toc_key(x, k, stats::setNames(list(e0[[id]][[k]]), id))
+    }
+  }
+  x
+}
+
+# A part of an object, `now`, with what was changed from `x0` to `x1` put back
+# as in `x0`: a map key by key, a list of items with ids item by item, what is
+# neither whole
+.form_object_back <- function(now, x0, x1) {
+  if (identical(x0, x1)) return(now)
+  if (identical(now, x1)) return(x0)
+  map <- function(x) is.null(x) || (is.list(x) && !is.null(names(x)) && !inherits(x, c("tfl_r", "tfl_unset")))
+  items <- function(x) is.null(x) || (is.list(x) && is.null(names(x)) && !anyNA(vapply(x, .item_id, "")))
+  if (!is.null(now) && map(now) && map(x0) && map(x1)) {
+    for (k in union(names(x0), names(x1))) {
+      if (!identical(x0[[k]], x1[[k]])) now[[k]] <- .form_object_back(now[[k]], x0[[k]], x1[[k]])
+    }
+  } else if (!is.null(now) && items(now) && items(x0) && items(x1)) {
+    ids <- function(x) vapply(x %||% list(), .item_id, "")
+    i0 <- ids(x0)
+    i1 <- ids(x1)
+    for (i in union(i0, i1)) {
+      a <- if (i %in% i0) x0[[match(i, i0)]]
+      b <- if (i %in% i1) x1[[match(i, i1)]]
+      if (identical(a, b)) next
+      k <- match(i, ids(now))
+      if (is.null(a)) {
+        if (!is.na(k)) now <- now[-k]
+      } else if (is.na(k)) {
+        # (one the form took away: after the one it followed)
+        before <- i0[seq_len(match(i, i0) - 1L)]
+        now <- append(now, list(a), max(0L, match(before, ids(now)), na.rm = TRUE))
+      } else {
+        now[[k]] <- .form_object_back(now[[k]], a, b)
+      }
+    }
+  } else {
+    return(x0)
+  }
+  if (length(now)) now
 }
 
 # The report list `now` with the cells the form changed (from `x0` to `x1`)
