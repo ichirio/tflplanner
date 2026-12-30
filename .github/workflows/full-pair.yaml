@@ -1,0 +1,52 @@
+name: full-pair
+on:
+  push:
+    branches: ['linux/ci-full-**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [1]
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      TFLPLANNER_HEAVY: true
+      TFLPLANNER_E2E: true
+      TFL_E2E: true
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+      - name: The exact pair
+        shell: Rscript {0}
+        run: |
+          remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github("ichirio/tflspec@54142bab72f5594c71e136f74599a39af0e50cc6", upgrade = "never", dependencies = FALSE)
+          for (p in c("rtfreporter", "tflspec")) cat(sprintf("PAIR %s %s\n", p, utils::packageDescription(p)$RemoteSha))
+          cat("PAIR tflplanner bc6b5f00828500ade5dbfea2384a35297dbf4e4e\n")
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+      - name: A save by hand
+        shell: pwsh
+        run: |
+          $w = Join-Path $env:RUNNER_TEMP 'hand'; New-Item $w -ItemType Directory | Out-Null
+          Copy-Item .github/hold.ps1 $w
+          $env:HAND_W = $w; $env:R_USER_CONFIG_DIR = "$w/c"; $env:R_USER_DATA_DIR = "$w/d"; $env:R_USER_CACHE_DIR = "$w/k"
+          Rscript .github/hand.R
