@@ -149,6 +149,7 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
     variables = c("AGE", "AGE", "AGE")), "analyses")
   p$outputs$datasets[p$outputs$output_id == "T1"] <- "ADSL | ADXX"
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
+  p$outputs$population[match(c("T1", "T2"), p$outputs$output_id)] <- c("SAF", "FAS")
   r <- review_problems(p, lang = "en")
   # T2: no title, no analyses, its analysis set unknown
   expect_true(.has(r, "R01", "T2", "titles"))
@@ -177,7 +178,7 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   p3 <- p
   p3$outputs <- rbind(p3$outputs, p3$outputs[p3$outputs$output_id == "T1", ])
   expect_true(.has(review_problems(p3, lang = "en"), "R02", "T1"))
-  p4 <- set_sheet_rows(p, "report", "T2", data.frame(file = "T1.rtf"))
+  p4 <- .set_toc_key(p, "file", list(T2 = "T1.rtf"))
   expect_true(.has(review_problems(p4, lang = "en"), "R07", "T2", "report", "T2", "file"))
   # output_id narrows
   expect_true(all(review_problems(p, output_id = "T2", lang = "en")$output_id == "T2"))

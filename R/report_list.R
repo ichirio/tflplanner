@@ -33,7 +33,8 @@
 }
 
 # The list's rows and order from the TOC, whose entries were `was`: the
-# columns of an entry's changed keys, in the view and in the base alike
+# columns of an entry's changed keys, in the view and in the base alike (its
+# file's and its program's names: the report sheet's)
 .list_from_toc <- function(p, was) {
   now <- .toc_entries(p)
   cols <- c(label = "description", section = "section", population = "population", sets = "batches", datasets = "datasets")
@@ -50,10 +51,23 @@
     rownames(d) <- NULL
     d
   }
+  names_of <- function(x) {
+    for (id in names(now)) {
+      ch <- Filter(function(k) !identical(unlist(now[[id]][[k]]), unlist(was[[id]][[k]])), c("file", "program"))
+      if (!length(ch)) next
+      d <- sheet_rows(x, "report", id)
+      if (!nrow(d)) d <- .normalize_sheet(data.frame(output_id = id), "report")
+      for (k in ch) d[[k]] <- as.character(unlist(now[[id]][[k]]) %||% NA)
+      x <- set_sheet_rows(x, "report", id, d)
+    }
+    x
+  }
   # safe: the view's report list made again from the TOC's entries
   p$outputs <- put(p$outputs)
+  p <- names_of(p)
   # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
+  if (!is.null(p$spec$base)) p$spec$base <- names_of(p$spec$base)
   p
 }
 
