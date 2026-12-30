@@ -550,7 +550,19 @@
       preview_unread <<- union(preview_unread, id)
     }
   }
+  # (why a preview failed whose report was left meanwhile: shown when it is
+  # opened again)
+  preview_failed <- list()
+  preview_say_failed <- function(x) {
+    ard_res(x[c("scope", "error")])
+    ard_preview_out(list(id = x$scope, text = x$text))
+  }
+  shiny::observeEvent(list(study_open(), rv$discard_ver), preview_failed <<- list(), ignoreInit = TRUE)
   shiny::observeEvent(current(), {
+    if (!is.null(x <- preview_failed[[current()]])) {
+      preview_failed[[current()]] <<- NULL
+      preview_say_failed(x)
+    }
     if (current() %in% preview_unread) {
       preview_unread <<- setdiff(preview_unread, current())
       rv$ard_ver <- rv$ard_ver + 1L
@@ -560,6 +572,9 @@
   # meta) or could not be made (`err`); `fresh`: made now, not one kept
   preview_made <- function(id, s, m, err, t0, fresh = TRUE) {
     here <- identical(id, shiny::isolate(current()))
+    # (a note about another report than the one on the screen names it)
+    of <- if (!here) paste0(id, ": ")
+    preview_failed[[id]] <<- NULL
     if (is.null(m)) {
       # (a package the report's programs need and the computer lacks: said
       # by name, as the run says it, not as the program's own error; looked
@@ -567,25 +582,24 @@
       need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
       if (inherits(need, "tflplanner_need_pkg")) err <- need
       msg <- .error_text(err, t)
-      if (here) {
-        ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
-        ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
-      }
-      notify(paste(t("The preview's ARD could not be made:"), msg), "error")
+      x <- list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n"),
+                text = strsplit(err$detail %||% msg, "\r?\n")[[1L]])
+      if (here) preview_say_failed(x) else preview_failed[[id]] <<- x
+      notify(paste0(of, t("The preview's ARD could not be made:"), " ", msg), "error")
       preview_read(id)
       return(invisible(FALSE))
     }
-    if (fresh && here) ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
-    # (with the ARD kept: nothing of it is new, so no card is drawn again)
-    if (fresh) preview_read(id)
+    if (here) ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
+    # (with the ARD kept: nothing of it is new, so no card is drawn again, but
+    # a preview that failed is tried again)
+    if (fresh || (here && !is.null(shiny::isolate(preview())$error))) preview_read(id)
     a <- ard_raw(s, id, rows = TRUE) %||% ard_raw(s, id)
     if (!is.null(a) && here) {
       ard_res(list(ard = a, scope = id,
                    seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
     if (!is.null(m$error)) {
-      notify(paste(t("The ARD was read, but normalize and rework failed:"),
-                   m$error), "warning")
+      notify(paste0(of, t("The ARD was read, but normalize and rework failed:"), " ", m$error), "warning")
     } else if (!fresh) {
       notify(sprintf(t("Preview of %s: its ARD is up to date (not made again)."), id))
     } else {

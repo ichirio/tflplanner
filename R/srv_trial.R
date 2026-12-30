@@ -223,8 +223,8 @@
   }
   # what is being made behind, one job a report: its ARD (with its `shown`),
   # then the programs' texts; and the app's own previews.  A later press of the
-  # report, another study opened and the session's end stop it; a switch of
-  # report does not
+  # report, another study opened, the changes discarded and the session's end
+  # stop it; a save or a switch of report does not
   making <- shiny::reactiveVal(list())
   # (a test waits for them)
   session$userData$making <- making
@@ -241,7 +241,8 @@
     for (id in ids) .fetch_ard_drop(now[[id]]$job)
     making(now[setdiff(names(now), ids)])
   }
-  shiny::observeEvent(rv$study$path, {
+  # (not at a save, which gives `rv$study` anew: what is made goes on)
+  shiny::observeEvent(list(study_open(), rv$discard_ver), {
     trial_drop(names(shiny::isolate(making())))
     trial_job(list())
   }, ignoreInit = TRUE)

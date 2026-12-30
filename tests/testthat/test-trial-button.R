@@ -658,7 +658,13 @@ test_that("a second press, another study and the session's end stop the run: no 
     expect_false(identical(first$tmp, second$tmp))
     gone(first)
     expect_true(second$w$p$is_alive())
+    # (a save that gives the study anew, the same one: it goes on)
     st <- rv$study
+    st$saved_again <- TRUE
+    rv$study <- st
+    suppressWarnings(suppressMessages(session$flushReact()))
+    expect_identical(names(shiny::isolate(session$userData$making())), "T-14-1-3")
+    expect_true(dir.exists(second$tmp))
     st$path <- paste0(st$path, "-other")
     rv$study <- st
     suppressWarnings(suppressMessages(session$flushReact()))
@@ -721,5 +727,38 @@ test_that("a table's ARD being made: said in the preview's place, the page not b
       expect_false(grepl("Making the preview", pane(), fixed = TRUE))
       expect_false(dir.exists(job$tmp))
     })
+  })
+})
+
+test_that("a preview that fails for a report left meanwhile names it, and says why when it is opened again; a discard ends one", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    said <- character()
+    testthat::local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)),
+                                    .package = "shiny", .env = environment())
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    job <- tb_started(session, "T-14-1-3", 1)
+    job$w$p$kill()
+    session$setInputs(target = "T-14-1-1")
+    tb_over(session)
+    session$elapse(700)
+    bad <- grep("ARD could not be made", said, value = TRUE)
+    expect_length(bad, 1L)
+    expect_match(bad, "T-14-1-3: ", fixed = TRUE)
+    expect_no_match(output$ard_run_info$html, "alert-danger", fixed = TRUE)
+    session$setInputs(target = "T-14-1-3")
+    session$elapse(500)
+    expect_match(output$ard_run_info$html, "alert-danger", fixed = TRUE)
+    # the changes discarded while the next is made: it ends, nothing of it comes back
+    again <- tb_started(session, "T-14-1-3", 2)
+    rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
+    suppressWarnings(suppressMessages(session$flushReact()))
+    expect_true(tb_gone(again))
+    expect_length(shiny::isolate(session$userData$making()), 0L)
+    expect_match(output$ard_run_info$html, "Trial run shows the ARD", fixed = TRUE)
   })
 })

@@ -1700,7 +1700,11 @@
     .report_data_glance_end(j$job)
     invisible(NULL)
   }
-  shiny::observeEvent(rv$study$path, tpl_data_stop(), ignoreInit = TRUE)
+  # (the same report ID in another study is another report)
+  shiny::observeEvent(study_open(), {
+    tpl_data_stop()
+    tpl_data_res(NULL)
+  }, ignoreInit = TRUE)
   session$onSessionEnded(function() {
     j <- shiny::isolate(tpl_data_job())
     if (!is.null(j)) .report_data_glance_drop(j$job)
@@ -1721,7 +1725,7 @@
     code <- tpl_data_code()
     # (an ARD made anew makes them again only where they read it: a new
     # report's preview is still being made behind when they are asked for)
-    list(id = id, code = code, again = c(again, if (isTRUE(code$ard)) rv$ard_ver))
+    list(id = id, code = code, again = list(again, if (isTRUE(code$ard)) rv$ard_ver, study_open()))
   })
   tpl_data_late <- shiny::debounce(tpl_data_ask, 300)
   tpl_data_want <- shiny::reactive({
