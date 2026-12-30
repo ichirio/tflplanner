@@ -22,7 +22,7 @@ calls_of <- function(x, names) {
 
 # The message sites of the checks' functions of tflspec and tflplanner (those
 # that make a check's row, or are named as a check or a rule) and of every
-# helper of the written programs: list(name, call)
+# helper of the written programs: list(name, call, pkg), `pkg` where it is
 message_sites <- function() {
   helpers <- new.env(parent = asNamespace("tflspec"))
   sys.source(system.file("helpers", "study_helpers.R", package = "tflspec"), helpers)
@@ -34,7 +34,7 @@ message_sites <- function() {
       f <- get(n, envs[[p]])
       if (!is.function(f)) next
       if (p != "helpers" && !grepl("check|rules?_|_rules?$|^[.]nc_|review", n) && !length(calls_of(body(f), rows))) next
-      out <- c(out, calls_of(body(f), c("stop", "warning", "message", ".ard_stop", rows)))
+      out <- c(out, lapply(calls_of(body(f), c("stop", "warning", "message", ".ard_stop", rows)), c, pkg = p))
     }
   }
   out
@@ -129,7 +129,7 @@ test_that("no sentence of a check or a helper lets a value one subject has throu
     s <- gsub(paste0(value, "(?=[A-Za-z0-9])"), paste0(value, " "), s, perl = TRUE)
     got[[length(got) + 1L]] <<- c(s, value)
   }
-  not_built <- 0L
+  not_built <- c(tflspec = 0L, tflplanner = 0L, helpers = 0L)
   for (site in message_sites()) {
     before <- length(got)
     pieces <- FALSE
@@ -149,7 +149,7 @@ test_that("no sentence of a check or a helper lets a value one subject has throu
       }
     }
     # (a sentence of words alone, or with counts alone, pastes no text)
-    if (pieces && length(got) == before) not_built <- not_built + 1L
+    if (pieces && length(got) == before) not_built[[site$pkg]] <- not_built[[site$pkg]] + 1L
   }
   # tflspec's fixed sentences, each slot in turn
   for (t in getFromNamespace(".check_sentences", "tflspec")) {
@@ -176,7 +176,10 @@ test_that("no sentence of a check or a helper lets a value one subject has throu
   # The sites that paste something and whose sentence cannot be built from their
   # call: the words are in a variable (stop(msg), another error's words, a row's
   # text made above, the fixed sentences said by .check_say() -- built above),
-  # or a rule of the catalogue is named by a variable.  The number may only fall
-  cat("sites not built:", not_built, "of", length(message_sites()), "; sentences:", length(built), "\n")
-  expect_lte(not_built, 66L)
+  # or a rule of the catalogue is named by a variable.  This package's number
+  # may only fall (tflspec's is not held here: its next sentence would stop this
+  # package's tests)
+  cat("sites not built:", paste(names(not_built), not_built, collapse = ", "), "of", length(message_sites()),
+      "; sentences:", length(built), "\n")
+  expect_lte(not_built[["tflplanner"]], 14L)
 })
