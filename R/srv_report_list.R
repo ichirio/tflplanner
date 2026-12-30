@@ -383,7 +383,7 @@
     switch_to$v <- switch_to$from <- NULL
     if (is.null(v)) return()
     if (go_on) {
-      adata_drv$drop()
+      typed_drop()
       return(current(v))
     }
     shiny::updateSelectInput(session, "target", selected = from)

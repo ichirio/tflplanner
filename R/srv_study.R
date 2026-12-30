@@ -198,7 +198,8 @@
   # What is typed on the screen, in no part of the study yet, and gone when its
   # form is left: a sentence each (none: nothing).  dirty() is not told of it:
   # only the questions asked before somebody leaves, and the save's notice, are
-  leaving_loses <- shiny::reactive(as.character(tryCatch(adata_unfinished(), error = function(e) NULL)))
+  leaving_loses <- shiny::reactive(as.character(tryCatch(typed_unfinished(), error = function(e) NULL)))
+  session$userData$leaving_loses <- leaving_loses
   leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
     if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
   }
@@ -224,7 +225,7 @@
     shiny::removeModal()
     go <- leaving$go
     leaving$go <- NULL
-    adata_drv$drop()
+    typed_drop()
     if (is.function(go)) go()
   })
   # (where another study, language or import would take the screen: said, and
