@@ -610,6 +610,9 @@
   # it was written -- what that card or an older one says as it is bound is the
   # value from before, .tpl_late_say())
   tpl_wrote <- new.env()
+  # (and the report of each card drawn, by its number: two reports of one
+  # template have the same fields)
+  tpl_card_of <- new.env()
   # The cards as last drawn, by step: the report, tpl_ver(), the number of
   # the draw and what was drawn.  A card is drawn again only when something
   # changed in it beside the value of the field just edited (#1203): the page
@@ -682,7 +685,8 @@
     tpl_autoprev_try(id)
     invisible(TRUE)
   }
-  tpl_edit <- function(name, a, v) {
+  # (`card`: the number of the card that said `v` as it was bound; NULL, a person's edit)
+  tpl_edit <- function(name, a, v, card = NULL) {
     id <- current()
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp) || !identical(tp$name, name)) return()
@@ -730,8 +734,9 @@
     # (a field drawn again says its value back: what it shows already --
     # the report's, the study's or the default -- is no edit)
     # (a switch drawn off for its "(none)" says FALSE when drawn: not an edit
-    # unless the switch was moved by hand, .tpl_flag_off_drawn())
-    if (.tpl_flag_off_drawn(type, val, shown, input[[paste0(tpl_iid(name, a), "__none")]])) return()
+    # unless the switch was moved by hand, .tpl_flag_off_drawn(): not as its
+    # card is bound, however it was moved before)
+    if (.tpl_flag_off_drawn(type, val, shown, if (is.null(card)) input[[paste0(tpl_iid(name, a), "__none")]])) return()
     if (.tpl_table_none_drawn(type, val, shown)) return()
     list_key <- function(z) .tpl_list_text(z, prm) %||% .tpl_yaml_block(z)
     is_cond <- identical(type, "r") && identical(prm$def$input, "condition")
@@ -757,7 +762,9 @@
     if (same) return()
     # (a card drawn before the field's last write says, as it is bound, the
     # value from before: not an edit -- drawn again, it shows the report's)
-    if (.tpl_late_say(input[[paste0(tpl_iid(name, a), "__card")]], tpl_wrote[[paste(id, name, a)]])) {
+    # (nor is what the card of the report shown before says)
+    if (.tpl_late_say(card, tpl_wrote[[paste(id, name, a)]]) ||
+        (!is.null(card) && !identical(tpl_card_of[[card]] %||% id, id))) {
       tpl_ver(tpl_ver() + 1L)
       return()
     }
@@ -819,7 +826,7 @@
       local({
         a <- a
         iid <- tpl_iid(name, a)
-        shiny::observeEvent(input[[iid]], tpl_edit(name, a, input[[iid]]),
+        shiny::observeEvent(input[[iid]], tpl_edit(name, a, input[[iid]], input[[paste0(iid, "__card")]]),
                             ignoreInit = TRUE, ignoreNULL = FALSE)
         # (a switch's "(none)" button: its own input; the switch itself says no more than off)
         shiny::observeEvent(input[[paste0(iid, "__none")]],
@@ -1206,6 +1213,7 @@
     }
     tpl_draws <<- tpl_draws + 1L
     now$n <- as.character(tpl_draws)
+    tpl_card_of[[now$n]] <- id
     tpl_drawn[[part]] <- now
     session$onFlushed(function() {
       tpl_sent[[part]] <- now$n

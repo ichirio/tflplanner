@@ -89,6 +89,60 @@ test_that("what a card older than a field's last write says as it is bound is no
     })))
 })
 
+test_that("a press on a switch's \"(none)\" is written, whatever card the switch last spoke from", {
+  skip_on_cran()
+  home <- local_home()
+  s <- put_back_study(home)
+  suppressWarnings(suppressMessages(shiny::testServer(
+    function(input, output, session) app_server(input, output, session, s), {
+      rv <- session$userData$rv
+      args <- function() .tpl_of(rv$p, "T-BACK")$args
+      session$setInputs(target = "T-BACK", nav = "make", step = "content", content_nav = "content")
+      n <- sub('.*id="tpl_bound_content"[^>]*value="([0-9]+)".*', "\\1", gsub("\n", " ", put_back_cards(output)[[1L]]))
+      # put on and off before the card is on the page, which then says "off" as it is bound
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total = TRUE)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total = FALSE)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__card = n)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__none = TRUE)
+      expect_true(.is_unset(args()$post_total))
+      # a switch moved by hand once and "(none)" again: its card, bound, says FALSE; that is no edit
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__none = FALSE,
+                        tpl_tflspec_v1_t_shift__post_total__card = "1000", tpl_tflspec_v1_t_shift__post_total = TRUE)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__card = NULL)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__none = TRUE)
+      expect_true(.is_unset(args()$post_total))
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__none = FALSE)
+      session$setInputs(tpl_tflspec_v1_t_shift__post_total__card = "1001", tpl_tflspec_v1_t_shift__post_total = FALSE)
+      expect_true(.is_unset(args()$post_total))
+    })))
+})
+
+test_that("what the card of the report shown before says is not written into the next report", {
+  skip_on_cran()
+  home <- local_home()
+  s <- put_back_study(home)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-NEXT", "table", label = "Shift 2",
+    template = list(name = "tflspec_v1/t_shift",
+                    args = list(population = "SAF", by = "TRT01A", empty_text = "next's own"))), "SAF")
+  s$planner <- .spec_add_output(s$planner, o, label = "Shift 2", population = "SAF")
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  suppressWarnings(suppressMessages(shiny::testServer(
+    function(input, output, session) app_server(input, output, session, s), {
+      rv <- session$userData$rv
+      text <- function(id) .tpl_of(rv$p, id)$args$empty_text
+      number <- function(html) sub('.*value="([0-9]+)"$', "\\1",
+        regmatches(html, regexpr('id="tpl_bound_content"[^>]*value="[0-9]+"', html)))
+      session$setInputs(target = "T-BACK", nav = "make", step = "content", content_nav = "content")
+      old <- number(put_back_cards(output)[[1L]])
+      session$setInputs(target = "T-NEXT")
+      # the card of T-BACK is on the page only now
+      session$setInputs(tpl_tflspec_v1_t_shift__empty_text__card = old, tpl_tflspec_v1_t_shift__empty_text = "first")
+      expect_identical(text("T-NEXT"), "next's own")
+      expect_identical(text("T-BACK"), "first")
+    })))
+})
+
 test_that(".tpl_late_say: a card drawn no later than the field's last write", {
   expect_true(.tpl_late_say("3", 3L))
   expect_true(.tpl_late_say("2", 3L))
