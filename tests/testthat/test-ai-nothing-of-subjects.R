@@ -342,12 +342,13 @@ test_that("a figure left without its picture keeps the arms' ticks and legend", 
   expect_identical(subj_found(list(ids$subject), f), character())
 })
 
-test_that("a check of the SPEC keeps what it quotes; a build's message loses it", {
+test_that("quoted words not proven shared are said as a value, in a check and in a build", {
   root <- withr::local_tempdir()
   d <- file.path(root, "study")
   dir.create(file.path(d, "ai"), recursive = TRUE)
   gate <- .ai_gate(d)
   said <- "method is \"continuous\" or \"categorical\", not \"nonsense\""
-  expect_identical(gate(said, quoted = FALSE), said)
-  expect_identical(gate(said), "method is \"<value>\" or \"<value>\", not \"<value>\"")
+  want <- "method is (a value) or (a value), not (a value)"
+  expect_identical(gate(said, quoted = FALSE), want)
+  expect_identical(gate(said), want)
 })

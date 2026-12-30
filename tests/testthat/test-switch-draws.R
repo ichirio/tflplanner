@@ -245,7 +245,7 @@ test_that("a report whose card cannot be drawn takes the cover and the busy mark
   })))
 })
 
-test_that("the busy mark may go once the preview is there; steps drawn behind do not hold it", {
+test_that("the busy mark may go once the preview is there; steps not opened do not hold it", {
   skip_on_cran()
   s <- switch_study(local_home())
   withr::local_options(tflplanner.steps_late = TRUE)
@@ -264,16 +264,100 @@ test_that("the busy mark may go once the preview is there; steps drawn behind do
     expect_identical(told, list(1))
     # (one R has yet to make: its place says so, and holds nothing)
     expect_match(output$builder_preview$html, "the button above makes this table's ARD", fixed = TRUE)
-    # hidden steps still to be drawn, nothing in sight: answered at once
+    # steps not opened, nothing in sight: answered at once
     session$setInputs(rp_settle = 2)
     expect_identical(told, list(1, 2))
-    session$setInputs(tpl_step_next = list(id = "T-SW-2", n = 1))
-    session$setInputs(rp_settle = 3)
-    expect_identical(told, list(1, 2, 3))
     # on a step without the preview its wait holds nothing
     session$setInputs(step = "data", target = "T-SW-1")
-    session$setInputs(rp_settle = 4)
-    expect_identical(told, list(1, 2, 3, 4))
+    session$setInputs(rp_settle = 3)
+    expect_identical(told, list(1, 2, 3))
+  }))
+})
+
+test_that("reports chosen in the study's list draw no card; Make a report opened draws its open step once, of the last one", {
+  skip_on_cran()
+  s <- switch_study(local_home())
+  withr::local_options(tflplanner.steps_late = TRUE)
+  cards <- scopes <- character()
+  filled <- .tpl_filled
+  scope <- .cards_scope_set
+  local_mocked_bindings(
+    # (asked once by each card of a step)
+    .tpl_filled = function(p, id, ...) {
+      cards <<- c(cards, id)
+      filled(p, id, ...)
+    },
+    .cards_scope_set = function(output = NULL, study = NULL) {
+      scopes <<- c(scopes, output$id)
+      scope(output, study)
+    })
+  modes <- list()
+  suppressMessages(shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) if (type == "rp-tpl-mode") modes[[length(modes) + 1L]] <<- message
+    app_server(input, output, session, s)
+  }, {
+    card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
+    # (another than the first of the list, which is open from the start)
+    session$setInputs(nav = "outputs", step = "content", content_nav = "content", target = "T-SW-2")
+    cards <<- scopes <<- character()
+    modes <<- list()
+    for (id in c("T-SW-1", "T-SW-2", "T-SW-1", "T-SW-2", "T-SW-1")) {
+      session$setInputs(target = id)
+      expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
+      expect_match(card("tpl_card_head"), "Loading ...", fixed = TRUE)
+    }
+    expect_identical(cards, character())
+    expect_identical(scopes, character())
+    # (nor does the page wait for one)
+    expect_length(modes, 5L)
+    expect_false(any(vapply(modes, function(m) m$loading, NA)))
+    # the tab: its step and the head whole, the page waiting; the others not yet
+    session$setInputs(nav = "make")
+    expect_identical(cards, "T-SW-1")
+    expect_identical(scopes, "T-SW-1")
+    expect_match(card("tpl_card"), "tpl_bound_content", fixed = TRUE)
+    expect_false(grepl("Loading ...", card("tpl_card_head"), fixed = TRUE))
+    expect_match(card("tpl_card_data"), "Loading ...", fixed = TRUE)
+    expect_true(modes[[length(modes)]]$loading)
+    # another step opened: its card, once; back and there again: none
+    session$setInputs(step = "data")
+    expect_match(card("tpl_card_data"), "tpl_bound_data", fixed = TRUE)
+    session$setInputs(step = "content")
+    session$setInputs(step = "data")
+    expect_identical(cards, rep("T-SW-1", 2L))
+    # a switch there: its card alone, however long the page then stands still
+    cards <<- character()
+    session$setInputs(target = "T-SW-2")
+    for (i in 1:10) session$elapse(1000)
+    expect_identical(cards, "T-SW-2")
+    expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
+    session$setInputs(target = "T-SW-1", step = "content")
+    # away and back with nothing new: nothing drawn, nothing waited for
+    cards <<- character()
+    n <- length(modes)
+    session$setInputs(nav = "outputs")
+    session$setInputs(nav = "make")
+    expect_identical(cards, character())
+    expect_length(modes, n)
+    # another report and the first one again, both from the list: drawn once more
+    session$setInputs(nav = "outputs")
+    session$setInputs(target = "T-SW-2")
+    session$setInputs(target = "T-SW-1")
+    expect_identical(cards, character())
+    session$setInputs(nav = "make")
+    expect_identical(cards, "T-SW-1")
+    expect_match(card("tpl_card"), "tpl_bound_content", fixed = TRUE)
+    # a button of the list that opens another step than the last one open: that
+    # step's card, once, and not the last one's too
+    session$setInputs(nav = "outputs")
+    session$setInputs(target = "T-SW-2")
+    cards <<- character()
+    session$setInputs(report_move = "adata")
+    session$setInputs(nav = "make")
+    session$setInputs(step = "data")
+    expect_identical(cards, "T-SW-2")
+    expect_match(card("tpl_card_data"), "tpl_bound_data", fixed = TRUE)
+    expect_match(card("tpl_card"), "Loading ...", fixed = TRUE)
   }))
 })
 
@@ -334,8 +418,6 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
       }
       expect_identical(session$userData$current(), first)
       out$opening <<- made
-      # (nor is the page told to ask for the other steps')
-      out$asked <<- "rp-steps-late" %in% sent
       made <<- list()
       sent <<- character()
       session$setInputs(nav = "make")
@@ -358,7 +440,6 @@ test_that("a study opened makes no card and reads no header, with 8 reports or 3
   few <- opened(p8)
   many <- opened(p)
   expect_identical(few$opening, list())
-  expect_false(few$asked)
   of <- function(x, what) Filter(function(m) m[1L] == what, x)
   expect_identical(of(few$make, "card"), list(c("card", first)))
   expect_identical(of(few$make, "scope"), list(c("scope", first)))
