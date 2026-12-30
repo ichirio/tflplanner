@@ -19,7 +19,7 @@
   for (k in names(entry)) e[[id]] <- .put_key(e[[id]], k, entry[[k]], .toc_entry_order)
   e
 }
-.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets")
+.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets", "file", "program")
 
 # The TOC with these entries, in the SPEC, in its file (the lines of what
 # changed alone; `renamed`, c(<old id> = <new id>), keeps its entry's), and in

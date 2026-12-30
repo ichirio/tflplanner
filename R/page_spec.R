@@ -891,6 +891,25 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .pgs_write(p, target, page)
 }
 
+# A line's cells as typed (`parts`: left, center, right) as the target's own value
+.pgs_line_value <- function(layers, band, line, parts) {
+  if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) return(tflspec::tfl_unset())
+  below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
+    m <- l[[band]]
+    if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
+  }))
+  cells <- list()
+  for (k in names(parts)) {
+    v <- parts[[k]]
+    if (!is.null(v) && !is.na(v) && nzchar(v)) {
+      cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
+    } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
+      cells[k] <- list(tflspec::tfl_unset())
+    }
+  }
+  cells
+}
+
 # A target's own line of a band: its cells (NA or blank: none, a cell the
 # layers below say taken away), left out (`omit`), or gone (`drop`: back to
 # the layers' line of that number)
@@ -901,25 +920,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   layers <- .pgs_layers(sp, target)
   line <- as.character(line)
   value <- if (drop) NULL else if (omit) tflspec::tfl_unset() else {
-    below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
-      m <- l[[band]]
-      if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
-    }))
-    parts <- list(left = left, center = center, right = right)
-    if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) {
-      tflspec::tfl_unset()
-    } else {
-      cells <- list()
-      for (k in names(parts)) {
-        v <- parts[[k]]
-        if (!is.null(v) && !is.na(v) && nzchar(v)) {
-          cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
-        } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
-          cells[k] <- list(tflspec::tfl_unset())
-        }
-      }
-      cells
-    }
+    .pgs_line_value(layers, band, line, list(left = left, center = center, right = right))
   }
   own <- layers$own
   m <- own[[band]]
