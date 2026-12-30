@@ -192,8 +192,8 @@ test_that("Add from a template writes the report with its template, the argument
     tpl_reopen(session, "T-ZZ-5")
     expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_tflspec_v1_t_summary__missing_row"', fixed = TRUE)
     # the template itself: one card above the steps
-    expect_match(add_text(output$tpl_card_head$html), "Write the processing into the report", fixed = TRUE)
-    expect_false(grepl("Write the processing into the report", add_text(output$tpl_card$html), fixed = TRUE))
+    expect_match(add_text(output$tpl_card_head$html), "Write the processing", fixed = TRUE)
+    expect_false(grepl("Write the processing", add_text(output$tpl_card$html), fixed = TRUE))
     expect_match(add_text(output$tpl_card_data$html), "Subject-level row", fixed = TRUE)
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
