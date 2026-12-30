@@ -20,8 +20,8 @@ skip_on_cran()
     output_id = "T1", analysis_id = c("AGE", "SEX"), method = c("continuous", "categorical"),
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
     variables = c("AGE", "SEX | TRT01A")), "analyses")
-  p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
-  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
+  p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   p
 }
 
