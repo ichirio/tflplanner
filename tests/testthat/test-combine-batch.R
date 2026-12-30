@@ -403,7 +403,7 @@ test_that("a table whose analysis failed in the run is \"failed\" here as it is 
   p <- new_planner()
   p <- add_output(p, "T-1", type = "table")
   p <- add_output(p, "T-2", type = "table")
-  p <- add_output(p, "F-1", type = "figure", process_code = "print(ggplot2::ggplot())")
+  p <- add_output(p, "F-1", type = "figure")
   p$ard$analyses <- .normalize_ard_sheet(data.frame(
     output_id = c("T-1", "T-2"), analysis_id = "N", method = "categorical", data = "adsl"), "analyses")
   p <- set_fig_ard_source(p, "F-1", "table:T-1")
