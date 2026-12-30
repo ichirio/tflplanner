@@ -29,6 +29,7 @@ test-e2e-programs.R,1,0.0
 test-e2e-template.R,1,0.0
 test-fig-ard.R,1,1.1
 test-fig-listing-data-part.R,1,0.0
+test-first-hierarchy.R,1,0.4
 test-first-table.R,1,5.4
 test-font-slots.R,1,0.6
 test-font.R,1,0.5
