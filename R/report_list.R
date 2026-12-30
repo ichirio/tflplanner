@@ -182,19 +182,56 @@ rename_output <- function(x, from, to) {
   e <- .toc_entries(r$p)
   own <- e[[from]]
   own$id <- to
+  origin <- r$p$spec$origin
   p <- .spec_set_output(r$p, from, NULL)
   p <- if (is.null(e[[to]])) {
     # (its entry in its place, with its own lines)
     e[[from]] <- own
     .put_report_as(.spec_set_toc(p, e, renamed = stats::setNames(to, from)), r$output, r$text, to)
   } else .put_in_toc(p, r, e[names(e) != from], own)
-  # a table renamed: the figures that read its ARD read it under the new id
+  # (it is still the report of the study as saved that it was, if it was one)
+  if (from %in% names(origin)) names(origin)[names(origin) == from] <- to
+  p$spec$origin <- origin
+  .ard_source_to(p, from, to)
+}
+
+# The figures that read the ARD of the table `from`: of `to`
+.ard_source_to <- function(p, from, to) {
   for (id in names(p$spec$outputs)) {
     o <- p$spec$outputs[[id]]
     if (!identical(o$page$report$ard_source, paste0("table:", from))) next
     o$page$report$ard_source <- paste0("table:", to)
     p <- .spec_set_output(p, id, o, page_only = TRUE)
   }
+  p
+}
+
+# The reports renamed since the study was saved, c(<saved id> = <id now>).
+# p$spec$origin, c(<id now> = <saved id>), says which report of the study as saved
+# each one is: all of them when the files were read or written
+# (.saved_origin()), one deleted is out of it (.spec_set_output()), a new one is
+# not in it, and rename_output() changes its name there
+.renames <- function(p) {
+  o <- p$spec$origin
+  o <- o[names(o) != o & names(o) %in% names(p$spec$outputs)]
+  if (length(o)) stats::setNames(names(o), o)
+}
+.saved_origin <- function(outputs) stats::setNames(nm = names(outputs))
+
+# A planner some reports of another state were put into (.put_units()), with the
+# renames (`renamed`: .renames()) as they are in it: one whose report is there
+# is kept, one whose report is named as before is not; the figures that read
+# the table follow
+.carry_renames <- function(p, renamed) {
+  for (from in names(renamed)) {
+    to <- renamed[[from]]
+    there <- c(from, to) %in% names(p$spec$outputs)
+    if (identical(there, c(FALSE, TRUE))) p <- .ard_source_to(p, from, to)
+    if (identical(there, c(TRUE, FALSE))) p <- .ard_source_to(p, to, from)
+  }
+  kept <- renamed[renamed %in% names(p$spec$outputs)]
+  o <- p$spec$origin
+  p$spec$origin <- c(o[!o %in% names(kept) & !names(o) %in% kept], stats::setNames(names(kept), kept))
   p
 }
 

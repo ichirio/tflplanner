@@ -140,6 +140,13 @@ test_that("it cannot be told whether the SPEC changed: that report does not run,
   b <- rp_said(run_batch(s, only = c(rp_id, "T-14-1-2")))
   expect_match(b$said, "Not run: programs/tfl/T-14-1-1.R", fixed = TRUE)
   expect_identical(unique(b$value$result$output_id), "T-14-1-2")
+  # (the run's end and its record name it, and so does the file its reports are combined in)
+  expect_identical(b$value$left_out, rp_id)
+  expect_match(b$value$output, "1 report(s) not run: T-14-1-1", fixed = TRUE, all = FALSE)
+  expect_identical(.run_left_out(b$value$batch), rp_id)
+  expect_message(x <- combine_batch(s), "1 report(s) the run left out: T-14-1-1.", fixed = TRUE)
+  expect_identical(x$not_run, rp_id)
+  expect_match(readLines(file.path(b$value$batch, "batch.txt")), "^Combined .*; not run: T-14-1-1", all = FALSE)
   expect_identical(readLines(g), y)
 })
 

@@ -45,13 +45,10 @@
   out
 }
 
-# Of the files `f`, those of the study's copy of its series
-.in_series_copy <- function(f) startsWith(as.character(f), paste0(tflspec::.study_path("series"), "/"))
-
 # A record with none of the copy's files (`now` has some), of an earlier
 # version: whether they changed cannot be told
 .copy_unrecorded <- function(rec, now) {
-  length(rec) > 0L && !any(.in_series_copy(names(rec))) && any(.in_series_copy(names(now)))
+  length(rec) > 0L && !any(.is_series_file(names(rec))) && any(.is_series_file(names(now)))
 }
 
 # The record against the files now: one row a file, its status same /
@@ -59,7 +56,7 @@
 .spec_diff <- function(rec, now) {
   rec <- rec %||% list()
   if (.copy_unrecorded(rec, now)) {
-    now <- structure(now[!.in_series_copy(names(now))], root = attr(now, "root"))
+    now <- structure(now[!.is_series_file(names(now))], root = attr(now, "root"))
   }
   # (a record of the version before tflspec #659 lists spec/codelists.yml,
   # which is no definition file now: its file, there or gone, is no change)
@@ -241,42 +238,6 @@
 
 # ----------------------------------------------------------- the decision
 
-# The parts of two studies that differ (the parts .study_parts() names)
-.changed_parts <- function(a, b) {
-  pa <- .study_parts(a)
-  pb <- .study_parts(b)
-  k <- union(names(pa), names(pb))
-  # (a column of nothing but blanks says what no column says: a template's
-  # condition rows have one, `events_from`, when no row names a dataset)
-  bare <- function(x) {
-    if (is.data.frame(x) && ncol(x)) x[vapply(x, function(v) !all(is.na(v)), NA)] else x
-  }
-  k[!vapply(k, function(n) identical(bare(pa[[n]]), bare(pb[[n]])), NA)]
-}
-
-# The reports a change touches: those whose rows of the changed sheets,
-# report row or figure design differ
-.changed_outputs <- function(a, b, parts) {
-  ids <- character()
-  rows <- function(d, id) if (is.null(d) || !"output_id" %in% names(d))
-    NULL else d[d$output_id %in% id, , drop = FALSE]
-  for (k in parts) {
-    if (startsWith(k, "fig:")) {
-      ids <- c(ids, sub("^fig:", "", k))
-      next
-    }
-    da <- .study_parts(a)[[k]]
-    db <- .study_parts(b)[[k]]
-    if (!is.data.frame(da) && !is.data.frame(db)) next
-    all_ids <- unique(c(da$output_id, db$output_id))
-    all_ids <- all_ids[!is.na(all_ids)]
-    for (id in all_ids) {
-      if (!.same_rows(rows(da, id), rows(db, id))) ids <- c(ids, id)
-    }
-  }
-  unique(ids)
-}
-
 # A study opened from its state `st`, the files compared with the record:
 # the result has `spec` (status same / touched / adopted / invalid, files,
 # parts, outputs, problems).  `full`: read every part (the first open of a
@@ -291,6 +252,15 @@
   # (read once, then recorded; what it finds changed is the copy's)
   unrecorded <- .copy_unrecorded(st$files, now)
   full <- full || unrecorded
+  # (files that do not read: the study as last saved, with the spec of the kept
+  # copy where that one reads -- what is changed meanwhile is merged by it once
+  # the files are mended.  One with none is said when it is needed: do_reload())
+  invalid <- function(problems, ...) {
+    # safe: a kept copy that does not read either is said by do_reload()
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
+    s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
+    s
+  }
   if (!full && !length(changed)) {
     # (the files are what the state was saved as: the spec they hold, in
     # step with the state's view.  One of an old form, which this tflspec
@@ -299,9 +269,7 @@
     a <- tryCatch(.spec_attach(s), tflspec_spec_form = function(e) e)
     if (inherits(a, "tflspec_spec_form")) {
       .old_names_check(s$path)
-      s$spec <- list(status = "invalid", files = diff, problems = .old_form_problems(a, s$path),
-                     old_form = TRUE)
-      return(s)
+      return(invalid(.old_form_problems(a, s$path), old_form = TRUE))
     }
     s <- a
     s$spec <- list(status = "same", files = diff)
@@ -318,81 +286,85 @@
   if (.has_errors(problems)) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(s$path)
     # (`not_changed`: the files are as they were, the packages are not)
-    s$spec <- list(status = "invalid", files = diff, problems = problems,
-                   old_form = isTRUE(attr(r, "old_form")),
+    return(invalid(problems, old_form = isTRUE(attr(r, "old_form")),
                    not_changed = length(st$files) > 0L && !length(changed),
-                   packages = .package_changes(st))
-    return(s)
+                   packages = .package_changes(st)))
   }
-  # (compared as they are first: a study its packages saved is mostly the
-  # same.  Files nobody changed, read by other packages: what differs is
-  # their reading, taken as it is, and no program is checked for it -- the
-  # whole of a study once an update, a few seconds)
-  n <- s
-  chg <- .changed_parts(n, r)
-  anew <- !length(changed) && .other_build(st)
-  # (a report read before whose template the packages installed now do not
-  # read, or no longer reads once the study's copy of its series changed -- a
-  # renewed one: its file and why, 8-4-8-1; the study stays as last saved)
-  if (length(chg) && (anew || unrecorded || any(.in_series_copy(changed)))) {
-    ids <- .changed_outputs(s, r, chg)
+  r <- .read_in_step(r)
+  # A report nobody changed whose template no longer reads -- by the packages
+  # installed now, or by the study's copy of its series, changed (a renewed
+  # one) -- is said, its file and why (8-4-8-1): the study stays as last saved
+  if (!length(changed) || any(.is_series_file(changed))) {
     where <- r$planner$spec$where
-    problems <- .unread_templates(r, setdiff(ids, names(where)[where %in% changed]))
-    if (.has_errors(problems)) {
-      s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = isTRUE(attr(problems, "old_form")),
-                     not_changed = TRUE, packages = .package_changes(st))
-      return(s)
+    unread <- .unread_templates(r, names(where)[!where %in% changed])
+    if (.has_errors(unread)) {
+      return(invalid(unread, old_form = isTRUE(attr(unread, "old_form")),
+                     not_changed = TRUE, packages = .package_changes(st)))
     }
   }
-  # (compared with the saved study as its files say it: the YAML's own way
-  # of saying the same definition is not a change)
-  if (length(chg) && !anew) {
-    n <- .yaml_normal(s)
-    chg <- .changed_parts(n, r)
-  }
-  # what changed, checked as an import is: its R cells, its figure
-  # designs, the programs of the reports it touches written and parsed
-  if (length(chg) && !anew) {
-    problems <- rbind(problems, .check_spec(.read_in_step(r), .changed_outputs(n, r, chg)))
-    if (.has_errors(problems)) {
-      s$spec <- list(status = "invalid", files = diff, problems = problems)
-      return(s)
-    }
-  }
-  if (!length(chg)) {
-    # opened and saved again, copied with other line ends: the same
-    # definition, a new fingerprint (no history entry, no notice)
-    s <- .spec_attach(s)
+  # Files nobody changed, read by other packages or for a state of an earlier
+  # form: their reading, taken as it is; no program is checked for it
+  # (a copy of the series not recorded by this build's own save: compared below)
+  if (!length(changed) && (!unrecorded || .state_is_old(st) || .other_build(st))) {
     .keep_draft_base(s$meta$study_id, home)
-    .write_state(s, home)
-    # (a state of an earlier version had no record: nothing to say)
-    s$spec <- list(status = if (length(changed) && !is.null(st$files))
-      "touched" else "same", files = diff)
-    return(.spec_said_keys(s))
-  }
-  out <- .changed_outputs(n, r, chg)
-  # the parts that changed taken in, the others kept as the study had them
-  inc <- .study_parts(r)
-  a <- s
-  for (k in chg) a <- .set_study_part(a, k, inc[[k]])
-  r <- .spec_attach(a)
-  .keep_draft_base(s$meta$study_id, home)
-  .write_state(r, home)
-  # (a state of an earlier form or of another build put right from files
-  # nobody changed: no notice)
-  if (anew || (!length(changed) && .state_is_old(st))) {
+    .write_state(r, home)
     r$spec <- list(status = "same", files = diff)
+    return(.spec_said_keys(r))
+  }
+  # (what changed in meaning, unit by unit, with what is answered together with
+  # it; a state of an earlier form, or whose lines do not read any more, does
+  # not say what the files were: the files that changed.  Whatever keeps the
+  # last save's own lines from being read: the files on disk do read)
+  was <- tryCatch(.study_of_state(st, s$path), error = function(e) {
+    message("tflplanner: the files as they were at the last save were not read: ", conditionMessage(e))
+    NULL
+  })
+  chg <- if (is.null(was)) {
+    paste0("file:", changed, recycle0 = TRUE)
+  } else {
+    u <- list(.study_units(was), .study_units(r))
+    all <- .changed_units(u[[1L]], u[[2L]])
+    whole <- .unit_wholes(all)
+    all[whole %in% whole[all %in% .changed_units(u[[1L]], u[[2L]], meaning = TRUE)]]
+  }
+  # (the copy of its series is no unit: a change of it is of the reports read
+  # with it, and cannot be left out)
+  copied <- if (!is.null(was) && (unrecorded || any(.is_series_file(changed)))) .copy_reports(was)
+  outputs <- if (is.null(was)) .files_reports(r, changed) else union(.unit_reports(chg), copied)
+  other <- length(chg) > 0L || length(copied) > 0L
+  # checked as an import is: its R cells, its figure designs, the programs of
+  # the reports it touches written and parsed
+  if (other) {
+    problems <- rbind(problems, .check_spec(r, intersect(outputs, names(r$planner$spec$outputs))))
+    if (.has_errors(problems)) return(invalid(problems))
+  }
+  .keep_draft_base(s$meta$study_id, home)
+  .write_state(r, home, history = other)
+  # (opened and saved again, copied with other line ends, a comment: the same
+  # definition, a new fingerprint)
+  if (!other) {
+    r$spec <- list(status = if (length(changed)) "touched" else "same", files = diff)
     return(.spec_said_keys(r))
   }
   files <- diff[diff$status != "same", , drop = FALSE]
   if (unrecorded) files[nrow(files) + 1L, ] <- list(tflspec::.study_path("series"), "changed", NA, NA)
   r$spec <- list(status = "adopted", files = files,
-                 parts = chg, outputs = out,
-                 problems = if (nrow(problems)) problems,
-                 # the study before: what a draft or unsaved changes were
-                 # made against (merged with .merge_parts())
-                 was = list(planner = s$planner, meta = s$meta))
+                 parts = chg, outputs = outputs, problems = if (nrow(problems)) problems,
+                 # the study before: what a part not taken in goes back to, or
+                 # why there is none
+                 was = if (length(chg)) was[c("planner", "meta")],
+                 no_was = if (is.null(was)) .no_text_msg(st, "adopt") else if (!length(chg)) .copy_read_msg)
   .spec_said_keys(r)
+}
+
+# The reports a change of the study's copy of its series reaches: those the
+# last save's own lines (`was`, .study_of_state()), read with the copy as it is
+# now, make other rows of
+.copy_reports <- function(was) {
+  now <- .planner_of_spec(was$planner$spec, was$meta)
+  # (both as a state gives them back)
+  now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(now)))))
+  .body_changed_reports(.planner_body(was$planner), .planner_body(now), own = TRUE)
 }
 
 # The reports `ids` of a study just read (`r`, .read_spec()) whose template
@@ -425,12 +397,13 @@
 # A study just read from its files (.read_spec()) with its view and its
 # spec in step, as .spec_attach() puts them: its programs are then made
 # from the spec read, not from a spec the bridge writes again from the view
-# (the whole study written to a temporary folder, read back).  A study
-# whose spec is already in step, or that has none, is as it is.
+# (the whole study written to a temporary folder, read back).  Also one the
+# reader has put in step (.planner_from_yaml()): it knows neither the study's
+# fields -- each save then bridged the whole study -- nor the study's lists a
+# report names.  A study with no spec is as it is.
 .read_in_step <- function(s) {
-  p <- s$planner
-  if (is.null(p$spec) || !is.null(p$spec$base)) return(s)
-  s$planner <- .spec_rebase(.spec_codelist_refs(p), s$meta)
+  if (is.null(s$planner$spec)) return(s)
+  s$planner <- .spec_rebase(.spec_codelist_refs(s$planner), s$meta)
   s
 }
 
@@ -444,93 +417,6 @@
   s$spec$problems <- rbind(s$spec$problems %||% .spec_problems(), kp)
   s$spec$keys <- TRUE
   s
-}
-
-# Three-way merge by part (#274 2.6): `mine` (a draft, a session's unsaved
-# changes) and `now` (the definition files taken in) were both made from
-# `base`.  A part only one side changed takes that side's value; a part
-# both changed differently is a conflict, left as `now` has it.  Returns
-# list(study = merged (now's path), mine_parts, conflicts).
-.merge_parts <- function(base, mine, now) {
-  b <- .study_parts(base)
-  m <- .study_parts(mine)
-  n <- .study_parts(now)
-  out <- now
-  conflicts <- character()
-  for (k in union(names(m), union(names(b), names(n)))) {
-    here <- !identical(m[[k]], b[[k]])
-    there <- !identical(n[[k]], b[[k]])
-    if (here && !there) {
-      out <- .set_study_part(out, k, m[[k]])
-    } else if (here && there && !identical(m[[k]], n[[k]])) {
-      conflicts <- c(conflicts, k)
-    }
-  }
-  out$planner <- .merge_spec_outputs(base$planner, mine$planner, out$planner)
-  list(study = out, conflicts = conflicts)
-}
-
-# The reports' spec (a template, its arguments) is not one of the parts, so
-# the merge above leaves it as `now` has it -- and a report only `mine` made
-# or changed would be written on save from its sheets, its template lost.
-# A report whose spec `mine` changed and `now` did not takes `mine`'s (a
-# report `mine` took out stays out, one both changed stays as `now` has it,
-# the conflict the parts already say); its rows of the view are made again
-# from it.  `now` is the merged planner.
-.merge_spec_outputs <- function(base, mine, now) {
-  if (is.null(mine$spec) || is.null(now$spec)) return(now)
-  bo <- base$spec$outputs
-  no <- now$spec$outputs
-  for (id in intersect(names(mine$spec$outputs), now$outputs$output_id)) {
-    o <- mine$spec$outputs[[id]]
-    if (identical(o, bo[[id]]) || !identical(no[[id]], bo[[id]])) next
-    now <- tryCatch(.spec_set_output(now, id, o), error = function(e) {
-      warning("The report ", id, "'s unsaved spec could not be kept: ",
-              conditionMessage(e), call. = FALSE)
-      now
-    })
-  }
-  now
-}
-
-# "Keep my unsaved changes" over a conflict: `keep` is the study with the
-# session's value of each conflicting part, but the reports' spec is not a
-# part, so a template report whose sheets are the session's would be written
-# from them on the next save, its template and arguments lost.  Such a
-# report (in `mine` and in `now`, one of the conflicting `parts`' reports,
-# its spec different between the two) takes `mine`'s spec; a report that is
-# not a template report is left as it is.  `now` is the merged study.
-.keep_mine_outputs <- function(keep, mine, now, parts) {
-  p <- keep$planner
-  if (is.null(mine$planner$spec) || is.null(p$spec)) return(keep)
-  for (id in .changed_outputs(now, mine, parts)) {
-    o <- mine$planner$spec$outputs[[id]]
-    if (is.null(.tpl_of(mine$planner, id)) || is.null(now$planner$spec$outputs[[id]]) ||
-        identical(o, now$planner$spec$outputs[[id]])) next
-    p <- tryCatch(.spec_set_output(p, id, o), error = function(e) {
-      warning("The report ", id, "'s unsaved spec could not be kept: ",
-              conditionMessage(e), call. = FALSE)
-      p
-    })
-  }
-  keep$planner <- p
-  keep
-}
-
-# The parts named for people: "titles (sheet)", "report list", "figure F-1"
-.part_labels <- function(parts) {
-  kind <- sub(":.*$", "", parts)
-  name <- sub("^[^:]*:", "", parts)
-  # (in the app's language: these are shown on the import screens)
-  out <- ifelse(kind == "sheet", sprintf(tr("%s (sheet)"), name),
-    ifelse(kind == "ard", sprintf(tr("%s (ARD)"), name),
-      ifelse(kind == "lf", sprintf(tr("%s (listings and figures)"), name),
-        ifelse(kind == "fig", sprintf(tr("figure %s"), name),
-          ifelse(kind == "meta", name, parts)))))
-  out[kind == "report"] <- sprintf(tr("report %s"), name[kind == "report"])
-  out[kind == "file"] <- name[kind == "file"]
-  out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
-  out
 }
 
 # ---------------------------------------------------------------- the API
@@ -597,11 +483,11 @@ write_spec <- function(study, home = tflplanner_home()) {
     s <- .adopt_spec(st, home, full = .state_is_old(st) || .other_build(st))
     return(save_study(s, home = home))
   }
-  s <- save_study(.study_from_state(st), home = home, spec = "overwrite")
-  # (the study's copy of its series is no save's to write back: it stays as it
-  # is, and the definition written is read with it, its programs made of that)
-  if (any(.in_series_copy(diff$file[diff$status != "same"]))) s <- save_study(reload_from_spec(s, home), home = home)
-  s
+  # (the study's copy of its series not written over, nor a save's to write: the
+  # definition written is read with it as it is, .view_of_copy())
+  why <- .no_write_back(st)
+  if (!is.null(why)) stop(why, call. = FALSE)
+  save_study(.study_of_state(st), home = home, spec = "overwrite")
 }
 
 #' @rdname reload_from_spec
@@ -1169,14 +1055,9 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   out <- s
   outputs <- character()
   if (!.has_errors(problems)) {
-    n <- .yaml_normal(s)
-    parts <- .changed_parts(n, r)
-    outputs <- .changed_outputs(n, r, parts)
-    if (anew) problems <- rbind(problems, .unread_templates(r, outputs))
-    inc <- .study_parts(r)
-    for (k in parts) out <- .set_study_part(out, k, inc[[k]])
-    out$planner$spec <- r$planner$spec
-    out <- .read_in_step(out)
+    out <- .read_in_step(r)
+    outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out), meaning = TRUE))
+    if (anew) problems <- rbind(problems, .unread_templates(r, names(r$planner$spec$outputs)))
   }
   attr(out, "problems") <- problems
   attr(out, "outputs") <- outputs
@@ -1202,6 +1083,8 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 # The reports (of the study `s`) whose own files are among `files`
 .files_reports <- function(s, files) {
   w <- s$planner$spec$where
+  # (the study's copy of its series: every report is read with it)
+  if (any(.is_series_file(files))) return(names(w))
   names(w)[w %in% files]
 }
 
@@ -1210,18 +1093,23 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 # there is no place to name: a file only one of them has, a text that does
 # not read, a change of comments alone
 .file_changes <- function(a, b, f) {
-  none <- function(note) structure(data.frame(place = character(), before = character(), after = character()),
-                                   note = note)
   have <- file.exists(file.path(c(a, b), f))
-  if (!all(have)) return(none(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
-                                      tr(if (have[2L]) "a new file" else "none"))))
-  x <- .yaml_leaves(file.path(a, f))
-  y <- .yaml_leaves(file.path(b, f))
-  if (is.null(x) || is.null(y)) return(none(tr("the file's text")))
-  k <- union(names(x), names(y))
-  if (identical(f, .study_file())) k <- setdiff(k, "updated")
+  if (!all(have)) return(.no_changes(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
+                                             tr(if (have[2L]) "a new file" else "none"))))
+  lines <- function(root) readLines(file.path(root, f), encoding = "UTF-8", warn = FALSE)
+  .text_changes(lines(a), lines(b), if (identical(f, .study_file())) "updated")
+}
+.no_changes <- function(note) {
+  structure(data.frame(place = character(), before = character(), after = character()), note = note)
+}
+# ... between two texts of a file (`not`: places left out)
+.text_changes <- function(was, now, not = NULL) {
+  x <- .yaml_leaves(was)
+  y <- .yaml_leaves(now)
+  if (is.null(x) || is.null(y)) return(.no_changes(tr("the file's text")))
+  k <- setdiff(union(names(x), names(y)), not)
   k <- k[!vapply(k, function(n) identical(x[n], y[n]), NA)]
-  if (!length(k)) return(none(tr("comments, order or form only")))
+  if (!length(k)) return(.no_changes(tr("comments, order or form only")))
   data.frame(place = k, before = unname(x[k]), after = unname(y[k]), stringsAsFactors = FALSE)
 }
 
@@ -1237,7 +1125,10 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 # A YAML file's values as text, each named by its place ("template: x_label",
 # "codelists: RACE: WHITE: label"): an item of a list by its id, value or
 # name, else by its number.  NULL: the file does not read
-.yaml_leaves <- function(f) {
+.yaml_leaves <- function(lines) {
+  f <- tempfile("tflplanner-leaves", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  .write_lf(lines, f)
   y <- tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
   if (is.null(y)) return(NULL)
   walk <- function(v, at) {
@@ -1256,23 +1147,44 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   out
 }
 
-# What a part is on each side, in a few words -- the rows of a sheet, a
-# value -- so the person importing can tell what taking the copy's version
-# would do (the copy may be older than the study)
-.part_summary <- function(cur, inc, parts) {
-  a <- .study_parts(cur)
-  b <- .study_parts(inc)
+# What a part is on each side, in a few words -- the places that differ, or the
+# two values --, so that the person can tell what taking it in would do ("":
+# the list's order, which its name says)
+.part_summary <- function(a, b, parts) {
+  lines <- function(x) {
+    if (.is_report_unit(x)) x$text else if (is.list(x)) strsplit(.unit_yaml(x), "\n", fixed = TRUE)[[1L]] else x
+  }
   one <- function(x) {
-    if (is.data.frame(x)) return(sprintf(tr(if (nrow(x) == 1L) "%d row" else "%d rows"), nrow(x)))
     if (is.null(x) || (length(x) == 1L && is.na(x))) return(tr("none"))
     if (is.character(x) && length(x) == 1L) {
       return(if (nchar(x) > 40L) paste0(substr(x, 1L, 37L), "...") else x)
     }
-    if (is.list(x)) return(tr("its settings"))
-    paste(x, collapse = ", ")
+    if (is.list(x)) tr("its settings") else paste(x, collapse = ", ")
   }
-  vapply(parts, function(k) sprintf("%s \u2192 %s", one(a[[k]]), one(b[[k]])),
-         "", USE.NAMES = FALSE)
+  vapply(parts, function(k) {
+    if (identical(k, .order_unit)) return("")
+    x <- a[[k]]
+    y <- b[[k]]
+    file <- identical(.unit_kind(k), "file")
+    if (!is.null(x) && !is.null(y) && (file || (is.list(x) && is.list(y)))) return(.file_summary(.text_changes(lines(x), lines(y))))
+    if (file) x <- y <- NULL
+    sprintf("%s \u2192 %s", one(x), one(y))
+  }, "", USE.NAMES = FALSE)
+}
+
+# The choices of the parts to take in, for a study `s` just taken in (its
+# `spec`: .adopt_spec()): one for what is answered together, its value the
+# first of its parts
+.adopt_choices <- function(s) {
+  parts <- s$spec$parts
+  u <- list(.study_units(s$spec$was), .study_units(s))
+  whole <- .unit_wholes(parts)
+  by <- split(parts, factor(whole, unique(whole)))
+  label <- vapply(by, function(k) {
+    sm <- unique(.part_summary(u[[1L]], u[[2L]], k))
+    paste(c(.part_names(k), if (any(nzchar(sm))) paste(sm[nzchar(sm)], collapse = "; ")), collapse = ": ")
+  }, "")
+  stats::setNames(vapply(by, `[[`, "", 1L, USE.NAMES = FALSE), label)
 }
 
 #' @rdname export_spec_files
@@ -1364,24 +1276,25 @@ import_spec_files <- function(study, path, parts = NULL,
 # was opened (status "adopted"): the parts `take` stay, the others go back
 # to what the study was.  The files as they are (the changed ones) are
 # kept in spec/.backup/ first, so nothing is lost either way.  All parts
-# taken: nothing to do.
+# taken: nothing to do.  (A part taken takes what is answered with it.)
 .apply_adoption <- function(s, take, home = tflplanner_home()) {
   was <- s$spec$was
   parts <- s$spec$parts
-  if (is.null(was) || !length(setdiff(parts, take))) return(s)
+  if (!length(setdiff(parts, take))) return(s)
+  if (is.null(was)) stop(s$spec$no_was, call. = FALSE)
+  before <- .study_units(was)
+  whole <- .unit_wholes(parts)
+  take <- parts[whole %in% whole[parts %in% take]]
+  left <- setdiff(parts, take)
+  if (!length(left)) return(s)
   backup <- .back_up_spec(s$path)
   base <- s
   base$spec <- NULL
-  base$planner <- was$planner
-  base$meta <- was$meta
-  cur <- .yaml_normal(base)
-  inc <- .study_parts(s)
-  for (k in intersect(take, parts)) base <- .set_study_part(base, k, inc[[k]])
-  base <- .spec_kept_taken(base, cur, s, parts, intersect(take, parts))
+  k <- setdiff(left, .order_unit)
+  base <- .put_units(base, stats::setNames(before[k], k), attr(before, "ids"), .order_unit %in% left)
   out <- save_study(base, home = home, spec = "overwrite")
   out$backup <- backup
-  out$spec <- list(status = "imported", parts = intersect(take, parts),
-                   outputs = s$spec$outputs)
+  out$spec <- list(status = "imported", parts = take, outputs = s$spec$outputs)
   out
 }
 
