@@ -120,9 +120,7 @@
 }
 
 # ... with a SPEC: the reports' objects, the study's own parts and the keys of
-# the TOC's lines the form changed; the rows are made from them.  A report
-# that shares its file with others is not written as an object: its rows are
-# those of `p0` again.
+# the TOC's lines the form changed; the rows are made from them
 .form_spec_back <- function(now, p0, mine) {
   p0 <- .spec_in_step(p0)
   mine <- .spec_in_step(mine)
@@ -132,10 +130,6 @@
     o1 <- mine$spec$outputs[[id]]
     o <- x$spec$outputs[[id]]
     if (identical(o0, o1) || is.null(o)) next
-    if (!.has_own_file(x, id)) {
-      x <- .ard_rows_from(x, p0, id)
-      next
-    }
     # (no object before the form: none again, or one with no data when
     # something else was written into it since)
     if (is.null(o0) && !identical(o, o1)) {
