@@ -7,10 +7,7 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   suppressMessages(save_study(suppressMessages(open_study("SAMPLE-01", home = home)), home = home))
   tpl <- function(p) Filter(function(i) !is.null(.tpl_of(p, i)), p$outputs$output_id)[[1L]]
   footnote <- function(p, text) {
-    f <- sheet_rows(p, "footer", "T-14-3-1")
-    f$output_id <- NULL
-    f$left[1] <- text
-    set_sheet_rows(p, "footer", "T-14-3-1", f)
+    .pgs_set_line(p, "T-14-3-1", "footer", "1", left = text)
   }
   as_said <- function(p, meta) {
     u <- .study_units(list(planner = .study_spec_keys(p), meta = meta))

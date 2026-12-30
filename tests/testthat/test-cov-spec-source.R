@@ -4,7 +4,7 @@
 
 cov_src_study <- function(id = "CS-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "A title"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "A title")
   suppressMessages(new_study(id, planner = p, title = "Coverage study"))
 }
 

@@ -365,10 +365,8 @@ test_that("the variables shown: written as the row filter, read back; the user's
   expect_null(.hidden_vars_read("p >= 0.05"))
   # the program: the ARD as it is, the variable's rows filtered out
   p <- sample_planner()
-  tb <- sheet_rows(p, "tables", "T-14-1-1")
-  tb$output_id <- NULL
-  tb$keep_where <- .hidden_vars_write("AGE")
-  q <- set_sheet_rows(p, "tables", "T-14-1-1", tb)
+  q <- .spec_set_item(p, "T-14-1-1", "plan_filter",
+                      list(where = tflspec::tfl_r(.hidden_vars_write("AGE"))))
   code <- paste(program_code(q, "T-14-1-1"), collapse = "\n")
   expect_match(code, 'plan_filter(!variable %in% "AGE")', fixed = TRUE)
   expect_true("plan_filter" %in% fns_of(builder_items(q, "T-14-1-1")))
@@ -769,10 +767,8 @@ test_that("builder_read() tells where each order comes from; a key column's fact
   expect_identical(st$level_from$SEX$source, "codelist")
   expect_null(st$level_from[["AGE"]])
   # no own levels: the report's code list's, as tflspec writes it
-  vr <- sheet_rows(p, "variables", "T-14-1-1")
-  vr$levels <- NA_character_
-  vr$output_id <- NULL
-  q <- set_sheet_rows(p, "variables", "T-14-1-1", vr)
+  expect_true(all(is.na(sheet_rows(p, "variables", "T-14-1-1")$levels)))
+  q <- p
   # (the arms of the sample's code list, the ARD's factor the other way round)
   cl <- .codelist_order(sheet_rows(p, "codelists", "T-14-1-1"), "TRT01A")
   expect_length(cl, 2L)

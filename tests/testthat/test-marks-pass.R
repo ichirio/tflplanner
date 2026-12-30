@@ -80,7 +80,7 @@ test_that("reports with no ARD are no error of a pass: it is kept, and an edit o
     asked <<- ids
     real(study, ids, ard)
   })
-  s$planner <- set_sheet_rows(s$planner, "titles", "T1", data.frame(line = "1", center = "A title"))
+  s$planner <- .pgs_set_line(s$planner, "T1", "titles", "1", center = "A title")
   expect_silent(now <- .report_marks_next(s, was = was))
   expect_identical(asked, "T1")
   expect_false(is.null(now$files))

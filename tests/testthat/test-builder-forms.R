@@ -81,9 +81,7 @@ test_that("an Overall Response table: the stack's subgroups as the rows, no bloc
   skip_on_cran()
   p <- sample_planner()
   id <- "T-14-1-1"
-  tb <- own_tables(p, id)
-  tb$stack <- "subgroup = ALL, SEX, AGEGR1"
-  p <- set_sheet_rows(p, "tables", id, tb)
+  p <- .spec_set_item(p, id, "normalize_ard", list(stack = list(subgroup = c("ALL", "SEX", "AGEGR1"))))
   st <- builder_read(p, id)
   # the stack's keys are offered to the rows
   expect_true(all(c("subgroup", "subgroup_level") %in% st$layer_choices))
