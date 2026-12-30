@@ -211,11 +211,12 @@ test_that("what is kept is never old: the SPEC, tflspec's options or its build c
   expect_true(known())
   # a title, at the same size and time
   f <- file.path(s$path, "spec", "outputs", "DM.yml")
-  was <- readLines(f)
+  # (its bytes: writeLines() gives other line ends on Windows)
+  was <- readBin(f, "raw", file.size(f))
   at <- file.mtime(f)
-  writeLines(sub("^kind: table", "kind: figure", was), f)
+  writeLines(sub("^kind: table", "kind: figure", readLines(f)), f)
   expect_false(known())
-  writeLines(was, f)
+  writeBin(was, f)
   Sys.setFileTime(f, at)
   expect_true(known())
   # a file added
@@ -303,8 +304,15 @@ test_that("the Runs tab's dialog: what is kept is shown with it, no SPEC read an
   fake_run(s$path, b, ids = c("DM", "VS", "AE"), status = c("OK", "OK", "Error"),
            files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
+  # a report the run was asked for and left out
+  cat("Not run  : AE\n", file = file.path(s$path, "runs", b, "batch.txt"), append = TRUE)
   s <- open_study(s$path)
   .spec_titles(s$path)
+  said <- list()
+  testthat::local_mocked_bindings(showNotification = function(ui, ..., type = "default") {
+    said[[length(said) + 1L]] <<- list(text = paste(as.character(ui), collapse = ""), type = type)
+    invisible("id")
+  }, .package = "shiny")
   # (the combining has ended when the app first looks, as a slow machine has
   # it: the app takes the result itself, whenever it comes)
   start <- .combine_bg_start
@@ -342,6 +350,8 @@ test_that("the Runs tab's dialog: what is kept is shown with it, no SPEC read an
     expect_length(taken, 1L)
     expect_null(taken[[1L]]$error)
     expect_identical(taken[[1L]]$included$output_id, c("VS", "DM"))
+    expect_match(said[[length(said)]]$text, "2 reports in combined.rtf. 1 report(s) left out of the run: AE.", fixed = TRUE)
+    expect_identical(said[[length(said)]]$type, "warning")
     # (and the job forgotten)
     expect_length(grep(paste0(" ", b, "$"), ls(.combine_jobs)), 0L)
   })
