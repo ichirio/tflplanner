@@ -999,10 +999,10 @@
     }, places = places, param_ui = param_ui, ask = ask,
     written = c(.written_in(rv$p$spec$study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
-  # (the report's data: written; `redraw` FALSE: the cards stay as they
-  # are, a field typed in keeps its focus)
-  tpl_dc_write <- function(id, data, redraw = TRUE) {
-    p2 <- guarded(.write_report_population(rv$p, id, output = .dcard_put(rv$p$spec$outputs[[id]], data)))
+  # (the report with its own data: or analyses, `make(o)`, written; `redraw`
+  # FALSE: the cards stay as they are, a field typed in keeps its focus)
+  tpl_own_write <- function(id, make, redraw = TRUE) {
+    p2 <- guarded(.write_report_population(rv$p, id, output = make(rv$p$spec$outputs[[id]])))
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
@@ -1011,6 +1011,7 @@
     bump()
     invisible(TRUE)
   }
+  tpl_dc_write <- function(id, data, redraw = TRUE) tpl_own_write(id, function(o) .dcard_put(o, data), redraw)
   tpl_dc_row <- function(st, cid) Find(function(r) identical(r$cid, cid), st$rows)
   # one field of a card: its key written (an echo of what was drawn is no
   # change, .dcard_set())
@@ -1371,6 +1372,9 @@
     missing_alert <- tpl_missing_alert(Filter(function(x) identical(x$step, part),
                                               tpl_field_items(tp$name, miss, prm_all)))
     none <- !any(sec_of %in% part) && is.null(dcard)
+    # (the analysis step: the report's own analyses after the arguments,
+    # R/srv_analysis_card.R)
+    added <- if (part == "ard") shiny::isolate(acard_ui(id, kind))
     # (a template with no page arguments: no card, the step is the page's)
     if (none && part == "page") return(NULL)
     # (a step the template puts nothing in: no card, the step starts
@@ -1379,7 +1383,7 @@
     # stays, to say which and why, plan 18.2)
     if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
                                     .tpl_conditions(p, id, part))) {
-      return(NULL)
+      return(added)
     }
     # (the data step: a frame a data row, the step's arguments in their
     # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
@@ -1391,7 +1395,7 @@
       return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
         class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
     }
-    bslib::card(
+    card <- bslib::card(
       class = "mb-2 border-primary",
       bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
       # (its argument rows as far apart as a card's fields: .5rem)
@@ -1406,6 +1410,7 @@
         # one is left out: plan 18.2)
         cond,
         if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step."))))
+    if (is.null(added)) card else shiny::tagList(card, added)
   }
   # ... and the template's own card, above the steps (NULL: none)
   tpl_head_make <- function(id) {
@@ -1460,7 +1465,8 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-primary",
           onclick = "Shiny.setInputValue('tpl_to_code', Math.random(), {priority: 'event'})",
-          paste0(t("Write the processing into the report"), " (tfl_template_to_spec)")),
+          title = t("Writes the template's processing into the report, to change it there (tfl_template_to_spec())."),
+          t("Write the processing")),
         shiny::div(
           class = "dropdown",
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",
