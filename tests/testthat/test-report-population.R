@@ -12,7 +12,7 @@ pop_planner <- function() {
   p$ard$populations <- .normalize_ard_sheet(data.frame(
     population_id = c("SAF", "ITT"), dataset = "ADSL",
     where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"")), "populations")
-  p
+  rows_planner(p)
 }
 
 test_that("a report's analysis set makes the data of its subjects, once", {
@@ -50,6 +50,7 @@ test_that("a report's analysis set changed: its analyses move to the new set's d
     data = c("adae_saf", NA, "adae_ser"), denominator = c("adsl_saf", NA, NA),
     dataset = c(NA, "ADSL", NA), population_id = c(NA, "SAF", NA),
     variables = c("AEDECOD", "SEX", "AEDECOD")), "analyses")
+  p <- rows_planner(p)
   q <- set_report_population(p, "T1", "ITT")
   a <- q$ard$analyses
   expect_identical(a$data[1L], "adae_itt")
@@ -346,6 +347,7 @@ has_study_set_ids <- function() {
 
 test_that("the sets a report is offered are the study's registered ones; none registered, none offered and said (review M3)", {
   p <- pop_planner()
+  p$spec <- NULL
   # no YAML spec, no data catalog: the sets are not known -- the sheet's, as before
   r <- .study_set_rows(p)
   expect_identical(r$population_id, c("SAF", "ITT"))
@@ -409,6 +411,8 @@ test_that("a listing's analysis set is its data's: the report list and the listi
 
 test_that("a listing's set is changed and cleared in a planner with no SPEC too", {
   p <- add_output(pop_planner(), "L1", type = "listing")
+  # (the view alone, as a planner read from a state's rows is)
+  p$spec <- NULL
   p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", population_id = "SAF"))
   expect_null(p$spec)
   q <- set_report_population(p, "L1", "ITT")
@@ -431,7 +435,8 @@ test_that("a listing's set has one reader: its row's own, else the report list's
   lf <- .lf_with_report_set(p, "L1")
   expect_identical(lf$listings$population_id[lf$listings$output_id == "L1"], "ITT")
   # a row of an analysis data: that data's set, nothing added
-  p <- set_lf_rows(p, "listings", "L1", data.frame(data = "adae_x"))
+  p <- set_analysis_data(p, "L1", "adae_x", from = "ADAE")
+  p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", data = "adae_x"))
   lf <- .lf_with_report_set(p, "L1")
   expect_true(is.na(lf$listings$population_id[lf$listings$output_id == "L1"]))
   # a table: the report list's alone

@@ -41,7 +41,7 @@ test_that("1-7-1-1: study_codelists() tells the series', the changed, the added 
   expect_identical(sca_row(p, "SEX")$variables, "ADSL.SEX")
   # the reports with a list of their own
   expect_match(sca_row(p, "SEX")$own_list, "T-14-1-1", fixed = TRUE)
-  expect_error(study_codelists(new_planner()), "no definition")
+  expect_error(study_codelists(.empty_view()), "no definition")
 })
 
 test_that("1-7-1-1: study_codelist() gives a list's values in order, their labels, and which the series has", {
