@@ -36,6 +36,7 @@ test-header-tokens.R,1,0.8
 test-need-pkg.R,1,0.7
 test-planner.R,1,0.1
 test-remove-analysis.R,1,0.0
+test-run-end.R,1,4.0
 test-save-widths.R,1,1.0
 test-settings-speed.R,1,5.0
 test-srv-add-report-args.R,1,14.3
