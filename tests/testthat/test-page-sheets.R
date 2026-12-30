@@ -161,7 +161,7 @@ test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set
   p <- add_output(new_planner(), "T1", population = "SAF")
   p$ard$populations <- .normalize_ard_sheet(data.frame(
     population_id = "SAF", dataset = "ADSL", where = 'SAFFL == "Y"'), "populations")
-  p <- rows_planner(p)
+  p <- set_report_population(rows_planner(p), "T1", "SAF")
   q <- .with_population_tokens(p)
   expect_identical(page_tokens_from(q, "T1")$value, .pop_label(p, "SAF"))
   # not written to the planner's sheets
