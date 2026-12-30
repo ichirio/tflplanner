@@ -47,6 +47,7 @@
   }
   p <- .planner_from_spec(sp$study, sp$outputs)
   p$spec <- sp
+  p$spec$copy <- .study_series_md5(root)
   # (the view made from the object, in step with it: the program of a report is the object's
   # -- a `program:` its file says is used -- whichever way the planner was made)
   .spec_ensure(p)
@@ -348,7 +349,7 @@
 # planner in step just before the files are written (what they were is
 # read then).
 .save_yaml_spec <- function(p, meta, root, own = function(rel) FALSE,
-                            before_write = NULL, kept = NULL) {
+                            before_write = NULL) {
   whole <- is.null(p$spec)
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
@@ -357,12 +358,7 @@
   }
   # (and its copy of its series, the folder's: a planner read from its
   # state -- an import, write_spec() -- has no spec to say it)
-  # (edits that are some reports' own rows alone: those reports bridged
-  # alone, their files and TOC entries the only ones taken -- a save bridged
-  # every report again, 4-6 s, #1203 G3; .spec_sync() bridges whole itself
-  # when anything else differs)
-  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root,
-                  only = if (!whole) .spec_ahead_reports(p))
+  p <- .spec_sync_ahead(p, meta, codelists = scl, dir = if (whole) root)
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
@@ -370,7 +366,6 @@
   if (whole) {
     p <- .spec_keep_file_blocks(p, root)
     if (.has_yaml_spec(root)) p <- .spec_keep_study_files(p, root)
-    p <- .spec_put_kept(p, kept)
   }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
   if (is.function(before_write)) before_write(p)
@@ -392,42 +387,29 @@
     files <- rbind(files, .style_save_edits(root, p$style_edits))
     p$style_edits <- NULL
   }
+  # (the programs written next are of the copy as it is written now)
+  p <- .view_of_copy(p, meta, root)
+  # (what is saved is what the next renames are renamed from)
+  p$spec$origin <- .saved_origin(p$spec$outputs)
   attr(files, "planner") <- p
   files
 }
 
-# A study as its YAML spec would read back: its planner written by tflspec
-# (a folder of its own) and read again -- the same definition in the way
-# the files say it (rows in the TOC's order, the content's own form), to
-# compare the files with (outside edits, imports)
-.yaml_normal <- function(s) {
-  tmp <- tempfile("tflplanner-normal")
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  p <- tryCatch({
-    # (the study's code lists, which a report's `list` cell names: the
-    # spec's, else the folder's -- a study read from its state has no spec yet)
-    st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
-    # (written beside the study's copy of its series, as the bridge writes:
-    # a report's template and style are that copy, tflspec#1078.  A study
-    # read from its state has no spec yet: its folder's copy)
-    pp <- s$planner
-    if (is.null(pp$spec)) pp$spec <- list(study = list(dir = s$path))
-    sr <- .bridge_seed(pp, tmp, .planner_series(pp))
-    tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
-                                                  company = st$options$tokens),
-                                  tmp, overwrite = TRUE, series = sr$series)
-    .study_spec_keys(.planner_from_yaml(tmp))
-  }, error = function(e) NULL)
-  if (!is.null(p)) {
-    attr(p, "not_converted") <- NULL
-    # (the study's own spec stays its own)
-    p$spec <- s$planner$spec
-    # (the app's own settings pass through no sheet: they stay as saved)
-    own <- intersect(.study_app_only_settings, names(s$planner$study))
-    if (length(own)) p$study[own] <- s$planner$study[own]
-    s$planner <- p
+# Is a file (its path in the study) one of the study's copy of its series?
+.is_series_file <- function(f) startsWith(as.character(f), paste0(study_layout()[["spec"]], "/series/"))
+
+# The planner whose view is read with the study's copy of its series as it is
+# now: one read with another (a value of the copy saved now, another session's
+# save, the last save written back) is read again from its spec, its analyses
+# and values being the copy's
+.view_of_copy <- function(p, meta, root) {
+  if (is.null(p$spec)) return(p)
+  now <- .study_series_md5(root)
+  if (!is.null(p$spec$copy) && !identical(p$spec$copy, now)) {
+    p <- .put_other_edits(.planner_of_spec(.spec_in_step(p, meta)$spec, meta), .other_edits(p))
   }
-  s
+  p$spec$copy <- now
+  p
 }
 
 # The planner without the spec texts of the study's copy of its series
@@ -437,120 +419,8 @@
 .spec_drop_series_text <- function(p, rels = NULL) {
   tx <- p$spec$text
   if (is.null(tx)) return(p)
-  pre <- paste0(study_layout()[["spec"]], "/series/")
-  drop <- startsWith(names(tx), pre)
+  drop <- .is_series_file(names(tx))
   if (!is.null(rels)) drop <- drop & names(tx) %in% rels
   if (any(drop)) p$spec$text <- tx[!drop]
-  p
-}
-
-# The reports' files for a planner with no spec, of the reports its view has
-# not changed since the study was read from its state (`study$spec_kept`:
-# `text`, the template reports' files as the state has them, `body`, the
-# view then): list by report id of file and lines; NULL when there are none.
-# The other reports' files are the study folder's, where it has them as the
-# last save wrote them (`same`: those files, relative to the folder), but
-# for the reports `spec_kept$changed` (.spec_kept_taken()).  A view that
-# differs by more than reports' own rows (the list of reports, the study's
-# rows) keeps none.
-.spec_kept_texts <- function(study, same = character()) {
-  k <- study$spec_kept
-  if (is.null(k)) return(NULL)
-  now <- .planner_body(study$planner)
-  gone <- if (identical(now, k$body)) character() else .rows_changed_ids(now, k$body)
-  if (is.null(gone)) return(NULL)
-  out <- k$text[setdiff(names(k$text), gone)]
-  for (id in setdiff(now$outputs$output_id, c(names(k$text), gone, k$changed))) {
-    f <- paste0(tflspec::.study_path("outputs"), "/", id, ".yml")
-    if (f %in% same) {
-      out[[id]] <- list(file = f, lines = readLines(file.path(study$path, f), encoding = "UTF-8", warn = FALSE))
-    }
-  }
-  if (length(out)) out
-}
-
-# The study `s` (from its state, no spec) with the parts `take` of `inc`, the
-# study as its files changed outside say it, put in: its `spec_kept` with
-# those files for the reports that are now as `inc` has them.  Written from
-# the sheets, a template report was written out as its items, its template
-# lost.  `cur`: the study the parts that differ, `parts`, were told from.  A
-# report with a part taken and another not is written from the sheets.
-.spec_kept_taken <- function(s, cur, inc, parts, take) {
-  sp <- inc$planner$spec
-  left <- .changed_outputs(cur, inc, setdiff(parts, take))
-  text <- .spec_kept_texts(s) %||% list()
-  for (id in setdiff(.changed_outputs(cur, inc, take), left)) {
-    rel <- unname(sp$where[id])
-    if (is.na(rel) || sum(sp$where == rel) != 1L) next
-    text[[id]] <- list(file = rel, lines = sp$text[[rel]])
-  }
-  # (the folder's files are `inc`'s: not those of the parts left, nor one
-  # changed outside in what no part shows -- a label the TOC says too)
-  out <- names(sp$where)[sp$where %in% inc$spec$files$file]
-  s$spec_kept <- list(text = text, body = .planner_body(s$planner), changed = union(left, out))
-  s
-}
-
-# A report's rows of a sheet the same in two views, column by column by name:
-# the order of a sheet's columns, and a column another report alone brings
-# (empty here: conditions and ards have a column a key), change no report
-.same_rows <- function(a, b) {
-  if (is.null(a) || is.null(b)) return(identical(a, b))
-  nrow(a) == nrow(b) && all(vapply(union(names(a), names(b)), function(n) {
-    if (is.null(a[[n]])) all(is.na(b[[n]])) else if (is.null(b[[n]])) all(is.na(a[[n]])) else identical(a[[n]], b[[n]])
-  }, NA))
-}
-
-# The reports whose own rows differ between two views: in a sheet with an
-# `output_id` column, or a report's figure design.  What is not a report's
-# (the study's rows, another sheet) is not looked into: a template report's
-# file does not change with it.  NULL: no report can be said to be the same.
-.rows_changed_ids <- function(a, b) {
-  ids <- character()
-  ok <- TRUE
-  walk <- function(da, db, fig = FALSE) {
-    if (is.data.frame(da) || is.data.frame(db)) {
-      if (!is.data.frame(da) || !is.data.frame(db)) {
-        if (!identical(da, db)) ok <<- FALSE
-        return()
-      }
-      if (!"output_id" %in% names(da) && !"output_id" %in% names(db)) return()
-      if (!"output_id" %in% names(da) || !"output_id" %in% names(db)) {
-        ok <<- FALSE
-        return()
-      }
-      for (i in setdiff(unique(c(da$output_id, db$output_id)), NA_character_)) {
-        ra <- da[da$output_id %in% i, , drop = FALSE]
-        rb <- db[db$output_id %in% i, , drop = FALSE]
-        if (!.same_rows(ra, rb)) ids <<- c(ids, i)
-      }
-    } else if (is.list(da) && is.list(db)) {
-      for (n in union(names(da), names(db))) {
-        if (fig && !identical(da[[n]], db[[n]])) ids <<- c(ids, n)
-        else if (!fig) walk(da[[n]], db[[n]], fig = identical(n, "fig_designs"))
-      }
-    }
-  }
-  walk(a, b)
-  if (ok) unique(ids)
-}
-
-# A planner with no spec, written whole: for each report in `kept`
-# (.spec_kept_texts()) the file as it was saved -- its
-# template, its arguments, its own data rows, page and cards -- in the place
-# of the expanded items the sheets bridge.
-.spec_put_kept <- function(p, kept) {
-  if (is.null(p$spec) || !length(kept)) return(p)
-  for (id in names(kept)) {
-    rel <- unname(p$spec$where[id])
-    if (is.na(rel) || !identical(rel, kept[[id]]$file) || is.null(p$spec$outputs[[id]])) next
-    f <- tempfile(fileext = ".yml")
-    writeLines(kept[[id]]$lines, f, useBytes = TRUE)
-    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
-    unlink(f)
-    if (is.null(o) || !identical(o$id, id)) next
-    p$spec$text[[rel]] <- kept[[id]]$lines
-    p$spec$outputs[[id]] <- o
-  }
   p
 }

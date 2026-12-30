@@ -34,9 +34,9 @@
 .tpl_none_wrap <- function(w, input_id, type, prm, none, t = identity) {
   if (!.tpl_none_ok(prm)) return(w)
   if (type %in% .tpl_none_selects) {
-    q <- htmltools::tagQuery(w)
-    q$addClass("tpl-none-sel")
+    w <- .tpl_none_class(w, "tpl-none-sel")
     if (none) {
+      q <- htmltools::tagQuery(w)
       sel <- q$find("select")
       # (shiny writes a select's options as one piece of HTML: "(none)" put
       # in front of it, the selected mark moved to it)
@@ -46,37 +46,48 @@
       item <- as.character(shiny::tags$option(value = .none_word, selected = NA, t(.none_word)))
       sel$empty()$append(shiny::HTML(paste(item, old, sep = "
 ")))
-      q$resetSelected()
+      w <- q$resetSelected()$allTags()
     }
     row <- shiny::div(
       class = "none-row",
       .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)))
-    return(htmltools::tagList(q$allTags(), row))
+    return(htmltools::tagList(w, row))
   }
   if (!type %in% .tpl_none_buttons) return(w)
-  q <- htmltools::tagQuery(w)
   if (identical(type, "table")) {
     # (the note and the button inside the field: an edit of the table takes the note off)
-    return(q$addClass("tpl-tbl-field")$append(shiny::div(
+    return(htmltools::tagAppendChild(.tpl_none_class(w, "tpl-tbl-field"), shiny::div(
       class = "none-row",
       .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
-      shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word))))$allTags())
+      shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word)))))
   }
   if (identical(type, "flag")) {
-    q$addClass("tpl-flag-field")
+    w <- .tpl_none_class(w, "tpl-flag-field")
   } else if (none) {
+    q <- htmltools::tagQuery(w)
     if (type %in% c("list", "lines")) {
       q$find("textarea")$empty()$append(t(.none_word))
     } else {
       inp <- q$find("input")$removeAttrs(c("value", if (identical(type, "number")) "type"))
       inp$addAttrs(value = t(.none_word), type = if (identical(type, "number")) "text")
     }
+    w <- q$allTags()
   }
   row <- shiny::div(
     class = "none-row",
     .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
     if (identical(type, "flag")) shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word)))
-  htmltools::tagList(q$allTags(), row)
+  htmltools::tagList(w, row)
+}
+# (htmltools::tagQuery() walks the whole field, a third of the time of drawing
+# it: only for what is inside it.  The class goes into the one there is: a second
+# one would have the attributes written in another order)
+.tpl_none_class <- function(w, class) {
+  if (!inherits(w, "shiny.tag")) return(htmltools::tagQuery(w)$addClass(class)$allTags())
+  all <- paste(c(htmltools::tagGetAttribute(w, "class"), class), collapse = " ")
+  w$attribs <- w$attribs[!(names(w$attribs) %in% "class" & duplicated(names(w$attribs)))]
+  w$attribs$class <- all
+  w
 }
 
 # A switch drawn for a "(none)" is off, and says FALSE as it is drawn (and

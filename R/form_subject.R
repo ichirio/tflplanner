@@ -91,7 +91,11 @@
     covered[kind] = true;
     wantAt = asks;
     $('[data-rp-forms=' + kind + ']').prop('inert', true);
-    if (kind === 'report') $('body').addClass('rp-choosing');
+    if (kind === 'report') {
+      $('body').addClass('rp-choosing');
+      // (the busy mark at once: .updating_js)
+      if (window.rpRingNow) window.rpRingNow();
+    }
     if (!slow) slow = setInterval(late, 1000);
     late.since = late.since || Date.now();
     askSoon();
@@ -291,7 +295,7 @@
       return;
     }
     // (nor Shiny's own words, .clientdata_...: which outputs are in sight)
-    if (/^([.]|rp_form_|rp_kick$)/.test(e.name)) return;
+    if (/^([.]|rp_form_|rp_(kick|settle)$)/.test(e.name)) return;
     delete stamps[e.name];
     if (e.binding && /tabInput|Tab/i.test(e.binding.name || '')) return;
     var el = e.el && e.el.jquery ? e.el[0] : e.el;

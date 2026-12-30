@@ -339,6 +339,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
+  # (its setup code read now: a series with none stops here)
+  setup_code(study = src_series$dir, series = series)
   .make_dir(path)
   for (d in study_layout()) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
@@ -349,7 +351,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
   .study_series_copy(path, series, src_series$dir)
   .study_own_files_copy(planner$spec$study$dir, path, study_id, p)
-  for (m in if (!is.null(planner)) .study_copy_left(planner)) message(m)
+  for (m in if (is.null(planner)) .home_setup_left(series, std) else .study_copy_left(planner)) message(m)
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
@@ -360,7 +362,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
-    .write_state(s, home)
+    .write_state(s, home, history = FALSE)
   }
   invisible(s)
 }
@@ -394,11 +396,36 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 # The series a new study starts from, as a select: tflspec's series, the
 # first chosen (a study is made with one: there is no "none")
-.series_select_input <- function(id, t = identity, width = NULL) {
-  nm <- .series_names()
-  shiny::selectInput(id, with_tip(t("Template series"), t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")),
-                     choices = stats::setNames(nm, nm), selected = if (length(nm)) nm[[1L]],
-                     width = width)
+# `fixed`: the series the study gets whatever is chosen, shown and not to be
+# changed, with the reason `why` in the help
+.series_select_input <- function(id, t = identity, width = NULL, fixed = NULL, why = NULL) {
+  nm <- fixed %||% .series_names()
+  help <- t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")
+  w <- shiny::selectInput(id, with_tip(t("Template series"), paste(c(why, help), collapse = " ")),
+                          choices = stats::setNames(nm, nm), selected = if (length(nm)) nm[[1L]],
+                          selectize = is.null(fixed), width = width)
+  if (is.null(fixed)) w else htmltools::tagQuery(w)$find("select")$addAttrs(disabled = NA)$allTags()
+}
+
+# The New study dialog's series: a choice for an empty study and the AI
+# sample; the sample study's own; a copied study's, which `output$ns_series_copied`
+# (.series_copied_input()) shows
+.new_study_series_ui <- function(t = identity) {
+  shiny::tagList(
+    shiny::conditionalPanel("input.ns_from == 'empty' || input.ns_from == 'ai_sample'",
+                            .series_select_input("ns_series", t, width = "100%")),
+    shiny::conditionalPanel("input.ns_from == 'sample'",
+                            .series_select_input("ns_series_sample", t, width = "100%", fixed = .sample_series,
+                                                 why = t("The sample study is made with this series."))),
+    shiny::conditionalPanel("input.ns_from == 'study'", shiny::uiOutput("ns_series_copied")))
+}
+# (a study with no copy of a series: the new one's is chosen)
+.series_copied_input <- function(path, t = identity) {
+  have <- .study_series_in(path)
+  if (length(have)) {
+    .series_select_input("ns_series_kept", t, width = "100%", fixed = have,
+                         why = t("The new study gets the copied study's series, as it is there."))
+  } else .series_select_input("ns_series_src", t, width = "100%")
 }
 
 # The names of tflspec's template series (tflspec::tfl_series_list()), the
@@ -420,10 +447,27 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
       .spec_is_view_dir(dir)) {
     return(list(dir = NULL, series = character()))
   }
+  s <- .study_series_in(dir)
+  list(dir = if (length(s)) dir, series = s)
+}
+# ... of a study folder
+.study_series_in <- function(dir) {
   root <- .series_copy_root(dir)
   s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
-  list(dir = if (length(s)) dir, series = s)
+  s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
+}
+
+# A study uses one series: a folder with several (copied in by hand) is not
+# opened (`tflplanner_several_series`), nothing says which its reports use
+.check_one_series <- function(dir) {
+  s <- .study_series_in(dir)
+  if (length(s) > 1L) {
+    .stop_said(paste("The study folder %s has several template series: %s. A study uses one:",
+                     "leave the one its reports use in spec/series/, move the others out of the study,",
+                     "then open it again."),
+               dir, paste(s, collapse = ", "), class = "tflplanner_several_series")
+  }
+  invisible(s)
 }
 
 # A new study's copy of its series: the study copied from's copy as it is
@@ -544,17 +588,26 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
             class = "rtfstudy")
 }
 
+# (the study's fields and its view; its spec is its files'.  `refused`: the ids of
+# the reports whose program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
   s <- .new_study(st$path, meta, .planner_from_state(st))
-  # (the template reports' files as the last save wrote them, and the view
-  # they were saved with: what a write of the spec from this state puts
-  # back for a report the view has not changed, .spec_kept_texts())
-  s$spec_kept <- list(
-    text = lapply(st$spec_text %||% list(), function(e) list(file = as.character(e$file),
-                                                             lines = as.character(unlist(e$lines)))),
-    body = .planner_body(s$planner))
+  s$refused <- as.character(unlist(st$refused))
+  s
+}
+
+# The study as its state has it, whatever its folder's files say now: with
+# the spec of the files' text it was saved with.  NULL: a state of an earlier
+# form, which has none
+.study_of_state <- function(st, root = st$path) {
+  if (!length(st$text)) return(NULL)
+  s <- .study_from_state(st)
+  s$path <- root
+  s$planner$spec <- .spec_from_text(st$text, root)
+  s$planner$spec$copy <- st$copy
+  s$planner <- .spec_rebase(s$planner, s$meta)
   s
 }
 
@@ -584,6 +637,7 @@ open_study <- function(study, home = tflplanner_home()) {
   if (moved) st$path <- normalizePath(study, "/")
   # (a study opened by its ID: its folder's save that did not finish)
   if (!is_dir) .check_unfinished_save(st$path)
+  .check_one_series(st$path)
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once

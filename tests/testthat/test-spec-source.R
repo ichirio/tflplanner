@@ -42,7 +42,8 @@ test_that("a save records each definition file's fingerprint", {
   s <- spec_study()
   st <- .read_state("SP-1", home)
   expect_identical(st$format, .state_format)
-  expect_setequal(names(st$files), .spec_files_yaml(s$path))
+  # (and each file of the study's copy of its series, which its reports are read with)
+  expect_setequal(names(st$files), c(.spec_files_yaml(s$path), .series_copy_files(s$path)))
   expect_true(all(c("study.yml", "spec/toc.yml", "spec/outputs/T-1.yml",
                     "spec/outputs/T-2.yml") %in% names(st$files)))
   expect_identical(st$files[["spec/outputs/T-1.yml"]]$md5,
@@ -68,7 +69,7 @@ test_that("a direct edit that reads is taken in on open", {
   expect_message(o <- open_study("SP-1"), "changed outside tflplanner")
   expect_identical(o$spec$status, "adopted")
   expect_identical(o$spec$files$file, "spec/outputs/T-1.yml")
-  expect_true("sheet:titles" %in% o$spec$parts)
+  expect_identical(o$spec$parts, "report:T-1")
   expect_identical(o$spec$outputs, "T-1")
   expect_identical(sheet_rows(o$planner, "titles", "T-1")$center, "New title")
   # the copy follows: the next open is the same, the old state in history
@@ -162,13 +163,13 @@ test_that("a state of an earlier version reads the files once, an earlier edit k
   s <- spec_study()
   f <- .state_file("SP-1", home)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  st$files <- NULL
-  st$format <- 1L
+  st$text <- NULL
+  st$format <- 3L
   writeLines(.json(st), f)
   # unchanged: read once, recorded, nothing to say
   expect_no_message(o <- open_study("SP-1"))
   expect_identical(o$spec$status, "same")
-  expect_false(is.null(.read_state("SP-1", home)$files))
+  expect_setequal(names(.read_state("SP-1", home)$text), .spec_files_yaml(s$path))
   # an edit made before the upgrade is taken in, not written over
   st$files <- NULL
   writeLines(.json(st), f)
@@ -275,7 +276,7 @@ template_report <- function(id = "T-TPL", args = list(by = "TRT01A", categorical
 # the app's reload: the files read, `mine` merged over them, then a save
 merge_and_save <- function(base, mine, home) {
   now <- suppressMessages(reload_from_spec(base$meta$study_id, home))
-  m <- .merge_parts(base, mine, now)
+  m <- .merge_studies(base, mine, now)
   if (length(m$conflicts)) return(list(m = m))
   saved <- suppressMessages(save_study(m$study, base = now, fill_widths = TRUE, home = home))
   list(m = m, saved = saved, now = now)
@@ -364,7 +365,7 @@ test_that("a report changed in the files and in the app is still a conflict", {
                                  data.frame(line = "1", center = "Mine title"))
   edit_title(base, "Outside title", id = id)
   r <- merge_and_save(base, mine, home)
-  expect_true("sheet:titles" %in% r$m$conflicts)
+  expect_identical(r$m$conflicts, paste0("report:", id))
   # (the files' spec of the report is not replaced by the app's)
   expect_identical(r$m$study$planner$spec$outputs[[id]]$page$titles[["1"]]$center, "Outside title")
 })
@@ -406,10 +407,10 @@ test_that("a report the files added stays, with the unsaved report kept", {
 
 # ---- "Keep my unsaved changes" in a conflict keeps a template report's spec ----
 # (do_reload(): the study of "keep mine" = the merge with the conflicting
-# parts taken from the session; .keep_mine_outputs() carries the spec too)
+# units taken from the session, .merge_studies()'s `mine`)
 
 # a template report saved, then changed in the app (a title and an argument)
-# and in its file (a title and another argument): the titles sheet conflicts
+# and in its file (a title and another argument): the report conflicts
 conflict_setup <- function(home, id = "T-TPL") {
   s <- merge_study(home)
   s$planner <- .spec_add_output(s$planner, template_report(), label = "Demographics",
@@ -426,11 +427,9 @@ conflict_setup <- function(home, id = "T-TPL") {
   o$template$args$continuous <- "WEIGHT"
   tflspec::tfl_write_output(o, f)
   now <- suppressMessages(reload_from_spec(base$meta$study_id, home))
-  m <- .merge_parts(base, mine, now)
-  expect_true("sheet:titles" %in% m$conflicts)
-  mine2 <- m$study
-  for (k in m$conflicts) mine2 <- .set_study_part(mine2, k, .study_parts(mine)[[k]])
-  list(base = base, mine = mine, now = now, m = m, mine2 = mine2)
+  m <- .merge_studies(base, mine, now)
+  expect_identical(m$conflicts, paste0("report:", id))
+  list(base = base, now = now, m = m)
 }
 save_choice <- function(study, now, home) {
   suppressMessages(save_study(study, base = now, fill_widths = TRUE, home = home))
@@ -439,8 +438,7 @@ save_choice <- function(study, now, home) {
 test_that("keeping my changes in a conflict keeps the template report's template", {
   home <- spec_home()
   x <- conflict_setup(home)
-  # without the carry the spec is the files' (the bug)
-  keep <- .keep_mine_outputs(x$mine2, x$mine, x$m$study, x$m$conflicts)
+  keep <- x$m$mine
   expect_identical(.tpl_of(keep$planner, "T-TPL")$args$continuous, "AGE")
   expect_identical(.tpl_of(keep$planner, "T-TPL")$name, "tflspec_v1/t_dm_baseline")
   save_choice(keep, x$now, home)
@@ -470,17 +468,15 @@ test_that("a plain report in a conflict is kept as before", {
                                  data.frame(line = "1", center = "Mine title"))
   edit_title(base, "Outside title", id = id)
   now <- suppressMessages(reload_from_spec(base$meta$study_id, home))
-  m <- .merge_parts(base, mine, now)
-  mine2 <- m$study
-  for (k in m$conflicts) mine2 <- .set_study_part(mine2, k, .study_parts(mine)[[k]])
-  keep <- .keep_mine_outputs(mine2, mine, m$study, m$conflicts)
-  expect_identical(keep, mine2)
+  m <- .merge_studies(base, mine, now)
+  save_choice(m$mine, now, home)
+  expect_identical(tflspec::tfl_read_output(report_file(base, id))$page$titles[["1"]]$center, "Mine title")
 })
 
 test_that("a report outside the conflict keeps what the merge gave it", {
   home <- spec_home()
   x <- conflict_setup(home)
-  # a second template report changed only in the app: .merge_spec_outputs() took it
+  # a second template report changed only in the app: the merge took it
   s <- x$base
   s$planner <- .spec_add_output(s$planner, template_report("T-TP2"), label = "Demographics",
                                 population = "SAF")
@@ -495,11 +491,9 @@ test_that("a report outside the conflict keeps what the merge gave it", {
   o$page$titles[["1"]]$center <- "Outside title"
   tflspec::tfl_write_output(o, f)
   now <- suppressMessages(reload_from_spec(base$meta$study_id, home))
-  m <- .merge_parts(base, mine, now)
+  m <- .merge_studies(base, mine, now)
   expect_identical(.tpl_of(m$study$planner, "T-TP2")$args$continuous, "HEIGHT")
-  mine2 <- m$study
-  for (k in m$conflicts) mine2 <- .set_study_part(mine2, k, .study_parts(mine)[[k]])
-  keep <- .keep_mine_outputs(mine2, mine, m$study, m$conflicts)
+  keep <- m$mine
   expect_identical(.tpl_of(keep$planner, "T-TP2")$args$continuous, "HEIGHT")
   expect_identical(keep$planner$spec$outputs[["T-TP2"]], m$study$planner$spec$outputs[["T-TP2"]])
 })
@@ -521,20 +515,4 @@ test_that("a save that stops part way writes nothing, and the next save is not s
   # the files are the record's: the next save goes through
   suppressMessages(save_study(o))
   expect_identical(sheet_rows(open_study("SP-1")$planner, "titles", "T-1")$center, "New title")
-})
-
-test_that("a column of blanks on both sides is no change; a column emptied from outside, or one side's alone, is one", {
-  both <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = NA_character_))
-  gone <- list(`ard:conditions` = data.frame(a = c("x", "y")))
-  full <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = c("ADAE", NA)))
-  emptied <- list(`ard:conditions` = data.frame(a = c("x", "y"), events_from = NA_character_))
-  testthat::local_mocked_bindings(.study_parts = function(x) x)
-  # (blank on one side, missing on the other: the same definition)
-  expect_identical(.changed_parts(both, gone), character())
-  expect_identical(.changed_parts(gone, both), character())
-  # (values in the saved study, every cell blank in the file now: a change)
-  expect_identical(.changed_parts(full, emptied), "ard:conditions")
-  expect_identical(.changed_parts(emptied, full), "ard:conditions")
-  # (values on one side, no such column on the other: a change)
-  expect_identical(.changed_parts(full, gone), "ard:conditions")
 })

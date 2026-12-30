@@ -18,17 +18,20 @@ save_study(
 \item{home}{tflplanner's home.}
 
 \item{base}{The study as it was opened (or last saved) by whoever saves
-now.  Given it, the save merges: a part (the study fields, the report
-list, each sheet, each sheet of the ARD definition ...) this person did
-not change keeps what is saved now -- someone else may have changed
-it -- and a part both changed differently is a conflict that stops the
-save (class \code{tflplanner_conflict}).
+now.  Given it, the save merges: a part (a study field, a key of a
+study-wide file, a report) this person did not change keeps what is
+saved now -- someone else may have changed it --, a report both changed
+in different places has both changes, and one both changed in the same
+place is a conflict that stops the save (class \code{tflplanner_conflict}).
 
 The definition files are the study's source (#274): a save never writes
 over one changed outside tflplanner since it last wrote or read them.
 Such a save stops (class \code{tflplanner_spec_changed}, its \code{files} the
 files changed): open the study again, or \code{\link[=reload_from_spec]{reload_from_spec()}}, to take
-the files in; or write them back from the last save (\code{\link[=write_spec]{write_spec()}}).}
+the files in; or write them back from the last save (\code{\link[=write_spec]{write_spec()}}).
+A study whose files do not read (open as it was last saved) is not
+saved either (class \code{tflplanner_spec_invalid}): put them right, then
+\code{\link[=reload_from_spec]{reload_from_spec()}}.}
 
 \item{spec}{\code{"check"} (the default) stops when a definition file was
 changed outside tflplanner; \code{"overwrite"} writes over it, after copying

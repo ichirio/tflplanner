@@ -15,9 +15,10 @@
   hda_of <- function(id) {
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp)) return(NULL)
-    prm <- .tpl_params(tp$name)
-    a <- names(prm)[vapply(prm, .tpl_is_header, NA)][1L]
-    if (is.na(a)) return(NULL)
+    # (none too when the template is not there)
+    a <- names(Filter(.tpl_is_header, .tpl_params(tp$name)))
+    if (!length(a)) return(NULL)
+    a <- a[1L]
     list(id = id, name = tp$name, a = a, args = tp$args, iid = tpl_iid(tp$name, a))
   }
   hda_fid <- function(iid) function(x) paste0(iid, "__", x)
@@ -36,31 +37,39 @@
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
-    if (isTRUE(pv$waiting)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
   })
-  hda_seen <- shiny::reactiveVal(NULL)
+  # (only while the step it is drawn in is open: till then the header stays
+  # the one read last, and is no one's to write, hda_write())
+  hda_seen <- function(h) !isTRUE(tpl_late()) || step_open(.tpl_arg_section(h$name, h$a))
   # (before the header is read below)
-  shiny::observe(hda_seen(hda_page()), priority = 1)
-  shiny::observe({
+  hda_src <- .changed_only(function() {
     h <- hda_of(current())
-    hda_seen()
+    if (is.null(h)) return(NULL)
+    if (!hda_seen(h)) return(shiny::isolate(hda_src()))
+    c(h, list(page = hda_page()))
+  }, priority = 1)
+  # (no reader of `ver` itself: it would run again for its own draw)
+  hda_draw <- function() hda$ver <- shiny::isolate(hda$ver) + 1L
+  shiny::observe({
+    h <- hda_src()
     if (is.null(h)) {
-      hda_was$args <- NULL
+      hda_was$src <- NULL
       hda$key <- NULL
       return()
     }
-    now <- list(h$id, h$name, h$args, hda_seen())
-    if (identical(now, hda_was$args)) return()
-    hda_was$args <- now
+    # (what this designer wrote itself)
+    if (identical(h, hda_was$src)) return()
+    hda_was$src <- h
     # (a report just opened: read once, with its table's columns)
-    hda_was$wait <- identical(hda_seen(), "waiting")
+    hda_was$wait <- identical(h$page, "waiting")
     if (hda_was$wait) {
       hda$lines <- hda$sel <- hda_was$typed <- NULL
       hda$key <- h$iid
-      hda$ver <- hda$ver + 1L
+      hda_draw()
       return()
     }
-    f <- tryCatch(.header_arg_read(rv$p, h$id, h$args[[h$a]]), error = function(e) e)
+    f <- tryCatch(.header_arg_read(shiny::isolate(rv$p), h$id, h$args[[h$a]]), error = function(e) e)
     hda_was$id <- h$id
     hda_was$error <- if (inherits(f, "error")) .error_text(f, t)
     hda_was$keys <- f$keys
@@ -81,7 +90,7 @@
     hda$lines <- if (is.null(tab) || hda_was$old_page) lines else has
     hda$sel <- NULL
     hda$key <- h$iid
-    hda$ver <- hda$ver + 1L
+    hda_draw()
   })
   hda_ui <- function(iid) {
     id <- hda_fid(iid)
@@ -160,7 +169,7 @@
   # columns need is not written: said, and drawn as it was
   hda_write <- function(lines, draw = FALSE, sel = NULL) {
     h <- hda_of(current())
-    if (is.null(h) || isTRUE(hda_was$wait) || !identical(h$iid, hda$key)) return()
+    if (is.null(h) || isTRUE(hda_was$wait) || !identical(h$iid, hda$key) || !identical(h$id, hda_was$src$id)) return()
     cells <- .header_list(header_write(lines))
     if (!identical(cells, hda_was$cells)) {
       fit <- tryCatch(.header_arg_fit(rv$p, h$id, h$args, h$a, cells), error = function(e) e)
@@ -170,7 +179,7 @@
           "warning")
         # (its fields say it until they are drawn again: refused once)
         hda_was$refused <- cells
-        hda$ver <- hda$ver + 1L
+        hda_draw()
         return()
       }
       args <- h$args
@@ -183,7 +192,7 @@
       hda_was$cells <- cells
       hda_was$typed <- lines
       hda_was$names <- attr(fit$header, "lines")
-      hda_was$args <- list(h$id, h$name, hda_of(h$id)$args, hda_seen())
+      hda_was$src <- c(hda_of(h$id), list(page = hda_src()$page))
       if (flip) draw <- TRUE
       hda_was$edited <- !is.null(args[[h$a]])
     }
@@ -191,7 +200,7 @@
       hda_was$typed <- NULL
       hda$lines <- lines
       hda$sel <- sel
-      hda$ver <- hda$ver + 1L
+      hda_draw()
     }
   }
   hda_in <- function(x) if (!is.null(hda$key)) input[[hda_fid(hda$key)(x)]]

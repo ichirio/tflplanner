@@ -108,19 +108,10 @@
     kinds <- .stat_kinds(kind)
     if (identical(.std_ard_methods()$call[match(r$method, .std_ard_methods()$method)],
                   "(subjects)")) kinds <- "categorical"
-    cat <- .std_ard_statistics(kinds)
-    cat <- cat[!duplicated(cat$statistic), , drop = FALSE]
+    cat <- .stat_labels(kinds, t)
     have <- if (identical(r$method, r0$method)) .split_bar(r0$statistics) else
       character()
     extra <- setdiff(have, cat$statistic)
-    # the catalog's labels in the app's language ("stat-label:<label>" in
-    # the translations; as they are when there is none)
-    cat$label <- vapply(cat$label, function(l) {
-      if (is.na(l)) return(l)
-      k <- paste0("stat-label:", l)
-      v <- t(k)
-      if (identical(v, k)) l else v
-    }, "", USE.NAMES = FALSE)
     ch <- lapply(split(cat, factor(cat$group, levels = unique(cat$group))),
                  function(g) stats::setNames(as.list(g$statistic),
                                              paste0(g$statistic, " \u2014 ",
@@ -528,10 +519,10 @@
     if (is.null(a) || !nrow(a)) return(NULL)
     tryCatch(tflspec::tfl_ard_conditions(a), error = function(e) NULL)
   })
-  # an analysis's items of the review (its row of `analyses`): its errors,
-  # and what to check (the subjects per group counted twice among them)
+  # an analysis's items of the review's rules (its row of `analyses`): its
+  # errors, and what to check (the subjects per group counted twice among them)
   st_problems <- function(tg, id, level = "error") {
-    r <- review_now()
+    r <- report_review(tg)
     if (is.null(r) || !nrow(r)) return(character())
     k <- r$sheet == "analyses" & !is.na(r$output_id) & r$output_id == tg &
       r$row == id & r$level %in% level

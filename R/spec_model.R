@@ -69,7 +69,7 @@
   kp <- attr(study, "key_problems")
   attr(study, "key_problems") <- NULL
   list(study = study, outputs = outputs, text = text,
-       where = where, base = NULL, meta = NULL, key_problems = kp)
+       where = where, base = NULL, meta = NULL, key_problems = kp, origin = .saved_origin(outputs))
 }
 
 # tflspec::tfl_sheets_from_spec() with the template reports expanded first
@@ -83,7 +83,10 @@
     # (a code report, which names its kind's style, is its items already:
     # as tflspec's own expanding leaves it, PR-3b)
     if (!.names_template(o, study$dir)) return(o)
-    tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
+    full <- tryCatch(tflspec::tfl_template_to_spec(o, study), error = identity)
+    if (inherits(full, "error")) return(o)
+    .keep_header_cols(study$dir, o, full)
+    full
   })
   # (what the sheets cannot hold is the view's loss only: a save keeps the
   # spec's own text for whatever the edits do not change (.spec_sync()),
@@ -205,6 +208,7 @@
 .spec_attach <- function(s) {
   sp <- tryCatch(.spec_load(s$path), error = .old_form_reraise)
   s$planner$spec <- sp
+  if (!is.null(sp)) s$planner$spec$copy <- .study_series_md5(s$path)
   # (a report's list that is one of the study's: its rows as the study's
   # lists are now -- spec/defaults.yml read again, R/codelist_refs.R)
   s$planner <- .spec_codelist_refs(s$planner)
@@ -257,14 +261,8 @@
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
     have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
   }
-  # (several series in one study are on hold, canon 12-05, not designed out:
-  # the sheets' bridge takes one series, so it stops here, naming them)
-  if (length(have$series) > 1L) {
-    stop("The study copies several series (", paste(have$series, collapse = ", "),
-         "): the planner works with a study of one series for now. Keep the copy the ",
-         "reports use under spec/series/ and move the others out of the study.", call. = FALSE)
-  }
   if (length(have$series)) {
+    .check_one_series(have$dir)
     return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
                 own = TRUE))
   }
@@ -694,7 +692,7 @@
     # updated, by which tflplanner
     sy <- file.path(now$dir, .study_file())
     if (.study_file() %in% changed && file.exists(sy)) {
-      more <- list(created = meta$created %||% format(Sys.Date()),
+      more <- list(created = meta$created %||% sp$study$study$created %||% format(Sys.Date()),
                    updated = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                    tflplanner = as.character(utils::packageVersion("tflplanner")))
       lines <- now$text[[.study_file()]]
@@ -1196,13 +1194,17 @@
 
 # The spec with the view's edits in it (NULL: the planner has none)
 #
-# (read, never saved: a view ahead of its spec by some reports' own rows
-# alone has those reports bridged alone, as .code_spec() -- the page step's
-# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
-# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+  .spec_sync_ahead(p, meta)$spec
+}
+
+# .spec_sync() with only what is ahead bridged: a view ahead of its spec by some
+# reports' own rows alone has those reports bridged alone (the whole study took
+# 3.5 s at each edit or save of one report, #1203); .spec_sync() bridges whole
+# itself when the cut cannot hold.  (`...`: its other arguments)
+.spec_sync_ahead <- function(p, meta, ...) {
+  .spec_sync(p, meta, ..., only = if (identical(.spec_meta(meta), p$spec$meta)) .spec_ahead_reports(p))
 }
 
 # The reports a planner's view is ahead of its spec by, when it is by their
@@ -1253,7 +1255,10 @@
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
   d <- .series_copy_root(dir)
   if (!dir.exists(d)) return(NULL)
-  f <- sort(list.files(d, recursive = TRUE, full.names = TRUE))
+  .files_state(sort(list.files(d, recursive = TRUE, full.names = TRUE)))
+}
+# (files as they are now, by name, size and time)
+.files_state <- function(f) {
   fi <- file.info(f, extra_cols = FALSE)
   paste(f, fi$size, as.numeric(fi$mtime))
 }
@@ -1261,9 +1266,9 @@
 # A report resolved, kept for the next reader of the same one: the page
 # step's sample asked for it three times at each edit (its table, its
 # tokens, its orientation; #1203).  Key as .spec_items()'s.  One keep for
-# every reader -- the preview, the template's cards, the data card (it asks
-# for the report without its own rows) --, of the last few reports: another
-# report opened and this one again is not worked out again.
+# every reader -- the preview, the template's cards, the scope of the cards,
+# the data card (it asks for the report without its own rows) --, of the last
+# few reports: another report opened and this one again is not worked out again.
 .resolved_cache <- new.env(parent = emptyenv())
 .resolved_last <- function(output, study) {
   copy <- .series_copy_state(study$dir)
@@ -1279,7 +1284,9 @@
   hit <- NULL
   for (x in k) if (identical(x$key, key)) hit <- x
   if (is.null(hit) || (again && inherits(hit$value, "error"))) {
-    hit <- list(key = key, value = tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))
+    # safe: a kept answer says a warning to its first reader only, whoever that is; the run says them
+    hit <- list(key = key, value = suppressWarnings(suppressMessages(
+      tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))))
   }
   .resolved_cache$kept <- utils::head(c(list(hit), Filter(function(x) !identical(x$key, key), k)), 12L)
   if (inherits(hit$value, "error")) stop(hit$value)
@@ -1419,6 +1426,7 @@
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
     sp$where <- sp$where[names(sp$where) != output_id]
+    sp$origin <- sp$origin[names(sp$origin) != output_id]
     sp$text[[rel]] <- NULL
   } else {
     if (!inherits(output, "tfl_output") || !identical(output$id, output_id)) {
@@ -1588,8 +1596,10 @@
 # alone (a row of a sheet with an output_id, a report's figure design):
 # their ids; NULL when anything else differs too (the study's rows, a
 # sheet's columns, the list of reports or its order) or nothing does.  A
-# sheet the same in both is not looked into.
-.body_changed_reports <- function(a, b) {
+# sheet the same in both is not looked into.  `own`: the reports' ids whatever
+# else differs (a view edited keeps the study's rows no report uses any more,
+# which reading it again leaves out)
+.body_changed_reports <- function(a, b, own = FALSE) {
   if (is.null(a) || is.null(b)) return(NULL)
   own_id <- function(o) {
     o <- as.character(o)
@@ -1615,10 +1625,10 @@
     }
     identical(rest(da), rest(db))
   }
-  if (!identical(names(a), names(b))) return(NULL)
+  if (!own && !identical(names(a), names(b))) return(NULL)
   # (a report added or gone, or the reports in another order: the study's
   # list of reports, spec/toc.yml, differs -- no report's own rows)
-  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
+  if (!own && !identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
   for (g in names(a)) {
     if (identical(a[[g]], b[[g]])) next
     if (identical(g, "fig_designs")) {
@@ -1628,14 +1638,17 @@
       next
     }
     if (is.data.frame(a[[g]])) {
-      if (!one(a[[g]], b[[g]])) return(NULL)
+      if (!one(a[[g]], b[[g]]) && !own) return(NULL)
       next
     }
-    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) {
+      if (own) next
+      return(NULL)
+    }
     for (s in names(a[[g]])) {
       # (a column that one report's rows need is no difference of the others')
       d <- .sheet_optional_even(list(a[[g]][[s]], b[[g]][[s]]), s)
-      if (!one(d[[1L]], d[[2L]])) return(NULL)
+      if (!one(d[[1L]], d[[2L]]) && !own) return(NULL)
     }
   }
   if (length(ids)) unique(ids)

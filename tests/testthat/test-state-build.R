@@ -163,8 +163,8 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
-    expect_setequal(rv$study$spec$parts, c("report list", "sheet:tables"))
-    session$setInputs(adopt_parts = "report list", adopt_ok = 1)
+    expect_setequal(rv$study$spec$parts, c("entry:T-14-1-2", "report:T-14-1-3"))
+    session$setInputs(adopt_parts = "entry:T-14-1-2", adopt_ok = 1)
     expect_false(is.null(rv$spec_merge))
     # the question open, time passes (the draft's own pause is 2 s)
     session$elapse(10000)
@@ -209,6 +209,93 @@ test_that("8-4-8-1: a report whose template the packages installed now cannot re
     expect_no_match(h, "Update the packages", fixed = TRUE)
     expect_no_match(h, "spec_writeback", fixed = TRUE)
   }))
+})
+
+# the kept state as another build or an earlier form left it, `file` (its path
+# in the study) as it is now taken for what the app wrote
+.sb_other <- function(x, file = NULL, format = NULL) {
+  f <- .state_file("SAMPLE-01", x$home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$made_by$tflspec <- "0.0.1"
+  if (!is.null(format)) st$format <- format
+  if (!is.null(file)) st$files[[file]] <- as.list(.spec_fingerprints(x$path)[[file]])
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+}
+
+test_that("8-4-8-1: a template report with a required value not given yet is unfinished, not unread", {
+  x <- .sb_study()
+  s <- .sb_open(x)
+  unfinished <- function(p, id, args) .spec_add_output(p, tflspec::tfl_output(id, "figure",
+    template = .tpl_write_args(list(name = "tflspec_v1/f_rate_plot"), args)))
+  # (one by its template's rule, row_var or events; one by a required argument)
+  s$planner <- unfinished(s$planner, "F-RULE", list(from = "ADAE", population = "SAF", by = "TRT01A", ref_group = "Control"))
+  s$planner <- unfinished(s$planner, "F-NONE", list(from = "ADAE"))
+  suppressMessages(save_study(s, home = x$home))
+  files <- file.path(x$path, .spec_files_yaml(x$path))
+  md5 <- tools::md5sum(files)
+  for (format in list(NULL, 2L)) {
+    .sb_other(x, format = format)
+    expect_no_message(s <- open_study("SAMPLE-01", home = x$home))
+    expect_identical(s$spec$status, "same")
+    # said where it is worked on: the card's and the preview's list of what is empty
+    expect_setequal(.tpl_missing_report(s$planner, "F-RULE"), c("row_var", "events"))
+    expect_true(length(.tpl_missing_report(s$planner, "F-NONE")) > 0L)
+    # ... and Check's errors (R/check_bg.R)
+    sp <- s$planner$spec
+    said <- tflspec::tfl_check_findings(sp$study, output_id = c("F-RULE", "F-NONE"), reports = sp$outputs)
+    expect_setequal(said$output_id[said$level %in% "error"], c("F-RULE", "F-NONE"))
+    suppressMessages(save_study(s, home = x$home, base = s))
+    expect_identical(tools::md5sum(files), md5)
+  }
+  # an argument the template does not take, in the same report: unread
+  r <- "spec/outputs/F-RULE.yml"
+  y <- readLines(file.path(x$path, r), encoding = "UTF-8")
+  writeLines(append(y, "  gone_arg: yes", grep("name: tflspec_v1/f_rate_plot", y)), file.path(x$path, r), useBytes = TRUE)
+  .sb_other(x, r)
+  s <- .sb_open(x)
+  expect_identical(s$spec$status, "invalid")
+  expect_identical(s$spec$problems$file, r)
+  expect_match(s$spec$problems$message, "gone_arg", fixed = TRUE)
+})
+
+test_that("8-4-8-1: a study open as last saved, its files not read, is not saved over them", {
+  x <- .sb_study()
+  r <- paste0("spec/outputs/", x$id, ".yml")
+  y <- readLines(file.path(x$path, r), encoding = "UTF-8")
+  writeLines(append(y, "  gone_arg: yes", grep("^  name: ", y)[1L]), file.path(x$path, r), useBytes = TRUE)
+  .sb_other(x, r)
+  now <- function() .save_snapshot(x$path)
+  before <- now()
+  s <- .sb_open(x)
+  expect_identical(s$spec$status, "invalid")
+  mine <- s
+  mine$planner$outputs$description[1L] <- "Edited"
+  e <- tryCatch(suppressMessages(save_study(mine, home = x$home, base = s)), error = identity)
+  expect_s3_class(e, "tflplanner_spec_invalid")
+  expect_match(conditionMessage(e), "gone_arg", fixed = TRUE)
+  expect_identical(now(), before)
+  # in the app: the lines to change are shown, the edit stays
+  shown <- character()
+  local_mocked_bindings(showModal = function(ui, ...) shown <<- c(shown, as.character(ui)), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    p <- rv$p
+    p$outputs$description[1L] <- "Edited"
+    rv$p <- p
+    session$flushReact()
+    shown <<- character()
+    session$setInputs(save = 1)
+    expect_match(paste(shown, collapse = ""), "gone_arg", fixed = TRUE)
+    expect_identical(rv$p$outputs$description[1L], "Edited")
+  }))
+  expect_identical(now(), before)
+  # the file put right and read again: saved
+  writeLines(y, file.path(x$path, r), useBytes = TRUE)
+  s <- suppressMessages(reload_from_spec("SAMPLE-01", home = x$home))
+  s$planner$outputs$description[1L] <- "Edited"
+  s <- suppressMessages(save_study(s, home = x$home))
+  expect_identical(.sb_open(x)$planner$outputs$description[1L], "Edited")
 })
 
 test_that("8-4-8-1: files nobody changed, a package OLDER than the study was last opened with: updating is the advice", {
@@ -304,6 +391,53 @@ test_that("8-4-3: an edit made while the files do not read: the changes of befor
   expect_identical(readLines(aside), was)
   expect_match(paste(said, collapse = "\n"), basename(aside), fixed = TRUE)
   expect_match(paste(readLines(.draft_file("SAMPLE-01", x$home)), collapse = ""), "Edited meanwhile", fixed = TRUE)
+})
+
+test_that("8-4-3: an edit made while the files do not read is merged once they are mended, and saved", {
+  for (way in c("changed by hand", "not read by this build", "no copy kept")) {
+    x <- .sb_study()
+    f <- file.path(x$path, "spec", "outputs", paste0(x$id, ".yml"))
+    y <- readLines(f, encoding = "UTF-8")
+    bad <- if (way == "changed by hand") c(y, "note: [broken") else append(y, "  gone_arg: yes", grep("^  name: ", y)[1L])
+    writeLines(bad, f, useBytes = TRUE)
+    if (way != "changed by hand") {
+      # (saved so, by an older tflspec that read it)
+      st <- jsonlite::fromJSON(.state_file("SAMPLE-01", x$home), simplifyVector = FALSE)
+      rel <- paste0("spec/outputs/", x$id, ".yml")
+      st$made_by <- list(tflspec = "0.0.1")
+      st$files[[rel]] <- as.list(.spec_fingerprints(x$path)[[rel]])
+      st$text[[rel]] <- as.list(bad)
+      if (way == "no copy kept") st$text <- NULL
+      writeLines(enc2utf8(.json(st)), .state_file("SAMPLE-01", x$home), useBytes = TRUE)
+    }
+    said <- character()
+    local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)), .package = "shiny")
+    suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_identical(rv$spec$status, "invalid", info = way)
+      p <- rv$p
+      p$outputs$description[p$outputs$output_id == "T-14-1-3"] <- "Edited meanwhile"
+      rv$p <- p
+      session$flushReact()
+      writeLines(c("# mended", y), f, useBytes = TRUE)
+      session$setInputs(spec_reload = 1)
+      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+      if (way == "no copy kept") {
+        expect_match(said[length(said)], "what was not saved has to be made again", fixed = TRUE)
+        expect_true(session$userData$dirty())
+      } else {
+        expect_false(identical(rv$spec$status, "invalid"), info = way)
+        session$setInputs(save = 1)
+        expect_false(session$userData$dirty(), info = way)
+      }
+    }))
+    expect_identical(readLines(f, encoding = "UTF-8"), c("# mended", y), info = way)
+    if (way != "no copy kept") {
+      o <- .sb_open(x)$planner$outputs
+      expect_identical(o$description[o$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+    }
+  }
 })
 
 test_that("8-4-3: a draft is written whole or not at all; one cut off is said and kept", {

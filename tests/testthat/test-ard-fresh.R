@@ -167,7 +167,8 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
     }
     f <- .study_setup_present(s$path)[[1L]]
     was <- readBin(f, "raw", file.size(f))
-    cat("\n# changed\n", file = f, append = TRUE)
+    # (a comment alone is no change, test-ard-made-from.R)
+    cat("\nacme_changed <- 1\n", file = f, append = TRUE)
     changed("setup")
     writeBin(was, f)
     now <- .installed_now

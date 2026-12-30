@@ -266,7 +266,7 @@
 # The preview is the whole table, its pages one under the other; a part's
 # rows are under the parent's, usually on a later page.  The table before
 # it is cut into pages has each row's part (the `.part` column); the pages
-# do not.  So the first row of each part is kept (.part_first_rows()), and
+# do not.  So the first row of each part is found (.part_first_rows()), and
 # the page it is on found in the pages (.part_start_page()).
 
 # The first row of each part but the first plan's (part1): its cells as
@@ -284,11 +284,23 @@
   stats::setNames(out, nm)
 }
 
+# ... of a plan, worked out at the first call
+.part_first_later <- function(plan) {
+  made <- NULL
+  function() {
+    if (is.null(made)) made <<- list(.part_first_rows(
+      # safe: a table that cannot be made whole has no part to find: the page is not known
+      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL)))
+    made[[1L]]
+  }
+}
+
 # The page a part's rows start on: the first page that has the part's first
-# row, `pages` the preview's (attr "part_first": .part_first_rows()).  NA:
+# row, `pages` the preview's (attr "part_first": .part_first_later()).  NA:
 # not known.
 .part_start_page <- function(pages, part) {
-  first <- attr(pages, "part_first")[[part]]
+  first <- attr(pages, "part_first")
+  first <- if (is.function(first)) first()[[part]]
   if (is.null(first)) return(NA_integer_)
   for (i in seq_along(pages)) {
     d <- pages[[i]]$data
