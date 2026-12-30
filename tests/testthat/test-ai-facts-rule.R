@@ -431,6 +431,22 @@ test_that("a value with a line break in such a sentence: nothing of the values g
   expect_no_match(two, "Bitten|by dog|Rash|after soap")
 })
 
+test_that("the check's notes on PARAM's texts: the codes and the datasets go, no text, on no line", {
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames())
+  tpl <- getFromNamespace(".check_sentences", "tflspec")
+  skip_if_not("param_texts" %in% names(tpl), "this tflspec has no such note")
+  two <- function(text) sprintf(tpl[["param_texts"]], "ALT", "2", "ADLB, ADVS", text)
+  same <- function(text) sprintf(tpl[["param_same"]], "ALT, ALTL", text, "ADLB")
+  expect_identical(.ai_values_said(two("Alanine (U/L); Alanine (old) in serum"), "x"),
+                   "PARAMCD `ALT`: PARAM has 2 texts in ADLB, ADVS (not listed), so the code is shown.")
+  expect_identical(.ai_values_said(same("Alanine (U/L) in serum"), "x"),
+                   paste0("PARAMCD ALT, ALTL: one and the same PARAM (not listed) in ADLB, so a code of them that no ",
+                          "code list labels is shown as it is."))
+  for (m in c(two("Alanine\nin serum; ALT"), same("Alanine\nin serum"), paste("T-1:", two("Alanine"), same("Alanine")))) {
+    expect_no_match(.ai_values_said(m, "x"), "Alanine|serum")
+  }
+})
+
 test_that("the other messages with values: a build's list, a level of the worst, what one subject has here and there", {
   testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) facts_frames(), .ai_subject_ids = function(study_dir) .ai_no_ids,
                                   .ai_known_words = function(study_dir) "")

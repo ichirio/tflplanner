@@ -49,6 +49,8 @@ test_that("a Japanese sentence fills with the values of its row, with no warning
     K31_unlisted_more = c("RACE", "\"A\", \"B\", \"C\", \"D\", \"E\"", "RACE"),
     K31_none = c("RACE", "RACE", "\"ASIAN\""),
     K31_none_more = c("RACE", "RACE", "\"A\", \"B\", \"C\", \"D\", \"E\""),
+    param_texts = c("ALT", "2", "ADLB", "Alanine Aminotransferase (U/L); ALT (U/L)"),
+    param_same = c("ALT, ALTL", "Alanine Aminotransferase (U/L)", "ADLB"),
     no_set_listing = character(), no_set_figure = character(),
     toc_only = c("SAF", "SAF"))
   # (a group with no record: one sentence for each ending, and one more naming the value)
