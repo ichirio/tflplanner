@@ -462,3 +462,39 @@ test_that("packages are loaded each after what it imports, an unknown one left o
   expect_lt(match("rlang", p), match("later", p, nomatch = length(p) + 1L))
   expect_false(anyDuplicated(p) > 0L)
 })
+
+test_that("ahead of the marks at an opening one report's work at a time is done, and none before the first", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  ids <- names(.spec_now(s$planner)$outputs)
+  .cl_memo$reports <- list()
+  .ard_hash_cache$of <- NULL
+  n <- .cl_memo$made
+  parts <- .ard_hash_parts(s)
+  expect_identical(.cl_memo$made, n)
+  expect_setequal(vapply(parts, `[[`, "", "id"), ids)
+  # (the view of the whole study read once at most, not one report's part each)
+  reads <- 0L
+  spec <- .ard_spec
+  local_mocked_bindings(.ard_spec = function(...) {
+    reads <<- reads + 1L
+    spec(...)
+  })
+  made <- vapply(parts, function(x) {
+    was <- .cl_memo$made
+    .ard_hash_part(x)
+    .cl_memo$made - was
+  }, 0L)
+  expect_true(all(made == 1L))
+  expect_lte(reads, 1L)
+  # what is asked for all of them afterwards is made, and is what it would be
+  n <- .cl_memo$made
+  cl <- .study_codelists(s$planner)
+  h <- .ard_hash_variants(s, .ard_report_ids(s$planner))
+  expect_identical(.cl_memo$made, n)
+  .cl_memo$reports <- list()
+  .ard_hash_cache$of <- NULL
+  expect_identical(.study_codelists(s$planner), cl)
+  expect_identical(.ard_hash_variants(s, names(h)), h)
+})
