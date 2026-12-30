@@ -295,7 +295,7 @@ test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form
     session$setInputs(ard_adata_pick = "adsl_saf")
     expect_false(grepl("adata_id", paste(output$adata_detail$html, collapse = ""), fixed = TRUE))
     expect_match(output$ard_spec_pane$html, "hot_ard_analyses", fixed = TRUE)
-    expect_match(output$ard_result_pane$html, "ard_preview", fixed = TRUE)
+    expect_match(output$ard_result_pane$html, "ard_table", fixed = TRUE)
   })
 })
 
