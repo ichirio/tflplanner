@@ -2546,15 +2546,17 @@
     ids <- if (is.null(p)) character() else output_ids(p)
     pick <- shiny::isolate(tgt_pick())
     cur <- pick %||% shiny::isolate(input$target)
-    ch <- if (is.null(p)) c("-" = .all_rows) else
-      stats::setNames(list(
+    ch <- if (is.null(p)) c("-" = .no_rows) else
+      c(if (!length(ids)) c("-" = .no_rows), stats::setNames(list(
         stats::setNames(ids, ids),
         stats::setNames(c(.default_rows, .all_rows),
                         c(t("Study standard"), t("ALL (every row)")))),
-        c(t("Reports"), t("Rows for every report (ARD, Page)")))
-    vals <- c(ids, .default_rows, .all_rows)
+        c(t("Reports"), t("Rows for every report (ARD, Page)"))))
+    vals <- c(ids, .default_rows, .all_rows, if (!length(ids)) .no_rows)
     want <- shiny::isolate(rv$want)
     rv$want <- NULL
+    # (a study just opened that has no report: nothing chosen)
+    if (length(want) && is.na(want) && !length(ids)) want <- .no_rows
     server_chose <- (length(want) && !is.na(want) && want %in% vals) || !is.null(pick)
     if (!server_chose && !is.null(tgt_last$ch) && !is.null(cur) && cur %in% vals) {
       if (!identical(ch, tgt_last$ch)) session$sendCustomMessage("rp-target-choices", .target_choices_msg(ch))
@@ -2563,7 +2565,7 @@
     }
     sel <- if (length(want) && !is.na(want) && want %in% vals) want else
       if (!is.null(cur) && cur %in% vals) cur else
-        if (length(ids)) ids[1L] else .default_rows
+        if (length(ids)) ids[1L] else .no_rows
     tgt_last$ch <- ch
     shiny::updateSelectInput(session, "target", choices = ch, selected = sel)
   })

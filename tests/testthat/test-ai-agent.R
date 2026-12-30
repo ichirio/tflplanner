@@ -303,7 +303,8 @@ test_that("tfl_ai_run(): a report built again only when it changed; one request'
   expect_true(all(!is.na(r4$reports$rtf)))
   status <- readLines(file.path(d, "ai", "status.md"), encoding = "UTF-8")
   expect_true(any(grepl("5 of 5 reports have an RTF", status, fixed = TRUE)))
-  expect_error(tfl_ai_run(d, requests = "ae-9"), "no request 'ae-9'")
+  # (the name asked for is in no file of the study: said as a value; those there are, named)
+  expect_error(tfl_ai_run(d, requests = "ae-9"), "no request (a value); the requests are demographics-1, ae-1", fixed = TRUE)
   # a report whose build fails (its data gone): a repair says why
   file.remove(file.path(d, "adam", "adae.xpt"))
   r5 <- suppressMessages(tfl_ai_run(d))

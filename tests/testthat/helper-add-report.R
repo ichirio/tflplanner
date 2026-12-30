@@ -65,3 +65,17 @@ sample_for_add <- function() {
   invisible(tfl_copy_templates(s$path, series = test_series))
   s$meta$study_id
 }
+
+# The builder's one button ("Trial run") pressed, as far as its preview: the
+# step taken after the button is drawn is run; the RTF's run, a step later,
+# is left out (test-trial-button.R is its test)
+press_preview <- function(session) {
+  n <- (session$userData$trial_presses %||% 0L) + 1L
+  session$userData$trial_presses <- n
+  session$setInputs(trial_run = n)
+  t0 <- Sys.time()
+  while (as.numeric(difftime(Sys.time(), t0, units = "secs")) < 0.3) later::run_now(0.05)
+  # (what became due while another task ran past the 0.3 s: the press's own, on a slow PC)
+  later::run_now(0)
+  session$flushReact()
+}

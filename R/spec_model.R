@@ -256,6 +256,10 @@
 # a planner with no spec yet is saved into (one read from its state:
 # import_spec_files(), write_spec(), .save_yaml_spec()) -- its copy, the
 # planner knowing no folder of its own
+# the folder of the series' copies a trial run reads in place of the study's
+# (NULL: the study's own)
+.series_override <- new.env()
+
 .planner_series <- function(planner, dir = NULL) {
   have <- .study_series_copy_of(planner)
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
@@ -263,8 +267,10 @@
   }
   if (length(have$series)) {
     .check_one_series(have$dir)
-    return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
-                own = TRUE))
+    # (a trial run's programs are made from the series card's unsaved values:
+    # its copy of the series, R/trial_run.R)
+    root <- .series_override$root %||% .series_copy_root(have$dir)
+    return(list(series = have$series, from = file.path(root, have$series), own = TRUE))
   }
   s <- planner$series %||% getOption("tflplanner.series")
   if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
@@ -1101,7 +1107,7 @@
 # file, status.
 .spec_write <- function(p, root, own = function(rel) FALSE) {
   text <- p$spec$text
-  .keep_commented(root, text)
+  .keep_commented(root, text, own)
   files <- data.frame(file = character(), status = character(), stringsAsFactors = FALSE)
   for (r in names(text)) {
     to <- file.path(root, r)
@@ -1128,24 +1134,40 @@
 # disk with comments the new text does not have is copied first, to
 # spec/.backup/comments-<time>/, and the app says so after the save.  Not a
 # file the app made itself (the define.xml's levels: "# md5: " first), nor a
-# comment that is in another file of the new text (its block moved there)
-.keep_commented <- function(root, text) {
-  spec <- study_layout()[["spec"]]
-  dir <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"))
-  all <- NULL
-  for (r in names(text)) {
+# comment the save puts into another file (its block moved there, its report
+# renamed).  A file the save removes (`own(rel)`) is one without comments
+.keep_commented <- function(root, text, own = function(rel) FALSE) {
+  on_disk <- function(r) {
     f <- file.path(root, r)
-    if (!file.exists(f) || .spec_file_same(root, r, text[[r]])) next
-    was <- readLines(f, encoding = "UTF-8", warn = FALSE)
-    if (startsWith(c(was, "")[1L], "# md5: ")) next
-    gone <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
-    if (length(gone) && is.null(all)) all <- unlist(lapply(text, .yaml_comments), use.names = FALSE)
-    if (!length(setdiff(gone, all))) next
-    to <- file.path(dir, if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
-    dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
-    .keep_copy(f, file.path(root, to), copy.date = TRUE)
-    .note_put(root, list(key = .commented_msg, args = list(r, to)))
+    if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
   }
+  made <- function(x) startsWith(c(x, "")[1L], "# md5: ")
+  gone <- setdiff(.spec_files_yaml(root), c(names(text), .study_file()))
+  moved <- NULL
+  for (r in c(names(text), gone[vapply(gone, function(r) isTRUE(own(r)), NA)])) {
+    f <- file.path(root, r)
+    if (!file.exists(f) || (r %in% names(text) && .spec_file_same(root, r, text[[r]]))) next
+    was <- on_disk(r)
+    if (made(was)) next
+    lost <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
+    if (length(lost) && is.null(moved)) {
+      # (the comments each file gets that it does not have yet)
+      moved <- unlist(lapply(names(text), function(k) {
+        setdiff(.yaml_comments(text[[k]]), if (!made(text[[k]])) .yaml_comments(on_disk(k)))
+      }), use.names = FALSE)
+    }
+    if (!length(setdiff(lost, moved))) next
+    .keep_commented_file(root, r)
+  }
+}
+# (the copy of the file `r` of the study, and the word about it)
+.keep_commented_file <- function(root, r) {
+  spec <- study_layout()[["spec"]]
+  to <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"),
+                  if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
+  dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
+  .keep_copy(file.path(root, r), file.path(root, to), copy.date = TRUE)
+  .note_put(root, list(key = .commented_msg, args = list(r, to)))
 }
 .commented_msg <- "The comments (# ...) in %s are not kept by a save from the app. The file with them is kept as %s."
 
@@ -1204,7 +1226,16 @@
 # 3.5 s at each edit or save of one report, #1203); .spec_sync() bridges whole
 # itself when the cut cannot hold.  (`...`: its other arguments)
 .spec_sync_ahead <- function(p, meta, ...) {
-  .spec_sync(p, meta, ..., only = if (identical(.spec_meta(meta), p$spec$meta)) .spec_ahead_reports(p))
+  only <- .spec_ahead_reports(p)
+  # (the study's fields changed too: after the reports, each its own short way)
+  if (length(only) && !identical(.spec_meta(meta), p$spec$meta)) {
+    # safe: the same one sync, its two parts one after the other
+    p <- .spec_sync(p, p$spec$meta, ..., only = only)
+    # (it is no part of the view: with it the view is not the base's)
+    attr(p, "changed") <- NULL
+    only <- NULL
+  }
+  .spec_sync(p, meta, ..., only = only)
 }
 
 # The reports a planner's view is ahead of its spec by, when it is by their

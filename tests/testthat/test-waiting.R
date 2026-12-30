@@ -119,7 +119,7 @@ test_that("a listing's preview pressed right after an edit is made with it", {
     set(type = "listing", dataset = "ADSL", where = "AGE > 1", sort = "", max_rows = NA)
     session$elapse(1000)
     set(where = "AGE > 30")
-    session$setInputs(lf_preview = 1)
+    press_preview(session)
   })
   expect_identical(made, "AGE > 30")
 })

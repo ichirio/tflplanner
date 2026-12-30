@@ -10,6 +10,8 @@
 
 .all_rows <- "__all__"
 .default_rows <- "__default__"
+# (nothing chosen: a study with no report, till one of the two above is)
+.no_rows <- ""
 .study_tabs <- c("study_data", "outputs", "make", "results")
 
 .sheet_labels <- c(
@@ -306,6 +308,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
+  .srv_part(.srv_trial, environment())
   .srv_part(.srv_adam_levels, environment())
   .srv_part(.srv_study_codelists, environment())
   .srv_part(.srv_child_guard, environment())

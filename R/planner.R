@@ -489,6 +489,11 @@ add_output <- function(x, output_id, description = NA_character_,
     o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
     return(.spec_add_template(x, o, label = description, section = section, population = population))
   }
+  # (a figure's or a listing's file has no place for it: the save would drop it)
+  if (!is.na(process_code) && type != "table") {
+    if (type == "figure") .stop_said(.rf_no_rework_words, id)
+    .stop_said(.rf_data_rows_words, id, type)
+  }
   if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
   row <- data.frame(
     output_id = id, description = as.character(description),

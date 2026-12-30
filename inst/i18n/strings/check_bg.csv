@@ -57,3 +57,6 @@
 "%s: the data have %s and others that the study's code list %s (spec/defaults.yml) does not list; they come after the listed ones.","%s：データの値 %s などは、試験のコードリスト %s（spec/defaults.yml）にありません。コードリストの値の後に並びます。"
 "%s: the study's code list %s (spec/defaults.yml) has none of the data's values (%s); it is not applied.","%s：試験のコードリスト %s（spec/defaults.yml）には、データの値（%s）が 1 つもありません。このコードリストは使いません。"
 "%s: the study's code list %s (spec/defaults.yml) has none of the data's values (%s and others); it is not applied.","%s：試験のコードリスト %s（spec/defaults.yml）には、データの値（%s など）が 1 つもありません。このコードリストは使いません。"
+"texts of PARAM","PARAM の文字"
+"PARAMCD `%s`: PARAM has %s texts in %s (%s), so the code is shown.","PARAMCD `%1$s`：%3$s の PARAM の文字が %2$s 種類あるため（%4$s）、コードのまま表示します。"
+"PARAMCD %s: one and the same PARAM (`%s`) in %s, so a code of them that no code list labels is shown as it is.","PARAMCD %1$s：%3$s の PARAM の文字がどれも同じ（`%2$s`）なので、コードリストにラベルの無いコードは、コードのまま表示します。"
