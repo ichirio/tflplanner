@@ -20,10 +20,10 @@ test_that("the sample's header lines are those the program's spec gives, as step
 test_that("an outdated ARD's last table is shown dimmed under one line; with none, the line alone", {
   t <- identity
   h <- as.character(.stale_ui(htmltools::tags$table("T"), t))
-  expect_match(h, "ARD outdated: Update preview", fixed = TRUE)
+  expect_match(h, "Changed since: the ARD is outdated", fixed = TRUE)
   expect_match(h, "opacity: .4", fixed = TRUE)
   h <- as.character(.stale_ui(NULL, t))
-  expect_match(h, "ARD outdated: Update preview", fixed = TRUE)
+  expect_match(h, "Changed since: the ARD is outdated", fixed = TRUE)
   expect_false(grepl("opacity", h, fixed = TRUE))
 })
 
@@ -40,7 +40,7 @@ test_that("step 4's page sample says an outdated ARD (in .stale_ui()'s line, ste
   shiny::testServer(server_for(s$meta$study_id), {
     session$setInputs(target = "T-DM1", nav = "make", step = "page")
     session$elapse(1000)
-    expect_match(output$page_sample$html, "ARD outdated: Update preview", fixed = TRUE)
+    expect_match(output$page_sample$html, "Changed since: the ARD is outdated", fixed = TRUE)
   })
 })
 

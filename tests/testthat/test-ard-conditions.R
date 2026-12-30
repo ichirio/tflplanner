@@ -50,7 +50,8 @@ test_that("the study ARD's errors and warnings are listed, and a row opens its a
     session$setInputs(ard_conds_rows_selected = i)
     expect_match(output$ard_stat_ui$html, "Analysis TTEST", fixed = TRUE)
     # the report's own, after Preview
-    session$setInputs(target = "T1", ard_preview = 1)
+    session$setInputs(target = "T1")
+    press_preview(session)
     expect_match(output$ard_run_info$html, "Errors and warnings inside the analyses", fixed = TRUE)
     expect_match(output$ard_run_info$html, "not in the ARD", fixed = TRUE)
   })
