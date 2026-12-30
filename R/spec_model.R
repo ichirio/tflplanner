@@ -1108,7 +1108,7 @@
 # file, status.
 .spec_write <- function(p, root, own = function(rel) FALSE) {
   text <- p$spec$text
-  .keep_commented(root, text)
+  .keep_commented(root, text, own)
   files <- data.frame(file = character(), status = character(), stringsAsFactors = FALSE)
   for (r in names(text)) {
     to <- file.path(root, r)
@@ -1135,24 +1135,40 @@
 # disk with comments the new text does not have is copied first, to
 # spec/.backup/comments-<time>/, and the app says so after the save.  Not a
 # file the app made itself (the define.xml's levels: "# md5: " first), nor a
-# comment that is in another file of the new text (its block moved there)
-.keep_commented <- function(root, text) {
-  spec <- study_layout()[["spec"]]
-  dir <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"))
-  all <- NULL
-  for (r in names(text)) {
+# comment the save puts into another file (its block moved there, its report
+# renamed).  A file the save removes (`own(rel)`) is one without comments
+.keep_commented <- function(root, text, own = function(rel) FALSE) {
+  on_disk <- function(r) {
     f <- file.path(root, r)
-    if (!file.exists(f) || .spec_file_same(root, r, text[[r]])) next
-    was <- readLines(f, encoding = "UTF-8", warn = FALSE)
-    if (startsWith(c(was, "")[1L], "# md5: ")) next
-    gone <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
-    if (length(gone) && is.null(all)) all <- unlist(lapply(text, .yaml_comments), use.names = FALSE)
-    if (!length(setdiff(gone, all))) next
-    to <- file.path(dir, if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
-    dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
-    .keep_copy(f, file.path(root, to), copy.date = TRUE)
-    .note_put(root, list(key = .commented_msg, args = list(r, to)))
+    if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
   }
+  made <- function(x) startsWith(c(x, "")[1L], "# md5: ")
+  gone <- setdiff(.spec_files_yaml(root), c(names(text), .study_file()))
+  moved <- NULL
+  for (r in c(names(text), gone[vapply(gone, function(r) isTRUE(own(r)), NA)])) {
+    f <- file.path(root, r)
+    if (!file.exists(f) || (r %in% names(text) && .spec_file_same(root, r, text[[r]]))) next
+    was <- on_disk(r)
+    if (made(was)) next
+    lost <- setdiff(.yaml_comments(was), .yaml_comments(text[[r]]))
+    if (length(lost) && is.null(moved)) {
+      # (the comments each file gets that it does not have yet)
+      moved <- unlist(lapply(names(text), function(k) {
+        setdiff(.yaml_comments(text[[k]]), if (!made(text[[k]])) .yaml_comments(on_disk(k)))
+      }), use.names = FALSE)
+    }
+    if (!length(setdiff(lost, moved))) next
+    .keep_commented_file(root, r)
+  }
+}
+# (the copy of the file `r` of the study, and the word about it)
+.keep_commented_file <- function(root, r) {
+  spec <- study_layout()[["spec"]]
+  to <- file.path(spec, ".backup", format(Sys.time(), "comments-%Y%m%d-%H%M%S"),
+                  if (startsWith(r, paste0(spec, "/"))) substring(r, nchar(spec) + 2L) else r)
+  dir.create(dirname(file.path(root, to)), recursive = TRUE, showWarnings = FALSE)
+  .keep_copy(file.path(root, r), file.path(root, to), copy.date = TRUE)
+  .note_put(root, list(key = .commented_msg, args = list(r, to)))
 }
 .commented_msg <- "The comments (# ...) in %s are not kept by a save from the app. The file with them is kept as %s."
 
