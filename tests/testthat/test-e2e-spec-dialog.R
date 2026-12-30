@@ -121,6 +121,32 @@ test_that("after a renewal: the lines come first, then the dialog, whose every b
   expect_identical(e$twice(), 0L)
 })
 
+# (R held at work behind the page for longer than the page waits for any answer:
+# the same on a fast machine and on a slow one)
+test_that("R at work behind the page when Make a report is opened: the busy mark stays till the report's head is there", {
+  hold <- tempfile("hold")
+  on.exit(unlink(hold), add = TRUE)
+  e <- e2e_spec_app(function(path) .set_config("last_study", NULL), before = sprintf(
+    "hold <- function() { if (file.exists('%s')) { unlink('%s'); Sys.sleep(12) }; later::later(hold, 0.1) }; later::later(hold, 0.1);",
+    normalizePath(hold, "/", FALSE), normalizePath(hold, "/", FALSE)))
+  expect_true(e$idle())
+  expect_true(e$wait_for("$('#studies tbody tr td').length > 1"))
+  e$js("$('#studies tbody tr').first().find('td').last().trigger('dblclick'); true")
+  expect_true(e$wait_for("$('#nav a[data-value=outputs]').is('.active:visible')", secs = 120))
+  expect_true(e$idle())
+  # every 50 ms from the tab's opening: the head not there and no mark
+  e$js("window.__bare = 0; window.__held = 0; $(document).on('shown.bs.tab', () => { if (window.__look) return; window.__look = setInterval(() => {
+      if (!$('#step').is(':visible') || $('#report_head [data-rp-head]').length) return;
+      window.__held++; if (!document.documentElement.classList.contains('rp-ring')) window.__bare++; }, 50); }); true")
+  file.create(hold)
+  e$press("#nav a[data-value=make]")
+  expect_true(e$wait_for("$('#report_head [data-rp-head]').length === 1", secs = 60))
+  expect_gt(e$js("window.__held"), 100L)
+  expect_identical(as.integer(e$js("window.__bare")), 0L)
+  # and it goes when all is there
+  expect_true(e$idle())
+})
+
 for (wide in c(1100, 1600)) test_that(paste("started with no study: the first report opened shows its first step, at", wide), {
   e <- e2e_spec_app(function(path) .set_config("last_study", NULL))
   e$b$Emulation$setDeviceMetricsOverride(width = wide, height = 900, deviceScaleFactor = 1, mobile = FALSE)
