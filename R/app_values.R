@@ -70,11 +70,6 @@
   view <- function(sp) {
     sp$base <- sp$meta <- sp$origin <- NULL
     if (is.list(sp$study$study)) sp$study$study <- sp$study$study[setdiff(names(sp$study$study), stamps)]
-    # (a report with no content: none, or an empty list read back)
-    sp$outputs <- lapply(sp$outputs, function(o) {
-      if (is.list(o) && !length(o$content)) o["content"] <- list(NULL)
-      o
-    })
     f <- .study_file()
     if (is.character(sp$text[[f]])) {
       sp$text[[f]] <- grep(paste0("^(", paste(stamps, collapse = "|"), "):"), sp$text[[f]], value = TRUE, invert = TRUE)

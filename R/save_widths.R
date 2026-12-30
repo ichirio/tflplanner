@@ -68,6 +68,16 @@
   }), error = function(e) list())
 }
 
+# Those of the files `rels` a save writes with a table that has widths (`p`:
+# as it is saved): the ones whose columns are compared with what they were
+.widths_files <- function(p, rels) {
+  has <- vapply(names(p$spec$where), function(id) {
+    o <- p$spec$outputs[[id]]
+    identical(o$kind, "table") && .has_widths(o)
+  }, NA)
+  intersect(rels, p$spec$where[has])
+}
+
 # (the reports whose widths could not be made, by their text: not tried
 # again until the report changes)
 .widths_failed <- new.env()
@@ -83,31 +93,36 @@
   if (!length(ids)) return(p)
   path_of <- function(id) file.path(root, p$spec$where[[id]])
   # the tables whose columns changed: their old widths gone
+  # (`new`: the reports as their files are now, `p` holds the others so)
+  new <- list()
   for (id in ids) {
     o <- p$spec$outputs[[id]]
     old <- before[[id]]
     if (!identical(o$kind, "table") || !.has_widths(o) || is.null(old)) next
     if (identical(.cols_signature(o), .cols_signature(old))) next
-    o <- .drop_widths(o)
-    tflspec::tfl_write_output(o, path_of(id))
+    new[[id]] <- .drop_widths(o)
+    tflspec::tfl_write_output(new[[id]], path_of(id))
   }
   key <- function(id) paste(root, id, unname(tools::md5sum(path_of(id))))
   todo <- ids[!vapply(ids, function(id) exists(key(id), envir = .widths_failed, inherits = FALSE), NA)]
-  if (!length(todo)) return(p)
-  set <- tryCatch(suppressMessages(tflspec::tfl_fill_widths(root, output_id = todo, assumption = FALSE)),
-                  error = function(e) {
-                    message("Default column widths not written: ", conditionMessage(e))
-                    character()
-                  })
+  # (stopped on its way: it may have written some)
+  stopped <- FALSE
+  set <- if (length(todo)) {
+    tryCatch(suppressMessages(tflspec::tfl_fill_widths(root, output_id = todo, assumption = FALSE)),
+             error = function(e) {
+               message("Default column widths not written: ", conditionMessage(e))
+               stopped <<- TRUE
+               character()
+             })
+  }
+  back <- intersect(ids, c(names(new), if (stopped) todo else set))
   # (a table that could not be built: remembered by its text)
   for (id in setdiff(todo, set)) {
-    o <- tryCatch(tflspec::tfl_read_output(path_of(id)), error = function(e) NULL)
-    if (inherits(o, "tfl_output") && identical(o$kind, "table") && !.has_widths(o)) {
-      assign(key(id), TRUE, envir = .widths_failed)
-    }
+    o <- new[[id]] %||% p$spec$outputs[[id]]
+    if (identical(o$kind, "table") && !.has_widths(o)) assign(key(id), TRUE, envir = .widths_failed)
   }
-  # the planner in step with the files: each report changed here read back
-  for (id in ids) {
+  # the planner in step with the files: each report written here read back
+  for (id in back) {
     o <- tryCatch(tflspec::tfl_read_output(path_of(id)), error = function(e) NULL)
     if (!inherits(o, "tfl_output") || identical(o, p$spec$outputs[[id]])) next
     # (a listing's columns are in the lf sheets, which only the whole bridge reads)

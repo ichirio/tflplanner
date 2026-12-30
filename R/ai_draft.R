@@ -492,7 +492,7 @@
 }
 
 # The study read again from its definition files after a check wrote its
-# reports (spec/outputs/<id>.yml): reload_from_spec() takes them in and
+# reports (spec/outputs/<id>.yml): the files changed are taken in, which
 # records their fingerprints, so that no save sees them as made outside the
 # app.  Never over unsaved changes: they would have to be merged (the
 # Reload dialog does that), an error of class tflplanner_ai_unsaved here.
@@ -501,7 +501,9 @@
     stop(structure(class = c("tflplanner_ai_unsaved", "error", "condition"),
                    list(message = "Save first: the study has unsaved changes.", call = NULL)))
   }
-  reload_from_spec(study_id, home = home)
+  st <- .read_state(study_id, home)
+  if (is.null(st)) stop("No study '", study_id, "' is registered.", call. = FALSE)
+  .reload_study(st, home)
 }
 
 # ---- step 1: the requests prepared (tfl_ai_prepare()) -----------------------
