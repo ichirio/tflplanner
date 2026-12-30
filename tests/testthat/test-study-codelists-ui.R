@@ -26,7 +26,7 @@ test_that("the page follows the study: a list clicked shows its values, a change
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
     before <- rv$p
-    session$setInputs(nav = "data", data_nav = "codelists")
+    session$setInputs(nav = "study_data", data_nav = "codelists")
     d <- study_codelists(rv$p)
     expect_match(output$scl_values$html, "Click a list to see its values", fixed = TRUE)
     for (nm in d$name) {
