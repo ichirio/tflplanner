@@ -52,7 +52,9 @@ test_that("a Japanese sentence fills with the values of its row, with no warning
     param_texts = c("ALT", "2", "ADLB", "Alanine Aminotransferase (U/L); ALT (U/L)"),
     param_same = c("ALT, ALTL", "Alanine Aminotransferase (U/L)", "ADLB"),
     no_set_listing = character(), no_set_figure = character(),
-    toc_only = c("SAF", "SAF"))
+    toc_only = c("SAF", "SAF"),
+    no_step = c("tflspec_v1/t_summary", "digits", "data, analysis, content, page"),
+    odd_step = c("tflspec_v1/t_summary", "digits", "contents", "data, analysis, content, page"))
   # (a group with no record: one sentence for each ending, and one more naming the value)
   for (k in grep("^group_gone_", names(en), value = TRUE)) {
     args[[k]] <- c("Drug Z", "TRT01A", "41", "s", if (grepl("_slip$", k)) c("TRT01A", "\"Drug A 10mg\""))

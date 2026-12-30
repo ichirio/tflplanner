@@ -238,10 +238,6 @@ test_that("the columns field says its rows from the start only where the server 
 
 test_that("an edit in a listing's columns field does not draw the template card again; one that changes it does", {
   skip_on_cran()
-  # (the field is emptied right after it is put in the builder: no window in
-  # which an empty field is read as a card's old say-back, .tpl_stale_say())
-  old_win <- options(tflplanner.tpl_stale_window = 0)
-  on.exit(options(old_win), add = TRUE)
   local_home()
   s <- new_study("L2")
   local_cols_listing()
@@ -270,22 +266,8 @@ test_that("an edit in a listing's columns field does not draw the template card 
   })
 })
 
-test_that(".tpl_stale_say: a value a write replaced a moment ago, not the current one", {
-  past <- data.frame(v = c("a", "b"), t = c(100, 110))
-  expect_true(.tpl_stale_say("a", past, now = 112))
-  expect_true(.tpl_stale_say("b", past, now = 112))
-  # (too long ago, or never held)
-  expect_false(.tpl_stale_say("a", past, now = 200))
-  expect_false(.tpl_stale_say("c", past, now = 112))
-  expect_false(.tpl_stale_say("a", NULL, now = 112))
-  expect_false(.tpl_stale_say("a", past[0L, ], now = 112))
-  expect_false(.tpl_stale_say("a", past, now = 112, window = 5))
-})
-
-test_that("a field saying the value a write just replaced is not an edit; the card is drawn again for it", {
+test_that("a field of a card drawn before its last write says no edit; the card is drawn again for it", {
   skip_on_cran()
-  old_win <- options(tflplanner.tpl_stale_window = 3600)
-  on.exit(options(old_win), add = TRUE)
   local_home()
   s <- new_study("L3")
   local_cols_listing()
@@ -304,8 +286,9 @@ test_that("a field saying the value a write just replaced is not an edit; the ca
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
     session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_match(output$tpl_card_lf$html, "rp-keep", fixed = TRUE)
-    # a card drawn before that write says the old lines: no write, the card drawn
-    session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
+    # a card drawn before that write says the old lines as it is bound: no
+    # write, the card drawn
+    session$setInputs(tpl_tflspec_v1_l_records__columns__card = "1", tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
     expect_identical(.tpl_of(rv$p, "L-AE")$args$columns[[1L]]$label, "Subject 1")
     expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
     expect_match(output$tpl_card_lf$html, "Subject 1", fixed = TRUE)

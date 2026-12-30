@@ -6,8 +6,6 @@ skip_if_quick()  # slow: starts the app (helper.R)
 
 test_that("SR0162 summary_stats emptied on the card: the file, the card opened again and the program have no table; risktable off and on", {
   home <- local_home()
-  # (no page here to say that a card is drawn: a value put back is an edit)
-  withr::local_options(tflplanner.tpl_stale_window = 0)
   s <- suppressMessages(sample_study_copy(home))
   args <- list(name = "tflspec_v1/f_km", population = "SAF", param = "TTSKIN", by = "TRT01A",
                ref_group = "Control", summary_stats = c("n", "hr_ci"))
