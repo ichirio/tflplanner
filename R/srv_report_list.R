@@ -453,6 +453,14 @@
   })
   output$report_kind <- shiny::renderText(report_kind())
   shiny::outputOptions(output, "report_kind", suspendWhenHidden = FALSE)
+  # (the open study has no report, and the study standard's or every row was
+  # not chosen: Make a report says so and shows no step)
+  output$no_reports <- shiny::renderText({
+    p_list()
+    none <- has_study() && !NROW(shiny::isolate(rv$p)$outputs)
+    if (none && !(input$target %||% .no_rows) %in% c(.default_rows, .all_rows)) "yes" else ""
+  })
+  shiny::outputOptions(output, "no_reports", suspendWhenHidden = FALSE)
   page <- shiny::reactive({
     nav <- input$nav %||% ""
     if (!identical(nav, "make")) return(nav)
