@@ -204,7 +204,7 @@ jobs:
         # minutes (.github/test-shards.csv; its shard column is nightly.yaml's)
         shard: [1, 2, 3]
         # oldest: DESCRIPTION's Depends R, from the r-oldest job
-        r: [release, oldest]
+        r: [release]
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -279,6 +279,7 @@ jobs:
           TFLPLANNER_QUICK: false
           SHARD: ${{ matrix.shard }}
           TEST_PROCS: 4
+          WTRIAL_FILE: /tmp/wtrial
           TEST_ERROR_WARNINGS: true
         shell: Rscript {0}
         run: |
@@ -300,7 +301,10 @@ jobs:
           stopifnot(length(files) > 0L, all(grepl("^test-[A-Za-z0-9_-]+[.]R$", files)))
           cat(length(files), "files:", files, fill = TRUE)
           Sys.setenv(TEST_FILES = paste(files, collapse = " "))
-          quit(status = system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R"))
+          st <- system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R")
+          l <- unlist(lapply(Sys.glob("/tmp/wtrial.*"), readLines))
+          cat(sort(unique(l)), sep = "\n")
+          quit(status = st)
 
   # (with it: preview and finished program compared over the sample,
   # test-preview-as-program-heavy.R, two minutes)

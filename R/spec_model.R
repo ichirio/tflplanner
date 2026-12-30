@@ -616,6 +616,7 @@
     attr(p, "changed") <- character()
     return(p)
   }
+  if (!is.null(sp) && !is.null(sp$base)) .wt_sync(body, sp$base, identical(m, sp$meta))
   # (the study's default page configuration travels with the sheets)
   style <- sp$study$study$settings$style
   # (and the study's code lists: a report's `list` cell names one)
