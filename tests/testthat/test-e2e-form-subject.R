@@ -16,7 +16,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     "options(tflplanner.home = '%1$s/home', tflplanner.form_refused_file = '%3$s');",
     "suppressMessages(tflplanner::setup_tflplanner(studies_root = '%1$s/studies', language = 'en'));",
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
-    # (a table without analyses: one report the review has something to say of)
+    # (a table without analyses: one report the check has something to say of)
     "s <- suppressMessages(tflplanner::open_study('%1$s/studies/SAMPLE-01'));",
     "s$planner <- tflplanner::add_output(s$planner, 'T-99-1', type = 'table', description = 'None', at = 'end');",
     "suppressMessages(tflplanner::save_study(s));",
@@ -62,8 +62,7 @@ test_that("the old form changes no report, a text typed just before the choice r
     idle()
   }
   save <- function() {
-    js("document.querySelector('#save').click(); true")
-    Sys.sleep(1)
+    .e2e_save(js, wait_for)
     idle()
   }
   spec <- file.path(base, "studies", "SAMPLE-01", "spec")
@@ -71,20 +70,85 @@ test_that("the old form changes no report, a text typed just before the choice r
   label <- function(id) yaml::read_yaml(file.path(spec, "outputs", paste0(id, ".yml")))$label
   n_refused <- function() if (file.exists(refused)) length(readLines(refused)) else 0L
 
+  # the list of studies that comes once its tab is left (a slow start), and one
+  # drawn again while another tab is open: whole when the tab is opened
   invisible(b$Page$navigate(url, timeout_ = 90))
-  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm"))
+  expect_true(wait_for("window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() && window.rpForm && $('#studies').hasClass('shiny-bound-output')"))
+  app$suspend()
+  js("$('#nav a[data-value=make]').tab('show'); true")
+  Sys.sleep(0.5)
+  app$resume()
+  expect_true(wait_for("rpForm.subject().study === 'SAMPLE-01'"))
   idle(3000)
+  js("$('#nav a[data-value=study]').tab('show'); true")
+  expect_true(wait_for("/OTHER/.test($('#studies tbody').text())", 10))
+  # (the tab's other table too: its first draw is none of those counted below)
+  expect_true(wait_for("$('#series_list tbody tr').length > 0", 60))
+  js("$('#studies tbody tr').attr('data-old', 1); $('#nav a[data-value=make]').tab('show'); true")
+  idle()
+  js("Shiny.setInputValue('refresh_studies', 1, {priority: 'event'}); true")
+  expect_true(wait_for("HTMLWidgets.getInstance(document.getElementById('studies')).data", 20))
+  # (each frame from the press on: the list of before is never in sight; with
+  # none put aside a tab opened draws no table)
+  js("window.saw = []; window.draws = []; $(document).on('preInit.dt', (e) => { draws.push($(e.target).closest('.datatables').attr('id')); });
+    $('#nav a[data-value=study]').tab('show');
+    (function f() { const o = $('#studies tbody tr:visible'); saw.push(o.length + (o.is('[data-old]') ? ' old' : ' new')); if (saw.length < 60) requestAnimationFrame(f); })(); true")
+  expect_true(wait_for("saw.length === 60", 20))
+  expect_identical(unique(unlist(js("saw"))), "2 new")
+  idle()
+  drawn <- unlist(js("draws"))
+  expect_identical(sum(drawn == "studies"), 1L, info = paste(drawn, collapse = " "))
+  for (tab in c("make", "study", "make")) {
+    js(sprintf("$('#nav a[data-value=%s]').tab('show'); true", tab))
+    idle()
+  }
+  expect_identical(unlist(js("draws")), drawn)
   js("$('#nav a[data-value=make]').tab('show'); true")
   expect_true(wait_for("$('.rp-picker .rp-item').length > 3"))
-  # (the review ends after the list is drawn: its counts come into these
-  # rows, a click on one is not lost to a new one)
+  # (nothing checked: a dash in each; a check asked for: its counts come into
+  # these rows, a click on one is not lost to a new one)
+  expect_true(js("$('#rp-list .rp-item[data-id^=\"T-\"]').toArray().every(function(x) { return $(x).children('.rp-review-n').text() === '\u2013'; })"))
   js("$('#rp-list .rp-item').each(function() { this.wasThere = true; }); true")
-  expect_true(wait_for("$('#rp-list .rp-review-n').text().indexOf('\u2026') < 0"))
-  expect_true(wait_for("/^[-0-9]+[/][-0-9]+[/][-0-9]+$/.test($('#rp-list .rp-item[data-id=\"T-99-1\"] .rp-review-n').text().replace(/\\s/g, ''))"))
+  js("document.querySelector('#review-light').click(); true")
+  expect_true(wait_for("/^[0-9]+[/][0-9]+[/][0-9]+$/.test($('#rp-list .rp-item[data-id=\"T-99-1\"] .rp-review-n').text().replace(/\\s/g, ''))"))
   idle(3000)
   expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return x.wasThere; })"))
   expect_true(js("$('#rp-list .rp-item').toArray().every(function(x) { return $(x).children('.rp-review-n').length < 2; })"))
   reports <- c("T-14-1-1", "T-14-1-3")
+
+  # the busy mark: a row of the report list pressed covers the form, which is
+  # out of sight: no mark for that.  "Make a report" opened while it is
+  # covered: the mark at once
+  js("(() => { const h = document.documentElement.classList, b = document.body.classList, W = window.marks = []; let on = false;
+    new MutationObserver(() => { const c = b.contains('rp-choosing'); if (c && !on) W.push(h.contains('rp-ring')); on = c; })
+      .observe(document.body, {attributes: true}); return true; })()")
+  js("$('#nav a[data-value=outputs]').tab('show'); true")
+  expect_true(wait_for("$('#outputs tbody tr').length > 3 && $('#outputs tbody tr').is(':visible')"))
+  idle()
+  row <- "(() => { const r = $('#outputs tbody tr:not(.selected)')[0]; r.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    $(r).children()[1].click(); return true; })()"
+  js(row)
+  expect_true(wait_for("window.marks.length"))
+  expect_identical(unlist(js("window.marks")), FALSE)
+  idle()
+  ring <- "document.documentElement.classList.contains('rp-ring')"
+  # a row pressed and "Make a report" at once: the steps are never there covered
+  # or without the report's head and no mark on (the longest such time, in ms)
+  js("$('#nav a[data-value=outputs]').tab('show'); true")
+  idle()
+  bare <- js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), was = rpForm.subject().report;
+    %s;
+    $('#nav a[data-value=make]').tab('show');
+    let from = null, most = 0, still = 0;
+    for (const t0 = performance.now(); performance.now() - t0 < 30000 && still < 50; await W(10)) {
+      const now = performance.now(), b = document.body.classList, seen = document.getElementById('step').offsetParent !== null;
+      const open = b.contains('rp-choosing') || b.contains('rp-switching') || $('#report_head [data-rp-head]').attr('data-rp-head') !== $('#target').val();
+      if (seen && open && !%s) { from = from === null ? now : from; most = Math.max(most, now - from); } else from = null;
+      still = rpForm.subject().report !== was && !open ? still + 1 : 0;
+    }
+    return still < 50 ? 'not open' : most; })()", row, ring))
+  expect_true(is.numeric(bare) && bare < 200, info = paste("bare:", bare))
+  idle()
 
   # what the screen says of the report open: the field, the list's row, the
   # page form (its titles ...); as read from the files, for each
@@ -304,7 +368,9 @@ test_that("the old form changes no report, a text typed just before the choice r
   # it, and a text not saved is asked about once and kept
   js("(() => { window.went = []; setInterval(() => { const v = rpForm.subject().report.split('|')[1];
     if (v !== window.went.at(-1)) window.went.push(v); }, 10); return true; })()")
-  for (unsaved in c(FALSE, TRUE)) {
+  # (Cancel: the one before stays, with its text)
+  for (answer in c("", "switch_cancel", "switch_save")) {
+    unsaved <- nzchar(answer)
     from <- js("rpForm.subject().report.split('|')[1]")
     if (unsaved) {
       js("document.getElementById('description').focus(); true")
@@ -327,7 +393,18 @@ test_that("the old form changes no report, a text typed just before the choice r
     if (unsaved) {
       expect_true(wait_for(sprintf("$('.modal.show #switch_save').length && $('.modal.show').text().includes('%s')", to)))
       idle()
-      js("$('#switch_save').click(); true")
+      expect_identical(js("$('.modal').length"), 1L)
+      js(sprintf("$('#%s').click(); true", answer))
+    }
+    if (answer == "switch_cancel") {
+      expect_true(wait_for(sprintf("$('.rp-compact select').val() === '%s'", from)))
+      idle(3000)
+      expect_identical(js("rpForm.subject().report.split('|')[1]"), from)
+      expect_match(js("document.getElementById('description').value"), "kept words", fixed = TRUE)
+      expect_no_match(label(from), "kept words", fixed = TRUE)
+      expect_identical(js("$('.modal.show').length"), 0L)
+      expect_true(js(uncovered))
+      next
     }
     expect_true(wait_for(sprintf("rpForm.subject().report.endsWith('|%s')", to)))
     idle(3000)
@@ -386,7 +463,7 @@ fs_page <- function(refused, taken, port) {
   options(tflplanner.form_refused_file = refused)
   ns <- asNamespace("tflplanner")
   ui <- shiny::fluidPage(
-    shiny::tags$script(shiny::HTML(ns$.form_subject_js)), shiny::tags$script(shiny::HTML(ns$.keep_typing_js)),
+    shiny::tags$script(shiny::HTML(ns$.updating_js)), shiny::tags$script(shiny::HTML(ns$.form_subject_js)), shiny::tags$script(shiny::HTML(ns$.keep_typing_js)),
     shiny::actionButton("b", "B"), shiny::actionButton("c", "C"), shiny::actionButton("z", "Z"), shiny::actionButton("i", "I"),
     shiny::actionButton("e", "E"), shiny::checkboxInput("p", "P", FALSE),
     shiny::selectInput("target", "T", c("A", "W"), selectize = FALSE),
@@ -403,6 +480,7 @@ fs_page <- function(refused, taken, port) {
       Sys.sleep(4)
     }, ignoreInit = TRUE)
     ns$.form_subject_server(session, list(report = function() now()), identity)
+    ns$.settle_server(session)
     output$outer <- shiny::renderUI({
       input$z
       if (now() == "S|E") stop("made up")
@@ -523,22 +601,76 @@ test_that("what comes into a part without a word is the part's: edited at once i
   expect_identical(said(), 1L)
   # the cover comes off when a part ends with an error; while the server works
   # long it says so; without an answer it offers the way out
+  # (the busy mark: with the choice itself, before the server has said a word;
+  # off with the cover, also after a choice that fails, one refused, and none)
   state <- function() js("['rp-choosing', 'rp-choosing-long', 'rp-choosing-lost'].filter(c => document.body.classList.contains(c)).join()")
   js("document.getElementById('e').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|E' && $('#outer').hasClass('shiny-output-error')"))
   expect_true(wait_for("!document.body.classList.contains('rp-choosing') && !$('[inert]').length"))
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
+  # (it goes soon after the last thing drawn in sight: no fixed wait, 0.6 s once)
+  js("(() => { window.drawn = window.off = 0; const h = document.documentElement;
+    $(document).on('shiny:value', e => { if (e.target.offsetParent) window.drawn = Date.now(); });
+    new MutationObserver(() => { if (!h.classList.contains('rp-ring')) window.off = Date.now(); }).observe(h, {attributes: true, attributeFilter: ['class']});
+    return true; })()")
+  # (the steps, in sight as on "Make a report")
+  js("$('body').append('<div id=step>1 data</div>'); true")
   js("rpForm.patience = 500; document.getElementById('b').click(); true")
   expect_true(wait_for("rpForm.subject().report === 'S|B' && !document.body.classList.contains('rp-choosing')"))
-  js("(() => { const e = document.getElementById('target'); e.value = 'W';
-    e.dispatchEvent(new Event('change', {bubbles: true})); return true; })()")
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
+  expect_lt(js("window.off - window.drawn"), 500)
+  expect_true(js("(() => { const e = document.getElementById('target'); e.value = 'W';
+    e.dispatchEvent(new Event('change', {bubbles: true}));
+    return document.documentElement.classList.contains('rp-ring'); })()"))
   expect_match(state(), "^rp-choosing")
   expect_true(wait_for("document.body.classList.contains('rp-choosing-long')"))
   expect_true(wait_for("rpForm.subject().report === 'S|W' && !document.body.classList.contains('rp-choosing')"))
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
   js("(() => { const s = Shiny.setInputValue; Shiny.setInputValue = (n, ...a) => n === 'rp_form_ask' ? 0 : s(n, ...a);
     document.getElementById('b').click(); return true; })()")
   expect_true(wait_for("document.body.classList.contains('rp-choosing-lost')"))
   expect_identical(js("$('[data-rp-forms]').prop('inert')"), TRUE)
+  expect_true(wait_for("!document.documentElement.classList.contains('rp-ring')"))
   js("document.getElementById('rp_choosing_show').click(); true")
   expect_identical(state(), "")
   expect_identical(js("$('[inert]').length"), 0L)
+  # a tab opened with a report open whose head is still to come: the mark with
+  # the tab, off once the head is there -- and by itself when none ever comes;
+  # none where no head is due (every row, a study without reports, a head that failed)
+  tab <- function(id, class = "") js(sprintf("(() => { $('#step, #report_head').remove();
+    $('body').append('<div id=step>1 data</div><div id=report_head class=%s></div>').attr('data-rp-id', %s);
+    $(document).trigger('shown.bs.tab'); window.at = Date.now();
+    return document.documentElement.classList.contains('rp-ring'); })()", shQuote(class, "cmd"), id))
+  off <- function() wait_for("!document.documentElement.classList.contains('rp-ring')")
+  expect_false(tab("'none such'"))
+  expect_false(tab("$('#target').val()", "shiny-output-error"))
+  expect_true(tab("$('#target').val()"))
+  # (another report's head is not the one waited for)
+  js("$('#report_head').html('<b data-rp-head=none>B</b>'); true")
+  Sys.sleep(1)
+  expect_true(js("document.documentElement.classList.contains('rp-ring')"))
+  js("$('#report_head').html($('<b>B</b>').attr('data-rp-head', $('#target').val())); true")
+  expect_true(off())
+  expect_lt(js("window.off - window.at"), 4000)
+  expect_true(tab("$('#target').val()"))
+  expect_true(off())
+  expect_gt(js("window.off - window.at"), 4500)
+  js("$('#step, #report_head').remove(); true")
+  # the form covered while its steps are out of sight (the report list's tab):
+  # no mark; their tab opened while it is covered: the mark with the tab
+  ring <- "document.documentElement.classList.contains('rp-ring')"
+  js("$('body').append('<div id=step style=display:none>1 data</div>').removeAttr('data-rp-id').addClass('rp-choosing'); true")
+  expect_false(js(sprintf("(() => { window.rpRingNow(); return %s; })()", ring)))
+  expect_true(js(sprintf("(() => { $('#step').show(); $(document).trigger('shown.bs.tab'); return %s; })()", ring)))
+  js("$('body').removeClass('rp-choosing'); true")
+  expect_true(off())
+  # short answers one after another are no work of 0.4 s; one of 0.4 s is
+  turns <- function(ms) {
+    js(sprintf("(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), d = $(document); let on = false;
+      for (const m of %s) { d.trigger('shiny:busy'); await W(m); on = on || %s; d.trigger('shiny:idle'); await W(20); }
+      return on; })()", jsonlite::toJSON(ms), ring))
+  }
+  expect_false(turns(rep(150, 8)))
+  expect_true(turns(c(50, 900)))
+  expect_true(off())
 })

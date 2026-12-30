@@ -278,6 +278,31 @@ test_that("step 4: one confirmation; overwrite copies both, the other button onl
   })
 })
 
+test_that("step 4: adopted and saved but for a report is said so; not saved is said so", {
+  local_mocked_bindings(tfl_ai_adopt = function(dir, outputs, ...) invisible(data.frame(output_id = outputs)),
+                        .package = "tflplanner")
+  local_mocked_bindings(removeModal = function(...) NULL, .package = "shiny")
+  .copy_mocks()
+  said_for <- function(ok) {
+    said <- character()
+    shiny::testServer(function(input, output, session) {
+      ai_list_server(input, output, session, function() tempdir(), shiny::reactiveVal(0L),
+                     function(...) ok, notify = function(msg, ...) said <<- c(said, msg),
+                     guarded = function(x) x, t = function(x) x)
+    }, {
+      session$setInputs(adopt = 1)
+      session$setInputs(adopt_fresh = 1)
+    })
+    paste(said, collapse = " ")
+  }
+  expect_no_match(said_for(TRUE), "saved")
+  expect_match(said_for(FALSE), "but the study was not saved", fixed = TRUE)
+  x <- said_for(structure(FALSE, held = "A"))
+  expect_match(x, "The study was saved, but not report A:", fixed = TRUE)
+  expect_match(x, "on the Report list", fixed = TRUE)
+  expect_no_match(x, "the study was not saved", fixed = TRUE)
+})
+
 test_that("step 4: the adopt button is off while it adopts and on again after, on an error too", {
   sent <- list()
   fail <- FALSE

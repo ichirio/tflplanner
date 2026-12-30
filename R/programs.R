@@ -599,7 +599,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     report_setup = function() .uses_page_setup(x),
     ard = structure(x$ard, class = "tfl_ard_spec"),
     ard_spec = function() .ard_spec_last(x$ard),
-    codelists = function() .study_codelists(x),
+    codelists = function() .study_codelists(x, if (!is.null(output_id)) .program_reads(x, output_id)),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
     sheets = function() .spec_object_last(x, c(table_sheets(), report_sheets()),
@@ -637,15 +637,19 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # same sheets (#738): writing every report's program read it once per table
 # report (0.1 s each).  Cache key: the ARD sheets and the company's
 # statistics and methods it is read with.  A definition that does not hold
-# is not kept: its error comes again each time.
+# is not kept: its error comes again each time.  `say`: its warnings too
 .ard_spec_cache <- new.env(parent = emptyenv())
-.ard_spec_last <- function(ard) {
+.ard_spec_last <- function(ard, say = FALSE) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
   # (the last four: the sheets as they are and normalised, study_setup.R's,
   # of the study as it is and as last saved)
-  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
-  spec <- .ard_spec(ard)
-  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 3L))
+  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) {
+    if (say) for (w in e$said) warning(w)
+    return(e$spec)
+  }
+  said <- list()
+  spec <- withCallingHandlers(.ard_spec(ard), warning = function(w) said[[length(said) + 1L]] <<- w)
+  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec, said = said)), utils::head(.ard_spec_cache$kept, 3L))
   spec
 }
 

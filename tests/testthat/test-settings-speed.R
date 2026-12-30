@@ -29,6 +29,9 @@ speed_actions <- function(id, count, reset) {
   out <- list()
   suppressWarnings(shiny::testServer(server_for(id), {
     rv <- session$userData$rv
+    # (no report open: the test's page shows every tab, so the open one's
+    # program too, which a person sees in its own tab alone)
+    session$setInputs(target = .all_rows)
     session$setInputs(adam_levels_path = "data/adam/define.xml")
     session$setInputs(adam_levels_apply = 1L)
     session$setInputs(save = 1L)
@@ -129,7 +132,7 @@ test_that("the files a save writes are the same with the study-only bridge as wi
   speed_fresh_caches()
   local_mocked_bindings(.planner_core = function(body) body,
                         .spec_bridge_base_near = function(key) NULL,
-                        .ard_spec_last = function(ard) .ard_spec(ard),
+                        .ard_spec_last = function(ard, ...) .ard_spec(ard),
                         .env = environment())
   speed_actions(s2$meta$study_id, function() NULL, function() NULL)
   whole <- speed_md5(s2$path)

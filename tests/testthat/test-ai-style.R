@@ -200,6 +200,7 @@ test_that("the prompt goes to the AI folder with the standard, the hints file is
     },
     tfl_ai_style_diff = fake_diff,
     .package = "tflplanner")
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   # the field's placeholder is the AI folder's past_tfl
   expect_match(as.character(ai_style_ui(identity, identity)), .ai_past_dir(), fixed = TRUE)
   shiny::testServer(style_server, {
@@ -212,7 +213,7 @@ test_that("the prompt goes to the AI folder with the standard, the hints file is
     expect_identical(got$prompt$dir, .aitab_home())
     expect_identical(got$prompt$standard, .std_conventions())
     # a folder of the person's own
-    own <- withr_tempdir()
+    own <- withr_tempdir(env = test_frame)
     session$setInputs(style_rtf = own, style_prompt = 3)
     expect_identical(got$prompt$rtf_dir, own)
     # no hints file yet: nothing is read

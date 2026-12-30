@@ -328,16 +328,16 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   # an R started from the app waits for a save going on
   job <- arm()
   writeBin(job$files[["study.yml"]], yml)
-  expect_error(.open_when_saved(id, secs = 0), class = "tflplanner_save_unfinished")
+  expect_error(.wait_saved(s$path, secs = 0), class = "tflplanner_save_unfinished")
   local({
-    local_mocked_bindings(open_study = function(path) {
-      if (file.exists(journal)) {
-        unlink(journal)
-        stop(.unfinished_condition(s$path, list(state = "running", job = job)))
-      }
-      "opened"
+    asked <- 0L
+    local_mocked_bindings(.check_unfinished_save = function(root) {
+      asked <<- asked + 1L
+      if (asked == 1L) stop(.unfinished_condition(root, list(state = "running", job = job)))
+      unlink(journal)
     })
-    expect_identical(.open_when_saved(id), "opened")
+    expect_null(.wait_saved(s$path))
+    expect_identical(asked, 2L)
   })
 
   # a save that changes nothing writes its number in the state too

@@ -217,21 +217,24 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # code uses (ggsurvfit for a KM ...), the figure
 # style of the company standards, and fig_sized() -- tflspec writes it
 # (tfl_setup_program(), G5-1b)
-.fig_setup_code <- function(p = NULL) {
+# (`ids`: the figures whose packages it attaches)
+.fig_setup_code <- function(p = NULL, ids = .fig_setup_ids(p)) {
   s <- company_standards()
   ctx <- .setup_context_args()
-  libs <- .fig_setup_libs(p)
+  libs <- .fig_setup_libs(p, ids)
   tflspec::tfl_setup_program(
     "fig_setup", standards = s[c("figure_settings", "figure_colours", "figure_markers")],
     attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
     layout = study_layout())
 }
 
+.fig_setup_path <- function() file.path(study_layout()[["programs_tfl"]], .fig_setup_file)
+
 # ggplot2, patchwork, dplyr, and what the study's figures use
-.fig_setup_libs <- function(p = NULL) {
+.fig_setup_ids <- function(p) Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                                     as.character(p$outputs$output_id))
+.fig_setup_libs <- function(p = NULL, ids = .fig_setup_ids(p)) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
-                as.character(p$outputs$output_id))
   libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }
@@ -380,7 +383,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   put(.batch_cache$code, file.path("programs", .batch_file))
   # the figure style, written once here (the reports' page setup is
   # study_setup.R's page section)
-  put(.fig_setup_code(p), file.path(lay[["programs_tfl"]], .fig_setup_file))
+  put(.fig_setup_code(p), .fig_setup_path())
   # a report_setup.R of before (tflspec#1038): no program sources it now
   old <- if (is.null(look)) .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
   if (!is.null(old)) out[nrow(out) + 1L, ] <- old
@@ -447,7 +450,9 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #'   keeps the R session's output open until it ends, so a script that
 #'   reads R's output through a pipe waits for the run.
 #' @return `run_batch()`: with `wait = TRUE`, a list: `ok`, `batch` (the
-#'   batch folder), `result` (its run.csv), `output` (what the run
+#'   batch folder), `result` (its run.csv), `left_out` (the
+#'   reports asked for and not run: their program cannot be written from the
+#'   SPEC, say; `output` tells why), `output` (what the run
 #'   printed); otherwise the process.  `list_batches()`: a data frame, one
 #'   row a batch folder, the newest first, with its `state` -- `"done"`
 #'   (every program without error), `"failed"` (`errors` of `programs`),
@@ -547,7 +552,8 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     # the run's own R finds the packages this R does: its library paths, the
     # rest of the environment as it is ("current")
     env = c(.child_r_env(site_libs = TRUE, guard = "stop", guard_file = paste0(out, ".guard"), notify = FALSE),
-            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n")),
+            TFLPLANNER_RUN_PROGRAMS = paste(step$said, collapse = "\n"),
+            TFLPLANNER_RUN_LEFT_OUT = paste(step$stopped, collapse = ", ")),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before, out = out),
                   error = function(e) NULL)
@@ -561,7 +567,15 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   list(ok = identical(px$get_exit_status(), 0L), batch = dir,
        result = if (!is.null(csv) && file.exists(csv))
          utils::read.csv(csv, colClasses = "character"),
-       output = c(step$said, txt))
+       left_out = step$stopped, output = c(step$said, txt))
+}
+
+# The reports an official run was asked for and did not run (.programs_in_step()),
+# as its batch.txt says
+.run_left_out <- function(dir) {
+  bt <- file.path(dir, "batch.txt")
+  x <- if (file.exists(bt)) grep("^Not run +: ", readLines(bt, warn = FALSE), value = TRUE)
+  as.character(unlist(strsplit(sub("^Not run +: ", "", x), ", ", fixed = TRUE)))
 }
 
 # The ARD each report reads, by the rules of the code a figure's program runs

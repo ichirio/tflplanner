@@ -10,7 +10,7 @@
 
 .all_rows <- "__all__"
 .default_rows <- "__default__"
-.study_tabs <- c("data", "outputs", "make", "results")
+.study_tabs <- c("study_data", "outputs", "make", "results")
 
 .sheet_labels <- c(
   tables = "tables: roles", variables = "variables",
@@ -97,6 +97,13 @@
          sprintf('<span title="%s">%s</span>', esc(tip, attribute = TRUE),
                  esc(text)),
          esc(text))
+}
+
+# A report's data in the list: its ARD's state on hover once that is known
+# (the message `ard-tips`, .report_picker_js)
+.ard_tip_cell <- function(output_id, text) {
+  esc <- htmltools::htmlEscape
+  sprintf('<span class="ard-tip" data-ard="%s">%s</span>', esc(output_id, attribute = TRUE), esc(text))
 }
 
 # the sheets whose tab offers help of its own above the grid
@@ -295,6 +302,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_col_header, environment())
   .srv_part(.srv_figure_page, environment())
   .srv_part(.srv_add_report, environment())
+  .srv_part(.srv_analysis_card, environment())
   .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())

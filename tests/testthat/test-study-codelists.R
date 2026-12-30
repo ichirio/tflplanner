@@ -147,20 +147,22 @@ test_that("a left-over spec/codelists.yml is ignored: its lists reach no report 
   expect_false(grepl("ANRIND", txt, fixed = TRUE))
 })
 
-test_that("a report has its own lists only: no layer (the defaults) gives it one", {
+test_that("a report has its own lists, and the study's by a variable's name where it defines none (open rows, SR1546)", {
   cl_home()
   s <- cl_study("CL2")
   cl <- .study_codelists(s$planner)
-  expect_identical(unique(cl$output_id), "DM3")
-  expect_identical(cl_labels(cl, "DM", "SEX"), character())
-  expect_identical(cl_labels(cl, "DM2", "SEX"), character())
+  expect_setequal(unique(cl$output_id), c("DM", "DM2", "DM3"))
+  # (DM and DM2 define no SEX: the study's list, flagged open; DM3 has its own)
+  expect_identical(cl_labels(cl, "DM", "SEX"), c("DefF", "DefM"))
+  expect_identical(cl_labels(cl, "DM2", "SEX"), c("DefF", "DefM"))
   expect_identical(cl_labels(cl, "DM3", "SEX"), c("OwnF", "OwnM"))
-  # the sheet's columns, character like its rows
-  expect_identical(names(cl), names(s$planner$sheets$codelists))
-  expect_true(all(vapply(cl, is.character, NA)))
+  expect_true(all(cl$open[cl$output_id %in% c("DM", "DM2") & cl$variable == "SEX"]))
+  expect_false(any(cl$open[cl$output_id == "DM3" & cl$variable == "SEX"], na.rm = TRUE))
+  # the sheet's columns and the ARD program's marks
+  expect_setequal(setdiff(names(cl), c("open", "drop_empty")), setdiff(names(s$planner$sheets$codelists), "note"))
   # the programs
-  expect_false(any(grepl("^cl_sex <- ", cl_ard(s, "DM"))))
-  expect_false(any(grepl("^cl_sex <- ", cl_ard(s, "DM2"))))
+  expect_true(any(grepl("^cl_sex <- ", cl_ard(s, "DM"))))
+  expect_true(any(grepl("^cl_sex <- ", cl_ard(s, "DM2"))))
   # (the ARD program: the list's codes in its order -- since tflspec's
   # CANON-3 without labels, which are the report program's plan_labels();
   # the labelled form is the tflspec before it)
@@ -168,7 +170,7 @@ test_that("a report has its own lists only: no layer (the defaults) gives it one
                     cl_ard(s, "DM3")))
 })
 
-test_that("an own list edited in the sheet wins at once; one removed there is none", {
+test_that("an own list edited in the sheet wins at once; one removed there is the study's by name again", {
   cl_home()
   s <- cl_study("CL3")
   p <- s$planner
@@ -178,12 +180,12 @@ test_that("an own list edited in the sheet wins at once; one removed there is no
   expect_false(identical(.planner_body(p), p$spec$base))
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM", "SEX"), c("EditM", "EditF"))
-  # DM3: the own list removed in the sheet: the report has none (the
-  # defaults' list is study$codelists, not the report's)
+  # DM3: the own list removed in the sheet: the report defines none, so the
+  # study's list (defaults.yml) is taken by the variable's name
   p$sheets$codelists <- p$sheets$codelists[!p$sheets$codelists$output_id %in% "DM3", , drop = FALSE]
   expect_identical(nrow(sheet_rows(p, "codelists", "DM3")), 0L)
   cl <- .study_codelists(p)
-  expect_identical(cl_labels(cl, "DM3", "SEX"), character())
+  expect_identical(cl_labels(cl, "DM3", "SEX"), c("DefF", "DefM"))
 })
 
 test_that("an own list with no layer behind it, removed in the sheet, gives no rows and does not come back from the spec", {
@@ -206,7 +208,7 @@ test_that("a report that cannot be resolved does not stop the lists: the sheet's
   p <- s$planner
   p$spec$outputs[["DM2"]]$extends <- "nothing_here"
   cl <- expect_no_error(.study_codelists(p))
-  expect_identical(unique(cl$output_id), "DM3")
+  expect_setequal(unique(cl$output_id), c("DM", "DM3"))
 })
 
 test_that("the ARD built with a report's own lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
@@ -262,10 +264,12 @@ test_that("no spec: the sheet's lists as they are", {
   p <- set_codelist(p, "DM", data.frame(variable = "SEX", value = c("F", "M"), order = c("1", "2")))
   expect_null(p$spec)
   expect_identical(.study_codelists(p), p$sheets$codelists)
-  # a spec of no report: the same
+  # a spec of no report: the same rows, as an ARD program takes them
   p$spec <- list(study = tflspec::tfl_read_study_spec(withr_tempdir()), outputs = list(),
                  base = .planner_body(p))
-  expect_identical(.study_codelists(p), p$sheets$codelists)
+  cl <- .study_codelists(p)
+  expect_identical(cl[c("output_id", "variable", "value", "order")],
+                   p$sheets$codelists[c("output_id", "variable", "value", "order")])
 })
 
 test_that("the code lists' screen reads the sheet's rows of its report", {
@@ -276,7 +280,9 @@ test_that("the code lists' screen reads the sheet's rows of its report", {
   expect_identical(nrow(sheet_rows(p, "codelists", "DM")), 0L)
   expect_identical(nrow(sheet_rows(p, "codelists", "DM2")), 0L)
   expect_identical(sheet_rows(p, "codelists", "DM3")$label, c("OwnF", "OwnM"))
-  expect_identical(sum(.study_codelists(p)$output_id == "DM"), 0L)
+  # (the study's list by name is not a row of the report's own: DM's SEX is the study's, open)
+  cl <- .study_codelists(p)
+  expect_false(any(cl$output_id == "DM" & is.na(cl$open)))
 })
 
 # ---- spec/codelists.yml: left over, ignored -----------------------------------

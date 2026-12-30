@@ -41,7 +41,8 @@
 #'
 #' @param study An `rtfstudy`.
 #' @return A data frame.  `error` is what the failed run of a report with
-#'   the status `error` said first.  `preview_error` is `TRUE` for a report whose last
+#'   the status `error` said first, or why no program can be written from its
+#'   definition (`program_state` is then `unwritten`).  `preview_error` is `TRUE` for a report whose last
 #'   preview failed (the log in `logs/preview/` is newer than the working RTF):
 #'   a design aid's fact, apart from `status`.
 #' @examples
@@ -97,7 +98,8 @@ study_status <- function(study) {
     # preview printed and the OK run's -- a run after a preview is shown,
     # #1186)
     plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
-    status <- if (pstate == "missing") "no program" else
+    if (pstate == "unwritten") said[k] <- conditionMessage(attr(pstate, "why"))
+    status <- if (pstate == "missing") "no program" else if (pstate == "unwritten") "error" else
       if (pstate == "generated") "unsaved" else
       if (pstate == "todo") "todo" else
         switch(run$state[k], `not run` = "not run", error = "error",
@@ -107,7 +109,7 @@ study_status <- function(study) {
     fmt <- function(t) if (is.na(t)) NA_character_ else
       format(t, "%Y-%m-%d %H:%M")
     data.frame(output_id = id, type = info$type, program = info$program,
-               program_state = pstate,
+               program_state = as.vector(pstate),
                rtf = fmt(t_run), status = status,
                why = why, error = if (status == "error" && nzchar(said[k] %||% "")) said[k] else NA_character_,
                log = if (identical(run$state[k], "error")) run$log[k] else
