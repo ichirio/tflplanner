@@ -161,6 +161,17 @@ test_that(".style_save_edits() writes each draft and lists its file", {
   expect_true(endsWith(files$file, file.path("tflspec_v1", "templates", "page_standard.yml")))
   expect_identical(.style_page_get(st, "tflspec_v1", "page_standard"), sp_page)
   expect_identical(nrow(.style_save_edits(st, list())), 0L)
+  # (the comments tflspec ships in the block go without a word)
+  expect_length(.take_save_notes(st), 0L)
+  # one typed there by hand: the file with it is kept, and said
+  f <- .style_page_file(st, "tflspec_v1", "page_standard")
+  x <- append(readLines(f), "  # agreed with QA", grep("^page:", readLines(f)))
+  writeLines(x, f)
+  .style_save_edits(st, list(`tflspec_v1/page_standard` = sp_page))
+  k <- list.files(file.path(st, "spec", ".backup"), "^page_standard", recursive = TRUE, full.names = TRUE)
+  expect_length(k, 1L)
+  expect_identical(readLines(k), x)
+  expect_length(.take_save_notes(st), 1L)
   expect_error(.style_save_edits(st, list(page_standard = sp_page)), "<series>/<name>")
 })
 

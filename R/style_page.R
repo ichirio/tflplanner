@@ -149,6 +149,19 @@
   files <- data.frame(file = character(), status = character(), stringsAsFactors = FALSE)
   for (k in names(edits)) {
     id <- .copy_tpl_id(k, ".style_save_edits()")
+    f <- .style_page_file(root, id[["series"]], id[["template"]])
+    if (file.exists(f)) {
+      # (comments typed into the page block, which is written without any: the
+      # file is kept, and said, as a report's; those tflspec ships are no one's)
+      was <- readLines(f, warn = FALSE, encoding = "UTF-8")
+      ours <- tflspec::.series_template_file(system.file("series", id[["series"]], package = "tflspec"),
+                                             id[["template"]])
+      shipped <- if (file.exists(ours)) readLines(ours, warn = FALSE, encoding = "UTF-8")
+      now <- .style_page_block_set(was, .style_page_lines(edits[[k]]))
+      if (length(setdiff(.yaml_comments(was), .yaml_comments(c(now, shipped))))) {
+        .keep_commented_file(root, substring(f, nchar(root) + 2L))
+      }
+    }
     .style_page_set(root, id[["series"]], id[["template"]], edits[[k]])
     files[nrow(files) + 1L, ] <- list(.style_page_file(root, id[["series"]], id[["template"]]), "written")
   }

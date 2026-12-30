@@ -1381,7 +1381,7 @@
 }
 
 # The note a required-argument error is shown in: one, replaced by the next
-# (a save and an Update preview say it once); NULL for any other error
+# (a save and a Trial run say it once); NULL for any other error
 .tpl_args_note <- "tpl_args_missing"
 .error_note_id <- function(e) {
   if (inherits(e, "tflspec_template_args_missing")) .tpl_args_note
@@ -1648,7 +1648,7 @@ body.rp-choosing-long .rp-choosing-note.rp-long, body.rp-choosing-lost .rp-choos
   animation: rp-card-flash 1.8s ease-out 1; }
 .rp-add-menu .dropdown-menu { max-height: 60vh; overflow-y: auto; }
 /* the analysis step of a template report: its card only (the code SPEC's
-   definition, its own R program and Update preview are a code report's) */
+   definition, its own R program and Trial run are a code report's) */
 body.rp-tpl #step_ard > :not(.rp-tpl-only) { display: none !important; }
 /* room below the last card: a card added at the end can come to the top */
 .rp-builder-cards { padding-bottom: 45vh; }
