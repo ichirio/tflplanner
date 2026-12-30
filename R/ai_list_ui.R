@@ -552,7 +552,10 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (!(n_fresh + n_over)) return()
     # (saved too: their programs and batch.R written, for a run)
     adopted <- c(fresh, over)
-    saved <- isTRUE(reload_now(save = TRUE, after = function(x) .ai_apply_toc_batches(x, p, adopted)))
+    ok <- reload_now(save = TRUE, after = function(x) .ai_apply_toc_batches(x, p, adopted))
+    but <- .saved_but(ok, t)
+    if (!is.null(but)) notify(but, "warning")
+    saved <- isTRUE(ok) || !is.null(but)
     notify(if (saved) sprintf(t("%d reports adopted (copied) into the study, %d of them replaced: on the Report list."),
                               n_fresh + n_over, n_over)
            else sprintf(t("%d reports adopted (copied) into the study, but the study was not saved: save it to write their programs."),

@@ -31,7 +31,7 @@ scr_study <- function(id = scr_id) {
 scr_old_state <- function(s) {
   f <- .state_file(s$meta$study_id, tflplanner_home())
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  st$files <- st$files[!.in_series_copy(names(st$files))]
+  st$files <- st$files[!.is_series_file(names(st$files))]
   .write_lines_atomic(enc2utf8(.json(st)), f)
 }
 
@@ -222,4 +222,76 @@ test_that("what the app itself writes into the copy is no change made outside: t
     session$setInputs(save = 1)
     expect_identical(rv$saved$outputs$description, "Another title")
   })
+})
+
+scr_out <- function(s, id = scr_id) file.path(s$path, s$planner$spec$where[[id]])
+scr_code <- function(s, d, id = scr_id) {
+  paste(readLines(file.path(s$path, "programs", d, paste0(id, ".R")), encoding = "UTF-8"), collapse = "\n")
+}
+
+test_that("one report's file and a file of the copy changed together: both are taken in, the report's change alone can be left out", {
+  local_home()
+  dm <- "14.1.2"
+  s <- scr_study(c(scr_id, dm))
+  writeLines(c(readLines(scr_out(s, dm), encoding = "UTF-8"), "note: By hand"), scr_out(s, dm), useBytes = TRUE)
+  scr_sub(scr_copy(s, "series.yml"), "conf_level: 0.95", "conf_level: 0.9")
+  b <- scr_open(s)
+  expect_identical(b$spec$status, "adopted")
+  expect_setequal(b$spec$files$file, c("spec/series/tflspec_v1/series.yml", s$planner$spec$where[[dm]]))
+  expect_identical(b$spec$parts, paste0("report:", dm))
+  expect_setequal(b$spec$outputs, c(scr_id, dm))
+  expect_identical(b$planner$spec$outputs[[dm]]$note, "By hand")
+  expect_true(any(grepl("conf.level = 0.9)", scr_rows(b)$code, fixed = TRUE)))
+  out <- suppressMessages(.apply_adoption(b, character()))
+  expect_null(out$planner$spec$outputs[[dm]]$note)
+  for (d in c("ard", "tfl")) expect_no_match(scr_code(out, d), "0[.]95|95% CI(\"|[)])", info = d)
+  expect_match(scr_code(out, "ard"), "conf.level = 0.9)", fixed = TRUE)
+  expect_identical(scr_open(out)$spec$status, "same")
+})
+
+test_that("the copy alone changed: nothing to choose, and why is said", {
+  local_home()
+  s <- scr_study()
+  scr_sub(scr_copy(s, "series.yml"), "conf_level: 0.95", "conf_level: 0.9")
+  b <- scr_open(s)
+  expect_identical(b$spec$status, "adopted")
+  expect_length(b$spec$parts, 0L)
+  expect_null(b$spec$was)
+  expect_identical(b$spec$no_was, .copy_read_msg)
+  expect_identical(.apply_adoption(b, character()), b)
+})
+
+test_that("a study open while another session saved a value of the copy: its save writes the programs with that value", {
+  local_home()
+  s <- scr_study()
+  a <- s
+  a$planner$series_edits <- list(tflspec_v1 = list(conf_level = "0.9"))
+  suppressMessages(save_study(a))
+  mine <- s
+  mine$planner$outputs$description <- "Another title"
+  b <- suppressMessages(save_study(mine, base = s))
+  expect_identical(b$planner$outputs$description, "Another title")
+  expect_match(scr_code(b, "ard"), "conf.level = 0.9)", fixed = TRUE)
+  expect_true(any(grepl("conf.level = 0.9)", scr_rows(b)$code, fixed = TRUE)))
+})
+
+test_that("a file of the copy changed outside that an unsaved edit is of too: asked, neither is lost", {
+  local_home()
+  s <- scr_study()
+  f <- "spec/series/tflspec_v1/series.yml"
+  mine <- s
+  mine$planner$series_edits <- list(tflspec_v1 = list(conf_level = "0.9"))
+  mine$planner$style_edits <- list("tflspec_v1/page_standard" = list(rtf_page = list(orientation = "portrait")))
+  scr_sub(scr_copy(s, "series.yml"), "conf_level: 0.95", "conf_level: 0.8")
+  now <- scr_open(s)
+  m <- .merge_studies(s, mine, now, now$spec$files)
+  expect_identical(m$conflicts, paste0("file:", f))
+  expect_identical(.part_labels(m$conflicts), f)
+  expect_null(m$study$planner$series_edits)
+  expect_identical(m$study$planner$style_edits, mine$planner$style_edits)
+  expect_identical(.other_edits(m$mine$planner), .other_edits(mine$planner))
+  # a file no edit goes into: nothing to ask
+  m <- .merge_studies(s, mine, now, data.frame(file = "spec/series/tflspec_v1/options.yml", status = "changed"))
+  expect_length(m$conflicts, 0L)
+  expect_identical(.other_edits(m$study$planner), .other_edits(mine$planner))
 })

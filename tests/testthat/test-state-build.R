@@ -163,8 +163,8 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
-    expect_setequal(rv$study$spec$parts, c("report list", "sheet:tables"))
-    session$setInputs(adopt_parts = "report list", adopt_ok = 1)
+    expect_setequal(rv$study$spec$parts, c("entry:T-14-1-2", "report:T-14-1-3"))
+    session$setInputs(adopt_parts = "entry:T-14-1-2", adopt_ok = 1)
     expect_false(is.null(rv$spec_merge))
     # the question open, time passes (the draft's own pause is 2 s)
     session$elapse(10000)
@@ -252,9 +252,10 @@ test_that("8-4-8-1: a template report with a required value not given yet is unf
   y <- readLines(file.path(x$path, r), encoding = "UTF-8")
   writeLines(append(y, "  gone_arg: yes", grep("name: tflspec_v1/f_rate_plot", y)), file.path(x$path, r), useBytes = TRUE)
   .sb_other(x, r)
-  pr <- .unread_templates(.sb_open(x), c("F-RULE", "F-NONE"))
-  expect_identical(pr$file, r)
-  expect_match(pr$message, "gone_arg", fixed = TRUE)
+  s <- .sb_open(x)
+  expect_identical(s$spec$status, "invalid")
+  expect_identical(s$spec$problems$file, r)
+  expect_match(s$spec$problems$message, "gone_arg", fixed = TRUE)
 })
 
 test_that("8-4-8-1: a study open as last saved, its files not read, is not saved over them", {
@@ -390,6 +391,53 @@ test_that("8-4-3: an edit made while the files do not read: the changes of befor
   expect_identical(readLines(aside), was)
   expect_match(paste(said, collapse = "\n"), basename(aside), fixed = TRUE)
   expect_match(paste(readLines(.draft_file("SAMPLE-01", x$home)), collapse = ""), "Edited meanwhile", fixed = TRUE)
+})
+
+test_that("8-4-3: an edit made while the files do not read is merged once they are mended, and saved", {
+  for (way in c("changed by hand", "not read by this build", "no copy kept")) {
+    x <- .sb_study()
+    f <- file.path(x$path, "spec", "outputs", paste0(x$id, ".yml"))
+    y <- readLines(f, encoding = "UTF-8")
+    bad <- if (way == "changed by hand") c(y, "note: [broken") else append(y, "  gone_arg: yes", grep("^  name: ", y)[1L])
+    writeLines(bad, f, useBytes = TRUE)
+    if (way != "changed by hand") {
+      # (saved so, by an older tflspec that read it)
+      st <- jsonlite::fromJSON(.state_file("SAMPLE-01", x$home), simplifyVector = FALSE)
+      rel <- paste0("spec/outputs/", x$id, ".yml")
+      st$made_by <- list(tflspec = "0.0.1")
+      st$files[[rel]] <- as.list(.spec_fingerprints(x$path)[[rel]])
+      st$text[[rel]] <- as.list(bad)
+      if (way == "no copy kept") st$text <- NULL
+      writeLines(enc2utf8(.json(st)), .state_file("SAMPLE-01", x$home), useBytes = TRUE)
+    }
+    said <- character()
+    local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)), .package = "shiny")
+    suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      expect_identical(rv$spec$status, "invalid", info = way)
+      p <- rv$p
+      p$outputs$description[p$outputs$output_id == "T-14-1-3"] <- "Edited meanwhile"
+      rv$p <- p
+      session$flushReact()
+      writeLines(c("# mended", y), f, useBytes = TRUE)
+      session$setInputs(spec_reload = 1)
+      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+      if (way == "no copy kept") {
+        expect_match(said[length(said)], "what was not saved has to be made again", fixed = TRUE)
+        expect_true(session$userData$dirty())
+      } else {
+        expect_false(identical(rv$spec$status, "invalid"), info = way)
+        session$setInputs(save = 1)
+        expect_false(session$userData$dirty(), info = way)
+      }
+    }))
+    expect_identical(readLines(f, encoding = "UTF-8"), c("# mended", y), info = way)
+    if (way != "no copy kept") {
+      o <- .sb_open(x)$planner$outputs
+      expect_identical(o$description[o$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
+    }
+  }
 })
 
 test_that("8-4-3: a draft is written whole or not at all; one cut off is said and kept", {

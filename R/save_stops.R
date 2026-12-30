@@ -92,3 +92,28 @@
       shiny::tagAppendAttributes(shiny::modalButton(t("Do not save")), class = "btn-primary")),
     easyClose = TRUE)
 }
+
+# Asked when a save was made for something else -- another study or report opened,
+# tflplanner closed -- and was refused, or held reports back (.hold_back()).
+# `refused`: the texts of it (.save_refused_text()); `leaves`: what goes on, "close"
+# (tflplanner) or "open" (another study or report).
+.save_held_modal <- function(refused, t = identity, leaves = c("open", "close")) {
+  go <- switch(match.arg(leaves), close = t("Close anyway"), open = t("Open anyway"))
+  shiny::modalDialog(
+    title = t("Not everything was saved"),
+    shiny::tags$ul(class = "ps-3", style = "max-height: 45vh; overflow-y: auto;",
+                   lapply(unname(refused), function(x) shiny::tags$li(style = "white-space: pre-line;", x))),
+    shiny::p(t("What is not saved can be brought back the next time you open this study.")),
+    footer = shiny::tagList(
+      .btn("held_go", go, class = "btn-outline-secondary"),
+      .btn("held_back", t("Go back"), class = "btn-primary"),
+      # (a dialog takes the focus itself as it opens: then the button)
+      shiny::tags$script(shiny::HTML("$('#shiny-modal').one('shown.bs.modal', function() { $('#held_back').trigger('focus'); });"))),
+    easyClose = FALSE)
+}
+
+# What there is to say of do_save()'s answer `ok` when all but some reports were saved, or NULL
+.saved_but <- function(ok, t = identity) {
+  held <- attr(ok, "held")
+  if (length(held)) sprintf(t("The study was saved, but not report %s: its change is still unsaved."), paste(held, collapse = ", "))
+}
