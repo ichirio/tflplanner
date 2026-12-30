@@ -1,0 +1,7 @@
+file,shard
+test-save-once.R,1
+test-program-hashes.R,1
+test-open-one-file.R,1
+helper-risky-writing.R,1
+test-risky-writing.R,1
+test-source-ascii.R,1
