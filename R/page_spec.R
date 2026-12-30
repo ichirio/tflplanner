@@ -925,6 +925,10 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   own <- layers$own
   m <- own[[band]]
   if (!is.list(m) || .pgs_unset(m)) m <- list()
+  # (the line's other keys, its own row_height_twips, stay with its cells)
+  if (is.list(value) && !.pgs_unset(value) && is.list(m[[line]]) && !.pgs_unset(m[[line]])) {
+    value <- c(value, m[[line]][setdiff(names(m[[line]]), c("left", "center", "right"))])
+  }
   if (is.null(value)) m[[line]] <- NULL else m[line] <- list(value)
   own <- if (length(m)) {
     o2 <- own
