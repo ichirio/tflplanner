@@ -84,7 +84,8 @@
   }, error = function(e) invisible(NULL))
 }
 
-# In the process: the states, and the packages the figures' programs use, for
+# In the process: the ARD programs' checksums, which the marks of the report
+# list ask for (.ard_made_now()), the states, and the packages the figures' programs use, for
 # their setup file (.fig_libs() records them).  What a part has worked out is
 # written also when it stops (.code_hash_pass()); the other part and the mark
 # come all the same: the process would stop there again at every opening.
@@ -92,7 +93,12 @@
   .use_study(s$path)
   # safe: what is not told here the Runs tab or the save works out itself, and
   # says what stops
-  for (part in list(function() study_status(s), function() .with_study_code(.fig_setup_libs(s$planner)))) {
+  ard <- function() {
+    ids <- .ard_report_ids(s$planner)
+    made <- .ard_made_now(s, ids)
+    .code_hash_pass(for (id in ids) made$program(id))
+  }
+  for (part in list(ard, function() study_status(s), function() .with_study_code(.fig_setup_libs(s$planner)))) {
     tryCatch(part(), error = function(e) message(conditionMessage(e)))
   }
   .code_hash_put(.runs_state_mark, .code_hash_key("mark", "", NULL), "")

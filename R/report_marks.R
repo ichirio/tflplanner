@@ -213,8 +213,9 @@
     }
   }
   while (length(todo)) {
-    # (what is the same for every report is read once a call, so a few at a time)
-    ids <- utils::head(todo, 4L)
+    # (what is the same for every report is read once a call, so a few at a
+    # time; made ahead, one: its ARD program may have to be made for it)
+    ids <- utils::head(todo, if (is.finite(secs)) 1L else 4L)
     new <- .report_marks_rows(study, ids, ard)
     failed <- failed || isTRUE(attr(new, "failed"))
     d <- .marks_put(d, new)

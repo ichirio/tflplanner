@@ -807,6 +807,9 @@ tfl_ai_review <- function(file, toc = NULL, adam = NULL, others = NULL,
   rows <- res$rows
   r <- if (length(rows)) do.call(rbind, rows) else tflspec::.review_empty()
   r <- r[!duplicated(paste(r$rule, r$output_id, r$message)), , drop = FALSE]
+  # (the flag's values the data have: by the rule of what the AI may have)
+  flag <- r$rule %in% "A04"
+  if (any(flag)) r$message[flag] <- .ai_values_said(r$message[flag], if (dir.exists(file)) file)
   who <- .ai_rules()
   r$who <- who$who[match(r$rule, who$rule)]
   r$who[is.na(r$who)] <- ifelse(r$level[is.na(r$who)] == "hand", "human", "ai")

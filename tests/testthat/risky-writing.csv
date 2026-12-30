@@ -4,7 +4,7 @@ ai_adam_digits.R,suppressed,1
 ai_adam.R,suppressed,1
 ai_adam.R,swallowed,1
 ai_adopt.R,suppressed,2
-ai_adopt.R,swallowed,12
+ai_adopt.R,swallowed,10
 ai_adopt.R,tables,1
 ai_agent.R,suppressed,9
 ai_agent.R,swallowed,6
@@ -287,7 +287,7 @@ srv_ard_data.R,swallowed,11
 srv_ard_data.R,tables,25
 srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,tables,9
-srv_ard_make.R,swallowed,10
+srv_ard_make.R,swallowed,9
 srv_ard_make.R,tables,29
 srv_ard_own.R,tables,10
 srv_builder_rows.R,suppressed,4
