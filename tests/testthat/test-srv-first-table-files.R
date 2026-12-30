@@ -30,7 +30,7 @@ test_that("the list shows only the datasets with a file; another extension count
   files_study(adc_ext = "xpt")
   shiny::testServer(server_for("DF"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     expect_identical(grid_col(grid_of(output), "dataset"), c("ADA", "ADC"))
     expect_null(output$data_empty$html)
     # the row with no file stays in the catalog
@@ -42,7 +42,7 @@ test_that("an edit in the list, saved, keeps the rows not shown as they were, wh
   local_home()
   s <- files_study()
   shiny::testServer(server_for("DF"), {
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- grid_of(output)
     hdr <- unlist(w$colHeaders)
     data <- w$data
@@ -71,7 +71,7 @@ test_that("no dataset with a file: the tab asks to add files instead of a grid (
                                derive = NA_character_, stringsAsFactors = FALSE))
   new_study("DE", planner = p)
   shiny::testServer(server_for("DE"), {
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     expect_match(output$data_empty$html, "No dataset with a file in data/adam/ yet.", fixed = TRUE)
     expect_error(output[["hot_ard_datasets"]])
   })
@@ -87,7 +87,7 @@ test_that("a row typed whose file is not there is kept, and the user is told", {
   }, .package = "shiny")
   shiny::testServer(server_for("DF"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- grid_of(output)
     hdr <- unlist(w$colHeaders)
     data <- w$data

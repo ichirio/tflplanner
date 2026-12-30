@@ -2,6 +2,15 @@
 # a new session's first save makes no program it does not write, and writes
 # the same files as without the record.
 
+# The record as a session that has only loaded the package holds it: what
+# .onLoad() reads of the packages installed stays (.made_by() names them in a
+# study's state: without the versions, another R takes the state for another
+# build's and reads and writes it again at its open)
+hashes_forget <- function() {
+  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), c("builds", "versions")),
+     envir = .code_hash_rec)
+}
+
 # A new R session as far as the save is concerned: every cache of the spec
 # and the programs emptied, the record read again from its file
 hashes_fresh <- function() {
@@ -13,9 +22,7 @@ hashes_fresh <- function() {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
   .code_hash_flush()
-  builds <- .code_hash_rec$builds
-  rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-  .code_hash_rec$builds <- builds
+  hashes_forget()
   invisible()
 }
 
@@ -187,13 +194,8 @@ test_that("the record keeps a few input md5s a program, the newest first, and it
   local_home()
   local_code_context()
   .code_context$root <- file.path(tflplanner_home(), "a-study")
-  builds <- .code_hash_rec$builds
-  on.exit({
-    rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-    .code_hash_rec$builds <- builds
-  }, add = TRUE)
-  rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-  .code_hash_rec$builds <- builds
+  on.exit(hashes_forget(), add = TRUE)
+  hashes_forget()
   for (i in 1:5) .code_hash_put("T1", paste0("k", i), paste0("h", i))
   expect_identical(names(.code_hash_rec$entries$T1), c("k5", "k4", "k3"))
   expect_identical(.code_hash_get("T1", "k4"), "h4")
@@ -205,11 +207,11 @@ test_that("the record keeps a few input md5s a program, the newest first, and it
   expect_true(file.exists(f))
   expect_length(list.files(dirname(f)), 1L)
   # read back in a new session
-  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), "builds"), envir = .code_hash_rec)
+  hashes_forget()
   expect_identical(.code_hash_get("T1", "k5"), "h5")
   # a file that does not read: an empty record
   writeLines("not an rds", f)
-  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), "builds"), envir = .code_hash_rec)
+  hashes_forget()
   expect_null(.code_hash_get("T1", "k5"))
   # no study: nothing kept
   .code_context$root <- NULL
@@ -354,7 +356,7 @@ test_that("a cold record: the programs' states are worked out in an R process of
   hashes_fresh()
   unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
   .use_study(s$path)
-  expect_false(.runs_state_warm(s$planner))
+  expect_false(.runs_state_warm())
   env <- .code_hash_env()
   px <- .runs_state_bg_start(s)
   skip_if(is.null(px), "no R process could be started")
@@ -372,13 +374,16 @@ test_that("a cold record: the programs' states are worked out in an R process of
   .use_study(s$path)
   # (not warm: did what the programs are made from change here meanwhile, or
   # was it another in the process?)
-  expect_true(.runs_state_warm(s$planner), info = paste(utils::capture.output({
+  expect_true(.runs_state_warm(), info = paste(utils::capture.output({
     print(all.equal(env, .code_hash_env()))
     print(env[c("builds", "r", "locale", "libs")])
     print(lapply(.code_hash_entries(), names))
   }), collapse = "\n"))
-  # a warm record: none started
-  expect_null(.runs_state_bg_start(s))
+  # the figures' packages are recorded too: no program made to know them
+  local_mocked_bindings(.program_code_last = function(...) stop("made"))
+  expect_type(.with_study_code(.fig_setup_libs(s$planner)), "character")
+  # another option the programs are made with: not vouched for
+  withr::with_options(list(tflspec.some_other = 1), expect_false(.runs_state_warm()))
 })
 
 test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {
@@ -400,6 +405,13 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$A$k0, "old")
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
+  # a full record of older entries: the one just made elsewhere is kept
+  full <- stats::setNames(rep(list("old"), .code_hash_keep), paste0("o", seq_len(.code_hash_keep)))
+  .code_hash_rec$entries <- list(A = full)
+  saveRDS(list(A = c(list(new = "now"), full[-.code_hash_keep])), f)
+  .code_hash_take_file()
+  expect_identical(.code_hash_rec$entries$A$new, "now")
+  expect_length(.code_hash_rec$entries$A, .code_hash_keep)
 })
 
 test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {

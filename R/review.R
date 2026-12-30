@@ -72,14 +72,12 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
       facts$ard <- a
     }
   }
-  p <- study$planner
-  # (the same definition and facts as last time -- a save, its status
-  # refreshed -- the same rows, #417.  The definition is the planner AND
-  # the spec it carries: the rules read the reports' templates and content
-  # there, and a study whose file does not read opens with its last
-  # planner and a spec without them)
-  key <- list(.planner_body(p), p$spec, facts, tflplanner_language())
-  r <- if (identical(.review_memo$planner_key, key)) .review_memo$planner_r else {
+  # (all that follows reads one definition: the view with its spec in step)
+  p <- study$planner <- .review_in_step(study$planner)
+  # (the same definition, facts and files as last time -- a save, its status
+  # refreshed -- the same rows, #417)
+  key <- .review_key(p, facts, study$path)
+  r <- if (!is.null(key) && identical(.review_memo$planner_key, key)) .review_memo$planner_r else {
     r0 <- .review_planner(p, facts)
     .review_memo$planner_key <- key
     .review_memo$planner_r <- r0
@@ -91,7 +89,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   if (identical(study$spec$status, "invalid") && is.null(p$spec)) {
     r <- r[!(r$rule %in% "R06" & r$sheet %in% "design"), , drop = FALSE]
   }
-  more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study),
+  more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study), .rule_p03(study),
                .rules_step_code(study$planner))
   if (inherits(facts, "tfl_data_facts")) {
     more <- c(more, list(.rule_d02(study, attr(facts, "not_read")),
@@ -105,6 +103,44 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   attr(r, "facts_made") <- if (inherits(facts, "tfl_data_facts")) facts$made else NA
   attr(r, "facts_of") <- if (inherits(facts, "tfl_data_facts")) names(facts$datasets) else character()
   r
+}
+
+# The planner with its view's edits in its spec, as a save takes them in: the
+# definition reviewed is the same before the save and after it.  A view the
+# bridge cannot write (an edit half made) is reviewed as it is: the rules say
+# what is wrong with it.  A planner with no study spec, or none to compare its
+# view with, too
+.review_in_step <- function(p) {
+  if (!inherits(p$spec$study, "tfl_study_spec") || is.null(p$spec$base)) return(p)
+  tryCatch(.spec_in_step(p), error = function(e) p)
+}
+
+# All .review_planner() reads, what its kept rows are compared by:
+#   the view: its sheets (the reports, the sets, the datasets, the code lists,
+#     the ARD's, the listings') and the study's settings
+#   the spec: the reports' files and the study's (study.yml, data.yml,
+#     defaults.yml, options.yml, toc.yml) and an edit of the series not saved.
+#     In step with the view, so without what a save alone changes: its stamps,
+#     the files' text, the base, the names before.  Of the study's fields and
+#     tokens only whether they have a value: a title of nothing else is none (R01)
+#   the facts: of the data files and of the reports' ARDs
+#   the files: the study's own templates and its copy of its series (templates,
+#     styles, methods, statistics, R/)
+#   the rest (.code_hash_env()): the packages, the company's inputs, the home's
+#     series, tflspec's options; and the language
+# NULL: these are not known (no study open): nothing is kept
+.review_key <- function(p, facts, root) {
+  env <- .code_hash_env()
+  if (is.null(env)) return(NULL)
+  sp <- p$spec
+  body <- .planner_body(p)
+  if (!is.null(sp$base) && identical(body, sp$base)) {
+    fields <- sp$study$study[intersect(.study_fields(), names(sp$study$study))]
+    sp <- list(study = .program_key_spec_study(sp$study, with_dir = TRUE),
+               fields = .program_key_tokens(fields), outputs = sp$outputs,
+               series = sp$text[vapply(names(sp$text), function(r) identical(.spec_part(r)$kind, "series"), NA)])
+  }
+  list(body, sp, facts, .study_series_md5(root), getOption("tflplanner.series"), env, tflplanner_language())
 }
 
 # The rules the company standards leave out (settings `review_off`:
@@ -127,8 +163,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #' @noRd
 review_problems <- function(x, output_id = NULL, facts = NULL,
                             lang = tflplanner_language()) {
-  r <- .review_planner(x, facts)
-  r <- .review_narrow(r, output_id)
+  r <- .review_narrow(.review_planner(x, facts), output_id)
   .review_language(.review_off(r), lang)
 }
 
@@ -154,6 +189,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # The review of a planner: tflspec's rules on its sheets, and the report
 # list's own
 .review_planner <- function(p, facts = NULL) {
+  # (by the ARD methods of the study's copy of its series)
+  dir <- p$spec$study$dir
+  if (is.null(dir) || .spec_is_view_dir(dir)) dir <- .code_context$root
+  .with_study_catalogs(dir, .review_planner_rules(p, facts))
+}
+.review_planner_rules <- function(p, facts) {
   st <- p$study[!is.na(p$study)]
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review
@@ -623,6 +664,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
       level = if (f %in% sourced_by && !length(x$ns)) "check" else "error")
   }
   .review_bind(out)
+}
+
+# P03: a report no program can be written for from its definition: a save leaves
+# its program as it was, a run leaves it out.  Looked at are those the last save could not
+# write (`refused`), alone: another edited since is told by its save, one that a
+# newer package cannot write by the next save or run.  To make every report's
+# program here took 100 s for 200 of them
+.rule_p03 <- function(study) {
+  root <- study$path
+  if (is.null(root) || !dir.exists(root) || !length(study$refused)) return(NULL)
+  why <- .code_hash_pass(.programs_refused(study$planner, root, study$refused))
+  .review_bind(unname(Map(function(id, e) {
+    .rv_row("P03", id, "programs", report_info(study$planner, id)$program, "", args = conditionMessage(e))
+  }, names(why), why)))
 }
 
 # the six tflspec gave up to 0.0.24.9066

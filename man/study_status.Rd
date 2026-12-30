@@ -11,7 +11,8 @@ study_status(study)
 }
 \value{
 A data frame.  \code{error} is what the failed run of a report with
-the status \code{error} said first.  \code{preview_error} is \code{TRUE} for a report whose last
+the status \code{error} said first, or why no program can be written from its
+definition (\code{program_state} is then \code{unwritten}).  \code{preview_error} is \code{TRUE} for a report whose last
 preview failed (the log in \verb{logs/preview/} is newer than the working RTF):
 a design aid's fact, apart from \code{status}.
 }

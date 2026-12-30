@@ -8,14 +8,12 @@
 # study of 200 reports moves at once.  "Combine" sends the right list's ids
 # (input `batch_combine_ids`).
 
-# rows: combine_batch_reports()'s; sets: batch_sets(); sections: output_id
-# -> section
-.combine_panes <- function(rows, sets = list(), sections = character(), t = identity) {
+# rows: combine_batch_reports()'s; sets: batch_sets()
+.combine_panes <- function(rows, sets = list(), t = identity) {
   item <- function(i) {
     r <- rows[i, ]
     off <- r$state != "ok"
-    sec <- unname(sections[r$output_id])
-    if (length(sec) != 1L || is.na(sec)) sec <- ""
+    sec <- if (is.na(r$section)) "" else r$section
     in_sets <- names(sets)[vapply(sets, function(s) r$output_id %in% s, NA)]
     label <- paste(c(r$number, r$title), collapse = "  ")
     shiny::tags$div(
@@ -29,8 +27,7 @@
         sprintf("(%s)", if (r$state == "failed") t("failed in the run") else t("not made in the run"))))
   }
   ok <- which(rows$state == "ok")
-  secs <- sort(unique(stats::na.omit(unname(sections[rows$output_id]))))
-  secs <- secs[nzchar(secs)]
+  secs <- sort(unique(rows$section[!is.na(rows$section) & nzchar(rows$section)]))
   pick <- function(id, all, choices) {
     shiny::tags$select(id = id, class = "form-select form-select-sm", onchange = "rpCmb.filter()",
                        shiny::tags$option(value = "", all),
@@ -41,7 +38,6 @@
                        onclick = sprintf("rpCmb.%s()", js), label)
   }
   shiny::tagList(
-    shiny::tags$style(.combine_css),
     shiny::tags$script(shiny::HTML(.combine_js)),
     shiny::div(
       class = "rp-cmb",
@@ -88,9 +84,11 @@
 }
 
 .combine_css <- "
-.rp-cmb { display: flex; gap: .75rem; }
-.rp-cmb-pane { flex: 1 1 0; min-width: 0; }
-.rp-cmb-list { height: 27vh; min-height: 9rem; overflow-y: auto; border: 1px solid var(--bs-border-color);
+/* the lists' room: as high while they are waited for, so nothing under it moves */
+.rp-cmb-room { height: calc(27vh + 6rem); min-height: 15rem; display: flex; flex-direction: column; }
+.rp-cmb { display: flex; gap: .75rem; flex: 1 1 0; min-height: 0; }
+.rp-cmb-pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.rp-cmb-list { flex: 1 1 0; min-height: 0; overflow-y: auto; border: 1px solid var(--bs-border-color);
   border-radius: .25rem; }
 .rp-cmb-item { padding: .15rem .4rem; cursor: pointer; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; user-select: none; font-size: .875rem; }
@@ -105,7 +103,7 @@
 .rp-cmb-cover { display: grid; grid-template-columns: 3fr 2fr; gap: .25rem 1rem; }
 .rp-cmb-cover > div { min-width: 0; }
 .rp-cmb-cover .shiny-input-container { flex: 1 1 auto; }
-.modal-body:has(#batch_combine_cover:checked) .rp-cmb-list { height: 18vh; min-height: 7rem; }
+.modal-body:has(#batch_combine_cover:checked) .rp-cmb-room { height: calc(18vh + 6rem); min-height: 13rem; }
 /* the options' fields a small control's height (the dialog's rows at 800 px) */
 .rp-cmb-opts input.form-control { padding: .15rem .5rem; font-size: .875rem; min-height: 0; }
 .rp-cmb-opts .checkbox { margin: 0; }

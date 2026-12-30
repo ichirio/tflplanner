@@ -12,6 +12,7 @@
   root <- study$path
   lay <- study_layout()
   dirs <- unique(c(dirname(lay[["programs_tfl"]]), lay[["spec"]], lay[["logs_preview"]], lay[["tfl"]]))
+  # safe: only read: the files a mark depends on
   own <- study$planner$ard$study
   own <- if (is.data.frame(own) && all(c("key", "value") %in% names(own))) {
     unlist(lapply(own$value[own$key %in% "source" & !is.na(own$value)], .split_bar))
@@ -40,6 +41,7 @@
   ids <- character()
   if (!identical(a, b)) {
     # (any error: it cannot be told, so all)
+    # safe: NULL means "cannot be told": every row is worked out
     ids <- tryCatch(.body_changed_reports(a, b), error = function(e) NULL)
     if (is.null(ids)) return(NULL)
   }
@@ -57,8 +59,14 @@
 # The rows (`d`) and what they were made from; `was`: what this gave before.
 #  `ard`: with the ARD's states of the official runs;
 # `ver`: what else the caller says must be the same (the study's fields are).
-.report_marks_next <- function(study, ard = TRUE, ver = NULL, was = NULL) {
+# `secs`: how long a study's first pass may take at a time, when it is made
+# ahead of the list that shows it.  What it did not come to has no mark
+# (never an earlier one) and is in `todo`: given back as `was`, the next call
+# goes on; one without `secs` ends it.
+.report_marks_next <- function(study, ard = TRUE, ver = NULL, was = NULL, secs = Inf) {
+  end <- proc.time()[["elapsed"]] + secs
   p <- study$planner
+  # safe: only which reports there are is read
   all <- p$outputs$output_id
   ver <- list(ver, study$meta)
   files <- .marks_files(study)
@@ -67,6 +75,7 @@
   at <- .files_stamp(src)
   # (rows of analyses that do not read as a definition, half edited: nothing
   # is kept of such a pass; a report whose sources cannot be told reads itself)
+  # safe: NULL: nothing of the pass is kept
   makes <- tryCatch(.ard_report_ids(p), error = function(e) NULL)
   reads <- function(ids) lapply(stats::setNames(nm = ids), function(i)
     tryCatch(.report_ard_ids(p, i, makes), error = function(e) i))
@@ -75,24 +84,71 @@
       identical(was$files, files) && identical(was$at, at) && identical(was$makes, makes)) {
     redo <- .marks_changed(p, was$p)
   }
-  if (is.null(redo)) {
+  failed <- FALSE
+  todo <- character()
+  if (is.null(redo) && is.finite(secs)) {
+    rd <- reads(all)
+    d <- .report_facts_kept(p)
+    todo <- all
+  } else if (is.null(redo)) {
     rd <- reads(all)
     d <- .report_marks_rows(study, all, ard)
+    failed <- isTRUE(attr(d, "failed"))
   } else {
     rd <- was$reads
     d <- was$d
+    failed <- isTRUE(was$failed)
+    todo <- was$todo
     if (length(redo)) {
       rd[redo] <- reads(redo)
       redo <- all[all %in% redo | vapply(rd[all], function(r) any(r %in% redo), NA)]
       new <- .report_marks_rows(study, redo, ard)
-      k <- match(redo, d$output_id)
-      for (cn in names(d)) d[[cn]][k] <- new[[cn]]
+      failed <- failed || isTRUE(attr(new, "failed"))
+      d <- .marks_put(d, new)
+      todo <- setdiff(todo, redo)
     }
   }
+  while (length(todo)) {
+    # (what is the same for every report is read once a call, so a few at a time)
+    ids <- utils::head(todo, 4L)
+    new <- .report_marks_rows(study, ids, ard)
+    failed <- failed || isTRUE(attr(new, "failed"))
+    d <- .marks_put(d, new)
+    todo <- setdiff(todo, ids)
+    if (proc.time()[["elapsed"]] >= end) break
+  }
   # (a pass with an error is not kept: the next one works all out again)
-  if (isTRUE(attr(d, "failed")) || isTRUE(attr(if (length(redo)) new, "failed"))) files <- NULL
+  if (failed && !length(todo)) files <- NULL
   attr(d, "failed") <- NULL
-  list(d = d, p = p, files = files, src = src, at = at, ver = ver, ard = ard, makes = makes, reads = rd)
+  list(d = d, p = p, files = files, src = src, at = at, ver = ver, ard = ard, makes = makes, reads = rd,
+       path = study$path, todo = todo, failed = failed)
+}
+
+# The rows `d` with those of `new` in their places
+.marks_put <- function(d, new) {
+  k <- match(new$output_id, d$output_id)
+  for (cn in names(d)) d[[cn]][k] <- new[[cn]]
+  d
+}
+
+# The list's rows without their marks -- what the definition says of each
+# report, no run and no ARD read (`state` NA: not looked at) --, kept for the
+# next reader: the study's list and the runs search them, Make a report's list
+# puts its marks on them.  Made again when the planner or the study's copy of
+# its series is another
+.report_facts_last <- new.env(parent = emptyenv())
+.report_facts_of <- function(p) list(p, .series_copy_state(p$spec$study$dir))
+.report_facts_same <- function(p) identical(.report_facts_last$of, .report_facts_of(p))
+.report_facts_kept <- function(p) {
+  of <- .report_facts_of(p)
+  if (!identical(.report_facts_last$of, of)) {
+    .report_facts_last$of <- NULL
+    d <- .report_rows(p)
+    d$state <- rep(NA_character_, nrow(d))
+    .report_facts_last$d <- d
+    .report_facts_last$of <- of
+  }
+  .report_facts_last$d
 }
 
 .report_marks_rows <- function(study, ids, ard) {
@@ -106,7 +162,17 @@
   })
   a <- if (ard) read(.ard_status(study, "run", only = ids))
   run <- read(.report_run_light(study, ids))
-  d <- .report_rows(study$planner, a, run, ids)
+  p <- study$planner
+  # safe: only which reports there are is read
+  every <- length(ids) && identical(ids, p$outputs$output_id)
+  if (every || .report_facts_same(p)) {
+    d <- .report_facts_kept(p)
+    d <- d[match(ids, d$output_id), , drop = FALSE]
+    rownames(d) <- NULL
+    d$state <- .report_state(if (is.null(a)) NA else a$state[match(ids, a$output_id)],
+                             if (is.null(run)) NA else run$status[match(ids, run$output_id)])
+    if (!is.null(run)) d$preview_error <- run$preview_error[match(ids, run$output_id)] %in% TRUE
+  } else d <- .report_rows(p, a, run, ids)
   if (failed) attr(d, "failed") <- TRUE
   d
 }

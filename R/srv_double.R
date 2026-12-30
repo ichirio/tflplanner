@@ -422,13 +422,14 @@
     # is typed, says why, and holds up no other; a list shows what the report
     # has again)
     bad <- list()
-    p2 <- tryCatch(.set_listing_form(rv$p, id, new), tflplanner_said = function(e) NULL)
+    # safe: refused or failed all together, each field is tried alone below and says why
+    p2 <- tryCatch(.set_listing_form(rv$p, id, new), error = function(e) NULL)
     if (is.null(p2)) {
       p2 <- rv$p
       for (k in names(new)) {
         p3 <- if (k %in% c("type", "dataset")) {
           guarded(.set_listing_form(p2, id, new[k]), note_id = "lf_form_error")
-        } else tryCatch(.set_listing_form(p2, id, new[k]), tflplanner_said = function(e) {
+        } else tryCatch(.set_listing_form(p2, id, new[k]), error = function(e) {
           bad[[k]] <<- list(value = new[[k]], was = last[[k]], msg = .error_text(e, t))
           NULL
         })
@@ -463,7 +464,7 @@
       .lf_more_note(rv$p, current(), t),
       rhandsontable::rHandsontableOutput("hot_lf_cols"))
   })
-  lf_cols_key <- shiny::reactive(paste("lf_cols", input$target, rv$ver,
+  lf_cols_key <- shiny::reactive(paste("lf_cols", current(), rv$ver,
                                        sep = "|"))
   lf_cols_rows <- .grid_same_rows()
   output$hot_lf_cols <- rhandsontable::renderRHandsontable({
@@ -491,7 +492,7 @@
     # (refused: the table shows the report's own again)
     if (is.null(p2)) grids_drawn(grids_drawn() + 1L) else rv$p <- p2
   })
-  lf_key <- shiny::reactive(paste("lf_listings", input$target, rv$ver, sep = "|"))
+  lf_key <- shiny::reactive(paste("lf_listings", current(), rv$ver, sep = "|"))
   output$hot_lf_listings <- rhandsontable::renderRHandsontable({
     shiny::req(identical(lf_type(), "listing"))
     id <- current()

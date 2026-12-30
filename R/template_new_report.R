@@ -19,6 +19,7 @@
 .spec_add_template <- function(p, o, label = NA_character_, section = NA_character_,
                                population = NA_character_) {
   own <- tryCatch(tflspec::tfl_report_set(o, p$spec$study), error = function(e) NA_character_)
+  # safe: only which populations there are is read
   planned <- intersect(.toc_entries(p)[[o$id]]$population, p$ard$populations$population_id)
   pop <- if (!.is_blank(population)) population else if (length(planned)) planned else own
   # (the set in the report's file first, then the report added once: its
@@ -66,10 +67,10 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 }
 
 # The planner with the edits of its view in its spec: to read a report from
-# before it is written again
-.spec_in_step <- function(p) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
+# before it is written again, and to save (`meta`: the study's fields it is saved with)
+.spec_in_step <- function(p, meta = p$spec$meta) {
+  p <- .spec_ensure(p, meta)
+  p <- .spec_sync_ahead(p, meta)
   attr(p, "changed") <- NULL
   p
 }

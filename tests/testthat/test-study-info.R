@@ -46,6 +46,21 @@ test_that("a new study's company tokens are spec/options.yml's; study.yml says o
   expect_identical(opt2$tokens, opt$tokens)
 })
 
+test_that("a study made before, with a study field's copy in study.yml's tokens, opens, saves and runs", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- file.path(s$path, "study.yml")
+  lines <- readLines(f, encoding = "UTF-8")
+  at <- which(lines == "tokens:")
+  .write_lf(append(lines, "  STUDY_ID: OLD-1", after = at), f)
+  s <- suppressMessages(open_study(s$meta$study_id))
+  s <- suppressMessages(save_study(s))
+  expect_false(any(.study_field_tokens() %in% names(yaml::read_yaml(f)$tokens)))
+  r <- suppressMessages(run_batch(s, only = "T-14-1-1"))
+  expect_true(all(r$status %in% "OK"))
+})
+
 test_that("editing a field or Save does not put up the busy veil", {
   js <- .updating_js
   expect_match(js, "textarea, select", fixed = TRUE)
@@ -80,6 +95,17 @@ test_that("the session's start veils the page till the server has been idle a se
   expect_match(html, "html.rp-starting body::before { visibility: visible; }", fixed = TRUE)
 })
 
+test_that("a study being opened keeps the veil and the mark till its list has its rows", {
+  # (the server is idle for a moment between its first answer and the list)
+  js <- .updating_js
+  expect_match(js, "addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); })", fixed = TRUE)
+  expect_match(js, "$(document).on('draw.dt', '#outputs'", fixed = TRUE)
+  expect_match(js, "$(document).on('shiny:disconnected', opened);", fixed = TRUE)
+  html <- as.character(app_ui())
+  expect_match(html, "html.rp-opening body::after { visibility: visible;", fixed = TRUE)
+  expect_match(html, "html.rp-opening body::before { visibility: visible; }", fixed = TRUE)
+})
+
 test_that("the study's fields and their tokens are tflspec's list", {
   f <- tflspec::tfl_study_fields()
   expect_identical(.study_fields(), f$key[f$type == "text"])
@@ -94,7 +120,8 @@ test_that("the study's fields and their tokens are tflspec's list", {
 })
 
 test_that("a study made before loses its copies of the study's fields on save", {
-  x <- new_planner()
+  # (a planner with its object: the study's tokens are the object's)
+  x <- .spec_ensure(new_planner(), list(study_id = "OLD-7"))
   x <- set_study_token(x, "COMPANY", "Acme")
   x <- set_study_token(x, "STUDY_ID", "OLD-7")
   x <- set_study_token(x, "STUDY_TITLE", "An old title")

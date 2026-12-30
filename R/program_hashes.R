@@ -48,16 +48,10 @@
   invisible()
 }
 
-# What a program is made from besides its own inputs: the makers' builds,
-# R and the locale, the packages installed, the study's code context and
-# layout, the company's inputs, the template series' files and tflspec's
-# and rtfreporter's options.  NULL: not recorded (no
-# study, or a package without a build time).  The date is not in it: it
-# is only in the banner's "Generated" line, which the checksum leaves out.
-.code_hash_env <- function() {
-  b <- .code_hash_rec$builds
-  root <- .code_context$root
-  if (is.null(root) || !length(b) || !all(nzchar(b))) return(NULL)
+# What makes the programs and the titles whatever the study: the makers'
+# builds, R and the locale, the packages installed, the template series' files
+# and tflspec's and rtfreporter's options
+.maker_env <- function() {
   dirs <- .program_series_dirs()
   dirs <- dirs[dir.exists(dirs)]
   series <- unlist(lapply(dirs, function(d) {
@@ -69,24 +63,41 @@
   # library folder's time changes when a package is installed, updated or
   # removed in it)
   libs <- .libPaths()
-  list(builds = b, r = R.version.string, locale = Sys.getlocale(),
-       libs = stats::setNames(as.character(file.mtime(libs)), libs), opts = .code_context$opts,
-       layout = study_layout(), generator = .setup_generator(),
-       standards = .report_standards(), ard = .ard_standards(),
-       series = series, options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+  list(builds = .code_hash_rec$builds, r = R.version.string, locale = Sys.getlocale(),
+       libs = stats::setNames(as.character(file.mtime(libs)), libs), series = series,
+       options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+}
+
+# What a program is made from besides its own inputs: .maker_env(), the
+# study's code context and layout, and the company's inputs.  NULL: not
+# recorded (no study, or a package without a build time).  The date is not in
+# it: it is only in the banner's "Generated" line, which the checksum leaves out.
+.code_hash_env <- function() {
+  b <- .code_hash_rec$builds
+  if (is.null(.code_context$root) || !length(b) || !all(nzchar(b))) return(NULL)
+  c(.maker_env(), list(opts = .code_context$opts, layout = study_layout(), generator = .setup_generator(),
+                       standards = .report_standards(), ard = .ard_standards()))
 }
 
 # `expr` evaluated as one pass over a study's programs: what else they are
-# made from (.code_hash_env()) read once for it, then the record written
-# when the pass worked out new checksums
+# made from (.code_hash_env(), the study's copy of its series) read once for it,
+# when first asked for, then the record written when the pass worked out new checksums
 .code_hash_pass <- function(expr) {
   if (!is.null(.code_hash_rec$pass)) return(expr)
-  .code_hash_rec$pass <- list(env = .code_hash_env())
+  .code_hash_forget()
   on.exit({
     .code_hash_rec$pass <- NULL
     .code_hash_flush()
   }, add = TRUE)
   expr
+}
+
+# What a pass has read is read again (it wrote some of it itself)
+.code_hash_forget <- function() .code_hash_rec$pass <- list()
+.code_hash_env_now <- function() {
+  if (is.null(.code_hash_rec$pass)) return(.code_hash_env())
+  if (!"env" %in% names(.code_hash_rec$pass)) .code_hash_rec$pass["env"] <- list(.code_hash_env())
+  .code_hash_rec$pass$env
 }
 
 # The md5 of an R object (its serialized bytes)
@@ -159,10 +170,7 @@
 # its own inputs; NULL when nothing is recorded.  (The environment's md5
 # kept while it is the same.)
 .code_hash_key <- function(kind, id, inputs) {
-  # (a pass over every report -- .code_hash_pass() -- reads the series'
-  # files and the libraries once, not once a report)
-  pass <- .code_hash_rec$pass
-  env <- if (!is.null(pass)) pass$env else .code_hash_env()
+  env <- .code_hash_env_now()
   if (is.null(env)) return(NULL)
   if (!identical(.code_hash_rec$env, env)) {
     .code_hash_rec$env <- env
@@ -196,8 +204,8 @@
 }
 
 # The record's file as another R process left it (.runs_state_bg_start(),
-# #1204) taken in: its entries added to this session's (the session's own
-# kept first), then written -- not the session's alone written over it
+# #1204) taken in: its entries added to this session's (of one key the
+# session's own), then written -- not the session's alone written over it
 .code_hash_take_file <- function() {
   f <- .code_hash_rec$file
   if (is.null(f) || !file.exists(f)) return(invisible())
@@ -207,7 +215,9 @@
   for (prog in names(disk)) {
     e <- mine[[prog]] %||% list()
     add <- disk[[prog]][setdiff(names(disk[[prog]]), names(e))]
-    mine[[prog]] <- utils::head(c(e, add), .code_hash_keep)
+    # (its newest first: it was made for the study as it is now, and must not
+    # fall off behind the older ones of a full record)
+    mine[[prog]] <- utils::head(c(utils::head(add, 1L), e, add[-1L]), .code_hash_keep)
   }
   .code_hash_rec$entries <- mine
   .code_hash_rec$dirty <- TRUE

@@ -413,7 +413,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # such as pk_conc's -- are the template's, once it is resolved; a code
   # report, which names its kind's style, has its own)
   if (.names_template(o, study$dir)) {
-    o <- tflspec::tfl_resolve_output(o, study)
+    o <- .resolved_last(o, study)
   }
   own <- identical(tflspec::tfl_content_source(o)$kind, "records")
   parts <- any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
@@ -637,15 +637,19 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # same sheets (#738): writing every report's program read it once per table
 # report (0.1 s each).  Cache key: the ARD sheets and the company's
 # statistics and methods it is read with.  A definition that does not hold
-# is not kept: its error comes again each time.
+# is not kept: its error comes again each time.  `say`: its warnings too
 .ard_spec_cache <- new.env(parent = emptyenv())
-.ard_spec_last <- function(ard) {
+.ard_spec_last <- function(ard, say = FALSE) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
   # (the last four: the sheets as they are and normalised, study_setup.R's,
   # of the study as it is and as last saved)
-  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
-  spec <- .ard_spec(ard)
-  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 3L))
+  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) {
+    if (say) for (w in e$said) warning(w)
+    return(e$spec)
+  }
+  said <- list()
+  spec <- withCallingHandlers(.ard_spec(ard), warning = function(w) said[[length(said) + 1L]] <<- w)
+  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec, said = said)), utils::head(.ard_spec_cache$kept, 3L))
   spec
 }
 
@@ -756,6 +760,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     unlink(now$dir, recursive = TRUE)
     return(NULL)
   }
+  # (a `program:` the study's file says -- the retired default too, which the view shows as a
+  # blank row, so the bridge does not write it -- is the object's: one report, one program by
+  # either path.  `[["program"]]`: `$program` would take `program_dir`)
+  new$study$study$settings[["program"]] <- sp$study$study$settings[["program"]]
   attr(new, "bridged") <- now$dir
   new
 }

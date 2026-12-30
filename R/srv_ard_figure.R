@@ -16,6 +16,12 @@
                         sprintf(t("%s uses an ARD taken in (%s): the analyses here are not used for it."),
                                 id, src$file)))
     }
+    # (a report made from a template takes its ARD from the template: nothing to pick, no button to refuse)
+    tp <- .tpl_of(rv$p, id)
+    if (!is.null(tp)) {
+      return(shiny::div(class = "alert alert-info py-1 small",
+                        sprintf(t("%s takes its ARD from its template %s."), id, tp$name)))
+    }
     shiny::div(
       class = "card card-body py-2 mb-2",
       shiny::h6(class = "mb-1", with_tip(t("Numbers from an ARD (optional)"),
@@ -69,6 +75,11 @@
         shiny::span(class = "text-muted", sprintf(t("The statistics are %s's: add one to its analysis (its step %s) to print it here."), tb, .step_no("ard"))),
         .btn("fig_ard_open", sprintf(t("Open %s"), tb), class = "btn-sm btn-outline-secondary py-0")))
   }
+  # (a report that takes its content from a template, or in a shared file, says why not)
+  put_source <- function(id, source) {
+    p <- guarded(set_fig_ard_source(rv$p, id, source))
+    if (!is.null(p)) rv$p <- p
+  }
   shiny::observeEvent(input$fig_ard_kind, {
     id <- current()
     shiny::req(id, identical(report_kind(), "figure"))
@@ -86,9 +97,9 @@
       an <- rv$p$ard$analyses
       km <- an$output_id[!is.na(an$code) & grepl("ard_survival_survfit", an$code, fixed = TRUE)]
       tb <- c(intersect(km, tabs), tabs)[1L]
-      rv$p <- set_fig_ard_source(rv$p, id, paste0("table:", tb))
+      put_source(id, paste0("table:", tb))
     } else {
-      rv$p <- set_fig_ard_source(rv$p, id, if (identical(k, "none")) NULL else k)
+      put_source(id, if (identical(k, "none")) NULL else k)
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$fig_ard_table, {
@@ -96,7 +107,7 @@
     shiny::req(id, identical(report_kind(), "figure"))
     src <- .fig_ard_source(rv$p, id)
     if (identical(src$kind, "table") && !identical(src$id, input$fig_ard_table)) {
-      rv$p <- set_fig_ard_source(rv$p, id, paste0("table:", input$fig_ard_table))
+      put_source(id, paste0("table:", input$fig_ard_table))
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$fig_ard_open, {
@@ -109,11 +120,13 @@
     if (is.null(id)) return(NULL)
     o <- rv$p$outputs
     d <- o$description[match(id, o$output_id)]
-    # its review's counts, each a way to the Check tab (that report, that
-    # level)
+    # the last check's counts of it, each a way to the Check tab (that report,
+    # that level); none known is said, not left out
     cn <- review_counts()
     k <- if (!is.null(cn)) match(id, cn$output_id) else NA
-    counts <- if (!is.na(k)) {
+    counts <- if (is.na(k)) {
+      shiny::span(class = "ms-2 text-muted small", title = t(.count_unknown_words), t("Not checked"))
+    } else {
       parts <- lapply(names(.review_level_words), function(l) {
         n <- cn[[l]][k]
         if (!n) return(NULL)
@@ -124,7 +137,9 @@
           .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
-      if (length(parts)) shiny::span(
+      if (!length(parts)) {
+        shiny::span(class = "ms-2 text-muted small", .review_count(0L, "error", t))
+      } else shiny::span(
         class = "ms-2", title = t("What was found in this report: a click shows its items"),
         lapply(seq_along(parts), function(i)
           if (i > 1L) shiny::tagList(shiny::span(class = "text-muted small", " \u00b7 "),
@@ -167,7 +182,9 @@
   for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
-    key <- shiny::reactive(paste(sh, input$target, rv$ver, rv$ard_ver,
+    # (the report open, not the one the question about unsaved changes is for)
+    tg_open <- function() ard_target() %||% target()
+    key <- shiny::reactive(paste(sh, tg_open(), rv$ver, rv$ard_ver,
                                  if (sh %in% report_sheets()) page_ver(),
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
@@ -175,7 +192,7 @@
       # (the page's sheets: drawn while their box is open, as the rows are
       # then; closed, the grid is taken away and no old one is left)
       if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
-      tg <- target()
+      tg <- tg_open()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
       ch <- .std_choices(sh)
@@ -195,9 +212,9 @@
       if (is.null(d)) return()
       # (a look sheet takes no study row: the study's look is its copy of its
       # series, the Page tab)
-      ro <- .study_rows_read_only(sh, names(d), target())
+      ro <- .study_rows_read_only(sh, names(d), tg_open())
       if (length(ro) && all(names(d) %in% ro)) return()
-      cand <- grid_write(set_sheet_rows(rv$p, sh, target(), d))
+      cand <- grid_write(set_sheet_rows(rv$p, sh, tg_open(), d))
       # (a grid drawn again sends its rows back with no edit: no write then)
       if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand
       # the table's builder shows the sheets: drawn again from them

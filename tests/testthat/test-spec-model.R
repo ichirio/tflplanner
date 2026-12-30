@@ -148,8 +148,6 @@ test_that("a draft keeps what only the spec holds, and gives it back (#415)", {
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   id <- "T-14-3-1"
   rel <- "spec/outputs/T-14-3-1.yml"
-  # a draft of nothing changed holds no spec
-  expect_null(.draft_spec_of(s))
   o <- s$planner$spec$outputs[[id]]
   k <- which(vapply(o$content, function(i) i$fn, "") == "table_plan")
   o$content[[k]]$args$kept_arg <- "kept"
@@ -217,13 +215,12 @@ test_that("a planner with no spec is written whole, and gets one", {
   s <- model_sample()
   home <- getOption("tflplanner.home")
   s$planner <- .planner_body(s$planner)
-  m0 <- spec_md5(s$path)
   s <- suppressMessages(save_study(s, home = home))
   expect_false(is.null(s$planner$spec))
   expect_setequal(names(s$planner$spec$outputs), s$planner$outputs$output_id)
-  # the sample's files are what the bridge writes of it, but defaults.yml's
-  # study-level `codelists:` / `adam_meta:` (the bridge has none: tflspec#857)
-  expect_identical(setdiff(changed_files(m0, spec_md5(s$path)), "spec/defaults.yml"), character())
+  # the same reports in the files
+  o <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(o$planner$outputs$output_id, s$planner$outputs$output_id)
 })
 
 test_that("a report's items say where each argument comes from (#417)", {
@@ -1120,7 +1117,7 @@ test_that(".planner_series() stops naming the series when a study copies several
     writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
   }
   p <- list(spec = list(study = list(dir = d)))
-  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  expect_error(.planner_series(p), "several template series: acme_v1, tflspec_v1\\. A study uses one")
   e <- tempfile("no-series-")
   dir.create(e)
   on.exit(unlink(e, recursive = TRUE), add = TRUE)

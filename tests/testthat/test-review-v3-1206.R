@@ -20,9 +20,13 @@ test_that("a save drops the planner's texts of the series copy: a later change o
   expect_true("# the study's edit" %in% readLines(f, encoding = "UTF-8", warn = FALSE))
   expect_null(out$planner$spec$text[[rel]])
   # the file changed by another path (a copy again from the source), then a
-  # save of another edit: the file is not put back
+  # save of another edit: said first, and the file is not put back
   writeLines(was, f, useBytes = TRUE)
   st <- out
+  st$meta$short_title <- paste0(out$meta$short_title %||% "", "X")
+  expect_error(suppressMessages(save_study(st)), class = "tflplanner_spec_changed")
+  expect_identical(readLines(f, encoding = "UTF-8", warn = FALSE), was)
+  st <- suppressMessages(reload_from_spec(s$meta$study_id))
   st$meta$short_title <- paste0(out$meta$short_title %||% "", "X")
   suppressMessages(save_study(st))
   expect_identical(readLines(f, encoding = "UTF-8", warn = FALSE), was)
