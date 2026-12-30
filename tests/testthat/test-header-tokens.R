@@ -130,10 +130,13 @@ test_that("2-1-1: a script's TOC import gives a report nothing its header or foo
 
 test_that("a study whose header says no report tokens gets none from a TOC", {
   # (a study's header is its copy of its series' standard page, tflspec#1078
-  # -- the test series' says {OUTPUT_TITLE} --: here a series whose header says none)
-  local_mocked_bindings(.study_band_rows = function(x, band) .normalize_sheet(data.frame(
-    line = c("1", "2"), left = c("{COMPANY}", "Protocol: {STUDY_ID}")), band))
-  x <- new_planner()
+  # -- the test series' says {OUTPUT_TITLE}: a study whose copy says none)
+  local_home()
+  st <- new_study("HDR-0", planner = new_planner())
+  pg <- .style_page_get(st$path, test_series, "page_standard")
+  pg$header$first <- list(list(left = "{COMPANY}"), list(left = "Protocol: {STUDY_ID}"))
+  .style_page_set(st$path, test_series, "page_standard", pg)
+  x <- open_study("HDR-0")$planner
   sp <- tflspec::tfl_read_toc(hdr_toc_file(
     "T-1,Table,Table 1,Demographics,Safety Analysis Set"), map = hdr_toc_map)
   # its titles stay title lines, and no tokens rows are written

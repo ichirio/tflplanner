@@ -1,8 +1,6 @@
-sample_planner <- function() books_planner()
-
 test_that("a table program writes out its plan and report (its data not saved) and parses", {
   skip_on_cran()
-  p <- sample_planner()
+  p <- with_study_id(books_study_planner())
   code <- program_code(p, "PK")
   expect_true(any(grepl('report_id <- "PK"', code, fixed = TRUE)))
   # the definition written out, not read at run time
@@ -39,7 +37,7 @@ test_that("a table program writes out its plan and report (its data not saved) a
 })
 
 test_that("listings and figures make `content` and skip the table plan", {
-  p <- add_output(new_planner(), "L1", type = "listing")
+  p <- add_output(program_planner(), "L1", type = "listing")
   p <- add_output(p, "F1", type = "figure")
   expect_equal(report_info(p, "L1")$type, "listing")
   expect_equal(p$sheets$report$type, c("listing", "figure"))
@@ -55,7 +53,7 @@ test_that("listings and figures make `content` and skip the table plan", {
 })
 
 test_that("a definition that does not hold yet still gives a program, which says why", {
-  p <- sample_planner()
+  p <- with_study_id(books_study_planner())
   # a statistic's display format (no template) in a table that is not
   # stats = rows: tflspec refuses it
   p$sheets$cells <- rbind(p$sheets$cells, NA)
@@ -106,7 +104,7 @@ test_that("the report types stay English in the Japanese app", {
 })
 
 test_that("a table's normalization is what its definitions say: the hierarchy, the any-event row (tflspec #236)", {
-  p <- add_output(new_planner(), "AE")
+  p <- add_output(program_planner(), "AE")
   p$ard$datasets <- .normalize_ard_sheet(data.frame(
     dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
@@ -128,13 +126,13 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
   expect_false(any(grepl("data <- normalize_ard(", code, fixed = TRUE)))
   expect_false(any(startsWith(code, "saveRDS(")))
   # a table without them: normalize_ard() with none
-  q <- add_output(new_planner(), "T1")
+  q <- add_output(program_planner(), "T1")
   code <- program_code(q, "T1")
   expect_true("plan <- ard |>" %in% code)
   expect_true("  normalize_ard() |>" %in% code)
   # a Rework (process code) starts from `data`, the normalized ARD: the
   # table's normalize_ard() first, then the code, then the plan from `data`
-  q <- add_output(new_planner(), "T2", process_code = "data <- data |> dplyr::mutate(x = 1)")
+  q <- add_output(program_planner(), "T2", process_code = "data <- data |> dplyr::mutate(x = 1)")
   code <- program_code(q, "T2")
   i <- match("data <- ard |> normalize_ard()", code)
   expect_false(is.na(i))
@@ -145,7 +143,7 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
 })
 
 test_that("a Rework follows the table's own normalize_ard() arguments", {
-  p <- add_output(new_planner(), "AE")
+  p <- add_output(program_planner(), "AE")
   p$ard$datasets <- .normalize_ard_sheet(data.frame(
     dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
@@ -199,7 +197,7 @@ test_that("the sample's Rework is written as tflspec writes it: normalize_ard() 
 test_that("an old Rework that normalizes itself gives the data the new form gives", {
   ard <- cards::ard_stack(cards::ADSL, .by = ARM, cards::ard_tabulate(variables = c(SEX, RACE)))
   made <- function(proc) {
-    q <- add_output(new_planner(), "T2", process_code = proc)
+    q <- add_output(program_planner(), "T2", process_code = proc)
     code <- program_code(q, "T2")
     expect_silent(parse(text = code))
     # (from the table's normalization to its plan)
@@ -217,14 +215,14 @@ test_that("an old Rework that normalizes itself gives the data the new form give
   expect_false("RACE" %in% new$variable)
   expect_identical(old, new)
   # (one spare line: written after the table's own, it overwrites it)
-  q <- add_output(new_planner(), "T2", process_code = "data <- normalize_ard(ard)")
+  q <- add_output(program_planner(), "T2", process_code = "data <- normalize_ard(ard)")
   code <- program_code(q, "T2")
   i <- .normalize_at(code)
   expect_identical(code[i + 1:2], c("data <- ard |> normalize_ard()", "data <- normalize_ard(ard)"))
 })
 
 test_that("a Rework that leaves no `data` is a definition that does not hold, in the program", {
-  q <- add_output(new_planner(), "T2", process_code = "ard <- ard[ard$variable != \"RACE\", ]")
+  q <- add_output(program_planner(), "T2", process_code = "ard <- ard[ard$variable != \"RACE\", ]")
   code <- program_code(q, "T2")
   expect_silent(parse(text = code))
   expect_true(any(grepl("the definition of T2 does not hold: the data.steps leave no `data`",
@@ -237,7 +235,7 @@ test_that("a Rework that leaves no `data` is a definition that does not hold, in
 })
 
 test_that("a report's ARD read by its own name (data.object), ard by default", {
-  p <- sample_planner()
+  p <- with_study_id(books_study_planner())
   expect_identical(.ard_object(p, "PK"), "ard")
   code <- .fill_template("table_data", p, "PK")
   expect_true(any(startsWith(strsplit(code, "\n")[[1]], "ard <- readRDS(")))

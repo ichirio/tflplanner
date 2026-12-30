@@ -24,7 +24,7 @@ bs_planner <- function(ids = c("DM", "VS")) {
     method = "continuous", population_id = "SAF", by = "TRT01A",
     variables = "AGE")
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+  rows_planner(p)
 }
 
 test_that("a named batch is the reports that say they belong to it", {
@@ -111,9 +111,8 @@ test_that("the runner takes an output id as a program name, and --exclude too", 
   bs_home()
   # DM's report has a program name of its own (t_dm), so the id is not a file name
   p <- bs_planner(c("DM", "VS"))
-  p$sheets$report <- rbind(p$sheets$report, NA)
-  p$sheets$report[nrow(p$sheets$report), c("output_id", "program")] <- c("DM", "t_dm")
-  s <- new_study("BN", planner = p)
+  p$sheets$report$program[p$sheets$report$output_id %in% "DM"] <- "t_dm"
+  s <- new_study("BN", planner = rows_planner(p))
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("BN")
   progs <- function(b) basename(b$result$program)
@@ -196,8 +195,8 @@ test_that("the data each program reads, by the data catalog", {
   p$ard$datasets <- .normalize_ard_sheet(data.frame(
     dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")),
     "datasets")
-  p$lf$listings <- data.frame(output_id = "L1", dataset = "ADAE")
-  p <- use_imported_ard(p, "VS", "vs_cro.rds")
+  p$lf$listings <- .normalize_lf_sheet(data.frame(output_id = "L1", dataset = "ADAE"), "listings")
+  p <- use_imported_ard(rows_planner(p), "VS", "vs_cro.rds")
   d <- .batch_data_files(p)
   expect_identical(d[["programs/ard/DM.R"]], "data/adam/adsl.rds")
   # a listing reads its dataset; a table's report program the study ARD
@@ -456,7 +455,7 @@ test_that("batch.R keeps the study's own analysis functions (key source) with th
   # a fictional function file, named by the study key `source`
   p$ard$study <- rbind(p$ard$study, data.frame(
     key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s <- new_study("BSRC", planner = p)
+  s <- new_study("BSRC", planner = rows_planner(p))
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)
   writeLines("ard_mine <- function(data, ...) NULL", file.path(fdir, "ard_mine.R"))
@@ -504,7 +503,7 @@ test_that("every file the saved programs source() is in the batch's support list
   p <- bs_planner()
   p$ard$study <- rbind(p$ard$study, data.frame(
     key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s <- new_study("BSRC2", planner = p)
+  s <- new_study("BSRC2", planner = rows_planner(p))
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)
   writeLines("ard_mine <- function(data, ...) NULL", file.path(fdir, "ard_mine.R"))

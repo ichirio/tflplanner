@@ -67,7 +67,7 @@ test_that("the builder's header form writes the report's col_header", {
   # style_table has the stub -- is no study row since tflspec#1078
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
   p <- set_sheet_rows(p, "layout", "T-DM", data.frame(stub_name = "row_label", stub_before = "TRUE"))
-  s <- new_study("H1", planner = p)
+  s <- new_study("H1", planner = rows_planner(p))
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)

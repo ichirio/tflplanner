@@ -67,7 +67,7 @@ test_that("the Total column, on and off, leaves a note typed on another sheet", 
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
-  s <- new_study("S1", planner = p)
+  s <- new_study("S1", planner = rows_planner(p))
   typed <- set_sheet_rows(s$planner, "columns", "T1",
                           data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
   on <- set_total_column(typed, "T1")

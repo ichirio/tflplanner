@@ -60,7 +60,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
                                                   margin_top_in = "1.25", markup = "TRUE"))
   p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
                                                     page_header = "FALSE"))
-  new_study("S1", planner = p)
+  new_study("S1", planner = rows_planner(p))
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
@@ -110,7 +110,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
 # a table study with an ARD read for the builder: AGE (continuous), SEX
 # (categorical) by TRT01A
 builder_study <- function(id, p) {
-  s <- new_study("B1", planner = p)
+  s <- new_study("B1", planner = rows_planner(p))
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))
@@ -331,7 +331,7 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
-  new_study("S1", planner = p)
+  new_study("S1", planner = rows_planner(p))
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)

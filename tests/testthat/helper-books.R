@@ -10,6 +10,31 @@ books_planner <- function(paths = NULL) {
   .renamed_outputs(p)
 }
 
+# books_study_planner(): the books' reports as a study holds them.  The
+# workbooks' study rows of the look (cells, header, footer ...) are no study's
+# -- the sheets hold reports only, tflspec#1078, and a study's look is its
+# copy of its series --; the study rows kept are the tokens, the decimals, the
+# code lists and the report sheet's settings (.study_row_sheets).  The study's
+# tokens: the sample standard's COMPANY and STATUS, which the header of the
+# test series' standard page says (a token with no value stops the program)
+books_study_planner <- function() {
+  p <- books_planner()
+  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
+    x <- p$sheets[[sh]]
+    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
+    st <- is.na(x$output_id) | !nzchar(x$output_id)
+    if (!any(st)) next
+    if (identical(sh, "report")) {
+      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
+    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
+      x <- x[!st, , drop = FALSE]
+      rownames(x) <- NULL
+    }
+    p$sheets[[sh]] <- x
+  }
+  rows_planner(with_sample_tokens(p))
+}
+
 # old_books_write(): a planner as the two workbooks of an earlier tflplanner
 # (spec/table_spec.xlsx, spec/report_spec.xlsx with its _tflplanner sheet),
 # what the import converts with tflspec::tfl_convert_sheets_to_yaml()

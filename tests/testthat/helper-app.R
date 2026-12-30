@@ -103,6 +103,22 @@ with_plan <- function(p, id, cols = "TRTA") {
 # program asks for the study's id, its series copy and its setup
 study_planner <- function(p) suppressMessages(new_study(basename(tempfile("ST")), planner = p))$planner
 
+# The lines of a study's spec file.  A study with nothing in its defaults has no
+# spec/defaults.yml: its first line alone
+spec_file_lines <- function(f) {
+  if (file.exists(f)) return(readLines(f, encoding = "UTF-8", warn = FALSE))
+  paste0("spec_version: ", tflspec::.spec_version)
+}
+
+# A planner of no study has no study id: a report program needs the tokens its
+# page's header says, {STUDY_ID} and the sample standard's COMPANY and STATUS
+with_study_id <- function(p) {
+  p$sheets$tokens <- rbind(p$sheets$tokens, .normalize_sheet(
+    data.frame(output_id = NA_character_, name = "STUDY_ID", value = "S1"), "tokens"))
+  p
+}
+program_planner <- function() with_study_id(with_sample_tokens(new_planner()))
+
 # A template report's arguments put in the builder, as after Add (spec
 # 2-4-1: the dialog asks none): the report chosen, its cards drawn (their
 # fields' observers then bound), then each field set.

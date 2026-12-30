@@ -4,7 +4,7 @@
 # first page shows it
 
 test_that("a figure's program draws it at its size on the page", {
-  p <- add_output(new_planner(), "F-1", type = "figure")
+  p <- add_output(program_planner(), "F-1", type = "figure")
   p <- set_report_datasets(p, "F-1", "ADSL")
   p <- set_step_code(p, "F-1", "content", "content <- ggplot2::ggplot(adsl)")
   code <- program_code(p, "F-1")

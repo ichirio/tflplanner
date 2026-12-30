@@ -2,31 +2,6 @@
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
 
-# tflspec's example workbooks, their reports' rows: the workbooks' study rows
-# of the look (cells, header, footer ...) are no study's -- the sheets hold
-# reports only, tflspec#1078, and a study's look is its copy of its series
-# --; the study rows kept are the tokens, the decimals, the code lists and
-# the report sheet's settings (.study_row_sheets).  The study's tokens: the
-# sample standard's COMPANY and STATUS, which the header of the test series'
-# standard page says (a token with no value stops the program)
-sample_planner <- function() {
-  p <- books_planner()
-  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
-    x <- p$sheets[[sh]]
-    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
-    st <- is.na(x$output_id) | !nzchar(x$output_id)
-    if (!any(st)) next
-    if (identical(sh, "report")) {
-      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
-    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
-      x <- x[!st, , drop = FALSE]
-      rownames(x) <- NULL
-    }
-    p$sheets[[sh]] <- x
-  }
-  with_sample_tokens(p)
-}
-
 # a fresh home and study root for one test
 local_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
@@ -89,7 +64,7 @@ test_that("a new study has its layout and is registered", {
 
 test_that("a study whose workbooks are gone opens as it was last saved", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)\n# 2")
   s$planner$outputs$description[2] <- "有害事象"
   s$planner$setup <- "library(cards)"
@@ -112,7 +87,7 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
 
 test_that("each save that changes the study keeps the previous state", {
   home <- local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   hist <- file.path(home, "state", "S1", "history")
   expect_length(list.files(hist), 0)
   s <- save_study(s)
@@ -124,7 +99,7 @@ test_that("each save that changes the study keeps the previous state", {
 
 test_that("an existing folder is registered from its workbooks", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   unregister_study("S1")
   expect_equal(nrow(list_studies()), 0)
   expect_true(dir.exists(s$path))
@@ -145,7 +120,7 @@ test_that("an existing folder is registered from its workbooks", {
 
 test_that("a study's files export, and import into another study", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   d <- withr_tempdir()
   export_spec_files("S1", d)
   expect_true(file.exists(file.path(d, "spec", "toc.yml")))
@@ -161,7 +136,7 @@ test_that("a study's files export, and import into another study", {
 
 test_that("saving writes the programs from the definition, an edited one too", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   # the YAML spec's files, the programs, batch.R, the two autoexec programs,
   # fig_setup.R, study_setup.R, study_helpers.R, and the company's and the
   # user's setup files (company_setup.R, study_user.R)
@@ -213,7 +188,7 @@ test_that("saving writes the programs from the definition, an edited one too", {
 
 test_that("a program's state is read from its file and its record: no program made again (#1204)", {
   local_home()
-  s <- save_study(new_study("S1D", planner = sample_planner()))
+  s <- save_study(new_study("S1D", planner = books_study_planner()))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
   defs <- file.path(dirname(f), ".definitions.csv")
   expect_true(basename(f) %in% utils::read.csv(defs)$program)
@@ -264,7 +239,7 @@ test_that("a program's state is read from its file and its record: no program ma
 test_that("a study runs end to end and reports what it produced", {
   skip_on_cran()
   local_home()
-  p <- sample_planner()
+  p <- books_study_planner()
   for (id in c("AE", "ORR", "LB", "PK")) p <- remove_output(p, id)
   p$setup <- "library(cards)"
   p <- set_step_code(p, "DM", "data", paste(
@@ -446,7 +421,7 @@ test_that("the home is never inside the study folders, nor inside a study", {
 
 test_that("a study's state at the old place is moved to <home>/state, never deleted", {
   home <- local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   # as before 0.0.2.9200: <home>/studies/<ID>
   old <- file.path(home, "studies", "S1")
   dir.create(dirname(old), showWarnings = FALSE)

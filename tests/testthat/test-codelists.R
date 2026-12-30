@@ -13,7 +13,7 @@ cl_planner <- function() {
     method = c("categorical", "continuous"), population_id = "SAF",
     by = "TRT01A", variables = c("SEX", "AGE"))
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+  rows_planner(p)
 }
 
 test_that("a code list is a report's: set, copied from another report", {
