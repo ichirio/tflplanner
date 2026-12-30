@@ -45,6 +45,10 @@ test_that("a Japanese sentence fills with the values of its row, with no warning
     K37_near = c("T-1: data adae_rows", "AESERR", "ADAE", "AESERR == \"Y\"", "AESER"),
     K38 = c("T-1: data adae_rows", "AESER", "ADAE", "AESER"),
     K39 = c("T-1", "where", "TRTEMFL == \"Y\"", "`TRTEMFL`", "where"),
+    K31_unlisted = c("RACE", "\"ASIAN\"", "RACE"),
+    K31_unlisted_more = c("RACE", "\"A\", \"B\", \"C\", \"D\", \"E\"", "RACE"),
+    K31_none = c("RACE", "RACE", "\"ASIAN\""),
+    K31_none_more = c("RACE", "RACE", "\"A\", \"B\", \"C\", \"D\", \"E\""),
     no_set_listing = character(), no_set_figure = character(),
     toc_only = c("SAF", "SAF"))
   # (a group with no record: one sentence for each ending, and one more naming the value)
