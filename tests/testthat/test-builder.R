@@ -102,7 +102,8 @@ test_that("the preview is the table rtfreporter lays out", {
   d <- rtfreporter::normalize_ard(dm_ard())
   pages <- preview_pages(p, "DM", d)
   expect_s3_class(pages[[1]], "rtftable")
-  expect_true(any(vapply(pages[[1]]$data, function(v) "Mean (SD)" %in% v,
+  # (the series' stub indents a statistic under its variable)
+  expect_true(any(vapply(pages[[1]]$data, function(v) "Mean (SD)" %in% trimws(v, whitespace = "[ \u00a0]"),
                          NA)))
   h <- as.character(preview_html(pages))
   expect_match(h, "<table class=\"rp-pv")

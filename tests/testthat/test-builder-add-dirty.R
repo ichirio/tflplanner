@@ -310,6 +310,7 @@ test_that("an empty card added stays when the report's sheets are edited after i
   skip_on_cran()
   local_home()
   p <- add_standard_defaults(add_output(new_planner(), "T-AD", type = "table"), "BS")
+  p <- with_plan(p, "T-AD", cols = "TRT01A")
   p <- .spec_ensure(set_sheet_rows(p, "tables", "T-AD",
                                    data.frame(cols = "TRT01A", rows = "group = variable")))
   for (fn in c("plan_filter", "plan_digits", "plan_hide")) {

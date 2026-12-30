@@ -203,7 +203,8 @@ test_that("3-7-3-2: no key of an analysis is lost in a stack: the parent's, insi
   }
   # ... and in a study that has them together already, the check says it (A18)
   y <- stack_group(plain, "T1", c("CONT", "CAT"))
-  y <- add_output(y, "T1", "One", type = "table", population = "SAF")
+  # (the report is on the list since its analyses were written)
+  expect_identical(y$outputs$output_id, "T1")
   a18 <- function(x) {
     r <- review_problems(x, lang = "en")
     r[r$rule == "A18", ]
