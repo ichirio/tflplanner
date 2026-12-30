@@ -79,7 +79,9 @@ sample_km_plot <- function(fit, type = "survival", time_unit = NULL, colours = N
   # each group's colour, fill and line type: the arguments', else the code list's
   env <- parent.frame()
   by <- if (!is.null(fit$strata)) sub("=.*$", "", names(fit$strata)[[1L]])
+  # (in the curves' own order)
   lv <- if (!is.null(fit$strata)) sub("^[^=]*=", "", names(fit$strata))
+  lv <- factor(lv, unique(lv))
   fills <- tfl_group_keys(unlist(colours), lv, by, "colours", env = env, fill = TRUE)
   colours <- tfl_group_keys(unlist(colours), lv, by, "colours", env = env)
   linetypes <- tfl_group_keys(unlist(linetypes), lv, by, "linetypes", env = env)
