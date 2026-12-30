@@ -46,6 +46,7 @@
 .copy_again_text <- function(files, path = NULL) {
   hit <- files[grepl("^spec/series/", files)]
   if (length(hit) && !is.null(path)) {
+    # safe: a copy whose plan cannot be made keeps every file it was asked about
     pl <- tryCatch(.series_renew_plan(path), error = function(e) NULL)
     if (!is.null(pl)) hit <- intersect(hit, pl$rel[pl$action %in% c("renew", "keep", "both")])
   }
