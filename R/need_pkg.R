@@ -127,16 +127,19 @@
 .fig_libs <- function(p, output_id) {
   if (!identical(report_info(p, output_id)$type, "figure")) return(character())
   # (recorded beside the program's checksum, by the same inputs: a new
-  # session's first save makes no program to ask it, R/program_hashes.R)
+  # session's first save makes no program to ask it, R/program_hashes.R.  Not
+  # recorded: the study's own program says it, when it is the definition's)
   .program_cache_fresh()
   prog <- paste0(output_id, " libs")
   rec <- .code_hash_key("report", output_id, .program_key(p, output_id))
   libs <- .code_hash_get(prog, rec)
   if (is.null(libs)) {
-    code <- tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
+    # (not recorded what a file says: it may be of another build than the record's)
+    file <- .program_code_saved(p, output_id)
+    code <- file %||% tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
     if (is.null(code)) return(character())
     libs <- if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else ""
-    .code_hash_put(prog, rec, libs)
+    if (is.null(file)) .code_hash_put(prog, rec, libs)
   }
   libs[nzchar(libs)]
 }

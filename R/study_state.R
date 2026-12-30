@@ -386,6 +386,14 @@
   .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
 }
+# A report's program as its file in the open study has it, when that is what
+# its definition gives; NULL: no such file, or another program
+.program_code_saved <- function(p, id) {
+  root <- .code_context$root
+  if (is.null(root)) return(NULL)
+  f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
+  if (.program_state(p, id, f) %in% c("current", "todo")) readLines(f, warn = FALSE, encoding = "UTF-8")
+}
 # (the state from the file: edited when its body is not its checksum's)
 .program_state_file <- function(have, chk) {
   if (!.body_intact(have, chk)) return("edited")
