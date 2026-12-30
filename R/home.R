@@ -672,14 +672,12 @@ studies_root <- function(home = tflplanner_home()) {
 .planner_from_state <- function(st) {
   p <- .empty_view()
   ps <- st$planner
+  .stop_old_state(ps, st$meta$study_id %||% "")
   for (k in names(ps$study)) {
     if (k %in% names(p$study)) p$study[[k]] <- as.character(ps$study[[k]])
   }
   if (!is.null(ps$setup)) p$setup <- as.character(ps$setup)
   p$outputs <- .df_from(ps$outputs, .empty_outputs())
-  # (the report list's data code before 0.0.2.9206: a step's code now)
-  old <- .old_data_code(.df_from(ps$outputs, data.frame(output_id = character(),
-                                                        data_code = character())))
   for (s in names(p$sheets)) {
     # (open: a sheet with optional columns, R/codelist_display.R, has those the state has)
     p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]], p$sheets[[s]],
@@ -697,7 +695,6 @@ studies_root <- function(home = tflplanner_home()) {
       p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
     }
   }
-  p <- .migrate_step_code(p, old)
   .renamed_outputs(p)
 }
 

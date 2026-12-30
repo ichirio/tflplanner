@@ -137,7 +137,7 @@ test_that("half typed R is kept as the person's text, not lost and not an error"
   expect_identical(step_code(r, "T-14-1-1", "data"), "d <- (")
 })
 
-test_that("the refusals are classed errors, and the old-study migration says it and goes on", {
+test_that("the refusals are classed errors", {
   skip_on_cran()
   s <- fields_sample()
   q <- s$planner
@@ -145,9 +145,6 @@ test_that("the refusals are classed errors, and the old-study migration says it 
   e <- tryCatch(set_step_code(q, "F-14-2-1", "content", "x <- 1"), error = identity)
   expect_s3_class(e, "tflplanner_said")
   expect_match(conditionMessage(e), "shares its file")
-  expect_message(m <- .migrate_step_code(q, list(`F-14-2-1` = "plot <- ggplot2::ggplot()"), user = "F-14-2-1"),
-                 "not moved into the report")
-  expect_identical(m$spec$outputs[["F-14-2-1"]], q$spec$outputs[["F-14-2-1"]])
 })
 
 test_that("a plain planner with no SPEC keeps the rows, and nobody else assigns these columns", {

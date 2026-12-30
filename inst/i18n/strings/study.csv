@@ -316,3 +316,4 @@
 "Open anyway","このまま開く"
 "The study was saved, but not report %s: its change is still unsaved.","試験は保存しましたが、帳票 %s は保存していません。その変更は未保存のままです。"
 "The setup code of the company standards (sheet setup_code) is not used: a study starts with its series' own. Put your lines into %s of the series %s.","会社標準のセットアップコード（シート setup_code）は使いません: 試験は、そのシリーズのセットアップコードで始まります。変えた行は、%s（シリーズ %s）に書いてください。"
+"The study %s was made by an earlier version of tflplanner, in a form this version does not read. Make it again with this version. Its files are as they were.","試験 %s は以前の版の tflplanner で作られていて、この版では読めない形です。この版で作り直してください。ファイルは元のままです。"

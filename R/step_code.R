@@ -258,136 +258,19 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
     .code_block(a), "")
 }
 
-# ---- migration: "user" is no longer a type --------------------------------
+# ---- a study of an earlier version ------------------------------------------
 
-# a report's type from its ID: F... a figure, L... a listing, else a table
-.type_of_id <- function(id) {
-  if (grepl("^F", id, ignore.case = TRUE)) "figure" else
-    if (grepl("^L", id, ignore.case = TRUE)) "listing" else "table"
-}
+.old_state_words <- paste0("The study %s was made by an earlier version of tflplanner, in a form this version ",
+                           "does not read. Make it again with this version. Its files are as they were.")
 
-# The report list's old `data_code` (before 0.0.2.9206), named by report
-.old_data_code <- function(d) {
-  if (is.null(d) || !"data_code" %in% names(d) || !"output_id" %in% names(d)) {
-    return(stats::setNames(character(), character()))
+# The saved state of a study whose reports still have the report list's `data_code`, the
+# type `user` or a figures row (before 0.0.2.9206) is not read: nothing of it is changed
+.stop_old_state <- function(ps, study_id) {
+  has <- function(x) any(!is.na(x) & nzchar(trimws(x)))
+  txt <- function(x) as.character(unlist(lapply(x, function(v) v %||% NA_character_)))
+  if (has(txt(ps$outputs$data_code)) || "user" %in% tolower(txt(ps$sheets$report$type)) ||
+      has(txt(ps$lf$figures$output_id))) {
+    .stop_said(.old_state_words, study_id)
   }
-  v <- as.character(d$data_code)
-  id <- as.character(d$output_id)
-  keep <- !is.na(id) & nzchar(id) & !is.na(v) & nzchar(trimws(v))
-  stats::setNames(v[keep], id[keep])
-}
-
-# The reports' old code (the report list's data_code) and type `user` as
-# steps of their own code.  `old` the old codes by report, `user` the
-# reports that said type `user` (when the workbooks were read; a state
-# keeps its type), `has_list(id)` whether a figure has its own list (the
-# sheets' figures, .fig_list(): its template, its content; the old
-# workbooks' figure file).
-#
-# * user: its type from its ID, its code the content step's; its datasets
-#   (its figures row's, and the catalog's ones its code names) the
-#   report's; its ARD switch the report's ARD source (a figure: own).
-# * table: the code made its ARD -- its data step.
-# * listing: with columns, the code reworked `data` -- its rework
-#   (process_code); without, it made the pages -- its content step.
-# * figure written by hand (no list): the content step (`plot` left:
-#   checked and given as `content`, as its program did); its datasets the
-#   report's.  A figure with its own list never ran its old code: dropped.
-.migrate_step_code <- function(p, old, user = character(),
-                               has_list = function(id) !is.null(.fig_list(p, id))) {
-  r <- p$sheets$report
-  user <- union(user, r$output_id[!is.na(r$type) & tolower(r$type) == "user"])
-  user <- user[!is.na(user)]
-  # a figure with no list: the datasets its figures row names are the
-  # report's (what its own code reads)
-  # (a report whose object cannot be written -- one in a file shared with others -- is told and
-  # left as it is; the others go on)
-  told <- function(p, id, f) tryCatch(f(p), tflplanner_said = function(e) {
-    message(sprintf("The old code of %s is not moved into the report: %s", id, conditionMessage(e)))
-    p
-  })
-  f <- p$lf$figures
-  for (id in setdiff(unique(stats::na.omit(f$output_id)), user)) {
-    if (identical(report_info(p, id)$type, "figure") && !isTRUE(has_list(id))) {
-      p <- told(p, id, function(p) .move_figures_row(p, id))
-    }
-  }
-  ids <- union(names(old), user)
-  if (!length(ids)) return(p)
-  one <- function(p, id) {
-    code <- if (id %in% names(old)) old[[id]] else NA_character_
-    if (!id %in% p$outputs$output_id) return(p)
-    was_user <- id %in% user
-    if (was_user) {
-      p <- .set_report_type(p, id, .type_of_id(id))
-      p <- .move_figures_row(p, id, ard = TRUE)
-      if (!is.na(code)) {
-        p <- set_step_code(p, id, "content", .content_left(code))
-        p <- .register_code_datasets(p, id, code)
-      }
-      return(p)
-    }
-    if (is.na(code)) return(p)
-    type <- report_info(p, id)$type
-    if (identical(type, "table")) {
-      p <- set_step_code(p, id, "data", code)
-    } else if (identical(type, "listing")) {
-      if (nrow(lf_rows(p, "listings", id))) {
-        pc <- p$outputs$process_code[match(id, p$outputs$output_id)]
-        p <- set_report_process_code(p, id, if (is.na(pc)) code else paste(code, pc, sep = "\n\n"))
-      } else {
-        p <- set_step_code(p, id, "content", code)
-        p <- .register_code_datasets(p, id, code)
-      }
-    } else if (identical(type, "figure") && !isTRUE(has_list(id))) {
-      p <- .move_figures_row(p, id)
-      p <- set_step_code(p, id, "content", .content_left(code))
-      p <- .register_code_datasets(p, id, code)
-    }
-    p
-  }
-  for (id in ids) p <- told(p, id, function(p) one(p, id))
-  p
-}
-
-# a code that leaves `plot` and not `content`: the figure checks and
-# `content <- plot` after it, as the figure's program did
-.content_left <- function(code) {
-  lines <- strsplit(code, "\n", fixed = TRUE)[[1L]]
-  leaves <- function(nm) any(grepl(sprintf("(^|[^A-Za-z0-9_.])%s[[:space:]]*(<-|=)[^=]", nm), lines))
-  if (leaves("content") || !leaves("plot")) return(code)
-  paste(c(sub("\n+$", "", code), "tfl_check(plot)", "content <- plot"), collapse = "\n")
-}
-
-# a figures row (a user-code report's or a figure's written by hand): its
-# datasets the report's; with `ard`, its ARD switch the report's ARD
-# source (own, unless it takes an ARD in or has one); the row dropped
-.move_figures_row <- function(p, id, ard = FALSE) {
-  f <- lf_rows(p, "figures", id)
-  if (!nrow(f)) return(p)
-  p <- set_report_datasets(p, id, c(report_datasets(p, id), .split_bar(f$datasets[1L])))
-  if (ard && "ard" %in% names(f) && isTRUE(as.logical(f$ard[1L])) &&
-      identical(report_info(p, id)$type, "figure") &&
-      identical(.fig_ard_source(p, id)$kind, "none")) {
-    p <- set_fig_ard_source(p, id, "own")
-  }
-  d <- p$lf$figures
-  p$lf$figures <- d[is.na(d$output_id) | d$output_id != id, , drop = FALSE]
-  p
-}
-
-# the catalog's datasets a code names, registered as the report's (with no
-# catalog in reach -- the workbooks read alone -- the ADaM-like names it
-# uses: adsl, advs ...)
-.register_code_datasets <- function(p, id, code) {
-  catalog <- p$ard$datasets$dataset
-  if (!length(stats::na.omit(catalog))) {
-    nm <- tryCatch(all.names(parse(text = code)), error = function(e) character())
-    catalog <- unique(nm[grepl("^ad[a-z0-9]{2,}$", nm)])
-  }
-  found <- tryCatch(attr(tflspec::tfl_check_code(code, "content", "table",
-                                                  catalog = catalog),
-                         "datasets"), error = function(e) character())
-  if (!length(found)) return(p)
-  set_report_datasets(p, id, c(report_datasets(p, id), found))
+  invisible()
 }

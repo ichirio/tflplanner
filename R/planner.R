@@ -708,8 +708,7 @@ check_planner <- function(x) {
 # The planner from the sheets as tflspec reads them (`sp`: the table and
 # report sheets and `study`, the key / value rows) and the report list (`pl`:
 # the _tflplanner sheet's rows, its setup row's output_id blank; NULL
-# none): what .planner_from_yaml() reads from the YAML spec.  The old data code of a
-# _tflplanner sheet before 0.0.2.9206 is the attribute `old_data_code`.
+# none): what .planner_from_yaml() reads from the YAML spec.
 .planner_from_sheets <- function(sp, pl = NULL) {
   p <- .empty_view()
   for (s in names(p$sheets)) p$sheets[[s]] <- .normalize_sheet(sp[[s]], s)
@@ -720,7 +719,6 @@ check_planner <- function(x) {
       p$study[[st$key[i]]] <- st$value[i]
     }
   }
-  old <- NULL
   if (!is.null(pl)) {
     d <- as.data.frame(pl, stringsAsFactors = FALSE)
     for (cn in names(.empty_outputs())) {
@@ -728,16 +726,17 @@ check_planner <- function(x) {
     }
     d$output_id <- trimws(d$output_id)
     d$output_id[!is.na(d$output_id) & !nzchar(d$output_id)] <- NA
-    # the setup: its own column (before 0.0.2.9206, the data code's)
-    setup_col <- if ("setup_code" %in% names(d)) "setup_code" else "data_code"
-    setup <- d[[setup_col]][is.na(d$output_id)] %||% character()
+    setup <- d$setup_code[is.na(d$output_id)] %||% character()
     if (length(setup)) p$setup <- setup[1L]
-    old <- .old_data_code(d)
     d <- d[!is.na(d$output_id), names(.empty_outputs()), drop = FALSE]
     p$outputs <- d[!duplicated(d$output_id), , drop = FALSE]
   }
-  for (id in setdiff(output_ids(p), p$outputs$output_id)) p <- add_output(p, id, at = "end")
+  # (a report the sheets name and the list does not: its row after the others)
+  left <- setdiff(output_ids(p), p$outputs$output_id)
+  if (length(left)) {
+    p$outputs[nrow(p$outputs) + seq_along(left), ] <- NA_character_
+    p$outputs$output_id[is.na(p$outputs$output_id)] <- left
+  }
   rownames(p$outputs) <- NULL
-  attr(p, "old_data_code") <- old
   p
 }

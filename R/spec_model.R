@@ -124,8 +124,6 @@
       p$study[[k]] <- as.character(v)
     }
   }
-  old <- attr(p, "old_data_code")
-  attr(p, "old_data_code") <- NULL
   p$ard <- stats::setNames(lapply(names(.ard_sheets()), function(s)
     .normalize_ard_sheet(back$ard[[s]] %||% data.frame(), s)), names(.ard_sheets()))
   p$lf <- .empty_lf()
@@ -138,7 +136,6 @@
     d <- .fig_norm(back$figures[[id]])
     if (length(Filter(length, d))) p <- .set_fig_list(p, id, d)
   }
-  p <- .migrate_step_code(p, old)
   p <- .renamed_outputs(p)
   attr(p, "not_converted") <- back$not_converted
   p

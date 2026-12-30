@@ -7,7 +7,6 @@ books_planner <- function(paths = NULL) {
   paths <- paths %||% file.path(system.file("extdata", "ard-spec", package = "tflspec"),
                                 c("report.xlsx", "study.xlsx"))
   p <- .planner_from_sheets(tflspec::tfl_read_table_spec(paths))
-  attr(p, "old_data_code") <- NULL
   .renamed_outputs(p)
 }
 

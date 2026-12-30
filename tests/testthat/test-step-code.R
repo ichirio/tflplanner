@@ -32,8 +32,9 @@ with_setup <- function() .code_context$opts <- list(tflspec.study_setup = TRUE)
 test_that("a figure whose content is its code: its datasets read, its code, report_content()", {
   opts <- .code_context$opts
   on.exit(.code_context$opts <- opts, add = TRUE)
+  local_home()
+  p <- study_planner(add_output(with_catalog(), "F-1", type = "figure"))
   no_setup()
-  p <- add_output(with_catalog(), "F-1", type = "figure")
   p <- set_report_datasets(p, "F-1", c("ADSL", "ADVS"))
   p <- set_step_code(p, "F-1", "content", "content <- ggplot2::ggplot(advs)")
   code <- program_code(p, "F-1")
@@ -61,7 +62,11 @@ test_that("a figure whose content is its code: its datasets read, its code, repo
 })
 
 test_that("a table: its data step's code (ard normalized), its content step's code", {
-  p <- add_output(with_catalog(), "T-1")
+  local_home()
+  p <- study_planner(add_output(with_catalog(), "T-1"))
+  o <- p$spec$outputs[["T-1"]]
+  o$content <- list(tflspec::tfl_item("table_plan", list(cols = "TRTA")))
+  p <- .spec_set_report(p, "T-1", o)
   p <- set_report_datasets(p, "T-1", "ADSL")
   p <- set_step_code(p, "T-1", "data", "ard <- cards::ard_continuous(adsl, variables = AGE)")
   code <- program_code(p, "T-1")
@@ -85,19 +90,19 @@ test_that("a table: its data step's code (ard normalized), its content step's co
   expect_silent(parse(text = code))
 })
 
-test_that("a listing: its data step's code, then its columns as defined", {
+test_that("a listing: its data is no step of code; its columns as defined on its dataset", {
   opts <- .code_context$opts
   on.exit(.code_context$opts <- opts, add = TRUE)
+  local_home()
+  p <- study_planner(add_output(with_catalog(), "L-1", type = "listing"))
   no_setup()
-  p <- add_output(with_catalog(), "L-1", type = "listing")
   p <- set_lf_rows(p, "listings", "L-1", data.frame(dataset = "ADSL", sort = "USUBJID"))
   p <- set_lf_rows(p, "listing_cols", "L-1", data.frame(vars = c("USUBJID", "AGE")))
   p <- set_report_datasets(p, "L-1", "ADSL")
-  p <- set_step_code(p, "L-1", "data", "data <- adsl[adsl$AGE > 60, ]")
+  # (its R is a row of its analysis data)
+  expect_error(set_step_code(p, "L-1", "data", "data <- adsl[adsl$AGE > 60, ]"),
+               "a listing's data cannot be written as code", fixed = TRUE)
   code <- program_code(p, "L-1")
-  expect_true("data <- adsl[adsl$AGE > 60, ]" %in% code)
-  # its order and its columns on that data, not its dataset read again
-  expect_true(any(grepl("data <- data |>", code, fixed = TRUE)))
   expect_true(any(grepl("listing_spec(", code, fixed = TRUE)))
   # read once (its blank-as-NA line is not another read)
   expect_identical(sum(startsWith(code, "adsl <- readRDS(")), 1L)
@@ -125,47 +130,35 @@ test_that("report_content() and report_data() check what the code left", {
   expect_error(e$report_data(utils::data, "data"), "leaves `data` as function", fixed = TRUE)
 })
 
-test_that("the old user type and data code become steps of the report's own code", {
-  p <- with_catalog()
-  p <- add_output(p, "F-1", type = "figure")
-  p <- add_output(p, "T-1")
-  p <- add_output(p, "T-2")
-  p <- add_output(p, "L-1", type = "listing")
-  p <- add_output(p, "F-2", type = "figure")
-  p <- add_output(p, "F-3", type = "figure")
-  r <- p$sheets$report
-  # (a table has no report row of its own until something is set on it)
-  r[nrow(r) + 1L, ] <- NA_character_
-  r$output_id[nrow(r)] <- "T-1"
-  r$type[r$output_id %in% c("F-1", "T-1")] <- "user"
-  p$sheets$report <- r
-  p <- set_lf_rows(p, "figures", "F-1", data.frame(datasets = "ADSL", ard = "TRUE"))
-  p <- set_lf_rows(p, "listings", "L-1", data.frame(dataset = "ADSL"))
-  p$fig_designs <- list(`F-3` = list(data = list()))
-  old <- c(`F-1` = "plot <- ggplot2::ggplot(advs)", `T-1` = "content <- adsl",
-           `T-2` = "ard <- my_ard()", `L-1` = "data$X <- 1",
-           `F-2` = "plot <- ggplot2::ggplot(adsl)", `F-3` = "never used")
-  q <- .migrate_step_code(p, old)
-  # user: the type its ID says, its code the content step's, plot given as content
-  expect_identical(report_info(q, "F-1")$type, "figure")
-  expect_identical(report_info(q, "T-1")$type, "table")
-  expect_identical(step_code(q, "F-1", "content"),
-                   "plot <- ggplot2::ggplot(advs)\ntfl_check(plot)\ncontent <- plot")
-  expect_identical(step_code(q, "T-1", "content"), "content <- adsl")
-  # its datasets: the figures row's and those its code names; its ARD own
-  expect_identical(report_datasets(q, "F-1"), c("ADSL", "ADVS"))
-  expect_identical(report_datasets(q, "T-1"), "ADSL")
-  expect_identical(.fig_ard_source(q, "F-1")$kind, "own")
-  expect_identical(nrow(lf_rows(q, "figures", "F-1")), 0L)
-  # a table's data code: its data step; a listing's: its rework
-  expect_identical(step_code(q, "T-2", "data"), "ard <- my_ard()")
-  expect_identical(q$outputs$process_code[q$outputs$output_id == "L-1"], "data$X <- 1")
-  expect_true(is.na(step_code(q, "L-1", "data")))
-  # a figure written by hand: the content step; a designed one's never ran
-  expect_match(step_code(q, "F-2", "content"), "content <- plot$")
-  expect_true(is.na(step_code(q, "F-3", "content")))
-  # again: nothing changes
-  expect_identical(.migrate_step_code(q, character()), q)
+test_that("a study of an earlier version in a form no longer read is not opened by half: one sentence, no file changed", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(new_study("OLD1", planner = add_output(add_output(new_planner(), "T-1"), "F-1", type = "figure")))
+  f <- .state_file("OLD1")
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  forms <- list(
+    data_code = function(ps) { ps$outputs$data_code <- list("ard <- my_ard()", NULL); ps },
+    user = function(ps) { ps$sheets$report <- list(output_id = list("F-1"), type = list("user")); ps },
+    figures = function(ps) { ps$lf$figures <- list(output_id = list("F-1"), datasets = list("ADSL")); ps })
+  bytes <- function() {
+    all <- list.files(c(s$path, tflplanner_home()), recursive = TRUE, all.files = TRUE, full.names = TRUE)
+    lapply(stats::setNames(nm = all), function(x) readBin(x, "raw", file.size(x)))
+  }
+  for (k in names(forms)) {
+    old <- st
+    old$planner <- forms[[k]](st$planner)
+    writeLines(jsonlite::toJSON(old, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null"), f, useBytes = TRUE)
+    before <- bytes()
+    e <- tryCatch(open_study("OLD1"), error = identity)
+    expect_s3_class(e, "tflplanner_said")
+    expect_identical(conditionMessage(e), sprintf(.old_state_words, "OLD1"))
+    # (its folder given: the same)
+    expect_error(open_study(s$path), "made by an earlier version", fixed = TRUE)
+    expect_identical(bytes(), before)
+  }
+  # the state of today's form is read
+  writeLines(jsonlite::toJSON(st, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null"), f, useBytes = TRUE)
+  expect_identical(output_ids(open_study("OLD1")$planner), output_ids(s$planner))
 })
 
 test_that("the review checks a step's code against the rules", {

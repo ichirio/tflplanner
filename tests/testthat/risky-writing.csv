@@ -192,7 +192,7 @@ fig_ard.R,tables,4
 fig_design.R,suppressed,2
 fig_design.R,swallowed,5
 fig_design.R,tables,4
-first_table.R,swallowed,2
+first_table.R,swallowed,1
 form_live.R,tables,1
 home.R,suppressed,1
 home.R,swallowed,6
@@ -213,7 +213,7 @@ need_pkg.R,swallowed,14
 need_pkg.R,tables,2
 page_form.R,suppressed,2
 page_form.R,swallowed,3
-page_form.R,tables,11
+page_form.R,tables,7
 page_sheets.R,suppressed,1
 page_sheets.R,swallowed,1
 page_sheets.R,tables,11
@@ -222,7 +222,7 @@ page_spec.R,swallowed,7
 page_spec.R,tables,2
 pair.R,suppressed,2
 pair.R,swallowed,1
-planner.R,tables,37
+planner.R,tables,36
 preview_worker.R,swallowed,3
 program_hashes.R,swallowed,5
 programs.R,suppressed,1
@@ -286,7 +286,7 @@ srv_ard_data.R,suppressed,1
 srv_ard_data.R,swallowed,11
 srv_ard_data.R,tables,25
 srv_ard_figure.R,swallowed,3
-srv_ard_figure.R,tables,9
+srv_ard_figure.R,tables,7
 srv_ard_make.R,swallowed,9
 srv_ard_make.R,tables,29
 srv_ard_own.R,tables,10
@@ -317,8 +317,8 @@ srv_toc.R,tables,1
 standards.R,suppressed,1
 standards.R,swallowed,1
 standards.R,tables,6
-step_code.R,swallowed,3
-step_code.R,tables,19
+step_code.R,swallowed,1
+step_code.R,tables,11
 study_ars.R,suppressed,1
 study_ars.R,swallowed,1
 study_ars.R,tables,2
@@ -350,7 +350,7 @@ template_report.R,swallowed,27
 template_report.R,tables,1
 toc_import.R,suppressed,8
 toc_import.R,swallowed,6
-toc_import.R,tables,32
+toc_import.R,tables,26
 toc_rules_check.R,swallowed,1
 toc_rules_import.R,suppressed,1
 toc_rules_reports.R,suppressed,1

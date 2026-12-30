@@ -92,6 +92,10 @@ rows_planner <- function(p) {
   .spec_ensure(p)
 }
 
+# The planner in a study of its own (its home the test's, local_home()): what makes a
+# program asks for the study's id, its series copy and its setup
+study_planner <- function(p) suppressMessages(new_study(basename(tempfile("ST")), planner = p))$planner
+
 # A template report's arguments put in the builder, as after Add (spec
 # 2-4-1: the dialog asks none): the report chosen, its cards drawn (their
 # fields' observers then bound), then each field set.

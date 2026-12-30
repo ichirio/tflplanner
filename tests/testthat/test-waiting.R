@@ -191,7 +191,7 @@ test_that("a listing's form follows what changes elsewhere: its row, the catalog
     expect_identical(where("L2"), "AGE > 2")
     expect_identical(where("L1"), "AGE > 40")
     # another kind of report: no listing's form
-    rv$p <- .set_report_type(rv$p, "L2", "table")
+    rv$p <- .spec_set_report(rv$p, "L2", tflspec::tfl_output("L2", "table", template = list(name = .usual_styles("table", test_series))))
     session$flushReact()
     expect_error(output$lf_form, class = "shiny.silent.error")
   })
