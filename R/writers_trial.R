@@ -22,8 +22,8 @@
 }
 .wt_put <- function(x, name, value) {
   old <- .subset2(x, name)
-  if (name %in% .wt_forms && !is.null(.subset2(x, "spec")) && !identical(old, value)) {
-    .wt_say("write", paste0(name, ":", .wt_parts(value, old)), .wt_stack())
+  if (name %in% .wt_forms && !identical(old, value)) {
+    .wt_say(if (is.null(.subset2(x, "spec"))) "nospec" else "write", paste0(name, ":", .wt_parts(value, old)), .wt_stack())
   }
   cl <- oldClass(x)
   class(x) <- NULL
