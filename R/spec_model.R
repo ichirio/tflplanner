@@ -79,7 +79,12 @@
 # args, leaves the expanding to the caller).  One that cannot be expanded
 # (a KM type with no `data:` steps) is passed as it is, for tflspec to say.
 .sheets_from_spec <- function(study, outputs) {
-  outputs <- lapply(outputs, function(o) {
+  .sheets_bridge(study, .sheets_expand(study, outputs))
+}
+
+# The reports as the sheets are made from them: a template report's items
+.sheets_expand <- function(study, outputs) {
+  lapply(outputs, function(o) {
     # (a code report, which names its kind's style, is its items already:
     # as tflspec's own expanding leaves it, PR-3b)
     if (!.names_template(o, study$dir)) return(o)
@@ -88,6 +93,9 @@
     .keep_header_cols(study$dir, o, full)
     full
   })
+}
+
+.sheets_bridge <- function(study, outputs) {
   # (what the sheets cannot hold is the view's loss only: a save keeps the
   # spec's own text for whatever the edits do not change (.spec_sync()),
   # and the view records it in `not_converted`.  tflspec's warnings of it
@@ -1472,6 +1480,40 @@
                     page_only = page_only && !is.null(output), was = was)
 }
 
+# A write that changes a report's code lists and nothing else its sheets are
+# made from changes the codelists sheet alone, and those rows need no items:
+# saying the items on the sheets is most of a bridge's time, and the view
+# before and after the write would take two.  A template's items can be made
+# from a list, so the items are compared too.  NULL for any other write.
+.spec_view_lists <- function(p, id, was) {
+  without <- function(x) { x$codelists <- NULL; x }
+  o0 <- was$outputs[[id]]
+  o1 <- p$spec$outputs[[id]]
+  if (is.null(o0) || is.null(o1) || !identical(without(o0), without(o1))) return(NULL)
+  made_of <- function(spec, o) {
+    study <- .spec_study_lean(spec$study, list(o))
+    list(study = study, o = .sheets_expand(study, list(o))[[1L]])
+  }
+  a <- made_of(was, o0)
+  b <- made_of(p$spec, o1)
+  if (!identical(a$study, b$study) || !identical(without(a$o), without(b$o))) return(NULL)
+  rows <- function(x) {
+    x$o[c("content", "template", "ard", "data", "page")] <- list(NULL)
+    d <- .sheets_bridge(x$study, stats::setNames(list(x$o), id))$table$codelists
+    d <- .normalize_sheet(d, "codelists")
+    d <- d[!is.na(d$output_id) & d$output_id == id, names(d) != "output_id", drop = FALSE]
+    rownames(d) <- NULL
+    d
+  }
+  new <- rows(b)
+  old <- sheet_rows(p, "codelists", id)
+  old$output_id <- NULL
+  rownames(old) <- NULL
+  if (!identical(rows(a), new) && !identical(old, new)) p <- set_sheet_rows(p, "codelists", id, new)
+  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
+  p
+}
+
 # One report's rows of the view made again from the spec, and the base
 # with them.  Only that report is bridged (the study's defaults, which
 # give no row of the report's, left out: .spec_study_lean()),
@@ -1482,6 +1524,10 @@
                               was = NULL) {
   sp <- p$spec
   no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
+  if (!is.null(was)) {
+    lists <- .spec_view_lists(p, output_id, was)
+    if (!is.null(lists)) return(lists)
+  }
   # (only the report's page or extends changed -- step 3's form: its report
   # sheets alone, bridged without its content's items and its ARD; #438)
   if (page_only && !is.null(sp$outputs[[output_id]])) {
