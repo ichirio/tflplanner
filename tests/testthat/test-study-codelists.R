@@ -208,7 +208,7 @@ test_that("a report that cannot be resolved does not stop the lists: the sheet's
   p <- s$planner
   p$spec$outputs[["DM2"]]$extends <- "nothing_here"
   cl <- expect_no_error(.study_codelists(p))
-  expect_true("DM3" %in% cl$output_id)
+  expect_setequal(unique(cl$output_id), c("DM", "DM3"))
 })
 
 test_that("the ARD built with a report's own lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
@@ -267,6 +267,12 @@ test_that("no spec: the sheet's lists as they are", {
                                    stringsAsFactors = FALSE)
   expect_null(p$spec)
   expect_identical(.study_codelists(p), p$sheets$codelists)
+  # a spec of no report: the same rows, as an ARD program takes them
+  p$spec <- list(study = tflspec::tfl_read_study_spec(withr_tempdir()), outputs = list(),
+                 base = .planner_body(p))
+  cl <- .study_codelists(p)
+  expect_identical(cl[c("output_id", "variable", "value", "order")],
+                   p$sheets$codelists[c("output_id", "variable", "value", "order")])
 })
 
 test_that("the code lists' screen reads the sheet's rows of its report", {
@@ -277,7 +283,7 @@ test_that("the code lists' screen reads the sheet's rows of its report", {
   expect_identical(nrow(sheet_rows(p, "codelists", "DM")), 0L)
   expect_identical(nrow(sheet_rows(p, "codelists", "DM2")), 0L)
   expect_identical(sheet_rows(p, "codelists", "DM3")$label, c("OwnF", "OwnM"))
-  # (the study's list by name is not a row of the report's own: the card shows the report's rows, DM's SEX is the study's, open)
+  # (the study's list by name is not a row of the report's own: DM's SEX is the study's, open)
   cl <- .study_codelists(p)
   expect_false(any(cl$output_id == "DM" & is.na(cl$open)))
 })

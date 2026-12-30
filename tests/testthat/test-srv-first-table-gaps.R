@@ -50,7 +50,7 @@ test_that("Copy with no report chosen says to choose one and asks for no ID", {
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", copy = 1)
+    session$setInputs(nav = "outputs", target = .all_rows, copy = 1)
     expect_identical(note_texts(shown), "Choose a report")
     expect_identical(shown$notes[[1L]]$type, "warning")
     expect_length(shown$modals, 0L)
@@ -121,7 +121,7 @@ test_that("Rename asks for the new ID, and the report keeps its place and its co
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", rename = 1)
+    session$setInputs(nav = "outputs", target = .all_rows, rename = 1)
     expect_identical(note_texts(shown), "Choose a report")
     session$setInputs(target = "T-2", rename = 2)
     expect_match(last_modal(shown), "Rename T-2", fixed = TRUE)
@@ -153,7 +153,7 @@ test_that("Delete asks first, names the report, and removes it only on OK", {
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", remove = 1)
+    session$setInputs(nav = "outputs", target = .all_rows, remove = 1)
     expect_identical(note_texts(shown), "Choose a report")
     expect_length(shown$modals, 0L)
     session$setInputs(target = "T-2", remove = 2)
@@ -189,7 +189,7 @@ test_that("the up and down arrows move the chosen report one place, and stop at 
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
     # no report chosen: nothing moves
-    session$setInputs(nav = "outputs", up = 1, down = 1)
+    session$setInputs(nav = "outputs", target = .all_rows, up = 1, down = 1)
     expect_identical(ids(rv$p), c("T-1", "T-2", "T-3"))
     session$setInputs(target = "T-2", up = 2)
     expect_identical(ids(rv$p), c("T-2", "T-1", "T-3"))
@@ -286,7 +286,7 @@ test_that("the datasets grid shows the catalog row with its file's size, and the
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- jsonlite::fromJSON(output[["hot_ard_datasets"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)
     expect_true("size_kb" %in% hdr)
@@ -300,18 +300,19 @@ test_that("the datasets grid shows the catalog row with its file's size, and the
 test_that("a dataset row with a file shows its size in KB, and a file outside the study folder is said", {
   local_home()
   catalog_study()
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
     dir.create(file.path(rv$study$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
     saveRDS(data.frame(USUBJID = "S-1"), file.path(rv$study$path, "data", "adam", "adsl.rds"))
-    elsewhere <- withr_tempdir()
+    elsewhere <- withr_tempdir(env = test_frame)
     saveRDS(data.frame(USUBJID = "S-2"), file.path(elsewhere, "adae.rds"))
     rv$p <- set_ard_rows(rv$p, "datasets", "",
                          data.frame(dataset = c("ADSL", "ADAE"), level = "ADaM",
                                     path = c("data/adam/adsl.rds",
                                              file.path(elsewhere, "adae.rds")),
                                     derive = NA_character_, stringsAsFactors = FALSE))
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     w <- jsonlite::fromJSON(output[["hot_ard_datasets"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)
     size <- vapply(w$data, function(r) r[[match("size_kb", hdr)]], "")
@@ -333,7 +334,7 @@ test_that("an edit in the datasets grid is written to the catalog, a stale grid'
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     # a grid drawn for another folder (its key is not this one's): ignored
     datasets_grid_event(session, output, key = "datasets|sdtm|0|0|0",
                         set = c(dataset = "OLD"))
@@ -353,7 +354,7 @@ test_that("a row added in the ADaM folder's grid is of level ADaM; an unreadable
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     datasets_grid_event(session, output, add_row = TRUE)
     ds <- ard_rows(rv$p, "datasets", "")
     expect_identical(ds$dataset[1L], "ADSL")
@@ -378,7 +379,7 @@ test_that("a grid event with no change that is not a row added or removed writes
   catalog_study()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     before <- rv$p
     datasets_grid_event(session, output)
     expect_identical(rv$p, before)
@@ -397,7 +398,7 @@ test_that("the note under the grid names the files with no row, and the dataset 
                          data.frame(dataset = c("ADSL", "ADSL"), level = "ADaM",
                                     path = c("data/adam/adsl.rds", NA),
                                     derive = NA_character_, stringsAsFactors = FALSE))
-    session$setInputs(nav = "data", data_pill = "adam", data_refresh = 1)
+    session$setInputs(nav = "study_data", data_pill = "adam", data_refresh = 1)
     h <- output$catalog_files_note$html
     # (Refresh makes the rows: the file with no row yet is named)
     expect_match(h, "A dataset name is in the catalog twice: ADSL", fixed = TRUE)
@@ -408,10 +409,11 @@ test_that("files added in the Data tab are copied into the folder and get a cata
   local_home()
   catalog_study()
   shown <- watch_screen()
+  test_frame <- environment()  # (what is made inside testServer() is undone with this test)
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "data", data_pill = "adam")
-    up <- file.path(withr_tempdir(), "upload")
+    session$setInputs(nav = "study_data", data_pill = "adam")
+    up <- file.path(withr_tempdir(env = test_frame), "upload")
     dir.create(up)
     saveRDS(data.frame(USUBJID = "S-1"), file.path(up, "adae.rds"))
     writeLines("x", file.path(up, "readme.txt"))
@@ -456,7 +458,7 @@ test_that("a new study's data files in another form (.xpt) are used: added toget
   shiny::testServer(server_for("UP"), {
     rv <- session$userData$rv
     adam <- file.path(rv$study$path, "data", "adam")
-    session$setInputs(nav = "data", data_pill = "adam")
+    session$setInputs(nav = "study_data", data_pill = "adam")
     # two together: one the catalog has, one it does not
     session$setInputs(data_upload = sent("adsl.xpt", "adqs.xpt"))
     expect_identical(path_of(rv$p, "ADSL"), "data/adam/adsl.xpt")

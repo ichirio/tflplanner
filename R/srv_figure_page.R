@@ -7,7 +7,15 @@
 # line saying so, and the last one dimmed
 .stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
 .stale_ui <- function(last, t) {
-  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  line <- shiny::div(class = "small text-warning mb-1", t("Changed since: the ARD is outdated (Trial run makes it again)"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
+# ... and while a preview is being made behind (8-7-7-1: in the preview's own
+# place only): the last one, dimmed, under a small spinner
+.making_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-primary mb-1 rp-making",
+                     shiny::span(class = "spinner-border spinner-border-sm me-1", role = "status"),
+                     t("Making the preview"))
   if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
 }
 .srv_figure_page <- function() {
@@ -47,12 +55,18 @@
     # no ARD yet: the note above says it, with its button; here only a word
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
+    if (isTRUE(being_made())) {
+      # safe: no last table to show is the spinner alone
+      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview_now(), error = function(e) NULL)
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages, body_in = shiny::isolate(.page_body_in(rv$p, current())))
+      return(.making_ui(last, t))
+    }
     if (identical(builder_case(), "meta")) {
       return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
     pv <- preview_now()
-    if (isTRUE(pv$waiting)) return(shiny::div(class = "small text-muted", t("Loading ...")))
+    if (isTRUE(pv$card_first)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
@@ -105,11 +119,6 @@
     o <- p$outputs
     info <- lapply(o$output_id, function(id) report_info(p, id))
     type <- vapply(info, `[[`, "", "type")
-    # the ARD's state as the ARD step has it (worked out once, for both;
-    # a run in the background does not draw the table again for it)
-    st <- tryCatch(shiny::isolate(ard_state()), error = function(e) NULL)
-    ard_of <- if (!is.null(st)) st$state[match(o$output_id, st$output_id)] else
-      rep(NA_character_, nrow(o))
     # the datasets the report reads (lower case, as the files are named);
     # a step of its own code, said after them
     data <- vapply(seq_len(nrow(o)), function(i) {
@@ -122,9 +131,6 @@
       }
       txt
     }, "")
-    # the ARD's state, on hover
-    data_tip <- ifelse(is.na(ard_of), "",
-                       paste("ARD:", t(unname(.ard_state_labels[ard_of]))))
     # the title (the titles sheet's lines; without them, the report's
     # description), cut short in the list; whole on hover
     titles <- vapply(o$output_id, function(id) .report_title(p, id), "",
@@ -149,9 +155,41 @@
       how = vapply(o$output_id, function(id) .report_how(p$spec$outputs[[id]], t), "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
-      data = .cell_tip(data, data_tip),
+      data = .ard_tip_cell(o$output_id, data),
       stringsAsFactors = FALSE)
   })
+  # The ARD's state, on hover over a report's data, as the ARD step has it
+  # (worked out once, for both): told after the table is drawn.  Each report's
+  # definition is hashed for it, a little at a time, the page answering
+  # between; another list drawn meanwhile starts its own
+  ard_tips_n <- 0L
+  ard_tips_on <- function(n, parts = NULL) {
+    if (session$isClosed() || !identical(n, ard_tips_n) || !shiny::isolate(has_study())) return(invisible(NULL))
+    if (is.null(parts)) {
+      parts <- .behind_one("tips", shiny::isolate(.ard_hash_parts(current_study())), stopped = list())
+    }
+    if (length(parts)) {
+      left <- .behind_one("tips", .for_a_while(parts, .ard_hash_part), stopped = list())
+      later::later(function() ard_tips_on(n, left), 0.05)
+      return(invisible(NULL))
+    }
+    shiny::withReactiveDomain(session, {
+      # safe: no state is told then, as for a report without an ARD
+      st <- tryCatch(shiny::isolate(ard_state()), error = function(e) NULL)
+      if (!is.null(st) && nrow(st)) {
+        session$sendCustomMessage("ard-tips", as.list(stats::setNames(
+          paste("ARD:", t(unname(.ard_state_labels[st$state]))), st$output_id)))
+      }
+    })
+    invisible(NULL)
+  }
+  shiny::observe({
+    shiny::req(on_list(), has_study())
+    outputs_view()
+    p_ard()
+    n <- ard_tips_n <<- ard_tips_n + 1L
+    session$onFlushed(function() later::later(function() ard_tips_on(n), 0.05), once = TRUE)
+  }, priority = -20)
   output$outputs <- DT::renderDT({
     # (drawn for its own page only: a report added there opens the builder,
     # and the table is drawn when the list is opened next; the page left with
@@ -162,7 +200,7 @@
     }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
-    sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
+    sel <- match(shiny::isolate(tgt_pick() %||% input$target), v$output_id)
     # (a report adopted from the AI's draft: marked; its draft newer, said)
     ai <- .ai_adopted_marks(if (has_study()) shiny::isolate(rv$study$path), v$output_id)
     v$output_id <- paste0(htmltools::htmlEscape(v$output_id), .ai_mark_html(ai, t))
@@ -174,7 +212,7 @@
     # "Title" here is the report's title; t("Title") is the study's
     names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
                   t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
-    v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
+    v$.key <- .report_search_keys(.report_facts_kept(shiny::isolate(rv$p)), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
                   # a double click opens the report, as in the study list
                   callback = DT::JS(
@@ -391,10 +429,6 @@
     s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
     if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
   })
-  page_report <- shiny::reactive({
-    id <- target()
-    if (is.null(rv$p) || is.na(id) || !id %in% rv$p$outputs$output_id) NULL else id
-  })
   # the study's style definitions (its copy of the series, else the installed
   # one's): the bar and the dialog are drawn again only when they change (or
   # the report does) -- a select drawn again while one edits would send its
@@ -404,8 +438,10 @@
   copy_ver <- shiny::reactiveVal(0L)
   # (read again only when the study's copy of its series changes: every
   # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  # (and for the page step, not when a study is opened)
   names_key <- NULL
   shiny::observe({
+    if (!step_open("page")) return()
     page_sheets()
     cv <- copy_ver()
     has_p <- !is.null(rv$p)
@@ -421,14 +457,7 @@
     if (!is.null(sp)) names_key <<- key
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
-  })
-  # (the report, passed on only when it changes: page_report() is worked out
-  # again on every edit of the planner)
-  page_report_now <- shiny::reactiveVal(NULL)
-  shiny::observe({
-    id <- page_report()
-    if (!identical(id, shiny::isolate(page_report_now()))) page_report_now(id)
-  })
+  }, priority = 10)
   # (no copy of the series: its page is the installed series', read only,
   # and a button copies it -- never without a click, decision 12-03)
   copy_note <- function(sp, ch) {
@@ -441,7 +470,7 @@
   output$page_pattern_bar <- shiny::renderUI({
     def_names()
     copy_ver()
-    id <- page_report_now()
+    id <- current()
     sp <- .pgs_spec(shiny::isolate(rv$p))
     if (is.null(sp)) return(NULL)
     if (is.null(id)) {
@@ -472,6 +501,8 @@
     r <- guarded(.pgs_copy_series(sp))
     if (is.null(r)) return()
     notify(t("The series is copied into the study."), "message")
+    # (files the app wrote: taken in, or the next save took them for a change made outside)
+    do_reload(own = TRUE)
     copy_ver(copy_ver() + 1L)
   })
   # -- the dialog: a style definition of the study's copy, on the same form
@@ -479,7 +510,7 @@
   shiny::observeEvent(input$pat_edit, {
     sp <- .pgs_spec(rv$p)
     shiny::req(!is.null(sp))
-    id <- page_report()
+    id <- current()
     ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
     pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch))
             else NA_character_)
@@ -564,7 +595,7 @@
   # only the user's change, of the report it was drawn for (#418): a code
   # report's style (its template)
   shiny::observeEvent(input$page_pattern_by, {
-    id <- page_report()
+    id <- current()
     shiny::req(id)
     v <- .report_pick(input$page_pattern_by, id)
     if (!length(v)) return()
@@ -573,14 +604,35 @@
     rv$p <- p2
     page_ver(page_ver() + 1L)
   }, ignoreInit = TRUE)
-  output$page_form <- shiny::renderUI({
+  # what the form of a report is made from beside page_sheets(): a change of
+  # the study that leaves it (the report's description typed) draws no form,
+  # and asks for no spec of it (#1529).  Another study, or the changes
+  # discarded: drawn, a field may hold a text that was not written.  What
+  # .page_form_ui() comes to read besides belongs in this key
+  form_from <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    id <- current()
+    now <- if (!is.null(id)) {
+      p <- rv$p
+      # safe: read only, to tell whether what the form is made from changed
+      o <- p$outputs
+      row <- o[o$output_id == id, names(o) != "description", drop = FALSE]
+      # safe: read only, as above
+      sets <- p$ard$populations
+      list(id, row, p$spec$outputs[[id]], p$spec$study, p$study, .adata_rows(p, id), sets,
+           study_open(), rv$discard_ver)
+    }
+    if (!identical(now, shiny::isolate(form_from()))) form_from(now)
+  }, priority = 1)
+  # (an equal form isn't sent again: the page keeps its fields)
+  output$page_form <- .send_if_new(shiny::renderUI({
     page_sheets()
     copy_ver()
-    id <- page_report()
+    id <- form_from()[[1L]]
     if (is.null(id)) return(NULL)
     pg_marks(id)
     .page_form_ui(shiny::isolate(rv$p), id, t, lang)
-  })
+  }), page_marker)
   page_write <- function(p2) {
     if (is.null(p2)) return()
     rv$p <- p2
@@ -589,9 +641,9 @@
   # the form's target: the report chosen, or -- in the pattern dialog -- a
   # pattern (@name) or Standard
   pg_id <- function(v) {
-    if (is.null(v)) return(page_report())
+    if (is.null(v)) return(current())
     id <- .pg_target_id(v)
-    if (!is.na(id) && !.is_pattern_id(id) && !identical(id, page_report())) return(NULL)
+    if (!is.na(id) && !.is_pattern_id(id) && !identical(id, current())) return(NULL)
     id
   }
   shiny::observeEvent(input$pg_edit, {
@@ -693,9 +745,10 @@
       current = "The saved program is the one below.",
       todo = "The saved program is the one below (its data part is a TODO).",
       generated = "The definition has changed: saving rewrites the program as below (a program nobody edited follows the definition).",
+      unwritten = "No program can be written from this definition: the saved one is of an earlier definition.",
       edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/)."))
     shiny::div(class = "mb-2 small",
-               shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
+               shiny::span(class = if (st %in% c("edited", "unwritten")) "text-warning", msg))
   })
 
   # the ID the dialog up now has made its report of: OK pressed twice (the
@@ -755,13 +808,7 @@
     if (is.null(p)) return()
     dlg_made$id <- id
     rv$p <- p
-    rv$want <- id
-    tgt_sent$v <- id
-    # (the 3 s of tgt_pick() are counted from the end of the flush that sends
-    # the choice: a slow flush -- a template report's -- must not use them up,
-    # or the list drawn at its end puts the old report back)
-    tgt_sent$t <- NULL
-    session$onFlushed(function() tgt_sent$t <- Sys.time(), once = TRUE)
+    report_choose(id)
     shiny::removeModal()
     bump()
   }

@@ -37,7 +37,8 @@
 # template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
-.tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL) {
+# `only`: these names alone, no other file read.
+.tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL, only = NULL) {
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
@@ -45,10 +46,14 @@
   s <- s[!duplicated(s$name), , drop = FALSE]
   out <- lapply(seq_len(nrow(s)), function(i) {
     files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
-    if (!length(files)) return(NULL)
-    rows <- lapply(files, function(fl) {
-      nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
-      h <- .tpl_series_head(nm, fl, dir)
+    nms <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)), recycle0 = TRUE)
+    wanted <- which(is.null(only) | nms %in% only)
+    if (!length(wanted)) return(NULL)
+    files_key <- .tpl_files_key(dirname(files[[1L]]))
+    rows <- lapply(wanted, function(k) {
+      nm <- nms[[k]]
+      fl <- files[[k]]
+      h <- .tpl_series_head(nm, fl, dir, files_key)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
     })
@@ -62,14 +67,15 @@
 # tflspec reads its definition (`name` "<series>/<t>", `file` its file):
 # its `extends:` chain folded, its kind the one kind its blocks and cards
 # take (tflspec's kinds table, else a table), a style when the definition
-# holds a style's keys only.  Kept by the file's time: the lists ask often.
+# holds a style's keys only.  Kept by .tpl_files_key(): the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
 # own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
 # table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
-.tpl_series_head <- function(name, file, dir = NULL) {
-  key <- paste(name, file, as.numeric(file.mtime(file)), dir %||% "")
+# `files_key`: the folder's, from a caller that asks for each of its templates.
+.tpl_series_head <- function(name, file, dir = NULL, files_key = .tpl_files_key(dirname(file))) {
+  key <- paste(name, file, files_key, dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")
@@ -90,6 +96,13 @@
   h
 }
 .tpl_head_cache <- new.env(parent = emptyenv())
+# What a kept reading of a template is good for: every definition file of its
+# folder (`templates`: a template extends others of it, and is read with
+# them) and the series' own file beside it, by size and time
+.tpl_files_key <- function(templates) {
+  .code_hash_md5(.files_state(c(sort(list.files(templates, "[.]yml$", full.names = TRUE)),
+                                file.path(dirname(templates), "series.yml"))))
+}
 
 # a name as a part of an input's id (letters, digits and _)
 .tpl_id_part <- function(x) gsub("[^A-Za-z0-9_]", "_", x)
@@ -103,8 +116,8 @@
 }
 
 # A template's one line for the list: its label (the series template's);
-# "" for none
-.tpl_desc_of <- function(name, series = .tpl_series_templates()) {
+# "" for none.  By itself it reads that template alone, not all of them
+.tpl_desc_of <- function(name, series = .tpl_series_templates(only = name)) {
   lab <- series$label[match(name, series$name)]
   if (length(lab) && !is.na(lab)) lab else ""
 }
@@ -155,18 +168,23 @@
 # (as .tpl_study_dir() is told it).  The names read, invisibly; none when
 # the folder is not there or a template cannot be read.
 .tpl_warm <- function(dir) {
-  nm <- .tpl_warm_names(dir)
+  nm <- if (!is.null(dir)) .tpl_warm_names(dir)
   for (n in nm) .tpl_warm_one(dir, n)
   invisible(nm)
 }
 # (the app reads them one a tick, so that a click is answered between:
-# all of them in one go held the page about 1.5 s, #1203)
-.tpl_warm_names <- function(dir) {
-  if (is.null(dir) || !dir.exists(dir)) return(character())
-  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
-  if (is.data.frame(tp)) tp$name else character()
+# all of them in one go held the page about 1.5 s, #1203; their names are the
+# files', no definition read for them.  `dir` NULL: the installed series')
+.tpl_warm_files <- function(dir) {
+  if (!is.null(dir) && !dir.exists(dir)) return(character())
+  s <- (if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir))()
+  s <- s[!duplicated(s$name), , drop = FALSE]
+  f <- lapply(s$path, function(p) sort(list.files(tflspec::.series_templates_dir(p), "\\.yml$", full.names = TRUE)))
+  stats::setNames(unlist(f), paste0(rep(s$name, lengths(f)), "/", sub("\\.yml$", "", basename(as.character(unlist(f))))))
 }
-.tpl_warm_one <- function(dir, name) {
+.tpl_warm_names <- function(dir) names(.tpl_warm_files(dir))
+.tpl_warm_one <- function(dir, name, file = .tpl_copy_file(dir, name)) {
+  tryCatch(.tpl_series_head(name, file, dir), error = function(e) NULL)
   tryCatch(.arg_defs(template = name, study_dir = dir), error = function(e) NULL)
   # (its data rows too: the dialog and the data step read them)
   tryCatch(.tpl_data_def_rows(name, dir), error = function(e) NULL)
@@ -278,10 +296,12 @@
 .tpl_secs_for <- function(name) if (.tpl_is_series(name)) .tpl_arg_steps else .tpl_builtin_parts
 .tpl_is_map <- function(v) is.list(v) && !is.null(names(v))
 
+# The names of a template's own parameters (none for one not found)
+.tpl_own_names <- function(name) tryCatch(names(.tpl_params(name)), error = function(e) character())
+
 # A report's template arguments as one map (`t`: its `template:`)
 .tpl_args_of <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
   if (!.tpl_is_series(name)) {
     args <- as.list(t$args %||% list())
     for (k in .tpl_builtin_parts) {
@@ -294,7 +314,9 @@
   out <- list()
   for (k in setdiff(names(t), "name")) {
     v <- t[[k]]
-    if (k %in% c("args", .tpl_arg_steps) && !k %in% own && .tpl_is_map(v)) {
+    # (no parameter can be named `args`; for a step's name the template's
+    # definitions say, read only when a map stands under it)
+    if (.tpl_is_map(v) && (k == "args" || (k %in% .tpl_arg_steps && !k %in% .tpl_own_names(name)))) {
       for (a in names(v)) out[a] <- list(v[[a]])
     } else {
       out[k] <- list(v)
@@ -308,9 +330,9 @@
 # form, a built-in template's parts
 .tpl_step_secs <- function(t) {
   name <- as.character(t$name)[1L]
-  own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
-  ks <- setdiff(intersect(names(t), .tpl_secs_for(name)), own)
-  ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  ks <- intersect(names(t), .tpl_secs_for(name))
+  ks <- ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
+  if (length(ks)) setdiff(ks, .tpl_own_names(name)) else ks
 }
 
 # A report's `template:` with its arguments written.  A series template
@@ -841,12 +863,8 @@
   raw <- tryCatch(switch(type,
     flag = isTRUE(shown),
     number = .num_or_null(shown),
-    text = if (is.null(shown)) "" else .tpl_show(shown),
-    r = .tpl_r_text(shown),
-    # (a list the rows cannot show is drawn as its YAML box)
-    list = .tpl_list_text(shown, prm) %||% .tpl_yaml_block(shown),
+    text = , r = , list = , lines = if (is.null(shown) && type == "text") "" else .tpl_field_text(shown, type, prm),
     columns = .tpl_list_text(shown, prm),
-    lines = .tpl_lines_text(shown),
     table = .tpl_table_state(shown, prm),
     vars = , chips = , choices = , picks = as.character(shown %||% character()),
     levels = if (isTRUE(prm$multiple)) as.character(shown %||% character()) else
@@ -1090,7 +1108,7 @@
   if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
   cf <- if (!is.null(dir)) .tpl_copy_file(dir, name)
   copy <- !is.null(cf) && file.exists(cf)
-  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", unname(tools::md5sum(cf))))
+  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", .tpl_files_key(dirname(cf))))
   hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
   if (!is.null(hit)) return(hit$rows)
   .series_dir_option()
@@ -1162,9 +1180,9 @@
 # A parameter whose default is a `!series` value, with that value as its
 # default: a field shows what applies (canon 11-19), and a value sent back as
 # shown is no edit.  A table's stays its own: it shows the series' rows light
-.tpl_series_default <- function(prm, study, name) {
+.tpl_series_default <- function(prm, study, name, values = .tpl_series_values(study, name)) {
   if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
-    prm$default <- .tpl_series_value(study, name, prm)
+    prm$default <- .tpl_series_value(study, name, prm, values)
   }
   prm
 }
@@ -1243,23 +1261,16 @@
 # `categorical`).  Read from tflspec's condition
 # (tflspec_template_args_missing: its template, arguments and whether one
 # of them is enough), never from its message.  NULL: none, or another
-# error (said where the report is run).  The last answer is kept per
-# report: the preview asks at each edit.
-.tpl_rule_cache <- new.env(parent = emptyenv())
+# error (said where the report is run).
 .tpl_rule_missing <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
   if (is.null(o)) return(NULL)
-  key <- list(o, p$spec$study)
-  hit <- .tpl_rule_cache[[output_id]]
-  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
-  # (only its error is read: what else it says is the run's to say)
-  value <- tryCatch({
-    suppressWarnings(suppressMessages(tflspec::tfl_resolve_output(o, p$spec$study)))
+  # (only its error is read)
+  tryCatch({
+    .resolved_kept(o, p$spec$study, .series_copy_state(p$spec$study$dir))
     NULL
   }, tflspec_template_args_missing = .tpl_args_missing_of,
   tflspec_template_refused = .tpl_refused_of, error = function(e) NULL)
-  assign(output_id, list(key = key, value = value), envir = .tpl_rule_cache)
-  value
 }
 
 # tflspec's required-argument error as data
@@ -1348,7 +1359,7 @@
 .tpl_args_missing_text <- function(template, args, any = FALSE, t = identity) {
   prm <- .tpl_params(template)
   heads <- vapply(args, function(a) .tpl_arg_heading(prm[[a]] %||% list(name = a), t), "")
-  secs <- vapply(args, function(a) .tpl_arg_section(template, a), "")
+  secs <- vapply(args, function(a) .tpl_arg_section(template, a, prm), "")
   join <- if (isTRUE(any)) t("%s or %s") else t("%s and %s")
   what <- Reduce(function(x, y) sprintf(join, x, y), unname(heads))
   steps <- paste(unique(vapply(secs, function(s) t(.step_labels[[s]]), "")), collapse = ", ")
@@ -1366,7 +1377,7 @@
 }
 
 # The note a required-argument error is shown in: one, replaced by the next
-# (a save and an Update preview say it once); NULL for any other error
+# (a save and a Trial run say it once); NULL for any other error
 .tpl_args_note <- "tpl_args_missing"
 .error_note_id <- function(e) {
   if (inherits(e, "tflspec_template_args_missing")) .tpl_args_note
@@ -1391,15 +1402,24 @@
 # A save that stopped, on screen: that nothing was saved (a save that stops
 # puts the files back, R/save_journal.R), the report it stopped at and the
 # argument as its card's heading names it, then the error.  `p`: the
-# planner that was not saved, `was`: as last saved.
-.save_refused_text <- function(e, p, was = NULL, t = identity) {
+# planner that was not saved, `was`: as last saved.  `asked`: for the dialog that
+# asks whether to go on (.save_held_modal()), which says itself that not all is saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL, asked = FALSE) {
   at <- .save_refused_at(conditionMessage(e), p, was)
-  lead <- if (is.null(at)) {
-    t("Nothing was saved.")
-  } else if (is.null(at$field)) {
-    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  # (`held`: this report alone was not saved, .hold_back(); it also says whose
+  # error stopped the whole save)
+  id <- held %||% at$report %||% e$refused_report
+  field <- if (!is.null(at$field)) .tpl_arg_heading(at$field, t)
+  lead <- if (is.null(id)) t("Nothing was saved.") else if (asked) {
+    if (is.null(field)) sprintf(t("Report %s can't be saved:"), id) else
+      sprintf(t("Report %s can't be saved. %s:"), id, field)
+  } else if (!is.null(held)) {
+    if (is.null(field)) sprintf(t("Report %s was not saved, the rest was:"), id) else
+      sprintf(t("Report %s was not saved, the rest was. %s:"), id, field)
+  } else if (is.null(field)) {
+    sprintf(t("Nothing was saved. Report %s:"), id)
   } else {
-    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+    sprintf(t("Nothing was saved. Report %s, %s:"), id, field)
   }
   # (the field named: what is wrong with its value, not the template and the
   # argument once more)
@@ -1458,9 +1478,9 @@
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
-.tpl_arg_section <- function(template, argument) {
+.tpl_arg_section <- function(template, argument, prm = .tpl_params(template)) {
   # (a series template's def: its step)
-  st <- .arg_def(.tpl_defs(template), argument)$step
+  st <- prm[[argument]]$arg_step
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
@@ -1624,7 +1644,7 @@ body.rp-choosing-long .rp-choosing-note.rp-long, body.rp-choosing-lost .rp-choos
   animation: rp-card-flash 1.8s ease-out 1; }
 .rp-add-menu .dropdown-menu { max-height: 60vh; overflow-y: auto; }
 /* the analysis step of a template report: its card only (the code SPEC's
-   definition, its own R program and Update preview are a code report's) */
+   definition, its own R program and Trial run are a code report's) */
 body.rp-tpl #step_ard > :not(.rp-tpl-only) { display: none !important; }
 /* room below the last card: a card added at the end can come to the top */
 .rp-builder-cards { padding-bottom: 45vh; }
@@ -1677,6 +1697,17 @@ $(document).on('shiny:connected', function() {
     $('#report_head').toggleClass('rp-stale', !!want && h.length > 0 && h.attr('data-rp-head') !== want);
   }
   $(document).on('shiny:value', function(e) { if (e.name === 'report_head') setTimeout(headCheck, 0); });
+  // (the marks of a card that stays on the page, .tpl_mark())
+  Shiny.addCustomMessageHandler('rp-tpl-marks', function(x) {
+    // (a late one for a report no longer open: not this card's)
+    if (x.id !== document.body.getAttribute('data-rp-id')) return;
+    x.marks.forEach(function(m) {
+      $('[data-rp-mark=\\'' + m.key + '\\']').each(function() {
+        this.innerHTML = m.html;
+        if (typeof m.miss === 'boolean') $(this).closest('.rp-tpl-arg-row').toggleClass('rp-tpl-missing', m.miss);
+      });
+    });
+  });
   // (a card the server says is as drawn: left as it is, with the focus in it --
   // a template's, or the analysis form after its own edit was applied)
   $(document).on('shiny:value', function(e) {
@@ -1694,18 +1725,20 @@ $(document).on('shiny:connected', function() {
   // content's (.result_tabs_css)
   function rpArdTabs(on) { $('body').toggleClass('rp-ard', !!on); }
   Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on); });
+  // a report being opened: its steps covered (at most 30 s), the busy mark on
+  function loading(cls) {
+    $('body').addClass(cls + ' rp-switching');
+    if (window.rpRingNow) window.rpRingNow();
+    clearTimeout(timer);
+    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+  }
   Shiny.addCustomMessageHandler('rp-tpl-mode', function(x) {
     if (x.id) document.body.setAttribute('data-rp-id', x.id);
     headCheck();
     $('body').toggleClass('rp-tpl', !!x.tpl);
     // (rp-ard-tabs says whether it makes an ARD once the report is known)
     if (!x.tpl) rpArdTabs(false);
-    if (x.loading) {
-      $('body').addClass('rp-switching');
-      clearTimeout(timer);
-      // (never left on: at most 30 s)
-      timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
-    }
+    if (x.loading) loading('');
   });
   Shiny.addCustomMessageHandler('rp-tpl-card-show', function(x) {
     setTimeout(function() {
@@ -1727,9 +1760,7 @@ $(document).on('shiny:connected', function() {
     var sz = sel && sel.selectize;
     if (!sz || !sz.items.some(function(v) { return !(sz.options[v] || {}).style; })) return;
     if ($(this).prop('disabled')) return;
-    $('body').addClass('rp-tpl rp-switching rp-adding');
-    clearTimeout(timer);
-    timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
+    loading('rp-tpl rp-adding');
   });
   // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
   // once the page is idle and its busy mark gone
@@ -1942,6 +1973,17 @@ $(document).on('shiny:connected', function() {
   sv %||% prm$default %||% .tpl_series_shown(p$spec$study, .tpl_of(p, output_id)$name, prm)
 }
 
+# The text a field of text shows for a value (the card's, tpl_widget());
+# NULL: a field that is no text
+.tpl_field_text <- function(x, type, prm) {
+  switch(type,
+         text = .tpl_show(x),
+         r = .tpl_r_text(x),
+         lines = .tpl_lines_text(x),
+         # (a list the rows cannot show is drawn as its YAML box)
+         list = .tpl_list_text(x, prm) %||% .tpl_yaml_block(x))
+}
+
 # The value a field shows for a `!series` default: the series' own (a
 # table's rows show it themselves, light: tpl_widget())
 .tpl_series_shown <- function(study, name, prm, ...) {
@@ -2010,7 +2052,7 @@ $(document).on('shiny:connected', function() {
   sp <- tryCatch(.code_spec(p), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || is.null(.tpl_spec_name(o))) return(character())
-  res <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  res <- .tpl_resolve_kept(o, sp$study)
   code <- tryCatch(tflspec::tfl_content_code(res, study = .content_study(res, sp$study)),
                    error = function(e) character())
   in_call <- vapply(attr(res, "template")$rest %||% list(), function(it) {
@@ -2057,6 +2099,16 @@ $(document).on('shiny:connected', function() {
   .spec_set_output(p, id, tflspec::tfl_read_output(f))
 }
 
+# A card's mark beside a value (the badge of where it is from, the list of
+# the required ones empty): no part of the card's form.  A card that stays on
+# the page gets the marks that differ by their `key` ("rp-tpl-marks"), so
+# the field typed in is not drawn again for its own badge (#1529)
+.tpl_mark <- function(key, ...) {
+  shiny::tagList(shiny::HTML("<!--rpm-->"),
+                 shiny::span(`data-rp-mark` = key, style = "display: contents", ...),
+                 shiny::HTML("<!--/rpm-->"))
+}
+
 # A card's field with its place marked in the HTML by two comments, so that
 # two drawings of the card can be compared but for the field's value
 # (.tpl_card_but()).  `state`: what is around the value (its badge, its
@@ -2064,28 +2116,48 @@ $(document).on('shiny:connected', function() {
 # as the user left it (`type`, .tpl_type()): a card with another edited is
 # compared whole
 .tpl_arg_plain <- c("text", "number", "flag", "choice", "choices", "var", "vars",
-                    "chips", "levels", "pick", "picks")
+                    "chips", "levels", "pick", "picks", "r", "lines", "list")
 .tpl_arg_marked <- function(ui, a, type, state) {
   if (!type %in% .tpl_arg_plain) return(ui)
   shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
                  shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
 }
-# A card's HTML without the field of argument `a` (what is around it stays;
-# NULL: with all of them) and without which of its folds are open: the
-# page's own
+# A card's HTML without the fields of the arguments `a` (what is around them stays;
+# NULL: with all of them), its marks (.tpl_mark()) and which of its folds are
+# open: the page's own
 .tpl_card_but <- function(html, a = NULL) {
   html <- gsub("(<details[^>]*?) open(=\"[^\"]*\")?(?=[ >])", "\\1", paste(html, collapse = "\n"), perl = TRUE)
-  if (is.null(a)) return(html)
-  head <- sprintf("<!--rpa:%s:", a)
-  from <- regexpr(head, html, fixed = TRUE)
-  to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)
-  if (from < 0L || to < 0L) return(html)
-  # (the hash is 32 characters)
-  paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+  html <- gsub("(?s)<!--rpm-->.*?<!--/rpm-->", "", html, perl = TRUE)
+  html <- gsub("rp-tpl-arg-row rp-tpl-missing", "rp-tpl-arg-row ", html, fixed = TRUE)
+  for (one in unique(a)) {
+    head <- sprintf("<!--rpa:%s:", one)
+    from <- regexpr(head, html, fixed = TRUE)
+    to <- regexpr(sprintf("<!--/rpa:%s-->", one), html, fixed = TRUE)
+    # (the hash is 32 characters)
+    if (from > 0L && to > 0L) html <- paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+  }
+  html
+}
+
+# Is what a card is drawn from (`was`, `now`: tpl_card_make()'s facts) the
+# same but for the values of the arguments `a`?  A value apart, what says how
+# its own field is drawn too: given "(none)" or taken out
+.tpl_form_same <- function(was, now, a) {
+  if (is.null(was)) return(FALSE)
+  state <- function(x) lapply(a, function(one) {
+    list(.is_unset(x$args[[one]]), is.null(.tpl_none_key(one, x$args, NULL, x$chg)))
+  })
+  less <- function(x) {
+    x$args <- x$args[setdiff(names(x$args), a)]
+    x$filled$study[a] <- NULL
+    x$chg <- setdiff(x$chg, a)
+    x
+  }
+  identical(state(was), state(now)) && identical(less(was), less(now))
 }
 
 # Are two cards, as tags (nothing made HTML yet), the same but for the field
-# of argument `a` and for which folds are open?  TRUE only when their HTML
+# of the arguments `a`, for the marks and for which folds are open?  TRUE only when their HTML
 # would be: everything a field shows -- its value, the choices it offers, its
 # badge -- is in its tags.  FALSE is no answer: the HTML says (.tpl_card_but())
 .tpl_card_same <- function(x, y, a = NULL) {
@@ -2095,14 +2167,26 @@ $(document).on('shiny:connected', function() {
       !identical(class(x), class(y))) return(FALSE)
   # (the field between its two marks: the marks say what is around it)
   if (!is.null(a) && length(x) == 3L && is.character(x[[1L]]) && identical(x[[1L]], y[[1L]]) &&
-      identical(x[[3L]], y[[3L]]) && startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a))) return(TRUE)
+      identical(x[[3L]], y[[3L]]) && any(startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a)))) return(TRUE)
   if (inherits(x, "shiny.tag") && identical(x$name, "details") && identical(y$name, "details")) {
     x$attribs$open <- NULL
     y$attribs$open <- NULL
     if (length(x$attribs) != length(y$attribs)) return(FALSE)
   }
+  if (inherits(x, "shiny.tag")) {
+    mark <- x$attribs[["data-rp-mark"]]
+    if (!is.null(mark) && identical(mark, y$attribs[["data-rp-mark"]])) return(TRUE)
+    x <- .tpl_row_unmarked(x)
+    y <- .tpl_row_unmarked(y)
+  }
   for (i in seq_along(x)) if (!.tpl_card_same(x[[i]], y[[i]], a)) return(FALSE)
   TRUE
+}
+
+# an argument's row without the mark of a required value still empty
+.tpl_row_unmarked <- function(x) {
+  if (identical(x$attribs$class, "rp-tpl-arg-row rp-tpl-missing")) x$attribs$class <- "rp-tpl-arg-row "
+  x
 }
 
 # bslib puts functions of its own in a card (its style sheet, the Bootstrap
@@ -2326,6 +2410,40 @@ $(document).on('shiny:connected', function() {
 .code_targets <- function(lines) {
   m <- regmatches(lines, regexec("^([A-Za-z.][A-Za-z0-9._]*)\\s*(<-|=)", lines))
   unique(vapply(Filter(length, m), `[[`, "", 2L))
+}
+
+# The setup files ONE report's code `run` sources, by the paths it sources them
+# at (each its lines), as a save would write them now -- the saved ones may be
+# older than the study's data.  The study's setup and the helpers; the figures'
+# file only when `run` sources it, with this report's packages alone: no other
+# figure's program is made (a save, and a run of all, write it for every figure:
+# .fig_setup_code()).  `kept`: an environment of the caller's, where the files
+# stay until the study, the company's standards or the code options change.
+# One that cannot be written: none of them (list()), the saved ones run and the
+# save says why.
+.report_setup_files <- function(p, meta, output_id, run, kept = new.env(parent = emptyenv())) {
+  key <- list(p, meta, company_standards(), .code_context$opts)
+  if (!identical(kept$key, key)) {
+    kept$key <- key
+    kept$files <- list()
+  }
+  made <- function(name, path, code) {
+    if (is.null(kept$files[[name]])) {
+      kept$files[[name]] <- tryCatch(stats::setNames(list(.with_study_code(code())), path),
+                                     error = function(e) FALSE)
+    }
+    kept$files[[name]]
+  }
+  f <- list(
+    made("study", .study_setup_path(), function() {
+      i <- .study_setup_inputs(p)
+      study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+    }),
+    made("helpers", .study_helpers_path(), study_helpers_code),
+    if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) {
+      made(paste("fig", output_id), .fig_setup_path(), function() .fig_setup_code(p, output_id))
+    })
+  if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
 }
 
 # The datasets a report's data rows' code makes: `run` (the program up to

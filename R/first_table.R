@@ -135,7 +135,7 @@ catalog_name_clashes <- function(x, files) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o)) return(character())
-  r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  r <- .tpl_resolve_kept(o, sp$study)
   items <- r$content
   if (!is.list(items) || inherits(items, "tfl_r")) return(character())
   txt <- lapply(items, function(it) {

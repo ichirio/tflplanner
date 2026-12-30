@@ -10,7 +10,7 @@
 
 .all_rows <- "__all__"
 .default_rows <- "__default__"
-.study_tabs <- c("data", "outputs", "make", "results")
+.study_tabs <- c("study_data", "outputs", "make", "results")
 
 .sheet_labels <- c(
   tables = "tables: roles", variables = "variables",
@@ -97,6 +97,13 @@
          sprintf('<span title="%s">%s</span>', esc(tip, attribute = TRUE),
                  esc(text)),
          esc(text))
+}
+
+# A report's data in the list: its ARD's state on hover once that is known
+# (the message `ard-tips`, .report_picker_js)
+.ard_tip_cell <- function(output_id, text) {
+  esc <- htmltools::htmlEscape
+  sprintf('<span class="ard-tip" data-ard="%s">%s</span>', esc(output_id, attribute = TRUE), esc(text))
 }
 
 # the sheets whose tab offers help of its own above the grid
@@ -244,11 +251,12 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 
 # the study a session starts on, read from its folder now; NULL (the last
 # study, as with no study given) when it cannot be opened any more.  A save
-# of it that did not finish: that condition, for the app to say
+# of it that did not finish, several series in it: that condition, for the
+# app to say
 .session_study <- function(path) {
   if (is.null(path)) return(NULL)
   tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e,
-           error = function(e) NULL)
+           tflplanner_several_series = function(e) e, error = function(e) NULL)
 }
 
 # Stop the app once no browser tab is left: a tab that closes starts a
@@ -294,9 +302,11 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_col_header, environment())
   .srv_part(.srv_figure_page, environment())
   .srv_part(.srv_add_report, environment())
+  .srv_part(.srv_analysis_card, environment())
   .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
+  .srv_part(.srv_trial, environment())
   .srv_part(.srv_adam_levels, environment())
   .srv_part(.srv_study_codelists, environment())
   .srv_part(.srv_child_guard, environment())

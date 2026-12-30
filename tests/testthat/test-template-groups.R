@@ -100,9 +100,8 @@ test_that("a group shows its key arguments, the others folded with their count; 
   expect_match(h, "<details[^>]*data-group=\"analysis:B\"[^>]* open")
 })
 
-test_that("a company's own template: its analyses and its names, on the card; a figure has no group", {
-  skip_on_cran()
-  home <- local_home()
+# A study whose copy holds a series of the company's own, with one report of it
+own_series_study <- function(home) {
   st <- file.path(home, "STUDY-OWN")
   dir <- file.path(tflspec::.study_series_root(st), "own_series")
   dir.create(file.path(dir, "templates"), recursive = TRUE)
@@ -131,6 +130,16 @@ test_that("a company's own template: its analyses and its names, on the card; a 
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   writeLines(c("spec_version: 3", "id: T-OWN", "kind: table", "label: Own", "template:", paste("  name:", id),
                "  arm: TRT01A", "  items: RACE"), file.path(st, "spec", "outputs", "T-OWN.yml"))
+  list(path = st, series = dir, id = id)
+}
+
+test_that("a company's own template: its analyses and its names, on the card; a figure has no group", {
+  skip_on_cran()
+  home <- local_home()
+  own <- own_series_study(home)
+  st <- own$path
+  dir <- own$series
+  id <- own$id
   s <- suppressWarnings(suppressMessages(open_study(st, home = home)))
   g <- .tpl_groups_of(id, s$path, c("arm", "items", "values"))
   expect_identical(lapply(g, `[[`, "args"), list("arm", "items", "values"))
@@ -148,6 +157,19 @@ test_that("a company's own template: its analyses and its names, on the card; a 
   f <- file.path(dir, "templates", "t_own.yml")
   writeLines(sub("Our own counts", "Counts of ours", readLines(f)), f)
   expect_identical(.tpl_groups_of(id, s$path, c("arm", "items"))[[2L]]$title, "Counts of ours")
+})
+
+test_that("a part of the study's series that does not read closes no session: the card is drawn", {
+  skip_on_cran()
+  home <- local_home()
+  own <- own_series_study(home)
+  writeLines("statistics: [unclosed", file.path(own$series, "ard_statistics.yml"))
+  s <- suppressWarnings(suppressMessages(open_study(own$path, home = home)))
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    session$setInputs(target = "T-OWN", nav = "make", step = "ard", content_nav = "content")
+    expect_match(paste(as.character(output$tpl_card_ard$html), collapse = ""), "Our own counts", fixed = TRUE)
+    expect_false(session$isClosed())
+  })))
 })
 
 test_that("a figure's content stays as it is", {

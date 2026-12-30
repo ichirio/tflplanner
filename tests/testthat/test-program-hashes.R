@@ -356,7 +356,7 @@ test_that("a cold record: the programs' states are worked out in an R process of
   hashes_fresh()
   unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
   .use_study(s$path)
-  expect_false(.runs_state_warm(s$planner))
+  expect_false(.runs_state_warm())
   env <- .code_hash_env()
   px <- .runs_state_bg_start(s)
   skip_if(is.null(px), "no R process could be started")
@@ -374,13 +374,16 @@ test_that("a cold record: the programs' states are worked out in an R process of
   .use_study(s$path)
   # (not warm: did what the programs are made from change here meanwhile, or
   # was it another in the process?)
-  expect_true(.runs_state_warm(s$planner), info = paste(utils::capture.output({
+  expect_true(.runs_state_warm(), info = paste(utils::capture.output({
     print(all.equal(env, .code_hash_env()))
     print(env[c("builds", "r", "locale", "libs")])
     print(lapply(.code_hash_entries(), names))
   }), collapse = "\n"))
-  # a warm record: none started
-  expect_null(.runs_state_bg_start(s))
+  # the figures' packages are recorded too: no program made to know them
+  local_mocked_bindings(.program_code_last = function(...) stop("made"))
+  expect_type(.with_study_code(.fig_setup_libs(s$planner)), "character")
+  # another option the programs are made with: not vouched for
+  withr::with_options(list(tflspec.some_other = 1), expect_false(.runs_state_warm()))
 })
 
 test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {
@@ -402,6 +405,13 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$A$k0, "old")
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
+  # a full record of older entries: the one just made elsewhere is kept
+  full <- stats::setNames(rep(list("old"), .code_hash_keep), paste0("o", seq_len(.code_hash_keep)))
+  .code_hash_rec$entries <- list(A = full)
+  saveRDS(list(A = c(list(new = "now"), full[-.code_hash_keep])), f)
+  .code_hash_take_file()
+  expect_identical(.code_hash_rec$entries$A$new, "now")
+  expect_length(.code_hash_rec$entries$A, .code_hash_keep)
 })
 
 test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {

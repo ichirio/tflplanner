@@ -29,7 +29,7 @@
 # label (NULL with no meta).  `tr`: the app's translation.
 ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
   if (is.null(meta) || (!length(meta$by) && !NROW(meta$variables))) {
-    return(list(line = tr("ARD: not made yet (Update preview makes it)"),
+    return(list(line = tr("ARD: not made yet (Trial run makes it)"),
                 rows = NULL))
   }
   cut <- function(x, k) if (length(x) > k) c(utils::head(x, k), "\u2026") else x
@@ -663,13 +663,12 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     attr(res, "part_errors") <- stats::setNames(why_dropped, dropped)
   }
   # where each part's rows start (the cut pages do not say which rows are a
-  # part's; the table before it is cut does): .part_start_page().  (Only a
-  # table with parts is made a second time for it: it is half the preview's
-  # work.  A content written as R code may have some)
+  # part's; the table before it is cut does): .part_start_page().  (The
+  # table is made a second time for it, half the preview's work: only when a
+  # part is looked at.  A content written as R code may have some)
   if (inherits(r$content, "tfl_r") ||
       any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))) {
-    attr(res, "part_first") <- .part_first_rows(
-      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
+    attr(res, "part_first") <- .part_first_later(plan)
   }
   res
 }

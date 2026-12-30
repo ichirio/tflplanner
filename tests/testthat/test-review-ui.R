@@ -25,22 +25,16 @@ skip_on_cran()
   p
 }
 
-test_that("one review for the app: the tab, the counts in the picker and the report head", {
+test_that("one check for the app: the tab, the counts in the picker and the report head", {
   local_home()
   new_study("RV", planner = .rv_ui_study())
   shiny::testServer(server_for("RV"), {
-    review_now <- session$userData$review_now
     session$elapse(2100)
-    r <- review_now()
-    expect_s3_class(r, "tfl_review")
-    # T2: no analyses; L1: no columns; ADSL: no file (D01);
-    # T1: SEX grouped by TRT01A and analysing it (A06)
-    expect_true(all(c("R06", "D01", "A06") %in% r$rule))
-    # the report head: T1's counts, each a way to the tab
+    # not checked: said, never "0"
     session$setInputs(nav = "make", target = "T1")
     h <- output$report_head$html
-    expect_match(h, "review_goto", fixed = TRUE)
-    expect_match(h, "to check", fixed = TRUE)
+    expect_match(h, "Not checked", fixed = TRUE)
+    expect_no_match(h, "review_goto", fixed = TRUE)
     # the Review tab: the levels with their counts, the table, the study's
     # rows chosen in its picker
     # (opened, nothing is checked: said, till its button is pressed, 4-2-1-2-3)
@@ -48,10 +42,19 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     expect_null(session$userData$check_now())
     expect_match(output$`review-empty`$html, "Not checked yet", fixed = TRUE)
     session$setInputs(`review-light` = 1)
+    r <- session$userData$check_now()
+    expect_s3_class(r, "tfl_review")
+    # T2: no analyses; L1: no columns; ADSL: no file (D01);
+    # T1: SEX grouped by TRT01A and analysing it (A06)
+    expect_true(all(c("R06", "D01", "A06") %in% r$rule))
+    # the report head: T1's counts, each a way to the tab
+    h <- output$report_head$html
+    expect_match(h, "review_goto", fixed = TRUE)
+    expect_match(h, "to check", fixed = TRUE)
     tb <- output$`review-table`
     expect_match(tb, "SEX", fixed = TRUE)
     session$setInputs(`review-levels` = "error")
-    expect_false(grepl("A06", jsonlite::toJSON(review_now()[0, ]), fixed = TRUE))
+    expect_false(grepl("SEX grouped", output$`review-table`, fixed = TRUE))
     # the head's link: the tab, that report and that level
     session$setInputs(review_goto = list(id = "T1", level = "check"))
     session$setInputs(`review-levels` = c("error", "check", "hand"))
@@ -70,32 +73,32 @@ test_that("the Check tab keeps the last check with its time; an edit since is sa
     session$setInputs(nav = "make", target = "T1")
     session$elapse(2100)
     session$setInputs(nav = "review")
-    # a report's count clicked: its items at once, nothing checked
-    session$setInputs(review_goto = list(id = "T1", level = "check"))
-    expect_true("A06" %in% check_now()$rule)
-    expect_identical(unique(check_now()$output_id), "T1")
     expect_match(output$`review-empty`$html, "Not checked yet", fixed = TRUE)
     session$setInputs(`review-light` = 1)
     a <- check_now()
     expect_true(all(c("A06", "D01") %in% a$rule))
     expect_match(output$`review-facts`$html, "Last check: [0-9]{4}-")
     expect_no_match(output$`review-facts`$html, "changed since")
-    # mended: the marks follow by themselves, the last check stays, and says so
+    n <- session$userData$review_counts()
+    expect_setequal(n$output_id, c("T1", "T2", "L1", ".study"))
+    # mended: the last check stays, and says so; T1's count is not known now
     an <- rv$p$ard$analyses
     an$variables[an$analysis_id == "SEX"] <- "SEX"
     rv$p$ard$analyses <- an
     session$flushReact()
     session$elapse(2100)
-    expect_false("A06" %in% session$userData$review_now()$rule)
+    expect_identical(session$userData$review_counts(), n[n$output_id != "T1", ], ignore_attr = "row.names")
     session$setInputs(nav = "make")
+    expect_match(output$report_head$html, "Not checked", fixed = TRUE)
     session$setInputs(nav = "review")
     expect_identical(check_now(), a)
     expect_match(output$`review-facts`$html, "changed since", fixed = TRUE)
-    # (its count clicked: the items it has now, the others as checked)
-    session$setInputs(review_goto = list(id = "T1", level = "check", n = 2))
-    expect_false("A06" %in% check_now()$rule)
-    expect_true("D01" %in% check_now()$rule)
-    expect_match(output$`review-facts`$html, "changed since", fixed = TRUE)
+    # (a count clicked: that report's items of the last check, of every level)
+    session$setInputs(`review-levels` = "error", review_goto = list(id = "L1"))
+    session$setInputs(`review-levels` = c("error", "check", "hand"))
+    expect_identical(check_now(), a)
+    expect_match(output$`review-table`, "L1", fixed = TRUE)
+    expect_no_match(output$`review-table`, "SEX", fixed = TRUE)
     session$setInputs(`review-light` = 2)
     expect_false("A06" %in% check_now()$rule)
     expect_no_match(output$`review-facts`$html, "changed since")
@@ -136,7 +139,7 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     # a dataset with no file: the Data tab, the catalog's row
     tg <- .review_target(data.frame(output_id = NA_character_, sheet = "datasets", row = "ADSL",
                                     field = "path", area = "data", stringsAsFactors = FALSE), p)
-    expect_identical(tg$nav, list(nav = "data", data_nav = "datasets"))
+    expect_identical(tg$nav, list(nav = "study_data", data_nav = "datasets"))
     expect_identical(tg$grid, "hot_ard_datasets")
     expect_identical(tg$keycols, "dataset")
     # a figure's piece: the content step
@@ -161,11 +164,8 @@ test_that("the deep check is the Review tab's (the Runs tab has no check card)",
   local_home()
   new_study("RV", planner = .rv_ui_study())
   shiny::testServer(server_for("RV"), {
-    review_now <- session$userData$review_now
-    session$elapse(2100)
     session$setInputs(`review-deep` = 1)
-    session$elapse(2100)
-    expect_s3_class(review_now(), "tfl_review")
+    expect_s3_class(session$userData$check_now(), "tfl_review")
   })
 })
 
@@ -179,43 +179,184 @@ test_that("rules switched off in the company standards are left out, and said", 
   expect_identical(attr(r, "off"), c("A06", "D01"))
 })
 
-test_that("the review waits while only the Study tab has been seen", {
+# a study whose check has something to say of each report's form
+.count_of <- function(session, id) {
+  n <- shiny::isolate(session$userData$review_counts())
+  n <- n[n$output_id %in% id, ]
+  if (nrow(n)) sum(n$error, n$check, n$hand) else NA
+}
+
+test_that("nothing is checked, and no process started, by an opening, a switch, an edit or a save (4-2-1-2-1)", {
   local_home()
-  new_study("RV", planner = .rv_ui_study())
-  shiny::testServer(server_for("RV"), {
-    review_now <- session$userData$review_now
-    session$setInputs(nav = "study")
+  withr::local_options(tflplanner.review_background = TRUE)
+  s <- suppressMessages(sample_study_copy())
+  n <- list(sent = 0L, made = 0L, started = 0L)
+  real <- study_review
+  start <- .review_bg_start
+  send <- .review_bg_send
+  local_mocked_bindings(
+    study_review = function(...) {
+      n$made <<- n$made + 1L
+      real(...)
+    },
+    .review_bg_start = function(w) {
+      n$started <<- n$started + 1L
+      start(w)
+    },
+    .review_bg_send = function(...) {
+      n$sent <<- n$sent + 1L
+      send(...)
+    })
+  ids <- s$planner$outputs$output_id
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    for (nav in c("study", "outputs", "make")) {
+      session$setInputs(nav = nav)
+      session$elapse(2100)
+    }
+    for (id in ids[1:3]) {
+      session$setInputs(target = id, step = "content")
+      session$elapse(2100)
+    }
+    p <- rv$p
+    p$outputs$description[1L] <- "Another title"
+    rv$p <- p
     session$elapse(2100)
-    expect_null(review_now())
-    # (another tab: made, and kept when the Study tab is back)
-    session$setInputs(nav = "outputs")
+    session$setInputs(save = 1)
     session$elapse(2100)
-    expect_s3_class(review_now(), "tfl_review")
-    session$setInputs(nav = "study")
+    session$setInputs(nav = "review")
     session$elapse(2100)
-    expect_s3_class(review_now(), "tfl_review")
+    expect_identical(n, list(sent = 0L, made = 0L, started = 0L))
+    expect_null(session$userData$review_counts())
+    session$setInputs(`review-light` = 1)
+    expect_identical(c(n$sent, n$started), c(1L, 1L))
   })
 })
 
-test_that("a tab opened: drawn first, the review's counts '...' till the next turn makes them", {
+test_that("a count is of the report as it was checked: an edit of it, or of what it reads, makes it not known", {
   local_home()
-  new_study("RV", planner = .rv_ui_study())
-  n <- 0L
-  real <- study_review
-  local_mocked_bindings(study_review = function(...) {
-    n <<- n + 1L
-    real(...)
-  })
-  shiny::testServer(server_for("RV"), {
-    session$setInputs(nav = "study")
-    session$elapse(2100)
-    # (the flush that draws the tab: no review in it, its counts waiting)
+  s <- suppressMessages(sample_study_copy())
+  ids <- s$planner$outputs$output_id
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    known <- function() setdiff(shiny::isolate(session$userData$review_counts())$output_id, ".study")
+    session$setInputs(nav = "make", target = ids[1L])
+    session$setInputs(`review-light` = 1)
+    expect_setequal(known(), ids)
+    was <- rv$p
+    after <- function(edit) {
+      rv$p <- edit(was)
+      session$flushReact()
+      k <- known()
+      rv$p <- was
+      session$flushReact()
+      expect_setequal(known(), ids)
+      k
+    }
+    # its own: a card, its title, its analysis set
+    tab <- ids[vapply(ids, function(id) identical(report_info(was, id)$type, "table") &&
+                        !inherits(was$spec$outputs[[id]]$content, "tfl_r"), NA)][1L]
+    expect_setequal(after(function(p) .spec_set_item(p, tab, "plan_digits", list(AGE = 1L), below_args = "rounding")),
+                    setdiff(ids, tab))
+    expect_setequal(after(function(p) {
+      p$outputs$description[p$outputs$output_id == tab] <- "Another title"
+      p
+    }), setdiff(ids, tab))
+    expect_false(tab %in% after(function(p) set_report_population(
+      p, tab, setdiff(p$ard$populations$population_id, report_population(p, tab))[1L])))
+    # what they all read: a code list, the setup, an analysis set
+    all <- list(
+      codelist = function(p) {
+        p$spec$study$codelists[[1L]] <- p$spec$study$codelists[[1L]][-1L]
+        p
+      },
+      setup = function(p) {
+        p$setup <- "x <- 1"
+        p
+      },
+      populations = function(p) {
+        p$ard$populations$where[1L] <- "AGE > 0"
+        p
+      })
+    for (e in names(all)) expect_identical(after(all[[e]]), character(), info = e)
+    # the copy of the series
+    f <- list.files(.series_copy_root(s$path), "[.]yml$", recursive = TRUE, full.names = TRUE)[1L]
+    cat("# a note\n", file = f, append = TRUE)
+    rv$p <- NULL
+    rv$p <- was
+    session$flushReact()
+    expect_identical(known(), character())
+    # a check with the data is of those files too
+    session$setInputs(`review-light` = 2)
+    data <- file.path(s$path, s$planner$ard$datasets$path[1L])
+    old <- file.mtime(data)
+    Sys.setFileTime(data, old + 60)
     session$setInputs(nav = "outputs")
-    expect_identical(n, 0L)
-    expect_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
-    # the next turn: made, and the counts are its own
-    session$elapse(100)
-    expect_gt(n, 0L)
-    expect_no_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
+    expect_setequal(known(), ids)
+    Sys.setFileTime(data, old)
+    session$setInputs(`review-data` = 1)
+    expect_setequal(known(), ids)
+    Sys.setFileTime(data, old + 60)
+    session$setInputs(nav = "make")
+    expect_identical(known(), character())
   })
+})
+
+test_that("a report's own form says what the review's rules say of it, with no check asked for", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  review_facts(s)
+  p <- s$planner
+  p$ard$analyses$variables[!is.na(p$ard$analyses$variables)] <- "NOVAR"
+  s$planner <- p
+  all <- study_review(s, data = "cached", ard = FALSE, lang = "en")
+  of <- function(r, id) {
+    r <- r[r$output_id %in% id & r$area %in% "ard", c("output_id", "sheet", "row", "field", "level", "message")]
+    r <- as.data.frame(r[do.call(order, unname(as.list(r))), ])
+    rownames(r) <- NULL
+    r
+  }
+  kept <- new.env()
+  for (id in p$outputs$output_id) {
+    expect_equal(of(.review_of_report(s, id, "en", kept), id), of(all, id), ignore_attr = TRUE, info = id)
+  }
+  id <- all$output_id[all$level %in% "error" & grepl("NOVAR", all$message, fixed = TRUE)][1L]
+  expect_match(.review_ard_errors(.review_of_report(s, id, "en", kept), id), "NOVAR", fixed = TRUE, all = FALSE)
+  # (kept while it is made from the same)
+  local_mocked_bindings(.rules_ard_list = function(...) stop("made again"))
+  expect_no_error(.review_of_report(s, id, "en", kept))
+})
+
+test_that("rows that come while a check goes on are put after those there; none above them moves", {
+  row <- function(id, msg, level = "error") .rv_row("S01", output_id = id, args = msg, level = level, template = "%s")
+  of <- function(...) .review_language(.review_bind(list(...)), "en")
+  r <- shiny::reactiveVal(of(row("T2", "b"), row("T3", "z", "check")))
+  rows <- shiny::reactiveVal(data.frame(output_id = c("T1", "T2", "T3"), section = "14", title = "", state = NA,
+                                        preview_error = FALSE))
+  went <- NULL
+  put <- list()
+  local_mocked_bindings(addRow = function(proxy, data, ...) put[[length(put) + 1L]] <<- data, .package = "DT")
+  shiny::testServer(review_server, args = list(
+    review = r, rows = rows, jump = function(x) went <<- x$output_id,
+    run_light = identity, run_data = identity, run_deep = identity), {
+      session$setInputs(levels = c("error", "check", "hand"), area = "all", q = "")
+      first <- output$table
+      r(of(row("T1", "a"), row("T2", "b"), row("T3", "z", "check")))
+      session$flushReact()
+      expect_identical(output$table, first)
+      expect_length(put, 1L)
+      expect_identical(put[[1L]][[2L]], "T1")
+      session$setInputs(table_cell_clicked = list(row = 3L))
+      expect_identical(went, "T1")
+      # (a filter chosen: errors first again)
+      session$setInputs(q = "a")
+      session$setInputs(q = "")
+      session$setInputs(table_cell_clicked = list(row = 1L, n = 2))
+      expect_identical(went, "T1")
+      # (a new check, with a row less)
+      r(of(row("T1", "a")))
+      session$flushReact()
+      expect_length(put, 1L)
+      expect_no_match(output$table, "T3", fixed = TRUE)
+    })
 })

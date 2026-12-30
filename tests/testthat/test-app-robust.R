@@ -350,7 +350,6 @@ test_that("a table with no ARD says so, and offers the one Preview", {
   shiny::testServer(server_for("P1"), {
     session$setInputs(target = "T1", nav = "make", step = "content", table_nav = "builder")
     expect_match(output$assist$html, "Not made")
-    expect_match(output$assist$html, 'id="fetch2"')
     expect_match(output$builder_note$html, "no ARD yet")
     expect_false(grepl('id="fetch3"', output$builder_note$html, fixed = TRUE))
   })
@@ -450,7 +449,7 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
     unname(v[nzchar(v)])
   }
-  expect_identical(vals("nav"), c("study", "data", "ai", "outputs", "make", "review", "results"))
+  expect_identical(vals("nav"), c("study", "study_data", "ai", "outputs", "make", "review", "results"))
   expect_identical(vals("step"), c("data", "ard", "content", "page"))
   # (the Content step has no tabs of its own)
   expect_identical(vals("content_nav"), character())
@@ -742,7 +741,7 @@ test_that("an input left by an earlier session is not read as this form's (the T
     expect_identical(total(), "Total")
   })
 })
-test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and a preview keeps the tab (#1234)", {
   css <- .preview_col_css
   panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
   # (the boxes around the tab row clip -- not hidden: a hidden box can be
@@ -759,10 +758,11 @@ test_that("each step's preview keeps its head in view: only the tab shown scroll
   at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
   expect_true(at > 0)
   expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
-  # every step's Update preview above its tabs, not in a tab
+  # every step's Trial run above its tabs, not in a tab
   ui <- paste(as.character(app_ui()), collapse = "\n")
   pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
-  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # (one button, above the steps: none in the panes)
+  expect_false(grepl("<button", pr, fixed = TRUE))
   # a report's preview never moves its tabs: only the user's click or a step opened
   src <- paste(deparse(.srv_add_report), collapse = "\n")
   for (nav in c("table_right", "lf_right", "fig_right")) {
@@ -856,4 +856,76 @@ test_that("a grid's edit that is refused: the grid is drawn again from the study
     expect_identical(session$userData$grids_drawn(), drawn + 1L)
     expect_identical(grid()$data, w$data)
   }))
+})
+
+test_that("the tabs hidden while no study is open share their value with no tab set inside them", {
+  # (Shiny hides every pane of that value, of the tab sets inside too, and
+  # takes its `active` off: a step shown again was empty, 8-7-7)
+  html <- as.character(app_ui())
+  for (v in .study_tabs) {
+    n <- lengths(regmatches(html, gregexpr(sprintf('<div class="tab-pane[^>]*data-value="%s"', v), html)))
+    expect_identical(n, 1L, info = v)
+  }
+})
+
+test_that("a study opened has its first report open at once, before the page's chooser has it", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  s <- suppressMessages(save_study(s))
+  first <- output_ids(s$planner)[1L]
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    now <- session$userData$current
+    # (the page, its chooser not filled yet, on Make a report already)
+    session$setInputs(target = .all_rows, nav = "study", step = "data")
+    expect_null(now())
+    expect_identical(output$report_kind, "")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(now(), first)
+    expect_identical(output$report_kind, "table")
+    session$setInputs(nav = "make")
+    session$elapse(5000)
+    expect_identical(now(), first)
+    expect_match(output$report_head$html, first, fixed = TRUE)
+    # a chooser still empty is no choice
+    session$setInputs(target = "")
+    expect_identical(now(), first)
+    # what the page says after that is one: the report, then every row
+    session$setInputs(target = first)
+    expect_identical(now(), first)
+    session$setInputs(target = .all_rows)
+    expect_null(now())
+    # the open report gone from the study: the first one, at once
+    second <- output_ids(s$planner)[2L]
+    session$setInputs(target = second)
+    expect_identical(now(), second)
+    session$userData$rv$p <- remove_output(session$userData$rv$p, second)
+    session$flushReact()
+    expect_identical(now(), first)
+    # another one chosen with that not saved: asked, and the page step behind
+    # the question stays the open report's
+    session$setInputs(step = "page")
+    form <- output$page_form$html
+    expect_match(form, "pg-", fixed = TRUE)
+    session$setInputs(target = output_ids(s$planner)[3L])
+    expect_identical(now(), first)
+    expect_identical(output$page_form$html, form)
+  })))
+})
+
+test_that("a study without reports opens with none, and the chooser on every row", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  for (id in output_ids(s$planner)) s$planner <- remove_output(s$planner, id)
+  suppressMessages(save_study(s))
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    session$setInputs(target = .all_rows, nav = "study", step = "data")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(nrow(session$userData$rv$p$outputs), 0L)
+    session$setInputs(nav = "make")
+    expect_null(session$userData$current())
+    # (the page's "Choose a report above ...")
+    expect_identical(output$report_kind, "")
+  })))
 })

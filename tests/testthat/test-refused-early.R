@@ -43,7 +43,7 @@ test_that("a rule's refusal is on the card as soon as it holds, and goes with it
   }))
 })
 
-test_that("Update preview says the rule and runs nothing that could only fail", {
+test_that("Trial run says the rule and runs nothing that could only fail", {
   skip_on_cran()
   home <- local_home()
   s <- refused_study(home)
@@ -52,20 +52,21 @@ test_that("Update preview says the rule and runs nothing that could only fail", 
   said <- character()
   runs <- 0L
   note <- .error_note_ui
+  not_run <- function(...) {
+    runs <<- runs + 1L
+    stop("not to be run")
+  }
   testthat::local_mocked_bindings(
     .error_note_ui = function(msg, ...) {
       said <<- c(said, paste(as.character(msg), collapse = " "))
       note(msg, ...)
     },
-    fetch_ard = function(...) {
-      runs <<- runs + 1L
-      stop("not to be run")
-    })
+    fetch_ard = not_run, .fetch_ard_start = not_run)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     session$setInputs(target = "T-REF", nav = "make", step = "content", content_nav = "content")
     said <<- character()
-    session$setInputs(b_preview = 1L)
+    press_preview(session)
     expect_identical(runs, 0L)
     expect_identical(said, .tpl_refused(rv$p, "T-REF")$text)
   }))

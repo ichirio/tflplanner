@@ -441,16 +441,10 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    # Update preview: needed only when the ARD is missing or outdated
-    # (its mark), the cards' changes are shown without it
-    btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                      preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
-                      help_tip(t(.preview_tip)))
     # (a template report's: in its analysis step's result, #1290)
-    if (!is.null(.tpl_of(rv$p, id))) return(btn)
-    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
+    if (!is.null(.tpl_of(rv$p, id))) return(NULL)
+    .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t)
   })
-  shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
     id <- current()
     shiny::req(!is.null(id))
@@ -531,7 +525,7 @@
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
-    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
+    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -540,12 +534,16 @@
     }
     # a template report whose ARD is outdated (the badge's idea of it,
     # preview_state()): no new table from the old ARD -- an edit that needs a
-    # new ARD would only draw an error; Update preview makes it
+    # new ARD would only draw an error; Trial run makes it
     if (!is.null(.tpl_of(rv$p, id)) && identical(preview_state(id), "outdated")) {
       return(c(last_pv[[id]], list(id = id, stale = TRUE)))
     }
     keep <- function(r) {
       if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
+      # (a table drawn from an ARD its definition has left behind: said as
+      # old, 4-1-7-7.  Here, not in preview_now(): a press would draw the
+      # table twice)
+      if (!is.null(r$pages) && identical(preview_state(id), "outdated")) r$stale <- TRUE
       r
     }
     # a table of records, or one with parts: its content on its records
@@ -561,7 +559,7 @@
         }
         objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
         if (!length(objs)) {
-          return(list(id = id, error = t("No data to show yet: Update preview makes this table's ARD.")))
+          return(list(id = id, error = t("No data to show yet: Trial run makes this table's ARD.")))
         }
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
@@ -575,7 +573,7 @@
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
       return(list(id = id, error = ard_data_error(rv$study, id) %||%
-                    t("No data to show yet: Update preview makes this table's ARD.")))
+                    t("No data to show yet: Trial run makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
              error = function(e) list(id = id, error = .error_text(e, t)))
@@ -584,10 +582,19 @@
   # report: drawn at once (the waiting is for the typing, and a debounced
   # value would still be the report before)
   preview_d <- shiny::debounce(preview, 100)
+  # (still to come in sight: the table of what is there already, till the card
+  # is on the page and the debounce is over.  Not one R has yet to make: that
+  # is behind, its place says so and the mark goes)
+  .in_sight(session, "preview", function() {
+    if (!identical(active_page(), "builder")) return(FALSE)
+    said <- function(x) tryCatch(x(), error = identity)
+    pv <- said(preview)
+    isTRUE(pv$card_first) || !identical(pv, said(preview_d))
+  })
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
+    if (!identical(pv$id, id) || isTRUE(pv$card_first)) pv <- preview()
     pv
   })
   # the page step's picture reads it here: a table made again with nothing
@@ -595,7 +602,7 @@
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
-  on_page <- function() identical(input$step, "page")
+  on_page <- function() on_make() && identical(input$step, "page")
   shiny::observe({
     page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
   }, priority = 1)

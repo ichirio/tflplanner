@@ -49,6 +49,7 @@ test_that("every report is checked once, the one shown first; an edited report a
   b <- .chk_run(s, kept)
   expect_identical(b$asked, character())
   expect_length(b$given, 1L)
+  expect_setequal(b$given[[1L]]$done, c(ids, ".study"))
   # an edit not saved: that report alone, its fault a row of the review
   id <- .chk_table(s$planner)
   s2 <- s
@@ -75,6 +76,7 @@ test_that("a newer study stops the check, which goes on from what is kept", {
   a <- .chk_run(s, kept, stop_after = 2)
   expect_identical(a$asked, ids[1:2])
   expect_identical(.chk_last(a)$left, length(ids) - 1L)
+  expect_identical(.chk_last(a)$done, ids[1:2])
   b <- .chk_run(s, kept)
   expect_identical(b$asked, c(ids[-(1:2)], ".study"))
   # a report removed: its rows go with it
@@ -154,8 +156,8 @@ test_that("a file that does not read stands in the review till it is mended", {
   expect_match(r$row, "T-14-1-1.yml", fixed = TRUE)
   expect_identical(.review_target(r, s2$planner)$nav$nav, "study")
   shiny::testServer(server_for(s$meta$study_id), {
-    session$elapse(2100)
-    r <- session$userData$review_now()
+    session$setInputs(`review-light` = 1)
+    r <- session$userData$check_now()
     expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
                       grepl("templat", r$message, fixed = TRUE)))
     # that row alone for the report, and no rule judges the others from
@@ -200,8 +202,11 @@ test_that("a column the data lacks is one row, the check's, once its report is c
   z <- .check_drop_same(r, at)
   expect_identical(nrow(z), 3L)
   expect_false(any(z$rule == "A01" & z$output_id == "T1" & z$field == "variables"))
-  # not checked yet: as it was
+  # not checked yet: as it was; to be checked by a check that runs, its rows of
+  # these rules wait for the check's
   expect_identical(.check_drop_same(r, character()), r)
+  w <- .check_drop_same(r, character(), "T1")
+  expect_identical(paste(w$rule, w$output_id), c("A02 T1", "A01 T2"))
 })
 
 test_that("a report with no label is one row, the check's, once it is checked", {

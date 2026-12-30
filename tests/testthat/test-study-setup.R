@@ -74,7 +74,7 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
   # the company's: the standard's library() lines, under a line saying when
   co <- readLines(company_file(s))
   expect_match(co[1L], "^# The company's code [(]programs/company_setup.R[)]")
-  expect_match(co[2L], paste0("0\\.1.* on ", format(Sys.Date())))
+  expect_match(co[2L], paste0("series tflspec_v1[)] on ", format(Sys.Date())))
   expect_true(all(c("library(cards)", "library(dplyr)", "library(rtfreporter)") %in% co))
   # the user's: comments only
   expect_true(all(grepl("^#|^$", readLines(user_file(s)))))
@@ -364,8 +364,6 @@ test_that("setup_code: read as written, indentation kept, checked", {
             "study_label <- \"{STUDY_ID}\"  ")
   r <- read_standards(write_std(code))$setup_code
   expect_identical(r$code, c(code[1:4], "", code[6]))
-  expect_identical(setup_code("ABC-1", list(setup_code = r))[6],
-                   "study_label <- \"ABC-1\"  ")
   # a workbook without the sheet keeps the built-in one
   s <- b
   s$setup_code <- NULL
@@ -381,16 +379,11 @@ test_that("setup_code: read as written, indentation kept, checked", {
   expect_error(setup_tflplanner(standards = write_std(c("library(cards)", q))),
                "curly quotes.*line\\(s\\) 2 \\(Excel row\\(s\\) 3\\)")
   expect_error(.check_setup_code("x <- \u2018a\u2019"), "straight quotes")
-  # installed, a new study's company_setup.R is a copy of them
+  # installed, a new study does not use them (its series' are its code:
+  # test-series-setup.R)
   suppressMessages(setup_tflplanner(standards = write_std(code)))
-  st <- new_study("ABC-105")
-  txt <- readLines(company_file(st))
-  expect_true("    formatC(x, digits = 2, format = \"f\")" %in% txt)
-  expect_true("study_label <- \"ABC-105\"  " %in% txt)
-  # the standards changing later: a finished study's company_setup.R stays
-  suppressMessages(setup_tflplanner(standards = write_std("library(dplyr)")))
-  st <- save_study(st)
-  expect_identical(readLines(company_file(st)), txt)
+  st <- suppressMessages(new_study("ABC-105"))
+  expect_false(any(grepl("study_label|formatC", readLines(company_file(st)))))
 })
 
 test_that("an existing study gets its setup files on its first save", {
@@ -469,7 +462,10 @@ test_that("a sample built by its programs records the setup, and goes stale with
   # (the ARD program records the three files: company, setup, user)
   expect_identical(.ard_recorded_setup(st), .study_setup_hash(s$path))
   expect_equal(ard_status(s)$state, "built")
+  # (a comment is no change of its code, a line of code is)
   add_to_part3(s, "# a comment of mine")
+  expect_equal(ard_status(s)$state, "built")
+  add_to_part3(s, "mine <- 1")
   expect_equal(ard_status(s)$state, "outdated")
   u <- update_study_ard(s, "DM")
   expect_equal(ard_status(s)$state, "built")
@@ -557,6 +553,12 @@ test_that("a change to study_setup.R's page section marks the reports outdated, 
   insert_after_line(sp, "# ==== ARD:", "options(digits = 5)")
   expect_false(identical(.study_setup_hash(s$path), ard_fp))
   expect_equal(ard_status(s)$state, "outdated")
+  # (one made with the file edited by hand is not: a run keeps that file
+  # while the SPEC is the same)
+  edited <- .read_ard_status(s)
+  edited$setup <- .study_setup_hash(s$path)
+  .write_ard_record(s, edited[c("output_id", "definition", "built", "rows", "error", "setup")])
+  expect_equal(ard_status(s)$state, "built")
   # a record of study_setup.R alone (made before): held to it alone
   old <- paste(unname(tools::md5sum(.study_setup_present(s$path))), collapse = "+")
   expect_false(.report_setup_changed(old, s$path))

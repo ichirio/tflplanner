@@ -2,28 +2,10 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_ard_make <- function() {
-  shiny::observeEvent(input$fetch, do_preview())
-  shiny::observeEvent(input$page_fetch, do_preview())
-  shiny::observeEvent(input$fetch2, do_preview())
   # the R a preview runs in, started as the study opens (and again after
   # each preview): its wait is not the person's (R/preview_worker.R)
-  # -- and what a first preview reads once, read once the page is drawn:
-  # the ARD definition read and checked, then the table cards' argument
-  # definitions, one a tick (each about 0.07 s: the page answers between)
-  warm_cards <- function(fns) {
-    if (!length(fns) || session$isClosed()) return(invisible(NULL))
-    try(.schema_of(fns[[1L]]), silent = TRUE)
-    later::later(function() warm_cards(fns[-1L]), 0.05)
-  }
-  shiny::observeEvent(rv$study$path, {
-    .pv_worker_start(rv$study$path)
-    later::later(function() {
-      if (session$isClosed()) return()
-      shiny::withReactiveDomain(session, shiny::isolate(try(ard_valid(), silent = TRUE)))
-      fns <- tryCatch(names(tflspec::tfl_schema()), error = function(e) character())
-      warm_cards(grep("^(table_plan|plan_)", fns, value = TRUE))
-    }, 1)
-  })
+  # -- what a first preview reads once is read behind_run(), too
+  shiny::observeEvent(rv$study$path, .pv_worker_start(rv$study$path))
   session$onSessionEnded(.pv_worker_stop)
   output$ard_summary <- shiny::renderUI({
     m <- meta_of(current())
@@ -404,9 +386,9 @@
     }
     ard_cols[["adata_counts"]]
   })
-  # the subjects each data choice reads: counted once when the study is
-  # opened (all its rows), and again only when the data catalog, the
-  # analysis sets or a data file changes
+  # the subjects each data choice reads (all the rows of every dataset):
+  # counted by the first form that lists them, and again only when the data
+  # catalog, the analysis sets or a data file changes
   data_counts <- shiny::reactive({
     shiny::req(has_study())
     ds <- rv$p$ard$datasets
@@ -423,10 +405,6 @@
     }
     ard_cols[["counts"]]
   })
-  # counted when the study is opened, not when a form is first drawn
-  shiny::observe({
-    if (has_study()) tryCatch(data_counts(), error = function(e) NULL)
-  }, priority = -10)
   # the dataset and the analysis set the form's data choice stands for
   form_data <- function(r) {
     v <- input[[st_id("data")]]
@@ -757,6 +735,8 @@
   })
   output$ard_fn_list <- shiny::renderUI({
     n <- st_drawn()
+    # (no analysis open: no form to list them in)
+    if (is.null(st_live$id)) return(NULL)
     now <- shiny::isolate(st_method())
     # folded until "Change": made when it is opened, not with every form
     # (its hundred rows were most of the drawing of a form); a search or a

@@ -76,10 +76,6 @@ test_that("a change of anything shared works out every row", {
     p
   }), what = "a setting of the study")
   all_again(with_p(function(p) {
-    p$outputs <- p$outputs[-1L, ]
-    p
-  }), what = "a report taken out")
-  all_again(with_p(function(p) {
     p$spec$study$dir <- paste0(p$spec$study$dir, "/")
     p
   }), what = "the study's spec")
@@ -87,13 +83,23 @@ test_that("a change of anything shared works out every row", {
   x$meta$title <- "Another title"
   all_again(x, what = "the study's fields")
   all_again(s, ver = 2L, what = "what the caller counts")
-  # each file a mark reads: a program, what it sources, the series, the
-  # preview's log
-  for (f in c(list.files(file.path(s$path, "programs"), "[.]R$", recursive = TRUE, full.names = TRUE)[1:2],
-              list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L])) {
+  # a file of the series is every report's
+  m <- .report_marks_next(s)
+  f <- list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L]
+  Sys.setFileTime(f, Sys.time() + 60)
+  all_again(s, what = f)
+  # a report's own file -- its program, its definition -- is its row's (and
+  # theirs that read its ARD)
+  one <- ids[1L]
+  for (f in c(file.path(s$path, study_layout()[["programs_tfl"]], report_info(s$planner, one)$program),
+              file.path(s$path, "spec", "outputs", paste0(one, ".yml")))) {
+    expect_true(file.exists(f), info = f)
     m <- .report_marks_next(s)
     Sys.setFileTime(f, Sys.time() + 60)
-    all_again(s, what = f)
+    n <- 0L
+    got <- .report_marks_next(s, was = m)
+    expect_true(n >= 1L && n < length(ids), info = f)
+    expect_equal(got$d, real(s, ids, TRUE), info = f)
   }
   m <- .report_marks_next(s)
   log <- file.path(s$path, study_layout()[["logs_preview"]], "new.log")
@@ -190,4 +196,96 @@ test_that("a file a program sources from another folder of the study counts", {
   writeLines(c("x <- 1", "y <- 2"), f)
   .report_marks_next(s, was = m)
   expect_identical(n, nrow(s$planner$outputs))
+})
+
+test_that("a template argument's edit works out that report's row alone; a change outside, every row", {
+  home <- local_home()
+  st <- suppressMessages(tflplanner::create_sample_study(run = FALSE, home = home))
+  all <- st$planner$outputs$output_id
+  target <- all[vapply(all, function(i) identical(.tpl_of(st$planner, i)$name, "tflspec_v1/t_dm_baseline"), NA)][[1L]]
+  kept <- new.env()
+  asked <- list()
+  rows <- .report_marks_rows
+  marks <- .report_marks_next
+  testthat::local_mocked_bindings(
+    .report_marks_rows = function(study, ids, ard) {
+      asked <<- c(asked, list(ids))
+      kept$study <- study
+      kept$ard <- ard
+      rows(study, ids, ard)
+    },
+    .report_marks_next = function(...) kept$last <- marks(...))
+  shiny::testServer(server_for(st$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(target = target, nav = "make", step = "content", content_nav = "content")
+    tpl_cards_html(output)
+    expect_identical(sort(unlist(asked)), sort(all))
+    asked <<- list()
+    was <- rv$p
+    session$setInputs(`tpl_tflspec_v1_t_dm_baseline__total_label` = "All subjects")
+    expect_false(identical(rv$p, was))
+    expect_identical(asked, list(target))
+    # the kept rows are the ones a whole pass gives
+    full <- rows(kept$study, all, kept$ard)
+    expect_identical(as.list(kept$last$d), as.list(full)[names(kept$last$d)])
+    # a run ended, a file written: every row
+    asked <<- list()
+    rv$status_ver <- rv$status_ver + 1L
+    session$flushReact()
+    expect_identical(sort(unlist(asked)), sort(all))
+  })
+})
+
+test_that("another package, code option or catalog works out every row", {
+  home <- local_home()
+  s <- sample_study_copy(home)
+  m <- .report_marks_next(s)
+  outside <- .marks_outside()
+  asked <- NULL
+  rows <- .report_marks_rows
+  testthat::local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
+    asked <<- ids
+    rows(study, ids, ard)
+  })
+  .report_marks_next(s, was = m)
+  expect_null(asked)
+  testthat::local_mocked_bindings(.marks_outside = function() c(outside, "another"))
+  .report_marks_next(s, was = m)
+  expect_identical(sort(asked), sort(s$planner$outputs$output_id))
+})
+
+test_that("a report added, copied or removed is worked out with those that read it, no other", {
+  home <- local_home()
+  s <- sample_study_copy(home)
+  ids <- s$planner$outputs$output_id
+  m <- .report_marks_next(s)
+  asked <- character()
+  real <- .report_marks_rows
+  testthat::local_mocked_bindings(.report_marks_rows = function(study, ids, ard) {
+    asked <<- c(asked, ids)
+    real(study, ids, ard)
+  })
+  step <- function(p, changed) {
+    s$planner <<- p
+    asked <<- character()
+    m <<- .report_marks_next(s, was = m)
+    expect_identical(sort(asked), sort(changed))
+    expect_equal(m$d, real(s, s$planner$outputs$output_id, TRUE))
+  }
+  # its title in the list, which the SPEC keeps in the TOC
+  e <- .toc_entries(s$planner)
+  e[[ids[2L]]]$label <- "Another title"
+  step(.spec_set_toc(s$planner, e), ids[2L])
+  step(suppressWarnings(.spec_add_output(s$planner, tflspec::tfl_output(
+    "T-NEW", "table", label = "A new one", template = list(name = "tflspec_v1/t_summary",
+                                                    args = list(by = "TRT01A", continuous = "AGE", population = "SAF"))))), "T-NEW")
+  step(copy_output(s$planner, ids[1L], "T-COPY"), "T-COPY")
+  step(remove_output(s$planner, "T-COPY"), character())
+  # a table others print numbers from: they are worked out as it goes
+  reads <- lapply(stats::setNames(nm = s$planner$outputs$output_id), function(i)
+    setdiff(.report_ard_ids(s$planner, i), i))
+  from <- unlist(reads, use.names = FALSE)[1L]
+  expect_false(is.na(from))
+  step(suppressWarnings(remove_output(s$planner, from)),
+       names(reads)[vapply(reads, function(r) from %in% r, NA)])
 })
