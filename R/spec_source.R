@@ -680,7 +680,8 @@ spec_status <- function(study, home = tflplanner_home()) {
   structure(class = c("tflplanner_spec_invalid", "error", "condition"),
     list(message = paste0(
       "The definition files do not read:\n",
-      paste0("  ", problems$file, ": ", problems$message, collapse = "\n")),
+      paste0("  ", problems$file, ": ", problems$message, collapse = "\n"),
+      if (!is.null(again <- .copy_again_text(problems$file))) paste0("\n", again)),
       call = NULL, problems = problems, old_form = isTRUE(old_form), spec = spec))
 }
 
