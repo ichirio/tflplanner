@@ -1667,7 +1667,11 @@
       if (own) next
       return(NULL)
     }
-    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]]) && !own) return(NULL)
+    for (s in names(a[[g]])) {
+      # (a column that one report's rows need is no difference of the others')
+      d <- .sheet_optional_even(list(a[[g]][[s]], b[[g]][[s]]), s)
+      if (!one(d[[1L]], d[[2L]]) && !own) return(NULL)
+    }
   }
   if (length(ids)) unique(ids)
 }
