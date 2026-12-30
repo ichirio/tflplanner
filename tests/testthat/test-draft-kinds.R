@@ -12,9 +12,11 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
     f$left[1] <- text
     set_sheet_rows(p, "footer", "T-14-3-1", f)
   }
-  as_said <- function(p, meta) list(parts = .study_parts(list(planner = .study_spec_keys(p), meta = meta)),
-                                    style = p$style_edits, series = p$series_edits, rounding = .forced_rounding(p),
-                                    specs = p$spec$outputs)
+  as_said <- function(p, meta) {
+    u <- .study_units(list(planner = .study_spec_keys(p), meta = meta))
+    list(parts = u[order(names(u))], order = attr(u, "ids"), style = p$style_edits, series = p$series_edits,
+         rounding = .forced_rounding(p), reports = p$outputs)
+  }
   kinds <- list(
     `a footnote` = function(session, rv) rv$p <- footnote(rv$p, "A footnote left unsaved"),
     `report list` = function(session, rv) rv$p$outputs$description[2] <- "A description left unsaved",
@@ -77,7 +79,7 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
     s <- suppressMessages(open_study("SAMPLE-01", home = home))
     now <- as_said(s$planner, s$meta[.study_fields()])
     expect_identical(now$rounding, left$rounding, info = k)
-    expect_equal(now$parts[["report list"]]$description, left$parts[["report list"]]$description, info = k)
+    expect_equal(now$reports$description, left$reports$description, info = k)
     f <- list.files(file.path(s$path, "programs", "tfl"), "[.]R$", full.names = TRUE)
     bad <- vapply(f, function(x) any(grepl("does not hold|has no value", readLines(x, warn = FALSE))), NA)
     expect_identical(basename(f)[bad], character(), info = k)

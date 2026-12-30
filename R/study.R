@@ -362,7 +362,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
-    .write_state(s, home)
+    .write_state(s, home, history = FALSE)
   }
   invisible(s)
 }
@@ -588,17 +588,26 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
             class = "rtfstudy")
 }
 
+# (the study's fields and its view; its spec is its files'.  `refused`: the ids of
+# the reports whose program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
   s <- .new_study(st$path, meta, .planner_from_state(st))
-  # (the template reports' files as the last save wrote them, and the view
-  # they were saved with: what a write of the spec from this state puts
-  # back for a report the view has not changed, .spec_kept_texts())
-  s$spec_kept <- list(
-    text = lapply(st$spec_text %||% list(), function(e) list(file = as.character(e$file),
-                                                             lines = as.character(unlist(e$lines)))),
-    body = .planner_body(s$planner))
+  s$refused <- as.character(unlist(st$refused))
+  s
+}
+
+# The study as its state has it, whatever its folder's files say now: with
+# the spec of the files' text it was saved with.  NULL: a state of an earlier
+# form, which has none
+.study_of_state <- function(st, root = st$path) {
+  if (!length(st$text)) return(NULL)
+  s <- .study_from_state(st)
+  s$path <- root
+  s$planner$spec <- .spec_from_text(st$text, root)
+  s$planner$spec$copy <- st$copy
+  s$planner <- .spec_rebase(s$planner, s$meta)
   s
 }
 
