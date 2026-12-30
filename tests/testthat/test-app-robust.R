@@ -350,7 +350,6 @@ test_that("a table with no ARD says so, and offers the one Preview", {
   shiny::testServer(server_for("P1"), {
     session$setInputs(target = "T1", nav = "make", step = "content", table_nav = "builder")
     expect_match(output$assist$html, "Not made")
-    expect_match(output$assist$html, 'id="fetch2"')
     expect_match(output$builder_note$html, "no ARD yet")
     expect_false(grepl('id="fetch3"', output$builder_note$html, fixed = TRUE))
   })
@@ -742,7 +741,7 @@ test_that("an input left by an earlier session is not read as this form's (the T
     expect_identical(total(), "Total")
   })
 })
-test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and a preview keeps the tab (#1234)", {
   css <- .preview_col_css
   panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
   # (the boxes around the tab row clip -- not hidden: a hidden box can be
@@ -759,10 +758,11 @@ test_that("each step's preview keeps its head in view: only the tab shown scroll
   at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
   expect_true(at > 0)
   expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
-  # every step's Update preview above its tabs, not in a tab
+  # every step's Trial run above its tabs, not in a tab
   ui <- paste(as.character(app_ui()), collapse = "\n")
   pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
-  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # (one button, above the steps: none in the panes)
+  expect_false(grepl("<button", pr, fixed = TRUE))
   # a report's preview never moves its tabs: only the user's click or a step opened
   src <- paste(deparse(.srv_add_report), collapse = "\n")
   for (nav in c("table_right", "lf_right", "fig_right")) {

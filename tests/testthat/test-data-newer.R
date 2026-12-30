@@ -1,7 +1,7 @@
 # A new delivery of the data: the numbers read for the builder and the
 # preview are made from it, never the ones made before it
 
-test_that("after the data are replaced, Update preview makes the report's ARD again", {
+test_that("after the data are replaced, Trial run makes the report's ARD again", {
   skip_on_cran()
   skip_if_quick()
   local_home()
