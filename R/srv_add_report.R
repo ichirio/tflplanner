@@ -606,8 +606,10 @@
     tpl_tbl_due <<- NULL
     if (!is.null(due) && identical(due, current())) tpl_ver(tpl_ver() + 1L)
   })
-  # (per report, template and argument: the values its writes replaced, and when)
-  tpl_past <- new.env()
+  # (per report, template and argument: the number of the last card drawn when
+  # it was written -- what that card or an older one says as it is bound is the
+  # value from before, .tpl_late_say())
+  tpl_wrote <- new.env()
   # The cards as last drawn, by step: the report, tpl_ver(), the number of
   # the draw and what was drawn.  A card is drawn again only when something
   # changed in it beside the value of the field just edited (#1203): the page
@@ -635,26 +637,8 @@
     tpl_undrawn()
     session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
   }
-  # A card drawn says its fields once it is on the page, and the number of
-  # its draw with them (tpl_bound_<step>, a hidden field).  After the last
-  # one's, no older card can say an old value back: the values kept for that
-  # (tpl_past) go, and a value put back is an edit
-  tpl_said <- new.env()
   # the number of each card last sent to the page
   tpl_sent <- new.env()
-  tpl_past_drop <- function(part) {
-    k <- ls(tpl_past)
-    rm(list = k[vapply(k, function(x) identical(attr(tpl_past[[x]], "part"), part), NA)],
-       envir = tpl_past)
-  }
-  for (part in tpl_parts) local({
-    part <- part
-    shiny::observeEvent(input[[paste0("tpl_bound_", part)]], {
-      n <- input[[paste0("tpl_bound_", part)]]
-      tpl_said[[part]] <- n
-      if (identical(n, tpl_drawn[[part]]$n)) tpl_past_drop(part)
-    }, priority = -10)
-  })
   tpl_iid <- function(name, a) paste0("tpl_", .tpl_id_part(name), "__", .tpl_id_part(a))
   # (`population`: the report's analysis set written too, after the arguments --
   # on its subjects row, .o_set_population(); NULL leaves it.  The toc
@@ -674,6 +658,11 @@
       .write_report_population(p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
+    was <- .tpl_of(rv$p, id)
+    now <- .tpl_of(p2, id)
+    for (a in union(names(was$args), names(now$args))) {
+      if (!identical(was$args[[a]], now$args[[a]])) assign(paste(id, now$name, a), tpl_draws, envir = tpl_wrote)
+    }
     if (length(fit$added)) notify(sprintf(t("The column header has a line for %s now."), paste(fit$added, collapse = ", ")))
     if (length(fit$removed)) {
       notify(sprintf(t("The column header's line of %s is taken out."), paste(fit$removed, collapse = ", ")))
@@ -766,22 +755,15 @@
     # is chosen; the add dialog asks none, 2-4-1)
     if (same && !is.null(val) && a %in% .tpl_missing(name, tp$args, rv$p$spec$study)) same <- FALSE
     if (same) return()
-    # (a field drawn from a card older than its last write says the value it
-    # had then: not an edit -- drawn again, it shows the report's.  Once the
-    # card drawn last is on the page there is none, tpl_past_drop())
-    key <- paste(id, name, a)
-    now <- as.numeric(Sys.time())
-    as_key <- function(z) if (.is_unset(z)) .none_word else if (identical(type, "table")) .tpl_table_key(z, prm) else
-      if (type %in% c("list", "columns")) list_key(z) else if (is_cond) .cond_key(z) else
-      paste(as.character(unlist(z)), collapse = "\n")
-    # (a table field is not drawn again while it is typed in: what it says is
-    # what it shows -- a value typed and taken back again is an edit)
-    # (nor is a switch moved by hand off its "(none)": an edit at any time)
-    hand <- .tpl_flag_moved_off_none(type, shown, input[[paste0(tpl_iid(name, a), "__none")]])
-    if (!identical(type, "table") && !hand && .tpl_stale_say(as_key(val), tpl_past[[key]], now)) {
+    # (a card drawn before the field's last write says, as it is bound, the
+    # value from before: not an edit -- drawn again, it shows the report's)
+    if (.tpl_late_say(input[[paste0(tpl_iid(name, a), "__card")]], tpl_wrote[[paste(id, name, a)]])) {
       tpl_ver(tpl_ver() + 1L)
       return()
     }
+    as_key <- function(z) if (.is_unset(z)) .none_word else if (identical(type, "table")) .tpl_table_key(z, prm) else
+      if (type %in% c("list", "columns")) list_key(z) else if (is_cond) .cond_key(z) else
+      paste(as.character(unlist(z)), collapse = "\n")
     args <- .tpl_set_arg(tp$args, prm, val)
     # (a field emptied that shows its default: nothing to write, and the
     # next draw puts the default back in it)
@@ -827,11 +809,6 @@
             .text_unless_typed(session, tpl_iid(name, a), text)
         }
       } else if (!identical(as_key(held), as_key(said))) tpl_edited <<- NULL
-      keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())
-      keep <- keep[now - keep$t <= 60, , drop = FALSE]
-      tpl_past[[key]] <- structure(
-        utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L),
-        part = .tpl_arg_section(name, a))
     } else tpl_undrawn()
   }
   tpl_observe <- function(name, prm) {
@@ -1250,8 +1227,6 @@
     if (length(marks)) {
       session$sendCustomMessage("rp-tpl-marks", list(id = id, marks = unname(marks)))
     }
-    # (it is on the page and has said its fields: nothing older to come)
-    if (identical(tpl_said[[part]], was$n)) tpl_past_drop(part)
     shiny::HTML("<!--rp-keep-->")
   }
   # a step's card itself (NULL: none).  `made`: in, the arguments kept on top
