@@ -1627,7 +1627,7 @@
     shiny::req(id)
     a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
-      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p, id)),
       error = function(e) paste(t("The code cannot be written yet:"), .error_text(e, t)))
     shiny::req(!is.null(code))
     paste(code, collapse = "\n")
@@ -1666,7 +1666,7 @@
       ard <- if (.report_uses_ard(rv$p, id)) {
         a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
         if (any(a$analyses$output_id %in% id)) {
-          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p, id)),
                    error = function(e) e)
         }
       }

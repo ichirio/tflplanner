@@ -211,7 +211,7 @@ test_that("a rewrite that changes only a title gets the same widths (#639)", {
   expect_identical(r2$widths, r1$widths)
 })
 
-test_that("the study's code lists do not reach a rewritten draft: its columns stay the codes (#639)", {
+test_that("a rewritten draft takes the study's code lists: its columns are the labels, in the lists' order (#639)", {
   aw639_skip()
   d <- aw639_study(withr::local_tempdir())
   aw639_draft(d)
@@ -224,15 +224,15 @@ test_that("the study's code lists do not reach a rewritten draft: its columns st
                       BNRIND = list(list(value = "LOW", label = "Low"), list(value = "NORMAL", label = "Normal"),
                                     list(value = "HIGH", label = "High")))
   yaml::write_yaml(y, f)
-  # the same draft written again: the study's lists are study$codelists, by
-  # name, which no layer gives a report (canon 2026-11-17), so the columns
-  # are the codes still, and the widths the same
+  # the same draft written again: it defines neither variable itself, so the
+  # study's list of its name gives the columns (SR1546), and the widths are
+  # worked out for them
   aw639_draft(d)
   r2 <- aw639_run(d)
   expect_true(r2$rp$status %in% c("ok", "warning"))
   expect_false(is.na(r2$rp$rtf))
-  expect_true(any(grepl("____LOW$", names(r2$widths))))
-  expect_identical(r2$widths, r1$widths)
+  cols <- sub("^.*____", "", grep("____", names(r2$widths), value = TRUE, fixed = TRUE))
+  expect_identical(unique(cols), c("Low", "Normal", "High"))
 })
 
 test_that("a draft with its own widths is left alone (#639)", {
