@@ -7,6 +7,8 @@ dp_planner <- function() {
   p <- add_output(new_planner(), "L1", type = "listing")
   p <- add_output(p, "L2", type = "listing")
   p <- add_output(p, "F1", type = "figure")
+  # (its rows written, then the spec they say)
+  p$spec <- NULL
   p$ard$datasets <- .normalize_ard_sheet(data.frame(
     dataset = c("ADAE", "ADSL"), level = "ADaM",
     path = c("data/adam/adae.rds", "data/adam/adsl.rds")), "datasets")
@@ -18,7 +20,7 @@ dp_planner <- function() {
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(vars = "USUBJID"))
   p <- set_lf_rows(p, "listings", "L2", data.frame(dataset = "ADAE", population_id = "SAF"))
   p <- set_lf_rows(p, "listing_cols", "L2", data.frame(vars = "USUBJID"))
-  p
+  rows_planner(p)
 }
 
 test_that("a listing of an analysis data, or of an analysis set's subjects: its data part first", {
@@ -40,7 +42,7 @@ test_that("a listing whose set is the report list's only: its program keeps the 
   p <- dp_planner()
   p <- set_lf_rows(p, "listings", "L2", data.frame(dataset = "ADAE"))
   expect_true(is.na(lf_rows(p, "listings", "L2")$population_id))
-  p$outputs$population <- ifelse(p$outputs$output_id %in% c("L1", "L2"), "SAF", NA_character_)
+  for (id in c("L1", "L2")) p <- .spec_set_toc_population(p, id, "SAF")
   expect_identical(report_population(p, "L2"), "SAF")
   code <- unlist(strsplit(data_lines(p, "L2"), "\n", fixed = TRUE))
   expect_true(any(startsWith(code, "adsl_sub <- ")))

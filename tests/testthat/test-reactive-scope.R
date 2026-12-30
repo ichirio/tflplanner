@@ -10,7 +10,7 @@ skip_on_cran()
 
 test_that("a table's cell edited: the ARD state and the report list are not worked out again", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- add_output(p, "T2", type = "table", description = "two")
   new_study("RS", planner = p)
   n <- new.env()
@@ -91,7 +91,7 @@ test_that("a save gives the study anew: whether one is open does not change", {
 
 test_that("a save writes only the files of the YAML spec whose text changed", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- add_output(p, "T2", type = "table", description = "two")
   s <- new_study("BK", planner = p)
   spec <- file.path(s$path, study_layout()[["spec"]])

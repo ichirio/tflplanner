@@ -21,7 +21,7 @@ grid_edit2 <- function(session, output, id, row, values) {
 # a study of one table with a list of SEX; `typed` is done on the screen,
 # then a label of the list is edited: the report's rows of `sheets` then
 typed_then_code_edit <- function(typed, sheets) {
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = c("F", "M"),
                                         label = c("Female", "Male"), order = c("1", "2")))
   new_study("S1", planner = p)
@@ -65,7 +65,7 @@ test_that("header rows stay through a code list edit while the page header is of
 
 test_that("the Total column, on and off, leaves a note typed on another sheet", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
   s <- new_study("S1", planner = rows_planner(p))
   typed <- set_sheet_rows(s$planner, "columns", "T1",
@@ -100,7 +100,7 @@ test_that("what was typed stays through an open of a report that takes a study l
 
 test_that("the starting writes (fill, presets) leave a note typed on another sheet", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   s <- new_study("S1", planner = p)
   typed <- set_sheet_rows(s$planner, "columns", "T1",
                           data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
@@ -123,7 +123,7 @@ again <- function(session, rv) {
 # a study of one table with a list of SEX, its "All code lists..." grid open
 code_grid <- function(run, env = parent.frame()) {
   local_home(env)
-  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = c("F", "M"),
                                         label = c("Female", "Male"), order = c("1", "2")))
   new_study("S1", planner = p)

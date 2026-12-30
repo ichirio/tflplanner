@@ -134,7 +134,7 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one",
                   population = "SAF")
-  p <- add_output(p, "T2", type = "table", description = "two", population = "FAS")
+  p <- add_output(p, "T2", type = "table", population = "FAS")
   p <- add_output(p, "L1", type = "listing", description = "a listing")
   p <- add_output(p, "F1", type = "figure", description = "a figure")
   p$ard$populations <- .normalize_ard_sheet(

@@ -222,7 +222,7 @@ page_spec.R,swallowed,7
 page_spec.R,tables,2
 pair.R,suppressed,2
 pair.R,swallowed,1
-planner.R,tables,36
+planner.R,tables,34
 preview_worker.R,swallowed,3
 program_hashes.R,swallowed,5
 programs.R,suppressed,1

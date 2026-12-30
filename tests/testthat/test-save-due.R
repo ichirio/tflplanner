@@ -82,7 +82,7 @@ test_that("a report refused for a shared thing alone stops the save, nothing wri
   expect_identical(.save_snapshot(s$path), before)
 })
 
-test_that("an edit of one report's rows is taken in once, that report alone bridged, the study's dates kept", {
+test_that("an edit of one report is in its object already: a save makes no rows again, the study's dates kept", {
   s <- .sd_study()
   f <- file.path(s$path, "study.yml")
   y <- readLines(f, encoding = "UTF-8")
@@ -103,8 +103,7 @@ test_that("an edit of one report's rows is taken in once, that report alone brid
     out <- suppressMessages(.save_study(mine, tflplanner_home(), s, hold = TRUE))
   })
   expect_identical(whole, 0L)
-  # (the view's and the base's)
-  expect_identical(alone, c(dm, dm))
+  expect_length(alone, 0L)
   # the study's title: the day it was made stays
   mine <- suppressMessages(open_study("SAMPLE-01"))
   expect_match(paste(mine$planner$spec$text[[mine$planner$spec$where[[dm]]]], collapse = "\n"), "Another label")
