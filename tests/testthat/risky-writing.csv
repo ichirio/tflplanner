@@ -186,7 +186,7 @@ derive_builder.R,pasted_code,1
 derive_builder.R,suppressed,1
 derive_builder.R,swallowed,3
 fetch_split.R,tables,3
-field_type.R,swallowed,1
+field_type.R,swallowed,0
 field_ui_template.R,swallowed,4
 fig_ard.R,swallowed,2
 fig_ard.R,tables,4
@@ -349,7 +349,7 @@ template_groups.R,swallowed,1
 template_new_report.R,swallowed,2
 template_report.R,pasted_code,3
 template_report.R,suppressed,2
-template_report.R,swallowed,27
+template_report.R,swallowed,24
 template_report.R,tables,1
 toc_import.R,suppressed,8
 toc_import.R,swallowed,6

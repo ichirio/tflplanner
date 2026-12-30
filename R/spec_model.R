@@ -1246,8 +1246,7 @@
   tryCatch(.body_changed_reports(.planner_body(p), p$spec$base), error = function(e) NULL)
 }
 
-# The study's spec, and a report as its file says it
-.spec_study <- function(p) .spec_now(p)$study
+# A report as its file says it
 .spec_output <- function(p, output_id) .spec_now(p)$outputs[[output_id]]
 
 # A report's content items as the program has them: its file's over the

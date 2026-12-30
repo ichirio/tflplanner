@@ -299,7 +299,7 @@ test_that("a code SPEC card: !unset shows (none), is chosen, kept in the SPEC YA
   id <- "T-14-1-2"
   it0 <- Filter(function(i) i$fn == "plan_blanks", builder_items(s$planner, id))[[1L]]
   # the card before: the argument a value of the study standard, no (none) chosen
-  h0 <- as.character(.plan_form_body("c1", "plan_blanks", it0))
+  h0 <- as.character(card_body("c1", "plan_blanks", it0))
   expect_false(grepl("rp-field-none", h0, fixed = TRUE))
   expect_match(h0, 'id="c1__first__none"', fixed = TRUE)
   # chosen on the card: its fields read back as unset
@@ -311,7 +311,7 @@ test_that("a code SPEC card: !unset shows (none), is chosen, kept in the SPEC YA
   s$planner <- .builder_item_write(s$planner, id, "plan_blanks", args, 1L)
   it1 <- Filter(function(i) i$fn == "plan_blanks", builder_items(s$planner, id))[[1L]]
   expect_s3_class(it1$args$first, "tfl_unset")
-  h1 <- as.character(.plan_form_body("c1", "plan_blanks", it1))
+  h1 <- as.character(card_body("c1", "plan_blanks", it1))
   expect_match(h1, 'class="rp-field rp-field-logical rp-field-none rp-has-value" data-arg="first"', fixed = TRUE)
   expect_match(h1, '<div class="rp-none-show">(none)</div>', fixed = TRUE)
   expect_match(h1, 'id="c1__first__none" class="rp-isnone" data-init="1" checked', fixed = TRUE)
@@ -322,7 +322,7 @@ test_that("a code SPEC card: !unset shows (none), is chosen, kept in the SPEC YA
   s2 <- suppressMessages(open_study(basename(s$path), home = home))
   it2 <- Filter(function(i) i$fn == "plan_blanks", builder_items(s2$planner, id))[[1L]]
   expect_s3_class(it2$args$first, "tfl_unset")
-  expect_match(as.character(.plan_form_body("c1", "plan_blanks", it2)), "rp-field-none", fixed = TRUE)
+  expect_match(as.character(card_body("c1", "plan_blanks", it2)), "rp-field-none", fixed = TRUE)
   # the program leaves it out
   code <- paste(program_code(s2$planner, id), collapse = "\n")
   expect_match(code, "plan_blanks(where", fixed = TRUE)

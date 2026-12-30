@@ -27,24 +27,14 @@ test_that("the study's treatment is the `by`'s suggestion, not its value, and AD
 test_that("f_km's analysis set is its argument of role population, read as any field (canon 12-21)", {
   prm <- .tpl_params("tflspec_v1/f_km")
   expect_identical(.tpl_role_arg(prm), "population")
-  # (an argument as any other: the setter, .write_report_population(),
-  # writes the report's set from it, the same value -- review H5)
-  a <- .tpl_dialog_args(prm, list(population = "SAF", param = "PFS", by = "TRT01A"))
-  expect_null(attr(a, "missing"))
-  expect_identical(a$population, "SAF")
-  expect_null(attr(a, "population"))
-  # (f_km requires it: empty, no Create)
-  b <- .tpl_dialog_args(prm, list(population = "", param = "PFS", by = "TRT01A"))
-  expect_identical(attr(b, "missing"), "population")
+  # (f_km requires it)
+  expect_true(isTRUE(prm$population$required))
 })
 
 test_that("a template with no argument of role population asks no set, and nothing fails (canon 12-21)", {
   local_test_series()
   prm <- .tpl_params("tflplanner_test/params")
   expect_null(.tpl_role_arg(prm))
-  a <- .tpl_dialog_args(prm, list(by = "TRT01A"))
-  expect_null(attr(a, "missing"))
-  expect_identical(a$by, "TRT01A")
   # (its report has no set to write: its file as it is)
   o <- list(kind = "table", template = list(name = "tflplanner_test/params", by = "TRT01A"))
   expect_true(.o_tpl_no_set(o))

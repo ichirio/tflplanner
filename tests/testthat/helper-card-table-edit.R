@@ -79,7 +79,7 @@ set_inputs_strict <- function(session, ...) {
     # template that needs one of several arguments -- a variable of one kind
     # or of the other -- cannot be made without them)
     if (!isTRUE(x$required) && (length(x$sample) == 0L || identical(.tpl_type(x), "table"))) next
-    v <- .tpl_dialog_start(x, study) %||% x$sample %||% x$default %||% tryCatch(
+    v <- tpl_start_value(x, study) %||% x$sample %||% x$default %||% tryCatch(
       field_samples(x, n, x$name, kind = paste0("tpl:", .tpl_type(x)))[[1L]], error = function(e) NULL)
     if (!is.null(v)) args <- .tpl_set_arg(args, x, v)
   }

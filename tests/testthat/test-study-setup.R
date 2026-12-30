@@ -54,12 +54,14 @@ give_data <- function(s) {
 add_to_part3 <- function(s, lines) {
   cat(paste0(lines, "\n", collapse = ""), file = user_file(s), append = TRUE)
 }
+# the company part's marker line, as a study_setup.R before #910 has it
+old_marker <- "# ==== tflplanner: company standard (copied 2026-10-08, standards built-in) ===="
 # A study_setup.R in the form before #910, its three parts as given: part 2
 # a tflplanner part with its checksum (of `code`), `edit` a line put in
 # after the checksum was taken
 old_setup <- function(s, part1, code, part3, edit = NULL, extra = NULL) {
   p2 <- c(.setup_marker_study, paste("#  Checksum   :", .body_hash(code)), code, edit)
-  txt <- paste0(paste(c(.setup_marker_standard(as.Date("2026-10-08")), part1, p2,
+  txt <- paste0(paste(c(old_marker, part1, p2,
                         .setup_marker_user, part3, extra), collapse = "\n"), "\n")
   unlink(c(company_file(s), user_file(s)))
   writeBin(charToRaw(enc2utf8(txt)), setup_file(s))
@@ -472,7 +474,7 @@ test_that("a sample built by its programs records the setup, and goes stale with
 })
 
 test_that("the parts are found with lines before part 1 or a marker repeated", {
-  m <- c(.setup_marker_standard(as.Date("2026-10-08")), .setup_marker_study,
+  m <- c(old_marker, .setup_marker_study,
          .setup_marker_user)
   txt <- paste0(paste(c("# my preamble", m[1], "library(cards)", m[2], "x <- 1",
                         m[3], "y <- 2", m[2]), collapse = "\n"), "\n")

@@ -165,16 +165,10 @@
 # (.tpl_series_head(): its `extends:` chain folded) and its argument
 # definitions (.arg_defs()), into their caches, so that the add-report
 # dialog's first opening reads no template file.  `dir`: the study folder
-# (as .tpl_study_dir() is told it).  The names read, invisibly; none when
-# the folder is not there or a template cannot be read.
-.tpl_warm <- function(dir) {
-  nm <- if (!is.null(dir)) .tpl_warm_names(dir)
-  for (n in nm) .tpl_warm_one(dir, n)
-  invisible(nm)
-}
-# (the app reads them one a tick, so that a click is answered between:
-# all of them in one go held the page about 1.5 s, #1203; their names are the
-# files', no definition read for them.  `dir` NULL: the installed series')
+# (as .tpl_study_dir() is told it).  The app reads them one a tick
+# (.tpl_warm_one()), so that a click is answered between: all of them in one
+# go held the page about 1.5 s, #1203; their names are the files', no
+# definition read for them.  `dir` NULL: the installed series'
 .tpl_warm_files <- function(dir) {
   if (!is.null(dir) && !dir.exists(dir)) return(character())
   s <- (if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir))()
@@ -921,72 +915,6 @@
   if (length(v)) v
 }
 
-# The value the dialog's field of an argument starts with: the study's, else
-# the template's default (a `!series` one from `series`, the series' values;
-# a table shows those itself, light), else (`sample`: reports are written in
-# full) its sample value, which the user edits or takes away
-.tpl_dialog_start <- function(x, study = NULL, sample = FALSE, series = NULL) {
-  .tpl_study_value(study, x) %||% x$default %||%
-    (if (!identical(.tpl_type(x), "table")) .tpl_series_value(study, NULL, x, series)) %||%
-    if (isTRUE(sample) && length(x$sample)) x$sample
-}
-
-# The arguments the add-report dialog writes for template `prm_all`
-# (.tpl_params()), from what its fields send: `raws` by argument name (a
-# pick's "Add all suggested" already expanded; the argument of role
-# population is one of them, a field as any other, its value the report's
-# set too -- the one setter, .write_report_population()), `nones` by name a
-# switch's <id>__none input, `study` the study SPEC (its values prefill the
-# fields).  An optional argument is written only when its field says other
-# than what it sent untouched (.tpl_field_arg()); a required one empty
-# gives no args and attribute "missing" (its name).  No Shiny.
-# `series`: the series' values, which a `!series` default's field starts with.
-# (`sample`: the fields of arguments with no value started with the template's
-# sample values, .tpl_dialog_start(): an argument so started is written as its
-# field says, unchanged too)
-.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE,
-                             series = NULL) {
-  args <- list()
-  for (x in .tpl_shown(prm_all)) {
-    raw <- raws[[x$name]]
-    type <- .tpl_type(x)
-    start <- .tpl_dialog_start(x, study, series = series)
-    smp <- if (is.null(start)) .tpl_dialog_start(x, study, sample)
-    if (!is.null(smp)) {
-      v <- tryCatch(.tpl_field_arg(raw, type, x, smp, echo = FALSE), error = function(e) NULL)
-      if (is.null(v) && isTRUE(x$required)) return(structure(list(), missing = x$name))
-      if (!is.null(v)) args[[x$name]] <- v
-      next
-    }
-    if (!isTRUE(x$required)) {
-      # (an optional one: written only when changed from what its field
-      # sent untouched -- not compared with the start value itself: a
-      # FALSE shown as "false", a list's vectors as its lines, are no edit)
-      if (is.null(raw)) next
-      # (a switch the "(none)" button turned off: its own input, <id>__none)
-      none_in <- nones[[x$name]]
-      if (identical(type, "flag") && isTRUE(none_in)) raw <- .none_word
-      # (a YAML box that does not read: not written)
-      v <- tryCatch(.tpl_field_arg(raw, type, x, start), error = function(e) NULL)
-      if (.tpl_flag_off_drawn(type, v, start, none_in)) next
-      # (an unset only equals an unset; other values: as the field sent them untouched)
-      same <- .same_unset(v, start)
-      if (is.null(v) || isTRUE(same)) next
-      if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
-                            .tpl_same_value(v, start, type, x))) next
-      args[[x$name]] <- v
-      next
-    }
-    v <- tryCatch(.tpl_field_arg(raw, type, x, start, echo = FALSE), error = function(e) NULL)
-    if (is.null(v)) return(structure(list(), missing = x$name))
-    # (the study's own value, as prefilled: left to the study)
-    sv <- .tpl_study_value(study, x)
-    if (!is.null(sv) && .tpl_same_value(v, sv, type, x)) next
-    args[[x$name]] <- v
-  }
-  args
-}
-
 # A table parameter (a def's input "table": a map<K,V> or a rows<...>,
 # R/arg_defs_table.R): its table's columns (NULL: its type is no table, or
 # it has no columns to show); `ctx` what the card knows (.tpl_table_ctx())
@@ -1098,7 +1026,7 @@
 # `extends:` chain folded (tflspec's tfl_template_data_fields(): each
 # field's text, a "{param}" as written); a list of maps, NULL for none.
 # Read from the study's copy when it has one (`dir`, as .tpl_defs()), kept
-# as the definitions are (read ahead by .tpl_warm()).  A tflspec without
+# as the definitions are (read ahead by .tpl_warm_one()).  A tflspec without
 # it: the template's own file (.tpl_data_raw()).
 .tpl_data_def_rows <- function(name, dir = .tpl_study_dir()) {
   f <- if (requireNamespace("tflspec", quietly = TRUE)) {
@@ -1201,13 +1129,6 @@
     }
     x$values
   }, error = function(e) NULL)
-}
-
-# Whether a field says the same as another value of its argument: a table by
-# its rows (a map's names too), the others by their texts
-.tpl_same_value <- function(a, b, type, prm) {
-  if (identical(type, "table")) return(identical(.tpl_table_key(a, prm), .tpl_table_key(b, prm)))
-  identical(as.character(unlist(a)), as.character(unlist(b)))
 }
 
 # The args with one argument set (NULL, or the default itself: taken away)
@@ -1504,12 +1425,6 @@
   }
   NULL
 }
-# ... its parameter (NULL: none)
-.tpl_role_param <- function(prm, role = "population") {
-  a <- .tpl_role_arg(prm, role)
-  if (!is.null(a)) prm[[a]]
-}
-
 
 # The analysis-set flags of a subject-level dataset no population of the
 # study says (*FL, its values Y / N): offered beside the study's
@@ -1989,22 +1904,6 @@ $(document).on('shiny:connected', function() {
 .tpl_filled <- function(p, output_id) {
   a <- attr(.tpl_resolved(p, output_id), "template")
   if (is.null(a$study)) NULL else a
-}
-
-# A template report's analysis set, for its data step (#751 item 6): the
-# report's own (as its data says it, .o_population()) and the analysis data the template
-# makes with the population each has as tflspec resolves it (a template
-# row's own, else the report's) -- a data frame id, from, population; NULL
-# rows when it cannot be resolved
-.tpl_pop_view <- function(p, output_id) {
-  pid <- .o_population(p$spec$outputs[[output_id]])
-  ad <- .tpl_resolved(p, output_id)$ard$analysis_data
-  rows <- if (length(ad)) data.frame(
-    id = vapply(ad, function(x) as.character(x$id %||% NA_character_)[1L], ""),
-    from = vapply(ad, function(x) as.character(x$from %||% NA_character_)[1L], ""),
-    population = vapply(ad, function(x) as.character(x$population %||% pid)[1L], ""),
-    stringsAsFactors = FALSE)
-  list(population = pid, rows = rows)
 }
 
 # Timings of a template report's opening, for a check (#440):

@@ -639,8 +639,6 @@ tfl_ai_api_connection_test <- function(name) {
   invisible(NULL)
 }
 
-.ai_api_last_test <- function(name) .ai_api_settings_read()[[name]]$last_test
-
 # ---- the study's connection (6-6-2-5-1) ---------------------------------------
 
 #' The AI API connection a study uses

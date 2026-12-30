@@ -140,7 +140,7 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   p <- sample_planner()
   it <- item(builder_items(p, "T-14-1-1"), "plan_columns")
   # widths: the definition's table, a column and its width a row
-  h <- html(.plan_form_body("c", "plan_columns", it, choices = c("row_label", ".values", "Placebo")))
+  h <- html(card_body("c", "plan_columns", it, choices = c("row_label", ".values", "Placebo")))
   expect_match(h, 'class="rp-tbl rp-tbl-map" id="c__widths"', fixed = TRUE)
   m <- regmatches(h, regexpr('(?s)<div class="rp-tbl rp-tbl-map" id="c__widths".*?data-state="[^"]*"', h,
                              perl = TRUE))
@@ -148,10 +148,10 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   expect_match(st, '["row_label","40"]', fixed = TRUE)
   # read back as the sheets give them: unchanged, no own arguments
   inp <- list(c__widths = st, c__auto_width = FALSE)
-  r <- .plan_form_read(inp, "c", "plan_columns")
+  r <- spec_card_read(inp, "c", "plan_columns")
   # (the same numbers: the form reads them as doubles, the YAML gives integers)
   expect_equal(r$widths, it$args$widths)
-  own <- .plan_form_args(r, it, "plan_columns")
+  own <- spec_card_args(r, it, "plan_columns")
   expect_identical(args_to_r("plan_columns", own), args_to_r("plan_columns", it$args %||% list()))
   # a width, the alignment and the automatic width of the table's own
   s <- jsonlite::fromJSON(st, simplifyVector = FALSE)
@@ -159,7 +159,7 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   inp$c__widths <- as.character(jsonlite::toJSON(s, auto_unbox = TRUE))
   inp$c__decimal <- ".values"
   inp$c__auto_width <- TRUE
-  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_columns"), it, "plan_columns")
+  own <- spec_card_args(spec_card_read(inp, "c", "plan_columns"), it, "plan_columns")
   q <- .builder_item_write(p, "T-14-1-1", "plan_columns", own)
   co <- sheet_rows(q, "columns", "T-14-1-1")
   expect_setequal(co$column, c("row_label", ".values", "Placebo"))
@@ -197,7 +197,7 @@ test_that("plan_digits()' rounding: not on the card (tfl_arg_defs() does not off
 
 test_that("plan_filter(): its condition for the condition builder, any and parents as fields", {
   skip_on_cran()
-  expect_identical(.plan_form_main("plan_filter"), c("any", "parents"))
+  expect_identical(spec_card_defs("plan_filter")$visible, c("any", "parents"))
   sch <- .plan_form_schema("plan_filter")
   # (by: a select of the table's columns, tflspec's column pick)
   expect_identical(sch$args$by$type, "column")
@@ -222,9 +222,9 @@ test_that("plan_filter(): its condition for the condition builder, any and paren
   expect_identical(tb$keep_parents, "drop")
   it <- item(builder_items(q, "T-14-1-1"), "plan_filter")
   inp <- list(c__any = FALSE, c__parents = "drop")
-  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_filter"), it, "plan_filter")
+  own <- spec_card_args(spec_card_read(inp, "c", "plan_filter"), it, "plan_filter")
   expect_identical(args_to_r("plan_filter", own), args_to_r("plan_filter", it$args))
-  h <- html(.plan_form_body("c", "plan_filter", it))
+  h <- html(card_body("c", "plan_filter", it))
   expect_match(h, 'id="c__parents"', fixed = TRUE)
   expect_match(h, 'id="c__any"', fixed = TRUE)
 })
@@ -477,10 +477,10 @@ test_that("a nest taken away keeps the variable where it was shown (#428)", {
 
 test_that("plan_paginate_group(), plan_paginate_cols(), plan_row_group(): a form line each", {
   skip_on_cran()
-  expect_identical(.plan_form_main("plan_paginate_group"), c("col", "keep", "heading"))
-  expect_setequal(.plan_form_main("plan_paginate_cols"),
+  expect_identical(spec_card_defs("plan_paginate_group")$visible, c("col", "keep", "heading"))
+  expect_setequal(spec_card_defs("plan_paginate_cols")$visible,
                    c("every", "fit", "at", "keep", "cut_by", "order", "allow_span_break"))
-  expect_identical(.plan_form_main("plan_row_group"), c("mode", "collapse"))
+  expect_identical(spec_card_defs("plan_row_group")$visible, c("mode", "collapse"))
   # group_col a select of the table's columns (tflspec's column pick);
   # col_header given as R: under More settings, saved
   expect_identical(.plan_form_schema("plan_row_group")$args$group_col$type, "column")
@@ -488,26 +488,26 @@ test_that("plan_paginate_group(), plan_paginate_cols(), plan_row_group(): a form
   # the fields in the function's order (its formals)
   expect_identical(.plan_form_schema("plan_paginate_cols")$visible,
                    c("at", "cut_by", "every", "keep", "fit", "allow_span_break", "order"))
-  h <- html(.plan_form_body("c", "plan_paginate_cols", list(fn = "plan_paginate_cols", args = list())))
+  h <- html(card_body("c", "plan_paginate_cols", list(fn = "plan_paginate_cols", args = list())))
   expect_lt(regexpr('data-arg="at"', h, fixed = TRUE), regexpr('data-arg="every"', h, fixed = TRUE))
   expect_no_match(h, "rp-badge-unsaved", fixed = TRUE)
   # keep = TRUE by the function: ticked, and no change while it stays so
   sch <- .plan_form_schema("plan_paginate_group")
   expect_true(isTRUE(sch$args$keep$default))
   it0 <- list(fn = "plan_paginate_group", args = list(col = "PARAM"), own_args = list(col = "PARAM"))
-  h <- html(.plan_form_body("c", "plan_paginate_group", it0, choices = c("PARAM", "AVISIT")))
+  h <- html(card_body("c", "plan_paginate_group", it0, choices = c("PARAM", "AVISIT")))
   expect_match(h, 'id="c__keep" checked', fixed = TRUE)
-  r <- .plan_form_read(list(c__col = "PARAM", c__keep = TRUE, c__heading = ""), "c", "plan_paginate_group")
-  expect_identical(.plan_form_args(r, it0, "plan_paginate_group"), it0$args)
+  r <- spec_card_read(list(c__col = "PARAM", c__keep = TRUE, c__heading = ""), "c", "plan_paginate_group")
+  expect_identical(spec_card_args(r, it0, "plan_paginate_group"), it0$args)
   r$keep <- FALSE
-  expect_false(.plan_form_args(r, it0, "plan_paginate_group")$keep)
+  expect_false(spec_card_args(r, it0, "plan_paginate_group")$keep)
   # a heading of "" (blank) is a value: its blank field keeps it, and a
   # field emptied of another heading takes that one away
   st <- list(fn = "plan_stub", args = list(name = "row_label", heading = ""))
-  r <- .plan_form_read(list(c__name = "row_label", c__heading = ""), "c", "plan_stub")
-  expect_identical(.plan_form_args(r, st, "plan_stub"), st$args)
+  r <- spec_card_read(list(c__name = "row_label", c__heading = ""), "c", "plan_stub")
+  expect_identical(spec_card_args(r, st, "plan_stub"), st$args)
   st$args$heading <- "Parameter"
-  expect_null(.plan_form_args(r, st, "plan_stub")$heading)
+  expect_null(spec_card_args(r, st, "plan_stub")$heading)
   # written and read back through the sheets
   p <- sample_planner()
   id <- "T-14-1-1"
@@ -518,7 +518,7 @@ test_that("plan_paginate_group(), plan_paginate_cols(), plan_row_group(): a form
   expect_identical(.form_list_value(c("2", "4"), "list<integer>|list<column>"), c(2L, 4L))
   expect_identical(.form_list_value("row_label", "list<integer>|list<column>"), "row_label")
   expect_true(.form_list_value("TRUE", "list<integer>|list<column>|logical"))
-  r2 <- .plan_form_read(list(c__every = "3", c__fit = TRUE, c__at = c("2", "4"), c__keep = "row_label",
+  r2 <- spec_card_read(list(c__every = "3", c__fit = TRUE, c__at = c("2", "4"), c__keep = "row_label",
                              c__cut_by = "", c__order = "down", c__allow_span_break = FALSE),
                         "c", "plan_paginate_cols")
   expect_identical(r2$at, c(2L, 4L))
@@ -527,9 +527,9 @@ test_that("plan_paginate_group(), plan_paginate_cols(), plan_row_group(): a form
   it2 <- item(builder_items(q2, id), "plan_paginate_cols")
   expect_identical(it2$args$at, c(2L, 4L))
   expect_identical(it2$args$every, 3L)
-  h2 <- html(.plan_form_body("c", "plan_paginate_cols", it2, choices = c("row_label", ".values")))
+  h2 <- html(card_body("c", "plan_paginate_cols", it2, choices = c("row_label", ".values")))
   expect_match(h2, 'value="down" selected', fixed = TRUE)
-  r3 <- .plan_form_read(list(c__mode = "indent", c__collapse = "TRUE"), "c", "plan_row_group")
+  r3 <- spec_card_read(list(c__mode = "indent", c__collapse = "TRUE"), "c", "plan_row_group")
   expect_identical(r3, list(mode = "indent", collapse = TRUE))
   q3 <- .builder_item_write(p, id, "plan_row_group", r3)
   expect_identical(item(builder_items(q3, id), "plan_row_group")$args, list(mode = "indent", collapse = TRUE))
@@ -562,19 +562,19 @@ test_that("a comparison's rows (no arm row in their context) are not overall row
 
 test_that("plan_hide(): the table's columns hidden, a multi-select, written by column", {
   skip_on_cran()
-  expect_identical(.plan_form_main("plan_hide"), "cols")
+  expect_identical(spec_card_defs("plan_hide")$visible, "cols")
   sch <- .plan_form_schema("plan_hide")
   expect_identical(sch$formals, "cols")
   it0 <- list(fn = "plan_hide", args = list(), own_args = list())
-  h <- html(.plan_form_body("c", "plan_hide", it0, choices = c("row_label", ".values", "Placebo")))
+  h <- html(card_body("c", "plan_hide", it0, choices = c("row_label", ".values", "Placebo")))
   expect_match(h, 'id="c__cols"', fixed = TRUE)
   expect_match(h, "multiple", fixed = TRUE)
   expect_match(h, "(cols)", fixed = TRUE)
   # nothing chosen: no change
-  expect_null(.plan_form_read(list(c__cols = NULL), "c", "plan_hide"))
-  r <- .plan_form_read(list(c__cols = c("Placebo", "row_label")), "c", "plan_hide")
+  expect_null(spec_card_read(list(c__cols = NULL), "c", "plan_hide"))
+  r <- spec_card_read(list(c__cols = c("Placebo", "row_label")), "c", "plan_hide")
   expect_identical(r, list(cols = c("Placebo", "row_label")))
-  own <- .plan_form_args(r, it0, "plan_hide")
+  own <- spec_card_args(r, it0, "plan_hide")
   p <- sample_planner()
   id <- "T-14-1-1"
   q <- .builder_item_write(p, id, "plan_hide", own)
@@ -583,16 +583,16 @@ test_that("plan_hide(): the table's columns hidden, a multi-select, written by c
   it <- item(builder_items(q, id), "plan_hide")
   expect_identical(args_to_r("plan_hide", it$args), 'c("Placebo", "row_label")')
   # drawn again: chosen as the sheets say; read back the same is no change
-  h2 <- html(.plan_form_body("c", "plan_hide", it, choices = c("row_label", ".values", "Placebo")))
+  h2 <- html(card_body("c", "plan_hide", it, choices = c("row_label", ".values", "Placebo")))
   expect_match(h2, '<option value="Placebo" selected>', fixed = TRUE)
-  r2 <- .plan_form_read(list(c__cols = it$args$cols), "c", "plan_hide")
-  expect_identical(args_to_r("plan_hide", .plan_form_args(r2, it, "plan_hide")),
+  r2 <- spec_card_read(list(c__cols = it$args$cols), "c", "plan_hide")
+  expect_identical(args_to_r("plan_hide", spec_card_args(r2, it, "plan_hide")),
                    args_to_r("plan_hide", it$args))
 })
 
 test_that("plan_cell_style(): cols, where, the looks as fields, each call its own card", {
   skip_on_cran()
-  expect_identical(.plan_form_main("plan_cell_style"),
+  expect_identical(spec_card_defs("plan_cell_style")$visible,
                    c("cols", "header", "where", "bold", "italic", "align", "color", "background"))
   sch <- .plan_form_schema("plan_cell_style")
   # a look left blank is not written (not FALSE); border: under More settings,
@@ -600,10 +600,9 @@ test_that("plan_cell_style(): cols, where, the looks as fields, each call its ow
   expect_identical(.arg_kind(sch$args$bold$type), "enum")
   expect_identical(.arg_kind(sch$args$color$type), "colour")
   expect_identical(sch$args$border$type, "call<rtf_border>")
-  expect_identical(as.character(field_type(sch$args$border)), "group")
   expect_true(isFALSE(sch$args$header$default))
   it0 <- list(fn = "plan_cell_style", args = list(), own_args = list())
-  h <- html(.plan_form_body("c", "plan_cell_style", it0, choices = c("row_label", "Placebo")))
+  h <- html(card_body("c", "plan_cell_style", it0, choices = c("row_label", "Placebo")))
   for (a in c("cols", "header", "where", "bold", "italic", "align", "color", "background")) {
     expect_match(h, sprintf('id="c__%s"', a), fixed = TRUE)
   }
@@ -611,19 +610,19 @@ test_that("plan_cell_style(): cols, where, the looks as fields, each call its ow
   # blank fields: nothing (the header's check unticked is its default)
   inp <- list(c__cols = NULL, c__header = FALSE, c__where = "", c__bold = "", c__italic = "",
               c__align = "", c__color = "", c__background = "")
-  r0 <- .plan_form_read(inp, "c", "plan_cell_style")
-  expect_identical(.plan_form_args(r0, it0, "plan_cell_style"), list())
+  r0 <- spec_card_read(inp, "c", "plan_cell_style")
+  expect_identical(spec_card_args(r0, it0, "plan_cell_style"), list())
   # the looks as values; the condition without its ~ (the code writes it)
   inp$c__cols <- "Placebo"
   inp$c__where <- "~ is.na(label)"
   inp$c__bold <- "TRUE"
   inp$c__align <- "left"
   inp$c__color <- "#CC0000"
-  r <- .plan_form_read(inp, "c", "plan_cell_style")
+  r <- spec_card_read(inp, "c", "plan_cell_style")
   expect_true(isTRUE(r$bold))
   expect_identical(as.character(unclass(r$where)), "is.na(label)")
   expect_identical(.formula_text(tflspec::tfl_r("  ~  ")), NULL)
-  own <- .plan_form_args(r, it0, "plan_cell_style")
+  own <- spec_card_args(r, it0, "plan_cell_style")
   expect_null(own$italic)
   expect_null(own$header)
   p <- sample_planner()
@@ -640,12 +639,12 @@ test_that("plan_cell_style(): cols, where, the looks as fields, each call its ow
   expect_identical(args_to_r("plan_cell_style", its[[1L]]$args),
                    'cols = "Placebo", where = ~ is.na(label), bold = TRUE, align = "left", color = "#CC0000"')
   # drawn again as they are: read back the same is no change
-  h2 <- html(.plan_form_body("c", "plan_cell_style", its[[2L]], choices = c("row_label", "Placebo")))
+  h2 <- html(card_body("c", "plan_cell_style", its[[2L]], choices = c("row_label", "Placebo")))
   expect_match(h2, '<option value="FALSE" selected>', fixed = TRUE)
-  r2 <- .plan_form_read(list(c__cols = "row_label", c__header = FALSE, c__where = "", c__bold = "",
+  r2 <- spec_card_read(list(c__cols = "row_label", c__header = FALSE, c__where = "", c__bold = "",
                              c__italic = "FALSE", c__align = "", c__color = "", c__background = ""),
                         "c", "plan_cell_style")
-  expect_identical(args_to_r("plan_cell_style", .plan_form_args(r2, its[[2L]], "plan_cell_style")),
+  expect_identical(args_to_r("plan_cell_style", spec_card_args(r2, its[[2L]], "plan_cell_style")),
                    args_to_r("plan_cell_style", its[[2L]]$args))
   # a colour typed is kept (the select takes one)
   expect_match(html(.field_colour("x", NULL, "#CC0000", NULL)), '"create":true', fixed = TRUE)
@@ -697,7 +696,7 @@ test_that("every form card shows all its function's arguments: those written abo
     for (fn in .plan_form_fns) {
       it <- Filter(function(x) identical(x$fn, fn), items)
       it <- if (length(it)) it[[1L]] else list(fn = fn, args = list())
-      h <- html(.plan_form_body("c", fn, it, choices = c("row_label", ".values")))
+      h <- html(card_body("c", fn, it, choices = c("row_label", ".values")))
       up <- args_of(h, '(?s)rp-args-up.*?(?=rp-more|$)')
       low <- args_of(h, '(?s)rp-more-body.*$')
       fo <- setdiff(.plan_form_schema(fn)$formals, .data_args)

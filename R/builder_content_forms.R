@@ -8,16 +8,8 @@
 # The cards whose body is the generator's (spec_card(); the verbs:
 # .plan_form_fns): their arguments as fields by the definitions' types,
 # those the code writes above, the rest folded under "More settings".  The
-# names the builder has used for the generator's parts:
+# name the builder has used for the generator's definitions:
 .plan_form_schema <- function(fn) spec_card_defs(fn)
-.plan_form_main <- function(fn) spec_card_defs(fn)$visible
-.plan_form_body <- function(cid, fn, it, choices = NULL, lang = "en",
-                            ard = list(), fixed_link = NULL) {
-  spec_card(cid, fn, it, lang = lang,
-            ctx = list(choices = choices, ard = ard, fixed_link = fixed_link))
-}
-.plan_form_read <- function(input, cid, fn) spec_card_read(input, cid, fn)
-.plan_form_args <- function(read, it, fn) spec_card_args(read, it, fn)
 
 # The cards of a form of their own (table_plan()'s roles, plan_cells()'
 # rows and formats, plan_col_header()'s lines, plan_sort()'s order): the

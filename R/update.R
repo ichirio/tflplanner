@@ -501,12 +501,6 @@ update_tflplanner <- function(channel = NULL, from = NULL,
   .run$v
 }
 
-# The versions in a line: "rtfreporter 0.9.0, tflspec 0.9.1 (development
-# version: main 01234567), tflplanner 0.9.2 (installed from a folder, 2026-11-20), R 4.6.1".
-# A tag shows the tag; CRAN or a release, nothing.  `dev` and `local` are the
-# words (translated by the caller).
-.running_versions_text <- function(...) paste(.running_versions_lines(...), collapse = ", ")
-
 # The same, one entry per element: each package, then "R 4.6.1".  A value
 # not known is left out: a package with no version known has no entry.
 .running_versions_lines <- function(v = .running_versions_once(),

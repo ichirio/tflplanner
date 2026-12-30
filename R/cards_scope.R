@@ -4,8 +4,6 @@
 # function only in a report's scope, tflspec::tfl_with_series_fns(); a
 # call out of it sees tflspec's own dictionary only, as before.
 #
-#   .cards_scope()                   the scope's own function entries (by
-#                                    bare name), NULL for none
 #   .cards_scope_set(output, study)  set it from a report (the screen, when
 #                                    another report is opened)
 #   .in_cards_scope(expr)            `expr` (a call of tflspec's schema for
@@ -20,8 +18,6 @@
 
 # whether tflspec has the scope (tflspec#1096)
 .cards_scope_ok <- function() "tfl_with_series_fns" %in% getNamespaceExports("tflspec")
-
-.cards_scope <- function() .cards_ctx$own
 
 # Sets the scope from a report: `output` its SPEC (a tfl_output, or a list
 # with `template: name: <series>/<template>`), `study` the study (its spec

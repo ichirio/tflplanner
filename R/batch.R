@@ -643,12 +643,9 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          function(v) paste(unique(v), collapse = "; "), "")
 }
 
-# (the needs only: a named list, output id -> output ids)
-.batch_report_needs <- function(x) .batch_reads_needs(.batch_report_reads(x))
-
 # The selected reports that read the ARD of a report that is not selected:
 # a run builds the ARD of the selected reports only (#790).  `needs`: report
-# -> the reports whose ARD it reads (.batch_report_needs()); `selected`: the
+# -> the reports whose ARD it reads (.batch_reads_needs()); `selected`: the
 # reports of the run.  A data.frame, one row per pair: report, need.
 .batch_missing_needs <- function(needs, selected) {
   report <- character()

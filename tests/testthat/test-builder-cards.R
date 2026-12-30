@@ -270,22 +270,6 @@ test_that("the Code lines' map is on the page for the code view; a hint has the 
   expect_match(ui, "rp-card-open:", fixed = TRUE)
 })
 
-test_that("the add field lists the schema's functions as meaning (fn), narrowed by kind", {
-  schema <- list(
-    ggplot = list(figure = "plot", rank = 1, label = list(en = "Standard plot", ja = "Plot \u4f5c\u6210")),
-    geom_line = list(figure = "layer", rank = 200, label = list(en = "Lines")),
-    geom_point = list(figure = "layer", rank = 210),
-    labs = list(figure = "labs", rank = 400),
-    table_plan = list(rank = 20, label = "Structure"),
-    plan_sort = list(rank = 30))
-  ch <- .item_choices(schema, "layer")
-  expect_identical(unname(ch), c("geom_line", "geom_point"))
-  expect_identical(names(ch), c("Lines (geom_line())", "geom_point()"))
-  expect_identical(unname(.item_choices(schema, c("plot", "layer"))), c("ggplot", "geom_line", "geom_point"))
-  expect_identical(unname(.item_choices(schema, "plan")), c("table_plan", "plan_sort"))
-  expect_identical(names(.item_choices(schema, "plot", lang = "ja")), "Plot \u4f5c\u6210 (ggplot())")
-})
-
 # ---- the arguments <-> R text -------------------------------------------------------
 
 # (the check's problems, tflspec's, ride on the arguments read: left off)

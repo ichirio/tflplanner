@@ -322,7 +322,6 @@ test_that("a lookup that fails for one report is that report's reason; the other
   expect_identical(names(r), c("report", "reads", "kind", "reason"))
   expect_identical(.batch_reads_needs(r), list(`T-1` = "T-1", `T-2` = "T-2"))
   expect_identical(.batch_reads_unresolved(r), c(`F-1` = "lookup failed: boom"))
-  expect_identical(.batch_report_needs(p), .batch_reads_needs(r))
 })
 
 test_that("a figure's source is a need whether or not its code reads it; an unknown one is unresolved", {

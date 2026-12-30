@@ -1090,21 +1090,21 @@ test_that(".running_versions(): the loaded version; dev, tag, local and release 
   expect_identical(p$built, c(NA, NA, "2026-11-20"))
   expect_identical(v$r, "4.6.1")
   expect_identical(
-    .running_versions_text(v),
-    paste0("rtfreporter 0.9.0, tflspec 0.9.1 (development version: main 01234567), ",
-           "tflplanner 0.9.3 (installed from a folder, 2026-11-20), R 4.6.1"))
-  expect_match(.running_versions_text(v, dev = "d", local = "l"), "(d: main 01234567)", fixed = TRUE)
-  expect_match(.running_versions_text(v, dev = "d", local = "l"), "(l, 2026-11-20)", fixed = TRUE)
+    .running_versions_lines(v),
+    c("rtfreporter 0.9.0", "tflspec 0.9.1 (development version: main 01234567)",
+      "tflplanner 0.9.3 (installed from a folder, 2026-11-20)", "R 4.6.1"))
+  expect_match(.running_versions_lines(v, dev = "d", local = "l"), "(d: main 01234567)", fixed = TRUE, all = FALSE)
+  expect_match(.running_versions_lines(v, dev = "d", local = "l"), "(l, 2026-11-20)", fixed = TRUE, all = FALSE)
   # an @*release install (a tag), pak's standard install (the version as RemoteSha),
   # and an install of the default branch (HEAD)
   one <- function(d) .running_versions("x", desc = function(p) d, running = function(p) "1.0.0")$packages
   tag <- one(list(Version = "1.0.0", RemoteType = "github", RemoteRef = "v1.0.0",
                   RemoteSha = "89abcdef0123456789abcdef0123456789abcdef"))
   expect_identical(tag$kind, "tag")
-  expect_identical(.running_versions_text(list(packages = tag, r = "4.6.1")), "x 1.0.0 (v1.0.0), R 4.6.1")
+  expect_identical(.running_versions_lines(list(packages = tag, r = "4.6.1")), c("x 1.0.0 (v1.0.0)", "R 4.6.1"))
   std <- one(list(Version = "1.0.0", RemoteType = "standard", RemoteSha = "1.0.0"))
   expect_true(is.na(std$kind))
-  expect_identical(.running_versions_text(list(packages = std, r = "4.6.1")), "x 1.0.0, R 4.6.1")
+  expect_identical(.running_versions_lines(list(packages = std, r = "4.6.1")), c("x 1.0.0", "R 4.6.1"))
   head <- one(list(Version = "1.0.0", RemoteType = "github", RemoteRef = "HEAD",
                    RemoteSha = "89abcdef0123456789abcdef0123456789abcdef"))
   expect_identical(c(head$kind, head$ref, head$sha), c("dev", "HEAD", "89abcdef"))
@@ -1112,8 +1112,8 @@ test_that(".running_versions(): the loaded version; dev, tag, local and release 
   sha <- "db4b15462f50b89f6cdbb38d75f3250a4fef00b7"
   cm <- one(list(Version = "1.0.0", RemoteType = "github", RemoteRef = sha, RemoteSha = sha))
   expect_identical(c(cm$kind, cm$ref, cm$sha), c("dev", NA, "db4b1546"))
-  expect_identical(.running_versions_text(list(packages = cm, r = "4.6.1"),
-                                          dev = "d"), "x 1.0.0 (d: db4b1546), R 4.6.1")
+  expect_identical(.running_versions_lines(list(packages = cm, r = "4.6.1"), dev = "d"),
+                   c("x 1.0.0 (d: db4b1546)", "R 4.6.1"))
   expect_identical(.running_versions_lines(list(packages = cm, r = "4.6.1")),
                    c("x 1.0.0 (development version: db4b1546)", "R 4.6.1"))
   # a package that is not there: no version known, so no entry (not "NA", not "?")
@@ -1122,7 +1122,7 @@ test_that(".running_versions(): the loaded version; dev, tag, local and release 
                           running = function(p) NA_character_, git = function(p) NULL,
                           r = "4.5.0")
   expect_identical(v2$packages$version, c("0.9.0", NA))
-  expect_identical(.running_versions_text(v2), "rtfreporter 0.9.0, R 4.5.0")
+  expect_identical(.running_versions_lines(v2), c("rtfreporter 0.9.0", "R 4.5.0"))
   expect_false(any(grepl("NA|\\?", .running_versions_lines(v2))))
 })
 
@@ -1140,10 +1140,10 @@ test_that(".running_versions(): a load_all() folder shows its git branch and com
   expect_identical(one(list(Version = "1.0.0"), list(ref = "v1.0", sha = sha))$packages$kind, "dev")
   # a checkout on a commit: no branch, the commit only
   d <- one(list(Version = "1.0.0"), list(ref = NA_character_, sha = sha))
-  expect_identical(.running_versions_text(d, dev = "d"), "x 1.0.0 (d: 0fedcba9), R 4.6.1")
+  expect_identical(.running_versions_lines(d, dev = "d"), c("x 1.0.0 (d: 0fedcba9)", "R 4.6.1"))
   # not known (no checkout): no mark, nothing shown as NA
   n <- one(list(Version = "1.0.0"), NULL)
-  expect_identical(.running_versions_text(n), "x 1.0.0, R 4.6.1")
+  expect_identical(.running_versions_lines(n), c("x 1.0.0", "R 4.6.1"))
   # an installed package's own Remote fields win: git is not asked
   asked <- FALSE
   i <- .running_versions("x", desc = function(p) list(Version = "1.0.0", RemoteType = "github",

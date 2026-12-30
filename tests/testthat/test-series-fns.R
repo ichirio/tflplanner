@@ -168,13 +168,13 @@ test_that("a card of a series function reads its definition in its report's scop
   withr::defer(.cards_scope_set(NULL))
   # no report open: tflspec's own functions only, as before
   .cards_scope_set(NULL)
-  expect_null(.cards_scope())
+  expect_null(.cards_ctx$own)
   expect_null(.schema_of("demo_curves"))
   expect_null(.arg_defs(fn = "demo_curves"))
   # the report of demo_v1/demo_fig open: its card as a tflspec function's
   o <- yaml::read_yaml(file.path(st, "spec", "outputs", "F-DEMO.yml"))
   .cards_scope_set(o, st)
-  expect_identical(names(.cards_scope()), "demo_curves")
+  expect_identical(names(.cards_ctx$own), "demo_curves")
   ent <- .schema_of("demo_curves")
   expect_identical(ent$package, "demoseries")
   expect_identical(ent$formals, c("strata", "risktable", "linewidth"))
@@ -186,8 +186,8 @@ test_that("a card of a series function reads its definition in its report's scop
   # (an argument ggplot2 also has: its @param text, not ggplot2's help)
   expect_identical(.arg_help("demo_curves", "linewidth"), "The curves' line width.")
   expect_true(.args_known("demo_curves"))
-  # "+ Add an item" offers it among a figure's plots; out of scope, not
-  plots <- function() .item_choices(.in_cards_scope(tflspec::tfl_schema()), "plot")
+  # the schema in scope has it among a figure's plots; out of scope, not
+  plots <- function() names(Filter(function(e) "plot" %in% e$figure, .in_cards_scope(tflspec::tfl_schema())))
   expect_true("demo_curves" %in% plots())
   expect_match(args_to_r("demo_curves", list(strata = "TRT01A")), "^strata = .*TRT01A")
   # (its definitions table, as a tflspec function's)
@@ -197,7 +197,7 @@ test_that("a card of a series function reads its definition in its report's scop
   expect_true(all(c("strata", "risktable") %in% names(spec_card_defs("demo_curves")$args)))
   # a report of no template: none again (the cache keeps them by scope)
   .cards_scope_set(list(id = "T-1", kind = "table"), st)
-  expect_null(.cards_scope())
+  expect_null(.cards_ctx$own)
   expect_null(.schema_of("demo_curves"))
   expect_null(.arg_defs(fn = "demo_curves"))
   expect_false("demo_curves" %in% plots())

@@ -45,10 +45,6 @@ test_that("a trial makes the RTF, and writes nothing into the study outside tria
   expect_identical(x$message, "")
   # the study's files, every one, are as they were
   expect_identical(tr_md5(s), before)
-  # the files for a download: the RTF alone, or with the program, ARD, log
-  expect_identical(.trial_files(s, tr_id, "rtf"), x$rtf)
-  all <- .trial_files(s, tr_id, "all")
-  expect_true(all(c("T-14-1-3.rtf", "T-14-1-3.R", "T-14-1-3.rds", "T-14-1-3.log") %in% basename(all)))
   # git leaves trial/ alone without the study's own .gitignore
   expect_true(file.exists(file.path(s$path, "trial", ".gitignore")))
   expect_false(file.exists(file.path(s$path, ".gitignore")))
@@ -89,7 +85,7 @@ test_that("a new start works beside the last folder; a failed run leaves the las
   expect_true(nzchar(x3$message))
   expect_identical(x3$rtf, x2$rtf)
   expect_true(file.exists(x2$rtf))
-  expect_identical(.trial_files(s, tr_id, "rtf"), x2$rtf)
+  expect_identical(readLines(file.path(rd, "latest")), n2)
 })
 
 test_that("a new start of a report ends its older run; the limit makes it wait", {

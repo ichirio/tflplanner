@@ -147,7 +147,7 @@ test_that("the figure style is part of the company standards", {
   for (sh in c("figure_settings", "figure_colours", "figure_markers")) {
     expect_true(nrow(s[[sh]]) > 0, label = sh)
   }
-  code <- tflspec::tfl_fig_setup_code(.std_fig_style())
+  code <- .fig_setup_code()
   expect_true(any(grepl('"median_linetype"', code, fixed = TRUE)))
 
   # a company's colour reaches the helper script
@@ -157,7 +157,7 @@ test_that("the figure style is part of the company standards", {
                            b$figure_colours$value %in% "CR"] <- "#00AA00"
   writexl::write_xlsx(b, f)
   suppressMessages(setup_tflplanner(standards = f))
-  code <- tflspec::tfl_fig_setup_code(.std_fig_style())
+  code <- .fig_setup_code()
   expect_true(any(grepl('"CR" = "#00AA00"', code, fixed = TRUE)))
   suppressMessages(setup_tflplanner(standards = "builtin"))
 })

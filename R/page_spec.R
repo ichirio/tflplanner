@@ -359,16 +359,6 @@
   page
 }
 
-# The series of a report's template ("<series>/<name>"), NULL for none
-.pgs_series_of <- function(o) {
-  nm <- if (is.list(o$template)) o$template$name else o$template
-  # (several, one series: the first's)
-  nm <- unlist(nm, use.names = FALSE)[1L]
-  if (is.character(nm) && length(nm) == 1L && !is.na(nm) && grepl("/", nm, fixed = TRUE)) {
-    sub("/.*$", "", nm)
-  }
-}
-
 # The study's tokens (study.yml `tokens:`)
 .pgs_study_tokens <- function(st) {
   tk <- st$study$tokens

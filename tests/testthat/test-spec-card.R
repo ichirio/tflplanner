@@ -439,7 +439,6 @@ test_that("an r input is an R-expression field: its R mark fixed, no switch", {
   # switch: tflspec's definition has no `input: r` on it, G10)
   d <- spec_card_defs("plan_cell_style")
   expect_identical(d$args$border$type, "call<rtf_border>")
-  expect_identical(as.character(field_type(d$args$border)), "group")
   h <- html(spec_card("c", "plan_cell_style", list(fn = "plan_cell_style", args = list())))
   expect_match(h, 'data-arg="border"', fixed = TRUE)
   expect_true(grepl('id="c__border__isr"', h, fixed = TRUE))

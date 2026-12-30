@@ -129,19 +129,6 @@ study_helpers_code <- function(date = Sys.Date()) {
   study = "^# ==== tflplanner: study",
   user = "^# ==== your study")
 
-.setup_marker_standard <- function(date = Sys.Date(),
-                                   about = company_standards()$about) {
-  v <- function(k) {
-    x <- about$value[match(k, about$key)]
-    if (length(x) && !is.na(x) && nzchar(x)) x else NA_character_
-  }
-  std <- paste(stats::na.omit(c(v("name"), v("version"))), collapse = " ")
-  if (!nzchar(std)) std <- "built-in"
-  upd <- v("updated")
-  paste0("# ==== tflplanner: company standard (copied ", format(date, "%Y-%m-%d"),
-         ", standards ", std, if (!is.na(upd)) paste0(" of ", upd), ") ====")
-}
-
 .setup_marker_study <-
   "# ==== tflplanner: study (written by tflplanner -- do not edit) ===="
 .setup_marker_user <- "# ==== your study: edit freely below ===="

@@ -64,9 +64,9 @@ test_that("6-6-3-1-2: a temporary key (ASIA) without its session token is not sa
   expect_length(ring$stored, 0L)
   expect_error(.ai_api_key_store("aws", list(id = "", secret = "x", token = "")), "access key ID")
   .ai_api_last_test_set("aws", error = list(stage = "auth", status = 403L))
-  expect_false(is.null(.ai_api_last_test("aws")))
+  expect_false(is.null(.ai_api_settings_read()[["aws"]]$last_test))
   .ai_api_key_store("aws", fake_aws())
-  expect_null(.ai_api_last_test("aws"))
+  expect_null(.ai_api_settings_read()[["aws"]]$last_test)
 })
 
 test_that("6-6-3-1-1: a keyring that refuses: nothing is kept, and the message holds no value", {

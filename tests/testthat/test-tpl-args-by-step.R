@@ -240,13 +240,7 @@ test_that("T-14-1-1T's analysis set is seen in step 1 (data) (#751 item 6)", {
   invisible(tfl_copy_templates(s$path))
   s <- suppressMessages(reload_from_spec(s, home = home))
   suppressMessages(save_study(s, home = home))
-  # what tflspec resolves: the report's set, the template's analysis data with theirs
-  pv <- .tpl_pop_view(s$planner, "T-14-1-1T")
-  expect_identical(pv$population, "SAF")
-  expect_identical(pv$rows$id, "adsl_sub")
-  expect_identical(pv$rows$from, "ADSL")
-  expect_identical(pv$rows$population, "SAF")
-  # the data step shows them: the analysis data as a card each (R/data_card.R),
+  # the data step shows the analysis data as a card each (R/data_card.R),
   # the set as the template's argument of role population -- no line or
   # table of its own above them
   shiny::testServer(server_for(s$meta$study_id), {

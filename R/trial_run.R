@@ -3,12 +3,11 @@
 # The report builder's one button makes the preview, then runs the report's
 # own program in the background, on the study as it is on the screen
 # (unsaved changes included), so that the RTF, the R program, the ARD and the
-# log are there some seconds later.  The screen knows four functions only:
+# log are there some seconds later.  The screen knows three functions only:
 #
 #   .trial_start(study, id, ard, ard_id)  start (ends this session's older run)
 #   .trial_state(study, id)          what there is: state, made, started ...
 #   .trial_changed(study, id)        is the RTF out of date for the screen
-#   .trial_files(study, id, what, run)  the files for a download
 #
 # What is behind them is a small copy of the study, made the way an official
 # run's batch folder is (inst/batch/runner.R): the study folder's
@@ -805,35 +804,4 @@
     if (is.null(st$files)) return(NA)
     !identical(st$files, seen)
   }, error = function(e) NA)
-}
-
-# ---- files ----------------------------------------------------------------------------
-
-.trial_files <- function(study, id, what = c("rtf", "all"), run = NULL) {
-  what <- match.arg(what)
-  p <- study$planner
-  info <- report_info(p, id)
-  if (is.null(run)) {
-    rd <- .trial_rd(study, id)
-    lat <- .trial_latest(rd)
-    if (is.na(lat)) return(character())
-    root <- file.path(rd, lat)
-    st <- .trial_dcf(file.path(root, "start.dcf"))
-    prog <- st$prog %||% file.path("programs", "tfl", info$program)
-    rtf <- st$rtf %||% info$file
-  } else {
-    root <- if (dir.exists(run)) run else file.path(study$path, study_layout()[["runs"]], run)
-    prog <- file.path("programs", "tfl", info$program)
-    rtf <- info$file
-  }
-  if (!dir.exists(root)) return(character())
-  fs <- file.path(root, rtf)
-  if (identical(what, "all")) {
-    ardp <- file.path("programs", "ard", .ard_prog_name(id))
-    fs <- c(fs, file.path(root, prog), file.path(root, ardp),
-            file.path(root, .trial_layout("ard"), "report", paste0(id, c(".rds", ".csv"))),
-            file.path(root, "logs", "tfl", sub("[.][Rr]$", ".log", basename(prog))),
-            file.path(root, "logs", "ard", sub("[.][Rr]$", ".log", basename(ardp))))
-  }
-  fs[file.exists(fs)]
 }

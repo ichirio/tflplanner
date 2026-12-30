@@ -203,7 +203,7 @@ test_that("normalize_ard(): a form card -- the hierarchy a field marked From the
   p <- sample_planner()
   hier <- c("AEBODSYS", "AEDECOD")
   it <- item(builder_items(p, "T-14-3-1"), "normalize_ard")
-  h <- html(.plan_form_body("n", "normalize_ard", it, ard = list(hierarchy = hier),
+  h <- html(card_body("n", "normalize_ard", it, ard = list(hierarchy = hier),
                             fixed_link = shiny::tags$a(id = "lk", "step 1")))
   expect_match(h, 'data-from="ard"', fixed = TRUE)
   expect_match(h, ">From the ARD<", fixed = TRUE)
@@ -227,7 +227,7 @@ test_that("normalize_ard(): a form card -- the hierarchy a field marked From the
   # a summary table's (the study's defaults: none): every argument below but
   # the key ones (keys, hierarchy, overall)
   i0 <- item(builder_items(p, "T-14-1-1"), "normalize_ard")
-  h0 <- html(.plan_form_body("n", "normalize_ard", i0, ard = list(hierarchy = character())))
+  h0 <- html(card_body("n", "normalize_ard", i0, ard = list(hierarchy = character())))
   expect_match(h0, "More settings (6)", fixed = TRUE)
   # its hierarchy an ordinary (key) field, not the ARD's (the code does not write it)
   expect_false(grepl("data-ard=", h0, fixed = TRUE))
@@ -235,20 +235,20 @@ test_that("normalize_ard(): a form card -- the hierarchy a field marked From the
   # another hierarchy than the ARD's: warned, not stopped
   it2 <- it
   it2$args$hierarchy <- rev(hier)
-  h2 <- html(.plan_form_body("n", "normalize_ard", it2, ard = list(hierarchy = hier)))
+  h2 <- html(card_body("n", "normalize_ard", it2, ard = list(hierarchy = hier)))
   expect_false(grepl('rp-ard-warn" style="display: none;"', h2, fixed = TRUE))
   expect_match(h2, "Not the ARD analysis", fixed = TRUE)
   expect_match(h0, 'id="n__stack"', fixed = TRUE)
-  expect_match(html(.plan_form_body("n", "normalize_ard", i0, lang = "ja")),
+  expect_match(html(card_body("n", "normalize_ard", i0, lang = "ja")),
                tr(.schema_of("normalize_ard")$args$keys$help, "ja"), fixed = TRUE)
   # read back: the hierarchy kept as it is, the overall row the field's
   inp <- list(n__hierarchy = hier, n__overall = "Any TEAE", n__stack = "", n__stack_sep = "",
               n__stack_nest = FALSE, n__drop_key_variables = FALSE)
-  r <- .plan_form_read(inp, "n", "normalize_ard")
+  r <- spec_card_read(inp, "n", "normalize_ard")
   expect_identical(r$hierarchy, hier)
-  expect_identical(.plan_form_args(r, it, "normalize_ard"), it$args)
+  expect_identical(spec_card_args(r, it, "normalize_ard"), it$args)
   inp$n__overall <- "Any AE"
-  a <- .plan_form_args(.plan_form_read(inp, "n", "normalize_ard"), it, "normalize_ard")
+  a <- spec_card_args(spec_card_read(inp, "n", "normalize_ard"), it, "normalize_ard")
   expect_identical(a, list(hierarchy = hier, overall = "Any AE"))
   # written into the report's YAML: its normalize_ard() only
   q <- .builder_item_write(p, "T-14-3-1", "normalize_ard", a)
@@ -287,7 +287,7 @@ test_that("the layout cards' forms: their fields, the study's defaults marked, e
                plan_style = c("border", "align_count_pct", "font_size_half_points"))
   for (fn in names(want)) {
     it <- item(items, fn)
-    h <- html(.plan_form_body("c", fn, it, choices = c("TRT01A", "SEX")))
+    h <- html(card_body("c", fn, it, choices = c("TRT01A", "SEX")))
     for (a in want[[fn]]) expect_match(h, sprintf('id="c__%s"', a), fixed = TRUE, info = paste(fn, a))
     # (the arguments the code does not write: below, when there are any)
     if (length(setdiff(.plan_form_schema(fn)$formals, c(names(it$args), .data_args)))) {
@@ -295,22 +295,22 @@ test_that("the layout cards' forms: their fields, the study's defaults marked, e
     }
   }
   # the kinds of field: a choice, a number, a check
-  h <- html(.plan_form_body("c", "plan_blanks", item(items, "plan_blanks")))
+  h <- html(card_body("c", "plan_blanks", item(items, "plan_blanks")))
   expect_match(h, '<option value="between_groups" selected>', fixed = TRUE)
   expect_match(h, ">Study standard<", fixed = TRUE)
-  h <- html(.plan_form_body("c", "plan_paginate_rows", item(items, "plan_paginate_rows")))
+  h <- html(card_body("c", "plan_paginate_rows", item(items, "plan_paginate_rows")))
   expect_match(h, 'type="number"', fixed = TRUE)
   expect_match(h, ">This table<", fixed = TRUE)
-  h <- html(.plan_form_body("c", "plan_style", item(items, "plan_style")))
+  h <- html(card_body("c", "plan_style", item(items, "plan_style")))
   expect_match(h, 'id="c__align_count_pct" checked', fixed = TRUE)
   # read back unchanged: nothing to write
   it <- item(items, "plan_blanks")
   inp <- list(c__where = "between_groups", c__first = TRUE, c__last = TRUE, c__counted = TRUE)
-  r <- .plan_form_read(inp, "c", "plan_blanks")
-  expect_identical(.plan_form_args(r, it, "plan_blanks"), it$args %||% list())
+  r <- spec_card_read(inp, "c", "plan_blanks")
+  expect_identical(spec_card_args(r, it, "plan_blanks"), it$args %||% list())
   # a check unticked over the study's TRUE: the report's own FALSE, written
   inp$c__first <- FALSE
-  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_blanks"), it, "plan_blanks")
+  own <- spec_card_args(spec_card_read(inp, "c", "plan_blanks"), it, "plan_blanks")
   # (the item whole, the study's values with it: the report's own from now on)
   expect_identical(own, utils::modifyList(it$args, list(first = FALSE)))
   q <- .builder_item_write(p, id, "plan_blanks", own)
@@ -320,20 +320,20 @@ test_that("the layout cards' forms: their fields, the study's defaults marked, e
   # a number and a choice
   it <- item(items, "plan_paginate_rows")
   inp <- list(c__max_rows = 25, c__split = "group_force", c__page_by = NULL)
-  own <- .plan_form_args(.plan_form_read(inp, "c", "plan_paginate_rows"), it, "plan_paginate_rows")
+  own <- spec_card_args(spec_card_read(inp, "c", "plan_paginate_rows"), it, "plan_paginate_rows")
   q <- .builder_item_write(p, id, "plan_paginate_rows", own)
   expect_identical(sheet_rows(q, "layout", id)$pages_max_rows, "25")
   expect_identical(sheet_rows(q, "layout", id)$pages_split, "group_force")
   # the style's and the row label column's
   it <- item(items, "plan_style")
-  own <- .plan_form_args(.plan_form_read(list(c__border = "tfl", c__align_count_pct = TRUE,
+  own <- spec_card_args(spec_card_read(list(c__border = "tfl", c__align_count_pct = TRUE,
                                              c__font_size_half_points = 18), "c", "plan_style"),
                         it, "plan_style")
   expect_identical(own$border, "tfl")
   q <- .builder_item_write(p, id, "plan_style", own)
   expect_identical(item(builder_items(q, id), "plan_style")$args$font_size_half_points, 18L)
   it <- item(items, "plan_stub")
-  own <- .plan_form_args(.plan_form_read(list(c__name = "row_label", c__indent = 3, c__before = TRUE),
+  own <- spec_card_args(spec_card_read(list(c__name = "row_label", c__indent = 3, c__before = TRUE),
                                         "c", "plan_stub"), it, "plan_stub")
   expect_identical(own, utils::modifyList(it$args, list(indent = 3L)))
   q <- .builder_item_write(p, id, "plan_stub", own)
@@ -406,7 +406,7 @@ test_that("nothing changed, nothing written: the sample's items and program as t
         if (!is.null(v)) inp[[paste0("c__", a)]] <- if (is.logical(v)) v else
           if (.arg_kind(sch$args[[a]]$type) %in% c("r", "string") && !is.character(v)) .arg_to_r(v) else v
       }
-      own <- .plan_form_args(.plan_form_read(inp, "c", it$fn), it, it$fn)
+      own <- spec_card_args(spec_card_read(inp, "c", it$fn), it, it$fn)
       expect_identical(args_to_r(it$fn, own), args_to_r(it$fn, it$args %||% list()),
                        info = paste(id, it$fn))
     }

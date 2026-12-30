@@ -4,7 +4,7 @@
 
 # ---- normalize_ard() ------------------------------------------------------------
 
-# (normalize_ard()'s card is a form card like the others: .plan_form_body(),
+# (normalize_ard()'s card is a form card like the others: spec_card(),
 # its hierarchy a field marked the ARD's (.ard_checked()) -- and its arguments written
 # into the report's YAML)
 

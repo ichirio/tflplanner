@@ -1,3 +1,12 @@
+# The value an argument of a new report starts with: the study's, else the
+# template's default (a `!series` one the series' value; a table's is its
+# own), else (`sample`) the template's sample value
+tpl_start_value <- function(x, study = NULL, sample = FALSE) {
+  .tpl_study_value(study, x) %||% x$default %||%
+    (if (!identical(.tpl_type(x), "table")) .tpl_series_value(study, NULL, x, NULL)) %||%
+    if (isTRUE(sample) && length(x$sample)) x$sample
+}
+
 # The values a test gives every template of the study's series, as the dialog's
 # required fields would hold them typed: one list for the official run
 # (test-e2e-programs.R) and the quick check that no template is without values
@@ -42,16 +51,16 @@ template_value_cases <- function(path, dat) {
     for (x in .tpl_shown(prm)) {
       if (!isTRUE(x$required)) next
       # (the def's own sample first; the typed values only where it has none)
-      v <- .tpl_dialog_start(x, sample = TRUE) %||%
+      v <- tpl_start_value(x, sample = TRUE) %||%
         switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
       if (!is.null(v)) args[[x$name]] <- v
     }
     # (an argument with no default starts with the template's sample value,
-    # as a new full report is written: .tpl_dialog_start(sample = TRUE) --
+    # as a new full report is written: tpl_start_value(sample = TRUE) --
     # the analysis variables a template has no default for, e.g. t_summary's)
     for (x in .tpl_shown(prm)) {
-      if (!is.null(args[[x$name]]) || !is.null(.tpl_dialog_start(x))) next
-      v <- .tpl_dialog_start(x, sample = TRUE) %||% typed[[x$name]]
+      if (!is.null(args[[x$name]]) || !is.null(tpl_start_value(x))) next
+      v <- tpl_start_value(x, sample = TRUE) %||% typed[[x$name]]
       if (!is.null(v)) args[[x$name]] <- v
     }
     args[names(extra_of[[short]])] <- extra_of[[short]]

@@ -441,7 +441,7 @@ test_that("only declared reads are needs: a quoted id in a report's code is not"
   p <- bs_planner()
   # L1's code reads DM's ARD file: not found out at the start
   p <- set_step_code(p, "L1", "data", "data <- read_ard(\"DM\")")
-  n <- .batch_report_needs(p)
+  n <- .batch_reads_needs(.batch_report_reads(p))
   # a report's own ARD (it has analyses); a listing with none reads none
   expect_identical(n, list(DM = "DM", VS = "VS"))
   expect_false("L1" %in% names(n))

@@ -170,7 +170,7 @@ test_that("6-6-3-4-1: the dialog saves the three as one set through the one path
     expect_match(h, "The keyring (keyring)", fixed = TRUE)
     expect_no_match(h, "AWS_ACCESS_KEY_ID", fixed = TRUE)
     # the last test was the old keys': gone
-    expect_null(.ai_api_last_test("bedrock-sigv4"))
+    expect_null(.ai_api_settings_read()[["bedrock-sigv4"]]$last_test)
     for (v in c(k$id, k$secret, substr(k$token, 1L, 30L))) {
       expect_no_match(paste(html_of(output$conn_key), html_of(output$conn_list)), v, fixed = TRUE)
     }
@@ -183,17 +183,17 @@ test_that("6-6-2-4: a new key, or a saved change of the connection, empties its 
   ring <- local_settings()
   res <- list(model = "claude-opus-5-5", seconds = 1.2, input_tokens = 12L, output_tokens = 4L)
   .ai_api_last_test_set("my-api", result = res)
-  expect_true(.ai_api_last_test("my-api")$ok)
+  expect_true(.ai_api_settings_read()[["my-api"]]$last_test$ok)
   .ai_api_key_store("my-api", "fake-new-key")
-  expect_null(.ai_api_last_test("my-api"))
+  expect_null(.ai_api_settings_read()[["my-api"]]$last_test)
   # (the other connections keep theirs)
   .ai_api_last_test_set("company-bedrock", result = res)
   .ai_api_key_store("my-api", "fake-newer-key")
-  expect_true(.ai_api_last_test("company-bedrock")$ok)
+  expect_true(.ai_api_settings_read()[["company-bedrock"]]$last_test$ok)
   # a changed address, model, auth or region: saved again
   .ai_api_last_test_set("my-api", result = res)
   tfl_ai_api_connection_save("my-api", "anthropic", model = "claude-sonnet-5-5")
-  expect_null(.ai_api_last_test("my-api"))
+  expect_null(.ai_api_settings_read()[["my-api"]]$last_test)
 })
 
 test_that("the greyed default address has the typed region and model in place; none yet: <model>", {

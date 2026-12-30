@@ -164,12 +164,6 @@ listing_types <- function() company_standards()$listing_types
   rbind(cl, tb)
 }
 
-.fig_source_lines <- function() {
-  c("# the figure style of the company standards, the figures' packages, and the figure checks",
-    sprintf("source(%s)", encodeString(file.path(study_layout()[["programs_tfl"]],
-                                                 .fig_setup_file), quote = "\"")))
-}
-
 #' The rows of a listing, as they will print
 #'
 #' Runs a listing's data part (`data_lines()`) from the study folder and

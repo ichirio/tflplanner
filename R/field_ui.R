@@ -19,9 +19,6 @@
 #                                         (the template's: .tpl_none_wrap())
 #   .r_carry(kind, type)                  how the R switch moves the value
 #                                         between the control and its R box
-#
-# field_type() (R/field_type.R) names the basic type a definition has; it
-# does not choose the look in step 1.
 
 # What a surface knows about a field, plain values (no reactives), so that
 # a field is a function of its arguments alone.  The card surface

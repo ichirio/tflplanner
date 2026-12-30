@@ -1,5 +1,5 @@
 # The add-report dialog's first opening (#1086): the study's templates are
-# read ahead once its screen is drawn (.tpl_warm()), and a template's
+# read ahead once its screen is drawn (.tpl_warm_one()), and a template's
 # parameters are made once from its definitions (.tpl_params()).
 
 test_that("spec: 2-4-1-6 (tfl_dev 02-plan): the study's templates are read ahead, and the dialog reads none", {

@@ -784,13 +784,6 @@ company_standards <- function(home = tflplanner_home()) {
   tflspec::tfl_fig_style()
 }
 
-# the company standards' figure style, as tflspec takes it
-.std_fig_style <- function() {
-  s <- company_standards()
-  list(settings = s$figure_settings, colours = s$figure_colours,
-       markers = s$figure_markers)
-}
-
 #' Add the company's study defaults a study lacks
 #'
 #' For a study made without them (before a new empty study started from the

@@ -260,7 +260,7 @@
       shared = function() .warm_shared_one(study = TRUE),
       cards = each(function() grep("^(table_plan|plan_)", names(tflspec::tfl_schema()), value = TRUE), .schema_of),
       # the study's templates (#1086: the dialog's first opening then reads
-      # none of them, .tpl_warm())
+      # none of them, .tpl_warm_one())
       templates = each(function() .tpl_warm_names(dir), function(nm) .tpl_warm_one(dir, nm)))
     # (not here: what checks the study's whole ARD definition -- the ARD step's
     # check, the setup files of a data step's result.  One call of over a

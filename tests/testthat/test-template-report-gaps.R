@@ -374,7 +374,6 @@ test_that("the report's analysis set is the template's argument of role populati
   names(ren)[names(ren) == "population"] <- "aset"
   ren$aset$name <- "aset"
   expect_identical(.tpl_role_arg(ren), "aset")
-  expect_identical(.tpl_role_param(ren)$name, "aset")
   # (none of the role: no set; an argument named population is one
   # argument like any other)
   none <- prm
