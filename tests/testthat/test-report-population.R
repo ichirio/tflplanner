@@ -40,7 +40,7 @@ test_that("a report's analysis set makes the data of its subjects, once", {
   expect_silent(suppressWarnings(.ard_spec(p$ard)))
 })
 
-test_that("a report's analysis set changed: its analyses move to the new set's data", {
+test_that("a report's analysis set changed: put on its own analysis data", {
   p <- set_report_population(pop_planner(), "T1", "SAF")
   p <- set_analysis_data(p, "T1", "adae_saf", from = "ADAE", subjects_in = "adsl_saf",
                          where = "TRTEMFL == \"Y\"")
@@ -52,25 +52,29 @@ test_that("a report's analysis set changed: its analyses move to the new set's d
     variables = c("AEDECOD", "SEX", "AEDECOD")), "analyses")
   p <- rows_planner(p)
   q <- set_report_population(p, "T1", "ITT")
+  expect_identical(report_population(q, "T1"), "ITT")
+  # the report's data are its own: the set is put on them, their names kept
   a <- q$ard$analyses
-  expect_identical(a$data[1L], "adae_itt")
-  expect_identical(a$denominator[1L], "adsl_itt")
+  expect_identical(a$data[1L], "adae_saf")
+  expect_identical(a$denominator[1L], "adsl_saf")
   expect_identical(a$population_id[2L], "ITT")
-  # made from another analysis data: left, and said
   expect_identical(a$data[3L], "adae_ser")
-  expect_identical(attr(q, "left"), "adae_ser")
-  expect_setequal(attr(q, "made"), c("adsl_itt", "adae_itt"))
+  expect_length(attr(q, "left"), 0L)
+  expect_length(attr(q, "made"), 0L)
   ad <- .adata_rows(q, "T1")
-  r <- ad[ad$data_id == "adae_itt", ]
-  expect_identical(r$subjects_in, "adsl_itt")
+  expect_identical(ad$data_id, c("adsl_saf", "adae_saf", "adae_ser"))
+  expect_identical(ad$population_id[ad$data_id == "adsl_saf"], "ITT")
+  r <- ad[ad$data_id == "adae_saf", ]
+  expect_identical(r$subjects_in, "adsl_saf")
   expect_identical(r$where, "TRTEMFL == \"Y\"")
-  # the old ones stay (the study's)
-  expect_true(all(c("adsl_saf", "adae_saf") %in% ad$data_id))
-  # back: the data there are used again, none made
+  # back: the same data, the first set on them again
   q2 <- set_report_population(q, "T1", "SAF")
   expect_length(attr(q2, "made"), 0L)
+  expect_identical(.adata_rows(q2, "T1")$data_id, ad$data_id)
+  expect_identical(.adata_rows(q2, "T1")$population_id[1L], "SAF")
   expect_identical(q2$ard$analyses$data[1L], "adae_saf")
   expect_identical(q2$ard$analyses$denominator[1L], "adsl_saf")
+  expect_identical(q2$ard$analyses$population_id[2L], "SAF")
   expect_silent(suppressWarnings(.ard_spec(q$ard)))
 })
 
@@ -194,9 +198,11 @@ test_that("a TOC taken in: the reports' analysis sets, their data made", {
   # taken in again with another set: the report's changes (its analyses with it)
   q2 <- toc_apply(q, sp, toc_changes(q, sp), populations = c(T1 = "ITT"))
   expect_identical(report_population(q2, "T1"), "ITT")
-  # T1's own adsl_itt (T2's is T2's: an analysis data is a report's)
-  expect_identical(attr(q2, "made"), "adsl_itt")
-  expect_true("adsl_itt" %in% .adata_rows(q2, "T1")$data_id)
+  # put on T1's own data (its name kept), none made; T2's is as it was
+  expect_length(attr(q2, "made"), 0L)
+  expect_identical(.adata_rows(q2, "T1")$data_id, "adsl_saf")
+  expect_identical(.adata_rows(q2, "T1")$population_id, "ITT")
+  expect_identical(.adata_rows(q2, "T2"), .adata_rows(q, "T2"))
 })
 
 test_that("the Add dialog gives a new report its analysis set", {

@@ -139,6 +139,7 @@ test_that("read and written back unchanged, the sheets stay as they are", {
   p <- add_output(new_planner(), "DM")
   p$sheets$tables <- .normalize_sheet(data.frame(
     output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
+  p <- rows_planner(p)
   m <- ard_meta(cards::ard_stack(
     cards::ADSL, .by = TRT01A,
     cards::ard_continuous(variables = AGE),

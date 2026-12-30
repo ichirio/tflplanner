@@ -4,7 +4,7 @@
 # look (the series' stub, cells, blanks, column header) is in the preview.
 
 pv_table_planner <- function(id = "T-DM") {
-  p <- add_output(new_planner(), id, type = "table")
+  p <- with_plan(add_output(new_planner(), id, type = "table"), id, cols = "TRT01A")
   set_sheet_rows(p, "tables", id, data.frame(cols = "TRT01A", rows = "group = variable"))
 }
 

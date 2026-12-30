@@ -465,17 +465,15 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
 })
 
 test_that("the page sample puts a report's lines over the study defaults", {
-  p <- new_planner()
-  p <- set_sheet_rows(p, "header", NA, data.frame(
-    line = c("1", "2"), left = c("Company", "Protocol: {STUDY_ID}"),
-    right = c("DRAFT", "Page {PAGE} of {TOTAL_PAGES}")))
-  p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "header", "T1", data.frame(line = "3", center = "Table 1"))
+  # (the study's defaults are its series' standard page)
+  p <- add_output(new_planner(), "T1")
+  p <- set_sheet_rows(p, "header", "T1", data.frame(line = "3", center = "A line of T1"))
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
-  expect_match(h, "Protocol: S-01")
+  expect_match(h, "PROTOCOL: S-01")
   expect_match(h, "Page 1 of N")
-  expect_match(h, "Table 1")
-  expect_true(regexpr("Company", h) < regexpr("Table 1", h))
+  expect_match(h, "A line of T1")
+  expect_true(regexpr("Sample Pharma", h) > 0L)
+  expect_true(regexpr("Sample Pharma", h) < regexpr("A line of T1", h))
   expect_match(h, "BODY")
 })
 
