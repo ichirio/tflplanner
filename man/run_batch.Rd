@@ -47,7 +47,9 @@ reads R's output through a pipe waits for the run.}
 }
 \value{
 \code{run_batch()}: with \code{wait = TRUE}, a list: \code{ok}, \code{batch} (the
-batch folder), \code{result} (its run.csv), \code{output} (what the run
+batch folder), \code{result} (its run.csv), \code{left_out} (the
+reports asked for and not run: their program cannot be written from the
+SPEC, say; \code{output} tells why), \code{output} (what the run
 printed); otherwise the process.  \code{list_batches()}: a data frame, one
 row a batch folder, the newest first, with its \code{state} -- \code{"done"}
 (every program without error), \code{"failed"} (\code{errors} of \code{programs}),
