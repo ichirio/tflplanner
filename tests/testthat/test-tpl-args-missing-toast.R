@@ -101,9 +101,9 @@ test_that("ja: the save's error names the arguments in Japanese; the ARD code is
     expect_identical(sum(hit), 1L)
     expect_false(any(grepl("give `continuous`", toast_texts(seen), fixed = TRUE)))
     expect_identical(toast_ids(seen)[hit], "tpl_args_missing")
-    # Update preview: the same note (its id), nothing else; the ARD code not run
+    # Trial run: the same note (its id), nothing else; the ARD code not run
     seen$notes <- list()
-    session$setInputs(ard_preview = 1)
+    press_preview(session)
     expect_identical(seen$fetched, character())
     expect_length(seen$notes, 1L)
     expect_match(toast_texts(seen), ja_want, fixed = TRUE)
@@ -119,16 +119,16 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
     add_demog_no_vars(session, output)
     expect_identical(seen$fetched, character())
     seen$notes <- list()
-    session$setInputs(ard_preview = 1)
+    press_preview(session)
     expect_identical(seen$fetched, character())
     expect_length(seen$notes, 1L)
     expect_match(toast_texts(seen), en_want, fixed = TRUE)
-    # filled in: the gate opens, and Update preview runs the report's ARD code
+    # filled in: the gate opens, and Trial run runs the report's ARD code
     session$setInputs(tpl_tflspec_v1_t_summary__continuous = "AGE")
     expect_identical(.tpl_of(rv$p, "T-99-1")$args$continuous, "AGE")
     expect_length(.tpl_missing_report(rv$p, "T-99-1"), 0L)
     seen$notes <- list()
-    session$setInputs(ard_preview = 2)
+    press_preview(session)
     expect_true("T-99-1" %in% seen$fetched)
     expect_false(any(grepl("Fill in", toast_texts(seen), fixed = TRUE)))
   })

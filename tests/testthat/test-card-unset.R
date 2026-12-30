@@ -390,7 +390,7 @@ test_that("a special card's other arguments: the (none) toggle is written as !un
     session$setInputs(target = id, nav = "make", step = "content", content_nav = "content",
                       table_nav = "builder")
     # (the ARD the builder reads: made by the preview, as in test-builder-cards.R)
-    session$setInputs(b_preview = 1)
+    press_preview(session)
     session$elapse(2000)
     # (the form drawn: its fields are read from then on; show_keys is in
     # its card's "More settings", drawn when the fold opens -- #1203 G2)

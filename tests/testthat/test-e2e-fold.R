@@ -142,7 +142,7 @@ test_that("Collapse all / Expand all in each step of the report screen", {
   # resolves a width:100% fixed-layout table in a max-content box that way)
   js("(() => { $('#step a[data-value=\"page\"]').tab('show'); return true; })()")
   idle()
-  js("(() => { $('#page_fetch').click(); return true; })()")
+  js("(() => { $('#trial_run').click(); return true; })()")
   expect_true(wait_for("$('.rp-page-wrap:visible .rp-pv-fixed').length > 0", 90))
   Sys.sleep(1)
   pg <- js("(() => { const p = $('.rp-page-wrap:visible .rp-page')[0];

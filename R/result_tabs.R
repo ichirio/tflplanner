@@ -70,7 +70,7 @@ body.rp-tpl :is(#table_right, #fig_right, #lf_right, #page_right) .rp-lab-plain 
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 :is(#table_right, #fig_right, #lf_right) .nav-link.disabled { opacity: .4; }
 .rp-tpl-right { min-width: 0; max-width: 100%; }
-/* a template figure's and listing's pane: Update preview above the tabs,
+/* a template figure's and listing's pane: Trial run above the tabs,
    both in view as the card beside them scrolls; in it only the tab shown
    scrolls, so the tab row stays in view.  (No align-self: start: the grid
    item is a flex column, and it would shrink the pane to its content --
@@ -254,7 +254,7 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 # How the page scrolls in "Create report" at 992 px and wider:
 #   "c": the page does not scroll; the cards on the left scroll in their
 #        own box, and the preview column on the right has one scroll bar,
-#        for the tab shown, with its head (Update preview, the ARD's line,
+#        for the tab shown, with its head (Trial run, the ARD's line,
 #        the tab row) left in place;
 #   "a": the page scrolls, with the preview column sticky beside it.
 # The mode is the body's class (rp-scroll-c).  To switch to "a", set this
@@ -474,7 +474,7 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
   }
   $(document).on('shown.bs.tab', '#step', function() { step(); view(); top(); });
   // ... and another report opened (body's data-rp-id: .tpl_js); the same
-  // report's messages (an Update preview) leave the tab shown as it is
+  // report's messages (a Trial run) leave the tab shown as it is
   var shownId = null;
   new MutationObserver(function() {
     var id = document.body.getAttribute('data-rp-id');

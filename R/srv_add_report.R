@@ -832,7 +832,6 @@
     args[[a]] <- NULL
     tpl_write(id, args)
   })
-  shiny::observeEvent(input$tpl_preview, do_preview())
   # another template: the arguments of the same name kept, the others
   # dropped -- said by name before; the report's own items stay.  The
   # report's set is no argument kept or dropped: it stays the report's,
@@ -999,10 +998,10 @@
     }, places = places, param_ui = param_ui, ask = ask,
     written = c(.written_in(rv$p$spec$study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
-  # (the report's data: written; `redraw` FALSE: the cards stay as they
-  # are, a field typed in keeps its focus)
-  tpl_dc_write <- function(id, data, redraw = TRUE) {
-    p2 <- guarded(.write_report_population(rv$p, id, output = .dcard_put(rv$p$spec$outputs[[id]], data)))
+  # (the report with its own data: or analyses, `make(o)`, written; `redraw`
+  # FALSE: the cards stay as they are, a field typed in keeps its focus)
+  tpl_own_write <- function(id, make, redraw = TRUE) {
+    p2 <- guarded(.write_report_population(rv$p, id, output = make(rv$p$spec$outputs[[id]])))
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
@@ -1011,6 +1010,7 @@
     bump()
     invisible(TRUE)
   }
+  tpl_dc_write <- function(id, data, redraw = TRUE) tpl_own_write(id, function(o) .dcard_put(o, data), redraw)
   tpl_dc_row <- function(st, cid) Find(function(r) identical(r$cid, cid), st$rows)
   # one field of a card: its key written (an echo of what was drawn is no
   # change, .dcard_set())
@@ -1122,7 +1122,7 @@
       t("Required arguments are empty (the preview waits for them):"), " ",
       .tpl_field_links(items, t))
   }
-  # a preview button that would only fail while they are empty: not offered
+  # Trial run, which would only fail while they are empty, is held
   tpl_hold_btn <- function(btn, id) {
     if (length(tpl_missing_items(id))) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
   }
@@ -1371,6 +1371,9 @@
     missing_alert <- tpl_missing_alert(Filter(function(x) identical(x$step, part),
                                               tpl_field_items(tp$name, miss, prm_all)))
     none <- !any(sec_of %in% part) && is.null(dcard)
+    # (the analysis step: the report's own analyses after the arguments,
+    # R/srv_analysis_card.R)
+    added <- if (part == "ard") shiny::isolate(acard_ui(id, kind))
     # (a template with no page arguments: no card, the step is the page's)
     if (none && part == "page") return(NULL)
     # (a step the template puts nothing in: no card, the step starts
@@ -1379,7 +1382,7 @@
     # stays, to say which and why, plan 18.2)
     if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
                                     .tpl_conditions(p, id, part))) {
-      return(NULL)
+      return(added)
     }
     # (the data step: a frame a data row, the step's arguments in their
     # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
@@ -1391,7 +1394,7 @@
       return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
         class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
     }
-    bslib::card(
+    card <- bslib::card(
       class = "mb-2 border-primary",
       bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
       # (its argument rows as far apart as a card's fields: .5rem)
@@ -1406,6 +1409,7 @@
         # one is left out: plan 18.2)
         cond,
         if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step."))))
+    if (is.null(added)) card else shiny::tagList(card, added)
   }
   # ... and the template's own card, above the steps (NULL: none)
   tpl_head_make <- function(id) {
@@ -1460,7 +1464,8 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-primary",
           onclick = "Shiny.setInputValue('tpl_to_code', Math.random(), {priority: 'event'})",
-          paste0(t("Write the processing into the report"), " (tfl_template_to_spec)")),
+          title = t("Writes the template's processing into the report, to change it there (tfl_template_to_spec())."),
+          t("Write the processing")),
         shiny::div(
           class = "dropdown",
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",
@@ -1486,7 +1491,7 @@
   # PNG in the Result tab
   tpl_fig <- shiny::reactiveVal(NULL)
   # what the figure's own ARD of the preview was made from (a table's is kept
-  # by its Update preview; ard_preview_state())
+  # by its Trial run; ard_preview_state())
   tpl_fig_ard <- shiny::reactiveVal(NULL)
   # (the ARD the last preview read: read again while it stands, .preview_ard())
   tpl_fig_made <- shiny::reactiveVal(NULL)
@@ -1543,28 +1548,6 @@
   }
   # what a preview was made from; the pane says when it has changed since
   tpl_def_key <- function(id) tryCatch(.preview_print(current_study(), id), error = function(e) NULL)
-  # (Update preview refreshes what the tabs show: the tab shown stays --
-  # only the user's click, or a step opened, changes it, #1234)
-  # Update preview above the tabs (a figure's, a listing's; a table's is the ARD card's)
-  tpl_bar <- function(btn) shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar", btn)
-  output$tpl_fig_bar <- shiny::renderUI({
-    id <- current()
-    shiny::req(id, identical(report_kind(), "figure"), !is.null(.tpl_of(shiny::isolate(rv$p), id)))
-    tpl_bar(shiny::tagList(
-      tpl_hold_btn(.btn("tpl_fig_preview", t("Update preview"), class = "btn-sm btn-outline-primary py-0"), id),
-      help_tip(t(.preview_tip))))
-  })
-  output$tpl_lf_bar <- shiny::renderUI({
-    id <- current()
-    shiny::req(id, identical(report_kind(), "listing"))
-    tpl_bar(tpl_hold_btn(.btn("lf_preview_tpl", t("Update preview"), class = "btn-sm btn-outline-primary py-0"), id))
-  })
-  shiny::observeEvent(input$lf_preview_tpl, {
-    id <- current()
-    if (!identical(lf_type(), "listing")) return()
-    lf_show_preview(id)
-  })
-  shiny::observeEvent(input$tpl_fig_preview, tpl_fig_draw())
   output$tpl_fig_out <- shiny::renderUI({
     if (!identical(report_kind(), "figure")) return(NULL)
     id <- current()
@@ -1573,14 +1556,14 @@
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
     miss <- tpl_missing_items(id)
     body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
-      run_made_note(id) %||% shiny::p(class = "small text-muted", t("Update preview draws the figure."))
+      run_made_note(id) %||% shiny::p(class = "small text-muted", t("Trial run draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
     } else {
       n <- length(r$png)
       shiny::tagList(
-        if (old) shiny::p(class = "small text-warning mb-1", t("Changed: preview again")),
+        if (old) shiny::p(class = "small text-warning mb-1", t("Changed since this preview")),
         lapply(seq_len(n), function(i) shiny::tagList(
           if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
           shiny::tags$img(
@@ -1643,7 +1626,7 @@
     shiny::req(id)
     a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
-      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+      ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p, id)),
       error = function(e) paste(t("The code cannot be written yet:"), .error_text(e, t)))
     shiny::req(!is.null(code))
     paste(code, collapse = "\n")
@@ -1682,7 +1665,7 @@
       ard <- if (.report_uses_ard(rv$p, id)) {
         a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
         if (any(a$analyses$output_id %in% id)) {
-          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p, id)),
                    error = function(e) e)
         }
       }
@@ -1782,7 +1765,7 @@
     tpl_data_res(c(j$want, r))
   })
   # The analysis step's objects (#1290, 4-1-2-5): those the analysis
-  # program made at the last Update preview -- the ARD or any other --
+  # program made at the last Trial run -- the ARD or any other --
   # one shown at a time; a pick shows another one kept, nothing is run
   # (8-7-7)
   tpl_objs <- shiny::reactive({
@@ -1850,13 +1833,13 @@
       out <- "output/ard/ard.rds"
       run <- shiny::p(class = "small text-muted mb-1",
                       sprintf(t("A run saves it in the study's ARD (%s)."), out))
-      # no ARD made yet: Update preview makes it
+      # no ARD made yet: Trial run makes it
       if (.report_uses_ard(rv$p, id) && is.null(tpl_ard_of(id))) {
         return(shiny::tagList(
-          shiny::p(class = "small text-muted mb-1", t("Update preview to see the ARD this report's analyses make.")), run))
+          shiny::p(class = "small text-muted mb-1", t("Trial run shows the ARD this report's analyses make.")), run))
       }
       old <- if (tpl_ard_outdated(id)) {
-        shiny::p(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+        shiny::p(class = "small text-warning mb-1", t("Changed since: the ARD is outdated (Trial run makes it again)"))
       }
       # (the ARD's line, a code report's above its tabs: here, #1290)
       line <- tryCatch({
@@ -1872,7 +1855,7 @@
         # (its rows taken from the study's ARD: no program ran -- fetch_ard())
         if (identical(tryCatch(ard_info(current_study(), id)$made, error = function(e) NULL), "study")) {
           t("Its ARD is the study's (an official run's): the analysis program did not run here, so only the ARD is listed.")
-        } else t("Update preview lists the other objects the program makes.")
+        } else t("Trial run lists the other objects the program makes.")
       }
       shiny::tagList(old, line, .tpl_objs_ui(paste0("ard", sfx), bodies, t, note = note))
     })

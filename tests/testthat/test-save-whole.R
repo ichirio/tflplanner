@@ -213,7 +213,7 @@ test_that("the AI tab's save is told which report was held back", {
   reload <- NULL
   local_mocked_bindings(ai_server = function(id, reload_now, ...) {
     reload <<- reload_now
-    NULL
+    list(api_jobs = list(jobs = function() NULL))
   })
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()

@@ -1,11 +1,11 @@
-# "Changed: preview again" over a figure's and a listing's preview: whatever
+# "Changed since this preview" over a figure's and a listing's preview: whatever
 # it is made from has changed since, not the report's own definition only
 # (.preview_print(), R/assist.R)
 
 skip_if_quick()  # slow: it draws previews in the app's server (helper.R)
 
-panes <- list(list(id = "F-14-2-3", out = "tpl_fig_out", button = "tpl_fig_preview", drawn = "data:image/png;base64,"),
-              list(id = "L-16-2-7", out = "lf_preview_out", button = "lf_preview", drawn = "pages"))
+panes <- list(list(id = "F-14-2-3", out = "tpl_fig_out", drawn = "data:image/png;base64,"),
+              list(id = "L-16-2-7", out = "lf_preview_out", drawn = "pages"))
 for (x in panes) test_that(paste(x$id, "the note comes with the study's settings, a set, the setup and the data; not with a save or another report"), {
   id <- sample_for_add()
   shiny::testServer(server_for(id), {
@@ -14,7 +14,7 @@ for (x in panes) test_that(paste(x$id, "the note comes with the study's settings
     said <- function() {
       h <- add_html(output[[x$out]]$html)
       expect_match(h, x$drawn, fixed = TRUE)
-      grepl("Changed: preview again", h, fixed = TRUE)
+      grepl("Changed since this preview", h, fixed = TRUE)
     }
     # an edit, as the app takes one in
     edit <- function(p) {
@@ -23,7 +23,7 @@ for (x in panes) test_that(paste(x$id, "the note comes with the study's settings
       session$flushReact()
     }
     session$setInputs(target = x$id, nav = "make", step = "content", content_nav = "content")
-    suppressWarnings(suppressMessages(do.call(session$setInputs, stats::setNames(list(1), x$button))))
+    suppressWarnings(suppressMessages(press_preview(session)))
     expect_false(said())
 
     # another report's title, and a save: no note

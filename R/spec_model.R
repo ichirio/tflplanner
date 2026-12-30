@@ -83,7 +83,10 @@
     # (a code report, which names its kind's style, is its items already:
     # as tflspec's own expanding leaves it, PR-3b)
     if (!.names_template(o, study$dir)) return(o)
-    tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
+    full <- tryCatch(tflspec::tfl_template_to_spec(o, study), error = identity)
+    if (inherits(full, "error")) return(o)
+    .keep_header_cols(study$dir, o, full)
+    full
   })
   # (what the sheets cannot hold is the view's loss only: a save keeps the
   # spec's own text for whatever the edits do not change (.spec_sync()),
@@ -253,6 +256,10 @@
 # a planner with no spec yet is saved into (one read from its state:
 # import_spec_files(), write_spec(), .save_yaml_spec()) -- its copy, the
 # planner knowing no folder of its own
+# the folder of the series' copies a trial run reads in place of the study's
+# (NULL: the study's own)
+.series_override <- new.env()
+
 .planner_series <- function(planner, dir = NULL) {
   have <- .study_series_copy_of(planner)
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
@@ -260,8 +267,10 @@
   }
   if (length(have$series)) {
     .check_one_series(have$dir)
-    return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
-                own = TRUE))
+    # (a trial run's programs are made from the series card's unsaved values:
+    # its copy of the series, R/trial_run.R)
+    root <- .series_override$root %||% .series_copy_root(have$dir)
+    return(list(series = have$series, from = file.path(root, have$series), own = TRUE))
   }
   s <- planner$series %||% getOption("tflplanner.series")
   if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
