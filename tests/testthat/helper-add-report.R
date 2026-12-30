@@ -75,5 +75,7 @@ press_preview <- function(session) {
   session$setInputs(trial_run = n)
   t0 <- Sys.time()
   while (as.numeric(difftime(Sys.time(), t0, units = "secs")) < 0.3) later::run_now(0.05)
+  # (what became due while another task ran past the 0.3 s: the press's own, on a slow PC)
+  later::run_now(0)
   session$flushReact()
 }
