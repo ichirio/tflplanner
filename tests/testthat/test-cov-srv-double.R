@@ -75,8 +75,6 @@ test_that("the note above the form says what a table and a listing are; a listin
     rv <- session$userData$rv
     open_report(session, "DM", nav = "make")
     expect_match(output$lf_note$html, "This is a Table", fixed = TRUE)
-    session$setInputs(lf_preview = 1)
-    expect_true(any(grepl("Choose a Listing report", notes(), fixed = TRUE)))
     open_report(session, "L1")
     # a listing's note is the (i) of its form's heading
     expect_null(output$lf_note)

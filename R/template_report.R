@@ -1381,7 +1381,7 @@
 }
 
 # The note a required-argument error is shown in: one, replaced by the next
-# (a save and an Update preview say it once); NULL for any other error
+# (a save and a Trial run say it once); NULL for any other error
 .tpl_args_note <- "tpl_args_missing"
 .error_note_id <- function(e) {
   if (inherits(e, "tflspec_template_args_missing")) .tpl_args_note
@@ -1406,15 +1406,24 @@
 # A save that stopped, on screen: that nothing was saved (a save that stops
 # puts the files back, R/save_journal.R), the report it stopped at and the
 # argument as its card's heading names it, then the error.  `p`: the
-# planner that was not saved, `was`: as last saved.
-.save_refused_text <- function(e, p, was = NULL, t = identity) {
+# planner that was not saved, `was`: as last saved.  `asked`: for the dialog that
+# asks whether to go on (.save_held_modal()), which says itself that not all is saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL, asked = FALSE) {
   at <- .save_refused_at(conditionMessage(e), p, was)
-  lead <- if (is.null(at)) {
-    t("Nothing was saved.")
-  } else if (is.null(at$field)) {
-    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  # (`held`: this report alone was not saved, .hold_back(); it also says whose
+  # error stopped the whole save)
+  id <- held %||% at$report %||% e$refused_report
+  field <- if (!is.null(at$field)) .tpl_arg_heading(at$field, t)
+  lead <- if (is.null(id)) t("Nothing was saved.") else if (asked) {
+    if (is.null(field)) sprintf(t("Report %s can't be saved:"), id) else
+      sprintf(t("Report %s can't be saved. %s:"), id, field)
+  } else if (!is.null(held)) {
+    if (is.null(field)) sprintf(t("Report %s was not saved, the rest was:"), id) else
+      sprintf(t("Report %s was not saved, the rest was. %s:"), id, field)
+  } else if (is.null(field)) {
+    sprintf(t("Nothing was saved. Report %s:"), id)
   } else {
-    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+    sprintf(t("Nothing was saved. Report %s, %s:"), id, field)
   }
   # (the field named: what is wrong with its value, not the template and the
   # argument once more)
@@ -1639,7 +1648,7 @@ body.rp-choosing-long .rp-choosing-note.rp-long, body.rp-choosing-lost .rp-choos
   animation: rp-card-flash 1.8s ease-out 1; }
 .rp-add-menu .dropdown-menu { max-height: 60vh; overflow-y: auto; }
 /* the analysis step of a template report: its card only (the code SPEC's
-   definition, its own R program and Update preview are a code report's) */
+   definition, its own R program and Trial run are a code report's) */
 body.rp-tpl #step_ard > :not(.rp-tpl-only) { display: none !important; }
 /* room below the last card: a card added at the end can come to the top */
 .rp-builder-cards { padding-bottom: 45vh; }

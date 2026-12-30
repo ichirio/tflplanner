@@ -104,6 +104,14 @@ test_that("two people saving different parts both keep their changes", {
   expect_equal(now$planner$ard$analyses$label[1], "Age")
   expect_equal(now$planner$sheets$titles$center, "Demographics")
 
+  # the analyses of two reports, one each: both kept
+  a <- b <- base <- now
+  a$planner$ard$analyses$label[1] <- "Age at entry"
+  save_study(a, base = base)
+  b$planner$ard$analyses$label[2] <- "Sex at birth"
+  save_study(b, base = base)
+  expect_equal(open_study("F2")$planner$ard$analyses$label, c("Age at entry", "Sex at birth"))
+
   # the same part changed by both: the second save stops
   a <- open_study("F2")
   b <- open_study("F2")
@@ -113,6 +121,8 @@ test_that("two people saving different parts both keep their changes", {
   b$planner$ard$analyses$label[1] <- "Age, years"
   err <- tryCatch(save_study(b, base = base), tflplanner_conflict = function(e) e)
   expect_s3_class(err, "tflplanner_conflict")
-  expect_equal(err$parts, "ard:analyses")
+  # (the report is named, not the table its rows are in)
+  expect_equal(err$parts, "report:DM")
+  expect_match(conditionMessage(err), "since you opened the study: report DM.", fixed = TRUE)
   expect_equal(open_study("F2")$planner$ard$analyses$label[1], "Age (years)")
 })

@@ -20,7 +20,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
   st$made_by$tflspec <- "0.0.1"
   st$files[[r]] <- as.list(.spec_fingerprints(s$path)[[r]])
-  st$spec_text[["F-14-2-3"]]$lines <- as.list(bad)
+  st$text[[r]] <- as.list(bad)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   list(home = home, path = s$path, file = file.path(s$path, r), good = good, state = f)
 }
@@ -65,6 +65,8 @@ test_that("8-4-8-1: a study whose files are not read is written by no function",
   refused(save_study(mine, home = x$home, base = s))
   # its files written again from the last save: no file was changed, they are it
   refused(write_spec("SAMPLE-01", home = x$home))
+  # a trial run: refused before its folder is made
+  refused(.trial_begin(s, "T-14-1-1", NULL, "T-14-1-1", "local"))
   # read again, as after an AI's reports are taken in
   refused(.ai_reload_study("SAMPLE-01", FALSE, home = x$home))
   # a run writes the programs that are not the SPEC's: a report's, its ARD's,
@@ -160,6 +162,11 @@ test_that("8-4-8-1: in the app no way in saves a study whose files are not read,
     was <<- .su_bytes(x)
     way("a run", batch_run = 2, edit = FALSE)
     expect_null(rv$job)
+    # the builder's Trial run says the same and starts nothing (.su_bytes()
+    # would see trial/)
+    session$setInputs(nav = "make", target = "T-14-1-1")
+    way("a trial run", trial_run = 1)
+    expect_length(.trial_runs(), 0L)
     # the edit is in the draft too
     rv$p <- .su_edited(rv$saved)
     session$elapse(5000)
