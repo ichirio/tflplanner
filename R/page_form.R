@@ -316,6 +316,12 @@ $(document).on('shiny:value', function(e) {
 
 # a band's lines: the target's own editable, the others read and acted on
 .page_lines_ui <- function(sp, id, band, t, kind = NULL) {
+  # (a report's header or footer as a whole: left out, or as the layers below have it)
+  whole <- band %in% c("header", "footer") && !is.na(id) && !.is_pattern_id(id)
+  if (whole && .pgs_unset(.pgs_layers(sp, id)$own[[band]])) {
+    return(shiny::p(class = "small mb-1", t("(none: left out here)"),
+                    .pg_btn("bandon", t("Revert"), .pg_back_word(id, t), `data-band` = band)))
+  }
   d <- .pgs_lines(sp, id, band)
   blank_line <- function(r) all(is.na(unlist(r[c("left", "center", "right")])) |
                                   !nzchar(trimws(unlist(r[c("left", "center", "right")]))))
@@ -383,7 +389,8 @@ $(document).on('shiny:value', function(e) {
     shiny::tags$button(type = "button", class = "pg-act btn btn-sm btn-outline-secondary py-0",
                        `data-act` = "addline", `data-band` = band,
                        if (is.na(id) || .is_pattern_id(id)) t("Add a line") else
-                         t(.pg_add_own_line[[band]])))
+                         t(.pg_add_own_line[[band]])),
+    if (whole && nrow(d)) .pg_btn("bandoff", t("Leave out all lines here"), "!unset", `data-band` = band))
 }
 # a report's own line, the button naming its part
 .pg_add_own_line <- c(titles = "+ Add a title line for this report only",

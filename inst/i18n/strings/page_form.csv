@@ -2,6 +2,7 @@
 "(%s: %s)","（%s：%s）"
 "Change here","ここで変える"
 "Leave out here","ここでは出さない"
+"Leave out all lines here","この帳票ではすべての行を出さない"
 "Left","左"
 "Center","中央"
 "Right","右"
