@@ -8,7 +8,7 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 spec_app_study <- function() {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
   suppressMessages(new_study("SA-1", planner = p))
 }
 
@@ -51,10 +51,7 @@ test_that("written back with unsaved changes, then saved: what another session s
   s <- spec_app_study()
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv
-    row <- sheet_rows(rv$p, "titles", "T-1")
-    row$output_id <- NULL
-    row$center <- "mine"
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-1", row)
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "mine")
     # another session: T-2's description, and a report of its own
     b <- suppressMessages(open_study("SA-1"))
     base <- b
@@ -115,8 +112,7 @@ test_that("a save after an outside edit asks to load first; the same part change
   s <- spec_app_study()
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-1",
-                           data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "Mine")
     set_title(s$path, "Theirs")
     session$setInputs(save = 1)
     # not saved: the file keeps the outside edit
@@ -143,7 +139,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
     rv <- session$userData$rv
     rv$p <- .spec_set_output(rv$p, "T-TPL", .tpl_output(
       rv$p, "T-TPL", list(population = "SAF", by = "TRT01A", continuous = "AGE")))
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-TPL", data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-TPL", "titles", "1", center = "Mine")
     x <- tflspec::tfl_read_output(f)
     x$page$titles[["1"]]$center <- "Theirs"
     x$template$args$continuous <- "WEIGHT"
@@ -296,11 +292,7 @@ test_that("a file with comments saved from the app: the one before is kept, and 
   kept <- function() list.files(file.path(s$path, "spec", ".backup"), recursive = TRUE, pattern = "yml$")
   said <- function() sum(grepl("comments (# ...) in spec/outputs/T-1.yml", notes, fixed = TRUE))
   title <- function(p, id, value) {
-    row <- sheet_rows(p, "titles", id)
-    row$output_id <- NULL
-    if (!nrow(row)) row <- data.frame(line = "1", center = NA_character_)
-    row$center <- value
-    set_sheet_rows(p, "titles", id, row)
+    .pgs_set_line(p, id, "titles", "1", center = value)
   }
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv

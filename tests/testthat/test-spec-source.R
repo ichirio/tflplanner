@@ -18,8 +18,8 @@ spec_home <- function(env = parent.frame()) {
 spec_study <- function(id = "SP-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
+  p <- .pgs_set_line(p, "T-2", "titles", "1", center = "Other")
   suppressMessages(new_study(id, planner = p))
 }
 
@@ -212,8 +212,7 @@ test_that("two sessions: another's save passes the guard, an outside edit does n
   s <- spec_study()
   a <- open_study("SP-1")
   b <- open_study("SP-1")
-  b$planner <- set_sheet_rows(b$planner, "titles", "T-2",
-                              data.frame(line = "1", center = "B's"))
+  b$planner <- .pgs_set_line(b$planner, "T-2", "titles", "1", center = "B's")
   save_study(b, base = open_study("SP-1"))
   a2 <- a
   a2$planner$outputs$description[1] <- "A's"
@@ -329,8 +328,7 @@ test_that("a non-template report's unsaved cell edit is still kept", {
   base <- merge_study(home)
   id <- "T-14-1-2"
   mine <- base
-  mine$planner <- set_sheet_rows(mine$planner, "titles", id,
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(mine$planner, id, "titles", "1", center = "Mine title")
   edit_data_yml(base)
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
@@ -361,8 +359,7 @@ test_that("a report changed in the files and in the app is still a conflict", {
   base <- merge_study(home)
   id <- "T-14-1-2"
   mine <- base
-  mine$planner <- set_sheet_rows(mine$planner, "titles", id,
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(mine$planner, id, "titles", "1", center = "Mine title")
   edit_title(base, "Outside title", id = id)
   r <- merge_and_save(base, mine, home)
   expect_identical(r$m$conflicts, paste0("report:", id))
@@ -388,8 +385,7 @@ test_that("a report the files added stays, with the unsaved report kept", {
   home <- spec_home()
   base <- merge_study(home)
   mine <- base
-  mine$planner <- set_sheet_rows(base$planner, "titles", "T-14-1-3",
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(base$planner, "T-14-1-3", "titles", "1", center = "Mine title")
   o <- tflspec::tfl_read_output(report_file(base, "T-14-1-3"))
   o$id <- "T-NEW"
   tflspec::tfl_write_output(o, report_file(base, "T-NEW"))
@@ -419,8 +415,7 @@ conflict_setup <- function(home, id = "T-TPL") {
   mine <- base
   mine$planner <- .spec_set_output(base$planner, id, .tpl_output(
     base$planner, id, list(by = "TRT01A", continuous = "AGE")))
-  mine$planner <- set_sheet_rows(mine$planner, "titles", id,
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(mine$planner, id, "titles", "1", center = "Mine title")
   f <- report_file(base, id)
   o <- tflspec::tfl_read_output(f)
   o$page$titles[["1"]]$center <- "Outside title"
@@ -464,8 +459,7 @@ test_that("a plain report in a conflict is kept as before", {
   base <- merge_study(home)
   id <- "T-14-1-2"
   mine <- base
-  mine$planner <- set_sheet_rows(mine$planner, "titles", id,
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(mine$planner, id, "titles", "1", center = "Mine title")
   edit_title(base, "Outside title", id = id)
   now <- suppressMessages(reload_from_spec(base$meta$study_id, home))
   m <- .merge_studies(base, mine, now)
@@ -484,8 +478,7 @@ test_that("a report outside the conflict keeps what the merge gave it", {
   mine <- base
   mine$planner <- .spec_set_output(base$planner, "T-TP2", .tpl_output(
     base$planner, "T-TP2", list(by = "TRT01A", continuous = "HEIGHT")))
-  mine$planner <- set_sheet_rows(mine$planner, "titles", "T-TPL",
-                                 data.frame(line = "1", center = "Mine title"))
+  mine$planner <- .pgs_set_line(mine$planner, "T-TPL", "titles", "1", center = "Mine title")
   f <- report_file(base, "T-TPL")
   o <- tflspec::tfl_read_output(f)
   o$page$titles[["1"]]$center <- "Outside title"
@@ -504,7 +497,7 @@ test_that("a save that stops part way writes nothing, and the next save is not s
   o <- open_study("SP-1")
   rel <- c(report_file(s), file.path(s$path, "study.yml"))
   before <- tools::md5sum(rel)
-  o$planner <- set_sheet_rows(o$planner, "titles", "T-1", data.frame(line = "1", center = "New title"))
+  o$planner <- .pgs_set_line(o$planner, "T-1", "titles", "1", center = "New title")
   # the ARD programs cannot be written: the save stops after the spec
   # files and the report programs were written -- they are put back
   testthat::with_mocked_bindings(

@@ -1093,10 +1093,7 @@ test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on
   extra <- c("# The figures' style", "figure_style:", "  base_size: 10")
   p$spec$text[[rel]] <- c(p$spec$text[[rel]], extra)
   # an edit of a report, saved
-  d <- sheet_rows(p, "tables", "T-14-1-1")
-  d$output_id <- NULL
-  d$note <- "an edit"
-  s$planner <- set_sheet_rows(p, "tables", "T-14-1-1", d)
+  s$planner <- .spec_set_item(p, "T-14-1-1", "plan_paginate_rows", list(max_rows = 25L, split = "group_safe"))
   s <- suppressMessages(save_study(s, home = home))
   out <- readLines(file.path(s$path, rel), encoding = "UTF-8", warn = FALSE)
   at <- which(out == extra[1L])

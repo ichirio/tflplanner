@@ -365,7 +365,7 @@ test_that("set_total_column() switches a Total column on and off in both halves 
     code = c(NA, NA, NA, NA, NA, "cards::ard_tabulate(data, variables = SEX)", NA)))
   # no column variable yet
   expect_error(set_total_column(p, "T1"), "no column variable")
-  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   p <- set_total_column(p, "T1")
   tb <- sheet_rows(p, "tables", "T1")
   expect_identical(tb$total, "Total")

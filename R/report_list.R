@@ -33,7 +33,8 @@
 }
 
 # The list's rows and order from the TOC, whose entries were `was`: the
-# columns of an entry's changed keys, in the view and in the base alike
+# columns of an entry's changed keys, in the view and in the base alike (its
+# file's and its program's names: the report sheet's)
 .list_from_toc <- function(p, was) {
   now <- .toc_entries(p)
   cols <- c(label = "description", section = "section", population = "population", sets = "batches", datasets = "datasets")
@@ -50,30 +51,33 @@
     rownames(d) <- NULL
     d
   }
+  names_of <- function(x) {
+    for (id in names(now)) {
+      ch <- Filter(function(k) !identical(unlist(now[[id]][[k]]), unlist(was[[id]][[k]])), c("file", "program"))
+      if (!length(ch)) next
+      d <- sheet_rows(x, "report", id)
+      if (!nrow(d)) d <- .normalize_sheet(data.frame(output_id = id), "report")
+      for (k in ch) d[[k]] <- as.character(unlist(now[[id]][[k]]) %||% NA)
+      x <- set_sheet_rows(x, "report", id, d)
+    }
+    x
+  }
   # safe: the view's report list made again from the TOC's entries
   p$outputs <- put(p$outputs)
+  p <- names_of(p)
   # safe: and the base's with it
   if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
-  # (the report's own file and program names are the report sheet's)
-  named <- function(d) {
-    for (id in intersect(names(now), d$output_id)) {
-      for (k in c("file", "program")) {
-        v <- now[[id]][[k]]
-        if (!identical(v, was[[id]][[k]])) d[[k]][d$output_id %in% id] <- v %||% NA_character_
-      }
-    }
-    d
-  }
-  # safe: the two cells of the view's report rows, as the TOC entry says them
-  p$sheets$report <- named(p$sheets$report)
-  if (!is.null(p$spec$base)) p$spec$base$sheets$report <- named(p$spec$base$sheets$report)
+  if (!is.null(p$spec$base)) p$spec$base <- names_of(p$spec$base)
   p
 }
 
-# ... and a report's that was not in it: all its entry says
+# ... and a report's that was not in it: all its entry says, but its set: the list
+# has the one its data say (tflspec's .planner_set(), .spec_set_output() gave it)
 .list_new_report <- function(p, id) {
   e <- .toc_entries(p)
-  .list_from_toc(p, e[setdiff(names(e), id)])
+  was <- e
+  was[[id]] <- e[[id]]["population"]
+  .list_from_toc(p, was)
 }
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)

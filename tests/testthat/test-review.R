@@ -148,7 +148,8 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
     population_id = c("SAF", "ENR", "SAF"), by = "TRT01A",
     variables = c("AGE", "AGE", "AGE")), "analyses")
   p$outputs$datasets[p$outputs$output_id == "T1"] <- "ADSL | ADXX"
-  p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
+  p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
+  p$outputs$population[match(c("T1", "T2"), p$outputs$output_id)] <- c("SAF", "FAS")
   r <- review_problems(p, lang = "en")
   # T2: no title, no analyses, its analysis set unknown
   expect_true(.has(r, "R01", "T2", "titles"))
@@ -177,7 +178,7 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   p3 <- p
   p3$outputs <- rbind(p3$outputs, p3$outputs[p3$outputs$output_id == "T1", ])
   expect_true(.has(review_problems(p3, lang = "en"), "R02", "T1"))
-  p4 <- set_sheet_rows(p, "report", "T2", data.frame(file = "T1.rtf"))
+  p4 <- .set_toc_key(p, "file", list(T2 = "T1.rtf"))
   expect_true(.has(review_problems(p4, lang = "en"), "R07", "T2", "report", "T2", "file"))
   # output_id narrows
   expect_true(all(review_problems(p, output_id = "T2", lang = "en")$output_id == "T2"))
@@ -391,8 +392,8 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one", population = "SAF")
   p <- add_output(p, "T2", type = "table", description = "two", population = "SAF")
-  p <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{OUTPUT_TITLE}"))
-  p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
+  p <- .pgs_set_line(p, NA, "header", "1", center = "{OUTPUT_TITLE}")
+  p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
   testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {
     c(OUTPUT_LABEL = paste("Table", output_id), OUTPUT_TITLE = if (output_id == "T1") "Age" else "")
   }, .package = "tflspec")
@@ -404,7 +405,7 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   expect_true(rd("T1"))
   expect_false(rd("T2"))
   # (a study header without {OUTPUT_TITLE}: no report's tokens read at all)
-  p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
+  p2 <- .pgs_set_line(p, NA, "header", "1", center = "{STUDY_ID}")
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
 })

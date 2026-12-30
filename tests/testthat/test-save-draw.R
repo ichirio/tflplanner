@@ -122,7 +122,7 @@ test_that("what another session saved meanwhile is drawn", {
     })
     session$setInputs(save = 1L)
     other <- suppressMessages(open_study(s$path))
-    other$planner <- set_sheet_rows(other$planner, "titles", ids[2L], data.frame(line = "1", center = "Theirs"))
+    other$planner <- .pgs_set_line(other$planner, ids[2L], "titles", "1", center = "Theirs")
     suppressMessages(save_study(other))
     rv$p <- title(rv$p, ids[1L], "Mine")
     session$flushReact()

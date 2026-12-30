@@ -45,8 +45,7 @@ test_that("a header row with no line number stays through a code list edit, with
     grid_edit2(session, output, "hot_header", 1L, list(left = "Typed"))
     grid_edit2(session, output, "hot_page", 1L, list(margin_top_in = "1.75"))
     # (a width the report's object does not have yet)
-    rv$p <- set_sheet_rows(rv$p, "columns", "T1",
-                           data.frame(column = "row_label", rel_width = "3.5"))
+    rv$p <- .spec_set_item(rv$p, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   }, c("header", "page", "columns"))
   expect_identical(got$header$left, "Typed")
   expect_identical(got$page$margin_top_in, "1.75")
@@ -66,7 +65,7 @@ test_that("header rows stay through a code list edit while the page header is of
 test_that("the Total column, on and off, leaves a note typed on another sheet", {
   local_home()
   p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
-  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   s <- new_study("S1", planner = rows_planner(p))
   typed <- set_sheet_rows(s$planner, "columns", "T1",
                           data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
@@ -88,7 +87,7 @@ test_that("what was typed stays through an open of a report that takes a study l
   s$planner <- .spec_set_output(s$planner, r, o)
   suppressMessages(save_study(s))
   s <- suppressMessages(open_study(id))
-  p <- set_sheet_rows(s$planner, "header", r, data.frame(left = "Typed"))
+  p <- .pgs_set_line(s$planner, r, "header", "1", left = "Typed")
   s$planner <- set_sheet_rows(p, "columns", r,
                               data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
   suppressMessages(save_study(s))

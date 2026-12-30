@@ -342,8 +342,7 @@ test_that("unregistering and registering again gives the study back as it was", 
   }
   s <- suppressMessages(new_study("UR-1", title = "Kept"))
   s$planner <- add_output(s$planner, "T-1", type = "table")
-  s$planner <- set_sheet_rows(s$planner, "titles", "T-1",
-                              data.frame(line = "1", center = "My title"))
+  s$planner <- .pgs_set_line(s$planner, "T-1", "titles", "1", center = "My title")
   s$planner$setup <- "library(dplyr)"
   s <- suppressMessages(save_study(s, home = home))
   s$planner$outputs$description[1] <- "second save"

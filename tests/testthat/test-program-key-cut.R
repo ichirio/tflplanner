@@ -11,7 +11,7 @@ test_that("one report's row edited: only that report's definition md5 moves", {
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
   expect_identical(.program_def_md5(q, "T-B"), b0)
   # (a sheet's row of T-A too)
-  r <- set_sheet_rows(q, "tables", "T-A", data.frame(cols = "TRT01A", rows = "group = variable"))
+  r <- .spec_set_item(q, "T-A", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   expect_identical(.program_def_md5(r, "T-B"), b0)
 })
 
