@@ -112,3 +112,70 @@ test_that("the starting writes (fill, presets) leave a note typed on another she
                 add_preset(typed, "T1", names(header_presets())[1L]))
   for (x in wrote) expect_identical(sheet_rows(x, "columns", "T1")$note, "Typed")
 })
+
+# the grids drawn again from the report, as when they are opened again (a
+# test's grid does not keep what was typed into it, a browser's does)
+again <- function(session, rv) {
+  rv$ver <- shiny::isolate(rv$ver) + 1
+  session$flushReact()
+}
+
+# a study of one table with a list of SEX, its "All code lists..." grid open
+code_grid <- function(run, env = parent.frame()) {
+  local_home(env)
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = c("F", "M"),
+                                        label = c("Female", "Male"), order = c("1", "2")))
+  new_study("S1", planner = p)
+  shiny::testServer(server_for("S1"), {
+    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(cl21_open = 1, cl21_all = TRUE)
+    run(session, output, session$userData$rv)
+  })
+}
+saved_and_opened <- function(rv) {
+  st <- rv$study
+  st$planner <- rv$p
+  suppressMessages(save_study(st))
+  suppressMessages(open_study("S1"))$planner
+}
+
+test_that("a note typed on a code list row stays: the grid opened again, a label edit, a save", {
+  code_grid(function(session, output, rv) {
+    grid_edit2(session, output, "cl21_hot", 1L, list(note = "Typed"))
+    expect_identical(sheet_rows(rv$p, "codelists", "T1")$note, c("Typed", NA))
+    again(session, rv)
+    expect_match(output$cl21_hot, "Typed", fixed = TRUE)
+    grid_edit2(session, output, "cl21_hot", 2L, list(label = "Man"))
+    d <- sheet_rows(saved_and_opened(rv), "codelists", "T1")
+    expect_identical(d$label, c("Female", "Man"))
+    expect_identical(d$note, c("Typed", NA))
+    # and taken away again
+    again(session, rv)
+    grid_edit2(session, output, "cl21_hot", 1L, list(note = ""))
+    expect_identical(sheet_rows(rv$p, "codelists", "T1")$note, c(NA_character_, NA))
+  })
+})
+
+test_that("a row whose value is cleared stays on the screen, not in the list, until the value comes", {
+  code_grid(function(session, output, rv) {
+    grid_edit2(session, output, "cl21_hot", 1L, list(value = ""))
+    d <- sheet_rows(rv$p, "codelists", "T1")
+    expect_identical(d$value, c(NA, "M"))
+    expect_identical(d$label, c("Female", "Male"))
+    expect_identical(vapply(.spec_output(rv$p, "T1")$codelists$SEX, `[[`, "", "value"), "M")
+    expect_identical(sheet_rows(saved_and_opened(rv), "codelists", "T1")$label, c("Female", "Male"))
+    again(session, rv)
+    grid_edit2(session, output, "cl21_hot", 1L, list(value = "F"))
+    l <- .spec_output(rv$p, "T1")$codelists$SEX
+    expect_identical(vapply(l, `[[`, "", "value"), c("F", "M"))
+    expect_identical(vapply(l, `[[`, "", "label"), c("Female", "Male"))
+    # every value cleared: no list of the variable is left in the report
+    again(session, rv)
+    grid_edit2(session, output, "cl21_hot", 1L, list(value = ""))
+    again(session, rv)
+    grid_edit2(session, output, "cl21_hot", 2L, list(value = ""))
+    expect_identical(sheet_rows(rv$p, "codelists", "T1")$label, c("Female", "Male"))
+    expect_length(.spec_output(rv$p, "T1")$codelists, 0L)
+  })
+})

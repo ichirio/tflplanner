@@ -24,6 +24,7 @@
       next
     }
     k <- k[!is.na(rows$value[k])]
+    if (!length(k)) next
     # (an order that is no number -- text typed into the grid, a blank -- sorts last: no warning wanted)
     o <- suppressWarnings(as.numeric(if ("order" %in% names(rows)) rows$order[k] else NA))  # safe: a typed non-number is wanted as NA
     k <- k[order(is.na(o), o, seq_along(k))]
@@ -75,7 +76,19 @@
   p <- .spec_ensure(p)
   o <- .spec_output(p, id)
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
+  # (a cell cleared in a grid comes as "": no variable, no value)
+  for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA
   cl <- .codelists_keep_keys(.codelists_to_object(rows), o$codelists, names(rows))
   o$codelists <- if (length(cl)) cl else NULL
-  .spec_set_output(p, id, o, changes_only = TRUE)
+  p <- .spec_set_output(p, id, o, changes_only = TRUE)
+  # What the object cannot hold stays on the screen, as next keeps it, and is
+  # never read back into the object: a row's note, and a row whose value is not
+  # there yet (then the rows are shown as they came).
+  d <- if (anyNA(rows$variable) || anyNA(rows$value)) rows else {
+    d <- sheet_rows(p, "codelists", id)
+    .codelist_carry(d[names(d) != "note"], rows, "note")
+  }
+  p <- set_sheet_rows(p, "codelists", id, d)
+  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
+  p
 }
