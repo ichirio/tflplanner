@@ -7,7 +7,7 @@ lf_home <- function(env = parent.frame()) {
 }
 
 lf_planner <- function() {
-  p <- add_output(new_planner(), "L1", type = "listing")
+  p <- add_output(program_planner(), "L1", type = "listing")
   p <- add_output(p, "F1", type = "figure")
   p$ard$datasets <- .normalize_ard_sheet(data.frame(
     dataset = c("ADAE", "ADSL", "AE"), level = c("ADaM", "ADaM", "SDTM"),

@@ -53,9 +53,7 @@ cl_study <- function(id, file = TRUE) {
   sp <- file.path(s$path, "spec")
   # (a study with no lists has `{}` for its defaults.yml: no key can follow it)
   dflt <- file.path(sp, "defaults.yml")
-  x <- if (file.exists(dflt)) readLines(dflt, encoding = "UTF-8", warn = FALSE) else {
-    paste0("spec_version: ", tflspec::.spec_version)
-  }
+  x <- spec_file_lines(dflt)
   x <- x[!grepl("^[{][}][[:space:]]*$", x)]
   writeLines(c(x, "codelists:", "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]"),
              dflt, useBytes = TRUE)

@@ -1,12 +1,3 @@
-# A planner of no study has no study id: a report program needs the tokens its
-# page's header says, {STUDY_ID} and the sample standard's COMPANY and STATUS
-with_study_id <- function(p) {
-  p$sheets$tokens <- rbind(p$sheets$tokens, .normalize_sheet(
-    data.frame(output_id = NA_character_, name = "STUDY_ID", value = "S1"), "tokens"))
-  p
-}
-program_planner <- function() with_study_id(with_sample_tokens(new_planner()))
-
 test_that("a table program writes out its plan and report (its data not saved) and parses", {
   skip_on_cran()
   p <- with_study_id(books_study_planner())
