@@ -24,7 +24,7 @@
 # that does it: on open and reload (.spec_attach()), and wherever the study's
 # lists change in memory.
 .spec_codelist_refs <- function(p) {
-  if (is.null(p$spec) || is.null(p$sheets$codelists)) return(p)
+  if (is.null(p$spec) || is.null(sheet_rows(p, "codelists", ""))) return(p)
   for (id in names(p$spec$outputs)) {
     o <- p$spec$outputs[[id]]
     refs <- names(o$codelists)[vapply(o$codelists, tflspec::.cl_is_ref, NA)]
