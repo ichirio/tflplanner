@@ -18,7 +18,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   .write_report_population(p, id, NULL, output = .tpl_output(p, id, utils::modifyList(.tpl_of(p, id)$args, list(...))))
 }
 .ts_lines <- function(s, id) readLines(file.path(s$path, "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8")
-.ts_title <- function(p, text) set_sheet_rows(p, "titles", "T-14-1-3", data.frame(line = "1", center = text))
+.ts_title <- function(p, text) .pgs_set_line(p, "T-14-1-3", "titles", "1", center = text)
 km <- "F-14-2-3"
 
 test_that("a template's argument, a template report added and one taken out by another session stay", {

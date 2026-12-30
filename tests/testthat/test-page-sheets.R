@@ -71,7 +71,7 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
   skip_on_cran()
   # (the header is the study's copy of its series' standard page,
   # tflspec#1078: the test series' prints {OUTPUT_TITLE})
-  p <- set_page_token(pg_reports_planner(), "T1", "OUTPUT_TITLE", "Demographics")
+  p <- .pgs_set_token(pg_reports_planner(), "T1", "OUTPUT_TITLE", "Demographics")
   h <- as.character(.page_form_ui(p, "T1", identity))
   expect_match(h, "The header prints {OUTPUT_TITLE}: Demographics", fixed = TRUE)
   expect_match(h, 'data-name="OUTPUT_TITLE"', fixed = TRUE)
@@ -111,7 +111,7 @@ test_that("a report's information: one store each, back to its default", {
   p <- .set_report_info(p, "T1", "OUTPUT_TITLE", "")
   expect_false("OUTPUT_TITLE" %in% page_tokens_from(p, "T1")$name)
   # the section: the report list's; a row the TOC wrote before goes
-  p <- set_page_token(p, "T1", "OUTPUT_SECTION", "14.1")
+  p <- .pgs_set_token(p, "T1", "OUTPUT_SECTION", "14.1")
   p <- .set_report_info(p, "T1", "OUTPUT_SECTION", "14.1 Demographics")
   expect_identical(p$outputs$section, "14.1 Demographics")
   expect_false("OUTPUT_SECTION" %in% page_tokens_from(p, "T1")$name)
@@ -167,7 +167,7 @@ test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set
   # not written to the planner's sheets
   expect_false("OUTPUT_POPULATION" %in% page_tokens_from(p, "T1")$name)
   # a row (the TOC's, typed) wins
-  r <- .with_population_tokens(set_page_token(p, "T1", "OUTPUT_POPULATION", "Safety Analysis Set"))
+  r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_POPULATION", "Safety Analysis Set"))
   expect_identical(page_tokens_from(r, "T1")$value, "Safety Analysis Set")
   # the report's tokens as the program has them
   p$sheets$header <- .normalize_sheet(data.frame(output_id = NA, line = "1",
@@ -182,7 +182,7 @@ test_that("{OUTPUT_SECTION} by default the report's section; a row wins", {
   q <- .with_population_tokens(p)
   d <- page_tokens_from(q, "T1")
   expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1 Demographics")
-  r <- .with_population_tokens(set_page_token(p, "T1", "OUTPUT_SECTION", "14.1"))
+  r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_SECTION", "14.1"))
   d <- page_tokens_from(r, "T1")
   expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1")
 })
@@ -190,13 +190,13 @@ test_that("{OUTPUT_SECTION} by default the report's section; a row wins", {
 test_that("the page's grids are drawn while their box is open, as the rows are then", {
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
-  p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
+  p <- .pgs_set_line(p, "T1", "titles", "1", left = "Table 1")
   new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")
     expect_error(output$hot_titles, class = "shiny.silent.error")
-    rv$p <- set_sheet_rows(rv$p, "titles", "T1", data.frame(line = "1", left = "Changed"))
+    rv$p <- .pgs_set_line(rv$p, "T1", "titles", "1", left = "Changed")
     session$setInputs(page_sheets_open = TRUE)
     expect_match(as.character(output$hot_titles), "Changed", fixed = TRUE)
     session$setInputs(page_sheets_open = FALSE)

@@ -67,7 +67,7 @@ test_that("taken in again: the TOC's lines updated, lines edited here asked abou
   t2$center[1] <- "Subject disposition (edited)"
   t2$output_id <- NULL
   x <- .toc_put_lines(x, "T-2", list(titles = t2))
-  x <- set_page_token(x, "T-1", "ANALYSIS_TYPE", "Interim")
+  x <- .pgs_set_token(x, "T-1", "ANALYSIS_TYPE", "Interim")
   # the new TOC: T-1's title changed and a footnote dropped, T-2's title
   # changed, T-3 gone, T-4 new
   sp2 <- tflspec::tfl_read_toc(toc_file(c(

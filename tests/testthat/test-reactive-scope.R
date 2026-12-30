@@ -42,14 +42,12 @@ test_that("a table's cell edited: the ARD state and the report list are not work
     r0 <- n$rows
     expect_gt(r0, 0L)
     # a table sheet: neither
-    rv$p <- set_sheet_rows(rv$p, "tables", "T1",
-                           data.frame(cols = "TRT01A", label = "Edited"))
+    rv$p <- .spec_set_item(rv$p, "T1", "table_plan", list(cols = "TRT01A", label = "Edited"))
     session$flushReact()
     expect_identical(n$ard, a0)
     expect_identical(n$rows, r0)
     # a title: the list shows it (not the ARD state)
-    rv$p <- set_sheet_rows(rv$p, "titles", "T1",
-                           data.frame(line = "1", center = "A title"))
+    rv$p <- .pgs_set_line(rv$p, "T1", "titles", "1", center = "A title")
     session$flushReact()
     expect_identical(n$ard, a0)
     expect_gt(n$rows, r0)
@@ -100,8 +98,7 @@ test_that("a save writes only the files of the YAML spec whose text changed", {
   md5 <- function() unname(tools::md5sum(c(t1, t2)))
   m0 <- md5()
   # a table's cell of T1: its file only
-  s$planner <- set_sheet_rows(s$planner, "tables", "T1",
-                              data.frame(cols = "TRT01A", label = "Edited"))
+  s$planner <- .spec_set_item(s$planner, "T1", "table_plan", list(cols = "TRT01A", label = "Edited"))
   s <- save_study(s)
   m1 <- md5()
   expect_false(identical(m1[1], m0[1]))
@@ -109,8 +106,7 @@ test_that("a save writes only the files of the YAML spec whose text changed", {
   expect_identical(s$files$status[match(c(t1, t2), s$files$file)],
                    c("written", "unchanged"))
   # a title of T2: its file only
-  s$planner <- set_sheet_rows(s$planner, "titles", "T2",
-                              data.frame(line = "1", center = "A title"))
+  s$planner <- .pgs_set_line(s$planner, "T2", "titles", "1", center = "A title")
   s <- save_study(s)
   m2 <- md5()
   expect_identical(m2[1], m1[1])

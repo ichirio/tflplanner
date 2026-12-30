@@ -218,8 +218,9 @@ test_that("a report's code lists, as lines and the values they lack", {
 
 test_that("step 2: a variable's label is the variables sheet's, the code lists give none", {
   p <- cl_planner()
-  p <- set_sheet_rows(p, "variables", "T1", data.frame(
-    variable = c("SEX", "AGE"), label = c(NA, "Age"), order = c("1", "2")))
+  p <- .spec_set_items(p, "T1", list(
+    list(fn = "plan_levels", args = list(variable = c("SEX", "AGE"))),
+    list(fn = "plan_labels", args = list(variable = list(AGE = "Age")))))
   p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = "F", label = "Female"))
   st <- builder_read(p, "T1")
   v <- st$variables
@@ -308,7 +309,7 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
   d <- sheet_rows(p, "codelists", "T1")
   d$output_id <- NULL
   d$note[1L] <- "kept"
-  p <- set_sheet_rows(p, "codelists", "T1", d)
+  p <- .spec_put_codelists(p, "T1", d)
   p <- set_codelist(p, "T1", data.frame(variable = "AEDECOD", value = "DRY EYE", label = "Dry eyes"))
   expect_identical(sheet_rows(p, "codelists", "T1")$note[1L], "kept")
   # copied into another report: with it
@@ -413,7 +414,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
   d <- sheet_rows(s$planner, "codelists", "T1")
   d$output_id <- NULL
   d$label[2L] <- "Blurred vision"
-  s$planner <- set_sheet_rows(s$planner, "codelists", "T1", d)
+  s$planner <- .spec_put_codelists(s$planner, "T1", d)
   s <- suppressMessages(save_study(s))
   s <- suppressMessages(open_study("CS"))
   d <- sheet_rows(s$planner, "codelists", "T1")

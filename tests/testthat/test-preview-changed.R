@@ -27,7 +27,7 @@ for (x in panes) test_that(paste(x$id, "the note comes with the study's settings
     expect_false(said())
 
     # another report's title, and a save: no note
-    edit(set_sheet_rows(rv$p, "titles", "T-14-1-3", data.frame(line = "1", center = "Another title")))
+    edit(.pgs_set_line(rv$p, "T-14-1-3", "titles", "1", center = "Another title"))
     expect_false(said())
     suppressWarnings(suppressMessages(session$setInputs(save = 1)))
     expect_identical(sheet_rows(open_study(id)$planner, "titles", "T-14-1-3")$center, "Another title")
@@ -62,10 +62,7 @@ test_that("a figure that reads a table's ARD: the table's analyses are what it i
   p <- s$planner
   tab <- p$ard$analyses$output_id[1L]
   fig <- "F-14-2-3"
-  r <- sheet_rows(p, "report", fig)
-  r$output_id <- NULL
-  r$ard_source <- paste0("table:", tab)
-  p <- set_sheet_rows(p, "report", fig, r)
+  p <- set_fig_ard_source(p, fig, paste0("table:", tab))
   s$planner <- p
   expect_identical(.fig_ard_source(p, fig), list(kind = "table", id = tab))
   a <- .preview_print(s, fig)
