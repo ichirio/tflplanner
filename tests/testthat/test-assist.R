@@ -83,13 +83,45 @@ test_that("fill_variables() and fill_tables() fill from the metadata", {
   expect_equal(sheet_rows(q, "variables", "AE")$variable, "TRTA")
 })
 
+test_that("a preset changes only its own part of the header and of rows with conditions", {
+  p <- add_output(new_planner(), "DM")
+  item <- function(p, fn) Filter(function(it) identical(it$fn, fn), .spec_output(p, "DM")$content)[[1L]]$args
+  p <- .builder_item_write(p, "DM", "plan_col_header",
+                           list(values = list(n = "SAF"), header_sep = "__", col_header_align = "center"))
+  p <- add_preset(p, "DM", "Arm (N=n) n (%)")
+  h <- item(p, "plan_col_header")
+  expect_identical(h[c("values", "header_sep", "col_header_align")],
+                   list(values = list(n = "SAF"), header_sep = "__", col_header_align = "center"))
+  expect_length(h$header, 2L)
+
+  p <- .builder_item_write(p, "DM", "plan_cells", list(continuous = tflspec::tfl_call(
+    "cell_rows", list(n = "{N}", "Mean (SD)" = "{mean} ({sd})"))))
+  p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
+  ct <- item(p, "plan_cells")$continuous
+  expect_s3_class(ct, "tfl_call")
+  expect_identical(ct$fn, "cell_rows")
+  expect_setequal(names(ct$args), c("n", "Mean (SD)", "Median", "Min, Max"))
+})
+
+test_that("fill_variables() leaves a heading written as an argument of its own", {
+  skip_on_cran()
+  m <- ard_meta(dm_ard())
+  m$variables$label[m$variables$variable == "AGE"] <- "Age"
+  p <- add_output(new_planner(), "DM")
+  p <- .builder_item_write(p, "DM", "plan_labels", list(AGE = "Age (years)"))
+  p <- fill_variables(p, "DM", m)
+  v <- builder_read(p, "DM")$variables
+  expect_identical(v$label[v$variable == "AGE"], "Age (years)")
+})
+
 test_that("presets add cells and replace the column header", {
   p <- add_output(new_planner(), "DM")
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
   p <- add_preset(p, "DM", "Categorical: n (%)", variable = "SEX")
   pc <- function(p) Filter(function(it) identical(it$fn, "plan_cells"), .spec_output(p, "DM")$content)[[1L]]$args
   expect_equal(names(pc(p)$continuous), c("n", "Mean (SD)", "Median", "Min, Max"))
-  expect_true("SEX" %in% names(pc(p)))
+  # a preset with no row names: the variable's one template, as the builder writes it
+  expect_identical(pc(p)$SEX, "{n:.0f} ({p:.1f%})")
   # the same preset twice does not duplicate its rows
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
   expect_equal(length(pc(p)$continuous), 4L)

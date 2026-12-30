@@ -485,8 +485,10 @@ fill_variables <- function(x, output_id, meta,
   .stop_part(output_id)
   its <- builder_items(x, output_id, meta)
   lv <- .builder_args(its, "plan_levels") %||% list()
-  heads <- .builder_args(its, "plan_labels")[["variable"]] %||% list()
-  heads <- as.list(heads)
+  lb <- .builder_args(its, "plan_labels") %||% list()
+  heads <- as.list(lb[["variable"]] %||% list())
+  # (a heading written as an argument of its own, plan_labels(AGE = ), is given too)
+  said <- names(Filter(.label_is_heading, lb))
   ord <- unlist(lv[["variable"]])
   lv[["variable"]] <- NULL
   was <- list(lv = lv, heads = heads, ord = ord)
@@ -511,13 +513,13 @@ fill_variables <- function(x, output_id, meta,
   for (i in seq_len(nrow(want))) {
     w <- want[i, ]
     v <- w$variable
-    given <- v %in% c(names(lv), names(heads), as.character(ord))
+    given <- v %in% c(names(lv), names(heads), said, as.character(ord))
     hit <- !given
     if (is.null(lv[[v]]) && !is.na(w$levels)) {
       lv[[v]] <- as.list(.split_bar(w$levels))
       hit <- TRUE
     }
-    if (is.null(heads[[v]]) && !is.na(w$label)) {
+    if (!v %in% c(names(heads), said) && !is.na(w$label)) {
       heads[[v]] <- w$label
       hit <- TRUE
     }
@@ -530,7 +532,6 @@ fill_variables <- function(x, output_id, meta,
     set[[length(set) + 1L]] <- list(fn = "plan_levels", args = lv)
   }
   if (!identical(heads, was$heads)) {
-    lb <- .builder_args(its, "plan_labels") %||% list()
     lb[["variable"]] <- heads
     set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
   }
@@ -667,19 +668,27 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
     pc <- .builder_args(builder_items(x, output_id), "plan_cells") %||% list()
     for (v in unique(new$variable)) {
       r <- new[new$variable %in% v, , drop = FALSE]
-      rows <- stats::setNames(lapply(seq_len(nrow(r)), function(i)
-        .with_digits(r$template[i], .row_digits(r$template[i], r$digits[i]))), r$row)
-      old <- pc[[v]]
+      rows <- lapply(seq_len(nrow(r)), function(i)
+        .with_digits(r$template[i], .row_digits(r$template[i], r$digits[i])))
+      # (no row names: the variable's one template)
+      if (all(is.na(r$row))) {
+        pc[[v]] <- rows[[1L]]
+        next
+      }
+      names(rows) <- r$row
+      # (rows with conditions are cell_rows(): its rows are its arguments)
+      call <- inherits(pc[[v]], "tfl_call")
+      old <- if (call) pc[[v]]$args else pc[[v]]
       keep <- if (is.list(old) && !is.null(names(old)) && all(nzchar(names(old)))) old else list()
-      pc[[v]] <- c(keep[!names(keep) %in% names(rows)], rows)
+      rows <- c(keep[!names(keep) %in% names(rows)], rows)
+      if (call) pc[[v]]$args <- rows else pc[[v]] <- rows
     }
     return(.spec_set_item(x, output_id, "plan_cells", pc, changes_only = TRUE))
   }
   if (preset %in% names(header_presets())) {
-    rows <- .normalize_sheet(header_presets()[[preset]], "col_header")
-    # (the report's own column header replaces the default one whole)
-    return(.spec_set_item(x, output_id, "plan_col_header", list(header = .header_list(rows)),
-                          changes_only = TRUE))
+    # (the report's header lines replaced whole, the card's other arguments kept)
+    w <- .builder_header_write(builder_items(x, output_id), list(header = preset))
+    return(if (is.null(w)) x else .spec_set_items(x, output_id, list(w), changes_only = TRUE))
   }
   stop("No preset '", preset, "'.", call. = FALSE)
 }
