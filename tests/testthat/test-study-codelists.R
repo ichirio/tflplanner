@@ -28,7 +28,7 @@ cl_planner <- function() {
     method = c("categorical", "continuous"), population_id = "SAF",
     by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+  rows_planner(p)
 }
 
 # A study of the YAML spec, in step with its files, with: DM and DM2
@@ -43,6 +43,7 @@ cl_study <- function(id, file = TRUE) {
   a[3, c("output_id", "analysis_id", "method", "population_id", "variables")] <-
     c("DM", "SEX", "categorical", "SAF", "SEX")
   p$ard$analyses <- .normalize_ard_sheet(a, "analyses")
+  p <- rows_planner(p)
   p <- copy_output(p, "DM", "DM2")
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
@@ -52,7 +53,9 @@ cl_study <- function(id, file = TRUE) {
   sp <- file.path(s$path, "spec")
   # (a study with no lists has `{}` for its defaults.yml: no key can follow it)
   dflt <- file.path(sp, "defaults.yml")
-  x <- readLines(dflt, encoding = "UTF-8", warn = FALSE)
+  x <- if (file.exists(dflt)) readLines(dflt, encoding = "UTF-8", warn = FALSE) else {
+    paste0("spec_version: ", tflspec::.spec_version)
+  }
   x <- x[!grepl("^[{][}][[:space:]]*$", x)]
   writeLines(c(x, "codelists:", "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]"),
              dflt, useBytes = TRUE)
@@ -259,7 +262,7 @@ test_that("a study with no rounding line and no define.xml: the console's ARD is
 })
 
 test_that("no spec: the sheet's lists as they are", {
-  p <- cl_planner()
+  p <- .empty_view()
   expect_null(.study_codelists(p))
   # (a planner of no study spec has its rows in the view only: set_codelist() makes the spec, so the rows are put in)
   p$sheets$codelists <- data.frame(output_id = "DM", variable = "SEX", value = c("F", "M"), label = NA_character_,
