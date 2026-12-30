@@ -1482,7 +1482,7 @@
     }
     tryCatch(switch(scope,
       report = ard_program_code(a, id, dir = rv$study$path,
-                                codelists = .study_codelists(rv$p)),
+                                codelists = .study_codelists(rv$p, id)),
       setup = {
         # (the study's setup, whose ARD section every ARD program uses)
         i <- .study_setup_inputs(rv$p)
