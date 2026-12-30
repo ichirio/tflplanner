@@ -28,6 +28,6 @@ that runs them into a batch folder.  \code{autoexec_all_code()} is
 \code{\link[=ard_autoexec_code]{ard_autoexec_code()}} and \code{\link[=autoexec_code]{autoexec_code()}}.
 }
 \examples{
-x <- add_output(new_planner(), "T-14-1-1", type = "table")
+x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 head(batch_code(x), 5)
 }

@@ -32,7 +32,8 @@ a listing's row (its \code{population_id}); in the study's YAML spec, a
 figure's and a listing's data (\code{data: population}), a table's subjects
 rows or its template's set argument (never \verb{common:}), and the report's
 TOC line with it.
-
+}
+\details{
 Taking the set off (\code{NA}) stops, with nothing changed, when it could not be
 put back as it was -- more than one data or analysis of the report carry it, or the
 report has data of another set too: change the set of each data instead --

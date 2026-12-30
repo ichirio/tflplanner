@@ -28,7 +28,7 @@ old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: the spec is written and each report read back)
-x <- add_output(new_planner(), "F-1", type = "figure")
+x <- add_output(new_planner(series = "tflspec_v1"), "F-1", type = "figure")
 check_planner(x)  # one row a report: ok, and the message when not
 }
 options(old)

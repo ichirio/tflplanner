@@ -28,7 +28,7 @@
 #' @return `step_code()`: the code or `NA`; `report_datasets()`: the
 #'   names; the setters: `x`.
 #' @examples
-#' p <- add_output(new_planner(), "F-1", type = "figure")
+#' p <- add_output(new_planner(series = "tflspec_v1"), "F-1", type = "figure")
 #' p <- set_report_datasets(p, "F-1", c("ADSL", "ADVS"))
 #' p <- set_step_code(p, "F-1", "content",
 #'                    "content <- ggplot2::ggplot(advs) + ggplot2::geom_point()")

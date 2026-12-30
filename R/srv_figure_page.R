@@ -680,7 +680,7 @@
       page_write(guarded(.pgs_set_token(p, id, e$name, .pgs_token_value(e$value))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(.set_report_info_spec(p, id, e$name, if (nzchar(v)) v else NA_character_)))
+      page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))
     }
   })
   shiny::observeEvent(input$pg_act, {

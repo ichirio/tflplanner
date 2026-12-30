@@ -40,7 +40,7 @@ test_that("an analysis's edit stays when something else of the study changes bef
     rv$p <- set_study_token(rv$p, "ZZTOK", "v1")
     session$elapse(500)
     expect_true(still(output, n))
-    rv$p <- .set_report_info_spec(rv$p, "T-14-1-4", "OUTPUT_LABEL", "Another label")
+    rv$p <- .set_report_info(rv$p, "T-14-1-4", "OUTPUT_LABEL", "Another label")
     session$elapse(500)
     expect_true(still(output, n))
     rv$p <- set_page_arg(rv$p, "T-14-1-3", "rtf_page", "margin_left_in", "0.7")

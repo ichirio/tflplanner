@@ -473,7 +473,7 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #' \donttest{
 #' if (requireNamespace("cards", quietly = TRUE)) {
 #'   ard <- cards::ard_categorical(cards::ADSL, by = "ARM", variables = "AGEGR1")
-#'   x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#'   x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #'   x <- fill_variables(x, "T-14-1-1", ard_meta(ard))
 #'   x$sheets$variables[c("variable", "levels")]  # the levels, in the ARD's order
 #' }

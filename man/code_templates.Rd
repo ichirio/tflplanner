@@ -21,7 +21,8 @@ plot a figure starts with, \code{setup} the code every report of a new study
 runs first.  In a template, \code{{OUTPUT_ID}}, \code{{ARD}} (the report's own ARD file),
 \code{{ARD_PROGRAM}} (the output's ARD program), \code{{PROGRAM}} and \code{{STUDY_ID}}
 stand for the report's.
-
+}
+\details{
 While a study is open they are those of the study's copy of its series, as
 its programs have them; else the company standards'.
 }

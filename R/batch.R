@@ -59,7 +59,7 @@
 #'   code of a run are listed from it).
 #' @return The program, one element per line.
 #' @examples
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' head(batch_code(x), 5)
 #' @export
 batch_code <- function(x, date = Sys.Date(), root = ".") {
@@ -789,7 +789,8 @@ list_batches <- function(study) {
 #' home <- tempfile()
 #' old <- options(tflplanner.home = home)
 #' setup_tflplanner(studies_root = file.path(home, "studies"))
-#' s <- create_study("CMP", series = "tflspec_v1", planner = add_output(new_planner(), "T-1"))
+#' p <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+#' s <- create_study("CMP", series = "tflspec_v1", planner = p)
 #' d <- file.path(s$path, "runs")
 #' # two batch folders as two official runs leave them (the second made a
 #' # different RTF)

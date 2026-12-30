@@ -85,7 +85,7 @@ report_types <- function() c("table", "listing", "figure")
 #' cl <- read_codelist(f)
 #' cl
 #' # put it into a report
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' x <- set_codelist(x, "T-14-1-1", cl)
 #' @export
 read_codelist <- function(path) {
@@ -290,13 +290,17 @@ sheet_columns <- function(sheet) {
 #'
 #' @param study Named study keys (`rounding`, `output_path`,
 #'   `program_dir`, `treatment`, `sd_missing`).
+#' @param series The template series of the study, one of
+#'   [tflspec::tfl_series_list()]'s names (such as `"tflspec_v1"`): a report
+#'   added without a template takes its page and look from it.  Default: the
+#'   option `tflplanner.series`; with none, no report can be added.
 #' @return An `tflplanner` object.
 #' @examples
-#' p <- new_planner(c(rounding = "sas"))
+#' p <- new_planner(c(rounding = "sas"), series = "tflspec_v1")
 #' p <- add_output(p, "DM", description = "Demographics")
 #' p
 #' @export
-new_planner <- function(study = NULL) {
+new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
   st <- stats::setNames(rep(NA_character_, length(keys)), keys)
   if (length(study)) {
@@ -308,7 +312,8 @@ new_planner <- function(study = NULL) {
     st[names(study)] <- as.character(study)
   }
   p <- .empty_view()
-  p$spec <- .empty_spec(getOption("tflplanner.series"))
+  p$series <- series
+  p$spec <- .empty_spec(series)
   p <- .spec_rebase(p, list())
   # (the settings given: an edit of the empty study)
   if (length(study)) p$study <- st
@@ -375,7 +380,7 @@ print.tflplanner <- function(x, ...) {
 #' @param x An `tflplanner`.
 #' @return A character vector.
 #' @examples
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' x <- add_output(x, "F-14-2-1", type = "figure")
 #' output_ids(x)
 #' @export
@@ -503,7 +508,7 @@ output_ids <- function(x) {
 #'   setting (`setup_tflplanner(report_params = )`).
 #' @return The updated `tflplanner`.
 #' @examples
-#' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
+#' p <- add_output(add_output(new_planner(series = "tflspec_v1"), "T-14-1-10"), "T-14-1-1")
 #' p <- add_output(p, "T-14-1-2")
 #' p$outputs$output_id
 #' @export
@@ -533,18 +538,20 @@ add_output <- function(x, output_id, description = NA_character_,
     if (type == "figure") .stop_said(.rf_no_rework_words, id)
     .stop_said(.rf_data_rows_words, id, type)
   }
-  if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
-  row <- data.frame(
-    output_id = id, description = as.character(description),
-    process_code = as.character(process_code),
-    section = as.character(section), population = as.character(population),
-    datasets = NA_character_, batches = NA_character_, stringsAsFactors = FALSE)
-  o <- x$outputs
-  k <- if (identical(at, "natural")) .natural_slot(o$output_id, id) else nrow(o) + 1L
-  x$outputs <- rbind(o[seq_len(k - 1L), , drop = FALSE], row,
-                     o[seq_len(nrow(o)) >= k, , drop = FALSE])
-  rownames(x$outputs) <- NULL
-  x
+  # (its template: its kind's usual page and look, its own cards over them)
+  o <- tflspec::tfl_output(id, type, label = if (.is_blank(description)) NA_character_ else as.character(description),
+                           template = list(name = .usual_styles(type, .planner_series(x)$series)))
+  if (!is.na(process_code)) o <- .object_process_code(o, as.character(process_code))
+  x <- .spec_add_output(x, o, label = description, section = section, population = population)
+  # (`at = "end"`: after the others)
+  # safe: only the order of the reports is read
+  if (identical(at, "end")) .set_list_order(x, c(setdiff(x$outputs$output_id, id), id)) else x
+}
+
+# The templates of a new report that names none: the page of the study's series and,
+# for a table or a figure, its look (tflspec's tfl_yaml_from_sheets() takes the same)
+.usual_styles <- function(type, series) {
+  paste0(series, "/", c("page_standard", if (type %in% c("table", "figure")) paste0("style_", type)))
 }
 
 #' @rdname add_output
@@ -677,7 +684,7 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' # (a few seconds: the spec is written and each report read back)
-#' x <- add_output(new_planner(), "F-1", type = "figure")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "F-1", type = "figure")
 #' check_planner(x)  # one row a report: ok, and the message when not
 #' }
 #' options(old)
@@ -696,21 +703,6 @@ check_planner <- function(x) {
   r <- .spec_read_back(b$dir)
   if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
   r[c("output_id", "ok", "message")]
-}
-
-# A report's type, on its report row (added when it has none)
-.set_report_type <- function(x, output_id, type) {
-  type <- match.arg(type, report_types())
-  r <- x$sheets$report
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    r[nrow(r) + 1L, ] <- NA_character_
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r$type[i] <- type
-  x$sheets$report <- r
-  x
 }
 
 # The planner from the sheets as tflspec reads them (`sp`: the table and

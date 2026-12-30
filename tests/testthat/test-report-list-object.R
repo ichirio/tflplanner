@@ -148,7 +148,7 @@ test_that("the page form's section wins over the report's own token of that name
   skip_on_cran()
   p <- .spec_in_step(rl_study()$planner)
   p <- .pgs_set_token(p, "14.1.3", "OUTPUT_SECTION", "Old")
-  q <- .set_report_info_spec(p, "14.1.3", "OUTPUT_SECTION", "14.1 New")
+  q <- .set_report_info(p, "14.1.3", "OUTPUT_SECTION", "14.1 New")
   expect_identical(q$outputs$section[q$outputs$output_id == "14.1.3"], "14.1 New")
   expect_null(q$spec$outputs[["14.1.3"]]$page$tokens[["OUTPUT_SECTION"]])
 })

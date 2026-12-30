@@ -284,7 +284,9 @@
   if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
     d <- planner$spec$study$dir %||% dir
     stop("The planner's study has no series: ",
-         if (is.null(d)) "make the study with create_study(series = )."
+         if (is.null(d) || .spec_is_view_dir(d)) {
+           "make it with new_planner(series = ), or the study with create_study(series = )."
+         }
          else sprintf("copy one into it with tfl_copy_templates(\"%s\", series = ).", d),
          call. = FALSE)
   }

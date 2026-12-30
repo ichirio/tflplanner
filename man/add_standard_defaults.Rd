@@ -29,7 +29,7 @@ study's look is its copy of its series.
 # is written to your settings
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
-x <- add_standard_defaults(new_planner(), "STUDY-1")
+x <- add_standard_defaults(new_planner(series = "tflspec_v1"), "STUDY-1")
 # the sheets that got the company's defaults
 attr(x, "added")
 options(old)

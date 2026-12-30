@@ -518,7 +518,7 @@
 #'   the change written into the report's SPEC.  The analyses of a report
 #'   made from a template are its template's: changing them is an error.
 #' @examples
-#' x <- new_planner()
+#' x <- new_planner(series = "tflspec_v1")
 #' ard_rows(x, "datasets")  # the datasets of the ARD definition (none yet)
 #' ard_rows(x, "analyses", "T-1")  # a report's analyses
 #' @export
