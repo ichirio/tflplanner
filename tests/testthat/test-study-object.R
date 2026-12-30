@@ -252,3 +252,38 @@ test_that("a new entry of a list goes before the blank lines at the list's end; 
   added <- length(now) - length(txt)
   expect_identical(now[-seq.int(new, length.out = added)], txt)
 })
+
+test_that("an edit of a page definition or a series value leaves the tables not ahead of the objects", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  p <- open_study("SAMPLE-01")$planner
+  q <- .pgs_set_arg(p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", 0.6)
+  expect_identical(names(q$style_edits), "tflspec_v1/page_small")
+  expect_identical(.planner_body(q), q$spec$base)
+  q$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "12"))
+  expect_identical(.planner_body(q), q$spec$base)
+  # ... and the study is unsaved all the same
+  expect_true(.unsaved(list(planner = q, meta = list()), list(planner = p, meta = list())))
+})
+
+test_that("Save after a page edit of a definition: nothing said about others' changes, the study saved", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  said <- new.env()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ...) {
+      said$all <- c(said$all, paste(as.character(ui), collapse = ""))
+      "id"
+    }, .package = "shiny")
+  shiny::testServer(server_for("SAMPLE-01"), {
+    rv <- session$userData$rv
+    session$flushReact()
+    rv$p <- .pgs_set_arg(rv$p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", 0.6)
+    session$setInputs(save = 1)
+    expect_null(rv$p$style_edits)
+    expect_false(session$userData$dirty())
+    expect_false(any(grepl("Changes others saved", said$all, fixed = TRUE)))
+  })
+})

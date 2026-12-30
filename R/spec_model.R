@@ -146,6 +146,10 @@
 .planner_body <- function(p) {
   if (is.null(p)) return(NULL)
   p$spec <- NULL
+  # (what waits beside the spec for the save -- the Page tab's and the series
+  # card's edits of the study's copy of its series -- is no part of the view:
+  # unsaved by .other_edits())
+  p$style_edits <- p$series_edits <- NULL
   attr(p, "not_converted") <- NULL
   # (what a writer tells the screen: the datasets made, the records left -- no part of the view)
   attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL

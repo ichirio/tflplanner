@@ -62,6 +62,9 @@
 # the save makes its own)
 .save_shows_nothing_new <- function(mine, saved, now = .spec_now(mine)) {
   if (!.same_planner(mine, saved)) return(FALSE)
+  # (edits that waited beside the spec and are written now)
+  beside <- c("style_edits", "series_edits")
+  if (!identical(mine[beside], saved[beside])) return(FALSE)
   if (is.null(mine$spec) || is.null(saved$spec)) return(identical(mine$spec, saved$spec))
   # (a report whose file is new: some screens read the spec as it is, and
   # had none of it)

@@ -180,3 +180,98 @@ test_that("a value picked in an empty field right after the drawing is taken in 
     expect_identical(a$strata[a$analysis_id == "AGE"], "SEX")
   })
 })
+
+test_that("Undo in the analysis form: nothing else changed, the study is as before and saved", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL5")
+  shiny::testServer(server_for("FL5"), {
+    rv <- session$userData$rv
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    set(id = "AGE", label = "", where = "AGE >= 18", by = "TRT01A", vars = "AGE", overall = FALSE)
+    before <- rv$p
+    set(label = "Age (years)")
+    expect_true(session$userData$dirty())
+    session$setInputs(ard_an_revert = 1)
+    expect_identical(rv$p, before)
+    expect_false(session$userData$dirty())
+  })
+})
+
+test_that("Undo of a form: the same analysis and report changed elsewhere keep what the form did not write", {
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  p <- open_study("SAMPLE-01")$planner
+  id <- "T-14-1-1"
+  change <- function(x, k, v) {
+    a <- ard_rows(x, "analyses", id)
+    a$output_id <- NULL
+    a[1L, k] <- v
+    set_ard_rows(x, "analyses", id, a)
+  }
+  mine <- change(p, "label", "The form's label")
+  now <- change(mine, "where", "AGE >= 65")
+  now <- add_output(now, "T-14-9-9", "A report made meanwhile")
+  now <- .spec_in_step(now)
+  back <- .form_restore(now, p, mine)
+  a <- ard_rows(back, "analyses", id)
+  expect_identical(a$label[1L], ard_rows(p, "analyses", id)$label[1L])
+  expect_identical(a$where[1L], "AGE >= 65")
+  expect_true("T-14-9-9" %in% output_ids(back))
+  expect_identical(.planner_body(back), back$spec$base)
+})
+
+test_that("Undo of a form: an analysis that took the ID the form gave up stays", {
+  item <- function(id, label) list(id = id, label = label)
+  x0 <- list(item("AGE", "Age"), item("SEX", "Sex"))
+  x1 <- list(item("AGE2", "Age"), item("SEX", "Sex"))
+  now <- list(item("AGE2", "Age"), item("AGE", "Sex"))
+  expect_identical(.form_object_back(now, x0, x1), now)
+})
+
+test_that("Undo in the analysis form has the steps of the report shown, not those of a report or study before", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL6")
+  shiny::testServer(server_for("FL6"), {
+    rv <- session$userData$rv
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    label <- function(id) {
+      a <- ard_rows(rv$p, "analyses", id)
+      a$label[a$analysis_id == "AGE"]
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    set(id = "AGE", label = "", where = "AGE >= 18", by = "TRT01A", vars = "AGE", overall = FALSE)
+    set(label = "Age (years)")
+    # a copy of the report, with the same analysis: its form has nothing to undo
+    session$setInputs(modal_id = "DM2", copy_ok = 1)
+    session$setInputs(target = "DM2")
+    session$setInputs(ard_ol_pick = "AGE")
+    expect_identical(label("DM2"), "Age (years)")
+    session$setInputs(ard_an_revert = 1)
+    expect_identical(label("DM"), "Age (years)")
+    expect_identical(label("DM2"), "Age (years)")
+    # another study with the same report and analysis
+    set(label = "Age, changed")
+    other <- rv$study
+    other$path <- paste0(other$path, "-2")
+    rv$study <- other
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    session$setInputs(ard_an_revert = 2)
+    expect_identical(label("DM2"), "Age, changed")
+  })
+})

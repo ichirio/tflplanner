@@ -605,11 +605,14 @@
     if (isTRUE(st_env$hold)) return(shiny::HTML("<!--rp-keep-->"))
     # another analysis opened: what Undo goes back to; the same one drawn
     # again: the values the page sends back first are not an edit
+    # (the same one: of the same report and study, whose steps Undo has)
     # (the row the form shows: an edit is written over it only)
     st_live$row <- as.list(r)
-    again <- identical(st_live$id, r$analysis_id)
+    home <- c(shiny::isolate(rv$study$path), r$output_id)
+    again <- identical(st_live$id, r$analysis_id) && identical(st_live$home, home)
     if (!again) {
       st_live$open(rv$p)
+      st_live$home <- home
       st_live$id <- st_live$orig <- r$analysis_id
       st_msg(NULL)
     } else {

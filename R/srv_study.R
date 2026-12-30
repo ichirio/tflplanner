@@ -1029,7 +1029,9 @@
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)
-    if (merged || !.same_planner(.study_spec_keys(mine), now)) bump()
+    # (the edits of the study's copy of its series are written now: drawn again)
+    written <- !identical(mine[c("style_edits", "series_edits")], now[c("style_edits", "series_edits")])
+    if (merged || written || !.same_planner(.study_spec_keys(mine), now)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     # (a save changes what is on disk, not what a report is made from: the
