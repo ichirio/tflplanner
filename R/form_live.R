@@ -173,6 +173,8 @@
     ids <- function(x) vapply(x %||% list(), .item_id, "")
     i0 <- ids(x0)
     i1 <- ids(x1)
+    # (an id the form gave up is another item's now: nothing is put over it)
+    if (any(setdiff(i0, i1) %in% ids(now))) return(now)
     for (i in union(i0, i1)) {
       a <- if (i %in% i0) x0[[match(i, i0)]]
       b <- if (i %in% i1) x1[[match(i, i1)]]
