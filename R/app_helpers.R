@@ -225,39 +225,27 @@ $(document).on('change', '[data-tfl-report] select', function() {
   var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null;
   var asks = 0, askT = null, drew = false;
   function onSoon() {
-    if (!busyNow || onT || window.rpLate || ring.contains('rp-ring')) return;
-    onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
+    if (!busyNow || onT || ring.contains('rp-ring')) return;
+    onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
   }
   $(document).on('shiny:busy', function() { busyNow = true; onSoon(); });
-  // (window.rpLate: the server draws a step the user does not wait for,
-  // .tpl_js -- no mark, till the user does something: then as ever.  Only what
-  // the user does: the page's own words to the server, a drawn step's fields
-  // among them, are no act)
-  function rpNotLate() {
-    if (!window.rpLate) return;
-    window.rpLate = false;
-    onSoon();
-  }
-  document.addEventListener('pointerdown', rpNotLate, true);
-  document.addEventListener('keydown', rpNotLate, true);
-  ['input', 'drop'].forEach(function(k) {
-    document.addEventListener(k, function(e) { if (e.isTrusted) rpNotLate(); }, true);
-  });
   // (another report chosen: on from the choice, not from the server's word --
   // it may still be at work --, and on while the page covers the report's
   // form or its step is not drawn yet, where the steps are on the screen (a row
   // of the report list pressed: no mark for the form out of sight): a
-  // report open before its steps were ever shown among them, its head to come
-  // -- for 5 s: a head that never comes holds nothing)
+  // report open before its steps were ever shown among them, its head to come,
+  // or a step opened whose card is not made yet
+  // -- for 5 s: one that never comes holds nothing)
   var tabAt = 0;
-  function headDue() {
+  function partDue() {
     var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
     return Date.now() - tabAt < 5000 && !!id && $('#target').val() === id &&
-      !h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id;
+      ((!h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id) ||
+       $('.rp-part-wait, .rp-due').is(':visible'));
   }
   function opening() {
     var b = document.body.classList, s = document.getElementById('step');
-    return !!s && s.offsetParent !== null && (b.contains('rp-switching') || headDue() ||
+    return !!s && s.offsetParent !== null && (b.contains('rp-switching') || partDue() ||
       (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')));
   }
   // (asked after the page's own word for the outputs drawn, rpKick; an idle

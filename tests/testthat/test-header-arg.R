@@ -44,7 +44,6 @@ test_that("an edited header follows the columns: a line for a new variable, none
     k <- which(vapply(cells, function(x) identical(x$text, "Characteristic"), NA))
     cells[[k]]$text <- "Variable"
     texts <- function() vapply(args()$col_header, function(x) x$text %||% "", "")
-    session$setInputs(tpl_step_next = list(id = "T-HDR", n = 1L))
     a <- args()
     a$col_header <- cells
     rv$p <- .write_report_population(rv$p, "T-HDR", NULL, output = .tpl_output(rv$p, "T-HDR", a))

@@ -676,3 +676,148 @@ test_that("a message to the AI has the number of the subjects it names, ids of n
   # (a list as far as it is of ids)
   expect_identical(said("subjects 1001, 1002, 2050", number), "subjects <2 subjects>, 2050")
 })
+
+# ---- a sentence of no known form -----------------------------------------------
+
+# Two made-up datasets: values of one subject and of several, a free text, a
+# variable with a code list, numbers and a parameter's codes
+rest_facts <- function(unread = FALSE) {
+  id <- sprintf("ZZ-9-%03d", 1:8)
+  sl <- data.frame(USUBJID = id, AGE = c(34, 41, 41, 52, 52, 60, 60, 67), RACE = c("WHITE", "WHITE", "ASIAN", "ASIAN", "Other Pacific", "WHITE", "ASIAN", "M2"),
+                   SITEGR1 = c("Q", rep("North", 7)), DTHCAUS = c("Fall at home", "Fall at home", rep(NA, 6)), ARM = rep(c("Drug", "Placebo"), 4),
+                   PARAMCD = c("ZBL", rep("HGB", 7)), stringsAsFactors = FALSE)
+  attr(sl$DTHCAUS, "label") <- "Cause of Death, Specify"
+  list(sets = list(.ai_facts_of(sl)), unread = unread, names = "ADSL", codelists = list(SEX = c(F = "Female", M = "Male")))
+}
+rest_mocks <- function(unread = FALSE, known = "", env = parent.frame()) {
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) rest_facts(unread),
+                                  .ai_known_words = function(study_dir) known, .env = env)
+}
+said <- function(x) .ai_values_said(x, "x")
+
+test_that("a sentence of no known form: a value two subjects have stays, one subject's is said as a value", {
+  rest_mocks()
+  expect_identical(said("the arm \"Drug\" of \"WHITE\""), "the arm \"Drug\" of \"WHITE\"")
+  expect_identical(said("no row for \"Other Pacific\" here"), "no row for (a value) here")
+  expect_identical(said("the groups are WHITE, Other Pacific and ASIAN."), "the groups are WHITE, (a value) and ASIAN.")
+  # free text, though two subjects share it
+  expect_identical(said("cannot use Fall at home"), "cannot use (a value)")
+  # R's own words and its quotes
+  expect_identical(said("object 'Other Pacific' not found"), "object (a value) not found")
+  expect_identical(said("(the number `M2` is of more than one value)"), "(the number (a value) is of more than one value)")
+  # a piece of one subject's value
+  expect_identical(said("bad value \"Other Pac\""), "bad value (a value)")
+  # a code list names it
+  expect_identical(said("the value \"Female\""), "the value \"Female\"")
+})
+
+test_that("a sentence of no known form: a short value or a number as a value; a count stays", {
+  rest_mocks()
+  expect_identical(said("the group Q of SITEGR1 has 1 subject"), "the group (a value) of SITEGR1 has 1 subject")
+  expect_identical(said("the value 34 of AGE, the value 41 too"), "the value (a value) of AGE, the value 41 too")
+  expect_identical(said("\"67\" is not expected"), "(a value) is not expected")
+  # no value is meant: a count, a number after other words
+  expect_identical(said("34 records of 67 subjects; analysis 52"), "34 records of 67 subjects; analysis 52")
+  expect_identical(said("at 34 records of Q sites"), "at 34 records of Q sites")
+})
+
+test_that("a sentence of no known form: names are never replaced", {
+  rest_mocks(known = "title: Other Pacific\nrows: 67")
+  expect_identical(said("\"Other Pacific\" and the value 67"), "\"Other Pacific\" and the value 67")
+  # a variable, a dataset, a parameter's code (one subject's), a function, an argument, a report's line
+  s <- "`PARAMCD` \"ZBL\" of ADSL: tfl_check_spec(path) says \"AGE\"; report t_14_1_1"
+  expect_identical(said(s), s)
+  expect_identical(said(c("nothing to say", NA, "")), c("nothing to say", NA, ""))
+})
+
+test_that("a sentence of no known form: with data that cannot all be read, a quoted text that is no name is replaced", {
+  rest_mocks(unread = TRUE)
+  expect_identical(said("\"Seen nowhere\" in \"AGE\""), "(a value) in \"AGE\"")
+  expect_identical(said("\"WHITE\""), "\"WHITE\"")
+})
+
+test_that("a sentence of no known form: only a value found as it is written, and shared, stays", {
+  rest_mocks()
+  # rounded, a date written another way, two values joined, cut short
+  expect_identical(said("the value 41.0 of AGE and the value 41"), "the value (a value) of AGE and the value 41")
+  expect_identical(said("a mean of 51.2 at 05JAN2024, at 5 January 2024."), "a mean of (a value) at (a value), at (a value).")
+  expect_identical(said("level WHITE/41; AGE = 52.5"), "level (a value); AGE = (a value)")
+  expect_identical(said("no row for \"WHITE/ASIAN\", \"ASIA\" or '41.25'"), "no row for (a value), (a value) or (a value)")
+  # a list, piece by piece
+  expect_identical(said("the values WHITE, 12.345 and ASIAN"), "the values WHITE, (a value) and ASIAN")
+  expect_identical(said("not in \"Drug, 12.345 and Placebo\""), "not in \"Drug, (a value) and Placebo\"")
+  # counts, a shared number, a plain word of the sentence's own
+  s <- "2 of 9 rows (N = 9), a group of 3 subjects, at least one value of 41 is \"WHITE, ASIAN\""
+  expect_identical(said(s), s)
+  # a number with a point is never a count
+  expect_identical(said("no analysis of 73.46 groups by"), "no analysis of (a value) groups by")
+  expect_identical(said("2 of 73.46 rows (N = 73.46)"), "2 of (a value) rows (N = (a value))")
+  # a value that ends at a quote or a backtick
+  expect_identical(said("Write `x = 73.46` in the args"), "Write `x = (a value)` in the args")
+  expect_identical(said("some of 73.46's analyses"), "some of (a value)'s analyses")
+  # an apostrophe opens no quote
+  s <- "the key `source`'s files, the series' R files"
+  expect_identical(said(s), s)
+})
+
+test_that("a subject's id is in no sentence that is said, of a known form or not", {
+  id <- sprintf("ZZ-9-%03d", 1:4)
+  made_up <- data.frame(USUBJID = id, SUBJID = sprintf("%04d", 1:4), ARM = c("Drug", "Drug", "Placebo", "Placebo"),
+                        stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(
+    .ai_study_facts_of = function(study_dir) list(sets = list(.ai_facts_of(made_up)), names = "ADSL"),
+    .ai_subject_ids = function(study_dir) c(.ai_ids_of(made_up), list(unread = character(), n = 1L)),
+    # (also when the study's own files hold it)
+    .ai_known_words = function(study_dir) paste(id, collapse = " "))
+  known <- said("The population flag ARM of ADSL has the values Drug, ZZ-9-001, not Y / N.")
+  unknown <- said("no baseline for ZZ-9-002, \"ZZ-9-003\" and subject 0004")
+  inside <- said("cannot write out/plot_ZZ-9-001.png (\"ZZ-9-004 has two rows\")")
+  for (x in c(known, unknown, inside)) expect_false(grepl("ZZ-9-00|0004", x), info = x)
+  expect_identical(unknown, "no baseline for <subject>, \"<subject>\" and subject <subject>")
+})
+
+test_that("the review's flag values go through the rule", {
+  rest_mocks()
+  expect_identical(said("The population flag ARM of ADSL has the values Drug, q, not Y / N."),
+                   "The population flag ARM of ADSL has the values Drug, (a value), not Y / N.")
+})
+
+test_that("a flag's Y and N are always named, also with no study folder or when one subject has it", {
+  s <- "The population flag SAFFL of ADSL has the values Y, N, q, not Y / N."
+  want <- "The population flag SAFFL of ADSL has the values Y, N, (a value), not Y / N."
+  expect_identical(.ai_values_said(s, NULL), want)
+  id <- sprintf("ZZ-9-%03d", 1:3)
+  flag <- list(.ai_facts_of(data.frame(USUBJID = id, SAFFL = c("Y", "Y", "N"), stringsAsFactors = FALSE)))
+  testthat::local_mocked_bindings(.ai_study_facts_of = function(study_dir) list(sets = flag),
+                                  .ai_known_words = function(study_dir) "")
+  expect_identical(said(s), want)
+})
+
+# A study folder with one of its two datasets missing: what a draft's file says
+# is still quoted whole
+test_that("with a dataset not readable, the report's title, a column's label and a format stay whole", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "spec"))
+  dir.create(file.path(d, "adam"))
+  dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE)
+  haven::write_xpt(data.frame(USUBJID = c("ZZ-9-001", "ZZ-9-002"), SEX = c("F", "M")), file.path(d, "adam", "adsl.xpt"))
+  writeLines(c("datasets:", "  - {dataset: ADSL, level: ADaM, path: adam/adsl.xpt}",
+               "  - {dataset: ADAE, level: ADaM, path: adam/adae.xpt}"), file.path(d, "spec", "data.yml"))
+  writeLines(c("title: Summary of Demographic Characteristics", "columns: [{label: 'Active Dose (mg)'}]",
+               "plan_cells: {continuous: {Mean: '{mean:.1f}'}}"), file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml"))
+  expect_true(.ai_study_facts_of(d)$unread)
+  whole <- c(title = "no page for \"Summary of Demographic Characteristics\"", label = "no column \"Active Dose (mg)\"",
+             format = "the format \"{mean:.1f}\" has no statistic")
+  for (k in names(whole)) expect_identical(.ai_values_said(whole[[k]], d), whole[[k]], info = k)
+  expect_identical(.ai_values_said("no page for \"Seen nowhere\"", d), "no page for (a value)")
+})
+
+test_that("tfl_ai_review() says the flag's values by the rule; with no study folder there are none to name", {
+  testthat::local_mocked_bindings(.ai_review_yml = function(file, cat) {
+    list(rows = list(.rv("A04", NA_character_, "populations", "SAF", "where", args = c("SAFFL", "ADSL", "Yes, q"))),
+         kinds = "report", assumptions = NULL)
+  })
+  f <- withr::local_tempfile(fileext = ".yml", lines = "kind: table")
+  r <- tfl_ai_review(f, write = FALSE)
+  expect_match(r$message, "has the values (a value), (a value), not Y / N", fixed = TRUE)
+})

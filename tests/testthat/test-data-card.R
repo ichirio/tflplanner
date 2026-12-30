@@ -609,7 +609,7 @@ test_that("the setup files of one report are kept until the study changes, never
   expect_identical(.report_setup_files(p, s$meta, "A", "x <- 1"), list())
 })
 
-test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
+test_that("in the app: the step open is drawn alone; another when it is opened (8-7-7-1)", {
   withr::local_options(tflplanner.steps_late = TRUE)
   dc_server_report("TDC6")
   shiny::testServer(server_for("TDC6"), {
@@ -632,14 +632,12 @@ test_that("in the app: the step open is drawn first; another when it is opened, 
     expect_false(waits("tpl_card"))
     expect_match(card("tpl_card"), "tpl_tflspec_v1_t_summary__continuous|rp-tpl-arg-row")
     expect_true(waits("tpl_card_page"))
-    # the rest one at a time, as the page asks; not for a report left since
-    session$setInputs(tpl_step_next = list(id = "another", n = 0))
+    # (the others wait until they are opened)
+    session$elapse(5000)
     expect_true(waits("tpl_card_ard"))
-    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 1))
-    expect_false(waits("tpl_card_ard"))
     expect_true(waits("tpl_card_page"))
-    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 2))
-    expect_false(waits("tpl_card_page"))
+    session$setInputs(step = "ard")
+    expect_false(waits("tpl_card_ard"))
     expect_identical(as.character(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$where), "AGE >= 18")
   })
 })

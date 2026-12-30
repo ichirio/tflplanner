@@ -482,7 +482,7 @@ app_ui <- function(lang = "en") {
     report_picker_ui("rp", lang),
     shiny::div(style = "display: none",
                shiny::selectInput("target", t("Report (output_id)"),
-                                  choices = c("-" = .all_rows), width = "100%"),
+                                  choices = c("-" = .no_rows), width = "100%"),
                shiny::tags$script(shiny::HTML(.target_choices_js))),
     shiny::tags$details(
       class = "small text-muted",
@@ -1105,41 +1105,50 @@ app_ui <- function(lang = "en") {
         sidebar = report_side,
         fillable = FALSE,
         report_picker_compact_ui("rp", lang),
-        .forms_of(shiny::uiOutput("report_head"), "report"),
-        # the one button of the builder (4-1-7, R/srv_trial.R)
+        # (a study with no report: this, and none of the steps; the button is
+        # the report list's own)
         shiny::conditionalPanel(
-          "output.report_kind != ''",
-          shiny::div(
-            class = "rp-trial d-flex flex-wrap align-items-center gap-2 mb-2 small",
-            shiny::uiOutput("trial_btn", inline = TRUE),
-            help_tip(t(.trial_tip)),
-            shiny::uiOutput("trial_line", class = "d-flex flex-wrap align-items-center gap-2 flex-grow-1"))),
-        # (a template report: its template, above the steps -- the template's
-        # arguments are in the steps their `step:` names)
-        shiny::div(id = "tpl_head", class = "rp-tpl-only", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
+          "output.no_reports == 'yes'", id = "make_none",
+          shiny::p(class = "text-muted mt-3", t("No reports yet")),
+          shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
+                             onclick = "document.getElementById('add').click()", t("Add"))),
         shiny::conditionalPanel(
-          "output.report_kind == ''",
-          shiny::p(class = "text-muted mt-3",
-                   t("Choose a report above, or in the list on the left (> opens it)."))),
-        # (a report being opened: its steps hidden until drawn -- .tpl_js)
-        shiny::div(class = "rp-report-loading text-muted my-3", t("Loading ...")),
-        shiny::div(class = "rp-choosing-note rp-long text-muted my-3", t("Still working ...")),
-        shiny::div(class = "rp-choosing-note rp-lost my-3",
-                   shiny::p(t("The app has not answered the choice of the report. You can show the form again and choose once more.")),
-                   shiny::tags$button(type = "button", id = "rp_choosing_show", class = "btn btn-sm btn-outline-primary",
-                                      t("Show the form"))),
-        # the steps on the left, what they make on the right (preview_col)
-        shiny::div(
-          id = "rp_make", class = "rp-make", `data-step` = "data", `data-rp-forms` = "report",
+          "output.no_reports != 'yes'", id = "make_steps",
+          .forms_of(shiny::uiOutput("report_head"), "report"),
+          # the one button of the builder (4-1-7, R/srv_trial.R)
+          shiny::conditionalPanel(
+            "output.report_kind != ''",
+            shiny::div(
+              class = "rp-trial d-flex flex-wrap align-items-center gap-2 mb-2 small",
+              shiny::uiOutput("trial_btn", inline = TRUE),
+              help_tip(t(.trial_tip)),
+              shiny::uiOutput("trial_line", class = "d-flex flex-wrap align-items-center gap-2 flex-grow-1"))),
+          # (a template report: its template, above the steps -- the template's
+          # arguments are in the steps their `step:` names)
+          shiny::div(id = "tpl_head", class = "rp-tpl-only", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
+          shiny::conditionalPanel(
+            "output.report_kind == ''",
+            shiny::p(class = "text-muted mt-3",
+                     t("Choose a report above, or in the list on the left (> opens it)."))),
+          # (a report being opened: its steps hidden until drawn -- .tpl_js)
+          shiny::div(class = "rp-report-loading text-muted my-3", t("Loading ...")),
+          shiny::div(class = "rp-choosing-note rp-long text-muted my-3", t("Still working ...")),
+          shiny::div(class = "rp-choosing-note rp-lost my-3",
+                     shiny::p(t("The app has not answered the choice of the report. You can show the form again and choose once more.")),
+                     shiny::tags$button(type = "button", id = "rp_choosing_show", class = "btn btn-sm btn-outline-primary",
+                                        t("Show the form"))),
+          # the steps on the left, what they make on the right (preview_col)
           shiny::div(
-            class = "rp-make-left",
-            bslib::navset_pill(
-              id = "step",
-              bslib::nav_panel(step_title("data"), value = "data", step_data),
-              bslib::nav_panel(step_title("ard"), value = "ard", step_ard),
-              bslib::nav_panel(step_title("content"), value = "content", step_content),
-              bslib::nav_panel(step_title("page"), value = "page", step_page))),
-          preview_col))),
+            id = "rp_make", class = "rp-make", `data-step` = "data", `data-rp-forms` = "report",
+            shiny::div(
+              class = "rp-make-left",
+              bslib::navset_pill(
+                id = "step",
+                bslib::nav_panel(step_title("data"), value = "data", step_data),
+                bslib::nav_panel(step_title("ard"), value = "ard", step_ard),
+                bslib::nav_panel(step_title("content"), value = "content", step_content),
+                bslib::nav_panel(step_title("page"), value = "page", step_page))),
+            preview_col)))),
 
     # the review of the whole definition (#288): what cannot be used, what
     # is probably wrong, what to set by hand -- a click goes to it
