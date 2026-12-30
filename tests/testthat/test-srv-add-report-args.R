@@ -18,19 +18,19 @@ test_that("a template figure's preview draws the picture, says when the definiti
     expect_identical(.tpl_of(rv$p, "F-ZZ-8")$name, "tflspec_v1/f_km")
     session$setInputs(target = "F-ZZ-8", nav = "make", step = "content", content_nav = "content",
                       fig_right = "code")
-    expect_match(add_html(output$tpl_fig_out$html), "Update preview draws the figure", fixed = TRUE)
+    expect_match(add_html(output$tpl_fig_out$html), "Trial run draws the figure", fixed = TRUE)
     # (the code tab is what is looked at: the result tab is not put in front)
-    suppressWarnings(session$setInputs(tpl_fig_preview = 1))
+    suppressWarnings(press_preview(session))
     expect_match(add_html(output$tpl_fig_out$html), "data:image/png;base64,", fixed = TRUE)
-    expect_false(grepl("Changed: preview again", add_html(output$tpl_fig_out$html), fixed = TRUE))
+    expect_false(grepl("Changed since this preview", add_html(output$tpl_fig_out$html), fixed = TRUE))
     expect_true(is.na(add_nav(shown, "fig_right")))
     # a definition changed since: said above the picture
     session$setInputs(tpl_tflspec_v1_f_km__conf_level = 0.9)
-    expect_match(add_html(output$tpl_fig_out$html), "Changed: preview again", fixed = TRUE)
+    expect_match(add_html(output$tpl_fig_out$html), "Changed since this preview", fixed = TRUE)
     # a required argument emptied: the preview waits for it; the tab shown stays (#1234)
     suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
-    suppressWarnings(session$setInputs(tpl_fig_preview = 2))
+    suppressWarnings(press_preview(session))
     expect_match(add_text(output$tpl_fig_out$html), "Required arguments are empty (the preview waits for them): by (", fixed = TRUE)
     expect_true(is.na(add_nav(shown, "fig_right")))
   })
@@ -72,7 +72,7 @@ test_that("a template figure with a set: its preview and its expanded code are t
                       fig_right = "result")
     # the preview: tflspec is given the study the program writer has, so the
     # figure is drawn from the set's subjects (its code makes them first)
-    suppressWarnings(suppressMessages(session$setInputs(tpl_fig_preview = 1)))
+    suppressWarnings(suppressMessages(press_preview(session)))
     expect_match(add_html(output$tpl_fig_out$html), "data:image/png;base64,", fixed = TRUE)
     expect_s3_class(seen$study, "tfl_study_spec")
     expect_identical(seen$study$dir, rv$p$spec$study$dir)
@@ -81,7 +81,7 @@ test_that("a template figure with a set: its preview and its expanded code are t
     # a set tflspec cannot make the subjects of: said in the pane, no picture
     # and no R error
     seen$refuse <- TRUE
-    suppressWarnings(suppressMessages(session$setInputs(tpl_fig_preview = 2)))
+    suppressWarnings(suppressMessages(press_preview(session)))
     pane <- add_text(output$tpl_fig_out$html)
     expect_match(pane, "The figure could not be drawn:", fixed = TRUE)
     expect_match(pane, "the figure would draw every subject", fixed = TRUE)
@@ -183,7 +183,7 @@ test_that("a template with no population: no ARD run and no error note, the prev
     session$setInputs(tpl_tflspec_v1_t_summary__population = "")
     expect_identical(.tpl_missing_report(rv$p, "T-ZZ-8"), "population")
     n0 <- length(shown$notes)
-    suppressWarnings(session$setInputs(tpl_preview = 1))
+    suppressWarnings(press_preview(session))
     new <- shown$notes[-seq_len(n0)]
     expect_length(new, 1L)
     expect_identical(new[[1L]]$type, "warning")

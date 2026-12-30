@@ -647,10 +647,6 @@ app_ui <- function(lang = "en") {
         result = shiny::uiOutput("ard_result_pane")))),
     shiny::conditionalPanel(
       "output.report_kind == 'table'",
-      shiny::div(
-        class = "d-flex gap-2 align-items-center my-2",
-        .btn("fetch", t("Update preview"), class = "btn-sm btn-outline-primary"),
-        help_tip(t(.preview_tip))),
       shiny::uiOutput("ard_summary")))
 
   step_content <- shiny::div(
@@ -773,7 +769,6 @@ app_ui <- function(lang = "en") {
                           shiny::span(id = "builder_updating",
                                       class = "badge text-bg-warning ms-2 d-none",
                                       t("Updating ..."))),
-              # (Update preview is the ARD card's, above the tabs)
               shiny::div(class = "d-flex gap-2 align-items-center",
                          shiny::uiOutput("builder_pages", inline = TRUE),
                          .fit_buttons("pv", "pv_full", t))),
@@ -782,7 +777,6 @@ app_ui <- function(lang = "en") {
         "input.step != 'page' && output.report_kind == 'listing' && output.content_is_code != 'yes'",
         shiny::div(
           class = "rp-tpl-right",
-          shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_lf_bar")),
         result_tabs_ui(
           "lf_right", lang = lang, selected = "result", tpl = TRUE,
           spec = shiny::tagList(
@@ -800,9 +794,6 @@ app_ui <- function(lang = "en") {
             .tpl_step_tabs("_lf", lang)$result,
             shiny::div(
               class = "rp-at-content",
-              shiny::div(class = "mb-2 rp-code-only",
-                         .btn("lf_preview", t("Preview the listing"),
-                              class = "btn-sm btn-outline-primary")),
               shiny::uiOutput("lf_preview_out")))))),
       shiny::conditionalPanel(
         "input.step != 'page' && output.report_kind == 'figure'",
@@ -810,7 +801,6 @@ app_ui <- function(lang = "en") {
           class = "rp-tpl-only",
           shiny::div(
             class = "rp-tpl-right",
-            shiny::uiOutput("tpl_fig_bar"),
             result_tabs_ui(
               "fig_right", lang = lang, selected = "result", tpl = TRUE,
               spec = .tpl_step_tabs("_fig", lang)$spec,
@@ -825,11 +815,6 @@ app_ui <- function(lang = "en") {
         "input.step == 'page'",
         shiny::div(
           class = "rp-page-right",
-          # Update preview above the tabs, where every step has it (a
-          # table's numbers: its ARD made again, step 2's button)
-          shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                     .btn("page_fetch", t("Update preview"),
-                          class = "btn-sm btn-outline-primary py-0")),
           result_tabs_ui(
             "page_right", lang = lang, selected = "result", tpl = TRUE,
             spec = shiny::uiOutput("page_spec_view"),
@@ -1121,6 +1106,14 @@ app_ui <- function(lang = "en") {
         fillable = FALSE,
         report_picker_compact_ui("rp", lang),
         .forms_of(shiny::uiOutput("report_head"), "report"),
+        # the one button of the builder (4-1-7, R/srv_trial.R)
+        shiny::conditionalPanel(
+          "output.report_kind != ''",
+          shiny::div(
+            class = "rp-trial d-flex flex-wrap align-items-center gap-2 mb-2 small",
+            shiny::uiOutput("trial_btn", inline = TRUE),
+            help_tip(t(.trial_tip)),
+            shiny::uiOutput("trial_line", class = "d-flex flex-wrap align-items-center gap-2 flex-grow-1"))),
         # (a template report: its template, above the steps -- the template's
         # arguments are in the steps their `step:` names)
         shiny::div(id = "tpl_head", class = "rp-tpl-only", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
