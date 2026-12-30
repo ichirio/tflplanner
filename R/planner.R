@@ -307,12 +307,51 @@ new_planner <- function(study = NULL) {
     }
     st[names(study)] <- as.character(study)
   }
+  p <- .empty_view()
+  p$spec <- .empty_spec(getOption("tflplanner.series"))
+  p <- .spec_rebase(p, list())
+  # (the settings given: an edit of the empty study)
+  if (length(study)) p$study <- st
+  p
+}
+
+# The view of no report and no study fact, without a spec: what a planner read
+# from a state's or a workbook's sheets is filled into, its spec put in after
+.empty_view <- function() {
+  keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
   sh <- c(table_sheets(), report_sheets())
   structure(list(sheets = stats::setNames(lapply(sh, .empty_sheet), sh),
-                 study = st, outputs = .empty_outputs(),
+                 study = stats::setNames(rep(NA_character_, length(keys)), keys),
+                 outputs = .empty_outputs(),
                  setup = NA_character_, ard = .empty_ard_spec(),
                  lf = .empty_lf(), fig_designs = list()),
             class = "tflplanner")
+}
+
+# The spec of a study with no report yet: read, as any study's, from a folder that
+# holds the empty files and a copy of `series` (none when no series is given: a
+# study's is chosen when it is made).  One folder a series in an R session; nothing
+# is written into it after.
+.empty_specs <- new.env(parent = emptyenv())
+.empty_spec <- function(series = NULL) {
+  if (!is.character(series) || length(series) != 1L || is.na(series) || !nzchar(series)) series <- NULL
+  k <- series %||% "(none)"
+  hit <- .empty_specs[[k]]
+  if (!is.null(hit) && dir.exists(hit$study$dir)) return(hit)
+  from <- tempfile("tflplanner-empty")
+  dir.create(file.path(from, study_layout()[["spec"]]), recursive = TRUE)
+  on.exit(unlink(from, recursive = TRUE), add = TRUE)
+  v <- paste0("spec_version: ", tflspec::.spec_version)
+  .write_lf(v, file.path(from, .study_file()))
+  .write_lf(c(v, "outputs: []"), file.path(from, study_layout()[["spec"]], tflspec::.study_file("toc")))
+  if (!is.null(series)) {
+    to <- .series_copy_root(from)
+    dir.create(to, recursive = TRUE, showWarnings = FALSE)
+    file.copy(.series_seed(series), to, recursive = TRUE)
+  }
+  sp <- .spec_load(.spec_view_dir(from))
+  assign(k, sp, envir = .empty_specs)
+  sp
 }
 
 #' @export
@@ -680,7 +719,7 @@ check_planner <- function(x) {
 # none): what .planner_from_yaml() reads from the YAML spec.  The old data code of a
 # _tflplanner sheet before 0.0.2.9206 is the attribute `old_data_code`.
 .planner_from_sheets <- function(sp, pl = NULL) {
-  p <- new_planner()
+  p <- .empty_view()
   for (s in names(p$sheets)) p$sheets[[s]] <- .normalize_sheet(sp[[s]], s)
   p <- .old_program_default(p)
   st <- sp$study

@@ -894,7 +894,7 @@ add_standard_defaults <- function(x, study_id) {
 .standard_planner <- function(study_id, std = company_standards(), meta = list(study_id = study_id),
                               series = NULL, series_tokens = list()) {
   s <- std
-  p <- new_planner()
+  p <- .empty_view()
   # (the series the study is made with: the bridge copies it, .planner_series())
   p$series <- series
   # (the company's words every report may say, and the series' that it gives

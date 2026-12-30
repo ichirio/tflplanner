@@ -670,7 +670,7 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 .planner_from_state <- function(st) {
-  p <- new_planner()
+  p <- .empty_view()
   ps <- st$planner
   for (k in names(ps$study)) {
     if (k %in% names(p$study)) p$study[[k]] <- as.character(ps$study[[k]])
