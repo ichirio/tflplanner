@@ -57,10 +57,13 @@
   p
 }
 
-# ... and a report's that was not in it: all its entry says
+# ... and a report's that was not in it: all its entry says, but its set: the list
+# has the one its data say (tflspec's .planner_set(), .spec_set_output() gave it)
 .list_new_report <- function(p, id) {
   e <- .toc_entries(p)
-  .list_from_toc(p, e[setdiff(names(e), id)])
+  was <- e
+  was[[id]] <- e[[id]]["population"]
+  .list_from_toc(p, was)
 }
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
