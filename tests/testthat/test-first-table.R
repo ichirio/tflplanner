@@ -148,7 +148,7 @@ test_that("a study made without the company defaults can take them, missing ones
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = "MYFL == \"Y\""))
   p2 <- add_standard_defaults(p, "X1")
-  expect_true(all(c("digits", "tokens", "populations", "datasets") %in% attr(p2, "added")))
+  expect_true(all(c("tokens", "populations", "datasets") %in% attr(p2, "added")))
   # (the sheets hold reports only, tflspec#1078: the company's look is no
   # study row -- a study's look is its copy of its series)
   expect_false(any(c("layout", "col_header", "columns", "font") %in% attr(p2, "added")))

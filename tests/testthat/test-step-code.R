@@ -64,9 +64,7 @@ test_that("a figure whose content is its code: its datasets read, its code, repo
 test_that("a table: its data step's code (ard normalized), its content step's code", {
   local_home()
   p <- study_planner(add_output(with_catalog(), "T-1"))
-  o <- p$spec$outputs[["T-1"]]
-  o$content <- list(tflspec::tfl_item("table_plan", list(cols = "TRTA")))
-  p <- .spec_set_report(p, "T-1", o)
+  p <- with_plan(p, "T-1")
   p <- set_report_datasets(p, "T-1", "ADSL")
   p <- set_step_code(p, "T-1", "data", "ard <- cards::ard_continuous(adsl, variables = AGE)")
   code <- program_code(p, "T-1")

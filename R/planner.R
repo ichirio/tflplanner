@@ -39,16 +39,13 @@ report_types <- function() c("table", "listing", "figure")
 # names it ({PROGRAM}) and the report's ID is only rtfreporter's last resort
 # (tflspec's program_fallback).  A report's own row, or another default,
 # is a choice and is kept.
-.old_program_default <- function(p) {
-  r <- p$sheets$report
-  if (is.null(r) || !nrow(r) || !"program" %in% names(r)) return(p)
+# `r`: the report sheet's rows.
+.old_program_default <- function(r) {
+  if (is.null(r) || !nrow(r) || !"program" %in% names(r)) return(r)
   old <- is.na(r$output_id) & !is.na(r$program) &
     trimws(r$program) == "{output_id}.R"
-  if (any(old)) {
-    r$program[old] <- NA_character_
-    p$sheets$report <- r
-  }
-  p
+  r$program[old] <- NA_character_
+  r
 }
 
 #' Read a code list into a report
@@ -226,7 +223,7 @@ sheet_columns <- function(sheet) {
   keep <- rowSums(!is.na(out)) > 0L
   out <- out[keep, , drop = FALSE]
   rownames(out) <- NULL
-  out
+  if (identical(sheet, "report")) .old_program_default(out) else out
 }
 
 # Saved code that calls a name the table engine no longer has, rewritten as
@@ -347,8 +344,12 @@ new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   dir.create(file.path(from, study_layout()[["spec"]]), recursive = TRUE)
   on.exit(unlink(from, recursive = TRUE), add = TRUE)
   v <- paste0("spec_version: ", tflspec::.spec_version)
-  .write_lf(v, file.path(from, .study_file()))
-  .write_lf(c(v, "outputs: []"), file.path(from, study_layout()[["spec"]], tflspec::.study_file("toc")))
+  # (with the versions of the packages it is made with, as tflspec's writer says them)
+  .write_meta(list(spec_version = tflspec::.spec_version, packages = .tflspec_fn(".spec_packages")()), from)
+  part <- function(k) file.path(from, study_layout()[["spec"]], tflspec::.study_file(k))
+  # (the empty line after the first is tflspec's own: what is added follows it)
+  .write_lf(c(v, "outputs: []", ""), part("toc"))
+  for (k in c("defaults", "data")) .write_lf(c(v, ""), part(k))
   if (!is.null(series)) {
     to <- .series_copy_root(from)
     dir.create(to, recursive = TRUE, showWarnings = FALSE)
@@ -711,7 +712,6 @@ check_planner <- function(x) {
 .planner_from_sheets <- function(sp, pl = NULL) {
   p <- .empty_view()
   for (s in names(p$sheets)) p$sheets[[s]] <- .normalize_sheet(sp[[s]], s)
-  p <- .old_program_default(p)
   st <- sp$study
   for (i in seq_len(nrow(st %||% data.frame()))) {
     if (st$key[i] %in% names(p$study) && !is.na(st$value[i])) {

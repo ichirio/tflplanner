@@ -92,6 +92,13 @@ rows_planner <- function(p) {
   .spec_ensure(p)
 }
 
+# A table with the least content a program can be written from: its ARD normalized, its table_plan()
+with_plan <- function(p, id, cols = "TRTA") {
+  o <- p$spec$outputs[[id]]
+  o$content <- list(tflspec::tfl_item("normalize_ard", list()), tflspec::tfl_item("table_plan", list(cols = cols)))
+  .spec_set_report(p, id, o)
+}
+
 # The planner in a study of its own (its home the test's, local_home()): what makes a
 # program asks for the study's id, its series copy and its setup
 study_planner <- function(p) suppressMessages(new_study(basename(tempfile("ST")), planner = p))$planner
