@@ -53,3 +53,7 @@
 "%s: `%s` is not a column of %s (the condition `%s`). Did you mean `%s`?","%s：`%s` は %s にありません（条件 `%s`）。`%s` の間違いではありませんか。"
 "%s: a blank of `%s` is asked for (`~`), and %s has no blank `%s`.","%1$s：条件で `%2$s` の欠測（`~`）を指定していますが、%3$s の `%4$s` に欠測はありません。"
 "%s: `%s` replaces the template's own condition `%s`, and does not read %s: that part of the default no longer applies. Write it into `%s` too if it should.","%1$s：`%2$s` に書いた条件が、テンプレートのデフォルトの条件 `%3$s` に置き換わりました。%4$s の条件は使われません。必要なら `%5$s` に書き足してください。"
+"%s: the data have %s that the study's code list %s (spec/defaults.yml) does not list; they come after the listed ones.","%s：データの値 %s は、試験のコードリスト %s（spec/defaults.yml）にありません。コードリストの値の後に並びます。"
+"%s: the data have %s and others that the study's code list %s (spec/defaults.yml) does not list; they come after the listed ones.","%s：データの値 %s などは、試験のコードリスト %s（spec/defaults.yml）にありません。コードリストの値の後に並びます。"
+"%s: the study's code list %s (spec/defaults.yml) has none of the data's values (%s); it is not applied.","%s：試験のコードリスト %s（spec/defaults.yml）には、データの値（%s）が 1 つもありません。このコードリストは使いません。"
+"%s: the study's code list %s (spec/defaults.yml) has none of the data's values (%s and others); it is not applied.","%s：試験のコードリスト %s（spec/defaults.yml）には、データの値（%s など）が 1 つもありません。このコードリストは使いません。"
