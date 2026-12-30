@@ -33,11 +33,36 @@
     header_columns(lev, names(pv$pages[[1L]]$data),
                    Filter(function(x) is.null(.header_kv(x, hda_was$keys)), unique(used)))
   }
-  # read again when the report's own arguments change otherwise than by this
+  # what the header is read from: its report and argument, the columns of the
+  # page's preview, and what the report's arguments make of it -- not the
+  # arguments themselves: one the header does not read leaves it (#1529)
+  # (one reading is kept, and what it was made from: the report's id, the
+  # argument as given, the report, the study and the study's copy of the
+  # series.  tflspec is asked again when one of these differs.  It holds
+  # nothing of the data: the columns come from the preview, hda_page().  What
+  # .header_arg_read() comes to read besides belongs in this key)
+  hda_read <- function(p, id, given) {
+    from <- list(id, given, p$spec$outputs[[id]], p$spec$study, .series_copy_state(p$spec$study$dir))
+    if (!identical(from, hda_was$from)) {
+      hda_was$f <- tryCatch(.header_arg_read(p, id, given), error = function(e) e)
+      hda_was$from <- from
+    }
+    hda_was$f
+  }
+  hda_reads <- function(h) {
+    f <- hda_read(rv$p, h$id, h$args[[h$a]])
+    read <- if (inherits(f, "error")) conditionMessage(f) else
+      f[c("cells", "keys", "auto", "names", "edited", "none")]
+    c(h[c("id", "iid", "name", "a")], list(read = read, page = hda_page()))
+  }
+  # read again when what it is read from changes otherwise than by this
   # designer, or its columns do
   hda_page <- shiny::reactive({
     pv <- tryCatch(preview_now(), error = function(e) NULL)
-    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) list(pv$id, names(pv$pages[[1L]]$data))
+    if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) {
+      # (its chips show the counts)
+      list(pv$id, names(pv$pages[[1L]]$data), attr(pv$pages, "header_tokens"))
+    }
   })
   # (only while the step it is drawn in is open: till then the header stays
   # the one read last, and is no one's to write, hda_write())
@@ -47,7 +72,7 @@
     h <- hda_of(current())
     if (is.null(h)) return(NULL)
     if (!hda_seen(h)) return(shiny::isolate(hda_src()))
-    c(h, list(page = hda_page()))
+    hda_reads(h)
   }, priority = 1)
   # (no reader of `ver` itself: it would run again for its own draw)
   hda_draw <- function() hda$ver <- shiny::isolate(hda$ver) + 1L
@@ -69,7 +94,7 @@
       hda_draw()
       return()
     }
-    f <- tryCatch(.header_arg_read(shiny::isolate(rv$p), h$id, h$args[[h$a]]), error = function(e) e)
+    f <- shiny::isolate(hda_read(rv$p, h$id, hda_of(h$id)$args[[h$a]]))
     hda_was$id <- h$id
     hda_was$error <- if (inherits(f, "error")) .error_text(f, t)
     hda_was$keys <- f$keys
@@ -125,8 +150,11 @@
     output[[paste0(iid, "__hdr")]] <- shiny::renderUI({
       hda$ver
       # (the card drawn again: its fields as the report has them)
-      tpl_ver()
+      tpl_new_card()
       shiny::isolate({
+        # (another template's report is open: this one's header, still on the
+        # page at that moment, is left as it is -- not drawn and sent again)
+        if (!identical(iid, hda$key)) shiny::req(FALSE, cancelOutput = TRUE)
         # (with what was typed and written since the last draw)
         if (!is.null(hda_was$typed)) hda$lines <- hda_was$typed
         hda_was$typed <- NULL
@@ -192,7 +220,7 @@
       hda_was$cells <- cells
       hda_was$typed <- lines
       hda_was$names <- attr(fit$header, "lines")
-      hda_was$src <- c(hda_of(h$id), list(page = hda_src()$page))
+      hda_was$src <- shiny::isolate(hda_reads(hda_of(h$id)))
       if (flip) draw <- TRUE
       hda_was$edited <- !is.null(args[[h$a]])
     }

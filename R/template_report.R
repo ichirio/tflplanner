@@ -863,12 +863,8 @@
   raw <- tryCatch(switch(type,
     flag = isTRUE(shown),
     number = .num_or_null(shown),
-    text = if (is.null(shown)) "" else .tpl_show(shown),
-    r = .tpl_r_text(shown),
-    # (a list the rows cannot show is drawn as its YAML box)
-    list = .tpl_list_text(shown, prm) %||% .tpl_yaml_block(shown),
+    text = , r = , list = , lines = if (is.null(shown) && type == "text") "" else .tpl_field_text(shown, type, prm),
     columns = .tpl_list_text(shown, prm),
-    lines = .tpl_lines_text(shown),
     table = .tpl_table_state(shown, prm),
     vars = , chips = , choices = , picks = as.character(shown %||% character()),
     levels = if (isTRUE(prm$multiple)) as.character(shown %||% character()) else
@@ -1701,6 +1697,17 @@ $(document).on('shiny:connected', function() {
     $('#report_head').toggleClass('rp-stale', !!want && h.length > 0 && h.attr('data-rp-head') !== want);
   }
   $(document).on('shiny:value', function(e) { if (e.name === 'report_head') setTimeout(headCheck, 0); });
+  // (the marks of a card that stays on the page, .tpl_mark())
+  Shiny.addCustomMessageHandler('rp-tpl-marks', function(x) {
+    // (a late one for a report no longer open: not this card's)
+    if (x.id !== document.body.getAttribute('data-rp-id')) return;
+    x.marks.forEach(function(m) {
+      $('[data-rp-mark=\\'' + m.key + '\\']').each(function() {
+        this.innerHTML = m.html;
+        if (typeof m.miss === 'boolean') $(this).closest('.rp-tpl-arg-row').toggleClass('rp-tpl-missing', m.miss);
+      });
+    });
+  });
   // (a card the server says is as drawn: left as it is, with the focus in it --
   // a template's, or the analysis form after its own edit was applied)
   $(document).on('shiny:value', function(e) {
@@ -1947,6 +1954,17 @@ $(document).on('shiny:connected', function() {
   sv %||% prm$default %||% .tpl_series_shown(p$spec$study, .tpl_of(p, output_id)$name, prm)
 }
 
+# The text a field of text shows for a value (the card's, tpl_widget());
+# NULL: a field that is no text
+.tpl_field_text <- function(x, type, prm) {
+  switch(type,
+         text = .tpl_show(x),
+         r = .tpl_r_text(x),
+         lines = .tpl_lines_text(x),
+         # (a list the rows cannot show is drawn as its YAML box)
+         list = .tpl_list_text(x, prm) %||% .tpl_yaml_block(x))
+}
+
 # The value a field shows for a `!series` default: the series' own (a
 # table's rows show it themselves, light: tpl_widget())
 .tpl_series_shown <- function(study, name, prm, ...) {
@@ -2062,6 +2080,16 @@ $(document).on('shiny:connected', function() {
   .spec_set_output(p, id, tflspec::tfl_read_output(f))
 }
 
+# A card's mark beside a value (the badge of where it is from, the list of
+# the required ones empty): no part of the card's form.  A card that stays on
+# the page gets the marks that differ by their `key` ("rp-tpl-marks"), so
+# the field typed in is not drawn again for its own badge (#1529)
+.tpl_mark <- function(key, ...) {
+  shiny::tagList(shiny::HTML("<!--rpm-->"),
+                 shiny::span(`data-rp-mark` = key, style = "display: contents", ...),
+                 shiny::HTML("<!--/rpm-->"))
+}
+
 # A card's field with its place marked in the HTML by two comments, so that
 # two drawings of the card can be compared but for the field's value
 # (.tpl_card_but()).  `state`: what is around the value (its badge, its
@@ -2069,28 +2097,48 @@ $(document).on('shiny:connected', function() {
 # as the user left it (`type`, .tpl_type()): a card with another edited is
 # compared whole
 .tpl_arg_plain <- c("text", "number", "flag", "choice", "choices", "var", "vars",
-                    "chips", "levels", "pick", "picks")
+                    "chips", "levels", "pick", "picks", "r", "lines", "list")
 .tpl_arg_marked <- function(ui, a, type, state) {
   if (!type %in% .tpl_arg_plain) return(ui)
   shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
                  shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
 }
-# A card's HTML without the field of argument `a` (what is around it stays;
-# NULL: with all of them) and without which of its folds are open: the
-# page's own
+# A card's HTML without the fields of the arguments `a` (what is around them stays;
+# NULL: with all of them), its marks (.tpl_mark()) and which of its folds are
+# open: the page's own
 .tpl_card_but <- function(html, a = NULL) {
   html <- gsub("(<details[^>]*?) open(=\"[^\"]*\")?(?=[ >])", "\\1", paste(html, collapse = "\n"), perl = TRUE)
-  if (is.null(a)) return(html)
-  head <- sprintf("<!--rpa:%s:", a)
-  from <- regexpr(head, html, fixed = TRUE)
-  to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)
-  if (from < 0L || to < 0L) return(html)
-  # (the hash is 32 characters)
-  paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+  html <- gsub("(?s)<!--rpm-->.*?<!--/rpm-->", "", html, perl = TRUE)
+  html <- gsub("rp-tpl-arg-row rp-tpl-missing", "rp-tpl-arg-row ", html, fixed = TRUE)
+  for (one in unique(a)) {
+    head <- sprintf("<!--rpa:%s:", one)
+    from <- regexpr(head, html, fixed = TRUE)
+    to <- regexpr(sprintf("<!--/rpa:%s-->", one), html, fixed = TRUE)
+    # (the hash is 32 characters)
+    if (from > 0L && to > 0L) html <- paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+  }
+  html
+}
+
+# Is what a card is drawn from (`was`, `now`: tpl_card_make()'s facts) the
+# same but for the values of the arguments `a`?  A value apart, what says how
+# its own field is drawn too: given "(none)" or taken out
+.tpl_form_same <- function(was, now, a) {
+  if (is.null(was)) return(FALSE)
+  state <- function(x) lapply(a, function(one) {
+    list(.is_unset(x$args[[one]]), is.null(.tpl_none_key(one, x$args, NULL, x$chg)))
+  })
+  less <- function(x) {
+    x$args <- x$args[setdiff(names(x$args), a)]
+    x$filled$study[a] <- NULL
+    x$chg <- setdiff(x$chg, a)
+    x
+  }
+  identical(state(was), state(now)) && identical(less(was), less(now))
 }
 
 # Are two cards, as tags (nothing made HTML yet), the same but for the field
-# of argument `a` and for which folds are open?  TRUE only when their HTML
+# of the arguments `a`, for the marks and for which folds are open?  TRUE only when their HTML
 # would be: everything a field shows -- its value, the choices it offers, its
 # badge -- is in its tags.  FALSE is no answer: the HTML says (.tpl_card_but())
 .tpl_card_same <- function(x, y, a = NULL) {
@@ -2100,14 +2148,26 @@ $(document).on('shiny:connected', function() {
       !identical(class(x), class(y))) return(FALSE)
   # (the field between its two marks: the marks say what is around it)
   if (!is.null(a) && length(x) == 3L && is.character(x[[1L]]) && identical(x[[1L]], y[[1L]]) &&
-      identical(x[[3L]], y[[3L]]) && startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a))) return(TRUE)
+      identical(x[[3L]], y[[3L]]) && any(startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a)))) return(TRUE)
   if (inherits(x, "shiny.tag") && identical(x$name, "details") && identical(y$name, "details")) {
     x$attribs$open <- NULL
     y$attribs$open <- NULL
     if (length(x$attribs) != length(y$attribs)) return(FALSE)
   }
+  if (inherits(x, "shiny.tag")) {
+    mark <- x$attribs[["data-rp-mark"]]
+    if (!is.null(mark) && identical(mark, y$attribs[["data-rp-mark"]])) return(TRUE)
+    x <- .tpl_row_unmarked(x)
+    y <- .tpl_row_unmarked(y)
+  }
   for (i in seq_along(x)) if (!.tpl_card_same(x[[i]], y[[i]], a)) return(FALSE)
   TRUE
+}
+
+# an argument's row without the mark of a required value still empty
+.tpl_row_unmarked <- function(x) {
+  if (identical(x$attribs$class, "rp-tpl-arg-row rp-tpl-missing")) x$attribs$class <- "rp-tpl-arg-row "
+  x
 }
 
 # bslib puts functions of its own in a card (its style sheet, the Bootstrap
