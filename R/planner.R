@@ -693,14 +693,13 @@ check_planner <- function(x) {
   failed <- function(msg) {
     data.frame(output_id = "(spec)", ok = FALSE, message = msg, stringsAsFactors = FALSE)
   }
-  # (the study's code lists and company tokens as a save writes them)
-  b <- tryCatch(.spec_bridge(x, list(),
-                             codelists = if (!is.null(x$spec)) .own_codelists(x$spec$study$codelists %||% list()),
-                             company = x$spec$study$options$tokens),
-                error = function(e) e)
-  if (inherits(b, "error")) return(failed(conditionMessage(b)))
-  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
-  r <- .spec_read_back(b$dir)
+  dir <- tryCatch({
+    sp <- .spec_now(x)
+    .spec_text_folder(sp$text, sp$study$dir)
+  }, error = function(e) e)
+  if (inherits(dir, "error")) return(failed(conditionMessage(dir)))
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  r <- .spec_read_back(dir)
   if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
   r[c("output_id", "ok", "message")]
 }

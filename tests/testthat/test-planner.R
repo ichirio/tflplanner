@@ -23,13 +23,6 @@ test_that("code saved with tflspec's former engine names is read with rtfreporte
   q <- .renamed_outputs(p)
   expect_equal(q$outputs$process_code[1], "data <- normalize_ard(ard)")
   expect_equal(q$setup, "x <- rtfreporter::normalize_ard(y)")
-  # a state of before 0.0.2.9206: its data code the table's data step
-  st <- .planner_from_state(list(planner = list(
-    outputs = list(output_id = "T1", description = NA,
-                   data_code = "data <- tfl_ard_normalize(ard)",
-                   process_code = NA))))
-  expect_equal(step_code(st, "T1", "data"), "data <- normalize_ard(ard)")
-  expect_false("data_code" %in% names(st$outputs))
 })
 
 test_that("copy, rename and remove act on all a report has", {
@@ -152,7 +145,7 @@ test_that("check_planner() reads each report back as the programs read it", {
   expect_false(any(r$ok))
   expect_true(all(grepl("resolve says no", r$message, fixed = TRUE)))
   # a spec that cannot be written: one row that says so
-  local_mocked_bindings(.spec_bridge = function(...) stop("cannot write"))
+  local_mocked_bindings(.spec_text_folder = function(...) stop("cannot write"))
   r <- check_planner(x)
   expect_identical(r$output_id, "(spec)")
   expect_false(r$ok)

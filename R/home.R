@@ -525,14 +525,13 @@ studies_root <- function(home = tflplanner_home()) {
 # Why the files cannot be written back from the last save (`st`: its state), or NULL
 .no_write_back <- function(st) if (!length(st$text)) .no_text_msg(st, "save")
 
-# The spec whose files have these lines (`text`, by their paths in the
-# study), read with the copy of its series of the study's folder `root`: the
-# tokens and code lists the reader takes from it are the study's too
-.spec_from_text <- function(text, root) {
-  text <- lapply(text, function(x) as.character(unlist(x)))
+# A temporary folder with these files (`text`: their lines, by their paths in the study)
+# and the copy of its series of the study's folder `root`; the caller removes it
+.spec_text_folder <- function(text, root) {
   tmp <- tempfile("tflplanner-text")
   dir.create(tmp)
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  ok <- FALSE
+  on.exit(if (!ok) unlink(tmp, recursive = TRUE), add = TRUE)
   if (!.stage_series(root, tmp) && dir.exists(.series_copy_root(root))) {
     stop("The study's copy of its series could not be read.", call. = FALSE)
   }
@@ -540,6 +539,17 @@ studies_root <- function(home = tflplanner_home()) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
     .write_lf(text[[r]], file.path(tmp, r))
   }
+  ok <- TRUE
+  tmp
+}
+
+# The spec whose files have these lines (`text`, by their paths in the
+# study), read with the copy of its series of the study's folder `root`: the
+# tokens and code lists the reader takes from it are the study's too
+.spec_from_text <- function(text, root) {
+  text <- lapply(text, function(x) as.character(unlist(x)))
+  tmp <- .spec_text_folder(text, root)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   sp <- .spec_load(tmp)
   if (is.null(sp)) stop("no study.yml", call. = FALSE)
   # (the texts of the study's copy of its series -- the Study tab's
