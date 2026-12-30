@@ -1406,15 +1406,24 @@
 # A save that stopped, on screen: that nothing was saved (a save that stops
 # puts the files back, R/save_journal.R), the report it stopped at and the
 # argument as its card's heading names it, then the error.  `p`: the
-# planner that was not saved, `was`: as last saved.
-.save_refused_text <- function(e, p, was = NULL, t = identity) {
+# planner that was not saved, `was`: as last saved.  `asked`: for the dialog that
+# asks whether to go on (.save_held_modal()), which says itself that not all is saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity, held = NULL, asked = FALSE) {
   at <- .save_refused_at(conditionMessage(e), p, was)
-  lead <- if (is.null(at)) {
-    t("Nothing was saved.")
-  } else if (is.null(at$field)) {
-    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  # (`held`: this report alone was not saved, .hold_back(); it also says whose
+  # error stopped the whole save)
+  id <- held %||% at$report %||% e$refused_report
+  field <- if (!is.null(at$field)) .tpl_arg_heading(at$field, t)
+  lead <- if (is.null(id)) t("Nothing was saved.") else if (asked) {
+    if (is.null(field)) sprintf(t("Report %s can't be saved:"), id) else
+      sprintf(t("Report %s can't be saved. %s:"), id, field)
+  } else if (!is.null(held)) {
+    if (is.null(field)) sprintf(t("Report %s was not saved, the rest was:"), id) else
+      sprintf(t("Report %s was not saved, the rest was. %s:"), id, field)
+  } else if (is.null(field)) {
+    sprintf(t("Nothing was saved. Report %s:"), id)
   } else {
-    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+    sprintf(t("Nothing was saved. Report %s, %s:"), id, field)
   }
   # (the field named: what is wrong with its value, not the template and the
   # argument once more)

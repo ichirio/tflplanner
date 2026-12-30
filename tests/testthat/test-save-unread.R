@@ -20,7 +20,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
   st$made_by$tflspec <- "0.0.1"
   st$files[[r]] <- as.list(.spec_fingerprints(s$path)[[r]])
-  st$spec_text[["F-14-2-3"]]$lines <- as.list(bad)
+  st$text[[r]] <- as.list(bad)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   list(home = home, path = s$path, file = file.path(s$path, r), good = good, state = f)
 }
