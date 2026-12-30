@@ -681,8 +681,9 @@ studies_root <- function(home = tflplanner_home()) {
   old <- .old_data_code(.df_from(ps$outputs, data.frame(output_id = character(),
                                                         data_code = character())))
   for (s in names(p$sheets)) {
-    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]],
-                                               p$sheets[[s]]), s)
+    # (open: a sheet with optional columns, R/codelist_display.R, has those the state has)
+    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]], p$sheets[[s]],
+                                               open = length(.sheet_optional(s)) > 0L), s)
   }
   if (!is.null(ps$lf)) {
     for (s in names(p$lf)) {

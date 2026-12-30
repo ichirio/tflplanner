@@ -418,7 +418,8 @@
 .ai_values_listed <- function(msg, data) {
   msg <- as.character(msg)
   rx <- paste0("The values there are |its values are |^.*worst_var \\S+: |of the data \\(|; the missing row of ",
-               "|that the study's code list |has none of the data's values \\(")
+               "|that the study's code list |has none of the data's values \\(",
+               "|: PARAM has \\d+ texts in |: one and the same PARAM \\(")
   hit <- which(!is.na(msg) & grepl(rx, msg, perl = TRUE))
   if (!length(hit)) return(msg)
   facts <- NULL
@@ -475,7 +476,21 @@
     }
     paste0(s, cut)
   }
+  # (the check's two notes on PARAM's texts say them for the person: the codes
+  # and the datasets are enough for the AI.  From the text on to the sentence's
+  # last end on the line; none there: nothing more of the message)
+  no_text <- function(s, begin, end) {
+    at <- regexpr(begin, s, perl = TRUE)
+    if (at < 0L) return(s)
+    from <- at + attr(at, "match.length")
+    rest <- substring(s, from)
+    to <- max(gregexpr(end, rest, fixed = TRUE)[[1L]])
+    if (to < 1L) open <<- TRUE
+    paste0(substr(s, 1L, from - 1L), "not listed", if (to > 0L) substring(rest, to) else ".")
+  }
   one <- function(s) {
+    s <- no_text(s, ": PARAM has \\d+ texts in [^(]*\\(", "), so the code is shown.")
+    s <- no_text(s, ": one and the same PARAM \\(", ") in ")
     s <- named_in(s, "((\\S+): the data have )(.*?)( that the study's code list )", ": the data have \"")
     s <- named_in(s, paste0("((\\S+): the study's code list \\S+ \\(spec/defaults\\.yml\\) has none of the data's values \\()",
                             "(.*?)(\\); it is not applied)"), "has none of the data's values (\"")

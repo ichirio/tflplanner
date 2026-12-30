@@ -436,7 +436,7 @@
     if (is.null(p2)) return()
     rv$p <- p2
     bump()
-    do_preview(id)
+    preview_by_itself(id)
   })
 
   # a column variable's levels in order: as the definition has them, else

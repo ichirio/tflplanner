@@ -90,7 +90,10 @@
   }
 
   # The preview of the report, as its kind's panes show it: list(ok), and for
-  # one that reads an ARD the ARD it was made from (`ard`, of report `ard_id`)
+  # one that reads an ARD the ARD it was made from (`ard`, of report `ard_id`);
+  # or, for a table whose ARD is being made behind, list(job, shown): `shown()`
+  # gives that list once the job is over.  (A figure and a listing are drawn
+  # here: an R started for them brings the picture 4 s later)
   trial_preview <- function(id) {
     kind <- report_kind()
     if (identical(kind, "figure")) {
@@ -107,7 +110,34 @@
       lf_show_preview(id)
       return(list(ok = is.null(lf_pv()$error)))
     }
-    if (!isTRUE(do_preview(id))) return(list(ok = FALSE))
+    r <- do_preview(id)
+    if (!is.list(r)) return(trial_table(id, isTRUE(r)))
+    list(job = r$job, shown = function() trial_table(id, preview_ended(r)))
+  }
+  # do_preview()'s job is over: the rest of it, TRUE when the ARD is there
+  preview_ended <- function(r) {
+    err <- NULL
+    m <- tryCatch(.fetch_ard_finish(r$job), error = function(e) {
+      err <<- e
+      NULL
+    })
+    isTRUE(r$done(m, err))
+  }
+  # a table's preview the app makes by itself (a new template report, Add N,
+  # Convert): behind, as a press's, and no RTF.  Its job has a name of its own
+  # beside a press's, so it takes nothing from a press that is going
+  preview_by_itself <- function(id) {
+    r <- do_preview(id)
+    if (!is.list(r)) return(invisible())
+    name <- paste0("+", id)
+    trial_drop(name)
+    now <- shiny::isolate(making())
+    now[[name]] <- list(id = id, auto = TRUE, job = r$job, shown = function() preview_ended(r))
+    making(now)
+  }
+  # ... a table's, once do_preview() is through
+  trial_table <- function(id, ok) {
+    if (!ok) return(list(ok = FALSE))
     # (the rows the preview keeps with their ids, the run's own ARD; a report
     # whose data are its own code, or an ARD taken in: its program makes them)
     ard <- if (.report_uses_ard(rv$p, id) && .ard_from_definition(rv$p, id)) {
@@ -126,8 +156,10 @@
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     n <- (trial_presses[[id]] %||% 0L) + 1L
     trial_presses[[id]] <<- n
-    trial_drop(id)
+    trial_drop(c(id, paste0("+", id)))
     set_job(id, "preview")
+    # (the data step's datasets are made again too)
+    rv$press_ver <- rv$press_ver + 1L
     # (the study as it is at this press: the RTF is made from it, whatever is
     # edited while it is put together)
     trial_after(list(id = id, step = "preview", n = n, path = rv$study$path,
@@ -148,11 +180,12 @@
         notify(.error_text(e, t), "error")
         list(ok = FALSE)
       })
-      if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
-      set_job(x$id, "rtf")
-      # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
-      return(trial_after(c(x[intersect(c("id", "n", "path", "study", "stamp"), names(x))],
-                           list(step = "rtf", ard = pv$ard, ard_id = pv$ard_id)), 0.4))
+      if (!is.null(pv$job)) {
+        now <- shiny::isolate(making())
+        now[[x$id]] <- c(x, pv)
+        return(making(now))
+      }
+      return(trial_shown(x, pv))
     }
     # (a table's pane says its own error: no RTF from a preview with one;
     # preview() and not preview_now(), whose value waits for typing to stop
@@ -164,9 +197,17 @@
     # they are there)
     # safe: x$ard is the ARD the preview made, only asked whether it is there
     x$job <- .trial_texts_start(x$study, x$id, !is.null(x$ard), x$ard_id %||% x$id)
-    going <- shiny::isolate(trial_going())
-    going[[x$id]] <- x
-    trial_going(going)
+    now <- shiny::isolate(making())
+    now[[x$id]] <- x
+    making(now)
+  }
+  # the preview is there (or failed): the RTF next
+  trial_shown <- function(x, pv) {
+    if (!isTRUE(pv$ok)) return(set_job(x$id, "failed"))
+    set_job(x$id, "rtf")
+    # (after the preview is drawn: a table's waits 0.1 s for typing to stop)
+    trial_after(c(x[intersect(c("id", "n", "path", "study", "stamp"), names(x))],
+                  list(step = "rtf", ard = pv$ard, ard_id = pv$ard_id)), 0.4)
   }
   trial_texts_there <- function(x) {
     # (the run cannot be put together at all: the job's folder goes too)
@@ -174,37 +215,52 @@
     # safe: x$ard is the ARD the preview made, not a planner's ard table
     .trial_start(x$study, x$id, x$ard, x$ard_id %||% x$id,
                  made = function() .trial_texts_finish(x$job), stamp = x$stamp)
+    # (the run's state before the job goes: the line is never drawn with
+    # neither, which would say "no RTF yet" of a press still going)
+    if (identical(x$id, current())) trial_state(c(.trial_state(x$study, x$id), list(id = x$id)))
     set_job(x$id, NULL)
     trial_ver(trial_ver() + 1L)
   }
-  # what is being made behind, one job a report.  A later press of the report,
-  # another study opened and the session's end stop them; a switch of report
-  # does not
-  trial_going <- shiny::reactiveVal(list())
+  # what is being made behind, one job a report: its ARD (with its `shown`),
+  # then the programs' texts; and the app's own previews.  A later press of the
+  # report, another study opened, the changes discarded and the session's end
+  # stop it; a save or a switch of report does not
+  making <- shiny::reactiveVal(list())
   # (a test waits for them)
-  session$userData$trial_going <- trial_going
+  session$userData$making <- making
+  # is a preview of the report on the screen being made?  (its pane says so;
+  # told only when that changes, so no pane is drawn again for another's)
+  being_made <- .changed_only(shiny::reactive({
+    id <- current()
+    !is.null(id) && (!is.null(making()[[id]]$shown) || !is.null(making()[[paste0("+", id)]]))
+  }))
   trial_drop <- function(ids) {
-    going <- shiny::isolate(trial_going())
-    ids <- intersect(ids, names(going))
+    now <- shiny::isolate(making())
+    ids <- intersect(ids, names(now))
     if (!length(ids)) return(invisible())
-    for (id in ids) .fetch_ard_drop(going[[id]]$job)
-    trial_going(going[setdiff(names(going), ids)])
+    for (id in ids) .fetch_ard_drop(now[[id]]$job)
+    making(now[setdiff(names(now), ids)])
   }
-  shiny::observeEvent(rv$study$path, {
-    trial_drop(names(shiny::isolate(trial_going())))
+  # (not at a save, which gives `rv$study` anew: what is made goes on)
+  shiny::observeEvent(list(study_open(), rv$discard_ver), {
+    trial_drop(names(shiny::isolate(making())))
     trial_job(list())
   }, ignoreInit = TRUE)
   session$onSessionEnded(function() {
-    for (x in shiny::isolate(trial_going())) .fetch_ard_drop(x$job, ahead = FALSE)
+    for (x in shiny::isolate(making())) .fetch_ard_drop(x$job, ahead = FALSE)
   })
   # (looked at until they end; the screen is free meanwhile, 8-7-7-1)
   shiny::observe({
-    going <- trial_going()
-    if (!length(going)) return()
-    over <- names(going)[!vapply(going, function(x) .rscript_going(x$job$w), NA)]
+    now <- making()
+    if (!length(now)) return()
+    over <- names(now)[!vapply(now, function(x) .fetch_ard_going(x$job), NA)]
     if (!length(over)) return(shiny::invalidateLater(200))
-    trial_going(going[setdiff(names(going), over)])
-    shiny::isolate(for (x in going[over]) trial_guard(x$id, trial_texts_there(x)))
+    making(now[setdiff(names(now), over)])
+    shiny::isolate(for (x in now[over]) {
+      trial_guard(x$id, if (is.null(x$shown)) {
+        trial_texts_there(x)
+      } else if (isTRUE(x$auto)) x$shown() else trial_shown(x, x$shown()))
+    })
   })
   shiny::observeEvent(trial_next(), {
     queue <- trial_next()

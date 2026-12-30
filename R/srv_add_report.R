@@ -384,7 +384,7 @@
     bump()
     tpl_mode_send(FALSE, report_kind(), id = id)
     # (its cards drawn at once: a table's preview makes the ARD they read)
-    if (identical(report_kind(), "table")) do_preview(id)
+    if (identical(report_kind(), "table")) preview_by_itself(id)
     notify(sprintf(t("The processing of %s is written in the report now: its items are on the usual cards (save to keep it)."), id))
   })
   shiny::observeEvent(input$tpl_goto_card, {
@@ -411,7 +411,7 @@
     id <- tpl_autoprev_go()
     tp <- .tpl_of(rv$p, id %||% "")
     if (identical(id, current()) && !is.null(tp) && !length(.tpl_missing_report(rv$p, id))) {
-      do_preview(id)
+      preview_by_itself(id)
     }
   })
   tpl_ready_send <- function() {
@@ -1772,7 +1772,11 @@
     .report_data_glance_end(j$job)
     invisible(NULL)
   }
-  shiny::observeEvent(rv$study$path, tpl_data_stop(), ignoreInit = TRUE)
+  # (the same report ID in another study is another report)
+  shiny::observeEvent(study_open(), {
+    tpl_data_stop()
+    tpl_data_res(NULL)
+  }, ignoreInit = TRUE)
   session$onSessionEnded(function() {
     j <- shiny::isolate(tpl_data_job())
     if (!is.null(j)) .report_data_glance_drop(j$job)
@@ -1789,8 +1793,11 @@
       return(NULL)
     }
     again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
-                 rv$ard_ver %||% 0)
-    list(id = id, code = tpl_data_code(), again = again)
+                 rv$press_ver)
+    code <- tpl_data_code()
+    # (an ARD made anew makes them again only where they read it: a new
+    # report's preview is still being made behind when they are asked for)
+    list(id = id, code = code, again = list(again, if (isTRUE(code$ard)) rv$ard_ver, study_open()))
   })
   tpl_data_late <- shiny::debounce(tpl_data_ask, 300)
   tpl_data_want <- shiny::reactive({
