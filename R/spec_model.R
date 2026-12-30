@@ -69,7 +69,7 @@
   kp <- attr(study, "key_problems")
   attr(study, "key_problems") <- NULL
   list(study = study, outputs = outputs, text = text,
-       where = where, base = NULL, meta = NULL, key_problems = kp)
+       where = where, base = NULL, meta = NULL, key_problems = kp, origin = .saved_origin(outputs))
 }
 
 # tflspec::tfl_sheets_from_spec() with the template reports expanded first
@@ -205,6 +205,7 @@
 .spec_attach <- function(s) {
   sp <- tryCatch(.spec_load(s$path), error = .old_form_reraise)
   s$planner$spec <- sp
+  if (!is.null(sp)) s$planner$spec$copy <- .study_series_md5(s$path)
   # (a report's list that is one of the study's: its rows as the study's
   # lists are now -- spec/defaults.yml read again, R/codelist_refs.R)
   s$planner <- .spec_codelist_refs(s$planner)
@@ -694,7 +695,7 @@
     # updated, by which tflplanner
     sy <- file.path(now$dir, .study_file())
     if (.study_file() %in% changed && file.exists(sy)) {
-      more <- list(created = meta$created %||% format(Sys.Date()),
+      more <- list(created = meta$created %||% sp$study$study$created %||% format(Sys.Date()),
                    updated = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                    tflplanner = as.character(utils::packageVersion("tflplanner")))
       lines <- now$text[[.study_file()]]
@@ -1196,13 +1197,17 @@
 
 # The spec with the view's edits in it (NULL: the planner has none)
 #
-# (read, never saved: a view ahead of its spec by some reports' own rows
-# alone has those reports bridged alone, as .code_spec() -- the page step's
-# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
-# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+  .spec_sync_ahead(p, meta)$spec
+}
+
+# .spec_sync() with only what is ahead bridged: a view ahead of its spec by some
+# reports' own rows alone has those reports bridged alone (the whole study took
+# 3.5 s at each edit or save of one report, #1203); .spec_sync() bridges whole
+# itself when the cut cannot hold.  (`...`: its other arguments)
+.spec_sync_ahead <- function(p, meta, ...) {
+  .spec_sync(p, meta, ..., only = if (identical(.spec_meta(meta), p$spec$meta)) .spec_ahead_reports(p))
 }
 
 # The reports a planner's view is ahead of its spec by, when it is by their
@@ -1424,6 +1429,7 @@
   if (is.null(output)) {
     sp$outputs[[output_id]] <- NULL
     sp$where <- sp$where[names(sp$where) != output_id]
+    sp$origin <- sp$origin[names(sp$origin) != output_id]
     sp$text[[rel]] <- NULL
   } else {
     if (!inherits(output, "tfl_output") || !identical(output$id, output_id)) {
@@ -1593,8 +1599,10 @@
 # alone (a row of a sheet with an output_id, a report's figure design):
 # their ids; NULL when anything else differs too (the study's rows, a
 # sheet's columns, the list of reports or its order) or nothing does.  A
-# sheet the same in both is not looked into.
-.body_changed_reports <- function(a, b) {
+# sheet the same in both is not looked into.  `own`: the reports' ids whatever
+# else differs (a view edited keeps the study's rows no report uses any more,
+# which reading it again leaves out)
+.body_changed_reports <- function(a, b, own = FALSE) {
   if (is.null(a) || is.null(b)) return(NULL)
   own_id <- function(o) {
     o <- as.character(o)
@@ -1620,10 +1628,10 @@
     }
     identical(rest(da), rest(db))
   }
-  if (!identical(names(a), names(b))) return(NULL)
+  if (!own && !identical(names(a), names(b))) return(NULL)
   # (a report added or gone, or the reports in another order: the study's
   # list of reports, spec/toc.yml, differs -- no report's own rows)
-  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
+  if (!own && !identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
   for (g in names(a)) {
     if (identical(a[[g]], b[[g]])) next
     if (identical(g, "fig_designs")) {
@@ -1633,11 +1641,14 @@
       next
     }
     if (is.data.frame(a[[g]])) {
-      if (!one(a[[g]], b[[g]])) return(NULL)
+      if (!one(a[[g]], b[[g]]) && !own) return(NULL)
       next
     }
-    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
-    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) {
+      if (own) next
+      return(NULL)
+    }
+    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]]) && !own) return(NULL)
   }
   if (length(ids)) unique(ids)
 }

@@ -91,6 +91,12 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
   if (!missing(book_page)) args["book_page"] <- list(book_page)
   res <- do.call(tflspec::tfl_combine_rtf, args)
   res$batch <- basename(dir)
+  # (of the reports it is made for, those the run left out: said, and noted)
+  res$not_run <- intersect(.run_left_out(dir), if (is.null(set)) rows$output_id else rows$output_id[rows$in_set])
+  if (length(res$not_run)) {
+    message(sprintf("Not in the combined file: %d report(s) the run left out: %s.", length(res$not_run),
+                    paste(res$not_run, collapse = ", ")))
+  }
   .combine_note(dir, res, spec = attr(rows, "spec"))
   invisible(res)
 }
@@ -206,7 +212,8 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   miss <- res$missing$output_id %||% character()
   line <- sprintf("Combined : %s %s (%d reports%s%s)", format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                   rel, NROW(res$included),
-                  if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")) else "",
+                  paste0("", if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")),
+                         if (length(res$not_run)) paste0("; not run: ", paste(res$not_run, collapse = ", "))),
                   if (identical(spec, "study")) "; titles and numbers of the study's SPEC at this time" else "")
   .write_lf(line, bt, append = TRUE)
   invisible(line)
