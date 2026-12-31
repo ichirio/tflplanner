@@ -56,12 +56,9 @@ test_that("a band's lines: changed, over Standard's", {
   expect_identical(sheet_rows(q, "header", NA)$line, c("1", "2", "3"))
 })
 
-test_that("the tokens and the grids' inherited rows follow Standard", {
+test_that("the tokens and the inherited rows follow Standard", {
   p <- pg_planner()
   expect_identical(page_tokens_from(p, "T1")$value, "ABC")
-  q <- set_page_token(p, "T1", "STUDY", "ABC-2")
-  expect_identical(page_tokens_from(q, "T1")$from, "own")
-  expect_identical(page_tokens_from(set_page_token(q, "T1", "STUDY", NA), "T1")$from, "standard")
   inh <- inherited_rows(p, "header", "T1")
   expect_identical(inh$left[order(inh$line)], c("ACME", "{STUDY}"))
   expect_identical(inherited_rows(p, "page", "T1")$paper_size, "letter")
@@ -185,21 +182,4 @@ test_that("{OUTPUT_SECTION} by default the report's section; a row wins", {
   r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_SECTION", "14.1"))
   d <- page_tokens_from(r, "T1")
   expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1")
-})
-
-test_that("the page's grids are drawn while their box is open, as the rows are then", {
-  local_home()
-  p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
-  p <- .pgs_set_line(p, "T1", "titles", "1", left = "Table 1")
-  new_study("S1", planner = p)
-  shiny::testServer(server_for("S1"), {
-    rv <- session$userData$rv
-    session$setInputs(target = "T1", nav = "make", step = "page")
-    expect_error(output$hot_titles, class = "shiny.silent.error")
-    rv$p <- .pgs_set_line(rv$p, "T1", "titles", "1", left = "Changed")
-    session$setInputs(page_sheets_open = TRUE)
-    expect_match(as.character(output$hot_titles), "Changed", fixed = TRUE)
-    session$setInputs(page_sheets_open = FALSE)
-    expect_error(output$hot_titles, class = "shiny.silent.error")
-  })
 })

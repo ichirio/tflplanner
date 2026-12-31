@@ -204,31 +204,6 @@ test_that("the old form changes no report, a text typed just before the choice r
   expect_identical(files(), was)
   expect_identical(n_refused(), n + 2L)
 
-  # a cell of a grid (the grid sends it by a script of its own): refused on
-  # the old form, and said; taken on its own
-  open(reports[1L], "page")
-  js("$('#page_sheets_box').attr('open', true); true")
-  idle()
-  cell <- "const g = $('#page_form_box .html-widget-output').filter((i, e) => e.offsetParent)[0],
-    h = HTMLWidgets.getInstance(g).hot, c = h.countCols() - 1;
-    g.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));"
-  was <- files()
-  n <- n_refused()
-  js("$('.shiny-notification-close').click(); true")
-  js(sprintf("(async () => { %s document.querySelector('%s').click(); await new Promise(r => setTimeout(r, 15));
-    h.setDataAtCell(0, c, 'OLD GRID'); return true; })()", cell, item(reports[2L])))
-  expect_true(wait_for("/screen of report T-14-1-1/.test($('.shiny-notification').text())"))
-  idle()
-  save()
-  expect_identical(files(), was)
-  expect_identical(n_refused(), n + 1L)
-  open(reports[1L], "page")
-  js(sprintf("(() => { %s h.setDataAtCell(0, c, 'OWN GRID'); return true; })()", cell))
-  idle()
-  expect_identical(n_refused(), n + 1L)
-  js(sprintf("(() => { %s h.setDataAtCell(0, c, ''); return true; })()", cell))
-  idle()
-
   # typed in one report, another chosen at once: the text is the first one's
   n <- n_refused()
   press <- function(sel) {

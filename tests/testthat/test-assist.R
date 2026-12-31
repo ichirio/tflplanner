@@ -50,7 +50,7 @@ test_that("ard_meta() reads the rework, and a hierarchy", {
   expect_equal(nrow(a$variables), 0)
 })
 
-test_that("fill_variables() and fill_tables() fill from the metadata", {
+test_that("fill_variables() fills from the metadata", {
   skip_on_cran()
   m <- ard_meta(dm_ard())
   p <- add_output(new_planner(), "DM")
@@ -70,15 +70,8 @@ test_that("fill_variables() and fill_tables() fill from the metadata", {
   v <- sheet_rows(p, "variables", "DM")
   expect_equal(v$levels[v$variable == "SEX"], "M | F")
 
-  p <- fill_tables(p, "DM", m)
-  t <- sheet_rows(p, "tables", "DM")
-  expect_equal(c(t$cols, t$rows), c("TRT01A", "group = variable"))
-
   a <- ard_meta(data = ae_data())
-  q <- fill_tables(add_output(new_planner(), "AE"), "AE", a)
-  t <- sheet_rows(q, "tables", "AE")
-  expect_equal(c(t$cols, t$rows, t$label),
-               c("TRTA", "group1 = AEBODSYS", "label = AEDECOD"))
+  q <- add_output(new_planner(), "AE")
   q <- fill_variables(q, "AE", a)
   expect_equal(sheet_rows(q, "variables", "AE")$variable, "TRTA")
 })

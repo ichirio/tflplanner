@@ -390,13 +390,13 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     # (a template report's too: each step's part in each tab -- #1290)
     expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
-  # the table: the sheets in SPEC, the preview in Result, the builder beside
+  # the table: what the ARD says in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
   pane <- function(v) as.character(Filter(function(x) identical(x$attribs[["data-value"]], v),
                                           panes)[[1L]])
-  expect_true(grepl("hot_columns", pane("spec"), fixed = TRUE))
-  # (the table's roles are the builder's cards alone)
-  expect_false(grepl("hot_tables|assist_tables", pane("spec")))
+  expect_true(grepl('id="assist"', pane("spec"), fixed = TRUE))
+  # (a table's definition is the builder's cards alone: no sheet's grid)
+  expect_false(grepl("rhandsontable|table_sheet", pane("spec")))
   expect_true(grepl("builder_preview", pane("result"), fixed = TRUE))
   expect_true(grepl("program_table", pane("code"), fixed = TRUE))
   expect_false(grepl("builder_form", pane("spec"), fixed = TRUE))
@@ -687,12 +687,13 @@ test_that("a copy of the sample is listed at once with its results; no run is st
   })
 })
 
-test_that("step 3: the page's sheets on the left, Result first, SPEC read only", {
+test_that("step 3: the page's form on the left, Result first, SPEC read only", {
   ui <- as.character(app_ui())
-  # the sheets are the input (left), not a tab of the right
-  i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
+  # the form is the input (left), with no sheet's grid under it
+  i_form <- regexpr('id="page_form"', ui, fixed = TRUE)
   i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
-  expect_true(i_sheet > 0 && i_tabs > i_sheet)
+  expect_true(i_form > 0 && i_tabs > i_form)
+  expect_no_match(ui, "page_sheet", fixed = TRUE)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
   expect_match(ui, "rp-page-wrap", fixed = TRUE)
@@ -878,8 +879,8 @@ test_that("a study opened has its first report open at once, before the page's c
     # (the page as it starts, its chooser not filled yet: no choice)
     session$setInputs(target = .no_rows, nav = "study", step = "data")
     expect_identical(now(), first)
-    # (every row chosen: no report)
-    session$setInputs(target = .all_rows)
+    # (the study standard chosen: no report)
+    session$setInputs(target = .default_rows)
     expect_null(now())
     expect_identical(output$report_kind, "")
     session$setInputs(studies_rows_selected = 1L)
@@ -893,10 +894,10 @@ test_that("a study opened has its first report open at once, before the page's c
     # a chooser still empty is no choice
     session$setInputs(target = "")
     expect_identical(now(), first)
-    # what the page says after that is one: the report, then every row
+    # what the page says after that is one: the report, then the study standard
     session$setInputs(target = first)
     expect_identical(now(), first)
-    session$setInputs(target = .all_rows)
+    session$setInputs(target = .default_rows)
     expect_null(now())
     # the open report gone from the study: the first one, at once
     second <- output_ids(s$planner)[2L]

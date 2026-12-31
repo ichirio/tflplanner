@@ -32,7 +32,7 @@ grid_edit <- function(session, output, id, row, col, value) {
 # like a number or a logical, a line break, a bar, a token, a blank cell
 .odd <- c("007", "TRUE", "a\nb", "x | y", "{STUDY}", "1.50", NA)
 
-test_that("the code lists' dialog and step 2: a grid edit changes that cell and nothing else", {
+test_that("the code lists' dialog: a grid edit changes that cell and nothing else", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "other")
@@ -64,39 +64,30 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
-    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = "T1", nav = "make", step = "page")
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
+    before <- rv$p
+    d <- sheet_rows(before, "codelists", "T1")
+    # one cell changed: the last column of the first row
+    # (a code list's `list` cell names one of the study's lists, which the
+    # grid does not set: one row's cell alone would not agree with the
+    # variable's other rows either -- test-codelist-refs.R tests it)
+    col <- setdiff(names(d), c("output_id", "note", "list"))
+    col <- col[length(col)]
+    grid_edit(session, output, "cl21_hot", 1L, col, "changed")
+    after <- sheet_rows(rv$p, "codelists", "T1")
+    want <- d
+    want[[col]][1L] <- "changed"
+    # (a code list is held in its `order`: the same rows, in that order)
+    want <- want[order(as.numeric(want$order)), , drop = FALSE]
+    rownames(want) <- NULL
+    expect_identical(after, want)
+    # the other sheets, the other report's rows and the study defaults: untouched
     for (sh in c(names(text_sheets), "page", "report")) {
-      before <- rv$p
-      grid_id <- if (sh == "codelists") "cl21_hot" else paste0("hot_", sh)
-      d <- sheet_rows(before, sh, "T1")
-      # one cell changed: the last column of the first row (the page and
-      # the report: a setting of the right type)
-      # (a code list's `list` cell names one of the study's lists, which the
-      # grid does not set: one row's cell alone would not agree with the
-      # variable's other rows either -- test-codelist-refs.R tests it)
-      col <- setdiff(names(d), c("output_id", "note", "list"))
-      col <- col[length(col)]
-      new <- "changed"
-      # (a band's row height, tflspec#568: a whole number, or the save refuses it)
-      if (identical(col, "row_height_twips")) new <- "300"
-      if (sh == "page") { col <- "margin_bottom_in"; new <- "0.9" }
-      if (sh == "report") { col <- "watermark"; new <- "FINAL" }
-      grid_edit(session, output, grid_id, 1L, col, new)
-      after <- sheet_rows(rv$p, sh, "T1")
-      want <- d
-      want[[col]][1L] <- new
-      # (a code list is held in its `order`: the same rows, in that order)
-      if (sh == "codelists") {
-        want <- want[order(as.numeric(want$order)), , drop = FALSE]
-        rownames(want) <- NULL
+      for (id in c("T1", "T2", NA)) {
+        if (sh == "codelists" && identical(id, "T1")) next
+        expect_identical(sheet_rows(rv$p, sh, id), sheet_rows(before, sh, id), info = paste(sh, id))
       }
-      expect_identical(after, want, info = sh)
-      # the other report's rows and the study defaults: untouched
-      expect_identical(sheet_rows(rv$p, sh, "T2"), sheet_rows(before, sh, "T2"),
-                       info = sh)
-      expect_identical(sheet_rows(rv$p, sh, NA), sheet_rows(before, sh, NA),
-                       info = sh)
     }
     edited <- rv$p
     session$setInputs(save = 1)
@@ -327,15 +318,16 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
   })
 })
 
-test_that("a grid's quoted title keeps its spaces through the save and the program", {
+test_that("a quoted title keeps its spaces through the save and the program", {
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
   new_study("S1", planner = rows_planner(p))
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
-    grid_edit(session, output, "hot_titles", 1L, "left", "\"  Indented title\"")
+    session$setInputs(target = "T1", nav = "make", step = "page")
+    title <- function(x) set_sheet_rows(rv$p, "titles", "T1", data.frame(line = "1", left = x))
+    rv$p <- title("\"  Indented title\"")
     session$setInputs(save = 1)
     q <- open_study("S1")$planner
     expect_identical(sheet_rows(q, "titles", "T1")$left, "\"  Indented title\"")
@@ -343,7 +335,36 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
     expect_true(any(grepl("\"  Indented title\"", code, fixed = TRUE) &
                       grepl("rtf_titles", code, fixed = TRUE)))
     # without quotes the spaces are a pasted cell's: not kept
-    grid_edit(session, output, "hot_titles", 1L, "left", "  plain  ")
+    rv$p <- title("  plain  ")
     expect_identical(sheet_rows(rv$p, "titles", "T1")$left, "plain")
   })
+})
+
+# What no card offers as a field stays in the report's file through an edit
+# beside it and a save
+test_that("a row label as a text template and a plan step written twice and a note stay through an edit of a card and a save", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  it <- tflspec::tfl_item
+  id <- "T-14-1-1"
+  look <- function(col) list(where = tflspec::tfl_r("n > 0"), columns = col, bold = TRUE)
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  o <- tflspec::tfl_read_output(f)
+  o$note <- "To be checked with the statistician"
+  o$content <- list(
+    it("table_plan", list(cols = "TRT01A", rows = list(group = "variable"), label = list(label = "{variable_level} *"))),
+    it("plan_cell_style", look("label")), it("plan_cell_style", look(".values")),
+    it("plan_columns", list(sep = "____")))
+  tflspec::tfl_write_output(o, f)
+  before <- readLines(f)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- .spec_set_item(s$planner, id, "plan_columns", list(sep = "--"))
+  suppressMessages(save_study(s))
+  after <- readLines(f)
+  expect_identical(after, sub("____", "--", before, fixed = TRUE))
+  expect_length(grep("To be checked with the statistician", after, fixed = TRUE), 1L)
+  expect_length(grep("plan_cell_style:", after), 2L)
+  expect_length(grep("{variable_level} *", after, fixed = TRUE), 1L)
 })

@@ -71,7 +71,6 @@
 "For a study made without them: the study's tokens, the statistics' decimals, the report files' settings, populations and data catalog. Nothing already there is changed. The study's look (headers, footers, table look, font) is its copy of its series: change it in step 4 page.","会社標準の項目なしで作られた試験のために: 試験の差し込む値、統計量の小数桁数、帳票ファイルの設定、解析対象集団、データカタログ。すでにあるものは変えません。試験の見た目（ヘッダー・フッター、Table の見た目、フォント）は試験のシリーズのコピー（テンプレート）が持ちます。4 page で変えてください。"
 "The study has everything of the company standard already.","会社標準の項目はすべて入っています。"
 "Added from the company standard: %s (save to keep them)","会社標準から入れました: %s（保存すると残ります）"
-"Rows for every report (ARD, Page)","すべての帳票の行（ARD・ページ）"
 "Getting started","はじめに"
 "tflplanner makes a study's tables, listings and figures: the data, the analyses (ARD), each report's definition, and the programs that make the RTFs.","tflplanner は試験の Table・Listing・Figure を作ります: データ、解析（ARD）、帳票ごとの定義、そして RTF を作るプログラム。"
 "Try the sample study...","サンプル試験で試す…"

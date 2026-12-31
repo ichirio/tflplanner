@@ -14,7 +14,7 @@ test_that("a description typed makes no page form; a title of the form does", {
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     id <- "T-14-1-1"
-    session$setInputs(target = id, nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = id, nav = "make", step = "page")
     session$elapse(3000)
     invisible(output$page_form$html)
     n <- made

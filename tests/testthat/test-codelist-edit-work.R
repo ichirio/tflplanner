@@ -19,7 +19,7 @@ test_that("a code list edit and a save say no item on the sheets again", {
   said <- resolved <- NULL
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
-    session$setInputs(target = r, nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = r, nav = "make", step = "page")
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     w <- jsonlite::fromJSON(output[["cl21_hot"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)

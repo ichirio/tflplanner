@@ -174,3 +174,34 @@ test_that("the report's remark (`note:`): written, there when opened again, take
   expect_identical(note(pf_again(x)), was)
   expect_identical(readBin(f, "raw", 1e6), before)
 })
+
+test_that("Study standard: the study's file names are set, in the study's file and programs, taken back", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  f <- file.path(x$s$path, .study_file())
+  before <- readBin(f, "raw", 1e6)
+  pf_run(x$s, .default_rows, function(do) {
+    expect_match(do$form(), 'data-key="toc:file"', fixed = TRUE)
+    html <- do$edit("toc", "{output_id}_v2.rtf", name = "file")
+    expect_match(html, 'value="{output_id}_v2.rtf"', fixed = TRUE)
+    do$edit("toc", "r_{output_id}.R", name = "program")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(p$spec$study$study$settings$file, "{output_id}_v2.rtf")
+  expect_identical(p$spec$study$study$settings$program, "r_{output_id}.R")
+  expect_identical(basename(report_info(p, id)$file), paste0(id, "_v2.rtf"))
+  expect_identical(report_info(p, id)$program, paste0("r_", id, ".R"))
+  expect_true(file.exists(file.path(x$s$path, study_layout()[["programs_tfl"]], paste0("r_", id, ".R"))))
+  x$s$planner <- p
+  pf_run(x$s, .default_rows, function(do) {
+    # (what the sample says itself, typed again; the program's: none)
+    do$edit("toc", "{output_id}.rtf", name = "file")
+    do$edit("toc", "{output_id}.R", name = "program")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(p$spec$study$study$settings$file, "{output_id}.rtf")
+  expect_identical(report_info(p, id)$program, paste0(id, ".R"))
+})

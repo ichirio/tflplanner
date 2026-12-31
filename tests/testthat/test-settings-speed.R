@@ -31,7 +31,7 @@ speed_actions <- function(id, count, reset) {
     rv <- session$userData$rv
     # (no report open: the test's page shows every tab, so the open one's
     # program too, which a person sees in its own tab alone)
-    session$setInputs(target = .all_rows)
+    session$setInputs(target = .default_rows)
     session$setInputs(adam_levels_path = "data/adam/define.xml")
     session$setInputs(adam_levels_apply = 1L)
     session$setInputs(save = 1L)

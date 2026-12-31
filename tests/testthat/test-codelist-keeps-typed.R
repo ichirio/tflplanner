@@ -18,6 +18,14 @@ grid_edit2 <- function(session, output, id, row, values) {
   do.call(session$setInputs, v)
 }
 
+# cells of the first row of a report's rows of a sheet (a new row where it has none)
+typed_cells <- function(p, sheet, ...) {
+  d <- sheet_rows(p, sheet, "T1")
+  if (!nrow(d)) d[1L, ] <- NA_character_
+  for (cn in names(list(...))) d[[cn]][1L] <- list(...)[[cn]]
+  set_sheet_rows(p, sheet, "T1", d)
+}
+
 # a study of one table with a list of SEX; `typed` is done on the screen,
 # then a label of the list is edited: the report's rows of `sheets` then
 typed_then_code_edit <- function(typed, sheets) {
@@ -28,7 +36,7 @@ typed_then_code_edit <- function(typed, sheets) {
   got <- NULL
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = "T1", nav = "make", step = "page")
     typed(session, output, rv)
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     grid_edit2(session, output, "cl21_hot", 1L, list(label = "Woman"))
@@ -42,8 +50,8 @@ typed_then_code_edit <- function(typed, sheets) {
 test_that("a header row with no line number stays through a code list edit, with a margin and a width", {
   local_home()
   got <- typed_then_code_edit(function(session, output, rv) {
-    grid_edit2(session, output, "hot_header", 1L, list(left = "Typed"))
-    grid_edit2(session, output, "hot_page", 1L, list(margin_top_in = "1.75"))
+    rv$p <- typed_cells(rv$p, "header", left = "Typed")
+    rv$p <- typed_cells(rv$p, "page", margin_top_in = "1.75")
     # (a width the report's object does not have yet)
     rv$p <- .spec_set_item(rv$p, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   }, c("header", "page", "columns"))
@@ -55,8 +63,8 @@ test_that("a header row with no line number stays through a code list edit, with
 test_that("header rows stay through a code list edit while the page header is off", {
   local_home()
   got <- typed_then_code_edit(function(session, output, rv) {
-    grid_edit2(session, output, "hot_header", 1L, list(line = "1", left = "Typed"))
-    grid_edit2(session, output, "hot_report", 1L, list(page_header = "FALSE"))
+    rv$p <- typed_cells(rv$p, "header", line = "1", left = "Typed")
+    rv$p <- typed_cells(rv$p, "report", page_header = "FALSE")
   }, c("header", "report"))
   expect_identical(got$header$left, "Typed")
   expect_identical(got$report$page_header, "FALSE")
@@ -106,7 +114,7 @@ test_that("the starting writes (fill, presets) leave a note typed on another she
   meta <- list(keys = list(TRT01A = c("A", "B")), by = "TRT01A", hierarchy = character(),
                variables = data.frame(variable = "AGEGR1", n_levels = 2L, levels = "<65 | >=65",
                                       label = "Age group"))
-  wrote <- list(fill_tables(typed, "T1", meta), fill_variables(typed, "T1", meta),
+  wrote <- list(fill_variables(typed, "T1", meta),
                 add_preset(typed, "T1", names(cell_presets())[1L], variable = "AGE"),
                 add_preset(typed, "T1", names(header_presets())[1L]))
   for (x in wrote) expect_identical(sheet_rows(x, "columns", "T1")$note, "Typed")
@@ -127,7 +135,7 @@ code_grid <- function(run, env = parent.frame()) {
                                         label = c("Female", "Male"), order = c("1", "2")))
   new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
-    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = "T1", nav = "make", step = "page")
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     run(session, output, session$userData$rv)
   })
