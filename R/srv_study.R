@@ -8,7 +8,7 @@
 # The ids of the toasts about the open study: taken away when the study
 # changes, so a toast does not cover the next study's steps
 .study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
-                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+                     "study_note_headings", "tpl_args_missing")
 .drop_study_notes <- function() {
   for (i in .study_note_ids) shiny::removeNotification(i)
   invisible(NULL)
