@@ -75,21 +75,17 @@
 
 # The form's table facts, from the report's items: the roles (table_plan()'s
 # cols, rows, label) as the form's text ("A | B"; NA none), a hierarchy's
-# order (plan_sort(keys = )), whose {n} the header prints
-# (plan_col_header(values = )) and normalize_ard()'s stack
+# order (plan_sort(keys = )) and whose {n} the header prints
+# (plan_col_header(values = ))
 .builder_table <- function(its) {
   bar <- function(x) if (length(x)) paste(x, collapse = " | ") else NA_character_
   tp <- .builder_args(its, "table_plan")
-  na <- .builder_args(its, "normalize_ard")
   list(cols = bar(as.character(unlist(tp$cols))),
        rows = .role_text(.item_arg_r("table_plan", tp, "rows")),
        label = if ("label" %in% names(tp)) .role_text(.item_arg_r("table_plan", tp, "label")) else
          NA_character_,
        sort = bar(as.character(unlist(.builder_args(its, "plan_sort")$keys))),
-       col_header_values = .col_header_values_text(.builder_args(its, "plan_col_header")$values),
-       # (.stack_keys() reads the names alone)
-       stack = bar(if (length(names(na$stack))) paste(names(na$stack), "=")),
-       stack_nest = if (isTRUE(na$stack_nest)) "TRUE" else NA_character_)
+       col_header_values = .col_header_values_text(.builder_args(its, "plan_col_header")$values))
 }
 
 # plan_col_header(values = ) as the tables sheet's col_header_values: "n" alone, else

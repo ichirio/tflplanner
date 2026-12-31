@@ -127,8 +127,3 @@ builder_stats <- function() {
   if (is.null(x) || is.na(x) || !nzchar(x)) return(character())
   trimws(strsplit(x, "|", fixed = TRUE)[[1L]])
 }
-
-# a report's rows of a sheet, its own before the defaults it inherits
-.rows_for <- function(p, sheet, id) {
-  rbind(sheet_rows(p, sheet, id), inherited_rows(p, sheet, id))
-}

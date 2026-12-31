@@ -103,7 +103,7 @@ test_that("a part's cards read the part's own items, not the table's sheets", {
   expect_identical(nrow(sheet_rows(p, "variables", f$pid)), 0L)
   # no layer under it: nothing inherited, nothing written to the sheets
   expect_identical(nrow(inherited_rows(p, "tables", f$pid)), 0L)
-  expect_identical(nrow(.rows_for(p, "cells", f$pid)), 5L)
+  expect_identical(nrow(sheet_rows(p, "cells", f$pid)), 5L)
   expect_error(set_sheet_rows(p, "tables", f$pid, data.frame(cols = "A")), "no rows in the sheets")
   st <- builder_read(p, f$pid)
   expect_identical(st$key, "ARM")
