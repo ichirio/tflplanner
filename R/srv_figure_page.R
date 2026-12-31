@@ -10,6 +10,14 @@
   line <- shiny::div(class = "small text-warning mb-1", t("Changed since: the ARD is outdated (Trial run makes it again)"))
   if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
 }
+# ... and while a preview is being made behind (8-7-7-1: in the preview's own
+# place only): the last one, dimmed, under a small spinner
+.making_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-primary mb-1 rp-making",
+                     shiny::span(class = "spinner-border spinner-border-sm me-1", role = "status"),
+                     t("Making the preview"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
 .srv_figure_page <- function() {
   # a figure on its page: drawn at its size (one of its own code's, its
   # last run in step 2), as wide on the sample as on the page
@@ -47,6 +55,12 @@
     # no ARD yet: the note above says it, with its button; here only a word
     miss <- tpl_missing_items(current())
     if (length(miss)) return(tpl_missing_alert(miss))
+    if (isTRUE(being_made())) {
+      # safe: no last table to show is the spinner alone
+      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview_now(), error = function(e) NULL)
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages, body_in = shiny::isolate(.page_body_in(rv$p, current())))
+      return(.making_ui(last, t))
+    }
     if (identical(builder_case(), "meta")) {
       return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))

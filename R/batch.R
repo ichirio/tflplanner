@@ -216,17 +216,25 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
 # code uses (ggsurvfit for a KM ...), the figure
 # style of the company standards, and fig_sized() -- tflspec writes it
-# (tfl_setup_program(), G5-1b)
-# (`ids`: the figures whose packages it attaches)
+# (tfl_setup_program(), G5-1b).  Kept with all it is made from (tflspec's version,
+# which it names too, is the session's)
+# `ids`: the figures whose packages it attaches
 .fig_setup_code <- function(p = NULL, ids = .fig_setup_ids(p)) {
   s <- company_standards()
   ctx <- .setup_context_args()
   libs <- .fig_setup_libs(p, ids)
-  tflspec::tfl_setup_program(
-    "fig_setup", standards = s[c("figure_settings", "figure_colours", "figure_markers")],
-    attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
-    layout = study_layout())
+  o <- options()
+  key <- list(s[c("figure_settings", "figure_colours", "figure_markers")], ctx, libs, study_layout(), Sys.Date(),
+              o[sort(grep("^tflspec[.]", names(o), value = TRUE))])
+  if (!identical(.fig_setup_cache$key, key)) {
+    .fig_setup_cache$code <- tflspec::tfl_setup_program(
+      "fig_setup", standards = key[[1L]], attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
+      layout = key[[4L]], date = key[[5L]])
+    .fig_setup_cache$key <- key
+  }
+  .fig_setup_cache$code
 }
+.fig_setup_cache <- new.env(parent = emptyenv())
 
 .fig_setup_path <- function() file.path(study_layout()[["programs_tfl"]], .fig_setup_file)
 

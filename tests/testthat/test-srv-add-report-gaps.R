@@ -210,6 +210,7 @@ test_that("Add from a template writes the report with its template, the argument
     expect_match(add_text(output$tpl_code_expanded$html), "The content's code expanded", fixed = TRUE)
     expect_match(add_text(output$tpl_code_expanded$html), "plan_cells(", fixed = TRUE)
     # (the new table's first preview has made its ARD: the pane shows it, not "Trial run")
+    wait_made(session)
     pane <- add_text(output$tpl_ard_pane$html)
     expect_false(grepl("Trial run shows the ARD", pane, fixed = TRUE))
     expect_match(pane, "A run saves it in the study's ARD", fixed = TRUE)
@@ -226,10 +227,7 @@ test_that("Add from a template writes the report with its template, the argument
   })
 })
 
-test_that("a template card: an edit is written, a value just replaced is not an edit, a report's own value can be reverted, a header is warned about, and another template asks first", {
-  # On a slow machine a write and its say-back are far apart: the 15 s
-  # window of .tpl_stale_say() is widened so the test does not depend on it.
-  withr::local_options(tflplanner.tpl_stale_window = 3600)
+test_that("a template card: an edit is written, what an older card says is not an edit, a report's own value can be reverted, a header is warned about, and another template asks first", {
   id <- sample_for_add()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
@@ -246,7 +244,8 @@ test_that("a template card: an edit is written, a value just replaced is not an 
     session$setInputs(tpl_tflspec_v1_t_shift__post_total = TRUE)
     expect_identical(add_args(rv$p, "T-ZZ-6")$post_total, TRUE)
     # (the value the write just replaced, said again by a card drawn before it: not an edit)
-    session$setInputs(tpl_tflspec_v1_t_shift__post_total = FALSE)
+    session$setInputs(tpl_tflspec_v1_t_shift__post_total__card = "1",
+                      tpl_tflspec_v1_t_shift__post_total = FALSE)
     expect_identical(add_args(rv$p, "T-ZZ-6")$post_total, TRUE)
     session$setInputs(tpl_revert = "post_total")
     expect_null(add_args(rv$p, "T-ZZ-6")$post_total)

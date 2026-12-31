@@ -4,9 +4,6 @@
 skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 test_that("a template figure with no group (it has no default, PRINCIPLES 1.14): its preview waits for it, its code pane says why, no R error", {
-  # (emptied right after it is put in: no stale window, .tpl_stale_say())
-  old_win <- options(tflplanner.tpl_stale_window = 0)
-  on.exit(options(old_win), add = TRUE)
   id <- sample_for_add()
   shown <- watch_add()
   shiny::testServer(server_for(id), {

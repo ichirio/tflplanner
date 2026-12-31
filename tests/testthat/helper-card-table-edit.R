@@ -211,7 +211,6 @@ set_inputs_strict <- function(session, ...) {
     o <- tflspec::tfl_output(ids[[n]], k, template = .tpl_write_args(list(name = n), .ctt_base_args(n, s$planner$spec$study)))
     s$planner <- suppressWarnings(.spec_add_output(s$planner, o, label = n))
   }
-  withr::local_options(tflplanner.tpl_stale_window = 3600)
   fails <- character()
   # (a report that cannot be made is a failure, named: no table of it is tried)
   for (n in tpls) {

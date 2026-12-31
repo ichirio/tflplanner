@@ -61,7 +61,9 @@ report_types <- function() c("table", "listing", "figure")
 #' file.  `set_codelist()` puts it into a report's rows of the definition's
 #' `codelists` sheet: a value the report has already for the same variable
 #' is replaced, the others are kept (rows with no `under` column keep the
-#' `under` the report's values have).  A code list is a report's (tflspec:
+#' `under` the report's values have).  A value's `colour`, `fill`, `shape`
+#' and `linetype`, which figures draw its group by, are columns too, and are
+#' kept in the same way.  A code list is a report's (tflspec:
 #' every row names its report); to use one in several reports, copy it
 #' ([import_codelist()], `standard_codelists()`).  A report's list that is
 #' one of the study's lists (`{list: SEX}` in its file; the sheet's `list`
@@ -101,7 +103,7 @@ read_codelist <- function(path) {
          call. = FALSE)
   }
   for (k in .codelist_cols) if (!k %in% names(d)) d[[k]] <- NA_character_
-  d <- d[.codelist_cols]
+  d <- d[c(.codelist_cols, .sheet_optional_used(d, "codelists"))]
   d[] <- lapply(d, function(v) {
     v <- trimws(as.character(v))
     v[!is.na(v) & !nzchar(v)] <- NA_character_
@@ -121,11 +123,13 @@ set_codelist <- function(x, output_id, rows) {
          sQuote(paste(output_id, collapse = ", ")), ".", call. = FALSE)
   }
   rows <- as.data.frame(rows, stringsAsFactors = FALSE)
-  has_under <- "under" %in% names(rows)
-  for (k in .codelist_cols) if (!k %in% names(rows)) rows[[k]] <- NA_character_
-  rows <- rows[.codelist_cols]
-  rows[] <- lapply(rows, as.character)
   old <- sheet_rows(x, "codelists", output_id)
+  # rows that do not say `under`, or a figure's `colour` (a file of
+  # variable, value, label and order): each value's as the report has it
+  rows <- .codelist_carry(rows, old, c("under", .sheet_optional("codelists")))
+  for (k in .codelist_cols) if (!k %in% names(rows)) rows[[k]] <- NA_character_
+  rows <- rows[c(.codelist_cols, intersect(.sheet_optional("codelists"), names(rows)))]
+  rows[] <- lapply(rows, as.character)
   # (a variable whose list is one of the study's -- its `list` cell -- has
   # the study's rows, read only: R/codelist_refs.R)
   refs <- intersect(.cl_ref_vars(old), rows$variable)
@@ -136,16 +140,13 @@ set_codelist <- function(x, output_id, rows) {
          call. = FALSE)
   }
   key <- function(d) paste(d$variable, d$value, sep = "\r")
-  # rows that do not say `under` (a file of variable, value, label and
-  # order): each value's `under` as the report has it
-  if (!has_under) rows$under <- old$under[match(key(rows), key(old))]
   old <- old[!key(old) %in% key(rows), , drop = FALSE]
   old$output_id <- NULL
   # (a column of the sheet besides these -- the note -- as it was)
   for (k in setdiff(names(old), names(rows))) {
     rows[[k]] <- rep(NA_character_, nrow(rows))
   }
-  set_sheet_rows(x, "codelists", output_id, rbind(old, rows[names(old)]))
+  set_sheet_rows(x, "codelists", output_id, .sheet_rbind("codelists", old, rows))
 }
 
 # a code list's columns (the codelists sheet's, without its report and note)
@@ -207,10 +208,11 @@ sheet_columns <- function(sheet) {
 }
 
 # Any frame to the sheet's shape: every column text, blanks NA, the
-# sheet's columns in its order, wholly blank rows dropped.
+# sheet's columns in its order (an optional one some row has a value in
+# after them, R/codelist_display.R), wholly blank rows dropped.
 .normalize_sheet <- function(d, sheet) {
-  cols <- sheet_columns(sheet)
   if (is.null(d)) return(.empty_sheet(sheet))
+  cols <- c(sheet_columns(sheet), .sheet_optional_used(d, sheet))
   d <- as.data.frame(d, stringsAsFactors = FALSE, check.names = FALSE)
   .check_retired_columns(d, sheet)
   out <- lapply(cols, function(cn) {
@@ -547,7 +549,7 @@ sheet_rows <- function(x, sheet, output_id = "") {
   d <- x$sheets[[sheet]]
   if (identical(output_id, "")) return(d)
   if (is.na(output_id)) return(d[is.na(d$output_id), , drop = FALSE])
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .sheet_optional_drop(d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE], sheet)
 }
 
 # A grid's empty rows (its spare row, a row cleared) say nothing -- and
@@ -583,9 +585,9 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
   at <- if (any(shown)) which(shown)[1L] - 1L else nrow(d)
   rest <- d[!shown, , drop = FALSE]
   before <- sum(!shown[seq_len(at)])
-  x$sheets[[sheet]] <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-                             rest[setdiff(seq_len(nrow(rest)),
-                                          seq_len(before)), , drop = FALSE])
+  x$sheets[[sheet]] <- .sheet_rbind(sheet, rest[seq_len(before), , drop = FALSE], rows,
+                                    rest[setdiff(seq_len(nrow(rest)),
+                                                 seq_len(before)), , drop = FALSE])
   rownames(x$sheets[[sheet]]) <- NULL
   x
 }

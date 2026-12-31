@@ -681,8 +681,9 @@ studies_root <- function(home = tflplanner_home()) {
   old <- .old_data_code(.df_from(ps$outputs, data.frame(output_id = character(),
                                                         data_code = character())))
   for (s in names(p$sheets)) {
-    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]],
-                                               p$sheets[[s]]), s)
+    # (open: a sheet with optional columns, R/codelist_display.R, has those the state has)
+    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]], p$sheets[[s]],
+                                               open = length(.sheet_optional(s)) > 0L), s)
   }
   if (!is.null(ps$lf)) {
     for (s in names(p$lf)) {
@@ -703,7 +704,9 @@ studies_root <- function(home = tflplanner_home()) {
 .read_state <- function(id, home = tflplanner_home()) {
   f <- .state_file(id, home)
   if (!file.exists(f)) return(NULL)
-  jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (its md5 before it is read: written meanwhile, it is not the one on disk)
+  md5 <- unname(tools::md5sum(f))
+  structure(jsonlite::fromJSON(f, simplifyVector = FALSE), md5 = md5)
 }
 
 # The state with the fingerprint of each definition file as it is now
@@ -714,14 +717,15 @@ studies_root <- function(home = tflplanner_home()) {
 # as it tells the save finished -- R/save_journal.R)
 # (`history = FALSE`: the one before was a step of the same save)
 .write_state <- function(study, home = tflplanner_home(), save = NULL, history = TRUE) {
-  on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
   dir.create(file.path(dir, "history"), recursive = TRUE,
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
-  new$files <- `attr<-`(.spec_fingerprints(study$path), "root", NULL)
+  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (by the last record: a file of the series' copy as it was is not read)
+  new$files <- `attr<-`(.spec_fingerprints(study$path, old$files), "root", NULL)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
@@ -733,26 +737,30 @@ studies_root <- function(home = tflplanner_home()) {
     x$copy <- NULL
     x
   }
+  # (remembered once it is on disk: one that stops is no last save)
+  done <- function(changed) {
+    .state_remember(study, home)
+    invisible(changed)
+  }
   # (the new state as JSON once, and as read back once)
   nj <- .json(new)
-  if (file.exists(f)) {
-    old <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  if (!is.null(old)) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
       if (is.null(save) && identical(old$files, back$files) &&
           identical(old$format, new$format) && !.other_build(old)) {
-        return(invisible(FALSE))
+        return(done(FALSE))
       }
       new$saved <- old$saved %||% new$saved
       .write_lines_atomic(enc2utf8(.json(new)), f)
-      return(invisible(FALSE))
+      return(done(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     if (history) file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
   .write_lines_atomic(enc2utf8(nj), f)
-  invisible(TRUE)
+  done(TRUE)
 }
 
 .from_json <- function(txt) jsonlite::fromJSON(txt, simplifyVector = FALSE)
@@ -835,12 +843,13 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 # The state file as this process last wrote it, and the planner it wrote it
-# from (.merge_saved(): a save from that planner with the file unchanged
-# since has nothing to merge)
+# from -- or read it, nothing changed since, and the planner it opened
+# (`md5`: of the file as it was read) -- (.merge_saved(): a save from that planner with the file unchanged
+# since has nothing to merge; .last_save(): the study as saved, not read again)
 .state_seen <- new.env()
-.state_remember <- function(study, home) {
+.state_remember <- function(study, home, md5 = unname(tools::md5sum(f))) {
   f <- .state_file(study$meta$study_id, home)
   if (file.exists(f)) {
-    .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = study$planner)
+    .state_seen[[f]] <- list(md5 = md5, planner = study$planner, path = study$path)
   }
 }

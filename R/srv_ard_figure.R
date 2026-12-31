@@ -489,19 +489,17 @@
   # and the preview are read again, and the report's ARD is shown on the
   # ARD tab.  The study ARD is made by the official run (and a hand run of
   # a program), not from here.
-  do_preview <- function(id = current(), force = FALSE) {
+  # An ARD to be made is started and not waited for: list(job, done) then,
+  # `done(m, err)` the rest once .rscript_going(job$w) is FALSE, `m` and `err`
+  # what .fetch_ard_end(job) gave.  Else TRUE, or FALSE when there is none.
+  do_preview <- function(id = current()) {
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
     has_an <- any(rv$p$ard$analyses$output_id %in% id)
-    is_report <- id %in% rv$p$outputs$output_id
-    if (!has_an && !is_report) {
-      return(notify(sprintf(t("%s has no analyses in the ARD definition."), id),
-                    "warning"))
-    }
     # (a template report with a required value empty -- demog with no
     # population: its card's alert says it; no ARD run that can only fail
     # with an error note that stays.  One tflspec finds empty -- demog's
     # variables -- said in the note a save's error of it is in: one note)
-    miss <- if (is_report) .tpl_missing_report(rv$p, id) else character()
+    miss <- .tpl_missing_report(rv$p, id)
     if (length(miss)) {
       if (!is.null(attr(miss, "rule"))) {
         notify(.tpl_missing_say(miss, t), "error", .tpl_args_note)
@@ -512,7 +510,7 @@
     }
     # (a value a rule of the template refuses: the rule's words, as its card
     # and a save say it; the run could only fail for want of the ARD)
-    refused <- if (is_report) .tpl_refused(rv$p, id)
+    refused <- .tpl_refused(rv$p, id)
     if (!is.null(refused)) {
       notify(.error_view(refused$text, t), "error", .tpl_args_note)
       return(invisible(FALSE))
@@ -523,68 +521,86 @@
     }
     # a report with no ARD (a figure or a listing that reads its data
     # itself): nothing to make, and no error -- the ARD tab says so
-    if (is_report && !has_an && !.report_uses_ard(rv$p, id)) {
+    if (!has_an && !.report_uses_ard(rv$p, id)) {
       ard_res(list(scope = id, none = TRUE))
       rv$ard_ver <- rv$ard_ver + 1L
       return(invisible(TRUE))
     }
     s <- current_study()
     t0 <- Sys.time()
-    # (analyses not in the report list: their ARD made to be seen, alone)
-    if (!is_report) {
-      r <- NULL
-      shiny::withProgress(message = sprintf(t("Preview of %s"), id),
-                          r <- guarded(run_ard(s, id)))
-      if (is.null(r)) return(invisible(FALSE))
-      if (is.null(r$ard)) {
-        ard_res(list(scope = id, error = r$error))
-        return(invisible(FALSE))
-      }
-      ard_res(list(ard = r$ard, scope = id, seconds = r$seconds))
-      notify(sprintf(t("%s is not in the Report list: its ARD is shown, no table is made from it."), id),
-             "warning")
-      return(invisible(TRUE))
+    if (identical(ard_preview_state(s, id), "current")) {
+      return(preview_made(id, s, ard_info(s, id), NULL, t0, fresh = FALSE))
     }
-    state <- ard_preview_state(s, id)
-    m <- NULL
-    if (identical(state, "current") && !isTRUE(force)) {
-      m <- ard_info(s, id)
+    err <- NULL
+    job <- tryCatch(.fetch_ard_start(s, id), error = function(e) {
+      err <<- e
+      NULL
+    })
+    if (is.null(job)) return(preview_made(id, s, NULL, err, t0))
+    list(job = job, done = function(m, err) preview_made(id, s, m, err, t0))
+  }
+  # what the builder shows of a report's ARD is read again: at once when that
+  # report is on the screen, else when it is chosen again (nothing of the
+  # report now on the screen is worked out or drawn for another's)
+  preview_unread <- character()
+  preview_read <- function(id) {
+    if (identical(id, shiny::isolate(current()))) {
+      rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
     } else {
-      n_an <- sum(rv$p$ard$analyses$output_id %in% id)
-      err <- NULL
-      shiny::withProgress(
-        message = sprintf(t("Preview of %s"), id),
-        detail = if (has_an) sprintf(t("making its ARD (%d analyses, in its own R process)"), n_an) else
-          t("running its data code (in its own R process)"),
-        m <- tryCatch(fetch_ard(s, id), error = function(e) {
-          err <<- e
-          NULL
-        }))
-      if (is.null(m)) {
-        # (a package the report's programs need and the computer lacks: said
-        # by name, as the run says it, not as the program's own error; looked
-        # for only now that the ARD failed, so a preview that works pays nothing)
-        need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
-        if (inherits(need, "tflplanner_need_pkg")) err <- need
-        msg <- .error_text(err, t)
-        ard_res(list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n")))
-        ard_preview_out(list(id = id, text = strsplit(err$detail %||% msg, "\r?\n")[[1L]]))
-        notify(paste(t("The preview's ARD could not be made:"), msg), "error")
-        rv$ard_ver <- rv$ard_ver + 1L
-        return(invisible(FALSE))
-      }
-      ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
+      preview_unread <<- union(preview_unread, id)
     }
-    rv$ard_ver <- rv$ard_ver + 1L
+  }
+  # (why a preview failed whose report was left meanwhile: shown when it is
+  # opened again)
+  preview_failed <- list()
+  preview_say_failed <- function(x) {
+    ard_res(x[c("scope", "error")])
+    ard_preview_out(list(id = x$scope, text = x$text))
+  }
+  shiny::observeEvent(list(study_open(), rv$discard_ver), preview_failed <<- list(), ignoreInit = TRUE)
+  shiny::observeEvent(current(), {
+    if (!is.null(x <- preview_failed[[current()]])) {
+      preview_failed[[current()]] <<- NULL
+      preview_say_failed(x)
+    }
+    if (current() %in% preview_unread) {
+      preview_unread <<- setdiff(preview_unread, current())
+      rv$ard_ver <- rv$ard_ver + 1L
+    }
+  }, priority = 10)
+  # ... the rest of do_preview(), once report `id`'s ARD is there (`m`, its
+  # meta) or could not be made (`err`); `fresh`: made now, not one kept
+  preview_made <- function(id, s, m, err, t0, fresh = TRUE) {
+    here <- identical(id, shiny::isolate(current()))
+    # (a note about another report than the one on the screen names it)
+    of <- if (!here) paste0(id, ": ")
+    preview_failed[[id]] <<- NULL
+    if (is.null(m)) {
+      # (a package the report's programs need and the computer lacks: said
+      # by name, as the run says it, not as the program's own error; looked
+      # for only now that the ARD failed, so a preview that works pays nothing)
+      need <- tryCatch(.need_report_pkgs(rv$p, id, lang = tflplanner_language()), error = function(e) e)
+      if (inherits(need, "tflplanner_need_pkg")) err <- need
+      msg <- .error_text(err, t)
+      x <- list(scope = id, error = paste(c(msg, err$detail), collapse = "\n\n"),
+                text = strsplit(err$detail %||% msg, "\r?\n")[[1L]])
+      if (here) preview_say_failed(x) else preview_failed[[id]] <<- x
+      notify(paste0(of, t("The preview's ARD could not be made:"), " ", msg), "error")
+      preview_read(id)
+      return(invisible(FALSE))
+    }
+    if (here) ard_preview_out(list(id = id, text = strsplit(m$log %||% "", "\r?\n")[[1L]]))
+    # (with the ARD kept: nothing of it is new, so no card is drawn again, but
+    # a preview that failed is tried again)
+    if (fresh || (here && !is.null(shiny::isolate(preview())$error))) preview_read(id)
     a <- ard_raw(s, id, rows = TRUE) %||% ard_raw(s, id)
-    if (!is.null(a)) {
+    if (!is.null(a) && here) {
       ard_res(list(ard = a, scope = id,
                    seconds = as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
     if (!is.null(m$error)) {
-      notify(paste(t("The ARD was read, but normalize and rework failed:"),
-                   m$error), "warning")
-    } else if (identical(state, "current") && !isTRUE(force)) {
+      notify(paste0(of, t("The ARD was read, but normalize and rework failed:"), " ", m$error), "warning")
+    } else if (!fresh) {
       notify(sprintf(t("Preview of %s: its ARD is up to date (not made again)."), id))
     } else {
       # (what was made, in the person's terms: its rows and the time; the

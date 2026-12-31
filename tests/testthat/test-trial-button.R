@@ -110,7 +110,7 @@ tb_change_by <- function(rv, id) {
   rv$ver <- rv$ver + 1L
 }
 
-test_that("a press draws the table once in each place that shows it", {
+test_that("a press draws the table once in each place when it is made anew, and not again when nothing is new", {
   id <- sample_for_add()
   drawn <- 0L
   real <- preview_html
@@ -120,9 +120,12 @@ test_that("a press draws the table once in each place that shows it", {
   })
   # (the preview alone: no program is run behind it)
   local_mocked_bindings(.trial_texts_start = function(...) stop("not run here"))
+  s <- open_study(id)
+  ds <- s$planner$ard$datasets$path
+  f <- .data_file(s$path, ds[!is.na(ds) & nzchar(ds)])[1L]
   shiny::testServer(server_for(id), {
-    press <- function(n) {
-      suppressWarnings(suppressMessages(session$setInputs(trial_run = n)))
+    press <- function() {
+      suppressWarnings(suppressMessages(press_preview(session)))
       for (i in 1:8) {
         later::run_now(0.1)
         suppressWarnings(suppressMessages(session$flushReact()))
@@ -130,11 +133,19 @@ test_that("a press draws the table once in each place that shows it", {
       }
     }
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
-    press(1)
+    press()
+    # (a data file of another time: the next press makes the ARD again)
+    was <- file.mtime(f)
+    Sys.setFileTime(f, was - 86400)
     drawn <<- 0L
-    press(2)
-    # (the content step and the page step, each on its pane and in its window)
-    expect_identical(drawn, 4L)
+    press()
+    # (the content step and the page step, each on its pane and in its window:
+    # the last table dimmed while the ARD is made, then the new one)
+    expect_identical(drawn, 8L)
+    drawn <<- 0L
+    press()
+    expect_identical(drawn, 0L)
+    Sys.setFileTime(f, was)
   })
   tb_clean(id)
 })
@@ -326,9 +337,13 @@ test_that("a listing and a figure make their RTF; a preview with an error starts
     rv$p <- p
     rv$ver <- rv$ver + 1L
     suppressWarnings(suppressMessages(session$setInputs(trial_run = 3)))
-    for (i in 1:20) {
+    # (the preview's ARD is made behind: till the line says how it ended)
+    t0 <- Sys.time()
+    while (!grepl("RTF not made", tb_text(output$trial_line), fixed = TRUE) &&
+           difftime(Sys.time(), t0, units = "secs") < 120) {
       suppressWarnings(suppressMessages(later::run_now(0.2)))
-      suppressWarnings(session$flushReact())
+      suppressWarnings(suppressMessages(session$flushReact()))
+      suppressWarnings(suppressMessages(session$elapse(200)))
     }
     expect_identical(.trial_state(s, "T-14-1-3")$state, "none")
     expect_match(tb_text(output$trial_line), "RTF not made", fixed = TRUE)
@@ -415,8 +430,10 @@ tb_making <- function(session, id, n) {
   repeat {
     suppressWarnings(suppressMessages(later::run_now(0.2)))
     session$flushReact()
-    job <- shiny::isolate(session$userData$trial_going())[[id]]
-    if (!is.null(job)) return(job$job)
+    job <- shiny::isolate(session$userData$making())[[id]]
+    # (the preview's job, if one is made first, has its `shown`)
+    if (!is.null(job) && is.null(job$shown)) return(job$job)
+    session$elapse(200)
     if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > 120) stop("no texts are being made")
   }
 }
@@ -465,7 +482,7 @@ test_that("a second press, or another study opened, ends the texts being made; a
     rv$study$path <- paste0(rv$study$path, "-other")
     session$flushReact()
     expect_true(tb_gone(c1))
-    expect_length(shiny::isolate(session$userData$trial_going()), 0L)
+    expect_length(shiny::isolate(session$userData$making()), 0L)
   })
 })
 
@@ -507,4 +524,242 @@ test_that("the study's files changed while the texts were made: no RTF from a mi
   x <- .trial_start(s, "T-14-1-3", stamp = stamp)
   expect_identical(x$state, "error")
   expect_match(x$message, "The study's files changed", fixed = TRUE)
+})
+
+# ---- the ARD made behind the press (8-7-7-1) ---------------------------------
+
+# a press, up to the run it starts: the report's job, not waited for
+tb_started <- function(session, report, n) {
+  suppressWarnings(suppressMessages(session$setInputs(trial_run = n)))
+  t0 <- Sys.time()
+  repeat {
+    later::run_now(0.1)
+    suppressWarnings(suppressMessages(session$flushReact()))
+    job <- shiny::isolate(session$userData$making())[[report]]
+    if (!is.null(job)) return(job$job)
+    if (difftime(Sys.time(), t0, units = "secs") > 30) stop("no run was started")
+  }
+}
+# till the runs are over and what follows them is done
+tb_over <- function(session) {
+  t0 <- Sys.time()
+  while (length(shiny::isolate(session$userData$making()))) {
+    Sys.sleep(0.1)
+    suppressWarnings(suppressMessages(session$elapse(200)))
+    if (difftime(Sys.time(), t0, units = "secs") > 300) stop("the run did not end")
+  }
+  suppressWarnings(suppressMessages(session$flushReact()))
+}
+# the report's ARD to be made again: nothing kept of it
+tb_forget_ard <- function(s, id) unlink(.meta_file(s, id))
+
+test_that("the press does not wait for the ARD; another report is chosen meanwhile and not worked out", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    job <- tb_started(session, "T-14-1-3", 1)
+    expect_true(job$w$p$is_alive())
+    expect_null(ard_info(s, "T-14-1-3"))
+    expect_match(tb_text(output$trial_line), "Making the preview", fixed = TRUE)
+    session$setInputs(target = "T-14-1-1")
+    session$elapse(500)
+    ver <- shiny::isolate(rv$ard_ver)
+    tb_over(session)
+    expect_false(is.null(ard_info(s, "T-14-1-3")))
+    # nothing on the other report's screen is read again for this one's ARD
+    expect_identical(shiny::isolate(rv$ard_ver), ver)
+    expect_false(dir.exists(job$tmp))
+    session$setInputs(target = "T-14-1-3")
+    session$elapse(500)
+    expect_identical(shiny::isolate(rv$ard_ver), ver + 1L)
+    x <- tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))
+    expect_identical(x$state, "done")
+  })
+})
+
+test_that("one press works out this report only, each thing once, and draws no card again", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  asked <- new.env()
+  asked$ids <- list()
+  asked$texts <- 0L
+  asked$writes <- 0L
+  test <- environment()
+  note <- function(fn, id) asked$ids[[fn]] <- c(asked$ids[[fn]], if (is.null(id)) "(every report)" else id)
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    session$elapse(1000)
+    print0 <- .ard_print
+    state0 <- ard_preview_state
+    status0 <- .ard_status
+    fetch0 <- .fetch_ard_start
+    texts0 <- .trial_texts_start
+    start0 <- .trial_start
+    card <- as.character(output$tpl_card$html)
+    testthat::local_mocked_bindings(
+      .trial_texts_start = function(...) {
+        asked$texts <- asked$texts + 1L
+        texts0(...)
+      },
+      .trial_start = function(...) {
+        asked$writes <- asked$writes + 1L
+        start0(...)
+      },
+      .ard_print = function(study, output_id, ...) {
+        note("print", output_id)
+        print0(study, output_id, ...)
+      },
+      ard_preview_state = function(study, output_id, ...) {
+        note("state", output_id)
+        state0(study, output_id, ...)
+      },
+      .ard_status = function(study, ..., only = NULL) {
+        note("status", only)
+        status0(study, ..., only = only)
+      },
+      .fetch_ard_start = function(study, output_id, ...) {
+        note("run", output_id)
+        fetch0(study, output_id, ...)
+      }, .env = test)
+    x <- tb_press(session, s, "T-14-1-3", 1)
+    expect_identical(x$state, "done")
+    # one ARD made, the programs' texts once, one write of the run's files
+    expect_identical(asked$ids$run, "T-14-1-3")
+    expect_identical(asked$texts, 1L)
+    expect_identical(asked$writes, 1L)
+    expect_identical(as.character(output$tpl_card$html), card)
+    expect_identical(unique(unlist(asked$ids, use.names = FALSE)), "T-14-1-3")
+  })
+})
+
+test_that("a second press, another study and the session's end stop the run: no process, no folder", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  gone <- function(job) {
+    job$w$p$wait(10000)
+    expect_false(job$w$p$is_alive())
+    expect_false(dir.exists(job$tmp))
+    expect_false(file.exists(job$w$out))
+  }
+  last <- NULL
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    first <- tb_started(session, "T-14-1-3", 1)
+    second <- tb_started(session, "T-14-1-3", 2)
+    expect_false(identical(first$tmp, second$tmp))
+    gone(first)
+    expect_true(second$w$p$is_alive())
+    # (a save that gives the study anew, the same one: it goes on)
+    st <- rv$study
+    st$saved_again <- TRUE
+    rv$study <- st
+    suppressWarnings(suppressMessages(session$flushReact()))
+    expect_identical(names(shiny::isolate(session$userData$making())), "T-14-1-3")
+    expect_true(dir.exists(second$tmp))
+    st$path <- paste0(st$path, "-other")
+    rv$study <- st
+    suppressWarnings(suppressMessages(session$flushReact()))
+    gone(second)
+    expect_length(shiny::isolate(session$userData$making()), 0L)
+    st$path <- s$path
+    rv$study <- st
+    suppressWarnings(suppressMessages(session$flushReact()))
+    session$setInputs(target = "T-14-1-3")
+    last <<- tb_started(session, "T-14-1-3", 3)
+    session$close()
+  })
+  gone(last)
+})
+
+test_that("a definition changed while the preview is made: the RTF is of the press, and said as old", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    tb_started(session, "T-14-1-3", 1)
+    tb_change_by(rv, "T-14-1-3")
+    x <- suppressWarnings(suppressMessages(tb_wait(session, s, "T-14-1-3", c(NA_character_, NA_character_))))
+    expect_identical(x$state, "done")
+    session$elapse(700)
+    expect_match(tb_text(output$trial_line), "RTF made.*Changed since")
+  })
+})
+
+# ---- while a preview is made (8-7-7-1) ---------------------------------------
+
+test_that("a table's ARD being made: said in the preview's place, the page not blocked, a second report opens", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    pane <- function() paste(as.character(output$builder_preview$html), collapse = "")
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    session$elapse(500)
+    expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+    local({
+      testthat::local_mocked_bindings(withProgress = function(...) stop("the page is blocked"),
+                                      .package = "shiny", .env = environment())
+      job <- tb_started(session, "T-14-1-3", 1)
+      session$elapse(200)
+      expect_match(pane(), "rp-making.*Making the preview")
+      # a second report: its own pane, which says nothing of this one's
+      session$setInputs(target = "T-14-1-1")
+      session$elapse(500)
+      expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+      session$setInputs(target = "T-14-1-3")
+      session$elapse(200)
+      if (job$w$p$is_alive()) expect_match(pane(), "Making the preview", fixed = TRUE)
+      tb_over(session)
+      session$elapse(700)
+      expect_false(grepl("Making the preview", pane(), fixed = TRUE))
+      expect_false(dir.exists(job$tmp))
+    })
+  })
+})
+
+test_that("a preview that fails for a report left meanwhile names it, and says why when it is opened again; a discard ends one", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  tb_forget_ard(s, "T-14-1-3")
+  said <- character()
+  # (for the whole test: in testServer() it would not be put back)
+  testthat::local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)),
+                                  .package = "shiny")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
+    job <- tb_started(session, "T-14-1-3", 1)
+    job$w$p$kill()
+    session$setInputs(target = "T-14-1-1")
+    tb_over(session)
+    session$elapse(700)
+    bad <- grep("ARD could not be made", said, value = TRUE)
+    expect_length(bad, 1L)
+    expect_match(bad, "T-14-1-3: ", fixed = TRUE)
+    expect_no_match(output$ard_run_info$html, "alert-danger", fixed = TRUE)
+    session$setInputs(target = "T-14-1-3")
+    session$elapse(500)
+    expect_match(output$ard_run_info$html, "alert-danger", fixed = TRUE)
+    # the changes discarded while the next is made: it ends, nothing of it comes back
+    again <- tb_started(session, "T-14-1-3", 2)
+    rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
+    suppressWarnings(suppressMessages(session$flushReact()))
+    expect_true(tb_gone(again))
+    expect_length(shiny::isolate(session$userData$making()), 0L)
+    expect_match(output$ard_run_info$html, "Trial run shows the ARD", fixed = TRUE)
+  })
 })

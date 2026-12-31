@@ -453,6 +453,8 @@ test_that("a last save whose own lines do not read does not keep the study from 
   .sw_by_hand(s, dm)
   for (class in c("tflspec_spec_form", "simpleError")) {
     writeLines(before, state)
+    # (a session that has not opened the study before: it holds nothing of it)
+    rm(list = ls(.state_seen, all.names = TRUE), envir = .state_seen)
     said <- character()
     local({
       local_mocked_bindings(.spec_from_text = function(...) {

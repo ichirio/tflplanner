@@ -60,3 +60,5 @@
 "texts of PARAM","PARAM の文字"
 "PARAMCD `%s`: PARAM has %s texts in %s (%s), so the code is shown.","PARAMCD `%1$s`：%3$s の PARAM の文字が %2$s 種類あるため（%4$s）、コードのまま表示します。"
 "PARAMCD %s: one and the same PARAM (`%s`) in %s, so a code of them that no code list labels is shown as it is.","PARAMCD %1$s：%3$s の PARAM の文字がどれも同じ（`%2$s`）なので、コードリストにラベルの無いコードは、コードのまま表示します。"
+"`%s`: the param `%s` has no `step:`: write `step:` and one of %s (the step where a person sets it).","`%1$s`：引数 `%2$s` に `step:` がありません。設定するステップを %3$s から選んで、`step:` に書いてください。"
+"`%s`: the param `%s` has `step: %s`: it is one of %s.","`%1$s`：引数 `%2$s` の `step: %3$s` は使えません。%4$s のどれかを書いてください。"
