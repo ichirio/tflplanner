@@ -310,8 +310,8 @@
   # (held while a required value of the template is empty: the panes say which)
   trial_held <- .changed_only(shiny::reactive({
     id <- current()
-    # safe: asked in an observer, where an error would end the app; the panes
-    # say what is wrong, and the run itself checks the values again
+    # (asked in an observer, where an error would end the app)
+    # safe: the panes say what is wrong, and the run checks the values again
     if (!is.null(id)) list(id = id, missing = tryCatch(length(tpl_missing_items(id)) > 0L, error = function(e) FALSE))
   }))
   output$trial_btn <- shiny::renderUI({

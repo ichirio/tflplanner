@@ -441,17 +441,19 @@
   # What the report's ARD holds (#343): folded to one line above the
   # right-hand tabs, a small table when opened, the whole normalized ARD on
   # a button (read only then).  From what "read the ARD" saved (meta_of()).
-  # (of the study, the card reads the page variable alone; none for a
+  # (of the study, the card reads the page variable alone; FALSE for a
   # template report: in its analysis step's result, #1290)
   ard_card_of <- .changed_only(shiny::reactive({
     id <- current()
-    if (is.null(id) || !identical(report_kind(), "table") || !is.null(.tpl_of(rv$p, id))) return(NULL)
+    if (is.null(id) || !identical(report_kind(), "table")) return(NULL)
+    if (!is.null(.tpl_of(rv$p, id))) return(FALSE)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     list(id = id, page_by = .split_list(pb[!is.na(pb)][1L] %||% NA_character_))
   }))
   output$builder_ard_card <- shiny::renderUI({
     of <- ard_card_of()
-    shiny::req(of)
+    shiny::req(!is.null(of))
+    if (isFALSE(of)) return(NULL)
     .ard_card_ui(ard_card_summary(meta_of(of$id), page_by = of$page_by, tr = t), t)
   })
   shiny::observeEvent(input$ard_card_all, {
