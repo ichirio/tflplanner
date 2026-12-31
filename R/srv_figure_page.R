@@ -155,7 +155,8 @@
   # The ARD's state, on hover over a report's data, as the ARD step has it
   # (worked out once, for both): told after the table is drawn.  Each report's
   # definition is hashed for it, a little at a time, the page answering
-  # between; another list drawn meanwhile starts its own
+  # between; another list drawn meanwhile starts its own.  Till they are told
+  # none is shown: not those of the study, or of the definition, before
   ard_tips_n <- 0L
   ard_tips_on <- function(n, parts = NULL) {
     if (session$isClosed() || !identical(n, ard_tips_n) || !shiny::isolate(has_study())) return(invisible(NULL))
@@ -182,6 +183,7 @@
     outputs_view()
     p_ard()
     n <- ard_tips_n <<- ard_tips_n + 1L
+    session$sendCustomMessage("ard-tips", list())
     session$onFlushed(function() later::later(function() ard_tips_on(n), 0.05), once = TRUE)
   }, priority = -20)
   output$outputs <- DT::renderDT({
