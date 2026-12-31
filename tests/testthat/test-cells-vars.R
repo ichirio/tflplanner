@@ -364,6 +364,17 @@ test_that("conditions of a cell are all kept, with a format after them or none",
   p <- with_cells(list(near, "{n:.0f}"))
   expect_identical(pick(p, "own", "{n}"), list(near, "{n}"))
   expect_identical(.cat_conds_text(.cat_chain(list(categorical = near))), "dplyr::near(n, 0) ~ '0'")
+  # the study's format chosen again: it stands as before, never `!unset`
+  st <- builder_read(p0, id)
+  chg <- st
+  chg$cat_format <- "own"
+  chg$cat_own <- "{n} / {N}"
+  p <- builder_write(p0, id, chg, was = st)
+  expect_false(identical(cat_of(p), cat_of(p0)))
+  p <- builder_write(p, id, st, was = chg)
+  expect_equal(cat_of(p), cat_of(p0))
+  # (`!unset` is no condition)
+  expect_null(.cat_chain(list(categorical = tflspec::tfl_unset())))
   # what the card says
   expect_identical(.cat_conds_text(.cat_chain(list(categorical = list(zero, few)))),
                    "n == 0 \u2192 0; n < 5 \u2192 <5")

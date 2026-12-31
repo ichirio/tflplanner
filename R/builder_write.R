@@ -271,7 +271,8 @@ builder_write <- function(x, output_id, state, was = NULL) {
     ref <- if (length(it) && !is.null(it[[1L]]$below)) below else pc[setdiff(names(pc), "categorical")]
     inh <- ref$categorical %||% ref$default
     add <- is.null(new$categorical)
-    new$categorical <- if (identical(inh, tpl)) NULL else tpl
+    # (the layers' own stays in the arguments: left out, it would be `!unset`)
+    new$categorical <- if (identical(inh, tpl)) ref$categorical else tpl
     # (a new one before the continuous rows, as tflspec writes them)
     if (add && !is.null(new$categorical) && "continuous" %in% names(new)) {
       nm <- setdiff(names(new), "categorical")

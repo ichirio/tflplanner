@@ -113,7 +113,7 @@
   n <- length(x)
   last <- x[[n]]
   conds <- if (one(last)) x[-n] else x
-  if (!all(vapply(conds, function(z) inherits(z, "tfl_r"), NA))) return(NULL)
+  if (!all(vapply(conds, function(z) inherits(z, "tfl_r") && !.is_unset(z), NA))) return(NULL)
   list(type = "single", conds = lapply(conds, .cells_cond_parse),
        fallback = if (one(last)) last else NA_character_)
 }
