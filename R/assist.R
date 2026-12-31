@@ -299,7 +299,22 @@ fetch_ard <- function(study, output_id, timeout = 300,
 # part before the "|" is another one already (an edit just made).  `own`:
 # of an ARD made by the SPEC's own program (a preview's, run_ard()'s), where
 # a run would use one edited by hand.
+# "Is it current?" (`was` given) is asked by several parts of a page -- the
+# preview, the step's mark, the trial line: answered once a flush of the app.
 .ard_print <- function(study, output_id, was = NULL, own = FALSE) {
+  session <- if (!is.null(was)) shiny::getDefaultReactiveDomain()
+  if (is.null(session)) return(.ard_print_now(study, output_id, was, own))
+  asked <- list(study, output_id, was, own)
+  kept <- session$userData$ard_prints
+  hit <- Find(function(k) identical(k$asked, asked), kept)
+  if (!is.null(hit)) return(hit$print)
+  if (is.null(kept)) session$onFlushed(function() session$userData$ard_prints <- NULL, once = TRUE)
+  print <- .ard_print_now(study, output_id, was, own)
+  session$userData$ard_prints <- c(session$userData$ard_prints, list(list(asked = asked, print = print)))
+  print
+}
+
+.ard_print_now <- function(study, output_id, was, own) {
   p <- study$planner
   o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
