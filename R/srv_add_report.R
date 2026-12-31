@@ -1134,10 +1134,6 @@
       t("Required arguments are empty (the preview waits for them):"), " ",
       .tpl_field_links(items, t))
   }
-  # Trial run, which would only fail while they are empty, is held
-  tpl_hold_btn <- function(btn, id) {
-    if (length(tpl_missing_items(id))) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
-  }
   tpl_card_draw <- function(id, part = c("content", "data", "ard", "page", "head")) {
     part <- match.arg(part)
     ver <- tpl_ver()
