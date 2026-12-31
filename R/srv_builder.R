@@ -201,14 +201,13 @@
     # (a part: its cards as they are, none put on)
     bform$fresh <- if (part) FALSE else {
       o <- shiny::isolate(rv$p)$spec$outputs[[id]]
-      tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
+      tp <- Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
       # (a table whose content has a card of the plan's is defined, with or
       # without a table_plan(): its cards are its own -- a report written
       # as content cards was otherwise new at each opening, its cards put
       # on again and the study unsaved by opening it)
       cards <- vapply(.content_items(o), function(it) it$fn %||% "", "")
-      if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
-        !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
+      is.null(o) || ((!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")))
     }
     bform$top <- max(bform$top, bform$n) + 1L
     bform$n <- bform$top
@@ -298,8 +297,7 @@
     # (a summary table's block of variables is a layer like the keys: put
     # where it goes, or taken out -- a table of one variable)
     fixed <- if (hier) st$hierarchy else character()
-    stack_keys <- .stack_keys(.rows_for(p0, "tables", id)$stack[1L],
-                              .rows_for(p0, "tables", id)$stack_nest[1L])
+    stack_keys <- .stack_keys(.builder_args(items, "normalize_ard"))
     layer_names <- .layer_names(lay_ch, if (hier) st$hierarchy, lang, stack = stack_keys)
     # the rows' text (label): normalize_ard()'s .label, a key, or none
     lab_keys <- setdiff(lay_ch, c(".variable", lay_ch[.is_heading(lay_ch)]))
@@ -513,7 +511,7 @@
         vars = if (!hier) var_items, cols = shiny::uiOutput(bid("arms_ui"))),
       plan_sort = if (hier && isTRUE(item_of("plan_sort")$present))
         hier_sort_ui(st, sheet_rows(p0, "codelists", id)$variable,
-                     total = .rows_for(p0, "tables", id)$total[1L], stats = m$stats))
+                     total = .total_label(items), stats = m$stats))
     # (a form of its own: the function's other arguments below it)
     for (fn in names(.special_covered)) {
       it <- item_of(fn)
@@ -1212,10 +1210,9 @@
     m <- shiny::isolate(bform$meta)
     shiny::req(!is.null(st), !is.null(m))
     hier <- length(st$hierarchy) > 0L
-    tb <- .rows_for(shiny::isolate(rv$p), "tables", shiny::isolate(bform$id))
-    sk <- .stack_keys(tb$stack[1L], tb$stack_nest[1L])
-    base <- .layer_choices(names(m$keys), ks, st$variables$variable, hier,
-                           tb$stack[1L], tb$stack_nest[1L])
+    nz <- .builder_args(shiny::isolate(builder_items(rv$p, bform$id, m)), "normalize_ard")
+    sk <- .stack_keys(nz)
+    base <- .layer_choices(names(m$keys), ks, st$variables$variable, hier, nz)
     sel0 <- shiny::isolate(input[[bid("layers")]]) %||% (if (hier) st$row_keys else st$layers)
     # (a hierarchy's levels stay: they are the analysis's)
     sel <- setdiff(sel0, setdiff(ks, if (hier) st$hierarchy))

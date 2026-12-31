@@ -333,12 +333,11 @@
   }
 
   # A table with no definition yet (made without the first-table form, an
-  # older study, a workbook read in): what the builder shows is written to
-  # the sheets once, so the preview has a table to show.  A table with no
-  # row of its own in the tables sheet yet also gets, once, the cards the
-  # ARD tells the values of, on: its Total column (rows over all
-  # subjects), its factors' order, its labels -- then it has its own row,
-  # and what the user switches off later stays off.
+  # older study): what the builder shows is written into the report once, so
+  # the preview has a table to show.  A table with no card of its own yet
+  # also gets, once, the cards the ARD tells the values of, on: its Total
+  # column (rows over all subjects), its factors' order, its labels -- then
+  # it has its own cards, and what the user switches off later stays off.
   # (not ignoreInit: the first form may be drawn in the flush that makes
   # this observer, and its draw must count)
   shiny::observeEvent(bform_drawn(), {
@@ -351,11 +350,8 @@
       bform$fresh <- FALSE
       return()
     }
-    tb <- sheet_rows(rv$p, "tables", id)
-    inh <- inherited_rows(rv$p, "tables", id)
-    has_cols <- (nrow(tb) && !is.na(tb$cols[1L])) ||
-      (nrow(inh) && !is.na(inh$cols[1L]))
-    # (fresh: no row of its own when the form was drawn -- the form's own
+    has_cols <- length(unlist(.builder_args(builder_items(rv$p, id, bform$meta), "table_plan")$cols)) > 0L
+    # (fresh: no definition of its own when the form was drawn -- the form's own
     # first write may have made one since)
     fresh <- isTRUE(bform$fresh)
     bform$fresh <- FALSE
@@ -473,19 +469,10 @@
   # (the report's own, else the study's defaults': the card's switch is on
   # for either, and drawing it writes nothing)
   total_now <- function(p0, id) {
-    tb <- sheet_rows(p0, "tables", id)
-    inh <- inherited_rows(p0, "tables", id)
-    val <- function(col) {
-      a <- if (nrow(tb)) tb[[col]][1L] %||% NA else NA
-      if (is.na(a) && nrow(inh)) a <- inh[[col]][1L] %||% NA
-      a
-    }
-    total <- val("total")
-    on <- !is.na(total)
-    list(on = on,
-         label = if (on) total else NA_character_,
-         position = if (on && identical(val("total_position"), "first"))
-           "first" else "last")
+    items <- builder_items(p0, id)
+    label <- .total_label(items)
+    list(on = !is.na(label), label = label,
+         position = if (identical(.builder_args(items, "plan_total")$position, "first")) "first" else "last")
   }
   shiny::observe(builder_guard({
     bform_drawn()

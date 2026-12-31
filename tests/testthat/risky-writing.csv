@@ -174,7 +174,7 @@ code_options.R,swallowed,2
 codelist_refs.R,table_writes,1
 codelists.R,suppressed,3
 codelists.R,swallowed,2
-codelists.R,tables,4
+codelists.R,tables,2
 col_header_form.R,suppressed,3
 col_header_form.R,swallowed,2
 combine_batch.R,swallowed,4
@@ -301,8 +301,7 @@ srv_builder_rows.R,suppressed,4
 srv_builder_rows.R,swallowed,3
 srv_builder.R,swallowed,11
 srv_col_header.R,suppressed,2
-srv_col_header.R,swallowed,7
-srv_col_header.R,tables,1
+srv_col_header.R,swallowed,5
 srv_data_run.R,swallowed,7
 srv_data_run.R,tables,4
 srv_double.R,suppressed,1

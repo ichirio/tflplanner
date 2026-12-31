@@ -416,7 +416,8 @@
     m <- bform$meta
     n <- bform$n
     # the statistics the table prints
-    tpl <- .kind_templates(st, shiny::isolate(.rows_for(rv$p, "cells", current() %||% "")$variable))
+    tpl <- .kind_templates(st, names(shiny::isolate(
+      .builder_args(builder_items(rv$p, current() %||% ""), "plan_cells"))))
     miss <- if (!is.null(m) && length(tpl)) .missing_stats(tpl, m$stats) else character()
     # the decimals' fields: drawn again only when the statistics change (a
     # number typed is not drawn over), the variables' own when they change
@@ -447,8 +448,7 @@
     id <- current()
     if (is.null(id) || !identical(report_kind(), "table")) return(NULL)
     if (!is.null(.tpl_of(rv$p, id))) return(FALSE)
-    pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-    list(id = id, page_by = .split_list(pb[!is.na(pb)][1L] %||% NA_character_))
+    list(id = id, page_by = .page_by_of(rv$p, id))
   }))
   output$builder_ard_card <- shiny::renderUI({
     of <- ard_card_of()
@@ -486,17 +486,14 @@
 
   # The table as it will print.  Made again only when what it is made from
   # changes -- the report resolved (a planner with a spec,
-  # .preview_spec_output(), #964), else its rows of the table sheets and the
-  # study's rounding; its ARD rows -- so going back to a report, or a change
+  # .preview_spec_output(), #964), else the report and the study as they
+  # are; its ARD rows -- so going back to a report, or a change
   # elsewhere in the definition, does not make it again (it took about half
   # a second).
   pv_cache <- new.env(parent = emptyenv())
   preview_cached <- function(p, id, d) {
     r <- .preview_spec_output(p, id)
-    from <- if (!is.null(r)) list(r, d) else
-      list(lapply(p$sheets[table_sheets()], function(s)
-        s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
-        p$study["rounding"], d)
+    from <- if (!is.null(r)) list(r, d) else list(p$spec$outputs[[id]], p$spec$study, d)
     hit <- pv_cache[[id]]
     if (!is.null(hit) && identical(hit$from, from)) return(hit$pages)
     pages <- if (!is.null(r)) .preview_spec_pages(r, d) else preview_pages(p, id, d)
@@ -626,47 +623,25 @@
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
-  # SPEC (read only): this report's own rows of the page's sheets, as they
-  # are written to the report workbook; the study defaults fill the rest
+  # SPEC (read only): the page: of the report's file, as it is written (#438);
+  # the study defaults fill the rest
   output$page_spec_view <- shiny::renderUI({
     id <- current()
     if (is.null(id)) return(NULL)
     rv$ver
     p <- rv$p
-    sheet_table <- function(sh) {
-      d <- sheet_rows(p, sh, id)
-      d$output_id <- NULL
-      d <- d[, vapply(d, function(v) any(!is.na(v) & nzchar(as.character(v))), NA), drop = FALSE]
-      if (!nrow(d) || !ncol(d)) return(NULL)
-      shiny::tagList(
-        shiny::h6(class = "mt-2 mb-1", sh),
-        shiny::tags$table(
-          class = "table table-sm small mb-1",
-          shiny::tags$thead(shiny::tags$tr(lapply(names(d), shiny::tags$th))),
-          shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) shiny::tags$tr(
-            lapply(d[i, ], function(v) shiny::tags$td(if (is.na(v)) "" else as.character(v))))))))
-    }
-    # the YAML spec: the report file's page: as it is written (#438)
     rel <- p$spec$where[[id]]
     lines <- if (!is.null(rel)) p$spec$text[[rel]]
-    if (length(lines)) {
-      at <- which(lines == "page:")
-      pg <- if (length(at)) {
-        top <- which(grepl("^[A-Za-z_]+:", lines) & seq_along(lines) > at[1L])
-        lines[at[1L]:(if (length(top)) top[1L] - 1L else length(lines))]
-      }
-      return(shiny::tagList(
-        shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
-                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
-        if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
+    if (!length(lines)) return(NULL)
+    at <- which(lines == "page:")
+    pg <- if (length(at)) {
+      top <- which(grepl("^[A-Za-z_]+:", lines) & seq_along(lines) > at[1L])
+      lines[at[1L]:(if (length(top)) top[1L] - 1L else length(lines))]
     }
-    out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
-      shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out."),
-                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
-      if (length(out)) out else
+      shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
+                 help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
+      if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
         shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
