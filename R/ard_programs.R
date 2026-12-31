@@ -220,7 +220,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   spec_of <- .ard_specs_by_report(spec)
   lists_of <- .ard_rows_by_report(codelists)
   vapply(ids, function(id) {
-    own <- list(spec_of(id), lists_of(id))
+    # (a report with no list rows: the same whether it is asked for alone or with others)
+    own <- list(spec_of(id), .cl_rows_or_null(lists_of(id)))
     key <- paste(tag, id)
     k <- .ard_hash_cache$by[[key]]
     if (!is.null(k) && identical(k$own, own)) return(k$hash)

@@ -166,7 +166,9 @@
 # longer identical(): the report's object, its own list rows, what it reads
 # (.report_reads()), the study lists it names, the study's other parts and
 # the series copy.  No ARD definition is made for them.
-.study_codelists <- function(p, ids = NULL) {
+# `alone`: made for `ids` only, whatever else is out of date (one made ahead
+# behind the screen, a report at a time: .ard_hash_part()).
+.study_codelists <- function(p, ids = NULL, alone = FALSE) {
   if (is.null(p$spec)) {
     cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
     cl <- .cl_rows_or_null(.codelists_of_reports(cl))
@@ -241,7 +243,7 @@
   # (something asked is out of date: every report that is, made now from one
   # read -- an opening, and a change of what the study shares, ask for them
   # one at a time)
-  if (length(stale) && length(asked) < length(have)) {
+  if (length(stale) && !alone && length(asked) < length(have)) {
     asked <- in_toc(have)
     stale <- asked[asked %in% c(stale, stale_of(setdiff(asked, out)))]
   }
@@ -252,7 +254,7 @@
   # safe: the view only read, as .report_reads() cuts it by report; nothing written to it
   view <- p$ard
   whole <- if (length(stale) && !is.null(view)) {
-    if (length(stale) > 1L) .cl_ok(.cl_read(.ard_spec_last(view))) else .ard_spec_kept(view)
+    if (length(stale) > 1L || alone) .cl_ok(.cl_read(.ard_spec_last(view))) else .ard_spec_kept(view)
   }
   # (several to make: one read of them all, then cut by report; a report
   # that stops it: each alone)
@@ -862,18 +864,24 @@ study_ard_rows <- function(study, output_id) {
   out
 }
 
-# The fingerprints made ahead, one report in one reading at a time (0.1 s each
-# for a big study): the parts there are, and one of them made.  They are kept
-# (.ard_hashes()): who asks for all of them later does not wait
+# The fingerprints made ahead, one report at a time (its code lists, then its
+# fingerprints; a report with no ARD its code lists, last): the parts there
+# are, and one of them made.  Asking for the parts makes nothing: the page
+# answers from the first one on.  They are kept (.study_codelists(),
+# .ard_hashes()): who asks for all of them later does not wait
 .ard_hash_parts <- function(study) {
-  r <- .ard_hash_readings(study)
-  unlist(lapply(.ard_report_ids(study$planner), function(id) lapply(r, function(x) list(id = id, reading = x))),
-         recursive = FALSE)
+  ard <- .ard_report_ids(study$planner)
+  lapply(union(ard, names(study$planner$spec$outputs)), function(id) {
+    list(study = study, id = id, ard = id %in% ard)
+  })
 }
-.ard_hash_part <- function(part) .ard_hashes_as(part$reading, part$id)
+.ard_hash_part <- function(part) {
+  .study_codelists(part$study$planner, part$id, alone = TRUE)
+  if (part$ard) .ard_hash_variants(part$study, part$id)
+}
 
 # (the readings of the definition; the fingerprints of `ids` in one of them)
-.ard_hash_readings <- function(study, ids = NULL) {
+.ard_hash_readings <- function(study, ids) {
   cl <- .study_codelists(study$planner, ids)
   first <- .ard_fp_spec(study)
   same <- function(x) identical(unclass(x), unclass(first))
