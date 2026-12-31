@@ -655,7 +655,7 @@ test_that("the setup reads the datasets a report uses, not every dataset of the 
     }))
   }
   all <- read(tflspec::tfl_study_setup_code(p$spec$study))
-  now <- read(tflspec::tfl_study_setup_code(.study_rounding_source(p)))
+  now <- read(tflspec::tfl_study_setup_code(.setup_catalog_used(p$spec$study, p)))
   expect_true("adzz" %in% all)
   expect_false("adzz" %in% now)
   # the others as the catalog has them, ADSL first

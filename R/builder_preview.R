@@ -119,10 +119,11 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' options(old)
 #' @export
 preview_pages <- function(x, output_id, data) {
-  # a planner with a spec: the report as its program plans it (#964)
+  # a table: the report as its program plans it (#964)
   r <- .preview_spec_output(x, output_id)
   if (!is.null(r)) return(.preview_spec_pages(r, data))
-  # (no spec -- a new study not yet saved, the company standards: the sheets)
+  # (no such plan -- content of its own code, another kind of report, files
+  # that do not read: the sheets)
   sheets <- lapply(x$sheets[table_sheets()], function(d) {
     d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
     if (all(is.na(d$note))) d$note <- NULL
@@ -263,17 +264,19 @@ header_token_labels <- function(choices, tokens = NULL) {
   .page_lines(x, sheet, output_id)
 }
 
+# The report sheets (page, bands, tokens) as tflspec reads them: what a
+# report's tokens and a figure's size are read from.  The table sheets say
+# nothing to either
+.report_rows_spec <- function(x) .spec_object_last(x, report_sheets(), .study_keys$report)
+
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
 .page_sample_html <- function(x, output_id, study_id, body, program = "",
                               root = NULL) {
   # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...;
   # the study's, {STUDY_ID} {COMPANY} ..., from its spec: canon 12-01)
-  tok <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object_last(x, c(table_sheets(), report_sheets()),
-                      unique(c(.study_keys$table, .study_keys$report))),
-    output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
-    error = function(e) character())
+  tok <- tryCatch(tflspec::tfl_report_tokens(.report_rows_spec(x), output_id),
+                  error = function(e) character())
   # (with a study spec, as the report's program gives them: the study's page
   # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
   run <- tryCatch({

@@ -993,14 +993,10 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   spec <- NULL
   function(id) {
     if (is.null(spec)) {
-      spec <<- tryCatch(.spec_object_last(p, c(table_sheets(), report_sheets()),
-                                          unique(c(.study_keys$table, .study_keys$report))),
-                        error = function(e) NA)
+      spec <<- tryCatch(.report_rows_spec(p), error = function(e) NA)
     }
     if (identical(spec, NA)) return(FALSE)
-    tk <- tryCatch(tflspec::tfl_report_tokens(
-      spec, id, study = if (inherits(p$spec$study, "tfl_study_spec")) p$spec$study),
-      error = function(e) character())
+    tk <- tryCatch(tflspec::tfl_report_tokens(spec, id), error = function(e) character())
     v <- tk["OUTPUT_TITLE"]
     !is.na(v) && nzchar(trimws(v))
   }
