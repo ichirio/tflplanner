@@ -6,6 +6,9 @@
   # first those that look like treatments; variables of the method's kind
   output$ard_an_vars <- shiny::renderUI({
     st_drawn()
+    # (of the study, the ARD's definitions alone)
+    p_ard()
+    p <- shiny::isolate(rv$p)
     r <- st_row_now()
     hcall <- .ard_method_call(r$method, .std_ard_methods())
     # inside a stack: the parent's data; its groups are the parent's
@@ -18,9 +21,9 @@
       in_stack <- identical(pr$method, .stack_fn)
     }
     fd <- if (identical(st_role(shiny::isolate(st_row())), "inside"))
-      .an_data_split(.an_data_value_row(r), .adata_rows(rv$p, ard_target())) else form_data(r)
-    ds <- an_dataset(fd$dataset, fd$pop)
-    d <- if (!is.na(ds %||% NA)) an_data(ds)
+      .an_data_split(.an_data_value_row(r), .adata_rows(p, ard_target())) else form_data(r)
+    ds <- shiny::isolate(an_dataset(fd$dataset, fd$pop))
+    d <- if (!is.na(ds %||% NA)) shiny::isolate(an_data(ds))
     by_now <- shiny::isolate(input[[st_id("by")]]) %||% .split_bar(r$by)
     var_now <- shiny::isolate(input[[st_id("vars")]]) %||% .split_bar(r$variables)
     strata_now <- shiny::isolate(input[[st_id("strata")]]) %||%
@@ -87,7 +90,7 @@
           st_id("den"), with_tip(argl("Percentages of", "denominator",
                                       st_arg_default(r, "denominator")),
                                  t("What a % is of. The population: its subjects in the group (the column headers' N; an AE table: the SAF's N per arm). Within a row: the total of the row (the variable's level). Within a column: the total of the group. Of the whole table: all of it. The method's default: blank.")),
-          den_choices(den_now), den_now, width = "100%"))),
+          shiny::isolate(den_choices(den_now)), den_now, width = "100%"))),
       if (is.null(d)) shiny::p(
         class = "small text-muted",
         t("The data of this analysis cannot be read (no file in the data catalog): the choices are the row's own.")))

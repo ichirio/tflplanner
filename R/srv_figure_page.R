@@ -51,13 +51,16 @@
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
   output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  # (told only when others are missing: an edit draws the new table alone, not
+  # the one before it first)
+  preview_missing <- .changed_only(function() tpl_missing_items(current()))
   builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
-    miss <- tpl_missing_items(current())
+    miss <- preview_missing()
     if (length(miss)) return(tpl_missing_alert(miss))
     if (isTRUE(being_made())) {
       # safe: no last table to show is the spinner alone
-      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview_now(), error = function(e) NULL)
+      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview(), error = function(e) NULL)
       last <- if (!is.null(pv$pages)) preview_html(pv$pages, body_in = shiny::isolate(.page_body_in(rv$p, current())))
       return(.making_ui(last, t))
     }
@@ -65,7 +68,7 @@
       return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
-    pv <- preview_now()
+    pv <- preview()
     if (isTRUE(pv$card_first)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
@@ -91,7 +94,7 @@
     shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
   }
   output$builder_pages <- shiny::renderUI({
-    pv <- preview_now()
+    pv <- preview()
     if (is.null(pv$pages)) return(NULL)
     n <- shiny::span(class = "small text-muted",
                      sprintf(t("%d pages"), length(pv$pages)))
