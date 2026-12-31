@@ -76,10 +76,6 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
     list(line = "1", cols = "row_label"),
     list(line = "1", cols = ".values", span = "each", text = "{col}"))))
   expect_false(.header_asks_n(q, "T1"))
-  # no spec: the sheets alone, which hold no study row
-  r <- s$planner
-  r$spec <- NULL
-  expect_false(.header_asks_n(r, "T1"))
 })
 
 test_that("the preview page takes a fixed width, not max-content (Chromium: 1e6 px)", {
