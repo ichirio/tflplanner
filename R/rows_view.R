@@ -199,62 +199,78 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   invisible(p)
 }
 
-# The sheets `names` of `from` as `read(d, s)` gives them, the rows of the
-# report `id` alone: only the sheets with some.  (A sheet with no rows is not
-# read at all: reading one costs what reading a full one does.)
-.rv_part <- function(from, names, id, read) {
-  x <- lapply(stats::setNames(nm = names), function(s) {
-    if (!NROW(from[[s]])) return(NULL)
+# The sheets `names` of `from` as `read(d, s)` gives them, cut to the rows of
+# each of the reports `ids`: by id, only the sheets with some.  (A sheet with no
+# rows is not read at all: reading one costs what reading a full one does.)
+.rv_split <- function(from, names, ids, read) {
+  out <- lapply(stats::setNames(nm = ids), function(id) list())
+  for (s in names) if (NROW(from[[s]])) {
     d <- read(from[[s]], s)
-    i <- which(d$output_id == id)
-    if (length(i) == nrow(d)) return(d)
-    if (!length(i)) return(NULL)
-    d <- d[i, , drop = FALSE]
+    at <- split(seq_len(nrow(d)), factor(d$output_id %||% rep(NA, nrow(d)), ids))
+    for (id in ids[lengths(at) > 0L]) {
+      x <- d[at[[id]], , drop = FALSE]
+      rownames(x) <- NULL
+      out[[id]][[s]] <- x
+    }
+  }
+  out
+}
+
+# Each report's row of the report list and its report sheets' rows (`sheets`, by id)
+.rv_report <- function(back, sheets) {
+  all <- back$planner
+  for (cn in setdiff(names(.empty_outputs()), names(all))) all[[cn]] <- rep(NA_character_, nrow(all))
+  all <- all[names(.empty_outputs())]
+  all$process_code <- .renamed_calls(all$process_code)
+  Map(function(id, x) {
+    d <- all[all$output_id %in% id, , drop = FALSE]
     rownames(d) <- NULL
-    d
-  })
-  x[!vapply(x, is.null, NA)]
+    for (cn in intersect(c("data_code", "content_code"), names(x$report))) {
+      x$report[[cn]] <- .renamed_calls(x$report[[cn]])
+    }
+    list(sheets = x, outputs = d)
+  }, names(sheets), sheets)
 }
 
-# A report's row of the report list and its report sheets' rows
-.rv_report <- function(back, id, sheets) {
-  d <- back$planner[back$planner$output_id %in% id, , drop = FALSE]
-  for (cn in setdiff(names(.empty_outputs()), names(d))) d[[cn]] <- rep(NA_character_, nrow(d))
-  d <- d[names(.empty_outputs())]
-  rownames(d) <- NULL
-  d$process_code <- .renamed_calls(d$process_code)
-  for (cn in intersect(c("data_code", "content_code"), names(sheets$report))) {
-    sheets$report[[cn]] <- .renamed_calls(sheets$report[[cn]])
-  }
-  list(sheets = sheets, outputs = d)
-}
-
-# The rows of one report (`outs`, its template's items filled in) of the group `g`
-.rv_convert <- function(study, outs, id, g) {
-  back <- tflspec::tfl_sheets_from_spec(study, outs, groups = g)
-  sheets <- function() {
+# The rows of the `groups` of the reports `outs` (their templates' items filled
+# in), by id and group
+.rv_convert <- function(study, outs, groups) {
+  back <- tflspec::tfl_sheets_from_spec(study, outs, groups = groups)
+  ids <- names(outs)
+  sheets <- function(g) {
     all <- .rv_sheet_names()
-    x <- .rv_part(back$table, all[vapply(all, function(s) .rv_group("sheets", s) == g, NA)], id,
-                  .normalize_sheet)
-    for (s in names(x)) x[[s]] <- .sheet_optional_drop(x[[s]], s)
-    x
+    lapply(.rv_split(back$table, all[vapply(all, function(s) .rv_group("sheets", s) == g, NA)], ids, .normalize_sheet),
+           function(x) { for (s in names(x)) x[[s]] <- .sheet_optional_drop(x[[s]], s); x })
   }
-  switch(g,
-    content = , codelists = list(sheets = sheets()),
-    report = .rv_report(back, id, sheets()),
-    ard = list(ard = .rv_part(back$ard, names(.ard_sheets()), id, .normalize_ard_sheet)),
-    listing = list(lf = .rv_part(back$listing, .lf_sheet_names, id, .normalize_lf_sheet)),
-    figures = {
+  as <- function(k, x) lapply(x, function(v) stats::setNames(list(v), k))
+  by <- lapply(stats::setNames(nm = groups), function(g) switch(g,
+    content = , codelists = as("sheets", sheets(g)),
+    report = .rv_report(back, sheets(g)),
+    ard = as("ard", .rv_split(back$ard, names(.ard_sheets()), ids, .normalize_ard_sheet)),
+    listing = as("lf", .rv_split(back$listing, .lf_sheet_names, ids, .normalize_lf_sheet)),
+    figures = lapply(stats::setNames(nm = ids), function(id) {
       # (a figure with nothing in its list has none)
       d <- back$figures[[id]]
       if (!is.null(d)) d <- .fig_norm(d)
       list(fig = if (length(Filter(length, d))) .fig_norm(unclass(d)))
-    })
+    })))
+  lapply(stats::setNames(nm = ids), function(id) lapply(by, `[[`, id))
+}
+
+# The groups but the slow one, which the first screen asks of every report: all
+# in one conversion (a fifth of the time of one report after the other).  NULL when
+# tflspec says anything: each report is then converted alone, and it is known
+# which one it is about.  A report's conditions and ards have columns of their
+# own in an order of their own: its ARD rows are left to be made alone.
+.rv_first <- setdiff(.rv_groups, "content")
+.rv_together <- function(study, full) {
+  x <- .rv_tried(.rv_convert(study, full, .rv_first))
+  if (length(x$said)) return(NULL)
+  lapply(x$rows, function(r) if (any(.ard_open_sheets %in% names(r$ard$ard))) r[names(r) != "ard"] else r)
 }
 
 # The `groups` of the reports `ids`, by id: the kept ones, the others
-# converted now, each report alone -- the columns it opens (conditions, ards)
-# are its own then.  A report's sheets of the groups are one list.
+# converted now.  A report's sheets of the groups are one list.
 .rv_reports <- function(m, ids, groups = .rv_groups) {
   outputs <- m$spec$outputs
   ids <- ids[ids %in% names(outputs)]
@@ -265,12 +281,24 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     x <- .rv_kept$reports[[at[[id]]]]
     if (identical(x$key, keys[[id]])) x else list(key = keys[[id]])
   })
-  old <- ids[!vapply(ids, function(id) all(groups %in% names(kept[[id]]$groups)), NA)]
-  for (id in old) {
+  without <- function(groups) ids[!vapply(ids, function(id) all(groups %in% names(kept[[id]]$groups)), NA)]
+  old <- without(groups)
+  first <- without(intersect(groups, .rv_first))
+  # (.spec_study_lean(): a template report's study is another)
+  if (length(first) > 1L) for (some in split(first, vapply(outputs[first], function(o) is.null(o$template), NA))) {
+    study <- .spec_study_lean(m$spec$study, outputs[some])
+    full <- .sheets_expand(study, outputs[some])
+    x <- .rv_together(study, full)
+    for (id in some) {
+      kept[[id]]$full <- full[id]
+      kept[[id]]$groups[names(x[[id]])] <- x[[id]]
+    }
+  }
+  for (id in without(groups)) {
     study <- .spec_study_lean(m$spec$study, outputs[id])
     if (is.null(kept[[id]]$full)) kept[[id]]$full <- .sheets_expand(study, outputs[id])
     for (g in setdiff(groups, names(kept[[id]]$groups))) {
-      x <- .rv_tried(.rv_convert(study, kept[[id]]$full, id, g))
+      x <- .rv_tried(.rv_convert(study, kept[[id]]$full, g)[[id]][[g]])
       # (a report whose row cannot be made is on the list all the same)
       if (is.null(x$rows) && g == "report") {
         x$rows$outputs <- .empty_outputs()[NA_integer_, ]

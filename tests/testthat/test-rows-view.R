@@ -89,6 +89,26 @@ test_that("a report's rows asked for alone are its rows of the whole sheet", {
   expect_identical(.fig_list(p, "14.2.2.1"), p$fig_designs[["14.2.2.1"]])
 })
 
+test_that("the rows of many reports made together are those of each made alone", {
+  for (p in list(rv_sample()$planner, rv_study()$planner)) {
+    forget_rows()
+    m <- .rv_made(p$spec)
+    all <- .rv_reports(m, m$ids, .rv_first)
+    forget_rows()
+    m <- .rv_made(p$spec)
+    for (id in m$ids) expect_identical(all[[id]], .rv_reports(m, id, .rv_first)[[id]], info = id)
+  }
+  # one of them says something: it is known which, and the others have their rows
+  p$spec$outputs[["X-9"]]$ard$analyses[[2L]]$name <- "x"
+  forget_rows()
+  m <- .rv_made(p$spec)
+  got <- suppressWarnings(.rv_reports(m, m$ids, .rv_first))
+  ids <- setdiff(m$ids, "X-9")
+  expect_identical(got[ids], all[ids])
+  said <- vapply(m$ids, function(id) length(unlist(.rv_kept$reports[[.rv_at(m, id)]]$said)) > 0L, NA)
+  expect_identical(m$ids[said], "X-9")
+})
+
 test_that("the rows after each edit are those made anew", {
   p <- rv_study()$planner
   expect_view_of_spec(p, "open")
@@ -118,24 +138,24 @@ test_that("the rows after each edit are those made anew", {
   expect_identical(p$outputs$output_id[1L], .toc_ids(p$spec$study$toc$outputs)[1L])
 })
 
-# the groups converted by `expr`, one name a report and group
+# the groups converted by `expr`, one name a conversion and group
 rv_groups_of <- function(expr) {
   got <- character()
   real <- .rv_convert
-  testthat::local_mocked_bindings(.rv_convert = function(study, outs, id, g) {
-    got <<- c(got, g)
-    real(study, outs, id, g)
+  testthat::local_mocked_bindings(.rv_convert = function(study, outs, groups) {
+    got <<- c(got, groups)
+    real(study, outs, groups)
   }, .package = "tflplanner")
   force(expr)
   got
 }
-# ... and the reports converted (the calls)
+# ... and the conversions
 rv_converted <- function(expr) {
   n <- 0L
   real <- .rv_convert
-  testthat::local_mocked_bindings(.rv_convert = function(study, outs, id, g) {
+  testthat::local_mocked_bindings(.rv_convert = function(study, outs, groups) {
     n <<- n + 1L
-    real(study, outs, id, g)
+    real(study, outs, groups)
   }, .package = "tflplanner")
   force(expr)
   n
@@ -155,7 +175,11 @@ rv_checked <- function(expr) {
 test_that("an edit converts no content of any report until somebody asks; asking again makes nothing", {
   p <- rv_sample()$planner
   forget_rows()
-  expect_identical(rv_groups_of(p$outputs), rep("report", 37L))
+  # (the first screen's groups of all reports in one conversion for the reports
+  # that name a template, one for the others)
+  asked <- rv_groups_of(p$outputs)
+  expect_true(all(table(asked) <= 2L), info = paste(asked, collapse = " "))
+  expect_setequal(asked, setdiff(.rv_groups, "content"))
   expect_identical(rv_converted(p$outputs), 0L)
   expect_identical(rv_converted(p$sheets$layout), 37L)
   # (the second time the very object is there: nothing is bound, either)
