@@ -151,3 +151,15 @@ test_that("check_planner() reads each report back as the programs read it", {
   expect_false(r$ok)
   expect_match(r$message, "cannot write", fixed = TRUE)
 })
+
+test_that("a report added to a planner without a series: one sentence says what to give and how", {
+  withr::local_options(tflplanner.series = NULL)
+  p <- new_planner()
+  for (type in c("table", "figure", "listing")) {
+    e <- expect_error(add_output(p, "X-1", type = type))
+    expect_identical(conditionMessage(e), paste0(
+      "The planner's study has no series: make it with new_planner(series = ), ",
+      "or the study with create_study(series = )."))
+  }
+  expect_identical(add_output(new_planner(series = "tflspec_v1"), "X-1")$outputs$output_id, "X-1")
+})
