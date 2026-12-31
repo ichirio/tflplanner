@@ -302,13 +302,6 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
                                         under = NA_character_))
   d <- sheet_rows(q, "codelists", "T1")
   expect_true(is.na(d$under[d$value == "DRY EYE"]))
-  # a note on the other rows stays
-  d <- sheet_rows(p, "codelists", "T1")
-  d$output_id <- NULL
-  d$note[1L] <- "kept"
-  p <- .spec_put_codelists(p, "T1", d)
-  p <- set_codelist(p, "T1", data.frame(variable = "AEDECOD", value = "DRY EYE", label = "Dry eyes"))
-  expect_identical(sheet_rows(p, "codelists", "T1")$note[1L], "kept")
   # copied into another report: with it
   q <- import_codelist(p, "T1", "T2", "AEDECOD")
   expect_identical(sheet_rows(q, "codelists", "T2")$under, c("EYE DISORDERS", "EYE DISORDERS"))

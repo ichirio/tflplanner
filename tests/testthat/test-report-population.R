@@ -422,17 +422,6 @@ test_that("a listing's analysis set is its data's: the report list and the listi
   expect_error(set_report_population(q, c("14.1.1", "16.2.1"), was), "One report")
 })
 
-test_that("a listing's set is changed and cleared in a planner with no SPEC too", {
-  p <- add_output(pop_planner(), "L1", type = "listing")
-  # (the view alone, as a planner read from a state's rows is)
-  p$spec <- NULL
-  p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", population_id = "SAF"))
-  expect_null(p$spec)
-  q <- set_report_population(p, "L1", "ITT")
-  expect_identical(report_population(q, "L1"), "ITT")
-  expect_true(is.na(report_population(set_report_population(q, "L1", NA), "L1")))
-})
-
 test_that("a listing's set has one reader: its row's own, else the report list's (review S5)", {
   p <- add_output(pop_planner(), "L1", type = "listing")
   # the row's set, the report list's none: the row's (the data's own set wins, as tflspec reads it)

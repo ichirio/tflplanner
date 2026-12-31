@@ -90,7 +90,7 @@ test_that("a report's purpose gives its analysis set: safety, efficacy, or none"
   expect_identical(as.character(u), character())
   expect_match(attr(u, "note"), "does not say")
   # a study with no efficacy set: empty, with a note
-  x <- set_ard_rows(x, "populations", "", x$ard$populations[1L, ])
+  x$ard$populations <- x$ard$populations[1L, ]
   e <- .tpl_suggest_population(x, "tflspec_v1/f_km", "")
   expect_identical(as.character(e), character())
   expect_match(attr(e, "note"), "no analysis set registered")

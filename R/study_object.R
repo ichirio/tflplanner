@@ -308,7 +308,7 @@
   for (k in gone) p$study[[k]] <- NA_character_
   # safe: here the view is made from the object
   p$setup <- v$setup
-  for (s in c("datasets", "populations", "study")) {
+  for (s in c("study", names(.study_entries))) {
     # safe: here the view is made from the object
     if (!identical(p$ard[[s]], v$ard[[s]])) p$ard[[s]] <- v$ard[[s]]
   }

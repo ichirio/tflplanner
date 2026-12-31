@@ -53,6 +53,14 @@
   .spec_set_output(x, id, o)
 }
 
+# The report `id` and its study but for the report's label (its description on
+# the report list): what a form that shows no label is made from
+.spec_but_label <- function(p, id) {
+  no <- function(x, k) x[names(x) != k]
+  own <- Find(function(e) identical(as.character(e$id), id), p$spec$study$toc$outputs)
+  list(no(p$spec$outputs[[id]], "label"), no(own, "label"), no(p$spec$study, "toc"))
+}
+
 # (the words of the refusal, and of the grid that shows such rows)
 .tpl_rows_words <- "%s: the analyses and their data are the template's. Change them in the report's template arguments."
 .tpl_rows_note <- "Rows in gray are a template's. Change them in the report's template arguments."
