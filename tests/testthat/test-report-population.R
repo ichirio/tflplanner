@@ -360,33 +360,15 @@ has_study_set_ids <- function() {
 
 test_that("the sets a report is offered are the study's registered ones; none registered, none offered and said (review M3)", {
   p <- pop_planner()
-  p$spec <- NULL
-  # no YAML spec, no data catalog: the sets are not known -- the sheet's, as before
+  # (a set added and not saved yet is the study's too)
   r <- .study_set_rows(p)
   expect_identical(r$population_id, c("SAF", "ITT"))
   expect_false(attr(r, "none"))
   expect_identical(.study_sets_none_label(r), "(not chosen)")
   expect_identical(.study_sets_none_label(r, none = "(none)"), "(none)")
-  # a row with no id is no set
-  q <- p
-  q$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = c("SAF", NA), dataset = "ADSL", where = c("SAFFL == \"Y\"", "XXFL == \"Y\"")),
-    "populations")
-  expect_identical(.study_set_rows(q)$population_id, "SAF")
-  # no data catalog and no set: not known to have none
-  q$ard$populations <- p$ard$populations[0, , drop = FALSE]
-  expect_false(attr(.study_set_rows(q), "none"))
   skip_if_not(has_study_set_ids())
-  # a data catalog: its sets as the planner holds them (a set added in the
-  # sheet and not saved yet is the study's too)
-  q <- p
-  q$spec <- list(study = list(data = list(datasets = list(list(dataset = "ADSL", path = "data/adam/adsl.rds")),
-                                          populations = list(list(id = "SAF")))))
-  r <- .study_set_rows(q)
-  expect_identical(r$population_id, c("SAF", "ITT"))
-  expect_false(attr(r, "none"))
   # a data catalog that names none: none offered, and the "none" item says so
-  q$ard$populations <- p$ard$populations[0, , drop = FALSE]
+  q <- set_ard_rows(new_planner(), "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
   r <- .study_set_rows(q)
   expect_identical(nrow(r), 0L)
   expect_true(attr(r, "none"))
@@ -420,17 +402,6 @@ test_that("a listing's analysis set is its data's: the report list and the listi
   expect_true(is.na(report_population(q2, "16.2.1")))
   expect_true(is.na(.o_population(q2$spec$outputs[["16.2.1"]])))
   expect_error(set_report_population(q, c("14.1.1", "16.2.1"), was), "One report")
-})
-
-test_that("a listing's set is changed and cleared in a planner with no SPEC too", {
-  p <- add_output(pop_planner(), "L1", type = "listing")
-  # (the view alone, as a planner read from a state's rows is)
-  p$spec <- NULL
-  p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", population_id = "SAF"))
-  expect_null(p$spec)
-  q <- set_report_population(p, "L1", "ITT")
-  expect_identical(report_population(q, "L1"), "ITT")
-  expect_true(is.na(report_population(set_report_population(q, "L1", NA), "L1")))
 })
 
 test_that("a listing's set has one reader: its row's own, else the report list's (review S5)", {

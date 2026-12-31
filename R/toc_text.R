@@ -41,10 +41,11 @@
   vapply(entries %||% list(), function(e) as.character(e$id %||% NA)[1L], "")
 }
 
-# `x` with the keys that differ from `was` to `now` as `now` has them
+# `x` with the keys that differ from `was` to `now` as `now` has them, a new one
+# where `now` has it
 .keys_changed <- function(x, was, now, not = character()) {
   for (k in setdiff(union(names(was), names(now)), not)) {
-    if (!identical(was[[k]], now[[k]])) x[[k]] <- now[[k]]
+    if (!identical(was[[k]], now[[k]])) x <- .put_key(x, k, now[[k]], names(now))
   }
   x
 }

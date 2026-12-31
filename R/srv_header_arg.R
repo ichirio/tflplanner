@@ -37,15 +37,12 @@
   # page's preview, and what the report's arguments make of it -- not the
   # arguments themselves: one the header does not read leaves it (#1529)
   # (one reading is kept, and what it was made from: the report's id, the
-  # argument as given, the report, the study -- a label and the report list
-  # are no part of a header -- and the study's copy of the series.  tflspec
-  # is asked again when one of these differs.  It holds nothing of the data:
-  # the columns come from the preview, hda_page().  What
+  # argument as given, the report, the study (not its label) and the study's
+  # copy of the series.  tflspec is asked again when one of these differs.  It
+  # holds nothing of the data: the columns come from the preview, hda_page().  What
   # .header_arg_read() comes to read besides belongs in this key)
   hda_read <- function(p, id, given) {
-    o <- p$spec$outputs[[id]]
-    st <- p$spec$study
-    from <- list(id, given, o[names(o) != "label"], st[names(st) != "toc"], .series_copy_state(st$dir))
+    from <- list(id, given, .spec_but_label(p, id), .series_copy_state(p$spec$study$dir))
     if (!identical(from, hda_was$from)) {
       hda_was$f <- tryCatch(.header_arg_read(p, id, given), error = function(e) e)
       hda_was$from <- from

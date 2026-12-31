@@ -173,7 +173,6 @@ check_bg.R,tables,1
 child_guard.R,swallowed,3
 code_options.R,pasted_code,1
 code_options.R,swallowed,2
-codelist_object.R,table_writes,1
 codelist_refs.R,table_writes,1
 codelists.R,suppressed,3
 codelists.R,swallowed,2
@@ -192,14 +191,12 @@ fetch_split.R,tables,3
 field_type.R,swallowed,1
 field_ui_template.R,swallowed,4
 fig_ard.R,swallowed,2
-fig_ard.R,table_writes,1
 fig_ard.R,tables,2
 fig_design.R,suppressed,2
 fig_design.R,swallowed,5
 fig_design.R,table_writes,2
 fig_design.R,tables,4
 first_table.R,swallowed,1
-form_live.R,tables,1
 home.R,suppressed,1
 home.R,swallowed,6
 home.R,table_writes,7
@@ -225,7 +222,6 @@ page_form.R,table_writes,3
 page_form.R,tables,7
 page_sheets.R,suppressed,1
 page_sheets.R,swallowed,1
-page_sheets.R,table_writes,3
 page_sheets.R,tables,2
 page_spec.R,suppressed,5
 page_spec.R,swallowed,7
@@ -244,7 +240,6 @@ programs.R,tables,26
 report_list.R,table_writes,1
 report_object.R,suppressed,1
 report_object.R,swallowed,1
-report_object.R,table_writes,2
 report_object.R,tables,2
 report_picker.R,suppressed,1
 report_picker.R,swallowed,5
@@ -298,14 +293,12 @@ spec_yaml.R,tables,5
 srv_add_report.R,swallowed,10
 srv_add_report.R,tables,5
 srv_ard_analysis.R,swallowed,7
-srv_ard_analysis.R,table_writes,5
 srv_ard_analysis.R,tables,6
 srv_ard_data.R,suppressed,1
 srv_ard_data.R,swallowed,11
 srv_ard_data.R,tables,23
 srv_ard_figure.R,swallowed,3
-srv_ard_figure.R,table_writes,3
-srv_ard_figure.R,tables,7
+srv_ard_figure.R,tables,5
 srv_ard_make.R,swallowed,9
 srv_ard_make.R,tables,29
 srv_ard_own.R,tables,10
@@ -320,9 +313,7 @@ srv_data_run.R,tables,4
 srv_double.R,suppressed,1
 srv_double.R,swallowed,3
 srv_double.R,tables,3
-srv_figure_page.R,swallowed,0
-srv_figure_page.R,table_writes,1
-srv_figure_page.R,tables,13
+srv_figure_page.R,tables,12
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3
@@ -337,8 +328,7 @@ srv_toc.R,tables,1
 standards.R,suppressed,1
 standards.R,swallowed,1
 step_code.R,swallowed,1
-step_code.R,table_writes,2
-step_code.R,tables,11
+step_code.R,tables,7
 study_ars.R,suppressed,1
 study_ars.R,swallowed,1
 study_ars.R,tables,2
@@ -360,6 +350,7 @@ study_state.R,table_writes,6
 study_state.R,tables,12
 study_status.R,swallowed,4
 study_status.R,tables,2
+study_writers.R,tables,1
 study_zip.R,swallowed,1
 study.R,pasted_code,1
 study.R,swallowed,2
@@ -385,8 +376,7 @@ toc_source.R,tables,1
 toc_text.R,tables,1
 tokens.R,suppressed,3
 tokens.R,swallowed,2
-tokens.R,table_writes,2
-tokens.R,tables,6
+tokens.R,tables,1
 tpl_suggest.R,swallowed,1
 tpl_suggest.R,tables,1
 tpl_tree.R,swallowed,4
@@ -395,4 +385,3 @@ update.R,suppressed,3
 update.R,swallowed,14
 user_report.R,swallowed,1
 where_map.R,swallowed,4
-study_writers.R,tables,1

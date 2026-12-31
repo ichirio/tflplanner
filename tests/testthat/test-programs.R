@@ -51,12 +51,8 @@ test_that("listings and figures make `content` and skip the table plan", {
 })
 
 test_that("a definition that does not hold yet still gives a program, which says why", {
-  p <- with_study_id(books_study_planner())
-  # a statistic's display format (no template) in a table that is not
-  # stats = rows: tflspec refuses it
-  p$sheets$cells <- rbind(p$sheets$cells, NA)
-  p$sheets$cells[nrow(p$sheets$cells), c("output_id", "row", "digits")] <-
-    c("DM", "n", "0")
+  # (a token of the header with no value: tflspec refuses it)
+  p <- books_study_planner()
   code <- program_code(p, "DM")
   expect_silent(parse(text = code))
   hit <- grep("tflplanner: the definition of DM does not hold", code, fixed = TRUE)
