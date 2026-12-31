@@ -43,7 +43,8 @@ if (requireNamespace("cards", quietly = TRUE)) {
   ard <- cards::ard_categorical(cards::ADSL, by = "ARM", variables = "AGEGR1")
   x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
   x <- fill_variables(x, "T-14-1-1", ard_meta(ard))
-  x$sheets$variables[c("variable", "levels")]  # the levels, in the ARD's order
+  # the report's content, plan_levels() among it: the levels, in the ARD's order
+  str(x$spec$outputs[["T-14-1-1"]]$content)
 }
 }
 options(old)
