@@ -51,12 +51,12 @@ speed_actions <- function(id, count, reset) {
   out
 }
 
-# The files a save writes, by md5 (study.yml without the time it was saved)
-speed_md5 <- function(root) {
+# The files a save writes, by md5 (study.yml without the time it was saved),
+# each without the days `days` it was written on
+speed_md5 <- function(root, days) {
   f <- list.files(root, recursive = TRUE, all.files = TRUE)
   f <- f[grepl("^(spec|programs)/|^study\\.yml$", f) & !grepl("(^|/)\\.edited/|^spec/\\.rejected/", f)]
-  # (without the day they were written: two saves may lie on both sides of midnight)
-  days <- paste(format(Sys.Date() - 0:1), collapse = "|")
+  days <- paste(format(days), collapse = "|")
   md5 <- vapply(f, function(x) {
     path <- file.path(root, x)
     raw <- readBin(path, "raw", file.size(path))
@@ -127,11 +127,16 @@ test_that("the files a save writes are the same with the study-only bridge as wi
   skip_if_quick()
   skip_if_no_define_levels()
   local_home()
+  # (the second study is made and saved on the day after the first's)
+  days <- as.Date("2026-03-31") + 0:1
+  day <- days[1L]
+  local_mocked_bindings(Sys.Date = function() day, .package = "base")
   s1 <- suppressMessages(sample_study_copy())
   speed_define(s1)
   speed_fresh_caches()
   speed_actions(s1$meta$study_id, function() NULL, function() NULL)
-  fast <- speed_md5(s1$path)
+  fast <- speed_md5(s1$path, days)
+  day <- days[2L]
   # the same actions on another copy, as before #738: each view bridged whole
   # (the core of a view is the view itself), no base derived, the ARD
   # definition read each time
@@ -145,7 +150,7 @@ test_that("the files a save writes are the same with the study-only bridge as wi
                         .ard_spec_last = function(ard, ...) .ard_spec(ard),
                         .env = environment())
   speed_actions(s2$meta$study_id, function() NULL, function() NULL)
-  whole <- speed_md5(s2$path)
+  whole <- speed_md5(s2$path, days)
   expect_identical(names(fast), names(whole))
   expect_identical(fast, whole)
 })

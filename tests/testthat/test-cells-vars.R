@@ -294,3 +294,88 @@ test_that("the plan_cells card of a style file: no arguments, a flow content, th
   # (the comment is not the card)
   expect_null(.cells_card_lines(four))
 })
+
+test_that("a cell's condition stays when the format after it is changed", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  # (the study standard's own: the condition, then the format)
+  expect_identical(cat_of(p), list(zero, "{n} ({p:.1f%})"))
+  st <- builder_read(p, id)
+  # the format after the condition is the one the form shows
+  expect_identical(st[c("cat_format", "cat_own")], list(cat_format = "own", cat_own = "{n} ({p:.1f%})"))
+  # untouched: as it was
+  expect_identical(cat_of(builder_write(p, id, st, was = st)), cat_of(p))
+  own <- st
+  own$cat_format <- "own"
+  own$cat_own <- "{n} / {N}"
+  q <- builder_write(p, id, own, was = st)
+  expect_identical(cat_of(q), list(zero, "{n} / {N}"))
+  back <- builder_read(q, id)
+  expect_identical(back$cat_own, "{n} / {N}")
+  # one of the formats offered; one's own left blank: nothing is written
+  own$cat_format <- "n"
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), list(zero, "{n:.0f}"))
+  own$cat_format <- "own"
+  own$cat_own <- NA_character_
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), cat_of(p))
+})
+
+test_that("conditions of a cell are all kept, with a format after them or none", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  few <- tflspec::tfl_r("n < 5 ~ '<5'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  with_cells <- function(x) {
+    pc <- .builder_args(builder_items(p0, id), "plan_cells")
+    pc$categorical <- x
+    .builder_item_write(p0, id, "plan_cells", pc)
+  }
+  pick <- function(p, format, own = NA_character_) {
+    was <- st <- builder_read(p, id)
+    st$cat_format <- format
+    st$cat_own <- own
+    cat_of(builder_write(p, id, st, was = was))
+  }
+  # two conditions before the format
+  two <- with_cells(list(zero, few, "{n:.0f} ({p:.1f%})"))
+  expect_identical(builder_read(two, id)$cat_format, "npct")
+  expect_identical(pick(two, "n"), list(zero, few, "{n:.0f}"))
+  expect_identical(pick(two, "own", "{n} / {N}"), list(zero, few, "{n} / {N}"))
+  # conditions alone: a format chosen comes after them; none chosen, none written
+  for (x in list(list(zero, few), list(zero))) {
+    p <- with_cells(x)
+    st <- builder_read(p, id)
+    expect_identical(st$cat_format, "own")
+    expect_true(is.na(st$cat_own))
+    expect_equal(pick(p, "own"), cat_of(p))
+    expect_identical(pick(p, "nNpct"), c(x, "{n:.0f}/{N:.0f} ({p:.1f%})"))
+    expect_identical(pick(p, "own", "{n}"), c(x, "{n}"))
+  }
+  # (one condition, not in a list)
+  p <- with_cells(zero)
+  expect_identical(pick(p, "own", "{n}"), list(zero, "{n}"))
+  # (a condition that calls a function by its package: shown as R)
+  near <- tflspec::tfl_r("dplyr::near(n, 0) ~ '0'")
+  p <- with_cells(list(near, "{n:.0f}"))
+  expect_identical(pick(p, "own", "{n}"), list(near, "{n}"))
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = near))), "dplyr::near(n, 0) ~ '0'")
+  # the study's format chosen again: it stands as before, never `!unset`
+  st <- builder_read(p0, id)
+  chg <- st
+  chg$cat_format <- "own"
+  chg$cat_own <- "{n} / {N}"
+  p <- builder_write(p0, id, chg, was = st)
+  expect_false(identical(cat_of(p), cat_of(p0)))
+  p <- builder_write(p, id, st, was = chg)
+  expect_equal(cat_of(p), cat_of(p0))
+  # (`!unset` is no condition)
+  expect_null(.cat_chain(list(categorical = tflspec::tfl_unset())))
+  # what the card says
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = list(zero, few)))),
+                   "n == 0 \u2192 0; n < 5 \u2192 <5")
+})

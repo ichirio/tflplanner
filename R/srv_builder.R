@@ -372,6 +372,7 @@
                t("Unticked: the table does not show the variable's rows (written as the row filter, plan_filter()); the ARD stays as it is.")),
       choices = v$variable, selected = setdiff(v$variable, hidden), inline = TRUE)
     # plan_cells(): what the cells print
+    chain <- .cat_chain(.builder_args(items, "plan_cells"))
     cells_body <- shiny::tagList(
       shiny::radioButtons(
         bid("value"),
@@ -400,16 +401,19 @@
         c(stats::setNames(.cat_formats()$key, .cat_formats()$label),
           stats::setNames("own", t("Own"))),
         selected = st$cat_format, inline = TRUE),
+      if (!is.null(chain)) shiny::p(
+        class = "small text-muted mb-1", t("Applied first:"), " ", shiny::tags$code(.cat_conds_text(chain)),
+        help_tip(t("A cell that meets the condition prints the text after the arrow; every other cell prints the format chosen here. Changing the format keeps the condition. To change the condition: Edit as R, on this card."))),
       shiny::conditionalPanel(
         sprintf("input['%s'] == 'own'", bid("cat")),
         shiny::textInput(bid("cat_own"), t("Template"),
                          # one's own starts from the format chosen now
-                         if (is.na(st$cat_own %||% NA))
-                           .cat_template(st$cat_format, st$pct_decimals,
-                                         st$value %||% "stat") else st$cat_own,
+                         if (!is.na(st$cat_own %||% NA)) st$cat_own else
+                           if (!identical(st$cat_format, "own"))
+                             .cat_template(st$cat_format, st$pct_decimals, st$value %||% "stat"),
                          placeholder = "{n} ({p:.1f%})", width = "100%"),
         shiny::p(class = "small text-muted",
-                 t("{n} the count, {N} the denominator, {p} the proportion; a format after a colon: {p:.1f%} prints 16.3%, {p:.2f} 0.16. The table on the right shows it."))),
+                 t("{n} the count, {N} the denominator, {p} the proportion; a format after a colon: {p:.1f%} prints 16.3%, {p:.2f} 0.16. The table on the right shows it. Left blank, the format of before stays."))),
       shiny::conditionalPanel(
         sprintf("input['%s'] == 'stat' && input['%s'] != 'own'", bid("value"), bid("cat")),
         shiny::numericInput(bid("pct"), t("Decimals of the percent"),
