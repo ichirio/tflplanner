@@ -319,7 +319,7 @@ set_total_column <- function(x, output_id, label = "Total",
 
 # A report's column variables: its table_plan()'s `cols` (NA: none)
 .report_cols <- function(x, output_id) {
-  tp <- .builder_args(.spec_items(x, output_id)$items, "table_plan")
+  tp <- .builder_args(builder_items(x, output_id), "table_plan")
   cols <- as.character(unlist(tp$cols))
   if (length(cols)) cols else NA_character_
 }
