@@ -184,6 +184,9 @@
     has_study() && .unsaved(list(planner = unheld(rv$p), meta = rv$meta),
                             list(planner = rv$saved, meta = rv$saved_meta))
   })
+  # (for the buttons and the mark that say it: drawn again when the answer is
+  # another one, not at every edit)
+  unsaved_now <- .changed_only(dirty)
   # for shiny::testServer(), which sees only the session
   session$userData$rv <- rv
   session$userData$grids_drawn <- grids_drawn
@@ -1094,7 +1097,7 @@
   output$save_state <- shiny::renderUI({
     rv$save_ver
     if (!has_study()) return(NULL)
-    if (dirty()) {
+    if (isTRUE(unsaved_now())) {
       shiny::span(class = "rp-dirty me-2",
                   paste("\u25cf", t("Unsaved changes")))
     } else {
@@ -1205,7 +1208,7 @@
   output$discard_btn <- shiny::renderUI({
     if (!has_study()) return(NULL)
     .btn("discard", t("Discard changes"), class = "btn-sm btn-outline-secondary ms-1",
-         disabled = !isTRUE(dirty()))
+         disabled = !isTRUE(unsaved_now()))
   })
   shiny::observeEvent(input$discard, {
     if (!isTRUE(dirty())) return()

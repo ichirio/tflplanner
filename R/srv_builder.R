@@ -116,10 +116,16 @@
                         m <- guarded(fetch_ard(shiny::isolate(current_study()), id)))
     if (!is.null(m)) rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
   })
+  # (the note reads the study for a template report, and while the ARD is
+  # not there: else an edit does not draw it again)
+  note_tpl <- .changed_only(shiny::reactive({
+    id <- current()
+    !is.null(id) && !is.null(.tpl_of(rv$p, id))
+  }))
   output$builder_note <- shiny::renderUI({
     # (a template report: its card and the right pane say it -- #440)
     id <- current()
-    if (!is.null(id) && !is.null(.tpl_of(rv$p, id))) {
+    if (isTRUE(note_tpl())) {
       return(if (identical(builder_case(), "meta")) {
         items <- tryCatch(builder_items(rv$p, id), error = function(e) list())
         made <- vapply(items, function(it) it$fn, "")
