@@ -836,7 +836,7 @@
     to <- input$tpl_switch
     if (is.null(tp) || !length(to) || !nzchar(to) || identical(to, tp$name)) return()
     # (none yet, and nothing of its own beside it: nothing to say first)
-    if (.report_empty(rv$p, id)) return(tpl_choose(id, to))
+    if (isTRUE(guarded(.report_empty(rv$p, id)))) return(tpl_choose(id, to))
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
     set <- tpl_switch_set(tp, id)
@@ -919,12 +919,15 @@
     if (!tpl_usable(to)) return(invisible())
     p2 <- guarded(.spec_choose_template(rv$p, id, to))
     if (is.null(p2)) return(tpl_ver(tpl_ver() + 1L))
-    # (a set the TOC names and the study does not have: not taken for the template's)
-    said <- rv$p$spec$outputs[[id]]$tokens$OUTPUT_POPULATION
-    set <- .o_population(p2$spec$outputs[[id]])
-    if (!.is_blank(said) && is.na(.o_population(rv$p$spec$outputs[[id]])) && !is.na(set)) {
-      notify(sprintf(t("The report's text says \"%s\", which is no analysis set of the study. The template uses %s: check the analysis set in the data step."),
-                     said, set), "warning")
+    # (the set the report had, or the text the TOC gave for one the study does
+    # not have: not taken for the template's)
+    was <- rv$p$spec$outputs[[id]]
+    set <- .o_population(p2$spec$outputs[[id]], p2$spec$study)
+    said <- .o_population(was, rv$p$spec$study)
+    if (is.na(said) && !is.na(set)) said <- was$tokens$OUTPUT_POPULATION %||% NA_character_
+    if (!.is_blank(said) && !identical(said, set)) {
+      notify(sprintf(t("The report's analysis set is \"%s\", the template uses %s: check it in the data step."),
+                     said, if (is.na(set)) t("(none)") else set), "warning")
     }
     kind <- report_kind()
     tpl_ready$id <- id

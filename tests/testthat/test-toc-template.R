@@ -2,23 +2,26 @@
 # the template's box of Make a report (2-4-8-2), and the TOC's title,
 # footnotes and analysis set stay (2-4-8-3)
 
-# the planner with one report of each kind as toc_apply() writes them
-# (`pop`: the set the TOC's population was matched to)
-toc_reports <- function(p, pop = "SAF") {
-  toc <- list(outputs = data.frame(
-    output_id = c("T-91", "F-91", "L-91"), type = c("table", "figure", "listing"),
-    title = c("TOC table", "TOC figure", "TOC listing")))
-  for (i in 1:3) {
-    id <- toc$outputs$output_id[i]
-    p <- add_output(p, id, type = toc$outputs$type[i], description = toc$outputs$title[i], population = pop)
-    p <- .pgs_set_token(p, id, "OUTPUT_TITLE", toc$outputs$title[i])
-    p <- .pgs_set_line(p, id, "footnotes", "5", left = "TOC footnote")
-  }
-  p
+# the planner with a TOC taken in: one report of each kind (its set matched),
+# and one whose population is no set of the study
+toc_reports <- function(p) {
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f))
+  writeLines(c("No.,Kind,Title,Population,Footnotes,Datasets",
+               "T-91,Table,TOC table,Safety Analysis Set,TOC footnote,ADSL",
+               "F-91,Figure,TOC figure,Safety Analysis Set,TOC footnote,",
+               "L-91,Listing,TOC listing,Safety Analysis Set,TOC footnote,ADVS",
+               "T-92,Table,Screen failures,All Screen Failures,,"), f)
+  sp <- tflspec::tfl_read_toc(f, map = c(
+    output_id = "No.", type = "Kind", title = "Title", population = "Population",
+    footnote = "Footnotes", datasets = "Datasets"))
+  suppressMessages(toc_apply(p, sp, toc_changes(p, sp),
+                             populations = c("T-91" = "SAF", "F-91" = "SAF", "L-91" = "SAF")))
 }
 kinds_tpl <- c("T-91" = "tflspec_v1/t_disposition", "F-91" = "tflspec_v1/f_km", "L-91" = "tflspec_v1/l_records")
+set_of <- function(p, id) tflspec::tfl_report_set(p$spec$outputs[[id]], p$spec$study)
 
-test_that("a template chosen for a report of styles only: title, footnotes and set kept, the set's own rows gone", {
+test_that("a template chosen for a report of the TOC: title, footnotes, set and dataset kept, the import's rows gone", {
   p0 <- toc_reports(open_study(sample_for_add())$planner)
   for (id in names(kinds_tpl)) {
     expect_true(.report_empty(p0, id), info = id)
@@ -28,14 +31,28 @@ test_that("a template chosen for a report of styles only: title, footnotes and s
     expect_identical(.tpl_of(p, id)$name, kinds_tpl[[id]], info = id)
     expect_false(.report_empty(p, id))
     expect_identical(o[c("label", "tokens")], was[c("label", "tokens")], info = id)
-    expect_identical(report_population(p, id), "SAF", info = id)
-    # (the rows that only carried the set would stand over the template's)
+    expect_identical(o$page$titles, was$page$titles, info = id)
+    expect_identical(set_of(p, id), "SAF", info = id)
+    # (the rows of the import would stand over the template's)
     expect_length(o$data, 0L)
     expect_length(o$ard, 0L)
     fn <- .pgs_lines(.pgs_spec(p), id, "footnotes")
-    fn <- fn[!fn$omitted, , drop = FALSE]
-    expect_identical(fn$left[!is.na(fn$left)], "TOC footnote", info = id)
+    expect_identical(fn$left[!fn$omitted & !is.na(fn$left)], "TOC footnote", info = id)
   }
+  # (the last of them, the listing: the dataset the TOC names)
+  expect_identical(.tpl_of(p, "L-91")$args$from, "ADVS")
+  # no set in the report: the template's default is not written as its own
+  q <- .spec_choose_template(p0, "T-92", "tflspec_v1/t_dm_baseline")
+  new <- .new_template_output("T-93", "table", list(name = "tflspec_v1/t_dm_baseline"), p0$spec$study)
+  expect_identical(q$spec$outputs[["T-92"]]$template, new$template)
+})
+
+test_that("a page style picked instead of the usual one stays with the template", {
+  s <- open_study(sample_for_add())
+  p <- .spec_add_template(s$planner, tflspec::tfl_output(
+    "T-94", "table", template = list(name = c("tflspec_v1/page_small", "tflspec_v1/style_table"))), label = "x")
+  p <- .spec_choose_template(p, "T-94", "tflspec_v1/t_summary")
+  expect_identical(.tpl_of(p, "T-94")$name, "tflspec_v1/t_summary+page_small")
 })
 
 test_that("rows a person put in the report are its own: kept", {
@@ -46,6 +63,13 @@ test_that("rows a person put in the report are its own: kept", {
   expect_false(.report_empty(p, "F-91"))
   p2 <- .spec_choose_template(p, "F-91", "tflspec_v1/f_km")
   expect_identical(p2$spec$outputs[["F-91"]]$data, p$spec$outputs[["F-91"]]$data)
+  # a card of its own that reads the import's row: the row stays with it
+  p <- toc_reports(open_study(sample_for_add())$planner)
+  o <- p$spec$outputs[["F-91"]]
+  o$content <- list(list(fn = "ggplot", args = list(data = o$data[[1L]]$id)))
+  p$spec$outputs[["F-91"]] <- o
+  expect_false(.report_empty(p, "F-91"))
+  expect_identical(.spec_choose_template(p, "F-91", "tflspec_v1/f_km")$spec$outputs[["F-91"]]$data, o$data)
 })
 
 test_that("on the screen: the box offers the templates, the choice makes a template report, saved and opened again the same", {
@@ -53,10 +77,7 @@ test_that("on the screen: the box offers the templates, the choice makes a templ
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    p <- toc_reports(rv$p)
-    # (a TOC's text that is no set of the study, no set matched)
-    p <- .pgs_set_token(add_output(p, "T-92", description = "Screen failures"), "T-92", "OUTPUT_POPULATION", "All Screen Failures")
-    rv$p <- p
+    rv$p <- toc_reports(rv$p)
     session$setInputs(target = "T-91", nav = "make", step = "content", content_nav = "content")
     head <- output$tpl_card_head$html
     expect_match(head, "Choose a template", fixed = TRUE)
@@ -71,15 +92,14 @@ test_that("on the screen: the box offers the templates, the choice makes a templ
     expect_length(shown$modals, asked)
     expect_identical(.tpl_of(rv$p, "T-91")$name, "tflspec_v1/t_disposition")
     expect_match(output$tpl_card_head$html, "Change the template", fixed = TRUE)
-    n <- length(shown$notes)
+    keep <- rv$p$spec$outputs[["T-91"]]
+    # (saved before another report is opened)
     suppressWarnings(suppressMessages(open_report(session, "T-92")))
+    again <- open_study(rv$study$path)$planner$spec$outputs[["T-91"]]
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch = "tflspec_v1/t_dm_baseline")))
     said <- vapply(shown$notes, `[[`, "", "text")
     expect_true(any(grepl("All Screen Failures", said, fixed = TRUE)))
     expect_identical(rv$p$spec$outputs[["T-92"]]$tokens$OUTPUT_POPULATION, "All Screen Failures")
-    keep <- rv$p$spec$outputs[["T-91"]]
-    s <- suppressWarnings(suppressMessages(save_study(session$userData$rv$study |> utils::modifyList(list(planner = rv$p)))))
-    again <- open_study(s$path)$planner$spec$outputs[["T-91"]]
     expect_identical(again$template, keep$template)
     expect_identical(again$tokens, keep$tokens)
     expect_identical(again$page, keep$page)

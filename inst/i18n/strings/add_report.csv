@@ -3,7 +3,7 @@
 "Required arguments","必須の引数"
 "Choose a template","テンプレートを選んでください"
 "Choose a template first.","先にテンプレートを選んでください。"
-"The report's text says ""%s"", which is no analysis set of the study. The template uses %s: check the analysis set in the data step.","帳票の文字は「%s」ですが、この試験の解析対象集団にありません。テンプレートは %s を使います。1 data で解析対象集団を確認してください。"
+"The report's analysis set is ""%s"", the template uses %s: check it in the data step.","帳票の解析対象集団は「%s」ですが、テンプレートは %s を使います。1 data で確認してください。"
 "Required arguments are empty: %s. The preview waits for them.","必須の引数が空です: %s。入れるまでプレビューは作りません。"
 "Saved in spec/outputs/%s.yml as template: name and its args only.","spec/outputs/%s.yml には template: の名前と引数だけを書きます。"
 "Trial run draws the figure.","「仮実行」で Figure を描きます。"

@@ -41,15 +41,18 @@
   list(name = NULL, args = list())
 }
 
-# The report without the data rows that only carry its analysis set: those
-# the set's own writer makes for a report that has none (the TOC's set)
-.o_without_set_rows <- function(p, output_id) {
+# The report without the rows its TOC's import wrote: those that carry its
+# analysis set, and a listing's dataset.  With any other row: as it is
+.o_without_toc_rows <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
-  set <- .o_population(o)
-  if (is.na(set)) return(o)
+  if (!length(o$data) && !length(o$ard)) return(o)
   bare <- o
   bare["data"] <- bare["ard"] <- list(NULL)
-  made <- .write_report_population(.spec_set_output(p, output_id, bare), output_id, set)$spec$outputs[[output_id]]
+  q <- .spec_set_output(p, output_id, bare)
+  set <- .o_population(o, p$spec$study)
+  if (!is.na(set)) q <- .write_report_population(q, output_id, set)
+  if (identical(o$kind, "listing")) q <- .toc_listing_data(q, output_id)
+  made <- q$spec$outputs[[output_id]]
   if (identical(o$data, made$data) && identical(o$ard, made$ard)) bare else o
 }
 
@@ -57,21 +60,33 @@
 # analysis or content of its own?
 .report_empty <- function(p, output_id) {
   tp <- .tpl_from(p, output_id)
-  if (is.null(tp) || !is.null(tp$name)) return(FALSE)
-  o <- .o_without_set_rows(p, output_id)
-  !length(o$content) && !length(o$data) && !length(o$ard) && is.null(.ard_import_of(p, output_id)) &&
-    !any(vapply(c("data", "content"), function(s) .is_code_step(p, output_id, s), NA))
+  if (is.null(tp) || !is.null(tp$name) || length(p$spec$outputs[[output_id]]$content) ||
+      !is.null(.ard_import_of(p, output_id))) return(FALSE)
+  o <- .o_without_toc_rows(p, output_id)
+  !length(o$data) && !length(o$ard)
 }
 
 # A report of style templates only given the template `name` (2-4-8-2),
-# written as a new report of it is.  Its label, page and own cards stay, and
-# its analysis set (2-4-8-3); beside footnotes of its own, the template's
-# are left out, as the TOC's import leaves them (2-1-3-1)
+# written as a new report of it is.  Its label, page, own rows and cards stay,
+# its analysis set too (2-4-8-3), the dataset the TOC names for a listing and
+# a style that is not its kind's usual one; beside footnotes of its own, the
+# template's are left out, as the TOC's import leaves them (2-1-3-1)
 .spec_choose_template <- function(p, output_id, name) {
-  set <- .o_population(p$spec$outputs[[output_id]])
-  o <- .o_without_set_rows(p, output_id)
-  o$template <- .new_template_output(output_id, o$kind, list(name = name), p$spec$study)$template
-  p <- .write_report_population(p, output_id, if (!is.na(set)) set, output = o)
+  o <- p$spec$outputs[[output_id]]
+  set <- .o_population(o, p$spec$study)
+  given <- list()
+  if (.report_empty(p, output_id)) {
+    if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
+    o <- .o_without_toc_rows(p, output_id)
+  }
+  series <- sub("/.*$", "", o$template$name)
+  styles <- paste0(series, "/", strsplit(sub("^[^/]*/", "", o$template$name), "+", fixed = TRUE)[[1L]])
+  pick <- .tpl_pick(c(name, setdiff(styles, .usual_styles(o$kind, series))), p$spec$study$dir)
+  if (!is.null(pick$error)) stop(pick$error, call. = FALSE)
+  o$template <- .new_template_output(output_id, o$kind, c(list(name = pick$name), given), p$spec$study)$template
+  p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
+    .write_report_population(p, output_id, set, output = o)
+  }
   own <- names(o$page$footnotes)
   if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
     p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
