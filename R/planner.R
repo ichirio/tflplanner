@@ -299,21 +299,28 @@ sheet_columns <- function(sheet) {
 #' @export
 new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
-  st <- stats::setNames(rep(NA_character_, length(keys)), keys)
   if (length(study)) {
     bad <- setdiff(names(study), keys)
     if (length(bad)) {
       stop("Unknown study key(s): ", paste(bad, collapse = ", "),
            call. = FALSE)
     }
-    st[names(study)] <- as.character(study)
   }
   p <- .empty_view()
   p$series <- series
   p$spec <- .empty_spec(series)
   p <- .spec_rebase(p, list())
-  # (the settings given: an edit of the empty study)
-  if (length(study)) p$study <- st
+  # (the settings given: edits of the empty study's object; a blank says nothing
+  # but for .study_settings_blank_ok)
+  for (k in intersect(keys, names(study))) {
+    v <- as.character(study[[k]])
+    if (is.na(v) || (!nzchar(trimws(v)) && !k %in% .study_settings_blank_ok)) next
+    p <- if (identical(k, "rounding")) .spec_set_rounding(p, v) else
+      .spec_study_edit(p, function(st) {
+        st$study$settings[[k]] <- v
+        st
+      })
+  }
   p
 }
 

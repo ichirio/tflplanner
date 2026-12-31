@@ -325,3 +325,37 @@
   if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
 }
+
+# ---- what a save says of the study ------------------------------------------------
+
+# The planner with what a save itself says put into its study object and study.yml's
+# text, the file's other lines as they are: the study's fields `meta` has another of
+# than the object (`p$spec$meta`), and the two places of study_layout() the view says
+# and the object does not yet.  With either, when the study was created and updated and
+# by which tflplanner.  The view's other edits are left for .spec_sync(), which then
+# finds nothing of these to do; a planner with no spec, or one never in step, is as it is.
+.spec_put_study <- function(p, meta) {
+  sp <- p$spec
+  if (is.null(sp$base)) return(p)
+  m <- .spec_meta(meta)
+  fields <- names(m)[!vapply(names(m), function(k) identical(m[[k]], sp$meta[[k]]), NA)]
+  places <- Filter(function(k) !identical(p$study[[k]], sp$base$study[[k]]), .study_keys$report)
+  if (!length(fields) && !length(places)) return(p)
+  st <- sp$study$study
+  for (k in fields) st[[k]] <- if (!is.na(m[[k]])) m[[k]]
+  for (k in places) {
+    st$settings[[k]] <- if (!is.na(p$study[[k]])) p$study[[k]]
+    sp$base$study[[k]] <- p$study[[k]]
+  }
+  st$created <- meta$created %||% st$created %||% format(Sys.Date())
+  st$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  st$tflplanner <- as.character(utils::packageVersion("tflplanner"))
+  sp$study$study <- st
+  old <- sp$text[[.study_file()]]
+  text <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old)$lines, old)
+  attr(text, "unmerged") <- NULL
+  sp$text[[.study_file()]] <- text
+  sp$meta <- m
+  p$spec <- sp
+  p
+}
