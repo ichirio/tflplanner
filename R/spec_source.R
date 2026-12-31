@@ -126,7 +126,7 @@
     sp$text <- sp$text[order(names(sp$text), method = "radix")]
     sp$origin <- .saved_origin(sp$outputs)
     was$planner$spec <- sp
-    .rv_check(was$planner, now)
+    .rv_check(was$planner, now, files = TRUE)
     attr(was, "problems") <- .spec_problems()
     was
   }, warning = say_whole, error = say_whole)
