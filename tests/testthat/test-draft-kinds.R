@@ -121,21 +121,14 @@ test_that("a new figure or listing takes no rework: said, not dropped by the sav
   expect_identical(add_output(new_planner(), "X-1", process_code = "x <- 1")$outputs$process_code, "x <- 1")
 })
 
-test_that("a draft of a study field and a report's text together bridges no whole study", {
+test_that("a draft of a study field and a report's text together is read back", {
   skip_on_cran()
   home <- local_home()
   suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   s$meta$title <- "A title left unsaved"
-  s$planner <- .set_report_label(s$planner, output_ids(s$planner)[2L], "A description left unsaved")
-  whole <- 0L
-  bridge <- .spec_bridge
-  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
-    if (is.null(only)) whole <<- whole + 1L
-    bridge(..., only = only)
-  })
+  s$planner <- .set_toc_key(s$planner, "label", stats::setNames("A description left unsaved", output_ids(s$planner)[2]))
   .write_draft(s, home)
-  expect_identical(whole, 0L)
   d <- .read_draft("SAMPLE-01", home)
   expect_identical(d$planner$spec$study$study$title, "A title left unsaved")
   expect_identical(d$planner$outputs$description[2], "A description left unsaved")

@@ -25,8 +25,7 @@
 
 # A study's units, a named list (`sp`: its spec, read from its files, say).
 # The attribute `ids`: the list's order
-.study_units <- function(s, sp = .spec_now(s$planner)) {
-  if (is.null(sp)) stop("The study has no YAML spec.", call. = FALSE)
+.study_units <- function(s, sp = s$planner$spec) {
   part <- function(kind, x, names = base::names(x)) stats::setNames(x[names], paste0(kind, ":", names, recycle0 = TRUE))
   st <- sp$study
   toc <- st$toc %||% list()
@@ -183,7 +182,7 @@
     stats::setNames(x, .unit_id(names(x)))
   }
   for (k in names(of("meta"))) s$meta[[k]] <- of("meta")[[k]] %||% NA_character_
-  p <- .spec_in_step(s$planner)
+  p <- s$planner
   listed <- names(.toc_entries(p))
   if (length(of("file"))) p <- .put_plain_files(p, of("file"), s$path)
   reports <- of("report")
@@ -256,7 +255,7 @@
   attr(p, "not_converted") <- NULL
   p$spec <- sp
   p$spec$copy <- .study_series_md5(sp$study$dir)
-  .spec_rebase(.spec_codelist_refs(p), meta)
+  .spec_of_fields(.spec_codelist_refs(p), meta)
 }
 
 # What a planner holds unsaved that is no unit: the edits its save writes into
@@ -284,17 +283,14 @@
 }
 
 # Does the study `now` hold anything `saved` does not?  The one comparison: of
-# the draft's offer, of its writing and of "unsaved changes".  An edit of the view
-# that its spec does not have yet is one: the spec is not worked out for the answer.
+# the draft's offer, of its writing and of "unsaved changes".
 .unsaved <- function(now, saved) {
   if (!identical(.spec_meta(now$meta), .spec_meta(saved$meta))) return(TRUE)
   p <- now$planner
   q <- saved$planner
   if (identical(p, q)) return(FALSE)
   if (!identical(.other_edits(p), .other_edits(q))) return(TRUE)
-  in_step <- function(x) !is.null(x$spec$base) && identical(.planner_body(x), .planner_body(x$spec$base))
-  if (!in_step(p) || !in_step(q)) return(TRUE)
-  length(.changed_units(.study_units(now, p$spec), .study_units(saved, q$spec))) > 0L
+  length(.changed_units(.study_units(now), .study_units(saved))) > 0L
 }
 
 # Three states of a study: `mine` (a draft, a session's unsaved changes) and

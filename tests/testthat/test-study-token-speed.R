@@ -1,5 +1,5 @@
 # The study's tokens (COMPANY ...) are study.yml's and study_setup.R's: a
-# change of one bridges no report and makes no program again (#749) -- and
+# change of one makes no program again (#749) -- and
 # the files are those of the whole work.
 
 test_that("a token set, changed, emptied and removed writes the files the whole work writes, and does no report's work", {
@@ -8,17 +8,12 @@ test_that("a token set, changed, emptied and removed writes the files the whole 
   local_home()
   steps <- list(set = "Fictional Pharma", changed = "Another Fictional Pharma", nothing = "''",
                 back = "Fictional Pharma", removed = NA)
-  bridge <- .spec_bridge
   prog <- program_code
   run <- function() {
     s <- suppressMessages(sample_study_copy())
     s <- suppressMessages(save_study(s))
-    n <- c(bridge = 0L, prog = 0L)
+    n <- c(prog = 0L)
     local_mocked_bindings(
-      .spec_bridge = function(...) {
-        n[["bridge"]] <<- n[["bridge"]] + 1L
-        bridge(...)
-      },
       program_code = function(...) {
         n[["prog"]] <<- n[["prog"]] + 1L
         prog(...)
@@ -38,26 +33,22 @@ test_that("a token set, changed, emptied and removed writes the files the whole 
     out
   }
   empty <- function() {
-    for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
-    .spec_base_cache$entries <- NULL
     rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
   }
   empty()
   fast <- run()
   empty()
   whole <- local({
-    local_mocked_bindings(.own_token_rows = function(d) d, .program_key_tokens = function(tk) tk,
+    local_mocked_bindings(.program_key_tokens = function(tk) tk,
                           .code_hash_get = function(...) NULL)
     run()
   })
   for (k in names(steps)) {
     expect_identical(names(fast[[k]]$text), names(whole[[k]]$text), label = k)
     for (f in names(whole[[k]]$text)) expect_identical(fast[[k]]$text[[f]], whole[[k]]$text[[f]], label = paste(k, f))
-    expect_identical(fast[[k]]$n[["bridge"]], 0L, label = paste(k, "bridges"))
   }
   # (the whole work was done there, so the comparison says something)
-  # (a token is the object's: no bridge of the tables in either, which was the old writer's whole work)
-  expect_identical(whole$changed$n[["bridge"]], 0L)
+
   expect_gt(whole$changed$n[["prog"]], 10L)
   expect_identical(fast$changed$n[["prog"]], 0L)
   # the new value is in the setup, which the reports made with the old one

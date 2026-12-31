@@ -35,8 +35,8 @@ test_that("every kind of report edited is, in the spec, what its file reads back
   s <- once_study(local_home())
   p <- s$planner
   # (each on its own: a part of one is not another's)
-  for (id in output_ids(p)) p <- .set_report_label(p, id, paste(p$spec$outputs[[id]]$label, "edited"))
-  sp <- .spec_now(p, s$meta)
+  for (id in output_ids(p)) p <- .set_report_label(p, id, paste("Title of", id, "edited"))
+  sp <- p$spec
   ids <- names(sp$outputs)
   expect_true(all(c("T-ON-1", "T-ON-2", "T-ON-3", "T-ON-4") %in% ids))
   expect_setequal(vapply(sp$outputs, `[[`, "", "kind"), c("table", "listing", "figure"))
@@ -152,8 +152,7 @@ test_that("two planners are the same for the programs but for the save's own rec
     function(q) .set_report_label(q, "T-ON-1", "another"),
     function(q) set_study_setup_text(q, "x <- 1"),
     function(q) { q$spec$outputs[[1L]]$label <- "another"; q },
-    function(q) { q$spec$study$study$settings$note <- "another"; q },
-    function(q) { q$spec["base"] <- list(NULL); q })
+    function(q) { q$spec$study$study$settings$note <- "another"; q })
   for (f in others) expect_false(.same_for_programs(p, f(p)))
 })
 
@@ -276,7 +275,7 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   other <- file.path(s$path, "spec", "outputs", "T-ON-2.yml")
   cat("# a note\n", file = other, append = TRUE)
   now <- open()
-  expect_identical(.spec_now(now$planner)$outputs[["T-ON-1"]]$label, "Two")
+  expect_identical(now$planner$spec$outputs[["T-ON-1"]]$label, "Two")
   expect_identical(now$planner$outputs$description[now$planner$outputs$output_id == "T-ON-1"], "Two")
   # the state written while it was read: not the one remembered
   fresh()

@@ -19,7 +19,7 @@
     r <- imp_row()
     shiny::req(r)
     o <- trimws(strsplit(r$outputs %||% "", "|", fixed = TRUE)[[1L]])
-    id <- if (!is.null(current()) && current() %in% c(o, .imports_used_by(rv$p$sheets$report, r$file)))
+    id <- if (!is.null(current()) && current() %in% c(o, .imports_used_by(rv$p$spec$outputs, r$file)))
       current() else o[nzchar(o)][1L]
     if (is.na(id %||% NA)) return(notify(t("The ARD names no report: choose one in Make a report."), "warning"))
     imp_compare(id, r$file)

@@ -333,6 +333,9 @@
     }
     rare <- it$fn %in% .plan_rare
     note <- .plan_card_note(it$fn, r = "r" %in% tools, lang = lang, level_from = level_from)
+    miss <- if (on && (isTRUE(it$present) || isTRUE(it$added))) .card_missing(it$fn, it$args)
+    if (!is.null(miss)) note <- shiny::tagList(shiny::div(class = "small text-warning-emphasis rp-card-missing",
+                                                          t(miss)), note)
     from <- .card_from(it)
     out[[length(out) + 1L]] <- builder_card(
       id(it$path), it$fn, .verb_meaning(it$fn), from = from, required = req,

@@ -280,25 +280,19 @@
 # ---- a change of the study's object -----------------------------------------------
 
 # The planner with the study's object changed by `edit` (a function of the
-# study object, giving the study object): the object the planner's spec holds
-# now (.spec_now(): the view's edits taken in first), then written and shown
-# by .spec_set_study_part() for each part that changed.
+# study object, giving the study object), then written and shown by
+# .spec_set_study_part() for each part that changed.
 .spec_study_edit <- function(p, edit) {
-  if (is.null(p$spec)) stop("The planner has no YAML spec.", call. = FALSE)
-  p <- .spec_ensure(p)
-  sp <- .spec_now(p)
-  p$spec <- sp
-  attr(p, "changed") <- NULL
-  new <- edit(sp$study)
-  parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], sp$study[[k]]), NA)]
+  was <- p$spec$study
+  new <- edit(was)
+  parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], was[[k]]), NA)]
   p$spec$study <- new
   .spec_set_study_part(p, parts)
 }
 
 # The view's study facts (the study row's settings, the setup code, the study
-# sheets of the ARD, the study's tokens) made again from the spec's object, and
-# the base with it (so the bridge does not take them back).  Read-only for the
-# screens: nobody in R/ assigns them (tests/testthat/test-study-object.R).
+# sheets of the ARD, the study's tokens) made again from the spec's object.
+# Read-only for the screens: nobody in R/ assigns them (tests/testthat/test-study-object.R).
 .spec_view_study <- function(p) {
   sp <- p$spec
   v <- .planner_from_spec(.spec_study_lean(sp$study, list()), list())
@@ -324,6 +318,46 @@
     # safe: here the view is made from the object
     rownames(p$sheets$tokens) <- NULL
   }
-  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
+}
+
+# ---- what a save says of the study ------------------------------------------------
+
+# The planner with what a save itself says put into its study object and study.yml's
+# text: the study's fields `meta` has another of than the object (`p$spec$meta`)
+.spec_put_study <- function(p, meta) {
+  sp <- p$spec
+  m <- .spec_meta(meta)
+  fields <- names(m)[!vapply(names(m), function(k) identical(m[[k]], sp$meta[[k]]), NA)]
+  if (!length(fields)) return(p)
+  st <- sp$study$study
+  for (k in fields) st[[k]] <- if (!is.na(m[[k]])) m[[k]]
+  p$spec <- .study_yml_put(sp, st, meta$created)
+  p$spec$meta <- m
+  p
+}
+
+# The spec of a study: its settings say where the study's folder has the RTF
+# files and the programs (.study_spec_keys() in the view)
+.study_places <- function(sp) {
+  st <- sp$study$study
+  places <- as.list(.study_spec_keys(list())$study)[.study_keys$report]
+  if (identical(st$settings[.study_keys$report], places)) return(sp)
+  st$settings[.study_keys$report] <- places
+  .study_yml_put(sp, st)
+}
+
+# The study object `st` with when it was created and updated and by which
+# tflplanner, and study.yml's text with what it says, the file's other lines as
+# they are
+.study_yml_put <- function(sp, st, created = NULL) {
+  st$created <- created %||% st$created %||% format(Sys.Date())
+  st$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  st$tflplanner <- as.character(utils::packageVersion("tflplanner"))
+  sp$study$study <- st
+  old <- sp$text[[.study_file()]]
+  text <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old), old)
+  attr(text, "unmerged") <- NULL
+  sp$text[[.study_file()]] <- text
+  sp
 }

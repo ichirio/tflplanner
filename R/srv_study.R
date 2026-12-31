@@ -8,7 +8,7 @@
 # The ids of the toasts about the open study: taken away when the study
 # changes, so a toast does not cover the next study's steps
 .study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
-                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+                     "study_note_headings", "tpl_args_missing")
 .drop_study_notes <- function() {
   for (i in .study_note_ids) shiny::removeNotification(i)
   invisible(NULL)
@@ -170,10 +170,10 @@
     batch_list_reset()
   }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
-  # figures, report rows and titles
-  p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
-                                    p$sheets$report, p$sheets$titles, p$sheets$tokens,
-                                    p$study))
+  # figures, titles and whether their content is code (not a table's cell)
+  p_list <- p_part(function(p) list(
+    p$outputs, p$ard, p$lf, p$fig_designs, p$spec$study,
+    lapply(p$spec$outputs, function(o) list(o[names(o) != "content"], inherits(o$content, "tfl_r")))))
   # A new table's first drawing in the builder (#417): the description the
   # builder shows is put in the planner -- the preview's, the next edit's
   # -- but held: until something is changed it is no change (not saved, no
@@ -184,6 +184,9 @@
     has_study() && .unsaved(list(planner = unheld(rv$p), meta = rv$meta),
                             list(planner = rv$saved, meta = rv$saved_meta))
   })
+  # (for the buttons and the mark that say it: drawn again when the answer is
+  # another one, not at every edit)
+  unsaved_now <- .changed_only(dirty)
   # for shiny::testServer(), which sees only the session
   session$userData$rv <- rv
   session$userData$grids_drawn <- grids_drawn
@@ -421,11 +424,6 @@
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    # a study of the old format: said once
-    if (length(.old_format(s$planner))) {
-      shiny::showNotification(t(.old_format_msg), type = "warning",
-                              duration = .note_secs, id = "study_note_old_format")
-    }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
     rv$spec <- s$spec
@@ -496,6 +494,8 @@
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (nothing is shown of the study: neither its files nor a copy reads)
+    none <- if (identical(sp$status, "invalid") && isTRUE(rv$study$planner$spec$unread)) shiny::p(t(.no_copy_words))
     # (no file changed: the last save is no better than the files)
     new_packages <- isTRUE(sp$not_changed) && !old
     if (new_packages) {
@@ -505,7 +505,7 @@
       # (updating is the advice only when a package is OLDER than the study was last opened with)
       older <- .packages_older(pk)
       return(shiny::tagList(
-        if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
+        none %||% if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
         else shiny::p(t("The files below hold something this version does not read. Nobody changed them: they are as they were when the study was last saved. The reason beside each file says where it is and what is wrong. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
         if (older) shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner.")))
         else shiny::p(shiny::strong(t("Change the files as each reason says, then press \"Read the files again\". If a reason is not clear, show this message to the person who looks after tflplanner."))),
@@ -530,9 +530,9 @@
           .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
                class = "btn-sm btn-primary"))))
     }
-    back <- if (!old) write_back(sfx, "btn-sm btn-outline-danger")
+    back <- if (!old && is.null(none)) write_back(sfx, "btn-sm btn-outline-danger")
     shiny::tagList(
-      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+      none %||% shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         if (is.null(back$why)) t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again. Until then the study cannot be saved.")),
       back$why,
@@ -698,7 +698,7 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     # (the study as last saved has no copy of its files to merge by: said, nothing touched)
-    if (unsaved && is.null(base$planner$spec)) {
+    if (unsaved && isTRUE(base$planner$spec$unread)) {
       return(notify(t(.no_text_msg(.read_state(id) %||% list(), "draft")), "error"))
     }
     s <- tryCatch(reload_from_spec(id), tflplanner_save_unfinished = function(e) {
@@ -928,12 +928,7 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
-    # (what the screens show, in step with its spec: the save is given it, so that the
-    # view's edits are taken in once.  One not to be read: the save says why)
-    s <- current_study()
-    shown <- if (!is.null(mine$spec$base)) tryCatch(.spec_in_step(.study_spec_keys(mine)), error = function(e) NULL)
-    if (!is.null(shown)) s$planner <- shown
-    s <- tryCatch(.save_study(s, tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
+    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
                     save_next$go <- then
@@ -1007,7 +1002,7 @@
     # (what the screens show is what was saved: they are not drawn again,
     # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
     # marks and what says "saved" are, below)
-    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown$spec) &&
+    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner) &&
       .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
@@ -1104,7 +1099,7 @@
   output$save_state <- shiny::renderUI({
     rv$save_ver
     if (!has_study()) return(NULL)
-    if (dirty()) {
+    if (isTRUE(unsaved_now())) {
       shiny::span(class = "rp-dirty me-2",
                   paste("\u25cf", t("Unsaved changes")))
     } else {
@@ -1215,7 +1210,7 @@
   output$discard_btn <- shiny::renderUI({
     if (!has_study()) return(NULL)
     .btn("discard", t("Discard changes"), class = "btn-sm btn-outline-secondary ms-1",
-         disabled = !isTRUE(dirty()))
+         disabled = !isTRUE(unsaved_now()))
   })
   shiny::observeEvent(input$discard, {
     if (!isTRUE(dirty())) return()

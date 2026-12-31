@@ -96,6 +96,13 @@ test_that("a preset changes only its own part of the header and of rows with con
   expect_setequal(names(ct$args), c("n", "Mean (SD)", "Median", "Min, Max"))
 })
 
+test_that("a preset's rows don't take the place of a format with no row name", {
+  p <- add_output(new_planner(), "DM")
+  p <- .builder_item_write(p, "DM", "plan_cells", list(continuous = "{mean} ({sd})"))
+  expect_error(add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max"),
+               "^continuous has a format without a row name")
+})
+
 test_that("fill_variables() leaves a heading written as an argument of its own", {
   skip_on_cran()
   m <- ard_meta(dm_ard())

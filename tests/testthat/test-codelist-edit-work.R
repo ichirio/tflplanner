@@ -46,7 +46,7 @@ test_that("a code list edit and a save say no item on the sheets again", {
   expect_lte(resolved, 61L)
 })
 
-test_that("the rows made without the items are those a whole bridge gives", {
+test_that("the rows made without the items are those the whole view gives", {
   local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   for (r in c("14.1.1", "14.3.4.1", "16.2.1")) {

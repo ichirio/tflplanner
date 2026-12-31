@@ -36,7 +36,7 @@ test_that("a listing's changed cell is its one line of the file; the view says i
   l$max_rows <- "0"
   expect_error(set_lf_rows(p, "listings", id, l), "whole number of 1 or more")
   # the same rows: nothing written
-  expect_identical(set_lf_rows(p, "listings", id, lf_rows(p, "listings", id))$spec, .spec_in_step(p)$spec)
+  expect_identical(set_lf_rows(p, "listings", id, lf_rows(p, "listings", id))$spec, p$spec)
 })
 
 test_that("the form shows and writes the named data the listing prints", {

@@ -5,7 +5,6 @@
 
 # `rows` as the listing's rows of `sheet`, by what they change
 .set_listing_rows <- function(x, sheet, output_id, rows) {
-  x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   rows$output_id <- rep(output_id, nrow(rows))
@@ -108,7 +107,6 @@
 # The form's changed fields (`values`, a list by the row's columns, and `then`)
 # written
 .set_listing_form <- function(x, output_id, values) {
-  x <- .spec_in_step(x)
   if (!is.null(values$then)) {
     code <- trimws(values$then)
     values$then <- NULL

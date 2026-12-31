@@ -1,12 +1,9 @@
 # The table builder's content as cards: a table's plan is its items --
 # table_plan() and the plan_*() layers, one function call each, in the
 # order the plan applies them -- and the builder shows one card an item
-# (R/builder_cards.R).  The items are what tflspec makes from the sheets
-# (its bridge, .plan_content_from_sheets()): the report's own over the
-# study's defaults, each marked where it came from.  The sheets stay the
-# planner's storage: a card's edits go through builder_write() (the form)
-# or, as R, back through the bridge into the rows of the sheets that verb
-# is written from.
+# (R/builder_cards.R).  The items are the report's in the spec over its
+# layers', each marked where it came from: a card's edits go through
+# builder_write() (the form) or, as R, into the report's items.
 
 # ---- meanings ---------------------------------------------------------------
 
@@ -28,7 +25,7 @@
 
 # ---- the items ----------------------------------------------------------------
 
-# a function of tflspec's own (the bridge), not exported by it
+# a function of tflspec's own, not exported by it
 .tflspec_fn <- function(name) get(name, envir = asNamespace("tflspec"))
 
 # The items of a report's table as the builder shows them, in the plan's
@@ -42,35 +39,32 @@
 # `present` (TRUE; FALSE for a card shown though the plan has no such item
 # yet).  `args` are the plan's (the report's over its layers'), `own_args`
 # what the report says itself (NULL: nothing).  Read from the spec (the
-# report's YAML over its layers); from the sheets while they hold edits
-# the spec has not taken yet.  normalize_ard() is required, and its
-# hierarchy step 1's (`meta`: ard_meta(), for the sheets' way).
+# report's YAML over its layers).  normalize_ard() is required, and its
+# hierarchy step 1's (`meta`: ard_meta(), for one that does not resolve).
 builder_items <- function(x, output_id, meta = NULL) {
-  sp <- .spec_items(x, output_id)
-  # (a part, not found in the spec: none -- never the sheets' bridge)
-  items <- if (is.null(sp) && !is.null(.part_of(output_id))) list() else
-    if (is.null(sp)) .builder_items_sheets(x, output_id, meta) else {
-    own_fn <- vapply(sp$own, function(it) it$fn, "")
-    # (the report's template: a card's when: names its params by heading)
-    tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
-    seen <- character()
-    lapply(sp$items, function(it) {
-      fn <- it$fn
-      seen <<- c(seen, fn)
-      k <- sum(seen == fn)
-      at <- which(own_fn == fn)
-      from <- if (identical(fn, "table_plan")) "own" else it$from %||% "own"
-      own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
-      list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
-           own_args = own_args,
-           # (the report's own card's `when:`, plan 18.2)
-           when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
-           from = from, arg_from = it$arg_from, below = it$below,
-           path = if (k > 1L) paste0(fn, "#", k) else fn,
-           revert = identical(from, "own") && !is.null(it$below),
-           present = TRUE)
-    })
-  }
+  # (a part not found: none)
+  sp <- .spec_items(x, output_id) %||%
+    if (is.null(.part_of(output_id))) .own_items(x, output_id, meta)
+  own_fn <- vapply(sp$own, function(it) it$fn, "")
+  # (the report's template: a card's when: names its params by heading)
+  tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
+  seen <- character()
+  items <- lapply(sp$items, function(it) {
+    fn <- it$fn
+    seen <<- c(seen, fn)
+    k <- sum(seen == fn)
+    at <- which(own_fn == fn)
+    from <- if (identical(fn, "table_plan")) "own" else it$from %||% "own"
+    own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
+    list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
+         own_args = own_args,
+         # (the report's own card's `when:`, plan 18.2)
+         when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
+         from = from, arg_from = it$arg_from, below = it$below,
+         path = if (k > 1L) paste0(fn, "#", k) else fn,
+         revert = identical(from, "own") && !is.null(it$below),
+         present = TRUE)
+  })
   .builder_items_ard_first(items)
 }
 
@@ -82,45 +76,17 @@ builder_items <- function(x, output_id, meta = NULL) {
   args
 }
 
-# ... from the sheets (the bridge): the report's and the defaults' items,
-# and normalize_ard() from the ARD's hierarchy (`meta`) and the table's
-# any-event row (tables$overall_label)
-.builder_items_sheets <- function(x, output_id, meta = NULL) {
-  sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  bridge <- .tflspec_fn(".plan_content_from_sheets")
-  # the ARD's definition: no plan_levels the ARD already says (tflspec #358)
-  ard <- tryCatch(suppressWarnings(.ard_spec(x$ard)), error = function(e) NULL)
-  get <- function(...) tryCatch(bridge(sp, ..., ard_spec = ard), error = function(e) list())
-  res <- get(output_id, own = FALSE)
-  own <- get(output_id, own = TRUE)
-  dfl <- get(NA)
-  fns <- function(l) vapply(l, function(it) it$fn, "")
-  own_fn <- fns(own)
-  dfl_fn <- fns(dfl)
-  seen <- character()
-  items <- lapply(res, function(it) {
-    fn <- it$fn
-    seen <<- c(seen, fn)
-    k <- sum(seen == fn)
-    # own: the report says it -- table_plan() is always the report's own
-    mine <- fn %in% own_fn || identical(fn, "table_plan")
-    at <- which(own_fn == fn)
-    list(fn = fn, args = it$args %||% list(),
-         own_args = if (length(at) >= k) own[[at[k]]]$args %||% list(),
-         from = if (mine) "own" else "defaults",
-         path = if (k > 1L) paste0(fn, "#", k) else fn,
-         revert = mine && fn %in% dfl_fn,
-         present = TRUE)
-  })
-  if (any(fns(items) == "normalize_ard")) return(items)
-  args <- list()
-  hier <- meta$hierarchy %||% character()
-  if (length(hier)) args$hierarchy <- as.character(hier)
-  ov <- .rows_for(x, "tables", output_id)$overall_label[1L] %||% NA_character_
-  if (length(hier) && !is.na(ov) && nzchar(ov)) args$overall <- ov
-  c(list(list(fn = "normalize_ard", args = args, own_args = if (length(args)) args,
-              from = if (length(args)) "own" else "defaults", path = "normalize_ard",
-              revert = FALSE, present = TRUE)), items)
+# The items of a report that does not resolve (R of its own, or a content
+# that does not hold): its own cards, a template's expanded, so that they can
+# be mended; the ARD's with its hierarchy (`meta`)
+.own_items <- function(x, output_id, meta = NULL) {
+  o <- x$spec$outputs[[output_id]]
+  own <- if (!is.null(o)) .content_items(.sheets_expand(x$spec$study, list(o))[[1L]])
+  if (length(meta$hierarchy) && !"normalize_ard" %in% .content_fns(own)) {
+    own <- c(list(list(fn = "normalize_ard", args = list(hierarchy = as.character(meta$hierarchy)))),
+             own)
+  }
+  list(items = lapply(own, function(it) c(it, list(from = "own"))), own = own)
 }
 
 # The items with the ARD's normalization (normalize_ard(): what the plan
@@ -142,11 +108,14 @@ builder_items <- function(x, output_id, meta = NULL) {
 # column's switch, the column header's lines), each placed after the last
 # item that comes before it in the schema's order
 .builder_items_shown <- function(items, always = character()) {
-  have <- vapply(items, function(it) it$fn, "")
   rank <- function(fn) as.numeric(.schema_of(fn)$rank %||% 500)
-  for (fn in setdiff(always, have)) {
-    it <- list(fn = fn, args = list(), from = "own", path = fn, revert = FALSE,
-               present = FALSE)
+  # (`fn`, or "fn#2": a second call of a verb that has a card each)
+  for (path in always) {
+    fn <- sub("#.*$", "", path)
+    n <- sum(vapply(items, function(it) identical(it$fn, fn), NA))
+    if (n >= .path_k(path)) next
+    it <- list(fn = fn, args = list(), from = "own",
+               path = if (n) paste0(fn, "#", n + 1L) else fn, revert = FALSE, present = FALSE)
     r <- rank(fn)
     have <- vapply(items, function(it) it$fn, "")
     before <- which(vapply(have, rank, 0) <= r)

@@ -33,7 +33,7 @@
 }
 
 # The list's rows and order from the TOC, whose entries were `was`: the
-# columns of an entry's changed keys, in the view and in the base alike (its
+# columns of an entry's changed keys (its
 # file's and its program's names: the report sheet's)
 .list_from_toc <- function(p, was) {
   now <- .toc_entries(p)
@@ -64,11 +64,7 @@
   }
   # safe: the view's report list made again from the TOC's entries
   p$outputs <- put(p$outputs)
-  p <- names_of(p)
-  # safe: and the base's with it
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
-  if (!is.null(p$spec$base)) p$spec$base <- names_of(p$spec$base)
-  p
+  names_of(p)
 }
 
 # ... and a report's that was not in it: all its entry says, but its set: the list
@@ -82,9 +78,8 @@
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
 .set_toc_key <- function(p, key, values) {
-  .toc_key_put(.spec_in_step(p), key, values)
+  .toc_key_put(p, key, values)
 }
-# (in a planner whose SPEC is in step for these reports)
 .toc_key_put <- function(p, key, values) {
   e <- .toc_entries(p)
   for (id in names(values)) {
@@ -97,7 +92,6 @@
 # The list in the order `ids` (a report they leave out: at the end, in its old
 # order); an entry of the TOC with no SPEC yet stays after the one it follows
 .set_list_order <- function(p, ids) {
-  p <- .spec_in_step(p)
   e <- .toc_entries(p)
   # safe: only the order of the reports is read
   known <- intersect(p$outputs$output_id, names(e))
@@ -108,7 +102,6 @@
 # A report of the study to copy, rename or delete: the planner in step, its
 # object, its file's lines
 .report_of_file <- function(p, id) {
-  p <- .spec_in_step(p)
   o <- p$spec$outputs[[id]]
   if (is.null(o)) stop("No report '", id, "'.", call. = FALSE)
   list(p = p, output = o, text = p$spec$text[[p$spec$where[[id]]]])
@@ -261,7 +254,7 @@ rename_output <- function(x, from, to) {
 #' @rdname add_output
 #' @export
 remove_output <- function(x, output_id) {
-  p <- .spec_in_step(x)
+  p <- x
   if (!is.null(p$spec$outputs[[output_id]])) p <- .spec_set_output(p, output_id, NULL)
   e <- .toc_entries(p)
   .spec_set_toc(p, e[names(e) != output_id])

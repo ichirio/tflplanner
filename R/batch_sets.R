@@ -65,7 +65,6 @@ set_batch <- function(x, name, output_ids) {
 #' @export
 rename_batch <- function(x, from, to) {
   to <- .check_batch_name(to)
-  x <- .spec_in_step(x)
   names <- unlist(lapply(.toc_entries(x), .entry_sets))
   if (!from %in% names) stop("No batch ", sQuote(from), ".", call. = FALSE)
   if (to %in% names && !identical(to, from)) {
@@ -110,7 +109,6 @@ remove_batch <- function(x, name) {
 # report yet, too -- as `f`(its batches, its id) gives them
 .entry_sets <- function(entry) as.character(unlist(lapply(unlist(entry$sets), .split_bar)))
 .batch_change <- function(x, f) {
-  x <- .spec_in_step(x)
   was <- lapply(.toc_entries(x), .entry_sets)
   now <- Map(f, was, names(was))
   moved <- !unlist(Map(setequal, was, now))

@@ -17,14 +17,10 @@
 }
 
 # The planner with every reference's rows made again from the report's object
-# and the study's lists (p$spec$study$codelists): the view's, and the base's
-# (the view the spec was last in step with), so that a change of the study's
-# lists alone is no edit of a report.  Those rows alone: the report's other
-# rows may hold what was typed and the object cannot, and stay.  The one place
+# and the study's lists (p$spec$study$codelists).  Those rows alone.  The one place
 # that does it: on open and reload (.spec_attach()), and wherever the study's
 # lists change in memory.
 .spec_codelist_refs <- function(p) {
-  if (is.null(p$spec) || is.null(sheet_rows(p, "codelists", ""))) return(p)
   for (id in names(p$spec$outputs)) {
     o <- p$spec$outputs[[id]]
     refs <- names(o$codelists)[vapply(o$codelists, tflspec::.cl_is_ref, NA)]
@@ -33,7 +29,6 @@
     v <- .planner_from_spec(.spec_study_lean(p$spec$study, outs), outs)
     new <- sheet_rows(v, "codelists", id)
     p <- .put_ref_rows(p, id, new, refs)
-    if (!is.null(p$spec$base)) p$spec$base <- .put_ref_rows(p$spec$base, id, new, refs)
   }
   p
 }

@@ -91,9 +91,7 @@ review_ui <- function(id, lang = "en") {
   facts <- review_facts(study, read = FALSE)
   key <- list(one, facts, .series_copy_state(study$path))
   if (identical(kept$key, key)) return(kept$rows)
-  # (the rows its spec says too: the part of the view is no edit of it)
   p[c("outputs", "ard", "lf")] <- one[c("planner", "ard", "listing")]
-  p <- .spec_rebase(p, study$meta)
   # (by the ARD methods of the study's copy of its series, as .review_planner())
   r <- .with_study_catalogs(study$path, .review_with_data(
     tflspec::tfl_review_spec(ard = one$ard), .review_data_rows(ard = one$ard, facts = facts), facts))

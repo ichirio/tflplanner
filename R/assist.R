@@ -299,7 +299,22 @@ fetch_ard <- function(study, output_id, timeout = 300,
 # part before the "|" is another one already (an edit just made).  `own`:
 # of an ARD made by the SPEC's own program (a preview's, run_ard()'s), where
 # a run would use one edited by hand.
+# "Is it current?" (`was` given) is asked by several parts of a page -- the
+# preview, the step's mark, the trial line: answered once a flush of the app.
 .ard_print <- function(study, output_id, was = NULL, own = FALSE) {
+  session <- if (!is.null(was)) shiny::getDefaultReactiveDomain()
+  if (is.null(session)) return(.ard_print_now(study, output_id, was, own))
+  asked <- list(study, output_id, was, own)
+  kept <- session$userData$ard_prints
+  hit <- Find(function(k) identical(k$asked, asked), kept)
+  if (!is.null(hit)) return(hit$print)
+  if (is.null(kept)) session$onFlushed(function() session$userData$ard_prints <- NULL, once = TRUE)
+  print <- .ard_print_now(study, output_id, was, own)
+  session$userData$ard_prints <- c(session$userData$ard_prints, list(list(asked = asked, print = print)))
+  print
+}
+
+.ard_print_now <- function(study, output_id, was, own) {
   p <- study$planner
   o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
@@ -473,7 +488,8 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #'   ard <- cards::ard_categorical(cards::ADSL, by = "ARM", variables = "AGEGR1")
 #'   x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #'   x <- fill_variables(x, "T-14-1-1", ard_meta(ard))
-#'   x$sheets$variables[c("variable", "levels")]  # the levels, in the ARD's order
+#'   # the report's content, plan_levels() among it: the levels, in the ARD's order
+#'   str(x$spec$outputs[["T-14-1-1"]]$content)
 #' }
 #' }
 #' options(old)
@@ -642,8 +658,12 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
       # (rows with conditions are cell_rows(): its rows are its arguments)
       call <- inherits(pc[[v]], "tfl_call")
       old <- if (call) pc[[v]]$args else pc[[v]]
-      keep <- if (is.list(old) && !is.null(names(old)) && all(nzchar(names(old)))) old else list()
-      rows <- c(keep[!names(keep) %in% names(rows)], rows)
+      # (a format with no row name has no place beside named rows: said, not replaced)
+      if (length(old) && (is.null(names(old)) || !all(nzchar(names(old))))) {
+        stop(sprintf(tr("%s has a format without a row name, so no rows can be added to it. Give it a row name first."), v),
+             call. = FALSE)
+      }
+      rows <- c(old[!names(old) %in% names(rows)], rows)
       if (call) pc[[v]]$args <- rows else pc[[v]] <- rows
     }
     return(.spec_set_item(x, output_id, "plan_cells", pc, changes_only = TRUE))

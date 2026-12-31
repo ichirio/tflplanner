@@ -73,8 +73,8 @@ study_codelists <- function(x) {
   define <- .scl_define(sp)
   from <- ifelse(!names(lists) %in% names(.own_codelists(lists)), "series",
                  ifelse(names(lists) %in% names(.scl_series(sp)), "changed", "added"))
-  uses <- .scl_uses(sp)
-  own <- .scl_own_lists(sp)
+  uses <- .scl_uses(x)
+  own <- .scl_own_lists(x)
   # (the reports that take a list by their variable's name, without naming it: SR1546)
   taken <- .study_codelists(x)
   taken <- taken[taken$open %in% TRUE, , drop = FALSE]
@@ -157,11 +157,12 @@ reset_study_codelist <- function(x, name) {
   .scl_write(x, name, NULL)
 }
 
-# The planner's spec with the view's edits in it, or the error
+# The planner's spec, or the error: none, or one whose files do not read
 .scl_spec <- function(x) {
-  sp <- .spec_now(x)
-  if (is.null(sp)) stop("The study has no definition to read code lists from yet.", call. = FALSE)
-  sp
+  if (is.null(x$spec) || isTRUE(x$spec$unread)) {
+    stop("The study has no definition to read code lists from yet.", call. = FALSE)
+  }
+  x$spec
 }
 
 .scl_name <- function(name) {
@@ -237,10 +238,7 @@ reset_study_codelist <- function(x, name) {
 # away): the text of spec/defaults.yml, the study's lists as tflspec reads
 # them from it, and the rows of the view made from them.  The save writes it.
 .scl_write <- function(p, name, rows) {
-  p <- .spec_ensure(p)
-  sp <- .spec_now(p)
-  p$spec <- sp
-  attr(p, "changed") <- NULL
+  sp <- p$spec
   rel <- tflspec::.study_path("defaults")
   text <- .scl_text_set(as.character(sp$text[[rel]] %||% character()), name, rows,
                         .own_codelists(sp$study$codelists))
@@ -250,9 +248,9 @@ reset_study_codelist <- function(x, name) {
   sp$text[[rel]] <- text
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  p <- .spec_codelist_refs(p)
   # (the rows a template's default makes from the list)
-  uses <- .scl_uses(sp)
+  uses <- .scl_uses(p)
+  p <- .spec_codelist_refs(p)
   for (id in intersect(uses$output_id[uses$list == name], names(sp$outputs))) p <- .spec_view_output(p, id)
   p
 }
@@ -336,10 +334,10 @@ reset_study_codelist <- function(x, name) {
 
 # The reports that name a list of the study's: `output_id`, `list` and the
 # `variable` whose code list it is (NA: named in the report's content).  Read
-# from the view the spec is in step with, whose rows have a template's own
+# from the view, whose rows have a template's own
 # references too: the `list` cells and the R text `study$codelists$SEX`.
-.scl_uses <- function(sp) {
-  sheets <- sp$base$sheets
+.scl_uses <- function(p) {
+  sheets <- p$sheets
   out <- data.frame(output_id = character(), list = character(), variable = character(),
                     stringsAsFactors = FALSE)
   cl <- sheets$codelists
@@ -366,8 +364,8 @@ reset_study_codelist <- function(x, name) {
 
 # The variables a report has a code list of its own for (not one of the
 # study's): `output_id`, `variable`
-.scl_own_lists <- function(sp) {
-  cl <- sp$base$sheets$codelists
+.scl_own_lists <- function(p) {
+  cl <- p$sheets$codelists
   k <- !is.na(cl$output_id) & (is.na(cl$list) | !nzchar(trimws(cl$list)))
   unique(data.frame(output_id = cl$output_id[k], variable = cl$variable[k], stringsAsFactors = FALSE))
 }

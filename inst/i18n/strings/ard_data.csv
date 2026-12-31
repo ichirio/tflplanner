@@ -120,7 +120,6 @@
 "Its analysis data (what they are made from and kept to come with them)","その解析データ（元になるもの・絞る先も一緒にコピーされます）"
 "%s copied from %s (save to keep them).","%s を %s からコピーしました（保存すると残ります）。"
 "The rows of analysis_data this report reads, every column, as in the workbook: what the form does not show is written here. A new data's row comes at its first edit.","この帳票の analysis_data の行（全列、ブックのまま）。フォームに無い列はここで書きます。新しいデータの行は、最初に欄を変えた時に入ります。"
-"The checks' messages","チェックのメッセージ（詳細）"
 "Columns of the subjects' data (the population's, or the analysis data its subjects are kept to) joined by the subject key. Nothing chosen: nothing added. A column of the same name takes the subjects' values.","被験者側のデータ（解析対象集団のデータ、または被験者を絞った解析データ）の列を被験者 ID で結合して足します。選ばなければ何も足しません。同じ名前の列は被験者側の値に置き換わります。"
 "Column definitions","列定義"
 "The columns of this analysis data, in the order its program makes them: ① added from the subjects' data, ② made or changed, ③ kept.","この解析データの列を、プログラムが作る順に定義します：① 被験者のデータから加える列、② 作る・変える列、③ 残す列。"

@@ -122,7 +122,7 @@ test_that("a template report: one card a line after its call -- the study standa
 test_that("a study standard's card edited in a template report: the report's own, in its YAML", {
   skip_on_cran()
   # (t_summary: its plan_style is the study standard's card; its stub and the rest are the template's arguments)
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
@@ -156,7 +156,7 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   skip_on_cran()
   # (t_summary: no plan_digits of the study standard's -- the study's rounding
   # is its options.yml rounding:, not a card)
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")

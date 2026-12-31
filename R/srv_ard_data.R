@@ -1357,14 +1357,6 @@
         if (is.na(mine)) sprintf(t("%d analyses; the definition reads without errors."), n) else
           sprintf(t("This report's analyses: %d (the study's: %d). The definition reads without errors."), mine, n)))
     }
-    if (length(.old_format(rv$p))) {
-      return(shiny::div(
-        class = "alert alert-warning py-1 small mt-2",
-        shiny::div(t(.old_format_line)),
-        shiny::tags$details(
-          shiny::tags$summary(t("The checks' messages")),
-          shiny::tags$pre(class = "mb-0", msg))))
-    }
     shiny::div(class = "alert alert-warning py-1 small mt-2",
                shiny::tags$pre(class = "mb-0", msg))
   })
@@ -1477,7 +1469,6 @@
       },
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(
-        if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
         t("The code cannot be written yet:"), .error_text(e, t))))
   })
   output$ard_prog_state <- shiny::renderUI({

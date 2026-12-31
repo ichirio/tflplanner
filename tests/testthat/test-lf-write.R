@@ -109,7 +109,6 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
   ids <- s2$planner$outputs$output_id
   st <- s2
   st$planner <- .set_report_label(st$planner, st$planner$outputs$output_id[1L], "An edited description")
-  st$planner <- .spec_ensure(st$planner)
   s3 <- suppressMessages(save_study(st, base = s2, home = home))
   after <- md5s()
   changed <- names(after)[is.na(match(names(after), names(before))) | after != before[names(after)]]

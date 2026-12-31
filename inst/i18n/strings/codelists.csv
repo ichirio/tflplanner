@@ -6,7 +6,6 @@
 "A code list (xlsx / csv: variable, value, label, order, under)","コードリスト（xlsx / csv: variable, value, label, order, under）"
 "(%d more variables' code lists: tick the box to see them)","（ほかに %d 変数のコードリスト：チェックを入れると見える）"
 "%d values of %d variables read into %s's code lists.","%d 個の値（%d 変数）を %s のコードリストに読み込みました。"
-"An old format: the analysis data have no report. Make the study again from the sample, or make a new study.","古い形式の試験です（解析データが帳票のものではありません）。サンプルから作り直すか、新しい試験を作ってください。"
 "This report's code lists: each variable's values, their order and what they become in the data (the label). The program puts them on the data where it is made (set_levels()): in the ARD, a listing's or a figure's data each listed column is a factor in the list's order, its values the labels. A value no record has is counted 0; a value the list does not have stops the program. A table's order is the list's unless the variables sheet says another (levels).","この帳票のコードリスト：変数ごとの値、その順番、データの中でその値が置き換わる表示名（ラベル）。プログラムはデータを作る所でこれを当てます（set_levels()）：ARD・Listing・Figure のデータで、リストのある列はリストの順の factor になり、値はラベルになります。データに無い値は 0 と数え、リストに無い値があるとプログラムは止まります。Table の順は、variables シートの levels が無ければリストの順です。"
 "%s: the data has values its code list does not (the program would stop): %s","%s：コードリストに無い値がデータにあります（このままではプログラムが止まります）：%s"
 "Add them to the list","リストに加える"

@@ -119,10 +119,11 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' options(old)
 #' @export
 preview_pages <- function(x, output_id, data) {
-  # a planner with a spec: the report as its program plans it (#964)
+  # a table: the report as its program plans it (#964)
   r <- .preview_spec_output(x, output_id)
   if (!is.null(r)) return(.preview_spec_pages(r, data))
-  # (no spec -- a new study not yet saved, the company standards: the sheets)
+  # (no such plan -- content of its own code, another kind of report, files
+  # that do not read: the sheets)
   sheets <- lapply(x$sheets[table_sheets()], function(d) {
     d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
     if (all(is.na(d$note))) d$note <- NULL
@@ -157,15 +158,14 @@ preview_pages <- function(x, output_id, data) {
   res
 }
 
-# The report as the preview of its table plans it when the planner has a
-# spec (.code_spec(): a view ahead of it bridged): resolved on its template
+# The report as the preview of its table plans it (.code_spec()): resolved on its template
 # chain and the study's copy of its series -- its stub, its cells, its
 # blanks, its columns and column header are the series' since tflspec#1078,
 # no study row of the sheets -- with its data steps left out
 # (normalize_ard(), the Rework, its own data code): the preview's `data` is
 # the normalized data, as tflspec writes the plan of a table normalized in
-# its data part.  NULL -- the sheets plan it -- with no spec, a report the
-# spec has not, or a content of its own code.  A definition that does not
+# its data part.  NULL -- the sheets plan it -- when the study's files do
+# not read, for a report the spec has not, or a content of its own code.  A definition that does not
 # hold stops, with tflspec's words.
 .preview_spec_output <- function(x, output_id) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
@@ -270,11 +270,7 @@ header_token_labels <- function(choices, tokens = NULL) {
                               root = NULL) {
   # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...;
   # the study's, {STUDY_ID} {COMPANY} ..., from its spec: canon 12-01)
-  tok <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object_last(x, c(table_sheets(), report_sheets()),
-                      unique(c(.study_keys$table, .study_keys$report))),
-    output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
-    error = function(e) character())
+  tok <- .report_info_tokens(x, output_id)
   # (with a study spec, as the report's program gives them: the study's page
   # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
   run <- tryCatch({

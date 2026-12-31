@@ -3,11 +3,10 @@
 
 # ---- the builder's rows from the report's items, and back (#417) ------------
 #
-# The builder's form reads a table as the `tables` and `variables` rows it
-# always has: here they are made from the report's items (its YAML over its
-# layers) -- table_plan()'s roles, plan_filter()'s condition, plan_levels(),
-# plan_labels() and plan_nest() -- and an edit of them is written back into
-# those items, not into the sheets.
+# The builder's form reads a table as a few facts of it (.builder_table())
+# and a row a variable: here they are made from the report's items (its YAML
+# over its layers) -- table_plan()'s roles, plan_levels(), plan_labels() and
+# plan_nest() -- and an edit of them is written back into those items.
 
 # The arguments of a verb as the plan has them (NULL: no such item)
 .builder_args <- function(its, fn) {
@@ -33,7 +32,7 @@
   tflspec::tfl_args_from_r(fn, txt)[[name]]
 }
 
-# A role (table_plan()'s rows or label, as R) as the tables sheet says it:
+# A role (table_plan()'s rows or label, as R) as the form's text:
 # `name = column | ...`, a constant heading quoted; "NA" for none
 .role_text <- function(v) {
   if (is.null(v)) return(NA_character_)
@@ -74,33 +73,19 @@
   v
 }
 
-# The report's own `tables` row (one; blank cells where it has none), its
-# roles (cols, rows, label) and its row filter (keep_where) the items'
-.builder_tables_own <- function(x, id, its) {
-  tb <- sheet_rows(x, "tables", id)
-  tb$output_id <- NULL
-  if (!nrow(tb)) tb[1L, ] <- NA
-  tb <- tb[1L, , drop = FALSE]
-  for (k in c("cols", "rows", "label", "keep_where", "sort", "col_header_values")) {
-    if (!k %in% names(tb)) tb[[k]] <- NA_character_
-  }
+# The form's table facts, from the report's items: the roles (table_plan()'s
+# cols, rows, label) as the form's text ("A | B"; NA none), a hierarchy's
+# order (plan_sort(keys = )) and whose {n} the header prints
+# (plan_col_header(values = ))
+.builder_table <- function(its) {
+  bar <- function(x) if (length(x)) paste(x, collapse = " | ") else NA_character_
   tp <- .builder_args(its, "table_plan")
-  if (!is.null(tp)) {
-    cols <- as.character(unlist(tp$cols))
-    tb$cols[1L] <- if (length(cols)) paste(cols, collapse = " | ") else NA_character_
-    tb$rows[1L] <- .role_text(.item_arg_r("table_plan", tp, "rows"))
-    tb$label[1L] <- if ("label" %in% names(tp)) .role_text(.item_arg_r("table_plan", tp, "label")) else
-      NA_character_
-  }
-  pf <- .builder_args(its, "plan_filter")
-  tb$keep_where[1L] <- .filter_where_text(pf$where) %||% NA_character_
-  # a hierarchy's order (plan_sort(keys = )); whose {n} the header prints
-  # (plan_col_header(values = ))
-  ps <- .builder_args(its, "plan_sort")
-  keys <- as.character(unlist(ps$keys))
-  tb$sort[1L] <- if (length(keys)) paste(keys, collapse = " | ") else NA_character_
-  tb$col_header_values[1L] <- .col_header_values_text(.builder_args(its, "plan_col_header")$values)
-  tb
+  list(cols = bar(as.character(unlist(tp$cols))),
+       rows = .role_text(.item_arg_r("table_plan", tp, "rows")),
+       label = if ("label" %in% names(tp)) .role_text(.item_arg_r("table_plan", tp, "label")) else
+         NA_character_,
+       sort = bar(as.character(unlist(.builder_args(its, "plan_sort")$keys))),
+       col_header_values = .col_header_values_text(.builder_args(its, "plan_col_header")$values))
 }
 
 # plan_col_header(values = ) as the tables sheet's col_header_values: "n" alone, else
@@ -127,21 +112,31 @@
   !is.null(pg) && identical(as.character(unlist(pg$col))[1L], "group1")
 }
 
-# ... the rows the form reads: the report's own row over its defaults'
-.builder_tables_rows <- function(x, id, its) {
-  inh <- inherited_rows(x, "tables", id)
-  inh$output_id <- NULL
-  own <- .builder_tables_own(x, id, its)
-  for (k in setdiff(names(inh), names(own))) own[[k]] <- NA_character_
-  for (k in setdiff(names(own), names(inh))) inh[[k]] <- rep(NA_character_, nrow(inh))
-  # a cell the report leaves blank is its defaults' (the roles are the
-  # plan's already)
-  if (nrow(inh)) {
-    for (k in setdiff(names(own), c("cols", "rows", "label", "keep_where", "sort", "col_header_values"))) {
-      if (is.na(own[[k]][1L])) own[[k]][1L] <- inh[[k]][1L]
-    }
+# plan_cells()' entries as lines, in their order: `variable` (NA: the
+# default), `row` (a row's label, else NA), `template` (a condition's too).
+# An entry that is R of its own gives none.
+.cell_lines <- function(pc) {
+  pc <- pc[!vapply(pc, .is_unset, NA)]
+  keys <- names(pc) %||% rep("", length(pc))
+  # (the named entries, then the one with no name)
+  at <- order(!nzchar(keys))
+  keys[!nzchar(keys)] <- "default"
+  one <- function(variable, row, e) {
+    tpl <- c(vapply(e$conds, `[[`, "", "tpl"), e$fallback)
+    tpl <- tpl[!is.na(tpl)]
+    data.frame(variable = rep(variable, length(tpl)), row = rep(row, length(tpl)),
+               template = tpl)
   }
-  own
+  lines <- lapply(at[!keys[at] %in% c("stats", "value", "na", "notes")], function(i) {
+    x <- pc[[i]]
+    if (is.character(x) && !is.null(names(x))) x <- as.list(x)
+    e <- .cells_entry_parse(x)
+    variable <- if (keys[i] == "default") NA_character_ else keys[i]
+    if (e$type == "single") return(one(variable, NA_character_, e))
+    do.call(rbind, Map(function(r, row) one(variable, row, r), e$rows, names(e$rows)))
+  })
+  none <- data.frame(variable = character(), row = character(), template = character())
+  do.call(rbind, c(list(none), unname(lines)))
 }
 
 # A plan_labels() value that is a variable's heading: one plain text.  A
@@ -229,7 +224,7 @@
 }
 
 # The items the builder's rows stand for, as written back: table_plan()'s
-# roles from `tb` (the report's own tables row as edited), plan_levels(),
+# roles from `tb` (.builder_table() as edited), plan_levels(),
 # plan_labels() and plan_nest() from `vr` (the variables rows as edited;
 # `vr_was` as they were read) -- each verb's whole arguments, those the rows
 # do not say kept as they are; a variable with no levels of its own has
@@ -337,7 +332,7 @@
 # Read and write a table the builder way (internal, #417)
 #
 # `builder_read()` describes a report's table from its items (its YAML over
-# its layers; the sheets while they hold edits the spec has not taken yet)
+# its layers)
 # and what its ARD holds (`meta`: ard_meta(), for what the plan does not
 # say yet); `builder_write()` writes such a description (`state`) back into
 # the report's items: table_plan(), plan_levels(), plan_labels(),
@@ -368,21 +363,14 @@ builder_read <- function(x, output_id, meta = NULL) {
   # the roles, the variables' headings, order and levels: the report's
   # items (its YAML over its layers)
   its <- builder_items(x, id, meta)
-  tb <- .builder_tables_rows(x, id, its)
-  # (from the spec; while the sheets hold edits it has not taken yet, or
-  # the planner has none, the sheets' rows: a code list's order is then
-  # the code list's, not the table's own)
-  in_spec <- !is.null(.spec_items(x, id))
-  # the column variables, outermost first (tables$cols "A | B")
+  tb <- .builder_table(its)
+  # the column variables, outermost first (table_plan()'s cols)
   key <- .split_list(tb$cols[1L])
   if (!length(key) && !is.null(meta) && length(meta$by)) key <- meta$by[1L]
   if (!length(key)) key <- NA_character_
 
   cl <- tryCatch(sheet_rows(x, "codelists", id), error = function(e) NULL)
-  vr <- if (in_spec) .builder_vars_rows(its, cl) else {
-    v <- .rows_for(x, "variables", id)
-    v[!duplicated(v$variable), , drop = FALSE]
-  }
+  vr <- .builder_vars_rows(its, cl)
   # a variable's levels in order, by .level_order() (this table's own, the
   # report's code list, the ARD's factor, as first seen) with where they
   # come from (`level_from`); those no sheet states are remembered, so
@@ -394,7 +382,7 @@ builder_read <- function(x, output_id, meta = NULL) {
   lard <- list()
   # the columns the plan makes (the stack's subgroup, subgroup_level ...;
   # .stat_group): their order is the plan's, not their code list's
-  plan_made <- c(.stack_keys(tb$stack[1L], tb$stack_nest[1L]), ".stat_group")
+  plan_made <- c(.stack_keys(.builder_args(its, "normalize_ard")), ".stat_group")
   lev_of <- function(v) {
     own <- .split_list(vr$levels[match(v, vr$variable)])
     ard <- if (is.null(meta)) character() else if (v %in% names(meta$keys)) meta$keys[[v]] else
@@ -420,7 +408,7 @@ builder_read <- function(x, output_id, meta = NULL) {
   ord <- suppressWarnings(as.numeric(vr$order[match(vars, vr$variable)]))
   vars <- vars[order(is.na(ord), ord, match(vars, mv$variable))]
   label <- vr$label[match(vars, vr$variable)]
-  # where the variables sheet says none: the ARD's own label (a hint shown
+  # where the table says none: the ARD's own label (a hint shown
   # faint: none now -- the code lists say what the data's values become,
   # not the variables' headings)
   hint <- rep(NA_character_, length(vars))
@@ -440,7 +428,7 @@ builder_read <- function(x, output_id, meta = NULL) {
     if (identical(kind[match(v, vars)], "categorical")) lev_of(v) else
       character()), vars)
 
-  ce <- .rows_for(x, "cells", id)
+  ce <- .cell_lines(.builder_args(its, "plan_cells"))
   cont <- ce[!is.na(ce$variable) & ce$variable == "continuous" &
                !is.na(ce$row), , drop = FALSE]
   rows <- .first_seen_chr(cont$row)
@@ -452,27 +440,22 @@ builder_read <- function(x, output_id, meta = NULL) {
   }
 
   # the value the table prints: the number, rounded here, or the ARD's text
-  tv <- if ("value" %in% names(tb)) tb$value[!is.na(tb$value)] else character()
-  value <- if (identical(tv[1L], "stat_fmt")) "stat_fmt" else "stat"
+  value <- if (identical(.builder_args(its, "plan_cells")$value, "stat_fmt")) "stat_fmt" else "stat"
 
-  # the decimals of the statistics the rows print: the report's rule (its
-  # own, the study's, the standards'); an older table wrote them on its rows
+  # the decimals of the statistics the rows print: those their templates
+  # state, else the standards'
   used <- unique(unlist(lapply(templates, .template_stats)))
   rule <- .report_digits(x, id)
-  rowdig <- unlist(lapply(seq_len(nrow(cont)), function(i)
-    .row_digits(cont$template[i], cont$digits[i])))
+  rowdig <- unlist(lapply(cont$template, .inline_digits))
   digits <- stats::setNames(rule[used], used)
   from_rows <- intersect(names(rowdig), used)
   digits[from_rows] <- rowdig[from_rows][!duplicated(names(rowdig[from_rows]))]
   digits <- digits[!is.na(digits)]
 
-  own_dg <- sheet_rows(x, "digits", id)
-  exc <- own_dg[!is.na(own_dg$variable), c("variable", "statistic", "digits"),
-                drop = FALSE]
-  exc$digits <- as.integer(exc$digits)
-  # (the report's YAML: a variable's own rows -- the continuous rows again,
-  # other decimals in their templates -- are its own decimals)
-  if (!nrow(exc) && nrow(cont)) {
+  # a variable's own rows -- the continuous rows again, other decimals in
+  # their templates -- are its own decimals
+  exc <- data.frame(variable = character(), statistic = character(), digits = integer())
+  if (nrow(cont)) {
     bare <- function(t) gsub(":[^}]*}", "}", t)
     own_v <- ce[!is.na(ce$variable) & ce$variable %in% vars & !is.na(ce$row), , drop = FALSE]
     for (v in unique(own_v$variable)) {
@@ -493,7 +476,9 @@ builder_read <- function(x, output_id, meta = NULL) {
 
   cat_row <- ce[(!is.na(ce$variable) & ce$variable == "categorical") |
                   (is.na(ce$variable) & is.na(ce$row)), , drop = FALSE]
-  cr <- .cat_read(cat_row$template[1L])
+  chain <- .cat_chain(.builder_args(its, "plan_cells"))
+  cr <- if (is.null(chain)) .cat_read(cat_row$template[1L]) else
+    if (is.na(chain$fallback)) list(key = "own", pct = 1) else .cat_read(chain$fallback)
   cat_format <- cr$key
   pct_decimals <- cr$pct
   cat_own <- cr$own %||% NA_character_
@@ -513,7 +498,7 @@ builder_read <- function(x, output_id, meta = NULL) {
     layers <- .row_layers_read(tb$rows[1L])
   }
   layer_choices <- .layer_choices(names(meta$keys), key, vars, length(hier) > 0L,
-                                  tb$stack[1L], tb$stack_nest[1L])
+                                  .builder_args(its, "normalize_ard"))
   list(key = key, arms = arms, variables = variables, levels = levels,
        rows = rows, templates = templates, value = value, digits = digits,
        exceptions = exc, cat_format = cat_format, cat_own = cat_own,

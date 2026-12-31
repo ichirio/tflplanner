@@ -156,8 +156,7 @@
 # written with) -- each report's own lists, a reference to one of the study's
 # lists as its rows, and the study's own lists (defaults.yml `codelists:`) by
 # a variable's name where the report does not define the variable (rows
-# flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
-# rows of the reports.  NULL when there are none.
+# flagged `open`, SR1546, SR1548).  NULL when there are none.
 # A report whose definition tflspec does not read is left out, the others are
 # made; an ask for every report's rows says which, as a message (to the
 # console), once until the reports left out are others.
@@ -169,16 +168,8 @@
 # `alone`: made for `ids` only, whatever else is out of date (one made ahead
 # behind the screen, a report at a time: .ard_hash_part()).
 .study_codelists <- function(p, ids = NULL, alone = FALSE) {
-  if (is.null(p$spec)) {
-    cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
-    cl <- .cl_rows_or_null(.codelists_of_reports(cl))
-    if (!is.null(ids) && !is.null(cl)) cl <- .cl_rows_or_null(cl[cl$output_id %in% ids, , drop = FALSE])
-    return(cl)
-  }
-  now <- .cl_spec(p)
-  sp <- now$spec
-  # (the rows of the reports' own lists: the view of the object the planner
-  # keeps in step with it, .spec_now(); a row's `note` has no place in the object)
+  sp <- p$spec
+  # (the rows of the reports' own lists: the view of the object)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
   rows <- rows[setdiff(names(rows), "note")]
   of <- function(keep) {
@@ -279,7 +270,7 @@
     .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value, at = .cl_memo$at)
   }
   parts <- lapply(stats::setNames(nm = out), function(id) .cl_memo$reports[[keys[[id]]]]$value)
-  left <- unique(c(now$left, out[vapply(parts, inherits, NA, "condition")]))
+  left <- out[vapply(parts, inherits, NA, "condition")]
   parts <- unname(parts[!names(parts) %in% left])
   # (rows of a report that has no object: kept, last)
   rest <- of(function(x) !is.na(x) & !x %in% have & (is.null(ids) | x %in% ids))
@@ -305,22 +296,6 @@
   tryCatch(x, tflspec_spec_error = function(e) e, tflspec_spec_form = function(e) e)
 }
 .cl_ok <- function(x) if (!inherits(x, "condition")) x
-
-# The planner's objects with its sheets' edits (.spec_now()).  Sheets that do
-# not go into objects as a whole: the objects as last in step, each report
-# whose own rows are ahead taken in alone; `left`: those that do not go
-.cl_spec <- function(p) {
-  sp <- .cl_read(.spec_now(p))
-  if (!inherits(sp, "condition")) return(list(spec = sp, left = character()))
-  sp <- p$spec
-  left <- character()
-  for (id in .spec_ahead_reports(p)) {
-    # safe: one report's sheets that are ahead taken into a copy of the objects; the planner stays as it is
-    one <- .cl_read(.spec_sync(p, p$spec$meta, only = id)$spec)
-    if (inherits(one, "condition")) left <- c(left, id) else sp$outputs[[id]] <- one$outputs[[id]]
-  }
-  list(spec = sp, left = left)
-}
 
 # (`reports`: each report's rows with what they were made from; `made`: how
 # many times a report's rows were made, the tests' count; `of`: the planner

@@ -31,13 +31,13 @@ test_that("a planner's tables are counted, the objects are not", {
                "  o$ard$analyses <- a",
                "  # safe: an import reads a table",
                "  e <- p$sheets$cells",
-               "  .spec_sync(p)",
+               "  add_batch(p)",
                "  g <- 'p$sheets'  # p$lf",
                "  tflspec::tfl_ard_spec(b)",
                "}"), file.path(d, "a.R"))
   s <- rw_scan(d, planner_kinds, planner_words)
   s <- s[s$kind == "tables", ]
-  expect_identical(sort(s$line[s$counted]), c(2L, 3L, 8L, 10L))
+  expect_identical(sort(s$line[s$counted]), c(2L, 3L, 10L))
   expect_identical(s$line[!s$counted], 7L)
 })
 

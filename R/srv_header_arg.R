@@ -25,7 +25,7 @@
   # its columns: the preview's, their variables' values as the header's
   # tokens have them
   hda_tab <- function(lines) {
-    pv <- shiny::isolate(tryCatch(preview_now(), error = function(e) NULL))
+    pv <- shiny::isolate(tryCatch(preview(), error = function(e) NULL))
     if (!identical(pv$id, hda_was$id) || !length(pv$pages)) return(NULL)
     lev <- header_levels(attr(pv$pages, "header_tokens"), hda_was$keys)
     if (is.null(lev)) return(NULL)
@@ -58,7 +58,7 @@
   # read again when what it is read from changes otherwise than by this
   # designer, or its columns do
   hda_page <- shiny::reactive({
-    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    pv <- tryCatch(preview(), error = function(e) NULL)
     if (isTRUE(pv$card_first)) "waiting" else if (length(pv$pages)) {
       # (its chips show the counts)
       list(pv$id, names(pv$pages[[1L]]$data), attr(pv$pages, "header_tokens"))
@@ -130,7 +130,7 @@
     if (!length(lines) || any(vapply(lapply(lines, header_layout, tab), is.null, NA))) {
       return(say(t("This header is more than the form shows (columns by position, one cell over columns apart): edit it in the report's SPEC.")))
     }
-    pv <- shiny::isolate(preview_now())
+    pv <- shiny::isolate(preview())
     toks <- header_token_labels(header_token_choices(hda_was$keys), attr(pv$pages, "header_tokens"))
     shiny::tagList(
       shiny::div(
@@ -177,7 +177,7 @@
     lapply(seq_along(hda$lines), function(i) {
       nm <- hda_fid(iid)(sprintf("h%d_say", hda$lines[[i]]$uid))
       output[[nm]] <- shiny::renderUI({
-        pv <- tryCatch(preview_now(), error = function(e) NULL)
+        pv <- tryCatch(preview(), error = function(e) NULL)
         hd <- if (length(pv$pages) && identical(pv$id, current())) pv$pages[[1L]]$col_header
         lines <- shiny::isolate(hda$lines)
         if (length(hd) != length(lines) || i > length(lines)) return(NULL)

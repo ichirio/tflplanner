@@ -27,3 +27,8 @@
 "one of %s","次のいずれか: %s"
 "Takes %s, not ""%s"".","%s を指定します（""%s"" は指定できません）。"
 "Takes %s.","%s を指定します。"
+"Not written yet: give a look (bold, italic, underline, align, indent_twips, color, background or border).","まだ書き込まれていません。書式（bold、italic、underline、align、indent_twips、color、background、border のどれか）を指定してください。"
+"Not written yet: give a condition.","まだ書き込まれていません。条件を指定してください。"
+"Not written yet: give a comparison column and its text.","まだ書き込まれていません。比較列とその表示内容を指定してください。"
+"Not written yet: give a group's name and its statistics.","まだ書き込まれていません。グループの名前と統計量を指定してください。"
+"Not written yet: give a variable and the value its rows go under.","まだ書き込まれていません。変数と、その行を入れる先の値を指定してください。"

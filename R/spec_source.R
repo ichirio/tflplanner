@@ -91,7 +91,7 @@
   sp <- was$planner$spec
   toc <- tflspec::.study_path("toc")
   files <- setdiff(changed, toc)
-  if (is.null(sp) || !length(files) || !all(startsWith(files, paste0(tflspec::.study_path("outputs"), "/")))) {
+  if (is.null(was) || !length(files) || !all(startsWith(files, paste0(tflspec::.study_path("outputs"), "/")))) {
     return(NULL)
   }
   # safe: the full read that follows says what stopped or warned here
@@ -140,11 +140,9 @@
 .last_save <- function(st, s, home) {
   f <- .state_file(s$meta$study_id, home)
   seen <- .state_seen[[f]]
-  if (is.null(seen$planner$spec) || !identical(seen$path, s$path) || !file.exists(f) ||
+  if (is.null(seen) || !identical(seen$path, s$path) || !file.exists(f) ||
       !identical(unname(tools::md5sum(f)), seen$md5)) return(.study_of_state(st, s$path))
-  s$planner <- seen$planner
-  s$planner$spec <- .spec_now(seen$planner)
-  s$planner <- .spec_rebase(s$planner, s$meta)
+  s$planner <- .spec_of_fields(seen$planner, s$meta)
   s
 }
 
@@ -184,14 +182,14 @@
 # does not read keeps).  Problems -- an error or a warning of a reader --
 # are collected, not thrown: the result has `problems` (file, sheet, row,
 # message), and the parts with one are left as `s` had them.  `outputs_needed`:
-# a study with no YAML spec is a problem (its record names reports).  An error that is one of tflspec's forms of the SPEC it
+# a study with no YAML spec is a problem (its record names reports); else it is
+# one with no report yet (.spec_of_folder()).  An error that is one of tflspec's forms of the SPEC it
 # does not read (`tflspec_spec_form`: an old form, a key a file does not
 # take) also sets the attribute `old_form` (TRUE).
 .read_spec <- function(s, root, outputs_needed = FALSE) {
   sp <- file.path(root, study_layout()[["spec"]])
   problems <- .spec_problems()
   old_form <- FALSE
-  p <- s$planner
   meta <- s$meta
   read <- function(file, expr) {
     errs <- character()
@@ -235,14 +233,11 @@
     attr(s, "problems") <- problems
     return(s)
   }
-  if (.has_yaml_spec(root)) {
+  y <- NULL
+  if (.has_yaml_spec(root) || !outputs_needed) {
     # the YAML spec: read whole (small)
     y <- read(.spec_files_yaml(root), .planner_from_yaml(root))
-    if (!is.null(y)) {
-      p <- .study_spec_keys(y)
-      attr(p, "not_converted") <- NULL
-    }
-  } else if (outputs_needed) {
+  } else {
     problems <- rbind(problems, .spec_problems(
       file.path(study_layout()[["spec"]], "outputs"), "The definition's files are missing."))
   }
@@ -255,7 +250,11 @@
       meta <- m[.study_fields()]
     }
   }
-  s$planner <- p
+  if (!is.null(y)) {
+    # (with the study's fields and the study's lists a report names)
+    s$planner <- .spec_of_fields(.spec_codelist_refs(.study_spec_keys(y)), meta)
+    attr(s$planner, "not_converted") <- NULL
+  }
   s$meta <- meta
   if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
   attr(s, "problems") <- problems
@@ -353,10 +352,10 @@
   full <- full || unrecorded
   # (files that do not read: the study as last saved, with the spec of the kept
   # copy where that one reads -- what is changed meanwhile is merged by it once
-  # the files are mended.  One with none is said when it is needed: do_reload())
+  # the files are mended.  With none, no report is shown: .no_copy_words)
   invalid <- function(problems, ...) {
-    # safe: a kept copy that does not read either is said by do_reload()
-    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
+    # safe: a kept copy that does not read either is said, .no_copy_words
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% .study_unshown(s)
     s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
     s
   }
@@ -397,7 +396,6 @@
                    not_changed = length(st$files) > 0L && !length(changed),
                    packages = .package_changes(st)))
   }
-  r <- .read_in_step(r)
   # A report nobody changed whose template no longer reads -- by the packages
   # installed now, or by the study's copy of its series, changed (a renewed
   # one) -- is said, its file and why (8-4-8-1): the study stays as last saved
@@ -497,19 +495,6 @@
   out <- do.call(rbind, c(list(.spec_problems()), rows))
   attr(out, "old_form") <- old_form
   out
-}
-
-# A study just read from its files (.read_spec()) with its view and its
-# spec in step, as .spec_attach() puts them: its programs are then made
-# from the spec read, not from a spec the bridge writes again from the view
-# (the whole study written to a temporary folder, read back).  Also one the
-# reader has put in step (.planner_from_yaml()): it knows neither the study's
-# fields -- each save then bridged the whole study -- nor the study's lists a
-# report names.  A study with no spec is as it is.
-.read_in_step <- function(s) {
-  if (is.null(s$planner$spec)) return(s)
-  s$planner <- .spec_rebase(.spec_codelist_refs(s$planner), s$meta)
-  s
 }
 
 # A study opened (`s`, its `spec` the open's status) whose study.yml has keys
@@ -685,11 +670,14 @@ spec_status <- function(study, home = tflplanner_home()) {
       call = NULL, problems = problems, old_form = isTRUE(old_form), spec = spec))
 }
 
+# What is said of a study whose files do not read when no copy of them does
+.no_copy_words <- "The definition files below cannot be read, and there is no copy of the last save that can be read, so the reports are not shown. The files stay as they are. Change them as each reason says, then read them again. Until then the study cannot be saved."
+
 # A study open as last saved because its files do not read is not written:
 # its view has none of what they say, and would take it from them.  What is
 # wrong in them is the error.
 .check_spec_read <- function(study) {
-  if (identical(study$spec$status, "invalid")) {
+  if (identical(study$spec$status, "invalid") || isTRUE(study$planner$spec$unread)) {
     stop(.spec_invalid_condition(study$spec$problems, study$spec))
   }
 }
@@ -1170,7 +1158,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   out <- s
   outputs <- character()
   if (!.has_errors(problems)) {
-    out <- .read_in_step(r)
+    out <- r
     outputs <- .unit_reports(.changed_units(.study_units(.spec_attach(s)), .study_units(out), meaning = TRUE))
     if (anew) problems <- rbind(problems, .unread_templates(r, names(r$planner$spec$outputs)))
   }

@@ -657,6 +657,9 @@ test_that("a TOC's analysis set is in the list, the data, the study's TOC and on
   pop <- stats::setNames(pop$population_id, pop$output_id)
   expect_identical(unname(pop[c("T-1", "L-1", "F-1", "T-9")]), c("SAF", "SAF", "SAF", NA))
   s$planner <- toc_apply(s$planner, sp, toc_changes(s$planner, sp), populations = pop[!is.na(pop)])
+  # (a report whose TOC names no dataset gets no such key)
+  expect_false("datasets" %in% names(.toc_entries(s$planner)[["T-1"]]))
+  expect_identical(unlist(.toc_entries(s$planner)[["L-1"]]$datasets), "ADAE")
   # (and the same for a report added with its set)
   for (k in report_types()) s$planner <- add_output(s$planner, paste0("X-", k), k, type = k, population = "SAF")
   said <- function(p, id) {

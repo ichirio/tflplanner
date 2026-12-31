@@ -187,9 +187,7 @@
       }
       return(trial_shown(x, pv))
     }
-    # (a table's pane says its own error: no RTF from a preview with one;
-    # preview() and not preview_now(), whose value waits for typing to stop
-    # and may still be the one from before the press)
+    # (a table's pane says its own error: no RTF from a preview with one)
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(set_job(x$id, "failed"))
     }
@@ -307,11 +305,18 @@
            listing = identical(lf_pv()$id, id) && !is.null(lf_pv()$pages),
            FALSE)
   }
-  output$trial_btn <- shiny::renderUI({
+  # (held while a required value of the template is empty: the panes say which)
+  trial_held <- .changed_only(shiny::reactive({
     id <- current()
-    shiny::req(id)
-    # (held while a required value of the template is empty: the panes say which)
-    tpl_hold_btn(.btn("trial_run", t("Trial run"), class = "btn-sm btn-primary"), id)
+    # (asked in an observer, where an error would end the app)
+    # safe: the panes say what is wrong, and the run checks the values again
+    if (!is.null(id)) list(id = id, missing = tryCatch(length(tpl_missing_items(id)) > 0L, error = function(e) FALSE))
+  }))
+  output$trial_btn <- shiny::renderUI({
+    b <- trial_held()
+    shiny::req(b)
+    btn <- .btn("trial_run", t("Trial run"), class = "btn-sm btn-primary")
+    if (b$missing) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
   })
   output$trial_line <- shiny::renderUI({
     id <- current()

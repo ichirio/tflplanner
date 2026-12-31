@@ -116,16 +116,10 @@ catalog_name_clashes <- function(x, files) {
 }
 
 # Does a report's column header print the subjects per group (`{n}`,
-# `{n1}`, `{n:sum}`)?  Its own lines, else the ones it takes from the
-# study: the sheets' study rows of a view built before tflspec#1078, else,
-# with a spec, the header of the report resolved -- its template chain's,
-# the study's copy of its series (#964)
+# `{n1}`, `{n:sum}`)?  The header of the report resolved: its own lines,
+# else its template chain's, the study's copy of its series (#964)
 .header_asks_n <- function(x, output_id) {
-  h <- sheet_rows(x, "col_header", output_id)
-  if (!nrow(h)) h <- inherited_rows(x, "col_header", output_id)
-  txt <- h$text[!is.na(h$text)]
-  if (!nrow(h)) txt <- .spec_header_texts(x, output_id)
-  any(grepl("\\{n[0-9]*(:[^}]*)?\\}", txt))
+  any(grepl("\\{n[0-9]*(:[^}]*)?\\}", .spec_header_texts(x, output_id)))
 }
 
 # The texts of the column header of a report resolved (its plan_col_header()
@@ -323,15 +317,11 @@ set_total_column <- function(x, output_id, label = "Total",
   !is.null(x) && !is.na(x) && toupper(trimws(x)) %in% c("TRUE", "YES", "Y", "1")
 }
 
-# A report's column variables, its own `tables$cols` or the inherited one
+# A report's column variables: its table_plan()'s `cols` (NA: none)
 .report_cols <- function(x, output_id) {
-  tb <- sheet_rows(x, "tables", output_id)
-  v <- if (nrow(tb)) tb$cols[1L] else NA_character_
-  if (is.na(v)) {
-    inh <- inherited_rows(x, "tables", output_id)
-    v <- if (nrow(inh)) inh$cols[1L] else NA_character_
-  }
-  if (is.na(v)) NA_character_ else .split_bar(v)
+  tp <- .builder_args(builder_items(x, output_id), "table_plan")
+  cols <- as.character(unlist(tp$cols))
+  if (length(cols)) cols else NA_character_
 }
 
 # The folder (the pill of the Data tab) each catalog row is shown under: the

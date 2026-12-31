@@ -445,7 +445,9 @@
   # A report's screens are the Reports tab's sub-tabs (the list, its
   # content by its kind, its page, its code); the logic knows them by the
   # pages they were: tables / lf / content, report_spec (page).
-  report_kind <- shiny::reactive({
+  # (told only when it is another kind: an edit does not draw the kind's
+  # editor again under what is being typed)
+  report_kind <- .changed_only(function() {
     id <- current()
     if (is.null(id)) "" else report_info(rv$p, id)$type
   })

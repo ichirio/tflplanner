@@ -20,7 +20,7 @@ test_that("a report's code lists are made once, and again only for what changed"
   local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
-  ids <- names(.spec_now(p)$outputs)
+  ids <- names(p$spec$outputs)
   .cl_memo$reports <- list()
   expect_identical(made_by(cl <- .study_codelists(p)), length(ids))
   expect_identical(made_by(.study_codelists(p)), 0L)
@@ -83,7 +83,7 @@ test_that("at an opening the reports' code lists are read once, however the repo
   local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
-  ids <- names(.spec_now(p)$outputs)
+  ids <- names(p$spec$outputs)
   calls <- new.env()
   real <- getFromNamespace(".report_codelists", "tflspec")
   testthat::local_mocked_bindings(.report_codelists = function(...) {

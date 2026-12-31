@@ -103,9 +103,9 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
     variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
-  p <- set_sheet_rows(p, "tables", "AE", data.frame(
-    cols = "TRTA", rows = "group1 = AEBODSYS",
-    overall_label = "Subjects with at least one TEAE"))
+  p <- .spec_set_item(p, "AE", "normalize_ard", list(
+    hierarchy = c("AEBODSYS", "AEDECOD"), overall = "Subjects with at least one TEAE"))
+  p <- .spec_set_item(p, "AE", "table_plan", list(cols = "TRTA", rows = list(group1 = "AEBODSYS")))
   code <- program_code(p, "AE")
   # in the table's pipe (tflspec #302)
   i <- which(code == "plan <- ard |>")
@@ -270,8 +270,8 @@ test_that("tflspec's content calls get the study for a figure (its set's subject
 
 test_that("an edit of a spec read with no study fields keeps its study.yml's fields ({STUDY_ID})", {
   skip_on_cran()
-  # (as a study's YAML read with no study fields given: .spec_rebase() with none)
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  # (as a study's YAML read with no study fields given: .spec_of_fields() with none)
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   q <- .spec_set_item(p, "T-14-1-1", "plan_filter",
                       list(where = tflspec::tfl_r("!variable %in% \"AGE\"")))
   st <- .code_spec(q)$study$study

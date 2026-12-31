@@ -236,7 +236,6 @@ test_that("2-3-3: a study with none of the keys has no column for them, and lose
   s <- cld_sample()
   none <- function(p) {
     expect_false(any(cld_keys %in% names(p$sheets$codelists)))
-    expect_false(any(cld_keys %in% names(.planner_sheets(p, s$meta)$study_codelists)))
   }
   none(s$planner)
   sheets <- s$planner$sheets$codelists

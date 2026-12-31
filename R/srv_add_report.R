@@ -63,24 +63,8 @@
     bnew$ids <- unique(c(bnew$ids, id))
     if (!style_only) return(add_template_report(id, desc))
     # styles only: the report's own cards over them, a report as code
-    # (2-4-7-3); written into the spec with their names (a study with no
-    # YAML spec yet: the sheets, its kind's usual styles)
-    if (!is.null(rv$p$spec)) return(add_style_report(id, desc, pk$name))
-    sec <- trimws(input$modal_section %||% "")
-    p2 <- guarded(add_output(rv$p, id, description = desc,
-                             type = input$modal_type,
-                             section = if (nzchar(sec)) sec else NA_character_))
-    pop <- input$modal_pop %||% ""
-    if (!is.null(p2) && nzchar(pop)) {
-      p2 <- guarded(set_report_population(p2, id, pop))
-      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- attr(p2, "left_of") <- NULL
-    }
-    after_id_change(p2, id)
-    # the new report's own tab
-    if (!is.null(p2)) {
-      go(switch(input$modal_type, table = "tables", listing = "lf", figure = "content", "outputs"))
-      added_note(id)
-    }
+    # (2-4-7-3), written into the spec with their names
+    add_style_report(id, desc, pk$name)
   })
   # OK refused: the "Loading ..." its click put up taken away, and the steps
   # of the report shown as they were (the click had set a template's)
@@ -447,9 +431,6 @@
     }
     nm <- tpl_chosen()
     if (is.null(nm)) return(fail(t("Choose a template"), "warning"))
-    if (is.null(rv$p$spec)) {
-      return(fail(t("A template report needs the study's YAML spec (save the study first)."), "error"))
-    }
     # (the study reads only its own copy of a template, made with the
     # study: nothing is copied here, canon 11-24)
     for (n in tpl_picks()) if (!.tpl_is_copied(rv$study$path, n)) {
@@ -654,11 +635,10 @@
     fit <- .header_args_fitted(rv$p, id, args, name %||% .tpl_of(rv$p, id)$name)
     args <- fit$args
     p2 <- guarded({
-      p <- .spec_in_step(rv$p)
-      full <- .report_is_full(p, id)
-      o <- .tpl_output(p, id, args, name = name)
-      if (full) o <- tflspec::tfl_report_params(o, p$spec$study, params = "full")
-      .write_report_population(p, id, population, output = o)
+      full <- .report_is_full(rv$p, id)
+      o <- .tpl_output(rv$p, id, args, name = name)
+      if (full) o <- tflspec::tfl_report_params(o, rv$p$spec$study, params = "full")
+      .write_report_population(rv$p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
     was <- .tpl_of(rv$p, id)
@@ -1133,10 +1113,6 @@
       shiny::span(class = "badge text-bg-warning me-1", t("to check")),
       t("Required arguments are empty (the preview waits for them):"), " ",
       .tpl_field_links(items, t))
-  }
-  # Trial run, which would only fail while they are empty, is held
-  tpl_hold_btn <- function(btn, id) {
-    if (length(tpl_missing_items(id))) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
   }
   tpl_card_draw <- function(id, part = c("content", "data", "ard", "page", "head")) {
     part <- match.arg(part)
@@ -1931,9 +1907,7 @@
       }
       # (the ARD's line, a code report's above its tabs: here, #1290)
       line <- tryCatch({
-        pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-        pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-        .ard_card_ui(ard_card_summary(meta_of(id), page_by = pb, tr = t), t, all = FALSE)
+        .ard_card_ui(ard_card_summary(meta_of(id), page_by = .page_by_of(rv$p, id), tr = t), t, all = FALSE)
       }, error = function(e) NULL)
       objs <- tpl_objs()
       bodies <- c(list(ard = shiny::tagList(

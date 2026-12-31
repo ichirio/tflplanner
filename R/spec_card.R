@@ -444,6 +444,23 @@ spec_card_read <- function(input, id, fn, ctx = list(), defs = spec_card_defs(fn
   .text_value(as.character(unclass(v)))
 }
 
+# What a card's call still needs: the words the card says, NULL when the call
+# can be made.  These verbs stop with nothing to do, so such a card is not
+# written (the screen keeps it, with what was typed)
+.card_missing <- function(fn, args) {
+  has <- names(Filter(function(v) !is.null(v) && !inherits(v, "tfl_unset"), args %||% list()))
+  switch(fn,
+    plan_cell_style = if (!any(c("bold", "italic", "underline", "align", "indent_twips",
+                                 "color", "background", "border") %in% has))
+      "Not written yet: give a look (bold, italic, underline, align, indent_twips, color, background or border).",
+    plan_filter = if (!"where" %in% has) "Not written yet: give a condition.",
+    plan_compare = if (!length(setdiff(has, c("by", "position"))))
+      "Not written yet: give a comparison column and its text.",
+    plan_stat_groups = if (!length(setdiff(has, c(".variables", ".others"))))
+      "Not written yet: give a group's name and its statistics.",
+    plan_nest = if (!length(has)) "Not written yet: give a variable and the value its rows go under.")
+}
+
 # The item's whole arguments after the card's edit: its arguments (the
 # report's over its layers') with what the card says otherwise put in, a
 # field emptied taking its argument away (an argument the item does not

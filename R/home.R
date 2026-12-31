@@ -406,7 +406,7 @@ studies_root <- function(home = tflplanner_home()) {
 .write_draft <- function(study, home = tflplanner_home()) {
   f <- .draft_file(study$meta$study_id, home)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  study$planner <- .spec_in_step(study$planner, study$meta)
+  study$planner <- .spec_put_study(study$planner, study$meta)
   st <- .state_of(study)
   st$style_edits <- .draft_style_edits(study$planner$style_edits)
   # (the series card's unsaved values: they are in no sheet and no spec
@@ -628,7 +628,8 @@ studies_root <- function(home = tflplanner_home()) {
 .state_of <- function(study) {
   # (the text says the study's fields as they are now: with those of before, the
   # state read back passes for in step and a save writes nothing)
-  text <- .spec_now(study$planner, study$meta)$text
+  # (none for a planner whose files do not read: .study_of_state() then says so)
+  text <- if (!isTRUE(study$planner$spec$unread)) .spec_put_study(study$planner, study$meta)$spec$text
   list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        made_by = .made_by(),
@@ -640,8 +641,7 @@ studies_root <- function(home = tflplanner_home()) {
        refused = if (length(study$refused)) as.list(study$refused),
        # (the copy of its series the view was read with, .view_of_copy())
        copy = study$planner$spec$copy,
-       # (in one order: the folder's list and a save's differ in it; none for
-       # a planner whose files do not read: .study_of_state() then has none)
+       # (in one order: the folder's list and a save's differ in it)
        text = if (length(text)) text[order(names(text), method = "radix")])
 }
 

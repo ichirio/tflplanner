@@ -269,8 +269,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 }
 
 # A report's label now (NA: none), and set (the TOC's first title, as the
-# title lines follow the TOC): the report list's description, which the
-# bridge writes as the report's `label:` and its TOC line's
+# title lines follow the TOC): the report list's description, which is
+# the report's `label:` and its TOC line's
 .report_label_now <- function(x, id) {
   v <- as.character(x$outputs$description[match(id, x$outputs$output_id)])[1L]
   if (is.na(v) || !nzchar(trimws(v))) NA_character_ else v
@@ -332,33 +332,12 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   if (length(out)) do.call(rbind, out) else .toc_no_info()
 }
 
-# The tokens each report prints now, by its id (as its program gives them:
-# a value of its own, else the study's default); none when they cannot be
-# read.  Each of the report's information tokens is given whether or not
-# the sheets' lines say it: the study's header is its copy of its series'
-# standard page, not the sheets' rows (tflspec#1078), so the sheets say
-# none of them -- a title line of each report says them (as the page form
-# reads its defaults), and .toc_info_changes() asks only for those the
-# study's lines say (.study_says()).
+# The tokens each report prints now, by its id: a value of its own, else the
+# default (.toc_info_changes() asks only for those the study's lines say,
+# .study_says())
 .toc_printed <- function(x) {
-  ids <- x$outputs$output_id
-  if (length(ids)) {
-    ti <- .normalize_sheet(x$sheets$titles, "titles")
-    ln <- suppressWarnings(as.integer(ti$line))
-    at <- as.character(max(c(0L, ln), na.rm = TRUE) + 1L)
-    x$sheets$titles <- rbind(ti, .normalize_sheet(data.frame(
-      output_id = ids, line = at,
-      center = paste0("{", setdiff(names(.toc_token_items), "OUTPUT_SECTION"), "}",
-                      collapse = " "),
-      stringsAsFactors = FALSE), "titles"))
-  }
-  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
-                              unique(c(.study_keys$table, .study_keys$report))),
-                 error = function(e) NULL)
-  function(id) {
-    if (is.null(sp)) return(character())
-    tryCatch(tflspec::tfl_report_tokens(sp, id), error = function(e) character())
-  }
+  sp <- .pgs_spec(x)
+  function(id) .report_info_tokens(x, id, sp = sp)
 }
 
 # Whether a report's type and the TOC's differ in a way to say: not when
@@ -382,7 +361,6 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 .toc_template_footnotes <- function(x, id) {
   none <- data.frame(line = character(), text = character(), norm = character(),
                      gone = logical(), stringsAsFactors = FALSE)
-  if (is.null(x$spec)) return(none)
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(none)
   layers <- tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
@@ -416,7 +394,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # The lines of a report's footer (its own and its layers') that hold text, as
 # .toc_fn_norm() gives them; none when the planner has no definition to read
 .toc_footer_norm <- function(x, id) {
-  sp <- if (!is.null(x$spec)) .pgs_spec(x)
+  sp <- .pgs_spec(x)
   d <- if (!is.null(sp)) tryCatch(.pgs_lines(sp, id, "footer"), error = function(e) NULL)
   if (!NROW(d)) return(character())
   norm <- apply(d[!d$omitted, .toc_cells, drop = FALSE], 1L, .toc_fn_norm)
@@ -439,7 +417,6 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # ... and the sheet numbers of those lines: `first` 1 to n, `last` ending at 99
 .toc_fixed_numbers <- function(x, id) {
   none <- list(first = integer(), last = integer())
-  if (is.null(x$spec)) return(none)
   sp <- .pgs_spec(x)
   layers <- if (!is.null(sp)) tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
   if (is.null(layers)) return(none)
@@ -732,7 +709,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   ds <- attr(spec, "datasets")
   ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id]
   if (length(ds)) {
-    x <- .set_toc_key(x, "datasets", lapply(ds, function(v) as.list(.split_bar(v))))
+    # (a report whose TOC names none: no key)
+    x <- .set_toc_key(x, "datasets", lapply(ds, function(v) if (length(v <- .split_bar(v))) as.list(v)))
     new_ids <- rep$output_id[rep$status == "new"]
     for (id in intersect(names(ds), new_ids)) {
       v <- .split_bar(ds[[id]])
@@ -770,7 +748,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # its remark, the report's own `note:`; one written here stays
   if ("note" %in% names(spec$report)) for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
     v <- spec$report$note[match(id, spec$report$output_id)]
-    o <- .spec_output(x, id)
+    o <- x$spec$outputs[[id]]
     if (.is_blank(v) || !(.is_blank(o$note %||% NA) || identical(o$note, last[[id]]$note))) next
     o$note <- v
     x <- .spec_set_output(x, id, o)

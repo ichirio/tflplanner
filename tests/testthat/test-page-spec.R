@@ -122,7 +122,7 @@ test_that("a code report chooses its page style (its look kept); a template repo
   expect_error(.pgs_set_style(p, "T-14-1-1", "no_such_style"), "No style")
   expect_error(.pgs_set_style(p, "T-14-1-1", "style_table"), "No style style_table")
   # a report whose template is a layout, not a style, takes the layout's style
-  r <- .spec_ensure(p)
+  r <- p
   o <- r$spec$outputs[["T-14-1-1"]]
   o$template <- list(name = "tflspec_v1/t_summary")
   r$spec$outputs[["T-14-1-1"]] <- o
@@ -294,7 +294,7 @@ test_that("a series' style: read from the study's copy, a code report chooses it
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(sample_study_copy(home))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   tpl <- file.path(s$path, "spec", "series", "tflspec_v1", "templates")
   # (the study's copy is read, no reread: a page the study gives its copy)
   f <- file.path(tpl, "page_small.yml")
@@ -310,7 +310,7 @@ test_that("a series' style: read from the study's copy, a code report chooses it
 })
 
 test_that("the paper card: paper, orientation, font, size; then the four margins (screen order)", {
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   sp <- .pgs_spec(p)
   h <- as.character(.page_paper_ui(sp, NA_character_, function(x) x))
   at <- function(a) regexpr(sprintf('data-arg="%s"', a), h, fixed = TRUE)

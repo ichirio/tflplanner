@@ -20,14 +20,13 @@ adam_folder <- function(env = parent.frame()) {
 fake_levels <- function(source = NA_character_, file = NA_character_, applied = NA_character_,
                         rows = 0L, kept = list()) {
   # (a planner with its object: the settings are the object's, written by the study's writer)
-  p <- .spec_ensure(new_planner(), list(study_id = "AL-1"))
+  p <- .spec_of_fields(new_planner(), list(study_id = "AL-1"))
   # (put into the object and the view as an old study file holds them: the writer stops on an old value)
   v <- stats::setNames(as.list(c(source, file, applied)), .adam_levels_keys)
   v <- v[!vapply(v, is.na, NA)]
   p$spec$study$study$settings[.adam_levels_keys] <- NULL
   p$spec$study$study$settings[names(v)] <- v
   p$study[.adam_levels_keys] <- c(source, file, applied)
-  p$spec$base <- .planner_body(p)
   p$spec$study$adam_meta <- list(
     variables = data.frame(dataset = rep("ADSL", rows), variable = rep("SEX", rows)),
     codelists = data.frame(codelist = rep("CL.SEX", rows)))
@@ -174,22 +173,6 @@ test_that("the adam_meta: block is put in place, before styles:, and taken out w
   expect_identical(.study_block_range(old, "adam_meta"), 3:5)
 })
 
-test_that("study.yml's own settings replace a key tflspec wrote: quoted or not, with its lines under it", {
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f))
-  writeLines(c("study_id: S", "settings:", "  output_path: output/tfl", "  'adam_levels': codelists",
-               "  adam_levels_file:", "    - old.xml", "    - older.xml", "  style: standard",
-               "keys:", "  id: USUBJID"), f)
-  .study_yml_own_settings(f, c(adam_levels = "define_xml", adam_levels_file = "data/adam/define.xml"))
-  y <- yaml::read_yaml(f)
-  expect_identical(y$settings$adam_levels, "define_xml")
-  expect_identical(y$settings$adam_levels_file, "data/adam/define.xml")
-  expect_identical(y$settings$output_path, "output/tfl")
-  expect_identical(y$settings$style, "standard")
-  expect_identical(y$keys$id, "USUBJID")
-  expect_identical(sum(grepl("adam_levels:", readLines(f), fixed = TRUE)), 1L)
-})
-
 test_that("applying a define.xml, a Define Spec; a file with no code list, a broken file change nothing; clearing", {
   skip_on_cran()
   skip_if_no_define_levels()
@@ -212,7 +195,6 @@ test_that("applying a define.xml, a Define Spec; a file with no code list, a bro
   expect_error(.adam_levels_apply(p, "data/adam/nolists.xlsx", s$path), "no variable to a code list")
   # a block written by hand in defaults.yml: kept as previous.yml when replaced
   dflt <- file.path("spec", "defaults.yml")
-  p <- .spec_ensure(p)
   hand <- c("adam_meta:", "  variables:", "  - {dataset: ADSL, variable: SEX, codelist: CL.X}",
             "  codelists:", "  - {codelist: CL.X, value: F}")
   p$spec$text[[dflt]] <- .set_study_block(p$spec$text[[dflt]], "adam_meta", hand)
@@ -270,7 +252,7 @@ test_that("clearing a block written by hand keeps it as spec/adam_meta/previous.
   skip_if_no_define_levels()
   local_home()
   s <- suppressMessages(new_study("LV3", planner = add_output(new_planner(), "T1", description = "a table")))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   dflt <- file.path("spec", "defaults.yml")
   hand <- c("# by hand", "adam_meta:", "  variables: []")
   p$spec$text[[dflt]] <- .set_study_block(p$spec$text[[dflt]], "adam_meta", hand)
@@ -305,7 +287,7 @@ test_that("the screen: [Data] has ADaM levels; an old codelists is dropped on op
   orig <- open_study
   local_mocked_bindings(open_study = function(...) {
     s <- orig(...)
-    s$planner$study[["adam_levels"]] <- "codelists"
+    s$planner$spec$study$study$settings$adam_levels <- s$planner$study[["adam_levels"]] <- "codelists"
     s
   })
   notes <- character()

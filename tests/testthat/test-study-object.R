@@ -212,15 +212,21 @@ test_that("after each kind of study edit the object is the one the files give, o
 
 test_that("one title changed is the title's lines of the files that say it, and nothing else changes", {
   local_home()
+  # (the second save is made on the next day: a program's date is no change of the title)
+  day <- as.Date("2026-03-31")
+  local_mocked_bindings(Sys.Date = function() day, .package = "base")
   s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(suppressMessages(open_study(s$meta$study_id))))
   files <- function() {
     f <- c("study.yml", list.files(file.path(s$path, c("spec", "programs")), recursive = TRUE, full.names = TRUE))
     f[1L] <- file.path(s$path, f[1L])
-    stats::setNames(lapply(f, function(x) grep("^updated:|^# +(Checksum|Generated) ", readLines(x, encoding = "UTF-8", warn = FALSE),
-                                               invert = TRUE, value = TRUE)), substring(f, nchar(s$path) + 2L))
+    stats::setNames(lapply(f, function(x) {
+      x <- grep("^updated:|^# +Checksum", readLines(x, encoding = "UTF-8", warn = FALSE), invert = TRUE, value = TRUE)
+      sub("^(# +Generated .*, )[0-9-]{10}$", "\\1<day>", x)
+    }), substring(f, nchar(s$path) + 2L))
   }
   before <- files()
+  day <- day + 1
   s$meta$title <- "A title typed anew"
   s <- suppressMessages(save_study(s))
   after <- files()
@@ -260,9 +266,9 @@ test_that("an edit of a page definition or a series value leaves the tables not 
   p <- open_study("SAMPLE-01")$planner
   q <- .pgs_set_arg(p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", 0.6)
   expect_identical(names(q$style_edits), "tflspec_v1/page_small")
-  expect_identical(.planner_body(q), q$spec$base)
+  expect_view_of_spec(q)
   q$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "12"))
-  expect_identical(.planner_body(q), q$spec$base)
+  expect_view_of_spec(q)
   # ... and the study is unsaved all the same
   expect_true(.unsaved(list(planner = q, meta = list()), list(planner = p, meta = list())))
 })

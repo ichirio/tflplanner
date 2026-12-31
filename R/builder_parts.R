@@ -224,8 +224,8 @@
   invisible(output_id)
 }
 
-# A part's own sheets, made from its items as a report's are (the bridge,
-# over a report of nothing but the part's content): the table sheets' rows,
+# A part's own sheets, made from its items as a report's are (over a
+# report of nothing but the part's content): the table sheets' rows,
 # `output_id` the part's id.  A part has no rows in the planner's sheets,
 # so these are what its cards read.  NULL: no such part.  Made again only
 # when its items change.

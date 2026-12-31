@@ -104,29 +104,6 @@ test_that("Undo in the analysis form leaves what was edited elsewhere meanwhile"
   })
 })
 
-test_that("a sheet's rows put back: changed, added, taken away, edited again since", {
-  x0 <- data.frame(output_id = "T", analysis_id = c("A", "B", "C"), v = c(1, 2, 3))
-  chg <- function(d, id, v) {
-    d$v[d$analysis_id == id] <- v
-    d
-  }
-  x1 <- chg(x0, "B", 20)
-  expect_equal(.form_rows_back(chg(x1, "C", 30), x0, x1), chg(x0, "C", 30))
-  # the form's row edited elsewhere since: found by its ID
-  expect_equal(.form_rows_back(chg(x1, "B", 21), x0, x1), x0)
-  # a row the form added, and one it took away
-  x2 <- rbind(x0, data.frame(output_id = "T", analysis_id = "D", v = 4))
-  expect_equal(.form_rows_back(chg(x2, "A", 10), x0, x2), chg(x0, "A", 10))
-  x3 <- x0[x0$analysis_id != "B", ]
-  expect_equal(.form_rows_back(chg(x3, "C", 30), x0, x3), chg(x0, "C", 30), ignore_attr = "row.names")
-  # a column the form was the first to write
-  x4 <- chg(x0, "B", 20)
-  x4$overall <- NA_character_
-  expect_equal(.form_rows_back(chg(x4, "C", 30), x0, x4)$v, c(1, 2, 30))
-  # what is no sheet: as it was
-  expect_identical(.form_rows_back("now", "was", "wrote"), "was")
-})
-
 test_that("an edit made as soon as the analysis form is drawn is taken in; what the drawing says first is not one", {
   skip_on_cran()
   skip_if_not_installed("cards")
@@ -219,13 +196,12 @@ test_that("Undo of a form: the same analysis and report changed elsewhere keep w
   mine <- change(p, "label", "The form's label")
   now <- change(mine, "where", "AGE >= 65")
   now <- add_output(now, "T-14-9-9", "A report made meanwhile")
-  now <- .spec_in_step(now)
   back <- .form_restore(now, p, mine)
   a <- ard_rows(back, "analyses", id)
   expect_identical(a$label[1L], ard_rows(p, "analyses", id)$label[1L])
   expect_identical(a$where[1L], "AGE >= 65")
   expect_true("T-14-9-9" %in% output_ids(back))
-  expect_identical(.planner_body(back), back$spec$base)
+  expect_view_of_spec(back)
 })
 
 test_that("Undo of a form: an analysis that took the ID the form gave up stays", {
@@ -234,6 +210,14 @@ test_that("Undo of a form: an analysis that took the ID the form gave up stays",
   x1 <- list(item("AGE2", "Age"), item("SEX", "Sex"))
   now <- list(item("AGE2", "Age"), item("AGE", "Sex"))
   expect_identical(.form_object_back(now, x0, x1), now)
+})
+
+test_that("Undo of a form keeps a dataset added to the study's catalogue meanwhile", {
+  ds <- function(name, label) list(dataset = name, label = label)
+  x0 <- list(ds("ADSL", "Subjects"))
+  x1 <- list(ds("ADSL", "Subject level"))
+  now <- c(x1, list(ds("ADAE", "Events")))
+  expect_identical(.form_object_back(now, x0, x1), list(ds("ADSL", "Subjects"), ds("ADAE", "Events")))
 })
 
 test_that("Undo in the analysis form has the steps of the report shown, not those of a report or study before", {

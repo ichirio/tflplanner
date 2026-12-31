@@ -41,7 +41,7 @@ test_that("reading and writing back unchanged changes nothing", {
   # spec's, over the study's copy of its series, against the same planner's
   # spec before the write)
   cells_of <- function(x) .builder_args(builder_items(x, "DM"), "plan_cells")
-  expect_identical(cells_of(.spec_ensure(q)), cells_of(.spec_ensure(p)))
+  expect_identical(cells_of(q), cells_of(p))
   expect_identical(nrow(sheet_rows(q, "digits", "DM")), 0L)
   expect_identical(builder_write(q, "DM", builder_read(q, "DM", m))$sheets,
                    q$sheets)

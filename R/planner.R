@@ -153,7 +153,7 @@ set_codelist <- function(x, output_id, rows) {
                     report = c("output_path", "program_dir"))
 
 # The study's settings no workbook sheet holds: written into study.yml's
-# `settings:` by the app itself (.spec_bridge()) -- `treatment`, the
+# `settings:` by the app itself -- `treatment`, the
 # treatment variable the planner suggests (grey) for a template's by / group
 # (settings.treatment; a report writes its own by),
 # `sd_missing`, what a Mean (SD) cell prints for a group with no SD
@@ -299,21 +299,28 @@ sheet_columns <- function(sheet) {
 #' @export
 new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
-  st <- stats::setNames(rep(NA_character_, length(keys)), keys)
   if (length(study)) {
     bad <- setdiff(names(study), keys)
     if (length(bad)) {
       stop("Unknown study key(s): ", paste(bad, collapse = ", "),
            call. = FALSE)
     }
-    st[names(study)] <- as.character(study)
   }
   p <- .empty_view()
   p$series <- series
   p$spec <- .empty_spec(series)
-  p <- .spec_rebase(p, list())
-  # (the settings given: an edit of the empty study)
-  if (length(study)) p$study <- st
+  p <- .spec_of_fields(p, list())
+  # (the settings given: edits of the empty study's object; a blank says nothing
+  # but for .study_settings_blank_ok)
+  for (k in intersect(keys, names(study))) {
+    v <- as.character(study[[k]])
+    if (is.na(v) || (!nzchar(trimws(v)) && !k %in% .study_settings_blank_ok)) next
+    p <- if (identical(k, "rounding")) .spec_set_rounding(p, v) else
+      .spec_study_edit(p, function(st) {
+        st$study$settings[[k]] <- v
+        st
+      })
+  }
   p
 }
 
@@ -522,7 +529,6 @@ add_output <- function(x, output_id, description = NA_character_,
   .check_id_free(x, id)
   type <- match.arg(type, report_types())
   if (!is.null(template)) {
-    if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
     if (!is.na(process_code)) {
       stop("`process_code` is not for a template's report: its processing is the template's.", call. = FALSE)
     }
@@ -550,7 +556,7 @@ add_output <- function(x, output_id, description = NA_character_,
 }
 
 # The templates of a new report that names none: the page of the study's series and,
-# for a table or a figure, its look (tflspec's tfl_yaml_from_sheets() takes the same)
+# for a table or a figure, its look
 .usual_styles <- function(type, series) {
   paste0(series, "/", c("page_standard", if (type %in% c("table", "figure")) paste0("style_", type)))
 }
@@ -695,7 +701,7 @@ check_planner <- function(x) {
     data.frame(output_id = "(spec)", ok = FALSE, message = msg, stringsAsFactors = FALSE)
   }
   dir <- tryCatch({
-    sp <- .spec_now(x)
+    sp <- x$spec
     .spec_text_folder(sp$text, sp$study$dir)
   }, error = function(e) e)
   if (inherits(dir, "error")) return(failed(conditionMessage(dir)))

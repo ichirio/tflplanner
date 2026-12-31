@@ -466,7 +466,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   expect_null(t1$common$population)
   expect_identical(toc_pop(q$spec$study, "T-14-1-1"), "SCRF")
   # the view's edits taken in, as a save takes them: the sets stay
-  now <- .spec_now(q)
+  now <- q$spec
   expect_identical(tflspec::tfl_report_set(now$outputs[["L-16-2-7"]]), "SCRF")
   expect_identical(.o_population(now$outputs[["F-14-2-3"]]), "SCRF")
   expect_identical(toc_pop(now$study, "L-16-2-7"), "SCRF")
@@ -527,7 +527,7 @@ test_that("a report of its own rows set to another set has one set on its rows, 
   toc <- Filter(function(e) identical(e$id, id), q$spec$study$toc$outputs)
   expect_identical(toc[[1L]]$population, other)
   # (the view's edits taken in, as a save takes them: still one set)
-  now <- .spec_now(q)
+  now <- q$spec
   expect_identical(rows_sets(now$outputs[[id]]), other)
 })
 
@@ -594,7 +594,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   q <- toc_apply(p, sp, toc_changes(p, sp), populations = pops)
   for (id in names(tpls)) agree(q, id, other)
   # (the view's edits taken in, as a save takes them: they still agree)
-  now <- .spec_now(q)
+  now <- q$spec
   for (id in names(tpls)) {
     expect_identical(.o_population(now$outputs[[id]]), other, info = id)
     expect_identical(.tpl_args_of(now$outputs[[id]]$template)$population, other, info = id)
@@ -607,30 +607,4 @@ test_that("a report whose template takes no set argument gets none from the sett
   # (a figure designer's template, a name: no template SPEC)
   expect_false(.o_takes_set_arg(list(id = "F2", kind = "figure", template = "forest_hr")))
   expect_true(is.na(.o_arg_population(o)))
-})
-
-test_that("a report's set changed bridges that report only, the spec the same as bridging the study (#1203)", {
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  ids <- p$outputs$output_id
-  ids <- ids[!vapply(ids, function(id) !is.null(.tpl_of(p, id)), NA)][1:2]
-  to <- setdiff(p$ard$populations$population_id, .o_population(p$spec$outputs[[ids[1]]], p$spec$study))[1]
-  cut <- list()
-  local_mocked_bindings(.spec_bridge = function(body, meta, style = NULL, codelists = NULL, company = NULL,
-                                                seed = NULL, only = NULL) {
-    cut[[length(cut) + 1L]] <<- only
-    .spec_bridge_run(body, meta, style, codelists, company, seed, only)
-  })
-  a <- .write_report_population(p, ids, to)
-  # (no report bridged at all, or those alone: the rows go through their objects)
-  expect_true(all(vapply(cut, function(o) length(o) > 0L && all(o %in% ids), NA)))
-  # the same as the whole study bridged
-  local_mocked_bindings(.spec_sync = function(p, meta, codelists = NULL, dir = NULL, only = NULL)
-    .spec_sync_run(p, meta, codelists, dir))
-  b <- .write_report_population(p, ids, to)
-  expect_identical(a$spec$outputs, b$spec$outputs)
-  expect_identical(a$spec$text, b$spec$text)
-  expect_identical(a$spec$where, b$spec$where)
-  expect_identical(a$spec$study, b$spec$study)
-  expect_identical(.planner_body(a), .planner_body(b))
-  expect_identical(attr(a, "made"), attr(b, "made"))
 })

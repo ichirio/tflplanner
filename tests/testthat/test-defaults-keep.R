@@ -63,23 +63,7 @@ test_that("a save of one edited field of the study defaults keeps every other bl
   expect_identical(opt_after[names(opt_after) != "rounding"], opt_before[names(opt_before) != "rounding"])
 })
 
-test_that("the study's defaults.yml is no file a writer makes again: an edit's sync keeps its text (#794)", {
-  skip_on_cran()
-  k <- keep_sample()
-  p <- .spec_ensure(k$study$planner)
-  rel <- file.path("spec", "defaults.yml")
-  # (tflspec writes no defaults.yml since PR-3b)
-  expect_error(.study_part_lines(p$spec$study, "defaults"), "defaults.yml")
-  # an edit of a report taken into the spec: the file's text as it was
-  d <- sheet_rows(p, "tables", "T-14-1-1")
-  d$output_id <- NULL
-  d$note <- "an edit"
-  q <- .spec_sync(set_sheet_rows(p, "tables", "T-14-1-1", d), p$spec$meta)
-  expect_identical(attr(q, "changed"), "spec/outputs/T-14-1-1.yml")
-  expect_identical(q$spec$text[[rel]], readLines(k$file, encoding = "UTF-8", warn = FALSE))
-})
-
-test_that("options.yml: the rounding is the sheets'; the tokens and `options:` are the spec's (PR-3a)", {
+test_that("options.yml: the rounding is the new one; the tokens and `options:` are the spec's (PR-3a)", {
   spec <- list(rounding = "sas", tokens = list(SPONSOR = "Example Pharma"),
                options = list(tflspec.example_option = TRUE))
   x <- .options_kept(list(rounding = "r"), spec)

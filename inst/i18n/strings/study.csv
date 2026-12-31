@@ -121,6 +121,7 @@
 "Reason","理由"
 "The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.","定義ファイルが tflplanner の外で変更されましたが、読み込めませんでした。試験は最後に保存した状態で開いています。ファイルを直して読み込み直すか、最後の保存内容でファイルを上書きしてください。それまで保存はできません。"
 "The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.","定義ファイルは古い形の SPEC で、この tflspec では読み込めません。試験は最後に保存した状態で開いています。下の各行のとおりにファイルを変更してから、読み込み直してください。それまで保存はできません。"
+"The definition files below cannot be read, and there is no copy of the last save that can be read, so the reports are not shown. The files stay as they are. Change them as each reason says, then read them again. Until then the study cannot be saved.","下の定義ファイルを読み込めません。最後に保存したときの控えも読み込めないため、帳票は表示していません。ファイルはそのまま残っています。それぞれの理由のとおりにファイルを直してから、読み込み直してください。それまで保存はできません。"
 "Overwrite the files with the last save","最後の保存内容でファイルを上書きする"
 "What changed","変更内容"
 "Parts","変わった部分"

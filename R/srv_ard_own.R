@@ -345,7 +345,7 @@
     imp_ver()
     rv$p
     shiny::req(has_study())
-    .imports_view(ard_imports(rv$study), rv$p$sheets$report)
+    .imports_view(ard_imports(rv$study), rv$p$spec$outputs)
   })
   output$imp_list <- DT::renderDT({
     d <- imp_data()
@@ -471,7 +471,7 @@
     src <- if (nzchar(src)) src else NA_character_
     m <- imp_mode()
     res <- guarded(if (identical(m$mode, "replace")) {
-      used <- .imports_used_by(rv$p$sheets$report, m$file)
+      used <- .imports_used_by(rv$p$spec$outputs, m$file)
       c(replace_imported_ard(imp_study(), m$id, path, source = src,
                              name = basename(path), output_id = outs),
         list(moved = used))
@@ -533,7 +533,7 @@
   shiny::observeEvent(input$imp_stop, {
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     if (!length(used)) return(notify(t("No report uses it."), "message"))
     shiny::showModal(shiny::modalDialog(
       title = t("Stop using it?"),
@@ -545,7 +545,7 @@
     shiny::removeModal()
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     for (id in used) use_ard(id, NULL)
     imp_save(used)
     imp_ver(imp_ver() + 1L)
@@ -553,7 +553,7 @@
   shiny::observeEvent(input$imp_remove, {
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Take out %s?"), r$import_id),
       t("The file and its record stay in input/ard/ (marked taken out), so what a report was made from is not forgotten."),
@@ -569,7 +569,7 @@
     r <- imp_row()
     shiny::req(r)
     if (is.null(guarded(remove_imported_ard(rv$study, r$import_id)))) return()
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     if (isTRUE(input$imp_remove_back) && length(used)) {
       for (id in used) use_ard(id, NULL)
       imp_save(used)

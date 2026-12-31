@@ -51,13 +51,16 @@
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
   output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  # (told only when others are missing: an edit draws the new table alone, not
+  # the one before it first)
+  preview_missing <- .changed_only(function() tpl_missing_items(current()))
   builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
-    miss <- tpl_missing_items(current())
+    miss <- preview_missing()
     if (length(miss)) return(tpl_missing_alert(miss))
     if (isTRUE(being_made())) {
       # safe: no last table to show is the spinner alone
-      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview_now(), error = function(e) NULL)
+      pv <- if (!identical(builder_case(), "meta")) tryCatch(preview(), error = function(e) NULL)
       last <- if (!is.null(pv$pages)) preview_html(pv$pages, body_in = shiny::isolate(.page_body_in(rv$p, current())))
       return(.making_ui(last, t))
     }
@@ -65,7 +68,7 @@
       return(run_made_note(current()) %||% shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
     }
-    pv <- preview_now()
+    pv <- preview()
     if (isTRUE(pv$card_first)) return(shiny::div(class = "small text-muted", t("Loading ...")))
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
@@ -91,7 +94,7 @@
     shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
   }
   output$builder_pages <- shiny::renderUI({
-    pv <- preview_now()
+    pv <- preview()
     if (is.null(pv$pages)) return(NULL)
     n <- shiny::span(class = "small text-muted",
                      sprintf(t("%d pages"), length(pv$pages)))
@@ -130,10 +133,9 @@
     titles <- vapply(o$output_id, function(id) .report_title(p, id), "",
                      USE.NAMES = FALSE)
     # the report's title its header prints ({OUTPUT_TITLE}, step 3), first
-    tk <- .normalize_sheet(p$sheets$tokens, "tokens")
-    head_title <- tk$value[match(paste(o$output_id, "OUTPUT_TITLE"),
-                                 paste(tk$output_id, trimws(tk$name)))]
-    has_head <- !is.na(head_title) & nzchar(trimws(head_title))
+    head_title <- vapply(o$output_id, function(id) .own_title_token(p$spec$outputs[[id]]), "",
+                         USE.NAMES = FALSE)
+    has_head <- nzchar(head_title)
     titles[has_head] <- ifelse(nzchar(titles[has_head]),
                                paste(head_title[has_head], titles[has_head], sep = " / "),
                                head_title[has_head])
@@ -402,13 +404,12 @@
   output$program_dc <- shiny::renderText(program_text())
   output$program_cc <- shiny::renderText(program_text())
   # -- step 3: the page configuration and the form (R/page_sheets.R, R/page_form.R)
-  # the report half's sheets, a value that changes only when they do (an
-  # edit of a table's cell does not draw the form again)
-  page_sheets <- shiny::reactiveVal(NULL)
+  # the reports' pages, a value that changes only when they do (an edit of a
+  # table's cell does not draw the form again)
+  page_now <- shiny::reactiveVal(NULL)
   shiny::observe({
-    # (and the spec's pages: an argument no sheet has a column for, #438)
-    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
-    if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
+    s <- if (!is.null(rv$p)) list(.pgs_pages(rv$p$spec), rv$p$style_edits)
+    if (!identical(s, shiny::isolate(page_now()))) page_now(s)
   })
   # the study's style definitions (its copy of the series, else the installed
   # one's): the bar and the dialog are drawn again only when they change (or
@@ -418,12 +419,12 @@
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
   # (read again only when the study's copy of its series changes: every
-  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  # edit of a page built the study's spec for them, 3 s, #1203 G1)
   # (and for the page step, not when a study is opened)
   names_key <- NULL
   shiny::observe({
     if (!step_open("page")) return()
-    page_sheets()
+    page_now()
     cv <- copy_ver()
     has_p <- !is.null(rv$p)
     dir <- shiny::isolate(rv$study$path)
@@ -432,10 +433,8 @@
     key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
                 as.numeric(file.mtime(fs)))
     if (identical(key, names_key)) return()
-    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
-    # (no spec this time, a view that cannot be bridged: asked again at the
-    # next edit, the key not kept)
-    if (!is.null(sp)) names_key <<- key
+    sp <- .pgs_spec(shiny::isolate(rv$p))
+    names_key <<- key
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   }, priority = 10)
@@ -522,7 +521,7 @@
       copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({
-    page_sheets()
+    page_now()
     now <- pat_now()
     shiny::req(!is.na(now))
     sp <- .pgs_spec(shiny::isolate(rv$p))
@@ -566,7 +565,7 @@
     }), once = TRUE)
   }
   output$pat_form <- shiny::renderUI({
-    page_sheets()
+    page_now()
     copy_ver()
     now <- pat_now()
     shiny::req(!is.na(now))
@@ -584,7 +583,7 @@
     if (is.null(p2) || identical(p2, rv$p)) return()
     rv$p <- p2
   }, ignoreInit = TRUE)
-  # what the form of a report is made from beside page_sheets(): a change of
+  # what the form of a report is made from beside page_now(): a change of
   # the study that leaves it (the report's description typed) draws no form,
   # and asks for no spec of it (#1529).  Another study, or the changes
   # discarded: drawn, a field may hold a text that was not written.  What
@@ -608,7 +607,7 @@
   }, priority = 1)
   # (an equal form isn't sent again: the page keeps its fields)
   output$page_form <- .send_if_new(shiny::renderUI({
-    page_sheets()
+    page_now()
     copy_ver()
     id <- form_from()[[1L]]
     if (is.null(id)) return(NULL)
@@ -640,12 +639,22 @@
       bad <- .pgs_bad_text(f, e$value)
       # (a size that cannot be written stays typed, marked; a number is
       # written as typed, the form drawn from it marks it)
-      held <- bad && f$kind %in% c("pt", "inches")
+      # (and one that stops the program: where a table starts)
+      held <- bad && (f$kind %in% c("pt", "inches") || f$arg %in% .pgs_flow_keys)
       pg_typed_set(id, key, if (held) e$value)
       # (its text said with it: a drawing made before this entry may have
       # taken its place)
       pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t), if (held) e$value)
       if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
+    } else if (identical(e$kind, "row") && !is.na(id)) {
+      f <- .pgs_field("rtf_tables", e$arg)
+      shiny::req(!is.null(f))
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, paste0("row_", e$name), e$arg, if (bad) .pgs_problem_text(f, t))
+      v <- trimws(e$value %||% "")
+      if (!bad) page_write(guarded(.pgs_set_row(p, id, e$name, e$arg, if (e$arg == "cont_title") {
+        if (nzchar(v)) v
+      } else .pgs_value(v, f$kind))))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -655,6 +664,12 @@
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
       page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
+    } else if (identical(e$kind, "height")) {
+      f <- .pgs_field("rtf_titles", "row_height_twips")
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, e$band, paste0(e$line, "_height"), if (bad) .pgs_problem_text(f, t))
+      if (!bad) page_write(guarded(.pgs_set_line_height(p, id, e$band, e$line,
+                                                        .pgs_value(e$value, f$kind))))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
@@ -663,10 +678,9 @@
     } else if (identical(e$kind, "note") && !is.na(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded({
-        o <- .spec_in_step(p)
-        out <- o$spec$outputs[[id]]
+        out <- p$spec$outputs[[id]]
         out$note <- if (nzchar(v)) v
-        .spec_set_output(o, id, out)
+        .spec_set_output(p, id, out)
       }))
     } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
@@ -719,6 +733,8 @@
         .pgs_set_band(p, id, a$band, tflspec::tfl_unset())
       },
       bandon = .pgs_set_band(p, id, a$band, band_was[[paste(rv$study$path, id, a$band)]]),
+      up = .pgs_move_line(p, id, a$band, a$line, -1L),
+      down = .pgs_move_line(p, id, a$band, a$line, 1L),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
