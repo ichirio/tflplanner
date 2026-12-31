@@ -278,7 +278,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 .set_report_label <- function(x, id, value) {
   value <- if (!.is_blank(value)) value
   x <- .report_object_put(x, id, content = FALSE, function(o) {
-    o$label <- value
+    o$label <- value %||% NA_character_
     o
   })
   .set_toc_key(x, "label", stats::setNames(list(value), id))

@@ -101,7 +101,11 @@
   cell <- function(d, k) if (NROW(d) && k %in% names(d)) as.character(d[[k]][1L]) else NA_character_
   a <- was$listings
   b <- now$listings
-  moved <- function(k) !identical(cell(a, k), cell(b, k))
+  # (a row that names its data has no dataset or set beside it: not cleared)
+  named <- !is.na(cell(b, "data"))
+  moved <- function(k) {
+    !identical(cell(a, k), cell(b, k)) && !(named && k %in% c("dataset", "population_id") && is.na(cell(b, k)))
+  }
   # (the cards the sheet cannot say are shown there, not changed)
   if (moved("content_more")) .stop_said(.lf_more_words)
   # its data: which row it prints, and that row's own keys
