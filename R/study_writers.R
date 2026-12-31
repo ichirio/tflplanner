@@ -51,17 +51,18 @@
 
 .study_ard_sheets <- c("datasets", "populations", "study")
 
-# The planner `before` with the study sheets `after` has changed (a grid's rows) put
-# into the study's object, its data.yml / study.yml lines the lines of what changed;
-# NULL when none of them changed.  The sheets of the result are the object's.
-.study_sheets_put <- function(before, after) {
-  sh <- intersect(.study_ard_sheets, names(after$ard))
-  ch <- sh[!vapply(sh, function(s) .same_ard_rows(before$ard[[s]], after$ard[[s]]), NA)]
-  if (!length(ch)) return(NULL)
-  .spec_study_edit(before, function(st) {
-    for (s in ch) st <- .study_put_sheet(st, s, after$ard[[s]], before$ard[[s]])
-    st
-  })
+# A study sheet (datasets, populations, study) with the rows `rows` put into the
+# study's object, its data.yml / study.yml lines the lines of what changed
+.study_sheet_put <- function(x, sheet, rows) {
+  rows <- .normalize_ard_sheet(.drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE)), sheet)
+  if (is.null(x$spec)) {
+    x$ard[[sheet]] <- rows
+    return(x)
+  }
+  if (!is.null(attr(x, "ard_draft"))) stop("The study's `", sheet, "` cannot change within a report's edit.", call. = FALSE)
+  was <- x$ard[[sheet]]
+  if (.same_ard_rows(was, rows)) return(x)
+  .spec_study_edit(x, function(st) .study_put_sheet(st, sheet, rows, was))
 }
 
 # One study sheet's rows `now` as the study's object (`was`: the rows the object had):

@@ -392,25 +392,15 @@ set_report_population <- function(x, output_id, population) {
       x <- y
       on_rows <- c(on_rows, k)
     }
-    # (the analyses moved and the data made: in the reports' SPEC at once)
-    x <- .ard_edit(x, function(x) {
-      for (k in setdiff(seq_len(n), on_rows)) {
-        x <- .report_set_view(x, output_id[k], pops[k])
-        made <<- c(made, attr(x, "made"))
-        left <<- c(left, attr(x, "left"))
-      }
-      x
-    }, first = TRUE)
+    # (the analyses moved and the data made: in each report's SPEC at once)
+    for (k in setdiff(seq_len(n), on_rows)) {
+      x <- .ard_edit(x, output_id[k], function(x) .report_set_view(x, output_id[k], pops[k]))
+      made <- c(made, attr(x, "made"))
+      left <- c(left, attr(x, "left"))
+    }
   }
   if (!is.null(x$spec)) {
     ids <- if (!is.null(output)) output_id else intersect(output_id, names(x$spec$outputs))
-    if (is.null(output) && length(ids)) {
-      # (the view's edits -- the analyses moved, the data made -- in the
-      # spec first: the file is written from it)
-      # (those reports' rows only: the TOC's line is written below)
-      x <- .spec_sync(x, x$spec$meta, only = ids)
-      attr(x, "changed") <- NULL
-    }
     for (id in ids) {
       o <- output %||% x$spec$outputs[[id]]
       if (is.null(o)) next
@@ -525,8 +515,8 @@ set_report_population <- function(x, output_id, population) {
 .report_set_on_rows <- function(x, output_id, population) {
   if (is.null(x$spec) || !population %in% x$ard$populations$population_id) return(NULL)
   x <- .spec_in_step(x)
-  if (!.has_own_file(x, output_id)) return(NULL)
   was <- x$spec$outputs[[output_id]]
+  if (is.null(was)) return(NULL)
   # (a listing's data are in its file, not among the view's analysis data)
   if (!length(.o_data_sets(was))) return(NULL)
   old <- .o_population(was, x$spec$study)
