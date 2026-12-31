@@ -26,10 +26,9 @@ card_study <- function(id) {
   p <- add_output(new_planner(), "T1", type = "table")
   p <- add_output(p, "L1", type = "listing")
   p <- add_output(p, "T2", type = "table")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "T2", "adsl_saf", from = "ADSL", population_id = "SAF")
   p <- set_codelist(p, "T2", data.frame(variable = "SEX", value = "F", label = "Female"))
   p <- set_lf_rows(p, "listings", "L1", data.frame(type = "multiline", dataset = "ADSL"))
