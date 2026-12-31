@@ -73,7 +73,7 @@ test_that("the Spec tab's grids hold what the columns say; the rest of an item i
     expect_identical(grid_cell(cl, "column", "group", "row_title"), "TRUE")
     expect_identical(grid_cell(cl, "column", ".values", "decimal_split"), "TRUE")
     expect_identical(grid_df(output$hot_style)$auto_width[[1L]], "FALSE")
-    expect_identical(grid_df(output$hot_tables)$sep[[1L]], "____")
+    expect_identical(sheet_rows(rv$p, "tables", "T-14-1-1")$sep[[1L]], "____")
     ch <- grid_df(output$hot_col_header)
     expect_identical(grid_cell(ch, "cols", c("group", ".values"), "text"), c("Parameter", "{col}"))
     vr <- grid_df(output$hot_variables)
@@ -88,7 +88,7 @@ test_that("the Spec tab's grids hold what the columns say; the rest of an item i
     expect_identical(grid_cell(cl, "column", "group", "row_title"), "TRUE")
     expect_identical(grid_cell(cl, "column", ".values", "decimal_split"), "TRUE")
     expect_identical(grid_df(output$hot_style)$auto_width[[1L]], "FALSE")
-    expect_identical(grid_df(output$hot_tables)$sep[[1L]], "____")
+    expect_identical(sheet_rows(rv$p, "tables", "T-14-1-2")$sep[[1L]], "____")
     ch <- grid_df(output$hot_col_header)
     expect_identical(ch$line, c("1", "1", "1", "2", "2", "2"))
     expect_identical(ch$span, c("each", "each", "", "each", "each", "each"))
@@ -99,4 +99,29 @@ test_that("the Spec tab's grids hold what the columns say; the rest of an item i
     expect_identical(grid_cell(cl, "column", ".values", "decimal_split"), "TRUE")
     expect_identical(grid_df(output$hot_style)$col_header_align[[1L]], "left")
   })
+})
+
+# What the "Table roles" grid could write and no card offers as a field stays
+# in the report's file through an edit beside it and a save
+test_that("a row label as a text template and a plan step written twice stay through an edit of a card and a save", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  it <- tflspec::tfl_item
+  id <- "T-14-1-1"
+  look <- function(col) list(where = tflspec::tfl_r("n > 0"), columns = col, bold = TRUE)
+  rest_edit_output(s$path, id, list(
+    it("table_plan", list(cols = "TRT01A", rows = list(group = "variable"), label = list(label = "{variable_level} *"))),
+    it("plan_cell_style", look("label")), it("plan_cell_style", look(".values")),
+    it("plan_columns", list(sep = "____"))))
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  before <- readLines(f)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- .spec_set_item(s$planner, id, "plan_columns", list(sep = "--"))
+  suppressMessages(save_study(s))
+  after <- readLines(f)
+  expect_identical(after, sub("____", "--", before, fixed = TRUE))
+  expect_length(grep("plan_cell_style:", after), 2L)
+  expect_length(grep("{variable_level} *", after, fixed = TRUE), 1L)
 })
