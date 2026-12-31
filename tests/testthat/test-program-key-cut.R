@@ -134,9 +134,9 @@ test_that("a record of before (the planner's rows in the key, with or without th
     with_mocked_bindings(expect_true(.program_def_current(f, chk, now, old)),
                          .save_write = function(...) stop("read-only"))
     expect_identical(recorded(), old)
+    .program_defs_put(dirname(f), stats::setNames(list(c(chk, now)), basename(f)))
     # today's record of another definition: the keys of before are not made
     expect_false(.program_def_current(f, chk, "2:another", stop("made")))
-    .program_defs_put(dirname(f), stats::setNames(list(c(chk, now)), basename(f)))
     expect_identical(.program_state(p, "T-A", f), "current")
   })
 })
