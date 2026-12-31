@@ -445,10 +445,8 @@
     key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
                 as.numeric(file.mtime(fs)))
     if (identical(key, names_key)) return()
-    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
-    # (no spec this time, a view that cannot be bridged: asked again at the
-    # next edit, the key not kept)
-    if (!is.null(sp)) names_key <<- key
+    sp <- .pgs_spec(shiny::isolate(rv$p))
+    names_key <<- key
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   }, priority = 10)
@@ -676,10 +674,9 @@
     } else if (identical(e$kind, "note") && !is.na(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded({
-        o <- .spec_in_step(p)
-        out <- o$spec$outputs[[id]]
+        out <- p$spec$outputs[[id]]
         out$note <- if (nzchar(v)) v
-        .spec_set_output(o, id, out)
+        .spec_set_output(p, id, out)
       }))
     } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")

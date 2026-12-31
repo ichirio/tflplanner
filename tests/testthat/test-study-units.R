@@ -14,7 +14,7 @@ skip_on_cran()
   m
 }
 .un_out <- function(s, id, ...) {
-  o <- .spec_now(s$planner)$outputs[[id]]
+  o <- s$planner$spec$outputs[[id]]
   s$planner <- .spec_set_output(s$planner, id, utils::modifyList(o, list(...)))
   s
 }
@@ -97,7 +97,7 @@ test_that("a report's entry and file are answered together", {
 .un_ids <- function(s) list(files = names(s$planner$spec$outputs), list = .toc_ids(s$planner$spec$study$toc$outputs))
 .un_has <- function(s, id) unname(vapply(.un_ids(s), function(x) id %in% x, NA))
 .un_reads <- function(s, from) {
-  o <- .spec_now(s$planner)$outputs[[km]]
+  o <- s$planner$spec$outputs[[km]]
   o$page$report$ard_source <- paste0("table:", from)
   s$planner <- .spec_set_output(s$planner, km, o)
   s
@@ -137,7 +137,7 @@ test_that("a report renamed is one thing: the files' version has the old one alo
   now <- .un_out(s, dm, note = "By hand")
   m <- .merge_studies(s, mine, now)
   expect_setequal(m$conflicts, paste0(c("report:", "entry:"), rep(c(dm, "T-Y"), each = 2L)))
-  source <- function(x) .spec_now(x$planner)$outputs[[km]]$page$report$ard_source
+  source <- function(x) x$planner$spec$outputs[[km]]$page$report$ard_source
   expect_identical(c(.un_has(m$study, dm), .un_has(m$study, "T-Y")), c(TRUE, TRUE, FALSE, FALSE))
   expect_identical(m$study$planner$spec$outputs[[dm]]$note, "By hand")
   expect_identical(source(m$study), paste0("table:", dm))
@@ -217,7 +217,6 @@ test_that("a code list of the study taken from another state is in the view too"
   now <- suppressMessages(reload_from_spec("SAMPLE-01"))$planner
   expect_true("Black" %in% now$sheets$codelists$label)
   expect_identical(.planner_body(out$planner), .planner_body(now))
-  expect_identical(.planner_body(out$planner$spec$base), .planner_body(out$planner))
 })
 
 test_that("what is unsaved: units, the page and series edits, the series copy's texts; an edit undone is none", {
@@ -242,9 +241,7 @@ test_that("what is unsaved: units, the page and series edits, the series copy's 
   e <- .un_out(s, dm, note = "Mine")
   expect_true(.unsaved(e, s))
   e$planner <- .spec_set_output(e$planner, dm, s$planner$spec$outputs[[dm]])
-  local_mocked_bindings(.spec_bridge_run = function(...) stop("the spec was worked out"))
-  e$planner$outputs$description[1L] <- "typed"
-  expect_true(.unsaved(e, s))
+  expect_false(.unsaved(e, s))
 })
 
 test_that("a report that takes the id of one renamed or deleted since the save is no report of the save", {
@@ -252,7 +249,7 @@ test_that("a report that takes the id of one renamed or deleted since the save i
   new <- function(p, id) add_output(p, id, process_code = "x <- 1", description = "New")
   # the renamed one deleted, another of its new id
   x <- new(remove_output(rename_output(p, dm, "T-X"), "T-X"), "T-X")
-  expect_length(.renames(.spec_in_step(x)), 0L)
+  expect_length(.renames(x), 0L)
   # another of the old id, renamed too; one deleted, and its id used again
   x <- rename_output(new(rename_output(p, dm, "T-X"), dm), dm, "T-Z")
   expect_identical(.renames(x), stats::setNames("T-X", dm))

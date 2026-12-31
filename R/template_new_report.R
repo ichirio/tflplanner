@@ -60,19 +60,9 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
     stop("No report '", output_id, "' in the study's spec.", call. = FALSE)
   }
   if (is.null(.tpl_of(x, output_id))) return(x)
-  x <- .spec_in_step(x)
   o <- x$spec$outputs[[output_id]]
   o2 <- tflspec::tfl_report_params(o, x$spec$study, params = params)
   if (identical(o2, o)) x else .spec_set_output(x, output_id, o2)
-}
-
-# The planner with the edits of its view in its spec: to read a report from
-# before it is written again, and to save (`meta`: the study's fields it is saved with)
-.spec_in_step <- function(p, meta = p$spec$meta) {
-  p <- .spec_ensure(p, meta)
-  p <- .spec_sync_ahead(p, meta)
-  attr(p, "changed") <- NULL
-  p
 }
 
 # Is a report's SPEC written in full?  It writes most of what the minimal form
@@ -94,12 +84,10 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 
 # A new report written straight into the spec: its line in spec/toc.yml
 # (in the list's natural order, .natural_slot()) and its own file, the
-# view's rows made from them alone -- not add_output() and the bridge over
-# every report (#440: some 15 s for a study of 17 reports).  `output` a
+# view's rows made from them alone.  `output` a
 # tfl_output; `label`, `section`, `population` the toc line's.
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
                              population = NA_character_) {
-  p <- .spec_in_step(p)
   id <- output$id
   .check_id_free(p, id)
   e <- .toc_entries(p)

@@ -303,7 +303,7 @@ test_that("an unsaved change of the study's header text is in the RTF; the study
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
-    sp <- .spec_now(rv$p)
+    sp <- rv$p$spec
     sp$study$study$tokens$COMPANY <- "ACME Trial Words"
     p <- rv$p
     p$spec <- sp

@@ -26,7 +26,7 @@
   if (!is.null(tp)) {
     .stop_said(.rf_template_words, id, tp$name)
   }
-  sp <- .spec_now(x)
+  sp <- x$spec
   o <- sp$outputs[[id]]
   if (is.null(o)) .stop_said(.rf_no_spec_words, id)
   rel <- sp$where[[id]]

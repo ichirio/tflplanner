@@ -62,7 +62,7 @@ test_that("a save bridges the edited reports alone and writes the same files as 
     real <- .spec_bridge
     go <- function(s, edit) {
       st <- s
-      st$planner <- .spec_ensure(edit(s$planner))
+      st$planner <- edit(s$planner)
       suppressMessages(save_study(st, base = s, fill_widths = TRUE))
     }
     again <- function(p) {

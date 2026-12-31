@@ -30,13 +30,13 @@ once_read <- function(lines) {
   tflspec::tfl_read_output(f)
 }
 
-test_that("every kind of report edited in the view is, in the spec, what its file reads back as", {
+test_that("every kind of report edited is, in the spec, what its file reads back as", {
   skip_on_cran()
   s <- once_study(local_home())
   p <- s$planner
   # (each on its own: a part of one is not another's)
-  p$outputs$description <- paste(p$outputs$description, "edited")
-  sp <- .spec_sync(p, s$meta)$spec
+  p <- .set_toc_key(p, "label", stats::setNames(paste(p$outputs$description, "edited"), output_ids(p)))
+  sp <- p$spec
   ids <- names(sp$outputs)
   expect_true(all(c("T-ON-1", "T-ON-2", "T-ON-3", "T-ON-4") %in% ids))
   expect_setequal(vapply(sp$outputs, `[[`, "", "kind"), c("table", "listing", "figure"))
@@ -273,7 +273,7 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   other <- file.path(s$path, "spec", "outputs", "T-ON-2.yml")
   cat("# a note\n", file = other, append = TRUE)
   now <- open()
-  expect_identical(.spec_now(now$planner)$outputs[["T-ON-1"]]$label, "Two")
+  expect_identical(now$planner$spec$outputs[["T-ON-1"]]$label, "Two")
   expect_identical(now$planner$outputs$description[now$planner$outputs$output_id == "T-ON-1"], "Two")
   # the state written while it was read: not the one remembered
   fresh()

@@ -319,7 +319,6 @@
 # the programs and specs made in memory: not those of the series as they were
 .trial_forget_programs <- function() {
   .code_spec_cache$key <- NULL
-  .spec_sync_cache$out <- NULL
   rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
 }
 
@@ -422,16 +421,9 @@
   invisible(.trial_state(study, id))
 }
 
-# The planner a trial is made from: its object with every unsaved edit, the
-# study's fields on the screen too, as a save takes them in (nothing is
-# written to the study)
-.trial_planner <- function(study) {
-  p <- study$planner
-  if (is.null(p$spec)) return(p)
-  meta <- study$meta[.study_fields()]
-  p$spec <- if (identical(.spec_meta(meta), p$spec$meta)) .spec_now(p) else .spec_now(p, meta)
-  p
-}
+# The planner a trial is made from: with the study's fields on the screen, as a
+# save takes them in (nothing is written to the study)
+.trial_planner <- function(study) .spec_put_study(study$planner, study$meta[.study_fields()])
 
 # What a trial takes from the study's definition: the programs' texts and what
 # goes with them.  It takes seconds, so the screen's press has it made in an R

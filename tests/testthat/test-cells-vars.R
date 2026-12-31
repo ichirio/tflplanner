@@ -259,7 +259,7 @@ test_that("the plan_cells card of a style file: no arguments, a flow content, th
   skip_on_cran()
   p0 <- cells_sample()$planner
   with_text <- function(lines) {
-    p <- .spec_ensure(p0)
+    p <- p0
     p$spec$text[[.study_table_style(p)$rel]] <- lines
     p
   }

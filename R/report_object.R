@@ -15,7 +15,6 @@
 # The attributes `f` leaves on the draft are the result's.
 .ard_edit <- function(x, id, f) {
   if (!is.null(attr(x, "ard_draft"))) return(f(x))
-  x <- .spec_in_step(x)
   y <- x
   for (s in .ard_item_sheets()) y$ard[[s]] <- .ard_rows_of(x$ard[[s]], id)
   attr(y, "ard_draft") <- id
@@ -45,7 +44,6 @@
 # is another now (the list on the screen shows the report's; the view and the
 # base agree after this write, so no later save would mend the line)
 .spec_set_report <- function(x, id, o) {
-  x <- .spec_in_step(x)
   st <- x$spec$study
   was <- x$spec$outputs[[id]]
   set <- .o_population(o, st)

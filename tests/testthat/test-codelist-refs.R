@@ -146,35 +146,24 @@ test_that("a study's list in a report: its rows on open, set_codelist(), the stu
   expect_identical(sheet_rows(p, "codelists", "T1")$value[sheet_rows(p, "codelists", "T1")$variable == "RACE"],
                    c("ASIAN", "WHITE", "BLACK"))
   # the study's lists changed in memory (S8's editor; a defaults.yml read
-  # again): the rows made again, the view and its base alike -- no edit
+  # again): the rows made again
   p <- s$planner
   p$spec$study$codelists$SEX <- c(M = "Men", F = "Women", U = "Unknown")
   p <- .spec_codelist_refs(p)
   cl <- sheet_rows(p, "codelists", "T1")
   expect_identical(cl$value[cl$variable == "SEX"], c("M", "F", "U"))
   expect_identical(cl$label[cl$variable == "SEX"], c("Men", "Women", "Unknown"))
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   # the programs read the rows: the new list
   expect_identical(.study_codelists(p)$label[.study_codelists(p)$variable == "SEX"],
                    c("Men", "Women", "Unknown"))
-  # (no edit of a report: nothing to write)
-  p2 <- .spec_sync(p, p$spec$meta)
-  expect_length(attr(p2, "changed"), 0L)
-  # an edit of the report's own list: its file alone, the reference kept, the
-  # study's lists given to the bridge (no warning) and defaults.yml's text kept
+  # an edit of the report's own list: its file alone, the reference and
+  # defaults.yml's text kept
   p <- set_codelist(s$planner, "T1", data.frame(variable = "RACE", value = "ASIAN", label = "Asian people"))
-  # (written into the object by the edit itself: nothing left for a save to convert)
-  expect_no_warning(p2 <- .spec_sync(p, p$spec$meta))
-  expect_length(attr(p2, "changed"), 0L)
-  y <- p2$spec$text[["spec/outputs/T1.yml"]]
+  y <- p$spec$text[["spec/outputs/T1.yml"]]
   expect_identical(file_codelists(y)$SEX, list(list = "SEX"))
   expect_true(any(grepl("Asian people", y, fixed = TRUE)))
-  expect_identical(p2$spec$text[["spec/defaults.yml"]], s$planner$spec$text[["spec/defaults.yml"]])
-  # the bridge's sheets: the study's lists as tflspec's own sheets give them
-  sh <- .planner_sheets(s$planner, s$meta)
-  expect_identical(sh$study_codelists,
-                   tflspec::tfl_sheets_from_spec(s$planner$spec$study, s$planner$spec$outputs)$study_codelists,
-                   ignore_attr = TRUE)
+  expect_identical(p$spec$text[["spec/defaults.yml"]], s$planner$spec$text[["spec/defaults.yml"]])
   # defaults.yml changed on disk, the study read again: the new rows
   dflt <- file.path(s$path, "spec", "defaults.yml")
   x <- readLines(dflt, encoding = "UTF-8")

@@ -29,7 +29,7 @@ ro_toc_set <- function(p, id) {
 # what every edit owes: the save has nothing left to convert, and the file
 # read anew gives the rows on the screen
 ro_holds <- function(p, id, info = id) {
-  q <- .spec_sync(p, p$spec$meta)
+  q <- p
   expect_identical(ro_file(q, id), ro_file(p, id), label = paste(info, "file after the sync"))
   a <- ro_again(p, id)
   expect_identical(a$spec$outputs[[id]], p$spec$outputs[[id]], label = paste(info, "object"))
@@ -307,18 +307,6 @@ test_that("Undo takes back the form's change alone: the report list's other chan
   expect_identical(set_of(b), set_of(p))
 })
 
-test_that("a sheet's rows go back report by report when they cannot be found one by one", {
-  s <- function(id, v) data.frame(output_id = id, left = v)
-  x0 <- s(c("A", "A", "B"), c("x", "x", "b"))
-  x1 <- s(c("A", "B"), c("new", "b"))
-  now <- s(c("C", "A", "B", "B"), c("c", "new", "b", "typed since"))
-  now$note <- c("n", NA, NA, NA)
-  out <- .form_rows_back(now, x0, x1)
-  expect_identical(out$output_id, c("C", "A", "A", "B", "B"))
-  expect_identical(out$left, c("c", "x", "x", "b", "typed since"))
-  expect_identical(out$note, c("n", NA, NA, NA, NA))
-})
-
 test_that("an analysis's first condition row and call are taken, and its last one goes", {
   p <- ro_study()
   id <- "T-14-1-1"
@@ -345,7 +333,7 @@ test_that("an analysis's first condition row and call are taken, and its last on
 test_that("a TOC taken in again makes no data for a template's report, and takes in the rest", {
   own <- "T-14-1-2"
   tpl <- "T-14-9-1"
-  p <- .spec_in_step(add_output(ro_study(), tpl, "From a template", type = "table", population = "SAF"))
+  p <- add_output(ro_study(), tpl, "From a template", type = "table", population = "SAF")
   o <- p$spec$outputs[[tpl]]
   o$template <- list(name = "tflspec_v1/t_dm_baseline", population = "SAF")
   p <- .spec_set_output(p, tpl, o)
@@ -392,7 +380,7 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   x[at("T-14-1-1") + 3L] <- "    population: SAF   # as in the SAP"
   writeLines(x, f)
   s <- open_study("SAMPLE-01")
-  toc <- function(p) .spec_sync(p, p$spec$meta)$spec$text[["spec/toc.yml"]]
+  toc <- function(p) p$spec$text[["spec/toc.yml"]]
   only <- function(p, new, gone, info) {
     expect_identical(setdiff(toc(p), x), new, label = paste(info, "new"))
     expect_identical(setdiff(x, toc(p)), gone, label = paste(info, "gone"))

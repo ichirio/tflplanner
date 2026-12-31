@@ -178,7 +178,7 @@ test_that("an own list written by the app wins at once; one removed is the study
   # DM: an own list, written into the report's object
   p <- set_codelist(p, "DM", data.frame(variable = "SEX", value = c("M", "F"),
                                         label = c("EditM", "EditF"), order = c("1", "2")))
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM", "SEX"), c("EditM", "EditF"))
   # DM3: the own list removed: the report defines none, so the study's list
@@ -196,10 +196,10 @@ test_that("an own list with no layer behind it, removed, gives no rows and does 
                                                  label = c("A", "B"), order = c("1", "2")))
   p <- save_study(`$<-`(s, "planner", p))$planner
   expect_identical(cl_labels(.study_codelists(p), "DM3", "AGEGR1"), c("A", "B"))
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   own <- sheet_rows(p, "codelists", "DM3")
   p <- .spec_put_codelists(p, "DM3", own[!own$variable %in% "AGEGR1", , drop = FALSE])
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   expect_false("AGEGR1" %in% .study_codelists(p)$variable[.study_codelists(p)$output_id %in% "DM3"])
 })
 
@@ -361,9 +361,6 @@ test_that("the study is saved after an edit, and spec/codelists.yml is left as i
   md5 <- unname(tools::md5sum(cp))
   p <- cl_ahead(o$planner)
   o$planner <- p
-  # the edit taken into the spec (the bridge), then saved
-  y <- expect_no_error(.spec_sync(p, o$meta))
-  expect_identical(unname(tools::md5sum(cp)), md5)
   o2 <- expect_no_error(save_study(o))
   expect_identical(unname(tools::md5sum(cp)), md5)
   # written back from the last save, and a save over the files

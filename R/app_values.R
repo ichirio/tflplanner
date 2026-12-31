@@ -55,23 +55,20 @@
 # planner it was given, and `saved`, the one it made, are the same but for
 # the spec's own records -- its files' text and the sheets they were written
 # from follow an edit only when it is saved; compared as the screens read
-# them (.spec_now()), without the save's stamps.  FALSE when anything else
+# them, without the save's stamps.  FALSE when anything else
 # is new: widths filled in, another's edits merged, a change made outside
 # in a part of the spec that no sheet holds.
-# (`now`: .spec_now(mine), made before the save -- the screens had it then,
-# the save makes its own)
-.save_shows_nothing_new <- function(mine, saved, now = .spec_now(mine)) {
+.save_shows_nothing_new <- function(mine, saved) {
   if (!.same_planner(mine, saved)) return(FALSE)
   # (edits that waited beside the spec and are written now)
   beside <- c("style_edits", "series_edits")
   if (!identical(mine[beside], saved[beside])) return(FALSE)
-  if (is.null(mine$spec) || is.null(saved$spec)) return(identical(mine$spec, saved$spec))
   # (a report whose file is new: some screens read the spec as it is, and
   # had none of it)
   if (!setequal(names(mine$spec$where), names(saved$spec$where))) return(FALSE)
   stamps <- c("created", "updated", "tflplanner")
   view <- function(sp) {
-    sp$base <- sp$meta <- sp$origin <- NULL
+    sp$meta <- sp$origin <- NULL
     if (is.list(sp$study$study)) sp$study$study <- sp$study$study[setdiff(names(sp$study$study), stamps)]
     f <- .study_file()
     if (is.character(sp$text[[f]])) {
@@ -80,7 +77,7 @@
     if (length(names(sp$text))) sp$text <- sp$text[order(names(sp$text))]
     sp
   }
-  identical(view(now), view(saved$spec))
+  identical(view(mine$spec), view(saved$spec))
 }
 
 # Whether two studies are the same but for their planner, the save's list

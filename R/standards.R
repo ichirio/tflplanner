@@ -814,7 +814,6 @@ company_standards <- function(home = tflplanner_home()) {
 #' options(old)
 #' @export
 add_standard_defaults <- function(x, study_id) {
-  x <- .spec_ensure(x)
   std <- .standard_planner(study_id, series = .planner_series(x)$series)$spec$study
   added <- character()
   x <- .spec_study_edit(x, function(st) {
@@ -864,18 +863,10 @@ add_standard_defaults <- function(x, study_id) {
 
 # A new study's planner with its rounding said, in its object: its own, else the
 # company standard's, else tflspec's default (the new study's options.yml always
-# says one, spec 1-1-5).  `meta`: the study's fields, for a planner with no spec yet.
-.new_study_rounding <- function(p, std = company_standards(), meta = NULL) {
-  r <- unname(.forced_rounding_of(p))
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) return(p)
-  p <- .spec_ensure(p, meta)
+# says one, spec 1-1-5).
+.new_study_rounding <- function(p, std = company_standards()) {
+  if (length(p$spec$study$options$rounding)) return(p)
   .spec_set_rounding(p, .std_setting("rounding", default = tflspec::.rounding_default(), std = std))
-}
-
-# the rounding a planner says (its object's, else its view's), NA for none
-.forced_rounding_of <- function(p) {
-  r <- p$spec$study$options$rounding %||% p$study[["rounding"]]
-  if (is.null(r)) NA_character_ else r
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's

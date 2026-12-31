@@ -84,13 +84,40 @@ new_study <- function(study_id, ...) create_study(study_id, series = test_series
 # (a planner of no study bridges with the test series: .planner_series())
 options(tflplanner.series = test_series)
 
-# A study with these rows: `p`, a planner whose rows (sheets, ard, lf, outputs) the test
-# wrote, with the spec those rows say.  The app itself writes the spec, never the rows
-# (#1513); this is the one place where a test goes the other way.
+# A planner with these rows: `p`, a planner whose rows (sheets, ard, lf, outputs, setup) the
+# test wrote, with the spec those rows say, made by tflspec's converter.  The app itself
+# writes the spec, never the rows (#1513); this is the one place where a test goes the other way.
 rows_planner <- function(p) {
-  p$spec <- NULL
-  .spec_ensure(p)
+  o <- p$outputs[names(.empty_outputs())]
+  o$setup_code <- rep(NA_character_, nrow(o))
+  every <- o[NA_integer_, ][1L, ]
+  every$description <- "(every report)"
+  every$setup_code <- p$setup
+  st <- p$spec$study
+  sheets <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()), unique(unlist(.study_keys)))),
+                 planner = rbind(every, o), ard = p$ard, listing = p$lf, figures = p$fig_designs %||% list(),
+                 study = list())
+  if (length(st$options$tokens)) sheets$study_options <- list(tokens = st$options$tokens)
+  dir <- withr::local_tempdir()
+  root <- .series_copy_root(dir)
+  dir.create(root, recursive = TRUE)
+  s <- .planner_series(p)
+  file.copy(s$from, root, recursive = TRUE)
+  tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, series = s$series)
+  # (what is the study's own, not its rows': as the planner has it)
+  own <- names(p$spec$text)[!grepl("^spec/(outputs/|toc[.]yml|data[.]yml)", names(p$spec$text))]
+  for (f in own) writeLines(p$spec$text[[f]], file.path(dir, f), useBytes = TRUE)
+  p$spec <- .spec_load(.spec_view_dir(dir))
+  .spec_of_fields(p, list())
 }
+
+# The planner's rows are the view of its object: made from it anew, they are the same
+expect_view_of_spec <- function(p, info = NULL) {
+  v <- .planner_from_spec(p$spec$study, p$spec$outputs)
+  expect_null(.body_changed_reports(.planner_body(p), .planner_body(v), own = TRUE), info = info)
+}
+# a report's object (`p$spec$outputs`)
+.spec_output <- function(p, output_id) p$spec$outputs[[output_id]]
 
 # A table with the least content a program can be written from: its ARD normalized, its table_plan()
 with_plan <- function(p, id, cols = "TRTA") {

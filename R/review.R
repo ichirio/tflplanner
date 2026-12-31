@@ -72,8 +72,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
       facts$ard <- a
     }
   }
-  # (all that follows reads one definition: the view with its spec in step)
-  p <- study$planner <- .review_in_step(study$planner)
+  p <- study$planner
   # (the same definition, facts and files as last time -- a save, its status
   # refreshed -- the same rows, #417)
   key <- .review_key(p, facts, study$path)
@@ -83,10 +82,10 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     .review_memo$planner_r <- r0
     r0
   }
-  # (a study whose files did not read is open as last saved, its planner
-  # without a spec: a figure's template and content are in the spec alone,
-  # so "nothing makes it" is not said from files that were not read)
-  if (identical(study$spec$status, "invalid") && is.null(p$spec)) {
+  # (a study whose files did not read, open with the rows of its last save
+  # (.study_from_state()): a figure's template and content are in
+  # the spec alone, so "nothing makes it" is not said from files not read)
+  if (isTRUE(p$spec$unread)) {
     r <- r[!(r$rule %in% "R06" & r$sheet %in% "design"), , drop = FALSE]
   }
   more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study), .rule_p03(study),
@@ -105,23 +104,13 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   r
 }
 
-# The planner with its view's edits in its spec, as a save takes them in: the
-# definition reviewed is the same before the save and after it.  A view the
-# bridge cannot write (an edit half made) is reviewed as it is: the rules say
-# what is wrong with it.  A planner with no study spec, or none to compare its
-# view with, too
-.review_in_step <- function(p) {
-  if (!inherits(p$spec$study, "tfl_study_spec") || is.null(p$spec$base)) return(p)
-  tryCatch(.spec_in_step(p), error = function(e) p)
-}
-
 # All .review_planner() reads, what its kept rows are compared by:
 #   the view: its sheets (the reports, the sets, the datasets, the code lists,
 #     the ARD's, the listings') and the study's settings
 #   the spec: the reports' files and the study's (study.yml, data.yml,
 #     defaults.yml, options.yml, toc.yml) and an edit of the series not saved.
-#     In step with the view, so without what a save alone changes: its stamps,
-#     the files' text, the base, the names before.  Of the study's fields and
+#     Without what a save alone changes: its stamps, the files' text, the names
+#     before.  Of the study's fields and
 #     tokens only whether they have a value: a title of nothing else is none (R01)
 #   the facts: of the data files and of the reports' ARDs
 #   the files: the study's own templates and its copy of its series (templates,
@@ -134,12 +123,10 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   if (is.null(env)) return(NULL)
   sp <- p$spec
   body <- .planner_body(p)
-  if (!is.null(sp$base) && identical(body, sp$base)) {
-    fields <- sp$study$study[intersect(.study_fields(), names(sp$study$study))]
-    sp <- list(study = .program_key_spec_study(sp$study, with_dir = TRUE),
-               fields = .program_key_tokens(fields), outputs = sp$outputs,
-               series = sp$text[vapply(names(sp$text), function(r) identical(.spec_part(r)$kind, "series"), NA)])
-  }
+  fields <- sp$study$study[intersect(.study_fields(), names(sp$study$study))]
+  sp <- list(study = .program_key_spec_study(sp$study, with_dir = TRUE),
+             fields = .program_key_tokens(fields), outputs = sp$outputs,
+             series = sp$text[.is_series_file(names(sp$text))])
   list(body, sp, facts, .study_series_md5(root), getOption("tflplanner.series"), env, tflplanner_language())
 }
 
@@ -991,7 +978,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   }
 }
 
-# The same from the sheets alone, for a planner with no spec: the study's
+# The same from the sheets alone, for a study whose files do not read: its
 # header or titles band prints {OUTPUT_TITLE} and the report has one.  The
 # bands are read once and the spec object made once (at most), not per
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's

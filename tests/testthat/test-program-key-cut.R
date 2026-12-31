@@ -25,7 +25,7 @@ test_that("a report added before another, or a row added to one, leaves the othe
   q <- add_output(add_output(add_output(new_planner(), "T-A", description = "A", type = "table"),
                              "T-B", description = "B", type = "table"),
                   "T-0", description = "0", type = "table")
-  q <- .set_list_order(.spec_ensure(q), c("T-0", "T-A", "T-B"))
+  q <- .set_list_order(q, c("T-0", "T-A", "T-B"))
   q <- .spec_set_item(q, "T-0", "table_plan", one)
   q <- .spec_set_item(q, "T-B", "table_plan", one)
   expect_identical(q$sheets$tables$output_id, c("T-0", "T-B"))
@@ -34,22 +34,17 @@ test_that("a report added before another, or a row added to one, leaves the othe
   expect_identical(.program_def_md5(q, "T-B"), b0)
 })
 
-test_that("one report edited ahead of the spec: the others' keys stay in step (#1203 G3)", {
+test_that("one report edited: the others' keys stay (#1203 G3)", {
   skip_on_cran()
   local_home()
   p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
   s <- suppressMessages(new_study("KEY1", planner = p))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   b0 <- .program_def_md5(p, "T-B")
   a0 <- .program_def_md5(p, "T-A")
   q <- set_page_cell(p, "page", "paper_size", "T-A", "a4")
-  expect_identical(.program_in_step(q), "T-A")
   expect_identical(.program_def_md5(q, "T-B"), b0)
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
-  # (the study's rows ahead: none in step)
-  r <- q
-  r$study[1L] <- paste0(r$study[1L], "x")
-  expect_false(.program_in_step(r))
 })
 
 test_that("a report's program key reads its own TOC entry only (#1203 G3)", {
@@ -89,7 +84,7 @@ test_that("the same study in another folder: the same definition", {
   local_home()
   p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
   s <- suppressMessages(save_study(suppressMessages(new_study("KEY9", planner = p))))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   moved <- file.path(withr::local_tempdir(), "moved")
   dir.create(moved)
   expect_true(file.copy(s$path, moved, recursive = TRUE))
@@ -118,7 +113,7 @@ test_that("a record made with the study's folder in the key counts as today's", 
   local_home()
   p <- add_output(new_planner(), "T-A", type = "table")
   s <- suppressMessages(save_study(suppressMessages(new_study("KEY8", planner = p))))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   .with_study_context(s$path, {
     f <- file.path(s$path, study_layout()[["programs_tfl"]], report_info(p, "T-A")$program)
     chk <- .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8"))

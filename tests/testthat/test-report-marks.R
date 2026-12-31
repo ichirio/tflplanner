@@ -115,41 +115,6 @@ test_that("a change of anything shared works out every row", {
   }), what = "a comparison that stops")
 })
 
-test_that("the base kept for a report's next edit gives what a new one gives", {
-  skip_on_cran()
-  local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
-  p <- s$planner
-  n <- 0L
-  real <- .spec_bridge
-  testthat::local_mocked_bindings(.spec_bridge = function(...) {
-    n <<- n + 1L
-    real(...)
-  })
-  clear <- function() rm(list = ls(.spec_cut_cache), envir = .spec_cut_cache)
-  id <- p$outputs$output_id[1L]
-  sync <- function(p) .spec_sync_run(p, p$spec$meta, only = id)
-  k <- 1L
-  clear()
-  for (i in 1:3) {
-    p$outputs$description[k] <- paste("Title", i)
-    n <- 0L
-    got <- sync(p)
-    expect_identical(n, if (i == 1L) 2L else 1L)
-    clear()
-    want <- sync(p)
-    expect_identical(got$spec[c("outputs", "text", "where")], want$spec[c("outputs", "text", "where")])
-    expect_identical(attr(got, "changed"), attr(want, "changed"))
-  }
-  # the series' copy changed: bridged again
-  f <- list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L]
-  Sys.setFileTime(f, Sys.time() + 60)
-  p$outputs$description[k] <- "Title 4"
-  n <- 0L
-  sync(p)
-  expect_identical(n, 2L)
-})
-
 test_that("a pass that could not read a run's record is not kept", {
   skip_on_cran()
   local_home()

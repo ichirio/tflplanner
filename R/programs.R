@@ -484,8 +484,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # ---- the report programs are made by tflspec (tflspec#910, G5-1c) ----------
 #
 # tflplanner reads a report's values from the planner -- its sheets, its
-# figure design, its own code, its YAML spec when the view is in step with
-# it -- and tflspec makes the program's text from them
+# figure design, its own code, its YAML spec
+# -- and tflspec makes the program's text from them
 # (tflspec::tfl_report_program(); the ARD programs: tfl_ard_program()).
 
 # A report's program, or its data part (`part = "data"`), made by tflspec
@@ -590,7 +590,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
       .adata_datasets(ad, i, x$ard$populations)))))
     out$fig_codelists <- function() .fig_codelists(x, output_id)
     out$size <- function() .fig_size_of(x, output_id)
-    # (written from the sheets -- no spec, or edits it has not taken in --
+    # (written from the sheets -- a study whose files do not read --
     # the figure's analysis set is still its data's `population:` as the
     # one reader says it, report_population(): tflspec makes its subjects
     # from it; A2-2)
@@ -699,90 +699,20 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # ---- the programs from the YAML spec's items (#411) -------------------------
 
-# The study's spec as the programs are written from it: the planner's own
-# when the view is in step with it (a study opened or saved: what
-# save_study() writes the programs from); else, when the view has edits
-# the spec has not taken in yet, the spec the bridge writes from the view
-# (into a temporary study that holds the study's copy of its series, as
-# .spec_sync() does): one report, one program, whichever the view -- the
-# page of a report's template chain and its own page come from the spec
-# (PR-3b).  NULL -- the programs are written from the sheets -- when the
-# planner has no study spec (a new study not yet saved, the company
-# standards, workbooks) or the bridge cannot write the view.  Kept for the
-# next report of the same planner (writing every report's program,
-# study_status()); a bridged spec's folder is removed when it is replaced.
+# The study's spec as the programs are written from it: the planner's, or a
+# trial run's made from the series card's unsaved values (R/trial_run.R), its
+# study's page text as the sheets' cells mean it.  Kept for the next report of
+# the same planner (writing every report's program, study_status()).
 .code_spec_cache <- new.env()
 .code_spec <- function(x) {
-  # (a study's spec is a tfl_study_spec, also with no report yet; anything
-  # else is written from the sheets)
-  if (is.null(x$spec) || !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
-  if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) {
-    return(.code_spec_cache$spec)
-  }
-  body <- .planner_body(x)
-  ahead <- is.null(x$spec$base) || !identical(body, x$spec$base)
-  # (a view ahead by the study's own settings alone -- the ADaM levels, the
-  # treatment variable: .planner_core(), #738 -- is the spec as a save takes
-  # it in, study.yml alone: no report bridged again)
-  own <- ahead && !is.null(x$spec$base) &&
-    identical(.planner_core(body), .planner_core(x$spec$base))
-  # (a trial run made from the series card's unsaved values: the spec of the
-  # mirror R/trial_run.R made; a view ahead of its spec is bridged whole from
-  # the copy of the series with those values)
-  spec <- if (!ahead && !is.null(.series_override$spec)) .series_override$spec else if (!ahead) x$spec else {
-    s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
-    # (a view ahead by some reports' own rows alone: those reports bridged
-    # alone, .spec_sync(only =) -- an edit of one report bridged the whole
-    # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
-    # cannot hold)
-    if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
-      ids <- .spec_ahead_reports(x)
-      if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
-                                     error = function(e) NULL)
-    }
-    # (a trial run made from the series card's unsaved values: the view
-    # bridged whole, from its copy of the series, R/trial_run.R)
-    if (inherits(s$study, "tfl_study_spec") && is.null(.series_override$root)) s else .code_spec_bridged(x)
-  }
-  # (the study's page text as its sheets' cells mean it)
-  if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
-  was <- .code_spec_cache$dir
-  if (!is.null(was) && !identical(was, attr(spec, "bridged"))) unlink(was, recursive = TRUE)
-  .code_spec_cache$key <- x
+  # (the files of a study that do not read: its programs' rows are all there is)
+  if (is.null(x$spec) || isTRUE(x$spec$unread)) return(NULL)
+  if (identical(.code_spec_cache$key, x$spec)) return(.code_spec_cache$spec)
+  spec <- .series_override$spec %||% x$spec
+  spec$study <- .study_page_text(spec$study)
+  .code_spec_cache$key <- x$spec
   .code_spec_cache$spec <- spec
-  .code_spec_cache$dir <- attr(spec, "bridged")
   spec
-}
-
-# The spec of a view ahead of its study's spec, as the bridge writes it
-# (.spec_sync_run()'s inputs: the study's page style, code lists and
-# company tokens, its copy of its series), read from the bridge's folder;
-# attribute `bridged`: that folder.  NULL when the bridge stops.
-.code_spec_bridged <- function(x) {
-  sp <- x$spec
-  # (a spec read with no study fields given, .planner_from_yaml() or
-  # .spec_rebase() with none: its study.yml's -- else {STUDY_ID} ... have
-  # no value in the programs)
-  meta <- sp$meta
-  if (is.null(meta) || all(vapply(meta, function(v) all(is.na(v)), NA))) {
-    meta <- sp$study$study
-  }
-  now <- tryCatch(.spec_bridge(.planner_body(x), meta, sp$study$study$settings$style,
-                               sp$study$codelists %||% list(), sp$study$options$tokens,
-                               .planner_series(x)),
-                  error = function(e) NULL)
-  if (is.null(now)) return(NULL)
-  new <- tryCatch(.spec_load(now$dir), error = function(e) NULL)
-  if (is.null(new) || !inherits(new$study, "tfl_study_spec")) {
-    unlink(now$dir, recursive = TRUE)
-    return(NULL)
-  }
-  # (a `program:` the study's file says -- the retired default too, which the view shows as a
-  # blank row, so the bridge does not write it -- is the object's: one report, one program by
-  # either path.  `[["program"]]`: `$program` would take `program_dir`)
-  new$study$study$settings[["program"]] <- sp$study$study$settings[["program"]]
-  attr(new, "bridged") <- now$dir
-  new
 }
 
 # A report as its file says it, with the study's spec: list(output,
@@ -839,7 +769,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # The text of a page's lines and tokens as the sheets' cells mean it (the
-# bridge from the sheets passes a cell through as it is): a quoted cell is
+# sheets pass a cell through as it is): a quoted cell is
 # its text, spaces kept ("  Indented"), and a written \n a line break -- what
 # tflspec reads a sheet's text cell as
 .page_sheet_text <- function(pg) {
@@ -921,7 +851,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     d <- x$sheets[[sh]]
     !is.null(d) && any(is.na(d$output_id))
   }
-  # (with no spec, no copy of a series says a font: the sheets hold reports
+  # (files that do not read: no copy of a series says a font: the sheets hold reports
   # only, tflspec#1078 -- the study's tokens are its only rows)
   study_rows("tokens") || study_rows("header") || study_rows("footer")
 }

@@ -6,7 +6,7 @@
 html <- function(...) as.character(htmltools::tagList(...))
 # (the spec in step with its view, as a study opened: the items read from it)
 sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 fns_of <- function(items) vapply(items, function(it) it$fn, "")
 item <- function(items, fn) items[[match(fn, fns_of(items))]]

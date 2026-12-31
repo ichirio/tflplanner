@@ -178,11 +178,11 @@
 
 # ---- reading ---------------------------------------------------------------
 
-# The spec with the view's edits in it, made when the planner has none
+# The planner's spec, with the Page tab's unsaved edits (NULL: no planner, or
+# one whose files do not read)
 .pgs_spec <- function(p) {
-  if (is.null(p)) return(NULL)
-  sp <- tryCatch(.spec_now(.spec_ensure(p)), error = function(e) NULL)
-  if (is.null(sp) || !inherits(sp$study, "tfl_study_spec")) return(NULL)
+  sp <- p$spec
+  if (!inherits(sp$study, "tfl_study_spec")) return(NULL)
   # (the Page tab's unsaved edits of the study's style definitions)
   sp$style_edits <- p$style_edits
   sp
@@ -662,9 +662,6 @@
 # set of defaults.yml; Standard: the study's default one) with the study's
 # tokens (study.yml), and the view's rows of it made again
 .pgs_write <- function(p, target, page) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   if (!length(page)) page <- NULL
   sp <- p$spec
   sp$style_edits <- p$style_edits
@@ -743,12 +740,11 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 }
 
 # One study part's (or several parts') file written from the spec's object
-# (`sp$study[[part]]`, changed by the caller: `sp <- .spec_now(p)`), as the lines
+# (`sp$study[[part]]`, changed by the caller), as the lines
 # of what changed -- study.yml's keys the writer does not write kept as they are
 # (.keep_study_yml_keys()), data.yml and options.yml line by line as toc.yml is,
 # every comment as it was (R/study_object.R) -- and the view's study rows of
-# every sheet made again from the object, and the base with them
-# (.spec_view_study(): the study row, the setup code, the ARD's datasets,
+# every sheet made again from the object (.spec_view_study(): the study row, the setup code, the ARD's datasets,
 # populations and study sheets, the tokens), as .spec_view_output() does for a
 # report; then the report sheets' study rows (blank and @<configuration>).
 .spec_set_study_part <- function(p, part = .study_object_parts) {
@@ -759,7 +755,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     rel <- if (identical(k, "study")) .study_file() else tflspec::.study_path(k)
     old <- sp$text[[rel]]
     lines <- .study_object_lines(sp$study, k, old = old)
-    if (identical(k, "study") && length(old)) lines <- .keep_study_yml_keys(lines, old)$lines
+    if (identical(k, "study") && length(old)) lines <- .keep_study_yml_keys(lines, old)
     sp$text[[rel]] <- if (identical(k, "options") && !length(.options_kept(sp$study$options, sp$study$options))) {
       # (no rounding and no company tokens: no options.yml)
       NULL
@@ -804,10 +800,9 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   unique(attr(study, "defaults_stopped"))
 }
 
-# spec/options.yml as the bridge gives it (`now`: the rounding, the study
-# sheet's key) with the rest of the spec's (`spec`): the company tokens and
-# rtfreporter's and tflspec's `options:` (PR-3a), which the sheets do not
-# hold (canon 12-01).  NULL: nothing to write.
+# spec/options.yml with the rounding of `now` and the rest of `spec`'s: the
+# company tokens and rtfreporter's and tflspec's `options:` (PR-3a).  NULL:
+# nothing to write.
 .options_kept <- function(now, spec) {
   x <- c(now["rounding"], spec[setdiff(names(spec), "rounding")])
   x <- x[!vapply(x, function(v) is.null(v) || !length(v), NA)]
@@ -825,8 +820,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # it did not write is gone (the study has none now), unless `keep` names
 # it (the read stopped on it: .defaults_stopped()).
 # A block of `old` that `lines` has too, not one of the writer's own keys,
-# is the old one: a writer may write it -- the bridge writes the study's
-# code lists -- but `old` (the spec's text) is the newer (an unsaved ADaM
+# is the old one: a writer may write it, but `old` (the spec's text) is the newer (an unsaved ADaM
 # levels block) and has its comments and form.  The kept blocks keep
 # their old order and go before the page sets and the step blocks
 # (styles, data, content, page), the whole study's things first (canon
@@ -872,7 +866,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     old <- sheet_rows(p, s, NA_character_)
     if (!identical(no_id(old), no_id(new))) p <- set_sheet_rows(p, s, NA_character_, no_id(new))
   }
-  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
 }
 
@@ -1055,8 +1048,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (identical(paste0(ch$series, "/", paste(parts, collapse = "+")), new)) return(p)
   tp$name <- new
   o["template"] <- list(tp)
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
   .spec_set_output(p, id, o, page_only = TRUE)
 }
 

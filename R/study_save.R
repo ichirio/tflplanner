@@ -120,7 +120,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
-  study$planner <- p <- .spec_put_study(p, meta)
+  p <- .spec_put_study(p, meta)
+  # (a study.yml that is written anyway says the study's two places too)
+  if (!identical(p$spec$text[[.study_file()]], .study_yml_lines(file.path(root, .study_file())))) {
+    p$spec <- .study_places(p$spec)
+  }
+  study$planner <- p
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   # (an import's was read with the copy it brings, `first`)
@@ -128,7 +133,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (what it found of each program, for what is written below)
   looked <- NULL
   if (hold) {
-    study <- .hold_back(study, meta)
+    study <- .hold_back(study)
     looked <- study$looked
     study$looked <- NULL
     p <- study$planner
@@ -303,7 +308,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   view <- function(p) {
     sp <- p$spec
     if (!is.null(sp)) {
-      sp <- sp[c("base", "where", "outputs", "study")]
+      sp <- sp[c("where", "outputs", "study")]
       sp$study$dir <- NULL
       sp$study$study[c("created", "updated", "tflplanner")] <- NULL
     }
@@ -320,7 +325,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # a shared thing changed for (a set, a dataset, a code list, a setting, a template).
 # (attribute `due`: what .program_due() said of each)
 .programs_refused <- function(p, root, ids = all) {
-  # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
+  # safe: only which reports there are is read
   all <- p$outputs$output_id
   due <- list()
   why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
@@ -332,20 +337,16 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   structure(Filter(Negate(is.null), why), due = due)
 }
 
-# The study, its spec in step with its view (`meta`: the fields it is saved with),
-# with each changed report whose program cannot be written as its file has it (one
+# The study with each changed report whose program cannot be written as its file has it (one
 # that is new: without it), so that the others are saved.
 # `held`: list(why = the errors, by the reports' ids; units, ids, renamed = what
 # was held, for .put_units()).  When the error is not of a changed report alone,
 # or nothing else changed, the save stops with it.
 # `unwritten`: the errors of the reports whose program cannot be written as their
 # files are either: no doing of this save, so their programs stay as they are
-.hold_back <- function(study, meta) {
+.hold_back <- function(study) {
   root <- study$path
-  p <- .spec_in_step(study$planner, meta)
-  sp <- p$spec
-  # (one with no spec yet is written whole, .save_yaml_spec())
-  if (!is.null(study$planner$spec$base)) study$planner <- p
+  p <- study$planner
   why <- .programs_refused(p, root)
   if (!length(why)) {
     study$looked <- list(p = p, due = attr(why, "due"))
@@ -355,7 +356,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   on_file <- tryCatch(.spec_load(root), error = function(e) stop(why[[1L]]))
   file_meta <- .read_meta(root)
   there <- tryCatch(.study_units(list(meta = file_meta), on_file), error = function(e) stop(why[[1L]]))
-  now <- .study_units(study, sp)
+  now <- .study_units(study)
   renamed <- .renames(p)
   changed <- .changed_units(there, now)
   whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)

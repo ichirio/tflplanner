@@ -74,8 +74,7 @@
 # (.cl_open_rows()).
 .spec_put_codelists <- function(p, id, rows) {
   .stop_part(id)
-  p <- .spec_ensure(p)
-  o <- .spec_output(p, id)
+  o <- p$spec$outputs[[id]]
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
   # (a cell cleared in a grid comes as "": no variable, no value)
   for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA

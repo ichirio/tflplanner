@@ -147,7 +147,6 @@ test_that("a change only the spec holds is something new", {
   q <- p
   q$spec$study$study$updated <- "2030-01-01"
   q$spec$meta$tflplanner <- "0"
-  q$spec$base <- NULL
   expect_true(.save_shows_nothing_new(p, q))
   # a line in a file no sheet holds: seen (the definition's text is shown)
   q <- p
@@ -157,7 +156,7 @@ test_that("a change only the spec holds is something new", {
   # a report whose file the spec had not
   q <- p
   q$spec$where <- q$spec$where[-1L]
-  expect_false(.save_shows_nothing_new(q, p, .spec_now(p)))
+  expect_false(.save_shows_nothing_new(q, p))
   q <- p
   q$outputs$description[1L] <- "Another"
   expect_false(.save_shows_nothing_new(p, q))

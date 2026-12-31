@@ -194,7 +194,7 @@
     # (a table with no table_plan() of its own yet: a new one)
     # (a part: its cards as they are, none put on)
     bform$fresh <- if (part) FALSE else {
-      o <- tryCatch(.spec_output(shiny::isolate(rv$p), id), error = function(e) NULL)
+      o <- shiny::isolate(rv$p)$spec$outputs[[id]]
       tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
       # (a table whose content has a card of the plan's is defined, with or
       # without a table_plan(): its cards are its own -- a report written

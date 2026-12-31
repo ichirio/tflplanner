@@ -468,7 +468,7 @@ test_that("ahead of the marks at an opening one report's work at a time is done,
   skip_on_cran()
   local_home()
   s <- suppressMessages(create_sample_study(run = FALSE))
-  ids <- names(.spec_now(s$planner)$outputs)
+  ids <- names(s$planner$spec$outputs)
   .cl_memo$reports <- list()
   .ard_hash_cache$of <- NULL
   n <- .cl_memo$made

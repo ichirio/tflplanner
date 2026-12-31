@@ -266,9 +266,9 @@ test_that("an edit of a page definition or a series value leaves the tables not 
   p <- open_study("SAMPLE-01")$planner
   q <- .pgs_set_arg(p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", 0.6)
   expect_identical(names(q$style_edits), "tflspec_v1/page_small")
-  expect_identical(.planner_body(q), q$spec$base)
+  expect_view_of_spec(q)
   q$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "12"))
-  expect_identical(.planner_body(q), q$spec$base)
+  expect_view_of_spec(q)
   # ... and the study is unsaved all the same
   expect_true(.unsaved(list(planner = q, meta = list()), list(planner = p, meta = list())))
 })

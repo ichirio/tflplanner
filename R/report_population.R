@@ -497,7 +497,6 @@ set_report_population <- function(x, output_id, population) {
 # report's of none, its data of all subjects that take theirs from no row.
 .report_set_on_rows <- function(x, output_id, population) {
   if (!population %in% x$ard$populations$population_id) return(NULL)
-  x <- .spec_in_step(x)
   was <- x$spec$outputs[[output_id]]
   if (is.null(was)) return(NULL)
   # (a listing's data are in its file, not among the view's analysis data)
@@ -593,7 +592,6 @@ set_report_population <- function(x, output_id, population) {
 # report's --, nor where its template needs one: a stop with the reason, the
 # report as it was.
 .none_check <- function(x, id) {
-  x <- .spec_in_step(x)
   o <- x$spec$outputs[[id]]
   study <- x$spec$study
   old <- .o_population(o, study)

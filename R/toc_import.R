@@ -269,8 +269,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 }
 
 # A report's label now (NA: none), and set (the TOC's first title, as the
-# title lines follow the TOC): the report list's description, which the
-# bridge writes as the report's `label:` and its TOC line's
+# title lines follow the TOC): the report list's description, which is
+# the report's `label:` and its TOC line's
 .report_label_now <- function(x, id) {
   v <- as.character(x$outputs$description[match(id, x$outputs$output_id)])[1L]
   if (is.na(v) || !nzchar(trimws(v))) NA_character_ else v
@@ -382,7 +382,6 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 .toc_template_footnotes <- function(x, id) {
   none <- data.frame(line = character(), text = character(), norm = character(),
                      gone = logical(), stringsAsFactors = FALSE)
-  if (is.null(x$spec)) return(none)
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(none)
   layers <- tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
@@ -416,7 +415,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # The lines of a report's footer (its own and its layers') that hold text, as
 # .toc_fn_norm() gives them; none when the planner has no definition to read
 .toc_footer_norm <- function(x, id) {
-  sp <- if (!is.null(x$spec)) .pgs_spec(x)
+  sp <- .pgs_spec(x)
   d <- if (!is.null(sp)) tryCatch(.pgs_lines(sp, id, "footer"), error = function(e) NULL)
   if (!NROW(d)) return(character())
   norm <- apply(d[!d$omitted, .toc_cells, drop = FALSE], 1L, .toc_fn_norm)
@@ -439,7 +438,6 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # ... and the sheet numbers of those lines: `first` 1 to n, `last` ending at 99
 .toc_fixed_numbers <- function(x, id) {
   none <- list(first = integer(), last = integer())
-  if (is.null(x$spec)) return(none)
   sp <- .pgs_spec(x)
   layers <- if (!is.null(sp)) tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
   if (is.null(layers)) return(none)
@@ -770,7 +768,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # its remark, the report's own `note:`; one written here stays
   if ("note" %in% names(spec$report)) for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
     v <- spec$report$note[match(id, spec$report$output_id)]
-    o <- .spec_output(x, id)
+    o <- x$spec$outputs[[id]]
     if (.is_blank(v) || !(.is_blank(o$note %||% NA) || identical(o$note, last[[id]]$note))) next
     o$note <- v
     x <- .spec_set_output(x, id, o)

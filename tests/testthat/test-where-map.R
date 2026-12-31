@@ -600,7 +600,7 @@ test_that("save, then the same condition applied again, then only the value, wit
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   save_p <- function(p) { s$planner <<- p; s <<- suppressMessages(save_study(s, home = home)); s$planner }
-  sync <- function(p) suppressMessages(.spec_sync(p, p$spec$meta))
+  sync <- function(p) suppressMessages(p)
   txt <- function() paste(where_report_text(s, "T-14-3-1"), collapse = "\n")
   set <- function(p, w, ...)
     set_analysis_data(p, "T-14-3-1", "adae_z", from = "ADAE", subjects_in = "adsl_saf", where = w, ...)
