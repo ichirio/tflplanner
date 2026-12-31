@@ -442,7 +442,7 @@
 # .study_of_state()) give, read with the copy as it is now
 .copy_reports <- function(was) {
   was$planner <- .view_of_copy(was$planner, was$path)
-  behind <- .with_study_context(was$path, .programs_behind(was, as.character(names(was$planner$spec$outputs))))
+  behind <- .with_study_context(was$path, .programs_behind(was, output_ids(was$planner), shared = FALSE))
   unique(unlist(lapply(behind, function(x) if (x$state != "kept") x$id)))
 }
 

@@ -108,8 +108,8 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 #   the spec: the reports' files and the study's (study.yml, data.yml,
 #     defaults.yml, options.yml, toc.yml) and an edit of the series not saved.
 #     Without what a save alone changes: its stamps, the files' text, the names
-#     before.  Of the study's fields and
-#     tokens only whether they have a value: a title of nothing else is none (R01)
+#     before.  Of the study's fields only whether they have a value: a title of
+#     nothing else is none (R01)
 #   the facts: of the data files and of the reports' ARDs
 #   the files: the study's own templates and its copy of its series (templates,
 #     styles, methods, statistics, R/)
@@ -122,7 +122,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   sp <- p$spec
   fields <- sp$study$study[intersect(.study_fields(), names(sp$study$study))]
   sp <- list(study = .program_key_spec_study(sp$study, with_dir = TRUE),
-             fields = .program_key_tokens(fields), outputs = sp$outputs,
+             fields = .program_key_tokens(fields), tokens = sp$study$study$tokens, outputs = sp$outputs,
              series = sp$text[.is_series_file(names(sp$text))])
   list(sp, facts, .study_series_md5(root), getOption("tflplanner.series"), env, tflplanner_language())
 }

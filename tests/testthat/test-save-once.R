@@ -144,7 +144,7 @@ test_that("two planners are the same for the programs but for the save's own rec
   p <- once_study(local_home())$planner
   expect_false(.same_for_programs(NULL, p))
   q <- p
-  q$spec$text <- q$spec$origin <- q$spec$copy <- NULL
+  q$spec$text <- q$spec$origin <- NULL
   q$spec$study$study$updated <- "another"
   attr(q, "changed") <- "a file"
   expect_true(.same_for_programs(p, q))

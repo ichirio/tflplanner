@@ -143,10 +143,12 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   tflspec::tfl_sheets_from_spec(st, list(), groups = c(groups, "study"))
 }
 .rv_study_rows <- function(st, back) {
-  # the study's keys: where its files go is the layout's; study.yml's settings
-  # no sheet holds (the treatment variable, the missing SD) as they are there
+  # the study's keys: where its files go is the layout's unless study.yml says
+  # it; its settings no sheet holds (the treatment variable, the missing SD)
+  # as they are there
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
   study <- stats::setNames(rep(NA_character_, length(keys)), keys)
+  study[.study_keys$report] <- .study_folders()
   said <- back$table$study
   said <- said[said$key %in% keys & !is.na(said$value), , drop = FALSE]
   study[said$key] <- said$value
@@ -154,7 +156,6 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     v <- st$study$settings[[k]]
     if (length(v) == 1L && !is.na(v) && (k %in% .study_settings_blank_ok || nzchar(as.character(v)))) study[[k]] <- as.character(v)
   }
-  study[.study_keys$report] <- .study_folders()
   frames <- function(names, from, read) lapply(stats::setNames(nm = names), function(s) read(from[[s]], s))
   lf <- .empty_lf()
   given <- intersect(.lf_sheet_names, names(back$listing))
@@ -187,8 +188,13 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 
 # Stops, or warns, with what tflspec says of the definition of the study's data
 # and of the analyses (and figures) of the reports `ids`: a contradiction found
-# as a file is read or an edit is made.  The table sheets, slow, are not asked for
+# as a file is read or an edit is made; and with what it says of the definitions
+# of their templates (a study's copy of an older version: the page offers to renew
+# it).  The table sheets, slow, are not asked for
 .rv_check <- function(p, ids = names(p$spec$outputs)) {
+  dir <- p$spec$study$dir
+  def <- .tflspec_fn(".tpl_def")
+  for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(o$template$name, dir)
   m <- .rv_made(p$spec)
   .rv_study(m)
   fig <- ids[vapply(p$spec$outputs[ids], function(o) identical(o$kind, "figure"), NA)]
@@ -196,8 +202,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   .rv_reports(m, fig, "figures")
   said <- m$said
   for (k in .rv_at(m, ids)) said <- c(said, .rv_kept$reports[[k]]$said$ard, .rv_kept$reports[[k]]$said$figures)
-  for (w in said) if (inherits(w, "warning")) warning(w)
-  for (e in said) if (inherits(e, "error")) stop(e)
+  # (as they were said: the warnings, then the error)
+  for (x in said[order(vapply(said, inherits, NA, "error"))]) rlang::cnd_signal(x)
   invisible(p)
 }
 
@@ -313,6 +319,10 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     .rv_kept$reports <- utils::tail(.rv_kept$reports, max(.rv_keep, length(outputs)))
   }
   lapply(kept, function(x) {
+    # (a listing that names no analysis set keeps the subjects of the TOC's)
+    if (identical(x$key[[1L]]$kind, "listing") && NROW(x$groups$report$outputs) && is.na(x$groups$report$outputs$population)) {
+      x$groups$report$outputs$population <- as.character(x$key[[2L]]$population %||% NA)[1L]
+    }
     g <- unname(x$groups[groups])
     part <- function(k) unlist(lapply(g, `[[`, k), recursive = FALSE)
     list(sheets = part("sheets"), ard = part("ard"), lf = part("lf"),
