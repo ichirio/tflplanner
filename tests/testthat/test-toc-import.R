@@ -586,26 +586,28 @@ test_that("a study whose last TOC was taken in before the label was kept keeps i
 test_that("everything a TOC gave a report is there after a save and an open, a second TOC's too", {
   f <- tempfile(fileext = ".csv")
   toc <- function(rows) {
-    writeLines(c("No.,Kind,Title,Population,Footnote,Program,File,Section,Datasets", rows), f)
+    writeLines(c("No.,Kind,Title,Population,Footnote,Program,File,Section,Datasets,Remarks", rows), f)
     tflspec::tfl_read_toc(f, map = c(toc_map[names(toc_map) != "footnote"], footnote = "Footnote", program = "Program",
-                                     file = "File", section = "Section", datasets = "Datasets"))
+                                     file = "File", section = "Section", datasets = "Datasets", note = "Remarks"))
   }
   has <- function(p, id) {
     i <- match(id, p$outputs$output_id)
     list(list = as.list(p$outputs[i, c("description", "section", "datasets")]),
          type = report_info(p, id)$type, file = p$sheets$report[match(id, p$sheets$report$output_id), c("program", "file")],
-         titles = sheet_rows(p, "titles", id)$center, notes = sheet_rows(p, "footnotes", id)$left,
+         remark = .spec_output(p, id)$note, titles = sheet_rows(p, "titles", id)$center, notes = sheet_rows(p, "footnotes", id)$left,
          entry = lapply(.toc_entries(p)[[id]][sort(names(.toc_entries(p)[[id]]))], unlist))
   }
   s <- toc_study("TOCKEEP")
   s <- open_study("TOCKEEP")
-  sp <- toc(c("T-1,Table,Demographics,Safety Population,Note A | Note B,dm.R,t_dm,14.1 Baseline,ADSL | ADVS",
-              "L-1,Listing,Deaths,Safety Population,Note L,,,16.2 Lists,ADAE"))
+  sp <- toc(c("T-1,Table,Demographics,Safety Population,Note A | Note B,dm.R,t_dm,14.1 Baseline,ADSL | ADVS,Same as study 1",
+              "L-1,Listing,Deaths,Safety Population,Note L,,,16.2 Lists,ADAE,"))
   s$planner <- toc_apply(s$planner, sp, toc_changes(s$planner, sp))
   one <- lapply(c("T-1", "L-1"), function(id) has(s$planner, id))
   expect_identical(one[[1L]]$list$datasets, "ADSL | ADVS")
   expect_identical(one[[1L]]$notes, c("Note A", "Note B"))
   expect_identical(one[[1L]]$file$program, "dm.R")
+  expect_identical(one[[1L]]$remark, "Same as study 1")
+  expect_null(one[[2L]]$remark)
   expect_identical(one[[1L]]$file$file, "t_dm")
   suppressMessages(save_study(s))
   s <- open_study("TOCKEEP")
@@ -613,13 +615,61 @@ test_that("everything a TOC gave a report is there after a save and an open, a s
   # a note is taken away and another changed, a line added here stays after them
   last <- toc_snapshot(sp, toc_title_offset(s$planner))
   s$planner <- .pgs_set_line(s$planner, "T-1", "footnotes", "9", left = "Mine")
-  sp2 <- toc("T-1,Table,Demographics,Safety Population,Note A2,dm2.R,t_dm,14.1 Baseline,ADSL")
+  sp2 <- toc("T-1,Table,Demographics,Safety Population,Note A2,dm2.R,t_dm,14.1 Baseline,ADSL,With height")
   s$planner <- toc_apply(s$planner, sp2, toc_changes(s$planner, sp2, last = last), last = last)
   two <- has(s$planner, "T-1")
   expect_identical(two$notes, c("Note A2", "Mine"))
   expect_identical(two$file$program, "dm2.R")
+  expect_identical(two$remark, "With height")
   expect_identical(two$list$datasets, "ADSL")
   suppressMessages(save_study(s))
   expect_identical(has(open_study("TOCKEEP")$planner, "T-1"), two)
   expect_identical(has(open_study("TOCKEEP")$planner, "L-1"), one[[2L]])
+})
+
+test_that("a remark written in the app stays when the TOC is taken in again", {
+  f <- tempfile(fileext = ".csv")
+  toc <- function(remark) {
+    writeLines(c("No.,Kind,Title,Remarks", paste0("T-1,Table,Demographics,", remark)), f)
+    tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title", note = "Remarks"))
+  }
+  p <- toc_planner()
+  sp <- toc("One")
+  p <- toc_apply(p, sp, toc_changes(p, sp))
+  last <- toc_snapshot(sp, toc_title_offset(p))
+  o <- .spec_output(p, "T-1")
+  expect_identical(o$note, "One")
+  o$note <- "Mine"
+  p <- .spec_set_output(p, "T-1", o)
+  sp <- toc("Two")
+  expect_identical(.spec_output(toc_apply(p, sp, toc_changes(p, sp, last = last), last = last), "T-1")$note, "Mine")
+})
+
+test_that("a TOC's analysis set is in the list, the data, the study's TOC and on the page, before and after a save", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("No.,Kind,Title,Population,Datasets", "T-1,Table,Demographics,Safety Population,", "L-1,Listing,Deaths,Safety Population,ADAE",
+               "F-1,Figure,KM,Safety Population,", "T-9,Table,Odd,A set of no study,"), f)
+  sp <- tflspec::tfl_read_toc(f, map = c(toc_map[names(toc_map) != "footnote"], datasets = "Datasets"))
+  pop <- toc_populations(s$planner, f, "No.", "Population")
+  pop <- stats::setNames(pop$population_id, pop$output_id)
+  expect_identical(unname(pop[c("T-1", "L-1", "F-1", "T-9")]), c("SAF", "SAF", "SAF", NA))
+  s$planner <- toc_apply(s$planner, sp, toc_changes(s$planner, sp), populations = pop[!is.na(pop)])
+  # (and the same for a report added with its set)
+  for (k in report_types()) s$planner <- add_output(s$planner, paste0("X-", k), k, type = k, population = "SAF")
+  said <- function(p, id) {
+    d <- page_tokens_from(.with_population_tokens(p), id)
+    list(list = p$outputs$population[match(id, p$outputs$output_id)], set = report_population(p, id),
+         toc = unlist(.toc_entries(p)[[id]]$population), page = d$value[d$name == "OUTPUT_POPULATION"])
+  }
+  ids <- c("T-1", "L-1", "F-1", paste0("X-", report_types()))
+  was <- lapply(c(ids, "T-9"), said, p = s$planner)
+  for (x in was[seq_along(ids)]) expect_identical(unlist(x[1:3], use.names = FALSE), rep("SAF", 3L))
+  # (one the study does not have: its text is printed, no set is chosen)
+  expect_identical(was[[length(was)]]$page, "A set of no study")
+  suppressMessages(save_study(s))
+  p <- open_study(s$meta$study_id)$planner
+  expect_identical(lapply(c(ids, "T-9"), said, p = p), was)
 })

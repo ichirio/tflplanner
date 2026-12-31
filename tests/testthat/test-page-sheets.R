@@ -105,7 +105,7 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
 })
 
 test_that("a report's information: one store each, back to its default", {
-  p <- add_output(new_planner(), "T1", population = "SAF")
+  p <- add_output(new_planner(), "T1")
   p <- .set_report_info(p, "T1", "OUTPUT_TITLE", "Demographics")
   expect_identical(page_tokens_from(p, "T1")$value, "Demographics")
   p <- .set_report_info(p, "T1", "OUTPUT_TITLE", "")
@@ -158,7 +158,7 @@ test_that("a token added and removed from the form; the veil only for the user's
 })
 
 test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set; a row wins", {
-  p <- add_output(new_planner(), "T1", population = "SAF")
+  p <- add_output(new_planner(), "T1")
   p$ard$populations <- .normalize_ard_sheet(data.frame(
     population_id = "SAF", dataset = "ADSL", where = 'SAFFL == "Y"'), "populations")
   p <- set_report_population(rows_planner(p), "T1", "SAF")

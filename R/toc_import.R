@@ -772,6 +772,14 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     v <- stats::setNames(as.character(spec$report[[cn]][match(ids, spec$report$output_id)]), ids)
     x <- .set_toc_key(x, cn, as.list(v[!is.na(v)]))
   }
+  # its remark, the report's own `note:`; one written here stays
+  if ("note" %in% names(spec$report)) for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
+    v <- spec$report$note[match(id, spec$report$output_id)]
+    o <- .spec_output(x, id)
+    if (.is_blank(v) || !(.is_blank(o$note %||% NA) || identical(o$note, last[[id]]$note))) next
+    o$note <- v
+    x <- .spec_set_output(x, id, o)
+  }
   # the lines of the reports already there
   ln <- rbind(changes$lines, changes$kept)
   for (id in unique(ln$output_id)) {
@@ -843,12 +851,17 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
 #' @noRd
 toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   ids <- unique(stats::na.omit(spec$report$output_id))
-  now <- stats::setNames(lapply(ids, function(id) list(
+  # (a report's remark only where the TOC gives one)
+  remark <- function(id) {
+    v <- spec$report$note[match(id, spec$report$output_id)]
+    if (!.is_blank(v)) list(note = v)
+  }
+  now <- stats::setNames(lapply(ids, function(id) c(list(
     titles = .toc_lines(spec, "titles", id, title_offset),
     footnotes = .toc_lines(spec, "footnotes", id),
     type = spec$report$type[match(id, spec$report$output_id)],
     tokens = .toc_tokens(spec, id),
-    in_toc = TRUE)), ids)
+    in_toc = TRUE), remark(id))), ids)
   old <- (last %||% list())[setdiff(names(last %||% list()), ids)]
   old <- lapply(old, function(r) {
     r$in_toc <- FALSE
