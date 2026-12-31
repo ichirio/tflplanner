@@ -149,9 +149,10 @@ test_that("a Rework follows the table's own normalize_ard() arguments", {
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
     variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
-  p <- set_sheet_rows(p, "tables", "AE", data.frame(
-    cols = "TRTA", rows = "group1 = AEBODSYS",
-    overall_label = "Subjects with at least one TEAE"))
+  p <- .spec_set_items(p, "AE", list(
+    list(fn = "normalize_ard", args = list(hierarchy = c("AEBODSYS", "AEDECOD"),
+                                           overall = "Subjects with at least one TEAE")),
+    list(fn = "table_plan", args = list(cols = "TRTA", rows = list(group1 = "AEBODSYS")))))
   p$outputs$process_code[p$outputs$output_id == "AE"] <- "data <- data[data$variable != \"AGE\", ]"
   code <- program_code(p, "AE")
   i <- .normalize_at(code)
@@ -274,14 +275,12 @@ test_that("tflspec's content calls get the study for a figure (its set's subject
   expect_null(seen$study)
 })
 
-test_that("a sheets' edit of a spec read with no study fields keeps its study.yml's fields ({STUDY_ID})", {
+test_that("an edit of a spec read with no study fields keeps its study.yml's fields ({STUDY_ID})", {
   skip_on_cran()
   # (as a study's YAML read with no study fields given: .spec_rebase() with none)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  tb <- sheet_rows(p, "tables", "T-14-1-1")
-  tb$output_id <- NULL
-  tb$keep_where <- '!variable %in% "AGE"'
-  q <- set_sheet_rows(p, "tables", "T-14-1-1", tb)
+  q <- .spec_set_item(p, "T-14-1-1", "plan_filter",
+                      list(where = tflspec::tfl_r("!variable %in% \"AGE\"")))
   st <- .code_spec(q)$study$study
   expect_identical(st$study_id, "SAMPLE-01")
   expect_identical(st$title, p$spec$study$study$title)

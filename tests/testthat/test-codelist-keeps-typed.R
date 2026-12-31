@@ -62,17 +62,16 @@ test_that("header rows stay through a code list edit while the page header is of
   expect_identical(got$report$page_header, "FALSE")
 })
 
-test_that("the Total column, on and off, leaves a note typed on another sheet", {
+test_that("the Total column, on and off, leaves a width set elsewhere in the report", {
   local_home()
   p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   s <- new_study("S1", planner = rows_planner(p))
-  typed <- set_sheet_rows(s$planner, "columns", "T1",
-                          data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  typed <- .spec_set_item(s$planner, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   on <- set_total_column(typed, "T1")
   off <- set_total_column(on, "T1", NULL)
-  expect_identical(sheet_rows(on, "columns", "T1")$note, "Typed")
-  expect_identical(sheet_rows(off, "columns", "T1")$note, "Typed")
+  expect_identical(sheet_rows(on, "columns", "T1")$rel_width, "3.5")
+  expect_identical(sheet_rows(off, "columns", "T1")$rel_width, "3.5")
   expect_identical(sheet_rows(on, "tables", "T1")$total, "Total")
   expect_identical(sheet_rows(off, "tables", "T1")$total, NA_character_)
 })
@@ -88,28 +87,26 @@ test_that("what was typed stays through an open of a report that takes a study l
   suppressMessages(save_study(s))
   s <- suppressMessages(open_study(id))
   p <- .pgs_set_line(s$planner, r, "header", "1", left = "Typed")
-  s$planner <- set_sheet_rows(p, "columns", r,
-                              data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  s$planner <- .spec_set_item(p, r, "plan_columns", list(widths = list(row_label = 3.5)))
   suppressMessages(save_study(s))
   p <- suppressMessages(open_study(id))$planner
   expect_identical(sheet_rows(p, "header", r)$left, "Typed")
-  expect_identical(sheet_rows(p, "columns", r)$note, "Typed")
+  expect_identical(sheet_rows(p, "columns", r)$rel_width, "3.5")
   expect_identical(unique(sheet_rows(p, "codelists", r)$list), "SEX")
 })
 
-test_that("the starting writes (fill, presets) leave a note typed on another sheet", {
+test_that("the starting writes (fill, presets) leave a width set elsewhere in the report", {
   local_home()
   p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   s <- new_study("S1", planner = p)
-  typed <- set_sheet_rows(s$planner, "columns", "T1",
-                          data.frame(column = "row_label", rel_width = "3.5", note = "Typed"))
+  typed <- .spec_set_item(s$planner, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   meta <- list(keys = list(TRT01A = c("A", "B")), by = "TRT01A", hierarchy = character(),
                variables = data.frame(variable = "AGEGR1", n_levels = 2L, levels = "<65 | >=65",
                                       label = "Age group"))
   wrote <- list(fill_tables(typed, "T1", meta), fill_variables(typed, "T1", meta),
                 add_preset(typed, "T1", names(cell_presets())[1L], variable = "AGE"),
                 add_preset(typed, "T1", names(header_presets())[1L]))
-  for (x in wrote) expect_identical(sheet_rows(x, "columns", "T1")$note, "Typed")
+  for (x in wrote) expect_identical(sheet_rows(x, "columns", "T1")$rel_width, "3.5")
 })
 
 # the grids drawn again from the report, as when they are opened again (a

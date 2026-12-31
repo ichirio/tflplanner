@@ -53,16 +53,15 @@ test_that("opened and saved with no change, no spec file is written", {
   expect_true(all(y$status == "unchanged"))
 })
 
-test_that("an edit of one report's sheet rows writes that report's file only", {
+test_that("an edit of one report writes that report's file only", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   m0 <- spec_md5(s$path)
   id <- "T-14-1-1"
-  d <- sheet_rows(s$planner, "tables", id)
-  d$output_id <- NULL
-  d$note <- "an edit"
-  s$planner <- set_sheet_rows(s$planner, "tables", id, d)
+  o <- s$planner$spec$outputs[[id]]
+  o$note <- "an edit"
+  s$planner <- .spec_set_report(s$planner, id, o)
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "spec/outputs/T-14-1-1.yml")
   # the spec in memory follows, in step again
@@ -83,11 +82,10 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
   o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, "T-14-3-1", o)
   expect_identical(s$planner$spec$outputs[["T-14-3-1"]]$page$rtf_figures$render_dpi, 300L)
-  # an edit of another report through its sheets
-  d <- sheet_rows(s$planner, "tables", "T-14-1-1")
-  d$output_id <- NULL
-  d$note <- "another edit"
-  s$planner <- set_sheet_rows(s$planner, "tables", "T-14-1-1", d)
+  # an edit of another report
+  o1 <- s$planner$spec$outputs[["T-14-1-1"]]
+  o1$note <- "another edit"
+  s$planner <- .spec_set_report(s$planner, "T-14-1-1", o1)
   m0 <- spec_md5(s$path)
   s <- suppressMessages(save_study(s, home = home))
   expect_setequal(changed_files(m0, spec_md5(s$path)),
@@ -101,7 +99,7 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
   expect_identical(program_code(s$planner, "T-14-3-1"), program_code(o2$planner, "T-14-3-1"))
 })
 
-test_that("an edit of a report's sheets keeps what only its spec holds (#415)", {
+test_that("an edit of a report keeps what only its spec holds (#415)", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
@@ -113,15 +111,12 @@ test_that("an edit of a report's sheets keeps what only its spec holds (#415)", 
   o$content[[k]]$args$kept_arg <- "kept"
   o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, id, o)
-  # (a) the same report's ARD sheet and page sheet edited, then saved
+  # (a) the same report's ARD sheet and page footer edited, then saved
   a <- ard_rows(s$planner, "analyses", id)
   a$output_id <- NULL
   a$label <- "An edited label"
   s$planner <- set_ard_rows(s$planner, "analyses", id, a)
-  f <- sheet_rows(s$planner, "footer", id)
-  f$output_id <- NULL
-  f$left <- "An edited footnote."
-  s$planner <- set_sheet_rows(s$planner, "footer", id, f)
+  s$planner <- .pgs_set_line(s$planner, id, "footer", "1", left = "An edited footnote.")
   m0 <- spec_md5(s$path)
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), rel)
@@ -152,11 +147,8 @@ test_that("a draft keeps what only the spec holds, and gives it back (#415)", {
   k <- which(vapply(o$content, function(i) i$fn, "") == "table_plan")
   o$content[[k]]$args$kept_arg <- "kept"
   s$planner <- .spec_set_output(s$planner, id, o)
-  # then the same report's page sheet edited (not yet in the spec)
-  f <- sheet_rows(s$planner, "footer", id)
-  f$output_id <- NULL
-  f$left <- "An edited footnote."
-  s$planner <- set_sheet_rows(s$planner, "footer", id, f)
+  # then the same report's page footer edited
+  s$planner <- .pgs_set_line(s$planner, id, "footer", "1", left = "An edited footnote.")
   .write_draft(s, home)
   d <- .read_draft("SAMPLE-01", home)
   expect_false(is.null(d$planner$spec))

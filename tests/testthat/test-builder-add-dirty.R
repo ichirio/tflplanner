@@ -306,20 +306,16 @@ test_that("a report's content merged item by item: a card only the SPEC has is k
                    "-")
 })
 
-test_that("an empty card added stays when the report's sheets are edited after it (#827)", {
+test_that("an empty card added stays when the report is edited after it (#827)", {
   skip_on_cran()
   local_home()
   p <- add_standard_defaults(add_output(new_planner(), "T-AD", type = "table"), "BS")
   p <- with_plan(p, "T-AD", cols = "TRT01A")
-  p <- .spec_ensure(set_sheet_rows(p, "tables", "T-AD",
-                                   data.frame(cols = "TRT01A", rows = "group = variable")))
+  p <- .spec_set_item(p, "T-AD", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   for (fn in c("plan_filter", "plan_digits", "plan_hide")) {
     q <- .builder_item_write(p, "T-AD", fn, list())
-    # (one column of the report's row changed, as a grid's edit does)
-    tb <- sheet_rows(q, "tables", "T-AD")
-    tb$cols <- "ARM"
-    q <- set_sheet_rows(q, "tables", "T-AD", tb)
-    q <- .spec_sync(q, q$spec$meta)
+    # (one argument of another item changed after it)
+    q <- .spec_set_item(q, "T-AD", "table_plan", list(cols = "ARM", rows = list(group = "variable")))
     expect_true(fn %in% .content_fns(q$spec$outputs[["T-AD"]]$content), info = fn)
   }
 })
