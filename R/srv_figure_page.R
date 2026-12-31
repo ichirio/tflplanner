@@ -51,9 +51,12 @@
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
   output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  # (told only when others are missing: an edit draws the new table alone, not
+  # the one before it first)
+  preview_missing <- .changed_only(function() tpl_missing_items(current()))
   builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
-    miss <- tpl_missing_items(current())
+    miss <- preview_missing()
     if (length(miss)) return(tpl_missing_alert(miss))
     if (isTRUE(being_made())) {
       # safe: no last table to show is the spinner alone

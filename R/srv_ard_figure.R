@@ -190,7 +190,7 @@
   # (ard_preview_state(): what it was made from against now)
   preview_state <- function(id) {
     rv$ard_ver
-    rv$p
+    p_ard()
     if (is.null(id) || !has_study()) return(NA_character_)
     tryCatch(ard_preview_state(shiny::isolate(current_study()), id),
              error = function(e) NA_character_)
