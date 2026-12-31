@@ -529,7 +529,9 @@
           .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
                class = "btn-sm btn-primary"))))
     }
-    back <- if (!old && is.null(none)) write_back(sfx, "btn-sm btn-outline-danger")
+    # (with nothing shown, why no copy was kept; never the button)
+    back <- if (!old) write_back(sfx, "btn-sm btn-outline-danger")
+    if (!is.null(none)) back$btn <- NULL
     shiny::tagList(
       none %||% shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         if (is.null(back$why)) t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.") else
