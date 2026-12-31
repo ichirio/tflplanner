@@ -220,7 +220,8 @@ $(document).on('shiny:value', function(e) {
   input <- if (f$kind %in% c("choice", "logical")) {
     ch <- if (identical(f$kind, "logical")) c("TRUE", "FALSE") else f$choices
     if (own && a$unset) ch <- c(ch, .none_word)
-    opts <- c(list(shiny::tags$option(value = "", disabled = if (!blank) NA, if (nzchar(inh))
+    opts <- c(list(shiny::tags$option(value = "", disabled = if (!blank) NA,
+                                      selected = if (!own && !blank) NA, if (nzchar(inh))
       sprintf(t("(%s: %s)"), if (!is.na(below$from)) .page_from_label(below$from, id, t) else
         t("rtfreporter's default"), inh) else "")),
       lapply(ch, function(x) shiny::tags$option(
@@ -272,11 +273,11 @@ $(document).on('shiny:value', function(e) {
                 else "The first object always starts a page."))
   }
   switch(arg,
-    page_break = if (set) list(only_false = TRUE, bad = stops, note = if (stops)
-      "first_rows with a new page stops the program: choose FALSE, or clear first_rows."
-      else "Clear first_rows before a new page can be chosen."),
+    # (a pair that stops the program is said at first_rows)
+    page_break = if (set) list(only_false = TRUE, note = if (!stops)
+      "Clear first_rows before a new page can be chosen."),
     first_rows = if (!cont) list(disabled = !set, bad = stops, note = if (stops)
-      "first_rows with a new page stops the program: choose page_break FALSE, or clear it."
+      "first_rows with a new page stops the program: choose page_break FALSE, or clear first_rows."
       else "Only with page_break FALSE."),
     space_before = if (!cont) list(note = "Used only with page_break FALSE."))
 }
@@ -337,7 +338,7 @@ $(document).on('shiny:value', function(e) {
   lock <- isTRUE(ctl$only_false)
   input <- if (f$kind == "logical") {
     do.call(shiny::tags$select, c(attrs, list(class = "pg-in form-select form-select-sm"), list(
-      shiny::tags$option(value = "", disabled = if (lock) NA,
+      shiny::tags$option(value = "", disabled = if (lock) NA, selected = if (lock && !nzchar(val)) NA,
                          sprintf(t("(%s: %s)"), t("rtfreporter's default"), "TRUE")),
       lapply(c("TRUE", "FALSE"), function(x) shiny::tags$option(
         value = x, selected = if (identical(val, x)) NA,
