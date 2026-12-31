@@ -1,9 +1,8 @@
 # The table builder: a summary table (columns = one key, rows = variables)
 # described the way one thinks of it -- which arms in which order, which
 # variables in which order with which label and levels, which statistics
-# with how many decimals -- instead of sheet rows.  It reads that from the
-# definition's sheets and writes it back to them, and it shows the table as
-# it will print.
+# with how many decimals.  It reads that from the report's items in the spec
+# and writes it back into them, and it shows the table as it will print.
 
 #' The rows the builder offers for a continuous variable
 #'
@@ -45,26 +44,9 @@ builder_stats <- function() {
   stats::setNames(as.integer(d$digits), trimws(d$statistic))
 }
 
-# The study's rule (its default rows of the `digits` sheet), else the
-# standards': the decimals a report's statistic has unless it says its own
-.study_digits <- function(x) {
-  r <- .std_digits()
-  d <- x$sheets$digits
-  if (!is.null(d) && nrow(d)) {
-    d <- d[is.na(d$output_id) & is.na(d$variable), , drop = FALSE]
-    r[trimws(d$statistic)] <- as.integer(d$digits)
-  }
-  r
-}
-
-# A report's rule: its own rows (variable blank) over the study's
-.report_digits <- function(x, id) {
-  r <- .study_digits(x)
-  own <- sheet_rows(x, "digits", id)
-  own <- own[is.na(own$variable), , drop = FALSE]
-  r[trimws(own$statistic)] <- as.integer(own$digits)
-  r
-}
+# A report's rule: the standards' decimals (a plan_digits() of the spec
+# puts its decimals in the templates, not in a rule of the report's)
+.report_digits <- function(x, id) .std_digits()
 
 # What a row's own digits (cells$digits "1,2") give its statistics; none
 # there, its template's own ("{mean:.1f}": the spec's way, #417)

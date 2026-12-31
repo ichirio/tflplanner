@@ -68,7 +68,7 @@ test_that("a company's workbook changes what the app offers", {
   # study row -- a study's header is its copy of its series' standard page)
   expect_identical(nrow(sheet_rows(st$planner, "header", NA)), 0L)
   # each statistic's decimals are read from the standards, a study keeps no copy
-  expect_equal(.study_digits(st$planner)[["mean"]], 2L)
+  expect_equal(.report_digits(st$planner, "T1")[["mean"]], 2L)
   # the protocol is a token, tflspec's from study.yml (no row of its own)
   expect_equal(study_token(st$planner, "STUDY_ID"), NA_character_)
   expect_equal(st$meta$study_id, "NEW-1")
