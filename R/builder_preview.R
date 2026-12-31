@@ -119,10 +119,11 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' options(old)
 #' @export
 preview_pages <- function(x, output_id, data) {
-  # a planner with a spec: the report as its program plans it (#964)
+  # a table: the report as its program plans it (#964)
   r <- .preview_spec_output(x, output_id)
   if (!is.null(r)) return(.preview_spec_pages(r, data))
-  # (no spec -- a new study not yet saved, the company standards: the sheets)
+  # (no such plan -- content of its own code, another kind of report, files
+  # that do not read: the sheets)
   sheets <- lapply(x$sheets[table_sheets()], function(d) {
     d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
     if (all(is.na(d$note))) d$note <- NULL
