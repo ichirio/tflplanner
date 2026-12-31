@@ -65,21 +65,26 @@
   lapply(.fig_r_from_state(x), .fig_norm)
 }
 
-# A figure report's size on its page (tflspec::tfl_fig_page_size()): its
-# report row's figure_width_in / figure_height_in -- inches, fit (the
-# page's body), or blank: the figure's own size (.fig_native_size())
+# A figure report's size on its page (tflspec::tfl_fig_page_size()), as its
+# program draws it: inches, fit (the page's body), or the figure's own
+# size (.fig_native_size())
 .fig_size_of <- function(x, output_id, fit = FALSE) {
-  sp <- .report_rows_spec(x)
-  # (`fit`: as wide as the page's body, whatever its own width)
-  if (fit) sp$report$figure_width_in[sp$report$output_id %in% output_id] <- "fit"
   native <- .fig_native_size(x, output_id)
-  tryCatch(tflspec::tfl_fig_page_size(sp, output_id, native = native),
-           error = function(e) list(width_in = native[1L], height_in = native[2L],
-                                    mode = c(width = "native", height = "native")))
+  tryCatch({
+    sp <- .code_spec(x)
+    r <- .resolved_last(sp$outputs[[output_id]], sp$study)
+    # (`fit`: as wide as the page's body, whatever its own width)
+    if (fit) {
+      r$content <- list()
+      r$page$rtf_figures$width_twips <- "fit"
+    }
+    tflspec::tfl_fig_page_size(r, native = native, study = sp$study)
+  }, error = function(e) list(width_in = native[1L], height_in = native[2L],
+                              mode = c(width = "native", height = "native")))
 }
 
 # A figure's own size (inches): the size rtfreporter draws a plot at
-# (6.5 x 4.5), for every figure; its report row says another
+# (6.5 x 4.5), for every figure; its page says another
 # (.fig_size_of())
 .fig_native_size <- function(x, output_id) {
   c(6.5, 4.5)

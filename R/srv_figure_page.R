@@ -130,10 +130,9 @@
     titles <- vapply(o$output_id, function(id) .report_title(p, id), "",
                      USE.NAMES = FALSE)
     # the report's title its header prints ({OUTPUT_TITLE}, step 3), first
-    tk <- .normalize_sheet(p$sheets$tokens, "tokens")
-    head_title <- tk$value[match(paste(o$output_id, "OUTPUT_TITLE"),
-                                 paste(tk$output_id, trimws(tk$name)))]
-    has_head <- !is.na(head_title) & nzchar(trimws(head_title))
+    head_title <- vapply(o$output_id, function(id) .own_title_token(p$spec$outputs[[id]]), "",
+                         USE.NAMES = FALSE)
+    has_head <- nzchar(head_title)
     titles[has_head] <- ifelse(nzchar(titles[has_head]),
                                paste(head_title[has_head], titles[has_head], sep = " / "),
                                head_title[has_head])

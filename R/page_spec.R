@@ -633,8 +633,7 @@
 }
 
 # The tokens of a target's page: name, value, from, omitted
-.pgs_tokens <- function(sp, target) {
-  layers <- .pgs_layers(sp, target)
+.pgs_tokens <- function(sp, target, layers = .pgs_layers(sp, target)) {
   keys <- unique(unlist(lapply(layers, function(l) {
     m <- l$tokens
     if (is.list(m) && !.pgs_unset(m)) names(m)
@@ -647,6 +646,34 @@
     out[nrow(out) + 1L, ] <- list(k, .pgs_text(f$value), f$from, f$unset)
   }
   out
+}
+
+# The title a report's own `tokens:` give ({OUTPUT_TITLE}); "" for none
+.own_title_token <- function(o) {
+  v <- as.character(o$tokens$OUTPUT_TITLE)
+  if (length(v) == 1L && !is.na(v)) trimws(v) else ""
+}
+
+# A report's tokens with its information ({OUTPUT_LABEL}, {OUTPUT_TITLE},
+# {OUTPUT_POPULATION}, {OUTPUT_SECTION}), whether or not a line of its page
+# says them, a named character vector: its layers' tokens, its label, its
+# analysis set and its section.  `own = FALSE`: what the information is with
+# no text of the report's own for it.  The report isn't resolved
+.report_info_tokens <- function(x, id, own = TRUE, sp = .pgs_spec(x)) {
+  o <- sp$outputs[[id]]
+  if (is.null(o)) return(character())
+  layers <- .pgs_layers(sp, id)
+  if (!own) layers$own$tokens <- layers$own$tokens[!names(layers$own$tokens) %in% .pg_info_items]
+  d <- .pgs_tokens(sp, id, layers)
+  d <- d[!d$omitted, , drop = FALSE]
+  tk <- stats::setNames(as.list(d$value), d$name)
+  add <- function(name, v) if (!.is_blank(v) && !name %in% d$name) tk[[name]] <<- v
+  pop <- report_population(x, id)
+  if (!.is_blank(pop)) add("OUTPUT_POPULATION", .pop_label(x, pop))
+  if (own) add("OUTPUT_SECTION", Find(function(e) identical(as.character(e$id), id), sp$study$toc$outputs)$section)
+  o$tokens <- tk
+  o$page <- list(titles = list(paste0("{", .pg_info_items, "}", collapse = " ")))
+  tflspec::tfl_report_tokens(o)
 }
 
 # Every page of a spec, and the reports' templates: what step 3's form is

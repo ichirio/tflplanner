@@ -400,9 +400,7 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   p <- add_output(p, "T2", type = "table", description = "two")
   p <- .pgs_set_line(p, NA, "header", "1", center = "{OUTPUT_TITLE}")
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
-  testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {
-    c(OUTPUT_LABEL = paste("Table", output_id), OUTPUT_TITLE = if (output_id == "T1") "Age" else "")
-  }, .package = "tflspec")
+  p <- .pgs_set_token(p, "T2", "OUTPUT_TITLE", "")
   r <- review_problems(p, lang = "en")
   # T1 has a title the header prints; T2's is empty: still none
   expect_false(.has(r, "R01", "T1"))
@@ -410,9 +408,10 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   rd <- .title_token_reader(p)
   expect_true(rd("T1"))
   expect_false(rd("T2"))
-  # (a study header without {OUTPUT_TITLE}: no report's tokens read at all)
-  p2 <- .pgs_set_line(p, NA, "header", "1", center = "{STUDY_ID}")
-  testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
+  # (a page that doesn't print {OUTPUT_TITLE}: the label is no title of it)
+  p2 <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", NULL)
+  expect_true(.title_token_reader(p2)("T1"))
+  p2 <- .pgs_set_line(p2, "T1", "header", "first:5", center = "{STUDY_ID}")
   expect_false(.title_token_reader(p2)("T1"))
 })
 

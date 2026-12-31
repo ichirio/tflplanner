@@ -655,19 +655,8 @@ $(document).on('shiny:value', function(e) {
   i <- match(id, o$output_id)
   sec <- if (!is.null(o$section)) o$section[i] else NA_character_
   rows <- .pgs_tokens(sp, id)
-  # the defaults: the tokens as the program has them, without the report's
-  # own values (a line saying them all, for the copy only)
-  x0 <- x
-  tk <- .normalize_sheet(x0$sheets$tokens, "tokens")
-  x0$sheets$tokens <- tk[!(!is.na(tk$output_id) & tk$output_id == id &
-                             trimws(tk$name) %in% .pg_info_items), , drop = FALSE]
-  if (!is.null(x0$outputs$section)) x0$outputs$section[i] <- NA_character_
-  x0$sheets$titles <- rbind(
-    .normalize_sheet(x0$sheets$titles, "titles"),
-    .normalize_sheet(data.frame(output_id = id, line = "999",
-                                center = paste0("{", .pg_info_items, "}", collapse = " ")), "titles"))
-  dflt <- tryCatch(tflspec::tfl_report_tokens(.report_rows_spec(x0), id),
-                   error = function(e) list())
+  # the defaults: without the report's own values
+  dflt <- .report_info_tokens(x, id, own = FALSE, sp = sp)
   go <- function(where, label) shiny::tags$button(
     type = "button", class = "pg-act btn btn-link", `data-act` = "goto", `data-name` = where, label)
   field <- function(k, label) {
