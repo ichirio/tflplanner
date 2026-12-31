@@ -12,9 +12,10 @@
 # rtfreporter resolves it: the report's own cells over the default row,
 # cell by cell.
 .resolve_row <- function(x, sheet, output_id) {
-  d <- x$sheets[[sheet]]
-  # (column by column: asked several times for every report at each drawing
-  # of the report list, and taking rows of a data frame is most of the time)
+  .rv_once(.rv_made(x$spec), paste("row", sheet, output_id), .resolve_row_now(x$sheets[[sheet]], output_id))
+}
+.resolve_row_now <- function(d, output_id) {
+  # (column by column: taking rows of a data frame is most of the time)
   base <- which(is.na(d$output_id))[1L]
   own <- which(d$output_id == output_id)[1L]
   row <- lapply(unclass(d), `[`, base)

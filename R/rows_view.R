@@ -159,7 +159,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   lf <- .empty_lf()
   given <- intersect(.lf_sheet_names, names(back$listing))
   lf[given] <- frames(given, back$listing, .normalize_lf_sheet)
-  list(sheets = frames(.rv_sheet_names(), back$table, .normalize_sheet),
+  # (most have none: not read, as in .rv_split())
+  list(sheets = frames(.rv_sheet_names(), back$table, function(d, s) .normalize_sheet(if (NROW(d)) d, s)),
        ard = frames(names(.ard_sheets()), back$ard, function(d, s) .normalize_ard_sheet(d %||% data.frame(), s)),
        lf = lf, study = study, setup = .renamed_calls(as.character(st$study$setup %||% NA)))
 }
@@ -208,11 +209,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   for (s in names) if (NROW(from[[s]])) {
     d <- read(from[[s]], s)
     at <- split(seq_len(nrow(d)), factor(d$output_id %||% rep(NA, nrow(d)), ids))
-    for (id in ids[lengths(at) > 0L]) {
-      x <- d[at[[id]], , drop = FALSE]
-      rownames(x) <- NULL
-      out[[id]][[s]] <- x
-    }
+    for (id in ids[lengths(at) > 0L]) out[[id]][[s]] <- .rows_at(d, at[[id]])
   }
   out
 }
@@ -224,12 +221,10 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   all <- all[names(.empty_outputs())]
   all$process_code <- .renamed_calls(all$process_code)
   Map(function(id, x) {
-    d <- all[all$output_id %in% id, , drop = FALSE]
-    rownames(d) <- NULL
     for (cn in intersect(c("data_code", "content_code"), names(x$report))) {
       x$report[[cn]] <- .renamed_calls(x$report[[cn]])
     }
-    list(sheets = x, outputs = d)
+    list(sheets = x, outputs = .rows_at(all, which(all$output_id %in% id)))
   }, names(sheets), sheets)
 }
 
@@ -285,6 +280,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   without <- function(groups) ids[!vapply(ids, function(id) all(groups %in% names(kept[[id]]$groups)), NA)]
   old <- without(groups)
   first <- without(intersect(groups, .rv_first))
+  # (the files of the series are looked at once for all)
+  if (length(old) > 1L && tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   # (.spec_study_lean(): a template report's study is another)
   if (length(first) > 1L) for (some in split(first, vapply(outputs[first], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
@@ -332,7 +329,9 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   out <- lapply(stats::setNames(nm = cols), function(k) {
     unlist(lapply(frames, function(d) d[[k]] %||% rep(NA_character_, nrow(d))), use.names = FALSE)
   })
-  structure(out, class = "data.frame", row.names = .set_row_names(sum(vapply(frames, nrow, 1L))))
+  # (the attributes in the order R's own edits of a frame leave them: the
+  # records of programs are of its bytes, .code_hash_md5())
+  structure(out, row.names = .set_row_names(sum(vapply(frames, nrow, 1L))), class = "data.frame")
 }
 
 # One sheet of `part` ("sheets", "ard", "lf"), whole.  A sheet with no output_id
