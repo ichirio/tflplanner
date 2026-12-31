@@ -467,7 +467,7 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
 test_that("the page sample puts a report's lines over the study defaults", {
   # (the study's defaults are its series' standard page)
   p <- add_output(new_planner(), "T1")
-  p <- set_sheet_rows(p, "header", "T1", data.frame(line = "3", center = "A line of T1"))
+  p <- .pgs_set_line(p, "T1", "header", "3", center = "A line of T1")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
   expect_match(h, "PROTOCOL: S-01")
   expect_match(h, "Page 1 of N")
@@ -480,9 +480,9 @@ test_that("the page sample puts a report's lines over the study defaults", {
 test_that("the page sample leaves out a title line that is only {PAGE_HEADING}", {
   p <- new_planner()
   p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "titles", "T1", data.frame(
-    line = c("1", "2", "3"), center = c("Table 1", NA, "Pop"),
-    left = c(NA, "{PAGE_HEADING}", NA)))
+  p <- .pgs_set_line(p, "T1", "titles", "1", center = "Table 1")
+  p <- .pgs_set_line(p, "T1", "titles", "2", left = "{PAGE_HEADING}")
+  p <- .pgs_set_line(p, "T1", "titles", "3", center = "Pop")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
   expect_false(grepl("PAGE_HEADING", h, fixed = TRUE))
   expect_equal(lengths(regmatches(h, gregexpr("rp-page-line title", h, fixed = TRUE))), 2L)

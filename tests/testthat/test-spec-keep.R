@@ -149,24 +149,21 @@ test_that("step 2, the table builder: what it cannot show stays as written", {
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  p <- set_sheet_rows(p, "tables", "T-DM", data.frame(
-    cols = "TRT01A", rows = "group = variable", na = "-", sort = "TRUE"))
-  p <- set_sheet_rows(p, "variables", "T-DM", data.frame(
-    variable = c("AGE", "SEX"), label = c("Age (years)", NA),
-    order = c("10", "20"), empty_levels = c(NA, "hide")))
   # a statistic's own template and digits, a condition, significant
   # digits; a categorical template that is none of the builder's formats
-  p <- set_sheet_rows(p, "cells", "T-DM", data.frame(
-    variable = c("continuous", "continuous", "continuous", "categorical"),
-    row = c("n", "Mean (SD)", "Median", NA),
-    when = c(NA, NA, "!is.na(median)", NA),
-    template = c("{N}", "{mean} [{sd}]", "{median}", "{n} [{p}%]"),
-    digits = c(NA, "2,3", "1", "0,1"),
-    signif = c(NA, NA, "3", NA)))
-  p <- set_sheet_rows(p, "cell_styles", "T-DM", data.frame(
-    where = "label == \"Mean (SD)\"", bold = "TRUE"))
-  p <- set_sheet_rows(p, "columns", "T-DM", data.frame(
-    column = ".values", rel_width = "3"))
+  p <- .spec_set_items(p, "T-DM", list(
+    list(fn = "table_plan", args = list(cols = "TRT01A", rows = list(group = "variable"))),
+    list(fn = "plan_cells", args = list(
+      continuous = tflspec::tfl_call("cell_rows", list(
+        n = "{N}", `Mean (SD)` = "{mean:.2f} [{sd:.3f}]",
+        Median = list(tflspec::tfl_r("!is.na(median) ~ \"{median:.3s}\"")))),
+      categorical = "{n:.0f} [{p:.1f}%]", na = "-")),
+    list(fn = "plan_levels", args = list(variable = c("AGE", "SEX"), .drop_empty = "SEX")),
+    list(fn = "plan_labels", args = list(variable = list(AGE = "Age (years)"))),
+    list(fn = "plan_sort", args = list(keys = TRUE)),
+    list(fn = "plan_columns", args = list(widths = list(.values = 3))),
+    list(fn = "plan_cell_style", args = list(
+      where = tflspec::tfl_r("label == \"Mean (SD)\""), bold = TRUE))))
   builder_study("T-DM", p)
   shiny::testServer(server_for("B1"), {
     rv <- session$userData$rv
@@ -293,9 +290,9 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
   skip_on_cran()
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T-DM", type = "table"))
-  p <- set_sheet_rows(p, "col_header", "T-DM", data.frame(
-    line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
-    text = c("Characteristic", "{col}")))
+  p <- .spec_set_item(p, "T-DM", "plan_col_header", list(header = list(
+    list(line = "1", cols = "row_label", text = "Characteristic"),
+    list(line = "1", cols = ".values", span = "each", text = "{col}"))))
   builder_study("T-DM", p)
   shiny::testServer(server_for("B1"), {
     rv <- session$userData$rv
