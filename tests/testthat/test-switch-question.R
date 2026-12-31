@@ -18,7 +18,7 @@ test_that("an answer to a question another has replaced saves, discards and open
     label <- function() rv$p$outputs$description[rv$p$outputs$output_id == "T-1"]
     session$setInputs(nav = "make", target = "T-1")
     q <- rv$p
-    q$outputs$description[q$outputs$output_id == "T-1"] <- "My words"
+    q <- .set_report_label(q, "T-1", "My words")
     rv$p <- q
     session$flushReact()
     saved <- rv$saved
@@ -49,7 +49,7 @@ test_that("an answer to a question another has replaced saves, discards and open
     expect_identical(rv$saved$outputs$description[rv$saved$outputs$output_id == "T-1"], "My words")
     # back to the open one while asked: the question goes, nothing is opened
     q <- rv$p
-    q$outputs$description[q$outputs$output_id == "T-3"] <- "More"
+    q <- .set_report_label(q, "T-3", "More")
     rv$p <- q
     session$flushReact()
     session$setInputs(target = "T-2")
