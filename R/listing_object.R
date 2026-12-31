@@ -83,12 +83,6 @@
 }
 # The form's changed fields (`values`, a list by the row's columns) written
 .set_listing_form <- function(x, output_id, values) {
-  if (is.null(x$spec)) {
-    row <- lf_rows(x, "listings", output_id)
-    if (!nrow(row)) row[1L, ] <- NA
-    row[names(values)] <- values
-    return(set_lf_rows(x, "listings", output_id, row))
-  }
   x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
   now <- was

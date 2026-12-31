@@ -265,8 +265,8 @@
       }, NA)
       a$args[i] <- .stack_args(flags, g("args_other") %||% .stack_flags_of(r$args)$other)
       a$analysis_id[i] <- new_id
-      p <- st_put(function(p) {
-        p$ard$analyses <- a
+      p <- st_put(r$output_id, function(p) {
+        p <- set_ard_rows(p, "analyses", r$output_id, a[a$output_id %in% r$output_id, , drop = FALSE])
         stack_rename(p, r$output_id, r$analysis_id, new_id)
       })
       if (is.null(p)) return(invisible())
@@ -339,10 +339,7 @@
       own <- c("variables", "optional", "statistics", "strata", "denominator", "formats", "args")
       for (cn in intersect(own, names(a))) a[[cn]][i] <- NA
     }
-    p <- st_put(function(p) {
-      p$ard$analyses <- a
-      p
-    })
+    p <- st_put(r$output_id, function(p) set_ard_rows(p, "analyses", r$output_id, a[a$output_id %in% r$output_id, , drop = FALSE]))
     if (is.null(p)) return(invisible())
     st_say(NULL)
     if (st_write(p, new_id, redraw = to_stack || !identical(a$method[i], r$method)) && to_stack) {
@@ -408,10 +405,7 @@
     a$formats[i] <- v$formats
     # what the code says now
     for (cn in c("args", "strata", "denominator")) a[[cn]][i] <- NA
-    p <- guarded(.ard_edit(rv$p, function(p) {
-      p$ard$analyses <- a
-      p
-    }))
+    p <- guarded(set_ard_rows(rv$p, "analyses", v$output_id, a[a$output_id %in% v$output_id, , drop = FALSE]))
     if (is.null(p)) return()
     rv$p <- p
     shiny::removeModal()
@@ -430,7 +424,7 @@
     k <- 1L
     while (paste0("A", k) %in% have) k <- k + 1L
     id <- paste0("A", k)
-    ad <- NULL
+    set <- NULL
     a0 <- shiny::isolate(st_rows())
     r <- if (!is.null(a0) && nrow(a0)) shiny::isolate(st_row()) else
       list(dataset = NA, population_id = NA, by = NA)
@@ -448,10 +442,8 @@
       own <- if (is.null(data)) .report_toc_data(rv$p, tg) else character()
       if (length(own)) data <- own[1L]
       if (is.null(data) && !is.na(rp)) {
-        q <- .ard_edit(rv$p, function(p) .ensure_pop_adata(p, tg, rp))
-        data <- attr(q, "data_id")
-        attr(q, "data_id") <- attr(q, "added") <- NULL
-        ad <- q$ard$analysis_data
+        set <- rp
+        data <- attr(.ensure_pop_adata(rv$p, tg, set), "data_id")
       }
     }
     if (!is.null(data)) {
@@ -461,10 +453,13 @@
       a$population_id[nrow(a)] <- r$population_id
     }
     a$by[nrow(a)] <- r$by
-    p <- guarded(.ard_edit(rv$p, function(p) {
-      if (!is.null(ad)) p$ard$analysis_data <- ad
-      p$ard$analyses <- a
-      p
+    p <- guarded(.ard_edit(rv$p, tg, function(p) {
+      # (the data of the report's set, made with the analysis)
+      if (!is.null(set)) {
+        p <- .ensure_pop_adata(p, tg, set)
+        attr(p, "data_id") <- attr(p, "added") <- NULL
+      }
+      set_ard_rows(p, "analyses", tg, a[a$output_id %in% tg, , drop = FALSE])
     }))
     if (is.null(p)) return()
     rv$p <- p

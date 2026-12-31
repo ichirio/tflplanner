@@ -125,7 +125,7 @@ ard_own_ui.R,tables,4
 ard_programs.R,swallowed,1
 ard_spec.R,swallowed,9
 ard_spec.R,table_writes,2
-ard_spec.R,tables,12
+ard_spec.R,tables,13
 ard_stack.R,pasted_code,2
 ard_stack.R,swallowed,2
 arg_defs_table.R,swallowed,5
@@ -193,7 +193,7 @@ field_type.R,swallowed,1
 field_ui_template.R,swallowed,4
 fig_ard.R,swallowed,2
 fig_ard.R,table_writes,1
-fig_ard.R,tables,4
+fig_ard.R,tables,2
 fig_design.R,suppressed,2
 fig_design.R,swallowed,5
 fig_design.R,table_writes,2
@@ -226,7 +226,7 @@ page_form.R,tables,7
 page_sheets.R,suppressed,1
 page_sheets.R,swallowed,1
 page_sheets.R,table_writes,3
-page_sheets.R,tables,11
+page_sheets.R,tables,2
 page_spec.R,suppressed,5
 page_spec.R,swallowed,7
 page_spec.R,table_writes,1
@@ -245,13 +245,13 @@ report_list.R,table_writes,1
 report_object.R,suppressed,1
 report_object.R,swallowed,1
 report_object.R,table_writes,2
-report_object.R,tables,5
+report_object.R,tables,2
 report_picker.R,suppressed,1
 report_picker.R,swallowed,5
 report_picker.R,tables,8
 report_population.R,swallowed,3
-report_population.R,table_writes,2
-report_population.R,tables,20
+report_population.R,table_writes,1
+report_population.R,tables,17
 review_bg.R,swallowed,4
 review_data.R,suppressed,1
 review_data.R,swallowed,4
@@ -299,10 +299,10 @@ srv_add_report.R,swallowed,10
 srv_add_report.R,tables,5
 srv_ard_analysis.R,swallowed,7
 srv_ard_analysis.R,table_writes,5
-srv_ard_analysis.R,tables,12
+srv_ard_analysis.R,tables,6
 srv_ard_data.R,suppressed,1
 srv_ard_data.R,swallowed,11
-srv_ard_data.R,tables,25
+srv_ard_data.R,tables,23
 srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,table_writes,3
 srv_ard_figure.R,tables,7
@@ -395,3 +395,4 @@ update.R,suppressed,3
 update.R,swallowed,14
 user_report.R,swallowed,1
 where_map.R,swallowed,4
+study_writers.R,tables,1

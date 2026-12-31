@@ -144,42 +144,25 @@ saved_and_opened <- function(rv) {
   suppressMessages(open_study("S1"))$planner
 }
 
-test_that("a note typed on a code list row stays: the grid opened again, a label edit, a save", {
-  code_grid(function(session, output, rv) {
-    grid_edit2(session, output, "cl21_hot", 1L, list(note = "Typed"))
-    expect_identical(sheet_rows(rv$p, "codelists", "T1")$note, c("Typed", NA))
-    again(session, rv)
-    expect_match(output$cl21_hot, "Typed", fixed = TRUE)
-    grid_edit2(session, output, "cl21_hot", 2L, list(label = "Man"))
-    d <- sheet_rows(saved_and_opened(rv), "codelists", "T1")
-    expect_identical(d$label, c("Female", "Man"))
-    expect_identical(d$note, c("Typed", NA))
-    # and taken away again
-    again(session, rv)
-    grid_edit2(session, output, "cl21_hot", 1L, list(note = ""))
-    expect_identical(sheet_rows(rv$p, "codelists", "T1")$note, c(NA_character_, NA))
-  })
-})
-
 test_that("a row whose value is cleared stays on the screen, not in the list, until the value comes", {
   code_grid(function(session, output, rv) {
     grid_edit2(session, output, "cl21_hot", 1L, list(value = ""))
-    d <- sheet_rows(rv$p, "codelists", "T1")
-    expect_identical(d$value, c(NA, "M"))
-    expect_identical(d$label, c("Female", "Male"))
+    expect_identical(sheet_rows(rv$p, "codelists", "T1")$value, "M")
     expect_identical(vapply(.spec_output(rv$p, "T1")$codelists$SEX, `[[`, "", "value"), "M")
-    expect_identical(sheet_rows(saved_and_opened(rv), "codelists", "T1")$label, c("Female", "Male"))
+    expect_identical(sheet_rows(saved_and_opened(rv), "codelists", "T1")$label, "Male")
+    # (shown after the whole rows, its label still there)
     again(session, rv)
-    grid_edit2(session, output, "cl21_hot", 1L, list(value = "F"))
+    grid_edit2(session, output, "cl21_hot", 2L, list(value = "F"))
     l <- .spec_output(rv$p, "T1")$codelists$SEX
-    expect_identical(vapply(l, `[[`, "", "value"), c("F", "M"))
-    expect_identical(vapply(l, `[[`, "", "label"), c("Female", "Male"))
+    expect_identical(vapply(l, `[[`, "", "value"), c("M", "F"))
+    expect_identical(vapply(l, `[[`, "", "label"), c("Male", "Female"))
     # every value cleared: no list of the variable is left in the report
     again(session, rv)
     grid_edit2(session, output, "cl21_hot", 1L, list(value = ""))
     again(session, rv)
-    grid_edit2(session, output, "cl21_hot", 2L, list(value = ""))
-    expect_identical(sheet_rows(rv$p, "codelists", "T1")$label, c("Female", "Male"))
+    grid_edit2(session, output, "cl21_hot", 1L, list(value = ""))
+    expect_identical(nrow(sheet_rows(rv$p, "codelists", "T1")), 0L)
+    expect_setequal(shiny::isolate(.cl_grid_rows(rv, "T1"))$label, c("Female", "Male"))
     expect_length(.spec_output(rv$p, "T1")$codelists, 0L)
   })
 })

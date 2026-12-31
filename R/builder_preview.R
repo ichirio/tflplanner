@@ -677,8 +677,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 # orientation and margins (tflspec::tfl_fig_page_size(), a figure fitted
 # to the body); NULL when the page cannot say
 .page_body_in <- function(p, output_id) {
-  w <- tryCatch(.fig_size_of(set_page_cell(p, "report", "figure_width_in", output_id, "fit"),
-                             output_id)$width_in, error = function(e) NULL)
+  w <- tryCatch(.fig_size_of(p, output_id, fit = TRUE)$width_in, error = function(e) NULL)
   if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
 }
 

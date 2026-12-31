@@ -1,65 +1,46 @@
 # A report's analysis data and analyses changed in its own SPEC object
-# (tflplanner#1513).  The functions and forms of the data and the analysis
-# step work out the report's rows as before; .ard_edit() (or
-# .ard_on_object()) then puts what changed into the report's SPEC: a changed
-# cell its one key of its one item, an untouched key never written again (a
-# condition's own form, a note stay), and .spec_set_output() makes the view's
-# rows again from it.  So the screen shows what the file says, and the save
-# has nothing of these rows to convert back.
-#
-# The plain way -- the rows alone -- is a planner's with no SPEC of the
-# report yet, and that of a report that shares its file with others.
+# (tflplanner#1513).  The functions and forms of the data and the analysis step
+# work out the report's rows; .ard_edit() gives them those rows and puts what
+# they changed into the report's SPEC: a changed cell its one key of its one
+# item, an untouched key never written again (a condition's own form, a note
+# stay).  The planner's rows are made from the SPEC, never read back.
 
 # The sheets whose rows are a report's data and analyses
 .ard_item_sheets <- function() c("analysis_data", .ard_report_sheets)
 
-# `f(x)`, a function of the rows alone, its change put into the reports'
-# SPEC at once: one write a report, however many steps `f` takes (inside it
-# set_ard_rows() and the others only set rows).  `first`: .ard_on_object()'s.
-.ard_edit <- function(x, f, first = FALSE) {
-  if (.ard_held(x)) return(f(x))
-  y <- x
-  attr(y, "ard_held") <- TRUE
-  y <- f(y)
-  attr(y, "ard_held") <- NULL
-  .ard_on_object(x, y, first)
-}
-.ard_held <- function(x) isTRUE(attr(x, "ard_held", exact = TRUE))
-
-# The planner `after`, its reports' rows changed since `before`, with those
-# changes in the reports' SPEC objects.  A report new to the study has its
-# object made from the rows it had before the change; with `first` (a TOC
-# taken in: many reports at once) from the rows with it, all in one go.
-.ard_on_object <- function(before, after, first = FALSE) {
-  if (.ard_held(after) || is.null(before$spec) || is.null(after$spec)) return(after)
-  sheets <- .ard_item_sheets()
-  # (the study's own sheets -- datasets, populations, study keys: the study's object)
-  study <- .study_sheets_put(before, after)
-  all_sheets <- c(sheets, .study_ard_sheets)
-  ids <- unique(unlist(lapply(sheets, function(s) .ard_changed_reports(before$ard[[s]], after$ard[[s]]))))
-  if (!length(ids)) return(if (is.null(study)) after else .rest_of(study, before, after, all_sheets))
-  tpl <- ids[vapply(ids, function(id) !is.null(.tpl_of(before, id)), NA)]
-  if (length(tpl)) {
-    stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
-      message = sprintf(.tpl_rows_words, paste(tpl, collapse = ", ")), call = NULL, output_id = tpl)))
-  }
-  # (put into the study as it was before the change, which its SPEC is in step
-  # with: nothing of it is bridged for that)
-  x <- if (is.null(study)) before else study
-  new <- if (first) setdiff(ids, names(before$spec$outputs))
-  for (id in new) x <- .ard_rows_from(x, after, id)
+# The report `id` changed by `f`, a function of a planner that gives the planner
+# back: it works on a draft, the study with this report's data and analyses
+# alone, and what it changed in them goes into the report's SPEC in one write,
+# however many steps `f` takes (an edit within an edit is the same draft's).
+# The attributes `f` leaves on the draft are the result's.
+.ard_edit <- function(x, id, f) {
+  if (!is.null(attr(x, "ard_draft"))) return(f(x))
   x <- .spec_in_step(x)
-  ids <- setdiff(ids, new)
-  own <- vapply(ids, function(id) .has_own_file(x, id), NA)
-  for (id in ids[own]) {
-    rows <- function(p) stats::setNames(lapply(sheets, function(s) .ard_rows_of(p$ard[[s]], id)), sheets)
-    o <- .o_put_ard_rows(x$spec$outputs[[id]], rows(before), rows(after))
-    x <- .spec_set_report(x, id, o)
+  y <- x
+  for (s in .ard_item_sheets()) y$ard[[s]] <- .ard_rows_of(x$ard[[s]], id)
+  attr(y, "ard_draft") <- id
+  was <- y$ard
+  y <- f(y)
+  sheets <- .ard_item_sheets()
+  if (!identical(y$ard[setdiff(names(y$ard), sheets)], was[setdiff(names(was), sheets)])) {
+    stop("An edit of ", id, "'s analyses changed the study's sheets.", call. = FALSE)
   }
-  for (id in ids[!own]) x <- .ard_rows_from(x, after, id)
-  for (s in sheets) x$ard[[s]] <- .ard_no_report(x$ard[[s]], after$ard[[s]])
-  .rest_of(x, before, after, all_sheets)
+  if (!all(vapply(sheets, function(s) .same_ard_rows(was[[s]], y$ard[[s]]), NA))) {
+    o <- x$spec$outputs[[id]]
+    if (is.null(o)) stop("No report '", id, "' in the study.", call. = FALSE)
+    if (!is.null(.tpl_of(x, id))) {
+      stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
+        message = sprintf(.tpl_rows_words, id), call = NULL, output_id = id)))
+    }
+    x <- .spec_set_report(x, id, .o_put_ard_rows(o, was[sheets], y$ard[sheets]))
+  }
+  at <- attributes(y)
+  for (n in setdiff(union(names(at), names(attributes(x))), c("names", "class", "changed", "ard_draft"))) {
+    attr(x, n) <- at[[n]]
+  }
+  x
 }
+
 # A report's SPEC written, and its line of the TOC's file with it when its set
 # is another now (the list on the screen shows the report's; the view and the
 # base agree after this write, so no later save would mend the line)
@@ -70,39 +51,6 @@
   set <- .o_population(o, st)
   if (!is.null(was) && !identical(.o_population(was, st), set)) x <- .spec_set_toc_population(x, id, set)
   .spec_set_output(x, id, o)
-}
-# `x` with what else changed from `before` to `after` (a report's line of the
-# list, the study's datasets), and the attributes `after` carries
-.rest_of <- function(x, before, after, sheets) {
-  for (n in setdiff(names(after), c("ard", "spec"))) {
-    if (!identical(before[[n]], after[[n]])) x[[n]] <- after[[n]]
-  }
-  for (n in setdiff(names(after$ard), sheets)) {
-    if (!identical(before$ard[[n]], after$ard[[n]])) x$ard[[n]] <- after$ard[[n]]
-  }
-  at <- attributes(after)
-  for (n in setdiff(names(at), c("names", "class", "changed", names(attributes(before))))) attr(x, n) <- at[[n]]
-  x
-}
-# the rows of `d` with those of no report yet (typed in the grid of every
-# report before their output_id) as `now` has them: one given its report is a
-# row of the report's only
-.ard_no_report <- function(d, now) {
-  a <- d[is.na(d$output_id), , drop = FALSE]
-  b <- now[is.na(now$output_id), , drop = FALSE]
-  if (.same_ard_rows(a, b)) return(d)
-  cols <- union(names(d), names(now))
-  d <- rbind(.ard_with_cols(d[!is.na(d$output_id), , drop = FALSE], cols), .ard_with_cols(b, cols))
-  rownames(d) <- NULL
-  d
-}
-# the view's rows of a report as `y` has them
-.ard_rows_from <- function(x, y, id) {
-  for (s in .ard_item_sheets()) {
-    d <- .ard_rows_of(y$ard[[s]], id)
-    if (!is.null(d)) x <- .put_ard_rows(x, s, id, d)
-  }
-  x
 }
 
 # (the words of the refusal, and of the grid that shows such rows)
@@ -115,12 +63,7 @@
   ids[vapply(ids, function(id) !is.null(.tpl_of(x, id)), NA)]
 }
 
-# Has a report a SPEC of its own, in a file of its own?
-.has_own_file <- function(x, id) {
-  sp <- x$spec
-  !is.null(sp$outputs[[id]]) && id %in% names(sp$where) && sum(sp$where == sp$where[[id]]) == 1L
-}
-
+# the rows of `d` that are the report `id`'s
 .ard_rows_of <- function(d, id) {
   if (is.null(d) || !"output_id" %in% names(d)) return(NULL)
   d <- d[!is.na(d$output_id) & d$output_id == id, , drop = FALSE]
@@ -153,6 +96,10 @@
       tflspec::.data_items(now$analysis_data, id)))
   }
   if (!all(vapply(.ard_report_sheets, function(s) .same_ard_rows(was[[s]], now[[s]]), NA))) {
+    for (s in .ard_open_sheets) {
+      lost <- setdiff(now[[s]]$analysis_id, c(now$analyses$analysis_id, was[[s]]$analysis_id))
+      if (length(lost)) stop(id, ": `", s, "` has rows of no analysis: ", paste(lost, collapse = ", "), ".", call. = FALSE)
+    }
     new <- tflspec::.analysis_items(now$analyses, now$conditions, now$ards, id)
     # (an analysis's condition rows and calls are its item's own lists)
     of <- function(d, a) if (NROW(d)) d[d$analysis_id %in% a, , drop = FALSE]

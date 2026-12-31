@@ -189,12 +189,12 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
                                rv$ver, sep = "|"))
   shown <- function(d) {
     if (isTRUE(input[[p("all")]])) return(rep(TRUE, nrow(d)))
-    d$variable %in% vars() | is.na(d$variable)
+    d$variable %in% vars() | is.na(d$variable) | is.na(d$value)
   }
   output[[p("hot")]] <- rhandsontable::renderRHandsontable({
     shiny::req(has_study(), !is.null(report()))
     key()
-    d <- sheet_rows(shiny::isolate(rv$p), "codelists", report())
+    d <- shiny::isolate(.cl_grid_rows(rv, report()))
     d <- d[shown(d), , drop = FALSE]
     d$output_id <- NULL
     grids_drawn()
@@ -242,7 +242,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     d <- read_grid(h)
     id <- report()
     if (is.null(d) || is.null(id)) return()
-    old <- sheet_rows(rv$p, "codelists", id)
+    old <- .cl_grid_rows(rv, id)
     keep <- old[!shown(old), , drop = FALSE]
     keep$output_id <- NULL
     d <- .drop_blank_rows(as.data.frame(d, stringsAsFactors = FALSE))
@@ -262,7 +262,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
       bump()
     }
     if (identical(.normalize_sheet(d, "codelists"), .normalize_sheet(shown_now, "codelists"))) return()
-    cand <- guarded(.spec_put_codelists(rv$p, id, rbind(keep, d[names(keep)])))
+    cand <- guarded(.spec_put_codelists(rv$p, id, .cl_take_rows(rv, id, rbind(keep, d[names(keep)]))))
     if (!is.null(cand) &&
         !identical(cand$sheets$codelists, rv$p$sheets$codelists)) rv$p <- cand
   })
@@ -666,7 +666,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     key()
     grids_drawn()
     p <- shiny::isolate(rv$p)
-    d <- sheet_rows(p, "codelists", report())
+    d <- shiny::isolate(.cl_grid_rows(rv, report()))
     # (one of the study's lists: shown with its `list` cell, read only)
     ref <- v %in% .cl_ref_vars(d)
     # (the line over the grid names the study's list: no `list` column)
@@ -688,7 +688,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     v <- open()
     if (is.null(d) || is.null(id) || is.null(v)) return()
     d <- .drop_blank_rows(as.data.frame(d, stringsAsFactors = FALSE))
-    old <- sheet_rows(rv$p, "codelists", id)
+    old <- .cl_grid_rows(rv, id)
     # (one of the study's lists: read only -- nothing taken in, and said
     # when the grid had changed it; drawn again from the report)
     if (v %in% .cl_ref_vars(old)) {
@@ -705,7 +705,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     keep <- old[!old$variable %in% v, , drop = FALSE]
     keep$output_id <- NULL
     mine <- data.frame(variable = rep(v, nrow(d)), stringsAsFactors = FALSE)
-    # a column the grid does not show (under, note): each value's as it was
+    # a column the grid does not show (under): each value's as it was
     was <- old[old$variable %in% v, , drop = FALSE]
     for (cn in setdiff(names(keep), "variable")) {
       mine[[cn]] <- if (cn %in% names(d)) as.character(d[[cn]]) else
@@ -716,7 +716,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     n_before <- if (length(at)) at[1L] - 1L else nrow(keep)
     rows <- rbind(keep[seq_len(n_before), , drop = FALSE], mine[names(keep)],
                   keep[setdiff(seq_len(nrow(keep)), seq_len(n_before)), , drop = FALSE])
-    cand <- guarded(.spec_put_codelists(rv$p, id, rows))
+    cand <- guarded(.spec_put_codelists(rv$p, id, .cl_take_rows(rv, id, rows)))
     if (!is.null(cand) &&
         !identical(cand$sheets$codelists, rv$p$sheets$codelists)) rv$p <- cand
   })

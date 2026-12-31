@@ -746,23 +746,18 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       }
     }
     if (isTRUE(make_data)) {
-      # (all the reports' data in one go: a new report's object is made once,
-      # from its first rows)
-      x <- .ard_edit(x, function(x) {
-        for (id in names(ds)) {
-          if (!id %in% new_ids && !isTRUE(again)) next
-          if (!identical(report_info(x, id)$type, "table")) next
-          # (a report made from a template: its data are the template's)
-          if (!is.null(.tpl_of(x, id))) {
-            of_tpl <<- c(of_tpl, id)
-            next
-          }
-          x <- .toc_make_data(x, id)
-          made <<- c(made, attr(x, "made"))
-          attr(x, "made") <- NULL
+      for (id in names(ds)) {
+        if (!id %in% new_ids && !isTRUE(again)) next
+        if (!identical(report_info(x, id)$type, "table")) next
+        # (a report made from a template: its data are the template's)
+        if (!is.null(.tpl_of(x, id))) {
+          of_tpl <- c(of_tpl, id)
+          next
         }
-        x
-      }, first = TRUE)
+        x <- .ard_edit(x, id, function(x) .toc_make_data(x, id))
+        made <- c(made, attr(x, "made"))
+        attr(x, "made") <- NULL
+      }
     }
   }
   if (length(made)) attr(x, "made") <- unique(made)

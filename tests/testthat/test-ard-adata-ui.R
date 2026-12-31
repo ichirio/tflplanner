@@ -258,10 +258,10 @@ test_that("1-1: one list, a new analysis data, kept to another's subjects", {
 
 test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form has no choice for is kept", {
   # a report's rows replaced as a whole, in their place in the sheet
-  ad <- .normalize_ard_sheet(data.frame(output_id = c("A", "B", "B", "C"),
-                                        data_id = c("a", "b", "c", "d"), from = "ADSL"), "analysis_data")
-  p <- add_output(new_planner(), "B")
-  p$ard$analysis_data <- ad
+  ad <- data.frame(output_id = c("A", "B", "B", "C"), data_id = c("a", "b", "c", "d"), from = "ADSL")
+  p <- Reduce(add_output, c("A", "B", "C", "D"), new_planner())
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = c("ADSL", "ADAE", "ADLB")))
+  p <- set_ard_rows(p, "analysis_data", "", ad)
   d <- data.frame(data_id = c("b", "x"), from = c("ADAE", "ADLB"))
   out <- .adata_rows(.adata_set_rows(p, "B", d))
   expect_identical(out$data_id, c("a", "b", "x", "d"))

@@ -572,7 +572,15 @@ ard_rows <- function(x, sheet, output_id = "") {
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
-  .ard_edit(x, function(x) .put_ard_rows(x, sheet, output_id, rows))
+  if (!sheet %in% .ard_item_sheets()) return(.study_sheet_put(x, sheet, rows))
+  if (!identical(output_id, "") && !is.na(output_id)) {
+    return(.ard_edit(x, output_id, function(x) .put_ard_rows(x, sheet, output_id, rows)))
+  }
+  # (every report's: each one whose rows changed, one after the other)
+  rows <- .normalize_ard_sheet(.drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE)), sheet)
+  if (anyNA(rows$output_id)) stop("Every row of `", sheet, "` needs its report (`output_id`).", call. = FALSE)
+  for (id in .ard_changed_reports(x$ard[[sheet]], rows)) x <- set_ard_rows(x, sheet, id, .ard_rows_of(rows, id))
+  x
 }
 
 # ... the rows of the view alone (.spec_view_output(): made from the SPEC)

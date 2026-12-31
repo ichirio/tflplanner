@@ -56,28 +56,14 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 }
 
 # The ARD source on the report's object (`page: report: ard_source`), the
-# report sheet's column made from it; NULL: none.  A planner with no SPEC of
-# the report has the column only.
+# report sheet's column made from it; NULL: none
 .ard_source_put <- function(x, output_id, source = NULL) {
-  y <- .report_object_put(x, output_id, function(o) {
+  .report_object_put(x, output_id, function(o) {
     o$page$report$ard_source <- source
     if (!length(o$page$report)) o$page$report <- NULL
     o
   }, content = FALSE)
-  if (!is.null(y)) return(y)
-  r <- x$sheets$report
-  if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    r[nrow(r) + 1L, ] <- NA
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r$ard_source[i] <- if (is.null(source)) NA_character_ else source
-  x$sheets$report <- r
-  x
 }
-
 
 # a table of the study (report_info() of an id the study does not have is
 # the default row's: a table)

@@ -323,18 +323,15 @@ set_report_population <- function(x, output_id, population) {
 # their sets, one each (recycled; NA none).  The set goes where the
 # report's data keeps it:
 # - the planner's own (no `output`): the set's analysis data made and the
-#   report's analyses moved to it; with no YAML spec, the report list's
-#   column and a listing's rows (`population_id`) too
-#   (.report_set_view(); attributes `made` and `left`, every report's);
-# - a report the YAML spec has: its file's set as .o_set_population() puts
+#   report's analyses moved to it (.report_set_view(); attributes `made` and
+#   `left`, every report's);
+# - a report the SPEC has: its file's set as .o_set_population() puts
 #   it (tflspec::tfl_set_report_set(): a figure's and a data map's on the
 #   data, a table's on its subjects rows or its template's set argument,
 #   never `common:`), its toc
 #   line following it (.spec_set_toc_population()), and the view's rows
 #   made again from the file (.spec_set_output()), so the save does not
-#   take it back.  The planner's own reports the spec has are written after
-#   one sync of the view's edits (the analyses moved).  A report that shares
-#   its file with others is refused (.spec_set_output()).
+#   take it back.  A report that shares its file with others is refused (.spec_set_output()).
 # - a template report whose template takes the set as an argument of its
 #   own (its argument of role population, .tpl_role_arg(): forest_hr,
 #   t_hierarchy ...): that
@@ -347,7 +344,6 @@ set_report_population <- function(x, output_id, population) {
 .write_report_population <- function(x, output_id, population = NULL, output = NULL) {
   n <- length(output_id)
   if (!is.null(output) && n != 1L) stop("One report's file is written at a time.", call. = FALSE)
-  if (!is.null(output) && is.null(x$spec)) stop("The planner has no YAML spec.", call. = FALSE)
   # (a template report whose template has no argument of role population
   # (.tpl_role_arg()) has no set: its file written as it is, no set put
   # anywhere)
@@ -362,7 +358,7 @@ set_report_population <- function(x, output_id, population) {
   # its template's, not its own: each one written through its file, as the
   # template card writes it.  Through the view, the template's expanded
   # data and analyses became the report's own on the save, #1203 G7)
-  if (is.null(output) && !is.null(x$spec) && n) {
+  if (is.null(output) && n) {
     for (k in which(is.na(pops))) if (length(pops)) .none_check(x, output_id[k])
     tpl <- vapply(output_id, function(id) !is.null(.tpl_of(x, id)), NA)
     if (any(tpl)) {
@@ -392,62 +388,39 @@ set_report_population <- function(x, output_id, population) {
       x <- y
       on_rows <- c(on_rows, k)
     }
-    # (the analyses moved and the data made: in the reports' SPEC at once)
-    x <- .ard_edit(x, function(x) {
-      for (k in setdiff(seq_len(n), on_rows)) {
-        x <- .report_set_view(x, output_id[k], pops[k])
-        made <<- c(made, attr(x, "made"))
-        left <<- c(left, attr(x, "left"))
-      }
-      x
-    }, first = TRUE)
+    # (the analyses moved and the data made: in each report's SPEC at once)
+    for (k in setdiff(seq_len(n), on_rows)) {
+      x <- .ard_edit(x, output_id[k], function(x) .report_set_view(x, output_id[k], pops[k]))
+      made <- c(made, attr(x, "made"))
+      left <- c(left, attr(x, "left"))
+    }
   }
-  if (!is.null(x$spec)) {
-    ids <- if (!is.null(output)) output_id else intersect(output_id, names(x$spec$outputs))
-    if (is.null(output) && length(ids)) {
-      # (the view's edits -- the analyses moved, the data made -- in the
-      # spec first: the file is written from it)
-      # (those reports' rows only: the TOC's line is written below)
-      x <- .spec_sync(x, x$spec$meta, only = ids)
-      attr(x, "changed") <- NULL
+  ids <- if (!is.null(output)) output_id else intersect(output_id, names(x$spec$outputs))
+  for (id in ids) {
+    o <- output %||% x$spec$outputs[[id]]
+    if (is.null(o)) next
+    # (the planner's own report of rows, no template and no data map: its
+    # data are made and its analyses moved above, and tflspec's writer then gives every row that
+    # carries a set the new one: one set a report, never the old set's
+    # row beside the new one's, tflspec#997)
+    if (!is.null(pops)) {
+      o <- .o_write_set(o, pops[match(id, output_id)], x$spec$study)
+    } else {
+      # (the set kept: its argument made the same -- the set where the
+      # data keeps it, else, an older file's, the argument's)
+      now <- .o_population(o)
+      if (is.na(now)) now <- .o_arg_population(o)
+      # (a set kept that the study does not have -- a template's default
+      # such as FAS, before the report's set is chosen in the builder
+      # (2-4-1) -- is left as it is: the other arguments are still written)
+      # (... and a set the template gives, none written in the report: its
+      # default, left out of the file as any other; one the report had
+      # written is kept, also when its field is emptied)
+      was <- x$spec$outputs[[id]]
+      if (.o_set_by_template(o) && (is.null(was) || .o_set_by_template(was))) now <- NA_character_
+      if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
     }
-    for (id in ids) {
-      o <- output %||% x$spec$outputs[[id]]
-      if (is.null(o)) next
-      # (the planner's own report of rows, no template and no data map: its
-      # rows are the view's, synced above -- the set's data made, its
-      # analyses moved -- and tflspec's writer then gives every row that
-      # carries a set the new one: one set a report, never the old set's
-      # row beside the new one's, tflspec#997)
-      if (!is.null(pops)) {
-        o <- .o_write_set(o, pops[match(id, output_id)], x$spec$study)
-      } else {
-        # (the set kept: its argument made the same -- the set where the
-        # data keeps it, else, an older file's, the argument's)
-        now <- .o_population(o)
-        if (is.na(now)) now <- .o_arg_population(o)
-        # (a set kept that the study does not have -- a template's default
-        # such as FAS, before the report's set is chosen in the builder
-        # (2-4-1) -- is left as it is: the other arguments are still written)
-        # (... and a set the template gives, none written in the report: its
-        # default, left out of the file as any other; one the report had
-        # written is kept, also when its field is emptied)
-        was <- x$spec$outputs[[id]]
-        if (.o_set_by_template(o) && (is.null(was) || .o_set_by_template(was))) now <- NA_character_
-        if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
-      }
-      if (is.null(output)) {
-        w <- x$spec$where
-        rel <- if (id %in% names(w)) w[[id]]
-        # (a file several reports share is written by the save, as before;
-        # its TOC line follows the set now all the same)
-        if (!is.null(rel) && sum(unlist(w) == rel) > 1L) {
-          x <- .spec_set_toc_population(x, id, .o_population(o, x$spec$study))
-          next
-        }
-      }
-      x <- .spec_set_output(.spec_set_toc_population(x, id, .o_population(o, x$spec$study)), id, o)
-    }
+    x <- .spec_set_output(.spec_set_toc_population(x, id, .o_population(o, x$spec$study)), id, o)
   }
   if (is.null(output)) {
     attr(x, "made") <- unique(made)
@@ -523,10 +496,10 @@ set_report_population <- function(x, output_id, population) {
 # put on its subjects' rows; what reads them follows.  Attribute `left`: a
 # report's of none, its data of all subjects that take theirs from no row.
 .report_set_on_rows <- function(x, output_id, population) {
-  if (is.null(x$spec) || !population %in% x$ard$populations$population_id) return(NULL)
+  if (!population %in% x$ard$populations$population_id) return(NULL)
   x <- .spec_in_step(x)
-  if (!.has_own_file(x, output_id)) return(NULL)
   was <- x$spec$outputs[[output_id]]
+  if (is.null(was)) return(NULL)
   # (a listing's data are in its file, not among the view's analysis data)
   if (!length(.o_data_sets(was))) return(NULL)
   old <- .o_population(was, x$spec$study)
@@ -664,11 +637,9 @@ set_report_population <- function(x, output_id, population) {
 
 # The planner's own part of .write_report_population() for one report:
 # the set's data made and the report's analyses moved (attributes `made`,
-# `left`); with no YAML spec, the list's column and a listing's rows too
+# `left`)
 .report_set_view <- function(x, output_id, population) {
-  o <- x$outputs
-  i <- match(output_id, o$output_id)
-  if (is.na(i)) stop("No report '", output_id, "'.", call. = FALSE)
+  if (!output_id %in% output_ids(x)) stop("No report '", output_id, "'.", call. = FALSE)
   new <- if (.is_blank(population)) NA_character_ else population
   if (!is.na(new) && !new %in% x$ard$populations$population_id) {
     stop("No population '", new, "' in the study.", call. = FALSE)
@@ -679,18 +650,6 @@ set_report_population <- function(x, output_id, population) {
     a <- .ard_rows_of(x$ard$analyses, output_id)
     v <- unique(a$population_id[.is_blank_v(a$parent)])
     if (length(v) == 1L && !.is_blank(v)) old <- v
-  }
-  # (a planner with a SPEC: written into the report's file and the TOC by
-  # .write_report_population())
-  if (is.null(x$spec)) {
-    if (is.null(o$population)) o$population <- rep(NA_character_, nrow(o))
-    o$population[i] <- new
-    x$outputs <- o
-    # (a listing's own set, which report_population() reads first)
-    # safe: a planner with no SPEC has these rows only
-    lr <- x$lf$listings
-    # safe: a planner with no SPEC has these rows only
-    if (!is.null(lr$population_id)) x$lf$listings$population_id[lr$output_id %in% output_id] <- new
   }
   before <- .adata_rows(x, output_id)$data_id
   left <- character()
