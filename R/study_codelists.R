@@ -68,7 +68,7 @@
 #' options(old)
 #' @export
 study_codelists <- function(x) {
-  sp <- x$spec
+  sp <- .scl_spec(x)
   lists <- sp$study$codelists
   define <- .scl_define(sp)
   from <- ifelse(!names(lists) %in% names(.own_codelists(lists)), "series",
@@ -106,7 +106,7 @@ study_codelists <- function(x) {
 #' @rdname study_codelists
 #' @export
 study_codelist <- function(x, name) {
-  sp <- x$spec
+  sp <- .scl_spec(x)
   name <- .scl_name(name)
   cl <- sp$study$codelists[[name]] %||% .scl_define(sp)[[name]]
   if (is.null(cl)) .scl_stop_no_list(sp, name)
@@ -122,7 +122,7 @@ study_codelist <- function(x, name) {
 set_study_codelist <- function(x, name, values) {
   name <- .scl_name(name)
   rows <- .scl_rows(values, name)
-  sp <- x$spec
+  sp <- .scl_spec(x)
   if (name %in% names(.scl_define(sp)) && !name %in% names(sp$study$codelists)) {
     v <- sp$study$adam_meta$variables
     v <- unique(v$variable[v$codelist %in% name])
@@ -146,7 +146,7 @@ set_study_codelist <- function(x, name, values) {
 #' @export
 reset_study_codelist <- function(x, name) {
   name <- .scl_name(name)
-  sp <- x$spec
+  sp <- .scl_spec(x)
   if (!name %in% names(sp$study$codelists)) {
     if (name %in% names(.scl_define(sp))) {
       stop("The code list ", name, " is read from the define, read only here.", call. = FALSE)
@@ -155,6 +155,14 @@ reset_study_codelist <- function(x, name) {
   }
   if (!name %in% names(.own_codelists(sp$study$codelists))) return(x)
   .scl_write(x, name, NULL)
+}
+
+# The planner's spec, or the error: none, or one whose files do not read
+.scl_spec <- function(x) {
+  if (is.null(x$spec) || isTRUE(x$spec$unread)) {
+    stop("The study has no definition to read code lists from yet.", call. = FALSE)
+  }
+  x$spec
 }
 
 .scl_name <- function(name) {
