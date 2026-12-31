@@ -51,3 +51,5 @@
 "The data has no analysis set. The header prints the text written here.","データに解析対象集団がありません。ヘッダーには、ここに書いた文が出ます。"
 "File names","ファイル名"
 "RTF file","RTF ファイル"
+"Remark","メモ"
+"Kept in the report's file; not printed anywhere.","帳票のファイルに残ります。出力には印刷されません。"

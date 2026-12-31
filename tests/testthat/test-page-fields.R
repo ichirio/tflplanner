@@ -150,3 +150,27 @@ test_that("a key no field shows stays when the form is edited beside it", {
   })
   kept()
 })
+
+test_that("the report's remark (`note:`): written, there when opened again, taken back", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  f <- file.path(x$s$path, "spec", "outputs", paste0(id, ".yml"))
+  note <- function(p) p$spec$outputs[[id]]$note
+  was <- note(x$s$planner)
+  before <- readBin(f, "raw", 1e6)
+  pf_run(x$s, id, function(do) {
+    expect_match(do$form(), 'data-kind="note"', fixed = TRUE)
+    do$edit("note", "Ask the statistician")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(note(p), "Ask the statistician")
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    do$edit("note", was %||% "")
+    do$save()
+  })
+  expect_identical(note(pf_again(x)), was)
+  expect_identical(readBin(f, "raw", 1e6), before)
+})

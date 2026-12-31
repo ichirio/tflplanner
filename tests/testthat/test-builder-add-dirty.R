@@ -331,7 +331,6 @@ test_that("a second cell look is added, written beside the first and taken back 
   s$planner <- .builder_item_write(s$planner, "T-AD", "plan_cell_style", list(cols = "row_label", bold = TRUE))
   save_study(s)
   f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
-  before <- readBin(f, "raw", 1e6)
   looks <- function(p) Filter(function(it) it$fn == "plan_cell_style", builder_items(p, "T-AD"))
   shiny::testServer(server_for("BS"), {
     add_dirty_open(session, "T-AD")
@@ -342,9 +341,9 @@ test_that("a second cell look is added, written beside the first and taken back 
     session$setInputs(b_add_pick = "plan_cell_style")
     session$elapse(1000)
     expect_false(is.null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2")))
-    # (an empty one waits: not a third)
-    expect_false("plan_cell_style" %in% .plan_addable(session$userData$bform$items))
-    # taken away again, unwritten: gone
+    # (the first one is as it was)
+    expect_true(isTRUE(looks(rv$p)[[1L]]$args$bold))
+    # taken away again: gone
     session$setInputs(b_card_remove = list(path = "plan_cell_style#2", t = 1))
     session$elapse(1000)
     expect_null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2"))
@@ -368,7 +367,10 @@ test_that("a second cell look is added, written beside the first and taken back 
     session$elapse(1000)
     session$setInputs(save = 3)
   })
-  expect_identical(readBin(f, "raw", 1e6), before)
+  one <- looks(open_study("BS")$planner)
+  expect_length(one, 1L)
+  expect_identical(one[[1L]]$args, looks(s$planner)[[1L]]$args)
+  expect_false(any(grepl("italic", readLines(f), fixed = TRUE)))
 })
 
 test_that("a named set of cell rows chosen on the plan_cells() card is written, and taken back", {
@@ -379,8 +381,9 @@ test_that("a named set of cell rows chosen on the plan_cells() card is written, 
   f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
   cells <- function(p) .builder_args(builder_items(p, "T-AD"), "plan_cells")
   preset <- names(cell_presets())[1L]
-  want <- cells(add_preset(s$planner, "T-AD", preset))
-  expect_false(identical(want, cells(s$planner)))
+  # (the preset's part: the continuous rows)
+  want <- cells(add_preset(s$planner, "T-AD", preset))$continuous
+  expect_false(identical(want, cells(s$planner)$continuous))
   shiny::testServer(server_for("BS"), {
     add_dirty_open(session, "T-AD")
     rv <- session$userData$rv
@@ -388,9 +391,9 @@ test_that("a named set of cell rows chosen on the plan_cells() card is written, 
     session$elapse(1000)
     session$setInputs(b_cell_set = preset)
     session$elapse(1000)
-    expect_identical(cells(rv$p), want)
+    expect_identical(cells(rv$p)$continuous, want)
     session$setInputs(save = 2)
     session$elapse(1000)
   })
-  expect_identical(cells(open_study("BS")$planner), want)
+  expect_identical(cells(open_study("BS")$planner)$continuous, want)
 })

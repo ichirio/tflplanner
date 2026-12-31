@@ -611,10 +611,14 @@ $(document).on('shiny:value', function(e) {
     shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm", value = e[[k]] %||% "",
                       placeholder = basename(shown), `data-kind` = "toc", `data-name` = k,
                       `data-key` = paste0("toc:", k)))
-  shiny::tags$details(
-    class = "pg-card pg-lower",
-    shiny::tags$summary(t("File names")),
-    shiny::div(class = "pg-grid", field("file", t("RTF file"), info$file), field("program", t("Program"), info$program)))
+  fold <- function(title, ...) shiny::tags$details(class = "pg-card pg-lower", shiny::tags$summary(title), ...)
+  shiny::tagList(
+    fold(t("File names"), shiny::div(class = "pg-grid", field("file", t("RTF file"), info$file),
+                                     field("program", t("Program"), info$program))),
+    # (the report's own `note:`, printed nowhere)
+    fold(t("Remark"), help_tip(t("Kept in the report's file; not printed anywhere.")), shiny::tags$textarea(
+      class = "pg-in form-control form-control-sm", rows = 2, `data-kind` = "note", `data-key` = "note",
+      sp$outputs[[id]]$note)))
 }
 
 # rtfreporter's tokens: read only, what each is (folded: ten rows to read)

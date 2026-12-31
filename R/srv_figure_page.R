@@ -681,9 +681,17 @@
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
       }
       page_write(guarded(.pgs_set_token(p, id, e$name, .pgs_token_value(e$value))))
+    } else if (identical(e$kind, "note") && !is.na(id)) {
+      v <- trimws(e$value %||% "")
+      page_write(guarded({
+        o <- .spec_in_step(p)
+        out <- o$spec$outputs[[id]]
+        out$note <- if (nzchar(v)) v
+        .spec_set_output(o, id, out)
+      }))
     } else if (identical(e$kind, "toc") && !is.na(id) && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(.set_toc_key(p, id, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
+      page_write(guarded(.set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))

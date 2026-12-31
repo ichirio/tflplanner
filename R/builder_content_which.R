@@ -119,14 +119,9 @@
 }
 
 # The verbs "Add" offers: the plan's, in the schema's order, less those
-# shown (a verb is one card) and the required.  A cell look is added again
-# (.plan_repeat) once every one shown is written.
+# shown (a verb is one card, but a cell look: .plan_repeat) and the required
 .plan_repeat <- "plan_cell_style"
-.plan_shown_fns <- function(items) {
-  shown <- vapply(items, function(it) it$fn, "")
-  empty <- vapply(items, function(it) isFALSE(it$present), NA)
-  setdiff(shown, setdiff(.plan_repeat, shown[empty]))
-}
+.plan_shown_fns <- function(items) setdiff(vapply(items, function(it) it$fn, ""), .plan_repeat)
 .plan_addable <- function(items, template = FALSE) {
   setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"),
                          .plan_shown_fns(items)))

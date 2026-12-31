@@ -1009,9 +1009,7 @@
     .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
-    # (a second call is kept by its path, "plan_cell_style#2")
-    added <- unique(c(bform$added_by[[id]] %||% character(),
-                      if (.path_k(it$path) > 1L) it$path else it$fn))
+    added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
     bform$added_by[[id]] <- added
     off <- bform$off_by[[id]] %||% character()
     if (on) {
@@ -1020,7 +1018,7 @@
       args <- .plan_starter_args(it$fn, bform$st, hier, meta = bform$meta) %||% list()
       # (a card the report's content has already: nothing more to write)
       if (length(args) || !isTRUE(it$present)) {
-        p2 <- guarded(.builder_item_write(rv$p, id, it$fn, args))
+        p2 <- guarded(.builder_item_write(rv$p, id, it$fn, args, .path_k(it$path)))
         if (is.null(p2)) return()
         rv$p <- p2
         rv$btouched <- TRUE
@@ -1065,9 +1063,8 @@
     shiny::req(!is.null(it), isTRUE(it$removable), identical(id, bcur()))
     undo <- list(id = id, fn = it$fn, added = bform$added_by[[id]], off = bform$off_by[[id]],
                  p = NULL)
-    second <- .path_k(it$path) > 1L
-    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), if (second) it$path else it$fn)
-    if (!second) bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
+    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$fn)
+    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
     if (isTRUE(it$present) && identical(it$from, "own")) {
       undo$p <- rv$p
       p2 <- if (identical(it$fn, "plan_total")) {
