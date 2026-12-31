@@ -17,9 +17,9 @@ rl_study <- function(env = parent.frame()) {
 }
 rl_toc <- function(p) p$spec$text[["spec/toc.yml"]]
 rl_ids <- function(p) .toc_ids(p$spec$study$toc$outputs)
-# the planner is the one its files give, and nothing waits for the bridge
+# the planner is the one its files give
 rl_holds <- function(p, info) {
-  expect_identical(.planner_body(p), p$spec$base, info = info)
+  expect_view_of_spec(p, info = info)
   d <- tempfile("rl")
   dir.create(d)
   on.exit(unlink(d, recursive = TRUE))
@@ -35,7 +35,7 @@ rl_holds <- function(p, info) {
 
 test_that("copy, rename, delete, order and sets change their own lines of the TOC and leave the rest", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   toc <- rl_toc(p)
   plan <- c("- id: 14.1.3.1", "label: Planned only", "# asked for by the medical writer", "owner: planning")
   keeps <- function(q, info) expect_true(all(plan %in% trimws(rl_toc(q))), info = info)
@@ -89,7 +89,7 @@ test_that("copy, rename, delete, order and sets change their own lines of the TO
 test_that("a renamed table is read under its new id by the figure that prints its numbers; a copy has no file name of its own", {
   skip_on_cran()
   local_home()
-  p <- .spec_in_step(suppressMessages(.create_sample01(run = FALSE))$planner)
+  p <- suppressMessages(.create_sample01(run = FALSE))$planner
   expect_identical(.figs_reading_table(p, "T-14-2-2"), "F-14-2-2")
   q <- rename_output(p, "T-14-2-2", "T-14-2-9")
   expect_identical(.figs_reading_table(q, "T-14-2-9"), "F-14-2-2")
@@ -105,7 +105,7 @@ test_that("a renamed table is read under its new id by the figure that prints it
 
 test_that("a copy or a new name takes the entry the TOC plans for that id; one id is one entry", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   one <- function(q, info) {
     rl_holds(q, info)
     expect_identical(sum(rl_ids(q) == "14.1.3.1"), 1L, info = info)
@@ -120,7 +120,7 @@ test_that("a copy or a new name takes the entry the TOC plans for that id; one i
 
 test_that("a new name YAML must quote keeps its entry's lines and reads as it was given", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   for (to in c("no", "T 1 #2", "12")) {
     q <- rename_output(p, "14.1.3", to)
     rl_holds(q, to)
@@ -131,7 +131,7 @@ test_that("a new name YAML must quote keeps its entry's lines and reads as it wa
 
 test_that("a report the TOC does not name is listed, moved, renamed and given a set as any other", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   e <- .toc_entries(p)
   p$spec <- .spec_put_toc(p$spec, list(outputs = unname(e[names(e) != "14.1.2"])))
   expect_false("14.1.2" %in% rl_ids(p))
@@ -146,7 +146,7 @@ test_that("a report the TOC does not name is listed, moved, renamed and given a 
 
 test_that("the page form's section wins over the report's own token of that name", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   p <- .pgs_set_token(p, "14.1.3", "OUTPUT_SECTION", "Old")
   q <- .set_report_info(p, "14.1.3", "OUTPUT_SECTION", "14.1 New")
   expect_identical(q$outputs$section[q$outputs$output_id == "14.1.3"], "14.1 New")
@@ -155,7 +155,7 @@ test_that("the page form's section wins over the report's own token of that name
 
 # rl_study()'s planner with the plan's own words on its planned entry
 rl_planned <- function(...) {
-  p <- .spec_in_step(rl_study(parent.frame())$planner)
+  p <- rl_study(parent.frame())$planner
   e <- .toc_entries(p)
   e[["14.1.3.1"]] <- utils::modifyList(e[["14.1.3.1"]], list(...))
   .spec_set_toc(p, e)
@@ -218,7 +218,7 @@ test_that("a new report on a planned id keeps the planned value of what is left 
 
 test_that("an id the TOC plans in other letters is refused, the same letters are not", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   e <- .toc_entries(p)
   p <- .spec_set_toc(p, c(e, list(`T-9` = list(id = "T-9", kind = "table"))))
   for (f in list(function(id) copy_output(p, "14.1.2", id), function(id) rename_output(p, "14.1.2", id))) {
@@ -244,7 +244,7 @@ test_that("a report set renamed or removed is so in the reports the TOC plans to
 
 test_that("an order that leaves reports out keeps them, at the end in their old order", {
   skip_on_cran()
-  p <- .spec_in_step(rl_study()$planner)
+  p <- rl_study()$planner
   ids <- p$outputs$output_id
   q <- .set_list_order(p, ids[3:2])
   expect_identical(q$outputs$output_id, ids[c(3L, 2L, seq_along(ids)[-(2:3)])])

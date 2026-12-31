@@ -418,7 +418,7 @@ test_that("the dialog: what was edited here is offered the TOC's text, line by l
     session$setInputs(toc1_do = 1)
     # edited here
     r <- sheet_rows(rv$p, "titles", "T-1")
-    rv$p <- .set_page_line_sheet(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", r$line[1L], center = "Demographics (edited)")
     # the same TOC again: the edit offered, unticked by default
     session$setInputs(toc_new = 2)
     session$setInputs(toc2_file = up(f1), toc2_skip = 0)
@@ -448,12 +448,12 @@ test_that("the TOC's headings become the reports' sections; one given here is ke
   r <- .report_rows(y)
   expect_identical(.section_order(unique(r$section)), c("14.1 Demographics", "14.3 Safety"))
   # a section written here stays when the TOC is taken in again
-  y$outputs$section[1L] <- "Mine"
+  y <- .set_toc_key(y, "section", stats::setNames(list("Mine"), y$outputs$output_id[1L]))
   z <- toc_apply(y, sp, toc_changes(y, sp, last = toc_snapshot(sp, toc_title_offset(y))))
   expect_identical(z$outputs$section[1L], "Mine")
   # one cleared here stays clear; one as the TOC said follows a new TOC
   last <- toc_snapshot(sp, toc_title_offset(y))
-  y$outputs$section[2L] <- NA
+  y <- .set_toc_key(y, "section", stats::setNames(list(NULL), y$outputs$output_id[2L]))
   z <- toc_apply(y, sp, toc_changes(y, sp, last = last))
   expect_true(is.na(z$outputs$section[2L]))
   sp2 <- tflspec::tfl_read_toc(toc_file(c(
@@ -555,7 +555,7 @@ test_that("a TOC taken in again: a label equal to the last TOC's title follows i
   sp1 <- toc2_read(c("T-1,Demographics,,Safety Population", "T-2,Adverse events,,Safety Population"))
   x <- toc_apply(x, sp1, toc_changes(x, sp1))
   last <- toc_snapshot(sp1, 0L)
-  x$outputs$description[x$outputs$output_id == "T-2"] <- "Our own title"
+  x <- .set_report_label(x, "T-2", "Our own title")
   sp2 <- toc2_read(c("T-1,Demographic characteristics,,Safety Population",
                      "T-2,Adverse events by SOC,,Safety Population"))
   ch <- toc_changes(x, sp2, last = last)
@@ -572,7 +572,7 @@ test_that("a study whose last TOC was taken in before the label was kept keeps i
   x <- new_planner()
   sp1 <- toc2_read("T-1,Demographics,,Safety Population")
   x <- toc_apply(x, sp1, toc_changes(x, sp1))
-  x$outputs$description[1L] <- "Old label"
+  x <- .set_report_label(x, x$outputs$output_id[1L], "Old label")
   last <- toc_snapshot(sp1, 0L)
   last[["T-1"]]$tokens$REPORT_LABEL <- NULL   # (the record of those days has none)
   sp2 <- toc2_read("T-1,Demographic characteristics,,Safety Population")
@@ -657,10 +657,13 @@ test_that("a TOC's analysis set is in the list, the data, the study's TOC and on
   pop <- stats::setNames(pop$population_id, pop$output_id)
   expect_identical(unname(pop[c("T-1", "L-1", "F-1", "T-9")]), c("SAF", "SAF", "SAF", NA))
   s$planner <- toc_apply(s$planner, sp, toc_changes(s$planner, sp), populations = pop[!is.na(pop)])
+  # (a report whose TOC names no dataset gets no such key)
+  expect_false("datasets" %in% names(.toc_entries(s$planner)[["T-1"]]))
+  expect_identical(unlist(.toc_entries(s$planner)[["L-1"]]$datasets), "ADAE")
   # (and the same for a report added with its set)
   for (k in report_types()) s$planner <- add_output(s$planner, paste0("X-", k), k, type = k, population = "SAF")
   said <- function(p, id) {
-    d <- page_tokens_from(.with_population_tokens(p), id)
+    d <- sheet_rows(.with_population_tokens(p), "tokens", id)
     list(list = p$outputs$population[match(id, p$outputs$output_id)], set = report_population(p, id),
          toc = unlist(.toc_entries(p)[[id]]$population), page = d$value[d$name == "OUTPUT_POPULATION"])
   }

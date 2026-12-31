@@ -121,7 +121,7 @@ test_that("the study's fields and their tokens are tflspec's list", {
 
 test_that("a study made before loses its copies of the study's fields on save", {
   # (a planner with its object: the study's tokens are the object's)
-  x <- .spec_ensure(new_planner(), list(study_id = "OLD-7"))
+  x <- .spec_of_fields(new_planner(), list(study_id = "OLD-7"))
   x <- set_study_token(x, "COMPANY", "Acme")
   x <- set_study_token(x, "STUDY_ID", "OLD-7")
   x <- set_study_token(x, "STUDY_TITLE", "An old title")

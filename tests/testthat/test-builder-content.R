@@ -6,7 +6,7 @@
 html <- function(...) as.character(htmltools::tagList(...))
 # (the spec in step with its view, as a study opened: the items read from it)
 sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 fns_of <- function(items) vapply(items, function(it) it$fn, "")
 # a report's own order of values (the sample's are the ARD's, which tflspec
@@ -137,9 +137,7 @@ test_that("a card's label is the meaning and the verb; an argument's the meaning
 test_that("read and written back unchanged, the sheets stay as they are", {
   skip_on_cran()
   p <- add_output(new_planner(), "DM")
-  p$sheets$tables <- .normalize_sheet(data.frame(
-    output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
-  p <- rows_planner(p)
+  p <- .spec_set_item(p, "DM", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   m <- ard_meta(cards::ard_stack(
     cards::ADSL, .by = TRT01A,
     cards::ard_continuous(variables = AGE),

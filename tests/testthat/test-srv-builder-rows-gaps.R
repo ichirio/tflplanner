@@ -229,7 +229,7 @@ test_that("back to the ARD's order, and the variables' grid when its edit does n
     expect_identical(session$userData$bform$st$variables$label[1:2], c("Age", "Body mass index"))
     expect_length(said, 0L)
     # ... not when something else has changed since: said
-    rv$p$sheets$titles <- rbind(rv$p$sheets$titles, NA)
+    rv$p <- .pgs_set_line(rv$p, NA, "titles", "1", center = "Another line")
     data[[2L]][[2L]] <- "BMI"
     session$setInputs(b_vcl_hot = grid(data))
     expect_match(said, "your last change is not in it", fixed = TRUE)

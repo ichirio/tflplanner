@@ -66,9 +66,12 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
   local_home()
   s <- new_study("S1", planner = books_study_planner())
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)\n# 2")
-  s$planner$outputs$description[2] <- "有害事象"
-  s$planner$setup <- "library(cards)"
-  s$planner$sheets$variables$label[1] <- "Age"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[2], "有害事象")
+  s$planner <- set_study_setup_text(s$planner, "library(cards)")
+  # (the label of the report's first variable, AGE)
+  labels <- Filter(function(i) identical(i$fn, "plan_labels"), s$planner$spec$outputs$DM$content)[[1L]]$args$variable
+  labels$AGE <- "Age"
+  s$planner <- .spec_set_item(s$planner, "DM", "plan_labels", list(variable = labels))
   s$meta$title <- "Title"
   s <- save_study(s)
 
@@ -92,7 +95,7 @@ test_that("each save that changes the study keeps the previous state", {
   expect_length(list.files(hist), 0)
   s <- save_study(s)
   expect_length(list.files(hist), 0)              # nothing changed
-  s$planner$outputs$description[1] <- "changed"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "changed")
   s <- save_study(s)
   expect_length(list.files(hist), 1)
 })
@@ -171,11 +174,11 @@ test_that("saving writes the programs from the definition, an edited one too", {
   expect_match(basename(bk), "^tfl_DM_[0-9]{8}-[0-9]{6}[.]R$")
   expect_equal(utils::tail(readLines(bk), 1), "# mine")
   # an ARD program too
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
-  s$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
+  s$planner <- set_ard_rows(s$planner, "analyses", "", data.frame(
     output_id = "DM", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE), "analyses")
+    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE))
   s <- save_study(s)
   fa <- file.path(s$path, "programs", "ard", "DM.R")
   writeLines(c(readLines(fa), "# mine too"), fa)
@@ -241,7 +244,7 @@ test_that("a study runs end to end and reports what it produced", {
   local_home()
   p <- books_study_planner()
   for (id in c("AE", "ORR", "LB", "PK")) p <- remove_output(p, id)
-  p$setup <- "library(cards)"
+  p <- set_study_setup_text(p, "library(cards)")
   p <- set_step_code(p, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- ard_stack(",
@@ -278,7 +281,10 @@ test_that("a study runs end to end and reports what it produced", {
   expect_equal(study_status(s)$status[1], "ok")
 
   # a definition changed after the run: the program is rewritten
-  s$planner$sheets$variables$label[1] <- "Age"
+  # (the label of the report's first variable, AGE)
+  labels <- Filter(function(i) identical(i$fn, "plan_labels"), s$planner$spec$outputs$DM$content)[[1L]]$args$variable
+  labels$AGE <- "Age"
+  s$planner <- .spec_set_item(s$planner, "DM", "plan_labels", list(variable = labels))
   s <- save_study(s)
   expect_equal(study_status(s)$status[1], "outdated")
 
@@ -292,7 +298,7 @@ test_that("a study runs end to end and reports what it produced", {
   expect_equal(study_status(s)$status[study_status(s)$output_id %in% c("DM", "DM2")],
                c("ok", "ok"))
   i <- which(s$planner$outputs$output_id == "DM2")
-  s$planner$outputs$description[i] <- "Another description"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[i], "Another description")
   s <- save_study(s)
   ss <- study_status(s)
   expect_equal(ss$status[ss$output_id == "DM2"], "outdated")
@@ -343,16 +349,16 @@ test_that("unregistering and registering again gives the study back as it was", 
   s <- suppressMessages(new_study("UR-1", title = "Kept"))
   s$planner <- add_output(s$planner, "T-1", type = "table")
   s$planner <- .pgs_set_line(s$planner, "T-1", "titles", "1", center = "My title")
-  s$planner$setup <- "library(dplyr)"
+  s$planner <- set_study_setup_text(s$planner, "library(dplyr)")
   s <- suppressMessages(save_study(s, home = home))
-  s$planner$outputs$description[1] <- "second save"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "second save")
   s <- suppressMessages(save_study(s, home = home))
   before <- body("UR-1")
   hist <- list.files(file.path(.store_dir("UR-1", home), "history"))
   expect_true(length(hist) >= 1L)
   # an unsaved change, kept as a draft
   d <- s
-  d$planner$outputs$description[1] <- "not saved yet"
+  d$planner <- .set_report_label(d$planner, d$planner$outputs$output_id[1], "not saved yet")
   .write_draft(d, home)
   unregister_study("UR-1")
   expect_false(dir.exists(.store_dir("UR-1", home)))

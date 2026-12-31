@@ -211,7 +211,7 @@
 }
 
 # One entry's old lines with its changed keys' lines (`chunks`, the
-# writer's), the keys gone left out and the new ones at its end
+# writer's), the keys gone left out, a new one after the key before it in `now`
 .yaml_item_changed <- function(lines, was, chunks, now, indent) {
   mine <- .yaml_key_chunks(.yaml_undash(lines, indent), indent)
   if (!setequal(names(mine), names(was)) || !all(names(now) %in% names(chunks))) .yaml_unmerged("an entry's keys are not one line each")
@@ -221,13 +221,15 @@
   end <- last[-seq_len(n)]
   mine[[length(mine)]] <- last[seq_len(n)]
   above <- function(x) x[seq_len(which(!grepl("^[[:space:]]*#", x))[1L] - 1L)]
-  keep <- lapply(intersect(names(mine), names(now)), function(k) {
+  stays <- intersect(names(mine), names(now))
+  keep <- lapply(stats::setNames(nm = stays), function(k) {
     if (identical(.yaml_norm(was[k]), .yaml_norm(now[k]))) return(mine[[k]])
     up <- above(mine[[k]])
     c(up, .yaml_with_note(chunks[[k]], mine[[k]][setdiff(seq_along(mine[[k]]), seq_along(up))], was[[k]]))
   })
-  more <- chunks[setdiff(names(now), names(mine))]
-  .yaml_dash(c(unlist(keep), unlist(more, use.names = FALSE), end), indent)
+  more <- setdiff(names(now), stays)
+  all <- c(keep, chunks[more])[.ids_after(stays, more, names(now))]
+  .yaml_dash(c(unlist(all, use.names = FALSE), end), indent)
 }
 
 # A list of maps' lines `new` over `old`, entry by entry on the first key of an
@@ -278,25 +280,19 @@
 # ---- a change of the study's object -----------------------------------------------
 
 # The planner with the study's object changed by `edit` (a function of the
-# study object, giving the study object): the object the planner's spec holds
-# now (.spec_now(): the view's edits taken in first), then written and shown
-# by .spec_set_study_part() for each part that changed.
+# study object, giving the study object), then written and shown by
+# .spec_set_study_part() for each part that changed.
 .spec_study_edit <- function(p, edit) {
-  if (is.null(p$spec)) stop("The planner has no YAML spec.", call. = FALSE)
-  p <- .spec_ensure(p)
-  sp <- .spec_now(p)
-  p$spec <- sp
-  attr(p, "changed") <- NULL
-  new <- edit(sp$study)
-  parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], sp$study[[k]]), NA)]
+  was <- p$spec$study
+  new <- edit(was)
+  parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], was[[k]]), NA)]
   p$spec$study <- new
   .spec_set_study_part(p, parts)
 }
 
 # The view's study facts (the study row's settings, the setup code, the study
-# sheets of the ARD, the study's tokens) made again from the spec's object, and
-# the base with it (so the bridge does not take them back).  Read-only for the
-# screens: nobody in R/ assigns them (tests/testthat/test-study-object.R).
+# sheets of the ARD, the study's tokens) made again from the spec's object.
+# Read-only for the screens: nobody in R/ assigns them (tests/testthat/test-study-object.R).
 .spec_view_study <- function(p) {
   sp <- p$spec
   v <- .planner_from_spec(.spec_study_lean(sp$study, list()), list())
@@ -308,7 +304,7 @@
   for (k in gone) p$study[[k]] <- NA_character_
   # safe: here the view is made from the object
   p$setup <- v$setup
-  for (s in c("datasets", "populations", "study")) {
+  for (s in c("study", names(.study_entries))) {
     # safe: here the view is made from the object
     if (!identical(p$ard[[s]], v$ard[[s]])) p$ard[[s]] <- v$ard[[s]]
   }
@@ -322,6 +318,46 @@
     # safe: here the view is made from the object
     rownames(p$sheets$tokens) <- NULL
   }
-  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
+}
+
+# ---- what a save says of the study ------------------------------------------------
+
+# The planner with what a save itself says put into its study object and study.yml's
+# text: the study's fields `meta` has another of than the object (`p$spec$meta`)
+.spec_put_study <- function(p, meta) {
+  sp <- p$spec
+  m <- .spec_meta(meta)
+  fields <- names(m)[!vapply(names(m), function(k) identical(m[[k]], sp$meta[[k]]), NA)]
+  if (!length(fields)) return(p)
+  st <- sp$study$study
+  for (k in fields) st[[k]] <- if (!is.na(m[[k]])) m[[k]]
+  p$spec <- .study_yml_put(sp, st, meta$created)
+  p$spec$meta <- m
+  p
+}
+
+# The spec of a study: its settings say where the study's folder has the RTF
+# files and the programs (.study_spec_keys() in the view)
+.study_places <- function(sp) {
+  st <- sp$study$study
+  places <- as.list(.study_spec_keys(list())$study)[.study_keys$report]
+  if (identical(st$settings[.study_keys$report], places)) return(sp)
+  st$settings[.study_keys$report] <- places
+  .study_yml_put(sp, st)
+}
+
+# The study object `st` with when it was created and updated and by which
+# tflplanner, and study.yml's text with what it says, the file's other lines as
+# they are
+.study_yml_put <- function(sp, st, created = NULL) {
+  st$created <- created %||% st$created %||% format(Sys.Date())
+  st$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  st$tflplanner <- as.character(utils::packageVersion("tflplanner"))
+  sp$study$study <- st
+  old <- sp$text[[.study_file()]]
+  text <- .yaml_lines_changed(.keep_study_yml_keys(.study_object_lines(sp$study, "study"), old), old)
+  attr(text, "unmerged") <- NULL
+  sp$text[[.study_file()]] <- text
+  sp
 }

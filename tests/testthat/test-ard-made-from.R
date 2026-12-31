@@ -295,7 +295,9 @@ test_that("an ARD program edited by hand is never taken for the one the SPEC giv
   # a definition that does not hold: no program is written, none is read
   hand()
   bad <- s
-  bad$planner$ard$analyses$method[1L] <- "cards::ard_nope"
+  a <- ard_rows(bad$planner, "analyses", "")
+  a$method[1L] <- "cards::ard_nope"
+  bad$planner <- set_ard_rows(bad$planner, "analyses", "", a)
   kept <- .code_hash_entries()[[.ard_code_rec(mf_id)]]
   files <- .save_ard(bad$planner, s$path)
   expect_false(is.null(attr(files, "problem")))
@@ -355,10 +357,17 @@ test_that("the kept answer goes when anything it is made from changes, and only 
   p <- s$planner
   mine <- p$ard$analyses$output_id == mf_id
   # the report's definition; another report's is not its own
-  s$planner$ard$analyses$where[which(mine)[1L]] <- "AGE > 1"
+  # (a template report: its analyses change with its template arguments)
+  o <- p$spec$outputs[[mf_id]]
+  o$template$args$subject_where <- "AGE > 1"
+  s$planner <- .spec_set_report(p, mf_id, o)
   expect_identical(asked(s), c(1L, 0L))
   s$planner <- p
-  s$planner$ard$analyses$where[which(!mine)[1L]] <- "AGE > 1"
+  a <- ard_rows(p, "analyses", "")
+  # (a report of its own analyses: a template report's are not edited here)
+  tpl <- vapply(a$output_id, function(id) !is.null(.tpl_of(p, id)), NA)
+  a$where[which(!mine & !tpl)[1L]] <- "AGE > 1"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   expect_identical(asked(s), c(0L, 0L))
   s$planner <- p
   # the code lists of what it reads
@@ -368,7 +377,7 @@ test_that("the kept answer goes when anything it is made from changes, and only 
     data.frame(output_id = mf_id, variable = by, value = c("Placebo", "Drug A"), label = c("P", "A"), order = 1:2)
   })
   # the study's setup code, its fields
-  s$planner$setup <- "acme <- 1"
+  s$planner <- set_study_setup_text(s$planner, "acme <- 1")
   expect_identical(asked(s), c(1L, 1L))
   s$planner <- p
   s$meta$study_id <- "ANOTHER"

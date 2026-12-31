@@ -23,7 +23,7 @@
   # last run in step 2), as wide on the sample as on the page
   page_sample_figure <- function(p, id) {
     sz <- .fig_size_of(p, id)
-    body_w <- .fig_size_of(set_page_cell(p, "report", "figure_width_in", id, "fit"), id)$width_in
+    body_w <- .fig_size_of(p, id, fit = TRUE)$width_in
     pct <- round(min(100, 100 * sz$width_in / body_w))
     caption <- shiny::div(class = "text-muted small text-center", .fig_size_words(sz, t))
     img <- function(bytes) shiny::tags$img(
@@ -374,10 +374,8 @@
       return()
     }
     if (length(i) && !identical(rv$p$outputs[[field]][i], value)) {
-      # (the rework is the report's object's: its data steps)
-      if (identical(field, "process_code")) {
-        if (!put_field(set_report_process_code(rv$p, owner$id, value))) return()
-      } else rv$p$outputs[[field]][i] <- value
+      set <- if (identical(field, "process_code")) set_report_process_code else .set_report_label
+      if (!put_field(set(rv$p, owner$id, value))) return()
       # the other editors of the same field show it too
       for (e in setdiff(names(editors)[vapply(names(editors), field_of, "") == field],
                         input_id)) {
@@ -447,10 +445,8 @@
     key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
                 as.numeric(file.mtime(fs)))
     if (identical(key, names_key)) return()
-    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
-    # (no spec this time, a view that cannot be bridged: asked again at the
-    # next edit, the key not kept)
-    if (!is.null(sp)) names_key <<- key
+    sp <- .pgs_spec(shiny::isolate(rv$p))
+    names_key <<- key
     v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   }, priority = 10)
@@ -614,7 +610,7 @@
       row <- o[o$output_id == id, names(o) != "description", drop = FALSE]
       # safe: read only, as above
       sets <- p$ard$populations
-      list(id, row, p$spec$outputs[[id]], p$spec$study, p$study, .adata_rows(p, id), sets,
+      list(id, row, .spec_but_label(p, id), p$study, .adata_rows(p, id), sets,
            study_open(), rv$discard_ver)
     } else if (identical(input$target, .default_rows)) {
       list(NA_character_, rv$p$spec$study, rv$p$study, study_open(), rv$discard_ver)
@@ -655,12 +651,22 @@
       bad <- .pgs_bad_text(f, e$value)
       # (a size that cannot be written stays typed, marked; a number is
       # written as typed, the form drawn from it marks it)
-      held <- bad && f$kind %in% c("pt", "inches")
+      # (and one that stops the program: where a table starts)
+      held <- bad && (f$kind %in% c("pt", "inches") || f$arg %in% .pgs_flow_keys)
       pg_typed_set(id, key, if (held) e$value)
       # (its text said with it: a drawing made before this entry may have
       # taken its place)
       pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t), if (held) e$value)
       if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
+    } else if (identical(e$kind, "row") && !is.na(id)) {
+      f <- .pgs_field("rtf_tables", e$arg)
+      shiny::req(!is.null(f))
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, paste0("row_", e$name), e$arg, if (bad) .pgs_problem_text(f, t))
+      v <- trimws(e$value %||% "")
+      if (!bad) page_write(guarded(.pgs_set_row(p, id, e$name, e$arg, if (e$arg == "cont_title") {
+        if (nzchar(v)) v
+      } else .pgs_value(v, f$kind))))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -670,6 +676,12 @@
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
       page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
+    } else if (identical(e$kind, "height")) {
+      f <- .pgs_field("rtf_titles", "row_height_twips")
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, e$band, paste0(e$line, "_height"), if (bad) .pgs_problem_text(f, t))
+      if (!bad) page_write(guarded(.pgs_set_line_height(p, id, e$band, e$line,
+                                                        .pgs_value(e$value, f$kind))))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
@@ -678,14 +690,14 @@
     } else if (identical(e$kind, "note") && !is.na(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded({
-        o <- .spec_in_step(p)
-        out <- o$spec$outputs[[id]]
+        out <- p$spec$outputs[[id]]
         out$note <- if (nzchar(v)) v
-        .spec_set_output(o, id, out)
+        .spec_set_output(p, id, out)
       }))
     } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(if (is.na(id)) .set_row_value(p, "report", e$name, v, id) else
+      # (Standard's: the study's file names, study.yml `settings:`)
+      page_write(guarded(if (is.na(id)) .spec_set_study_value(p, c("settings", e$name), if (nzchar(v)) v) else
         .set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
@@ -733,6 +745,8 @@
         .pgs_set_band(p, id, a$band, tflspec::tfl_unset())
       },
       bandon = .pgs_set_band(p, id, a$band, band_was[[paste(rv$study$path, id, a$band)]]),
+      up = .pgs_move_line(p, id, a$band, a$line, -1L),
+      down = .pgs_move_line(p, id, a$band, a$line, 1L),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")

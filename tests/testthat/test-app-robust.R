@@ -9,10 +9,9 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
     output_id = "T1", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
-    "analyses")
+    dataset = "ADSL", variables = "AGE"))
   new_study("S1", planner = p)
 }
 
@@ -352,17 +351,6 @@ test_that("a table with no ARD says so, and offers the one Preview", {
     expect_match(output$assist$html, "Not made")
     expect_match(output$builder_note$html, "no ARD yet")
     expect_false(grepl('id="fetch3"', output$builder_note$html, fixed = TRUE))
-  })
-})
-
-test_that("analyses of an output that is not a report are pointed out", {
-  local_home()
-  p <- new_planner()
-  p <- set_ard_rows(p, "analyses", "T-X", data.frame(
-    analysis_id = "AGE", method = "continuous", variables = "AGE"))
-  new_study("O1", planner = p)
-  shiny::testServer(server_for("O1"), {
-    expect_match(output$ard_check$html, "T-X: analyses of no report yet")
   })
 })
 

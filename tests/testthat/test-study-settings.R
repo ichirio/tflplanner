@@ -10,7 +10,7 @@ ss_sample <- function(env = parent.frame()) {
 }
 
 # a planner with its object (the study's own facts are the object's: a planner of the view alone has none)
-ss_planner <- function() .spec_ensure(new_planner(), list(study_id = "SS-1"))
+ss_planner <- function() .spec_of_fields(new_planner(), list(study_id = "SS-1"))
 
 test_that("1-4: set_study_settings() sets rounding, treatment, header words and font; NA clears; study_settings() reads", {
   x <- ss_planner()

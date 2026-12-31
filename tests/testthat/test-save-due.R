@@ -1,4 +1,4 @@
-# A save looks at, bridges and writes what changed, and at every report a shared
+# A save looks at and writes what changed, and at every report a shared
 # thing changed for (tflplanner#1513, step 7)
 
 skip_on_cran()
@@ -82,7 +82,7 @@ test_that("a report refused for a shared thing alone stops the save, nothing wri
   expect_identical(.save_snapshot(s$path), before)
 })
 
-test_that("an edit of one report is in its object already: a save makes no rows again, the study's dates kept", {
+test_that("an edit of one report is in its object already: a save keeps the study's dates", {
   s <- .sd_study()
   f <- file.path(s$path, "study.yml")
   y <- readLines(f, encoding = "UTF-8")
@@ -92,18 +92,7 @@ test_that("an edit of one report is in its object already: a save makes no rows 
   expect_identical(s$planner$spec$meta, .spec_meta(s$meta))
   mine <- s
   mine$planner <- .set_report_info(s$planner, dm, "OUTPUT_LABEL", "Another label")
-  whole <- 0L
-  alone <- character()
-  run <- .spec_bridge_run
-  local({
-    local_mocked_bindings(.spec_bridge_run = function(body, meta, style, codelists, company, seed, only) {
-      if (is.null(only)) whole <<- whole + 1L else alone <<- c(alone, only)
-      run(body, meta, style, codelists, company, seed, only)
-    })
-    out <- suppressMessages(.save_study(mine, tflplanner_home(), s, hold = TRUE))
-  })
-  expect_identical(whole, 0L)
-  expect_length(alone, 0L)
+  out <- suppressMessages(.save_study(mine, tflplanner_home(), s, hold = TRUE))
   # the study's title: the day it was made stays
   mine <- suppressMessages(open_study("SAMPLE-01"))
   expect_match(paste(mine$planner$spec$text[[mine$planner$spec$where[[dm]]]], collapse = "\n"), "Another label")
@@ -113,10 +102,8 @@ test_that("an edit of one report is in its object already: a save makes no rows 
   y <- yaml::read_yaml(f)
   expect_identical(y$title, "Another title")
   expect_identical(y$created, "2020-02-03")
-  # ... also in a view taken into its spec before the save (the study's own rows edited)
-  p <- suppressMessages(open_study("SAMPLE-01"))$planner
-  p$sheets$tokens <- rbind(p$sheets$tokens, .normalize_sheet(data.frame(name = "MYWORD", value = "Another"), "tokens"))
-  p <- .spec_in_step(p)
+  # ... also with an edit of the study before the save
+  p <- set_study_token(suppressMessages(open_study("SAMPLE-01"))$planner, "MYWORD", "Another")
   expect_identical(p$spec$study$study$tokens$MYWORD, "Another")
   expect_identical(p$spec$study$study$created, "2020-02-03")
 })

@@ -136,19 +136,22 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   p <- add_output(p, "T2", type = "table")
   p <- add_output(p, "L1", type = "listing", description = "a listing")
   p <- add_output(p, "F1", type = "figure", description = "a figure")
-  p$ard$populations <- .normalize_ard_sheet(
-    data.frame(population_id = c("SAF", "ENR"), dataset = "ADSL",
-               where = c("SAFFL == \"Y\"", "ENRLFL == \"Y\"")), "populations")
-  p$ard$datasets <- .normalize_ard_sheet(
-    data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"), "datasets")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("T1", "T1", "T9"), analysis_id = c("AGE", "SEX", "X"),
-    method = "continuous", dataset = "ADSL",
-    population_id = c("SAF", "ENR", "SAF"), by = "TRT01A",
-    variables = c("AGE", "AGE", "AGE")), "analyses")
-  p$outputs$datasets[p$outputs$output_id == "T1"] <- "ADSL | ADXX"
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(
+    population_id = c("SAF", "ENR"), dataset = "ADSL",
+    where = c("SAFFL == \"Y\"", "ENRLFL == \"Y\"")))
+  p <- set_ard_rows(p, "analyses", "", data.frame(
+    output_id = "T1", analysis_id = c("AGE", "SEX"), method = "continuous", dataset = "ADSL",
+    population_id = c("SAF", "ENR"), by = "TRT01A", variables = "AGE"))
+  # a row of a report the list does not have: no writer makes one (an older
+  # study's rows), so it is put into the rows as such a study holds it
+  old <- p$ard$analyses[1L, ]
+  old$output_id <- "T9"
+  old$analysis_id <- "X"
+  p$ard$analyses <- rbind(p$ard$analyses, old)
+  p <- .set_toc_key(p, "datasets", list(T1 = "ADSL | ADXX"))
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
-  p$outputs$population[match(c("T1", "T2"), p$outputs$output_id)] <- c("SAF", "FAS")
+  p <- .set_toc_key(p, "population", list(T1 = "SAF", T2 = "FAS"))
   r <- review_problems(p, lang = "en")
   # T2: no title, no analyses, its analysis set unknown
   expect_true(.has(r, "R01", "T2", "titles"))
@@ -166,12 +169,16 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   expect_true(.has(r, "A12", "T1", "analyses", "SEX", "population_id"))
   # R04: a table with no analysis set and analyses that name none
   p2 <- p
-  p2$outputs$population[p2$outputs$output_id == "T1"] <- NA
-  p2$ard$analyses$population_id <- NA
+  p2 <- .set_toc_key(p2, "population", list(T1 = NULL))
+  a <- ard_rows(p2, "analyses", "T1")
+  a$population_id <- NA
+  p2 <- set_ard_rows(p2, "analyses", "T1", a)
   expect_true(.has(review_problems(p2, lang = "en"), "R04", "T1"))
   # ... unless its analyses are its own code (it reads what it needs)
-  p2$ard$analyses$method <- "custom"
-  p2$ard$analyses$code <- "x"
+  a <- ard_rows(p2, "analyses", "T1")
+  a$method <- "custom"
+  a$code <- "x"
+  p2 <- set_ard_rows(p2, "analyses", "T1", a)
   expect_false(.has(review_problems(p2, lang = "en"), "R04", "T1"))
   # R02 / R07: an id twice; two reports writing one file
   p3 <- p
@@ -202,7 +209,7 @@ test_that("a dataset whose file is there with another extension: no D01 (1-10-4)
   file.rename(file.path(ad, "adae.rds"), file.path(ad, "adae.xpt"))
   d <- s$planner$ard$datasets
   d$path[d$dataset == "ADAE"] <- "data/adam/adae.sas7bdat"
-  s$planner$ard$datasets <- d
+  s$planner <- set_ard_rows(s$planner, "datasets", "", d)
   r <- study_review(s, data = "none", lang = "en")
   expect_false(any(r$rule == "D01"))
 })
@@ -212,10 +219,10 @@ test_that("the data rules on the sample: a misspelt column, a value the code lis
   s <- .rv_sample()
   a <- s$planner$ard$analyses
   a$by[a$output_id == "T-14-1-1" & a$analysis_id == "CONT"] <- "TRT01X"
-  s$planner$ard$analyses <- a
-  cl <- s$planner$sheets$codelists
-  s$planner$sheets$codelists <- cl[!(cl$output_id %in% "T-14-1-1" & cl$variable %in% "SEX" &
-                                       cl$value %in% "M"), , drop = FALSE]
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
+  cl <- sheet_rows(s$planner, "codelists", "T-14-1-1")
+  s$planner <- .spec_put_codelists(s$planner, "T-14-1-1",
+                            cl[!(cl$variable %in% "SEX" & cl$value %in% "M"), , drop = FALSE])
   r <- study_review(s, data = "read", lang = "en")
   expect_true(.has(r, "A01", "T-14-1-1", "analyses", "CONT", "by"))
   expect_true(.has(r, "C03", "T-14-1-1", "codelists", "SEX", "value"))
@@ -260,7 +267,7 @@ test_that("the facts are kept: read once, a changed file or condition read again
   read <- character()
   ad <- s$planner$ard$analysis_data
   ad$where[ad$output_id %in% "T-14-3-1" & ad$data_id %in% "adae_saf"] <- "TRTEMFL == \"Y\" & AESER == \"Y\""
-  s$planner$ard$analysis_data <- ad
+  s$planner <- set_ard_rows(s$planner, "analysis_data", "", ad)
   review_facts(s)
   expect_true("adae.rds" %in% read)
   expect_false(any(c("advs.rds", "adtte.rds") %in% read))
@@ -416,11 +423,11 @@ test_that("R01: a report whose page prints its title has one; without a label it
   expect_false("R01" %in% review_problems(p, lang = "en")$rule)
   # one that loses its label (and no title token) prints its template's: no title
   id <- names(p$spec$outputs)[1L]
-  p$spec$outputs[[id]]$label <- NULL
+  p <- .set_report_label(p, id, NA)
+  expect_no_match(program_code(p, id), "^#  Title")
   tok <- p$sheets$tokens
   p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
   p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
-  p$outputs$description[p$outputs$output_id == id] <- NA
   r <- review_problems(p, lang = "en")
   expect_identical(r$output_id[r$rule == "R01"], id)
   # reports with no template, one with no label

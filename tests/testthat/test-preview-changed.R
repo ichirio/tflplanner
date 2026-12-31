@@ -35,11 +35,11 @@ for (x in panes) test_that(paste(x$id, "the note comes with the study's settings
     expect_false(said())
 
     was <- rv$p
-    pop <- was
-    n <- which(nzchar(pop$ard$populations$where %||% ""))[1L]
-    pop$ard$populations$where[n] <- paste0("(", pop$ard$populations$where[n], ") & AGE > 1")
-    setup <- was
-    setup$setup <- "x <- 1"
+    d <- ard_rows(was, "populations", "")
+    n <- which(nzchar(d$where %||% ""))[1L]
+    d$where[n] <- paste0("(", d$where[n], ") & AGE > 1")
+    pop <- set_ard_rows(was, "populations", "", d)
+    setup <- set_study_setup_text(was, "x <- 1")
     for (p in list(pop, .spec_set_rounding(was, "r"), setup)) {
       edit(p)
       expect_true(said())
@@ -67,6 +67,8 @@ test_that("a figure that reads a table's ARD: the table's analyses are what it i
   expect_identical(.fig_ard_source(p, fig), list(kind = "table", id = tab))
   a <- .preview_print(s, fig)
   expect_identical(.preview_print(s, fig), a)
-  s$planner$ard$analyses$label[1L] <- "Another label"
+  a <- ard_rows(s$planner, "analyses", "")
+  a$label[1L] <- "Another label"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   expect_false(identical(.preview_print(s, fig), a))
 })

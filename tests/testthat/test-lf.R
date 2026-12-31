@@ -9,10 +9,9 @@ lf_home <- function(env = parent.frame()) {
 lf_planner <- function() {
   p <- add_output(program_planner(), "L1", type = "listing")
   p <- add_output(p, "F1", type = "figure")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(
     dataset = c("ADAE", "ADSL", "AE"), level = c("ADaM", "ADaM", "SDTM"),
-    path = c("data/adam/adae.rds", "data/adam/adsl.rds", "data/sdtm/ae.rds")),
-    "datasets")
+    path = c("data/adam/adae.rds", "data/adam/adsl.rds", "data/sdtm/ae.rds")))
   p <- set_lf_rows(p, "listings", "L1", data.frame(
     type = "multiline", dataset = "ADAE", where = "AESEV == \"SEVERE\"",
     sort = "TRTA | -ASTDT", max_rows = "20"))

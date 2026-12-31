@@ -6,7 +6,7 @@
 tpl_prm <- function(...) utils::modifyList(list(name = "x"), list(...))
 
 tpl_sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 
 tpl_demog_output <- function(id = "T-99") {

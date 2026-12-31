@@ -163,8 +163,7 @@
 # What a report's program is written from: the planner with the other
 # reports' own rows of the sheets, listings, figures and spec left out
 # (the study's rows and the patterns' kept whole; the report list and the
-# ARD sheets by report too), and whether its spec is in step with the
-# sheets for it
+# ARD sheets by report too)
 .program_key <- function(p, id, with_dir = FALSE) {
   # (the planner cut by report once for all its reports)
   if (!identical(.program_cache$cut_of, p)) {
@@ -192,7 +191,6 @@
     sheets$tokens <- .program_key_token_rows(sheets$tokens)
     .program_cache$cut <- list(sheets = lapply(sheets, cut), lf = lapply(p$lf, cut),
                                ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
-                               in_step = .program_in_step(p),
                                # (whether the ARD definition holds: a table's
                                # program is written without it when it does
                                # not, whichever report's rows stop it)
@@ -209,7 +207,8 @@
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
        spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id, with_dir),
        series_copy = .program_key_series(p), ard_ok = ct$ard_ok,
-       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !any(ids %in% ct$in_step)))
+       # (of no use now; in the md5s recorded beside every study's programs, .program_def_md5())
+       in_step = TRUE)
 }
 
 # The reports a report's program is made from: itself, and the table a
@@ -217,32 +216,6 @@
 .program_reads <- function(p, id) {
   src <- tryCatch(.fig_ard_source(p, id), error = function(e) NULL)
   unique(c(id, if (identical(src$kind, "table")) src$id))
-}
-
-# Is the spec in step with the sheets, report by report (#1203 G3): TRUE
-# (all), FALSE (none: the study's rows differ, or no base), or the ids of
-# the reports whose own rows alone differ -- the others in step, their
-# programs the spec's (.code_spec() bridges those reports alone).  One
-# edit made every report's key new, and a save made all their programs
-# again.
-.program_in_step <- function(p) {
-  if (is.null(p$spec) || is.null(p$spec$base)) return(FALSE)
-  body <- .planner_body(p)
-  if (.same_planner(p$spec$base, p)) return(TRUE)
-  # (ahead by the study's tokens alone: no report bridged, .planner_core();
-  # the key has their names from the sheet)
-  bare <- function(b) {
-    b$sheets$tokens <- .own_token_rows(b$sheets$tokens)
-    b
-  }
-  if (identical(bare(body), bare(p$spec$base))) return(TRUE)
-  ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
-  # (only when .spec_sync() can bridge them alone: each in the spec, no
-  # file of theirs holding another report -- else the study is bridged
-  # whole and no report is in step)
-  w <- p$spec$where
-  if (!length(ids) || !all(ids %in% names(w)) || !all(names(w)[w %in% w[ids]] %in% ids)) return(FALSE)
-  ids
 }
 
 # The study's copy of its series (spec/series/<series>/): each file's md5.

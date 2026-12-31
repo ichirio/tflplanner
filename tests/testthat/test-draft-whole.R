@@ -125,9 +125,9 @@ test_that("a study with template reports left without saving, its report list ed
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   suppressMessages(save_study(s, home = home))
   new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second"))
-  # (the edit is in the view alone: the draft has it in the files' text)
+  # (the draft has the edit in the files' text)
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  s$planner$outputs$description[1] <- "left unsaved"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "left unsaved")
   .write_draft(s, home)
   d <- .read_draft("SAMPLE-01", home)
   expect_null(attr(d, "unread"))

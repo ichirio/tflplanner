@@ -81,42 +81,9 @@ cl_outside <- function(s) {
   invisible(s)
 }
 
-# the planner with an edit the spec has not taken in (the view ahead)
+# the planner with an edit of a report
 cl_ahead <- function(p, id = "DM") {
-  p$outputs$description[p$outputs$output_id == id] <- "Ahead of the spec"
-  p
-}
-# a program without its banner (the date, the description)
-cl_body <- function(x) x[!grepl("^#", x)]
-# a table program without its plan_labels() step: tflspec writes one merged
-# step from the study's code lists when the program is generated from the
-# spec (tflspec #796); the view ahead of the spec (the sheets path) has none.
-# Nor does it have the page the spec path writes from the built-in standard
-# page configuration (tokens, the section's header and footer): those lines
-# go too, so what is compared is the table.
-cl_unlabel <- function(x) {
-  x <- cl_unpage(x)
-  i <- grep("  plan_labels(", x, fixed = TRUE)
-  if (!length(i)) return(x)
-  i <- i[1L]
-  # (its last line: `)` when it ends the pipe, `) |>` when a step follows,
-  # as a fold of the style's cards may put after it)
-  one <- grepl("\\)( \\|>)?$", x[i]) && !endsWith(x[i], "(")
-  j <- if (one) i else i + which(grepl("^  \\)( \\|>)?$", x[-seq_len(i)]))[1L]
-  last <- !endsWith(x[j], "|>")
-  x <- x[-(i:j)]
-  if (last) x[i - 1L] <- sub(" |>", "", x[i - 1L], fixed = TRUE)
-  x
-}
-cl_unpage <- function(x) {
-  # (its tokens = list(...) argument, on one line or several)
-  i <- grep("^  tokens = list\\(", x)[1L]
-  if (!is.na(i)) {
-    j <- if (grepl("),$", x[i])) i else i - 1L + which(x[-seq_len(i - 1L)] == "  ),")[1L]
-    x <- x[-(i:j)]
-  }
-  x <- x[!grepl("^  rtf_section\\(header = ", x)]
-  sub(", auto_section = TRUE", "", x, fixed = TRUE)
+  .set_report_label(p, id, "Changed")
 }
 
 cl_ard <- function(s, id) .ard_spec_code(.ard_spec(s$planner$ard), id,
@@ -178,7 +145,7 @@ test_that("an own list written by the app wins at once; one removed is the study
   # DM: an own list, written into the report's object
   p <- set_codelist(p, "DM", data.frame(variable = "SEX", value = c("M", "F"),
                                         label = c("EditM", "EditF"), order = c("1", "2")))
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM", "SEX"), c("EditM", "EditF"))
   # DM3: the own list removed: the report defines none, so the study's list
@@ -196,10 +163,10 @@ test_that("an own list with no layer behind it, removed, gives no rows and does 
                                                  label = c("A", "B"), order = c("1", "2")))
   p <- save_study(`$<-`(s, "planner", p))$planner
   expect_identical(cl_labels(.study_codelists(p), "DM3", "AGEGR1"), c("A", "B"))
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   own <- sheet_rows(p, "codelists", "DM3")
   p <- .spec_put_codelists(p, "DM3", own[!own$variable %in% "AGEGR1", , drop = FALSE])
-  expect_identical(.planner_body(p), p$spec$base)
+  expect_view_of_spec(p)
   expect_false("AGEGR1" %in% .study_codelists(p)$variable[.study_codelists(p)$output_id %in% "DM3"])
 })
 
@@ -259,18 +226,12 @@ test_that("a study with no rounding line and no define.xml: the console's ARD is
   expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
 })
 
-test_that("no spec: the sheet's lists as they are", {
+test_that("rows alone (a study whose files do not read): the sheet's lists stand", {
   p <- .empty_view()
-  expect_null(.study_codelists(p))
-  # (a planner of no study spec has its rows in the view only: set_codelist() makes the spec, so the rows are put in)
   p$sheets$codelists <- data.frame(output_id = "DM", variable = "SEX", value = c("F", "M"), label = NA_character_,
                                    order = c("1", "2"), under = NA_character_, list = NA_character_,
                                    stringsAsFactors = FALSE)
-  expect_null(p$spec)
-  expect_identical(.study_codelists(p), p$sheets$codelists)
-  # a spec of no report: the same rows, as an ARD program takes them
-  p$spec <- list(study = tflspec::tfl_read_study_spec(withr_tempdir()), outputs = list(),
-                 base = .planner_body(p))
+  p$spec <- .empty_spec()
   cl <- .study_codelists(p)
   expect_identical(cl[c("output_id", "variable", "value", "order")],
                    p$sheets$codelists[c("output_id", "variable", "value", "order")])
@@ -317,28 +278,6 @@ test_that("spec/codelists.yml added outside the app is not taken in; the file ch
   expect_false(anyNA(o$planner$sheets$codelists$output_id))
 })
 
-test_that("a program is written with the view ahead of the spec, like the one from the spec", {
-  cl_home()
-  s <- cl_study("CL11")
-  p <- s$planner
-  expect_false(anyNA(p$sheets$codelists$output_id))
-  expect_false(is.null(.code_spec(p)))
-  ahead <- cl_ahead(p)
-  # (the view ahead of its spec is bridged -- that report alone, #1203 G1 --
-  # not the planner's own spec, PR-3b: one report, one program by either path)
-  expect_false(identical(.code_spec(ahead), ahead$spec))
-  for (id in c("DM", "DM2", "DM3")) {
-    a <- program_code(p, id)
-    b <- expect_no_error(program_code(cl_ahead(p, id), id))
-    expect_false(any(grepl("does not hold", b, fixed = TRUE)))
-    # the inherited lists are the ARD program's (set_levels()): neither
-    # table program has a line for them; the labels reach the table through
-    # one plan_labels() (the sheets path has the lists its sheets hold: an
-    # own list, not the inherited ones)
-    expect_identical(cl_body(cl_unlabel(b)), cl_body(cl_unlabel(a)), info = id)
-  }
-})
-
 test_that("the ARS reads a report's own lists: a condition on a label stops", {
   # tflspec #796: the data hold the codes, so a `where` written with a label
   # stops in the ARS as in the ARD program, and says the code to write
@@ -346,7 +285,9 @@ test_that("the ARS reads a report's own lists: a condition on a label stops", {
   s <- cl_study("CL13")
   p <- s$planner
   i <- which(p$ard$analyses$output_id == "DM3" & p$ard$analyses$analysis_id == "AGE")
-  p$ard$analyses$where[i] <- "SEX == \"OwnF\""
+  a <- ard_rows(p, "analyses", "")
+  a$where[i] <- "SEX == \"OwnF\""
+  p <- set_ard_rows(p, "analyses", "", a)
   s$planner <- p
   # (OwnF is DM3's own label of F)
   expect_error(.ars_build(s), "SEX: write \"F\" for \"OwnF\"", fixed = TRUE)
@@ -361,9 +302,6 @@ test_that("the study is saved after an edit, and spec/codelists.yml is left as i
   md5 <- unname(tools::md5sum(cp))
   p <- cl_ahead(o$planner)
   o$planner <- p
-  # the edit taken into the spec (the bridge), then saved
-  y <- expect_no_error(.spec_sync(p, o$meta))
-  expect_identical(unname(tools::md5sum(cp)), md5)
   o2 <- expect_no_error(save_study(o))
   expect_identical(unname(tools::md5sum(cp)), md5)
   # written back from the last save, and a save over the files
@@ -388,19 +326,6 @@ test_that("a file added outside is not removed by a save over the files; a study
   md5 <- unname(tools::md5sum(cp))
   save_study(s, spec = "overwrite")
   expect_identical(unname(tools::md5sum(cp)), md5)
-})
-
-test_that("rows with no report are an old workbook's: the old format; a left-over file's lists are not", {
-  cl_home()
-  s <- cl_study("CL16")
-  expect_false(anyNA(s$planner$sheets$codelists$output_id))
-  expect_false("codelists" %in% .old_format(s$planner))
-  # a planner of a workbook with a row of no report
-  p <- s$planner
-  p$spec <- NULL
-  p$sheets$codelists[nrow(p$sheets$codelists) + 1L, ] <- NA
-  p$sheets$codelists[nrow(p$sheets$codelists), c("variable", "value")] <- c("ANRIND", "LOW")
-  expect_true("codelists" %in% .old_format(p))
 })
 
 test_that("a re-saved spec file with only its line ends changed is no change to the study", {

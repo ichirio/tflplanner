@@ -81,14 +81,14 @@ test_that("Copy or Rename to an ID the TOC plans says what of the plan is kept, 
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    p <- .spec_in_step(rv$p)
+    p <- rv$p
     rv$p <- .spec_set_toc(p, c(.toc_entries(p), list(`T-9` = list(id = "T-9", kind = "table", label = "Planned"))))
     session$setInputs(nav = "outputs", target = "T-2", copy = 1)
     session$setInputs(modal_id = "T-9", copy_ok = 1)
     expect_identical(rv$p$outputs$description[ids(rv$p) == "T-9"], "Planned")
     expect_identical(note_texts(shown)[length(shown$notes)], "T-9 keeps its planned title.")
     # (a new name, too)
-    p <- .spec_in_step(rv$p)
+    p <- rv$p
     rv$p <- .spec_set_toc(p, c(.toc_entries(p), list(`T-8` = list(id = "T-8", kind = "table", label = "Planned 8"))))
     session$setInputs(target = "T-1", rename = 1)
     session$setInputs(modal_id = "T-8", rename_ok = 1)
@@ -171,7 +171,7 @@ test_that("Delete warns of the figures that read the table's ARD", {
   local_home()
   p <- add_output(new_planner(), "T-1", at = "end")
   p <- add_output(p, "F-1", type = "figure", at = "end")
-  p$sheets$report$ard_source <- ifelse(p$sheets$report$output_id == "F-1", "table:T-1", NA)
+  p <- set_fig_ard_source(p, "F-1", "table:T-1")
   new_study("FT", planner = p)
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {

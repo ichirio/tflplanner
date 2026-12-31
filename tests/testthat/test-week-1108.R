@@ -31,7 +31,7 @@ sample_in_home <- function(env = parent.frame()) {
 
 rework_run <- function(h, proc, id = "T-14-1-1") {
   s <- h$s
-  s$planner$outputs$process_code[s$planner$outputs$output_id == id] <- proc
+  s$planner <- set_report_process_code(s$planner, id, proc)
   s <- suppressMessages(save_study(s, home = h$home))
   suppressMessages(update_study_ard(s, id))
   unlink(file.path(s$path, "output", "tfl", paste0(id, ".rtf")))

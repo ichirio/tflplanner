@@ -9,33 +9,6 @@
 # A page configuration's id on the sheets and in the page dialog: "@<name>"
 .is_pattern_id <- function(id) !is.na(id) & startsWith(id, "@")
 
-# One cell of a one-row sheet (report, page): the row of `output_id` (NA:
-# Standard's, "@name": a page configuration's).  NA or "": none -- the row is made
-# for a value and goes when it says nothing.
-.set_row_value <- function(x, sheet, col, value, output_id) {
-  d <- .normalize_sheet(x$sheets[[sheet]], sheet)
-  if (is.na(value) || !nzchar(trimws(value))) value <- NA_character_
-  i <- if (is.na(output_id)) which(is.na(d$output_id)) else
-    which(!is.na(d$output_id) & d$output_id == output_id)
-  if (!length(i)) {
-    if (is.na(value)) return(x)
-    row <- d[0L, , drop = FALSE]
-    row[1L, ] <- NA
-    row$output_id <- output_id
-    d <- if (is.na(output_id)) rbind(row, d) else rbind(d, row)
-    i <- if (is.na(output_id)) 1L else nrow(d)
-  }
-  d[[col]][i[1L]] <- value
-  rest <- setdiff(names(d), "output_id")
-  # (a report's row of the report sheet is its kind's: kept even when empty)
-  if (!identical(sheet, "report") && all(is.na(unlist(d[i[1L], rest])))) {
-    d <- d[-i[1L], , drop = FALSE]
-  }
-  rownames(d) <- NULL
-  x$sheets[[sheet]] <- d
-  x
-}
-
 # The rows of one output_id: a report's, a page configuration's ("@name"), Standard's (NA)
 .is_id <- function(ids, id) if (is.na(id)) is.na(ids) else !is.na(ids) & ids == id
 
@@ -107,43 +80,6 @@
     d[!is.na(d$output_id) & d$output_id == id, , drop = FALSE]
 }
 
-# A one-row sheet's value for a report, and where it comes from:
-# "own" or "standard" (NA: none says it)
-page_value_from <- function(x, sheet, col, output_id) {
-  lv <- .page_levels(x, output_id)
-  for (k in names(lv)) {
-    r <- .rows_of(x$sheets[[sheet]], lv[[k]])
-    v <- if (NROW(r) && !is.null(r[[col]])) r[[col]][1L] else NA
-    if (!is.na(v) && nzchar(trimws(v))) return(list(value = v, from = k))
-  }
-  list(value = NA_character_, from = NA_character_)
-}
-
-# What a report inherits for one cell: the value without its own row's,
-# and where it comes from (.inherited_from)
-.inherited_from <- function(x, sheet, col, output_id) {
-  lv <- .page_levels(x, output_id)[-1L]
-  for (k in names(lv)) {
-    r <- .rows_of(x$sheets[[sheet]], lv[[k]])
-    v <- if (NROW(r) && !is.null(r[[col]])) r[[col]][1L] else NA
-    if (!is.na(v) && nzchar(trimws(v))) return(list(value = v, from = k))
-  }
-  list(value = NA_character_, from = NA_character_)
-}
-.inherited_value <- function(x, sheet, col, output_id) {
-  .inherited_from(x, sheet, col, output_id)$value
-}
-
-# Set a report's own cell; the value Standard gives
-# already is no difference: the own cell is cleared instead
-set_page_cell <- function(x, sheet, col, output_id, value) {
-  if (!is.na(value) && nzchar(trimws(value)) &&
-      identical(trimws(value), trimws(.inherited_value(x, sheet, col, output_id) %||% ""))) {
-    value <- NA_character_
-  }
-  .set_row_value(x, sheet, col, value, output_id)
-}
-
 # A band's lines (header, footer, titles, footnotes) for a report, as its
 # page prints them, nearest level first: line, left, center, right, from
 # ("own" / "standard"), and `omitted` (a "(none)" line: the
@@ -166,49 +102,6 @@ page_lines_from <- function(x, sheet, output_id) {
     txt(out$right) == "(none)"
   n <- suppressWarnings(as.integer(out$line))
   out <- out[order(is.na(n), n, out$line), , drop = FALSE]
-  rownames(out) <- NULL
-  out
-}
-
-# A report's own line of a band: set (its text), left out ("(none)"), or
-# gone (back to Standard's line of that number)
-# (the sheets' form of it; set_page_line() of R/page_api.R is the one the
-# Page tab calls, on the spec)
-.set_page_line_sheet <- function(x, sheet, output_id, line, left = NA, center = NA,
-                                right = NA) {
-  d <- .normalize_sheet(x$sheets[[sheet]], sheet)
-  mine <- .is_id(d$output_id, output_id) & d$line %in% line
-  row <- d[0L, , drop = FALSE]
-  row[1L, ] <- NA
-  row$output_id <- output_id
-  row$line <- as.character(line)
-  row$left <- left
-  row$center <- center
-  row$right <- right
-  if (any(mine)) {
-    d[which(mine)[1L], c("left", "center", "right")] <- row[1L, c("left", "center", "right")]
-  } else {
-    d <- rbind(d, row)
-  }
-  rownames(d) <- NULL
-  x$sheets[[sheet]] <- d
-  x
-}
-
-# The tokens a report's page has, nearest level first: name, value, from
-page_tokens_from <- function(x, output_id) {
-  d <- .normalize_sheet(x$sheets$tokens, "tokens")
-  lv <- .page_levels(x, output_id)
-  out <- d[0L, c("name", "value"), drop = FALSE]
-  out$from <- character()
-  for (k in names(lv)) {
-    r <- .rows_of(d, lv[[k]])
-    r <- r[!trimws(r$name) %in% out$name, c("name", "value"), drop = FALSE]
-    if (nrow(r)) {
-      r$from <- rep(k, nrow(r))
-      out <- rbind(out, r)
-    }
-  }
   rownames(out) <- NULL
   out
 }

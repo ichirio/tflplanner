@@ -91,7 +91,7 @@ test_that("a report changed by both in different places of its file: both change
   a$planner <- .ts_args(a$planner, km, x_label = "By the first")
   .ts_save(a, s)
   # a key of the same file no template argument is
-  o <- .spec_in_step(b$planner)$spec$outputs[[km]]
+  o <- b$planner$spec$outputs[[km]]
   o$note <- "By the second"
   b$planner <- .spec_set_output(b$planner, km, o)
   b <- .ts_save(b, s)

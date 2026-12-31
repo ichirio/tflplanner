@@ -126,12 +126,18 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
   a <- s$planner$ard$analyses
   a <- a[a$output_id %in% a_table, , drop = FALSE]
   a$output_id <- a_figure
-  s$planner$ard$analyses <- rbind(s$planner$ard$analyses, a)
+  has <- ard_rows(s$planner, "analyses", a_figure)
+  a <- rbind(has, a[!a$analysis_id %in% has$analysis_id, , drop = FALSE])
   # (with the data they read: a definition that is not valid has no fingerprint)
   ad <- s$planner$ard$analysis_data
   ad <- ad[ad$output_id %in% a_table, , drop = FALSE]
   ad$output_id <- a_figure
-  s$planner$ard$analysis_data <- rbind(s$planner$ard$analysis_data, ad)
+  # (a data the figure has already is its own: an id names one row)
+  has <- s$planner$ard$analysis_data
+  has <- has[has$output_id %in% a_figure, , drop = FALSE]
+  s$planner <- set_ard_rows(s$planner, "analysis_data", a_figure,
+                            rbind(has, ad[!ad$data_id %in% has$data_id, , drop = FALSE]))
+  s$planner <- set_ard_rows(s$planner, "analyses", a_figure, a)
   made <- 0L
   local_mocked_bindings(.run_ard = function(...) {
     made <<- made + 1L
@@ -159,10 +165,13 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
     }
     s2 <- s
     i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
-    s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+    a <- ard_rows(s2$planner, "analyses", "")
+    a$variables[i] <- "WEIGHTBL"
+    s2$planner <- set_ard_rows(s2$planner, "analyses", "", a)
     changed("definition", s2)
     s2 <- s
-    s2$planner$ard$study <- rbind(s2$planner$ard$study, data.frame(key = "rounding", value = "r"))
+    s2$planner <- set_ard_rows(s2$planner, "study", "",
+                               rbind(s2$planner$ard$study, data.frame(key = "rounding", value = "r")))
     changed("study setting", s2)
     # (the study's rounding, as its settings hold it)
     if (!is.null(s$planner$spec$study)) {

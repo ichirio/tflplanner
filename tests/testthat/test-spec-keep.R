@@ -47,20 +47,31 @@ test_that("the code lists' dialog: a grid edit changes that cell and nothing els
                                     right = .odd[seq_len(n)]),
     footer = function(n) data.frame(line = as.character(seq_len(n)), center = .odd[seq_len(n)]),
     tokens = function(n) data.frame(name = paste0("TK", seq_len(n)), value = .odd[seq_len(n)]))
-  for (sh in names(text_sheets)) {
-    p <- set_sheet_rows(p, sh, "T1", text_sheets[[sh]](3L))
-    p <- set_sheet_rows(p, sh, "T2", text_sheets[[sh]](2L))
-    # (a code list is a report's: no study defaults; the sheets of the look
-    # hold reports only, tflspec#1078 -- the study's look is its copy of its
-    # series --: the tokens alone have study rows, study.yml's)
-    if (sh == "tokens") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
+  for (id in c("T1", "T2")) {
+    n <- if (id == "T1") 3L else 2L
+    p <- set_codelist(p, id, text_sheets$codelists(n))
+    for (band in c("titles", "footnotes", "header", "footer")) {
+      d <- text_sheets[[band]](n)
+      # (the series' standard header has its lines on the first placement)
+      if (band == "header") d$line <- paste0("first:", d$line)
+      for (i in seq_len(n)) p <- do.call(.pgs_set_line, c(list(p, id, band), as.list(d[i, ])))
+    }
+    d <- text_sheets$tokens(n)
+    for (i in seq_len(n)) p <- .pgs_set_token(p, id, d$name[i], d$value[i])
   }
-  # the page and the report: settings the app draws no field for
-  p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "landscape",
-                                                  margin_top_in = "1.25", markup = "TRUE"))
-  p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
-                                                    page_header = "FALSE"))
-  new_study("S1", planner = rows_planner(p))
+  # (a code list is a report's: no study defaults; the sheets of the look
+  # hold reports only, tflspec#1078 -- the study's look is its copy of its
+  # series --: the tokens alone have study rows, study.yml's)
+  p <- .pgs_set_token(p, NA, "TK1", .odd[1L])
+  # the page and the report: settings the app draws no field for.  (A value
+  # the series says already is not kept: portrait.  A report with no page
+  # header has no header lines of its own: T1's go.)
+  p <- .pgs_set_arg(p, "T1", "rtf_page", "orientation", "portrait")
+  p <- .pgs_set_arg(p, "T1", "rtf_page", "margin_top_in", 1.25)
+  p <- .pgs_set_arg(p, "T1", "rtf_style", "markup", "TRUE")
+  p <- .pgs_set_arg(p, "T1", "rtf_document", "watermark", "DRAFT")
+  p <- .pgs_set_band(p, "T1", "header", tflspec::tfl_unset())
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
@@ -101,7 +112,7 @@ test_that("the code lists' dialog: a grid edit changes that cell and nothing els
 # a table study with an ARD read for the builder: AGE (continuous), SEX
 # (categorical) by TRT01A
 builder_study <- function(id, p) {
-  s <- new_study("B1", planner = rows_planner(p))
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))

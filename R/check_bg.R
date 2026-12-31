@@ -50,12 +50,12 @@
   .review_bg_in(job, {
     p <- job$study$planner
     ids <- p$outputs$output_id
-    sp <- tryCatch(.spec_now(p, job$study$meta), error = function(e) NULL)
     # (its files do not read: the review's rows are all there is)
-    if (is.null(sp)) {
+    if (isTRUE(p$spec$unread)) {
       give(list(n = job$n, path = job$study$path, total = 0L, left = 0L, done = c(ids, ".study")))
       return(invisible(FALSE))
     }
+    sp <- .spec_put_study(p, job$study$meta)$spec
     if (!identical(kept$path, job$study$path)) {
       kept$path <- job$study$path
       kept$rows <- list()
@@ -252,8 +252,8 @@
 # -- and each report's own, its spec and its entry.  A study whose files do not
 # read has its view alone, the same for all
 .check_reads <- function(study) {
-  sp <- .spec_now(study$planner)
-  if (is.null(sp)) return(list(all = list(study$meta, .planner_body(study$planner))))
+  sp <- study$planner$spec
+  if (isTRUE(sp$unread)) return(list(all = list(study$meta, .planner_body(study$planner))))
   st <- sp$study
   entries <- st$toc$outputs %||% list()
   names(entries) <- .toc_ids(entries)

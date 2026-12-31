@@ -7,12 +7,11 @@ skip_on_cran()
 
 pop_planner <- function() {
   p <- add_output(new_planner(), "T1")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
+  set_ard_rows(p, "populations", "", data.frame(
     population_id = c("SAF", "ITT"), dataset = "ADSL",
-    where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"")), "populations")
-  rows_planner(p)
+    where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"")))
 }
 
 test_that("a report's analysis set makes the data of its subjects, once", {
@@ -45,12 +44,11 @@ test_that("a report's analysis set changed: put on its own analysis data", {
   p <- set_analysis_data(p, "T1", "adae_saf", from = "ADAE", subjects_in = "adsl_saf",
                          where = "TRTEMFL == \"Y\"")
   p <- set_analysis_data(p, "T1", "adae_ser", from = "adae_saf", where = "AESER == \"Y\"")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "analyses", "", data.frame(
     output_id = "T1", analysis_id = c("A1", "A2", "A3"), method = "categorical",
     data = c("adae_saf", NA, "adae_ser"), denominator = c("adsl_saf", NA, NA),
     dataset = c(NA, "ADSL", NA), population_id = c(NA, "SAF", NA),
-    variables = c("AEDECOD", "SEX", "AEDECOD")), "analyses")
-  p <- rows_planner(p)
+    variables = c("AEDECOD", "SEX", "AEDECOD")))
   q <- set_report_population(p, "T1", "ITT")
   expect_identical(report_population(q, "T1"), "ITT")
   # the report's data are its own: the set is put on them, their names kept
@@ -102,9 +100,8 @@ test_that("the report list's analysis set: the report's, else its analyses'", {
   # T2's own: its adsl_saf and the AEs kept to it (no set of its own)
   p <- set_analysis_data(p, "T2", "adsl_saf", from = "ADSL", population_id = "SAF")
   p <- set_analysis_data(p, "T2", "adae_saf", from = "ADAE", subjects_in = "adsl_saf")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "T2", analysis_id = "A1", method = "categorical", data = "adae_saf",
-    variables = "AEDECOD"), "analyses")
+  p <- set_ard_rows(p, "analyses", "T2", data.frame(
+    analysis_id = "A1", method = "categorical", data = "adae_saf", variables = "AEDECOD"))
   r <- .report_rows(p)
   expect_identical(r$population, c("SAF", "SAF"))
   p <- set_report_population(p, "T1", "ITT")
@@ -160,9 +157,9 @@ test_that("step 1: the report's analysis set chosen, its data made, 1-1 starts f
 
 test_that("a TOC's population, matched to the study's analysis sets", {
   p <- pop_planner()
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = c("SAF", "ITT", "EFF"), dataset = "ADSL",
-    where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"", "EFFFL == \"Y\"")), "populations")
+    where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"", "EFFFL == \"Y\"")))
   expect_identical(.pop_match(p, "saf"), "SAF")
   expect_identical(.pop_match(p, "Safety Population"), "SAF")
   expect_identical(.pop_match(p, "Safety Analysis Set"), "SAF")
@@ -247,7 +244,8 @@ test_that("a TOC's datasets: kept, a listing's default, a table's analysis data 
   # the report list: the TOC's datasets until the definition names its own
   expect_identical(.report_rows(q)$datasets[3L], "ADAE")
   # taken in again: not made again unless asked
-  q$ard$analysis_data <- q$ard$analysis_data[q$ard$analysis_data$data_id != "adae_saf", ]
+  q <- set_ard_rows(q, "analysis_data", "",
+                    q$ard$analysis_data[q$ard$analysis_data$data_id != "adae_saf", ])
   q2 <- toc_apply(q, sp, toc_changes(q, sp), populations = pops, make_data = TRUE)
   expect_false("adae_saf" %in% .adata_rows(q2, "N1")$data_id)
   q3 <- toc_apply(q, sp, toc_changes(q, sp), populations = pops, make_data = TRUE, again = TRUE)
@@ -299,10 +297,14 @@ test_that("an analysis set's label: the sheet's own first, then the company stan
                    "Safety Analysis Set")
   expect_identical(.pop_label(p, "SAF"), "Safety Analysis Set")
   # the sheet's label wins
-  p$ard$populations$label[p$ard$populations$population_id == "SAF"] <- "Safety Population"
+  pp <- ard_rows(p, "populations", "")
+  pp$label[pp$population_id == "SAF"] <- "Safety Population"
+  p <- set_ard_rows(p, "populations", "", pp)
   expect_identical(.pop_label(p, "SAF"), "Safety Population")
   # a blank label: the note as before
-  p$ard$populations$label[p$ard$populations$population_id == "SAF"] <- NA
+  pp <- ard_rows(p, "populations", "")
+  pp$label[pp$population_id == "SAF"] <- NA
+  p <- set_ard_rows(p, "populations", "", pp)
   expect_identical(.pop_label(p, "SAF"), "Safety Analysis Set")
 })
 
@@ -337,7 +339,12 @@ test_that("step 1: a value the population select sends for another report is not
 test_that("step 1: a population not in the populations sheet stays a choice (#418)", {
   local_home()
   p <- pop_planner()
-  p$outputs$population <- "FAS"
+  # (FAS chosen while the study had it, then taken out of the sheet)
+  pp <- ard_rows(p, "populations", "")
+  p <- set_ard_rows(p, "populations", "", rbind(pp, transform(pp[1L, ], population_id = "FAS")))
+  p <- set_report_population(p, "T1", "FAS")
+  p <- set_ard_rows(p, "populations", "", pp)
+  attr(p, "made") <- attr(p, "left") <- NULL
   new_study("RS", planner = p)
   shiny::testServer(server_for("RS"), {
     session$setInputs(nav = "make", step = "ard", target = "T1")
@@ -353,33 +360,15 @@ has_study_set_ids <- function() {
 
 test_that("the sets a report is offered are the study's registered ones; none registered, none offered and said (review M3)", {
   p <- pop_planner()
-  p$spec <- NULL
-  # no YAML spec, no data catalog: the sets are not known -- the sheet's, as before
+  # (a set added and not saved yet is the study's too)
   r <- .study_set_rows(p)
   expect_identical(r$population_id, c("SAF", "ITT"))
   expect_false(attr(r, "none"))
   expect_identical(.study_sets_none_label(r), "(not chosen)")
   expect_identical(.study_sets_none_label(r, none = "(none)"), "(none)")
-  # a row with no id is no set
-  q <- p
-  q$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = c("SAF", NA), dataset = "ADSL", where = c("SAFFL == \"Y\"", "XXFL == \"Y\"")),
-    "populations")
-  expect_identical(.study_set_rows(q)$population_id, "SAF")
-  # no data catalog and no set: not known to have none
-  q$ard$populations <- p$ard$populations[0, , drop = FALSE]
-  expect_false(attr(.study_set_rows(q), "none"))
   skip_if_not(has_study_set_ids())
-  # a data catalog: its sets as the planner holds them (a set added in the
-  # sheet and not saved yet is the study's too)
-  q <- p
-  q$spec <- list(study = list(data = list(datasets = list(list(dataset = "ADSL", path = "data/adam/adsl.rds")),
-                                          populations = list(list(id = "SAF")))))
-  r <- .study_set_rows(q)
-  expect_identical(r$population_id, c("SAF", "ITT"))
-  expect_false(attr(r, "none"))
   # a data catalog that names none: none offered, and the "none" item says so
-  q$ard$populations <- p$ard$populations[0, , drop = FALSE]
+  q <- set_ard_rows(new_planner(), "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
   r <- .study_set_rows(q)
   expect_identical(nrow(r), 0L)
   expect_true(attr(r, "none"))
@@ -390,7 +379,7 @@ test_that("step 1 of a study that registers no set offers none and says so (revi
   skip_if_not(has_study_set_ids())
   local_home()
   p <- pop_planner()
-  p$ard$populations <- p$ard$populations[0, , drop = FALSE]
+  p <- set_ard_rows(p, "populations", "", p$ard$populations[0, , drop = FALSE])
   new_study("RN", planner = p)
   shiny::testServer(server_for("RN"), {
     session$setInputs(nav = "make", step = "ard", target = "T1")
@@ -415,17 +404,6 @@ test_that("a listing's analysis set is its data's: the report list and the listi
   expect_error(set_report_population(q, c("14.1.1", "16.2.1"), was), "One report")
 })
 
-test_that("a listing's set is changed and cleared in a planner with no SPEC too", {
-  p <- add_output(pop_planner(), "L1", type = "listing")
-  # (the view alone, as a planner read from a state's rows is)
-  p$spec <- NULL
-  p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE", population_id = "SAF"))
-  expect_null(p$spec)
-  q <- set_report_population(p, "L1", "ITT")
-  expect_identical(report_population(q, "L1"), "ITT")
-  expect_true(is.na(report_population(set_report_population(q, "L1", NA), "L1")))
-})
-
 test_that("a listing's set has one reader: its row's own, else the report list's (review S5)", {
   p <- add_output(pop_planner(), "L1", type = "listing")
   # the row's set, the report list's none: the row's (the data's own set wins, as tflspec reads it)
@@ -435,7 +413,7 @@ test_that("a listing's set has one reader: its row's own, else the report list's
   # the row's none, the report list's SAF: the report list's, and the sheets
   # the program is written from have it on the row
   p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE"))
-  p$outputs$population <- ifelse(p$outputs$output_id == "L1", "ITT", NA_character_)
+  p <- .set_toc_key(p, "population", list(L1 = "ITT"))
   expect_true(is.na(.listing_row_set(p, "L1")))
   expect_identical(report_population(p, "L1"), "ITT")
   lf <- .lf_with_report_set(p, "L1")
@@ -488,7 +466,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   expect_null(t1$common$population)
   expect_identical(toc_pop(q$spec$study, "T-14-1-1"), "SCRF")
   # the view's edits taken in, as a save takes them: the sets stay
-  now <- .spec_now(q)
+  now <- q$spec
   expect_identical(tflspec::tfl_report_set(now$outputs[["L-16-2-7"]]), "SCRF")
   expect_identical(.o_population(now$outputs[["F-14-2-3"]]), "SCRF")
   expect_identical(toc_pop(now$study, "L-16-2-7"), "SCRF")
@@ -549,7 +527,7 @@ test_that("a report of its own rows set to another set has one set on its rows, 
   toc <- Filter(function(e) identical(e$id, id), q$spec$study$toc$outputs)
   expect_identical(toc[[1L]]$population, other)
   # (the view's edits taken in, as a save takes them: still one set)
-  now <- .spec_now(q)
+  now <- q$spec
   expect_identical(rows_sets(now$outputs[[id]]), other)
 })
 
@@ -616,7 +594,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   q <- toc_apply(p, sp, toc_changes(p, sp), populations = pops)
   for (id in names(tpls)) agree(q, id, other)
   # (the view's edits taken in, as a save takes them: they still agree)
-  now <- .spec_now(q)
+  now <- q$spec
   for (id in names(tpls)) {
     expect_identical(.o_population(now$outputs[[id]]), other, info = id)
     expect_identical(.tpl_args_of(now$outputs[[id]]$template)$population, other, info = id)
@@ -629,30 +607,4 @@ test_that("a report whose template takes no set argument gets none from the sett
   # (a figure designer's template, a name: no template SPEC)
   expect_false(.o_takes_set_arg(list(id = "F2", kind = "figure", template = "forest_hr")))
   expect_true(is.na(.o_arg_population(o)))
-})
-
-test_that("a report's set changed bridges that report only, the spec the same as bridging the study (#1203)", {
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  ids <- p$outputs$output_id
-  ids <- ids[!vapply(ids, function(id) !is.null(.tpl_of(p, id)), NA)][1:2]
-  to <- setdiff(p$ard$populations$population_id, .o_population(p$spec$outputs[[ids[1]]], p$spec$study))[1]
-  cut <- list()
-  local_mocked_bindings(.spec_bridge = function(body, meta, style = NULL, codelists = NULL, company = NULL,
-                                                seed = NULL, only = NULL) {
-    cut[[length(cut) + 1L]] <<- only
-    .spec_bridge_run(body, meta, style, codelists, company, seed, only)
-  })
-  a <- .write_report_population(p, ids, to)
-  # (no report bridged at all, or those alone: the rows go through their objects)
-  expect_true(all(vapply(cut, function(o) length(o) > 0L && all(o %in% ids), NA)))
-  # the same as the whole study bridged
-  local_mocked_bindings(.spec_sync = function(p, meta, codelists = NULL, dir = NULL, only = NULL)
-    .spec_sync_run(p, meta, codelists, dir))
-  b <- .write_report_population(p, ids, to)
-  expect_identical(a$spec$outputs, b$spec$outputs)
-  expect_identical(a$spec$text, b$spec$text)
-  expect_identical(a$spec$where, b$spec$where)
-  expect_identical(a$spec$study, b$spec$study)
-  expect_identical(.planner_body(a), .planner_body(b))
-  expect_identical(attr(a, "made"), attr(b, "made"))
 })

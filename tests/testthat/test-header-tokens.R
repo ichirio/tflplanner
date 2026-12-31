@@ -12,7 +12,7 @@ hdr_toc_map <- c(output_id = "No.", type = "Kind", label = "Label",
 
 test_that("a study token is one row of the tokens sheet, set and cleared", {
   # (a token is the study's object's: a planner with its spec, not the bare view)
-  x <- .spec_ensure(new_planner(), list(study_id = "ABC-1"))
+  x <- .spec_of_fields(new_planner(), list(study_id = "ABC-1"))
   expect_identical(study_token(x, "COMPANY"), NA_character_)
   x <- set_study_token(x, "COMPANY", "Acme")
   x <- set_study_token(x, "STUDY_ID", "ABC-1")
@@ -86,7 +86,7 @@ test_that("a TOC gives a report its own tokens, not the title lines the header h
   expect_identical(t2$name, "OUTPUT_TITLE")
   # again, the TOC changed: a value not edited here follows it, an edited one stays
   last <- toc_snapshot(sp, 0L)
-  y$sheets$tokens$value[y$sheets$tokens$output_id %in% "T-14-2-1"] <- "Vital signs (edited)"
+  y <- .pgs_set_token(y, "T-14-2-1", "OUTPUT_TITLE", "Vital signs (edited)")
   sp2 <- .toc_titles_in_header(y, tflspec::tfl_read_toc(hdr_toc_file(c(
     "T-14-1-1,Table,Table 14.1.1,Demographics and baseline,Safety Analysis Set",
     "T-14-2-1,Table,,Vital signs by visit,")), map = hdr_toc_map))

@@ -31,7 +31,6 @@ test_that("an opened study holds its spec, in step with the sheets' view", {
   expect_true(all(vapply(sp$outputs, inherits, NA, "tfl_output")))
   expect_identical(sp$where[["T-14-1-1"]], "spec/outputs/T-14-1-1.yml")
   expect_true(all(c(.study_file(), "spec/toc.yml") %in% names(sp$text)))
-  expect_true(.same_planner(sp$base, s$planner))
   # the view made from the spec is the sheets the screens read
   v <- .planner_from_spec(sp$study, sp$outputs)
   expect_identical(v$sheets$tables, s$planner$sheets$tables)
@@ -64,8 +63,8 @@ test_that("an edit of one report writes that report's file only", {
   s$planner <- .spec_set_report(s$planner, id, o)
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "spec/outputs/T-14-1-1.yml")
-  # the spec in memory follows, in step again
-  expect_true(.same_planner(s$planner$spec$base, s$planner))
+  # the spec in memory follows
+  expect_view_of_spec(s$planner)
   expect_identical(s$planner$spec$text[["spec/outputs/T-14-1-1.yml"]],
                    readLines(file.path(s$path, "spec/outputs/T-14-1-1.yml"), encoding = "UTF-8"))
   # and reads back as saved
@@ -198,21 +197,16 @@ test_that("a report written into the spec has its view made again", {
   p <- .spec_set_output(s$planner, id, o)
   expect_identical(tflspec::tfl_report_set(.spec_output(p, id)), "ENR")
   expect_identical(p$outputs$population[p$outputs$output_id == id], "ENR")
-  expect_true(.same_planner(p$spec$base, p))
-  expect_error(.spec_set_output(.planner_body(s$planner), id, o), "no YAML spec")
+  expect_view_of_spec(p)
 })
 
-test_that("a planner with no spec is written whole, and gets one", {
+test_that("a planner with no spec is refused by a save, in plain words", {
   skip_on_cran()
   s <- model_sample()
-  home <- getOption("tflplanner.home")
+  m0 <- spec_md5(s$path)
   s$planner <- .planner_body(s$planner)
-  s <- suppressMessages(save_study(s, home = home))
-  expect_false(is.null(s$planner$spec))
-  expect_setequal(names(s$planner$spec$outputs), s$planner$outputs$output_id)
-  # the same reports in the files
-  o <- suppressMessages(open_study("SAMPLE-01", home = home))
-  expect_identical(o$planner$outputs$output_id, s$planner$outputs$output_id)
+  expect_error(save_study(s, home = getOption("tflplanner.home")), "no study definition")
+  expect_identical(spec_md5(s$path), m0)
 })
 
 test_that("a report's items say where each argument comes from (#417)", {
@@ -238,17 +232,8 @@ test_that("a report's items say where each argument comes from (#417)", {
   na <- Filter(function(it) identical(it$fn, "normalize_ard"), y$items)[[1L]]
   expect_identical(na$from, "own")
   expect_true("hierarchy" %in% names(na$arg_from))
-  # no spec, or no such report: NULL
-  expect_null(.spec_items(.planner_body(p), "T-14-1-1"))
+  # no such report: NULL
   expect_null(.spec_items(p, "T-99"))
-  # edits of the sheets not in it yet: the items of the spec the bridge
-  # writes of the view (option B, .code_spec()), the same cards
-  d <- sheet_rows(p, "tables", "T-14-1-1")
-  d$output_id <- NULL
-  d$note <- "an edit"
-  e <- .spec_items(set_sheet_rows(p, "tables", "T-14-1-1", d), "T-14-1-1")
-  expect_false(is.null(e))
-  expect_identical(vapply(e$items, function(it) it$fn, ""), fns)
 })
 
 test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
@@ -260,13 +245,12 @@ test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
   expect_identical(nrow(s$planner$outputs), 0L)
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
   expect_identical(.study_format(s$path), "yaml")
-  # reopened and saved again: still the spec, in step
+  # reopened and saved again: still the spec
   s <- suppressMessages(open_study("Z-01", home = home))
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
   expect_length(s$planner$spec$outputs, 0L)
   s <- suppressMessages(save_study(s, home = home))
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
-  expect_true(.same_planner(s$planner$spec$base, s$planner))
   # its programs are written from the spec
   expect_false(is.null(.code_spec(s$planner)))
 })
@@ -472,7 +456,8 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   st3 <- st
   st3$cat_format <- "nNpct"
   q <- builder_write(p, id, st3, was = st)
-  expect_identical(cells(q)$categorical, "{n:.0f}/{N:.0f} ({p:.1f%})")
+  # (the study's condition before it stays)
+  expect_equal(cells(q)$categorical, list(tflspec::tfl_r("n == 0 ~ '0'"), "{n:.0f}/{N:.0f} ({p:.1f%})"))
   # (the sample standard's `na` is a key of the cells too, after the categorical count)
   expect_identical(setdiff(names(cells(q)), "na")[1:2], c("categorical", "continuous"))
   st4 <- st
@@ -550,13 +535,13 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   expect_identical(unname(s3$planner$study[["rounding"]]), "r")
 })
 
-test_that("the study sheet's rounding key (the view) goes to options.yml `rounding:` through the bridge", {
+test_that("the study's rounding goes to options.yml `rounding:`", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   m0 <- spec_md5(s$path)
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- set_study_settings(s$planner, rounding = "r")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "spec/options.yml")
   expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
@@ -565,7 +550,7 @@ test_that("the study sheet's rounding key (the view) goes to options.yml `roundi
   expect_false(any(grepl("rounding: sas", d, fixed = TRUE)))
   expect_identical(.forced_rounding(s$planner), "r")
   # blank: no rounding left
-  s$planner$study[["rounding"]] <- NA_character_
+  s$planner <- .spec_set_rounding(s$planner, NA_character_)
   s <- suppressMessages(save_study(s, home = home))
   expect_null(tflspec::tfl_read_study_spec(s$path)$options$rounding)
   f <- file.path(s$path, "spec", "options.yml")
@@ -630,8 +615,7 @@ test_that("a card's save rebuilds that report's view only, and writes that repor
   o <- .spec_output(q, id)
   full <- .spec_set_output(p, id, o)
   expect_true(.same_planner(q, full))
-  expect_identical(q$spec$base, full$spec$base)
-  expect_true(identical(.planner_body(q), q$spec$base))
+  expect_view_of_spec(q)
   # saved: that report's program written, the others' unchanged
   s$planner <- q
   s2 <- suppressMessages(save_study(s, home = home))
@@ -757,7 +741,7 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   home <- getOption("tflplanner.home")
   m0 <- spec_md5(s$path)
   expect_identical(.study_setting(s$planner, "treatment"), NA_character_)
-  s$planner$study[["treatment"]] <- "TRT01P"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "treatment"), "TRT01P")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "study.yml")
   y <- yaml::read_yaml(file.path(s$path, "study.yml"))
@@ -774,22 +758,14 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_identical(changed_files(m1, spec_md5(s2$path)), character())
   # blank again: gone from study.yml
-  s2$planner$study[["treatment"]] <- NA_character_
+  s2$planner <- .spec_set_study_value(s2$planner, c("settings", "treatment"), NULL)
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_null(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$treatment)
 })
 
-test_that("a planner kept before the treatment key reads it as not set", {
+test_that("a study with no treatment key reads it as not set", {
   p <- new_planner()
-  p$study <- p$study[c("rounding", "output_path", "program_dir")]
   expect_identical(.study_setting(p, "treatment"), NA_character_)
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(c("study_id: X", "keys:", "  id: USUBJID"), f)
-  .study_yml_own_settings(f, p$study)
-  expect_identical(readLines(f), c("study_id: X", "keys:", "  id: USUBJID"))
-  .study_yml_own_settings(f, c(treatment = "ARM"))
-  expect_identical(yaml::read_yaml(f)$settings$treatment, "ARM")
 })
 
 # study.yml with `sd_missing: <text>` in its settings block (text: the YAML)
@@ -819,8 +795,8 @@ test_that("settings: sd_missing survives open, an unchanged save, a rewrite of s
     expect_identical(changed_files(m0, spec_md5(s$path)), character())
     # a change that rewrites study.yml (the treatment variable), and of the
     # rounding (options.yml rounding:): the value stays
-    s$planner$study[["treatment"]] <- "TRT01P"
-    s$planner$study[["rounding"]] <- "r"
+    s$planner <- .spec_set_study_value(s$planner, c("settings", "treatment"), "TRT01P")
+    s$planner <- .spec_set_rounding(s$planner, "r")
     s <- suppressMessages(save_study(s, home = home))
     expect_true(all(c("study.yml", "spec/options.yml") %in% changed_files(m0, spec_md5(s$path))))
     y <- yaml::read_yaml(file.path(s$path, "study.yml"))
@@ -860,7 +836,7 @@ test_that("settings: adam_levels (#742): the sample's define_xml survives open a
   expect_identical(.study_adam_levels(s2$planner), "none")
   expect_identical(nrow(s2$planner$spec$study$adam_meta$codelists), 0L)
   # none written as it is: read back as none
-  s2$planner$study[["adam_levels"]] <- "none"
+  s2$planner <- .spec_set_study_value(s2$planner, c("settings", "adam_levels"), "none")
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_identical(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$adam_levels, "none")
   s3 <- suppressMessages(open_study("SAMPLE-01", home = home))
@@ -873,148 +849,21 @@ test_that("a study without settings: sd_missing keeps no such line", {
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   expect_identical(s$planner$study[["sd_missing"]], NA_character_)
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- .spec_set_rounding(s$planner, "r")
   s <- suppressMessages(save_study(s, home = home))
   expect_false(any(grepl("sd_missing", readLines(file.path(s$path, "study.yml")))))
-})
-
-test_that("a blank treatment is no line; a blank sd_missing is a real value", {
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  base <- c("study_id: X", "keys:", "  id: USUBJID")
-  w <- function(study) {
-    writeLines(base, f)
-    .study_yml_own_settings(f, study)
-    yaml::read_yaml(f)$settings
-  }
-  expect_null(w(c(treatment = "")))
-  expect_null(w(c(treatment = "  ")))
-  expect_identical(w(c(treatment = NA_character_, sd_missing = "")), list(sd_missing = ""))
-  expect_identical(w(c(sd_missing = "")), list(sd_missing = ""))
-  expect_identical(w(c(sd_missing = "-")), list(sd_missing = "-"))
-  expect_null(w(c(sd_missing = NA_character_)))
-  expect_identical(w(c(treatment = "ARM", sd_missing = "")),
-                   list(treatment = "ARM", sd_missing = ""))
-  writeLines(base, f)
-  .study_yml_own_settings(f, c(sd_missing = ""))
-  expect_true("  sd_missing: ''" %in% readLines(f))
 })
 
 test_that("sd_missing set and then removed leaves no line", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
-  s$planner$study[["sd_missing"]] <- "NA"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "sd_missing"), "NA")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(yaml::read_yaml(file.path(s$path, "study.yml"))$settings$sd_missing, "NA")
-  s$planner$study[["sd_missing"]] <- NA_character_
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "sd_missing"), NULL)
   s <- suppressMessages(save_study(s, home = home))
   expect_false(any(grepl("sd_missing", readLines(file.path(s$path, "study.yml")))))
-})
-
-test_that("an edit's spec is bridged once, and the base once until it changes (#738)", {
-  skip_on_cran()
-  s <- model_sample()
-  home <- getOption("tflplanner.home")
-  s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  rm(list = ls(.spec_sync_cache), envir = .spec_sync_cache)
-  rm(list = ls(.spec_base_cache), envir = .spec_base_cache)
-  orig <- .spec_bridge
-  n <- 0L
-  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
-    if (is.null(only)) n <<- n + 1L
-    orig(..., only = only)
-  })
-  p <- s$planner
-  p$study[["adam_levels"]] <- "none"
-  # the study tab's plan_cells() card asks twice for each edit; a study's
-  # own setting reaches study.yml alone: no report bridged
-  a <- .spec_now(p)
-  expect_identical(.spec_now(p), a)
-  expect_identical(n, 0L)
-  expect_true(any(grepl("adam_levels: none", a$text[["study.yml"]], fixed = TRUE)))
-  p$study[["treatment"]] <- "TRT01P"
-  b <- .spec_now(p)
-  expect_identical(n, 0L)
-  expect_true(any(grepl("treatment: TRT01P", b$text[["study.yml"]], fixed = TRUE)))
-  # a report's edit: its bridge and the base's, asked twice
-  p$outputs$description[1L] <- "An edited description"
-  e <- .spec_now(p)
-  expect_identical(.spec_now(p), e)
-  expect_identical(n, 2L)
-  # the next edit: its own bridge only, the base's kept
-  p$outputs$description[1L] <- "Edited again"
-  e <- .spec_now(p)
-  expect_identical(n, 3L)
-  expect_true(any(grepl("treatment: TRT01P", e$text[["study.yml"]], fixed = TRUE)))
-  # saved: the base the save made is kept (#749), an edit bridges itself only
-  s$planner <- p
-  s <- suppressMessages(save_study(s, home = home))
-  q <- s$planner
-  q$study[["treatment"]] <- NA_character_
-  q$outputs$description[1L] <- "Edited after the save"
-  m <- n
-  d <- .spec_now(q)
-  expect_identical(n, m + 1L)
-  expect_false(any(grepl("treatment: TRT01P", d$text[["study.yml"]], fixed = TRUE)))
-  # (a title saved -- study.yml alone -- keeps the base's files: the next
-  # report edit bridges itself only, #738)
-  s$planner <- q
-  s$meta$short_title <- "Another short title"
-  s <- suppressMessages(save_study(s, home = home))
-  r <- s$planner
-  r$outputs$description[1L] <- "Edited after the title"
-  m <- n
-  f <- .spec_now(r, s$meta)
-  # (its own report alone, #1203 G1: no bridge of the whole study)
-  expect_identical(n, m)
-})
-
-test_that("a change to the study's fields alone bridges study.yml alone, as the whole bridge would (#749)", {
-  skip_on_cran()
-  s <- model_sample()
-  home <- getOption("tflplanner.home")
-  s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  # (the short title: no report's page says it; the title is a token of
-  # the sample's headers, a report edit)
-  meta <- s$meta
-  meta$short_title <- "Short one"
-  orig <- .spec_bridge
-  n <- 0L
-  local_mocked_bindings(.spec_bridge = function(...) {
-    n <<- n + 1L
-    orig(...)
-  })
-  fast <- .spec_sync_run(s$planner, meta)
-  expect_identical(n, 0L)
-  expect_identical(attr(fast, "changed"), "study.yml")
-  # the same as the whole bridge (the cut one made unusable)
-  whole <- with_mocked_bindings(.spec_sync_run(s$planner, meta),
-                                 .spec_bridge_study = function(...) stop("not here"))
-  expect_gt(n, 0L)
-  expect_identical(attr(whole, "changed"), "study.yml")
-  stamp <- function(x) x[!startsWith(x, "updated:")]
-  expect_identical(stamp(fast$spec$text[["study.yml"]]), stamp(whole$spec$text[["study.yml"]]))
-  rest <- setdiff(names(whole$spec$text), "study.yml")
-  expect_identical(fast$spec$text[rest], whole$spec$text[rest])
-  expect_identical(fast$spec$outputs, whole$spec$outputs)
-  st <- function(x) {
-    x$spec$study$study$updated <- NULL
-    x$spec$study
-  }
-  expect_identical(st(fast), st(whole))
-  expect_identical(.planner_body(fast), .planner_body(whole))
-  # saved with the app's widths: study.yml written, no report's file, no
-  # report bridged
-  m <- n
-  s$meta <- meta
-  s2 <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  expect_identical(n, m)
-  w <- s2$files$file[s2$files$status == "written"]
-  expect_false(any(grepl("spec/outputs/", w, fixed = TRUE)))
-  expect_true(any(endsWith(w, "study.yml")))
-  y <- yaml::read_yaml(file.path(s2$path, "study.yml"))
-  expect_identical(y$short_title, "Short one")
 })
 
 test_that("the widths read before a save are those of the reports it writes (#749)", {
@@ -1075,7 +924,7 @@ test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   rel <- file.path("spec", "defaults.yml")
   # (defaults.yml takes the whole study's codelists, adam_meta, figure_style
   # and ard_statistics; tflspec writes none of it since PR-3b -- the study's
@@ -1107,11 +956,7 @@ test_that(".planner_series() stops naming the series when a study copies several
   }
   p <- list(spec = list(study = list(dir = d)))
   expect_error(.planner_series(p), "several template series: acme_v1, tflspec_v1\\. A study uses one")
-  e <- tempfile("no-series-")
-  dir.create(e)
-  on.exit(unlink(e, recursive = TRUE), add = TRUE)
   old <- options(tflplanner.series = NULL)
   on.exit(options(old), add = TRUE)
-  expect_error(.planner_series(list(spec = NULL), dir = e), "tfl_copy_templates\\(")
   expect_error(.planner_series(list(spec = NULL)), "create_study\\(series = \\)")
 })

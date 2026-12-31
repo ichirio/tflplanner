@@ -10,15 +10,14 @@ skip_on_cran()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
   p <- add_output(p, "L1", type = "listing", description = "a listing", at = "end")
-  p$ard$populations <- .normalize_ard_sheet(
-    data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
-    "populations")
-  p$ard$datasets <- .normalize_ard_sheet(
-    data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"), "datasets")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "datasets", "",
+    data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "",
+    data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
     output_id = "T1", analysis_id = c("AGE", "SEX"), method = c("continuous", "categorical"),
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
-    variables = c("AGE", "SEX | TRT01A")), "analyses")
+    variables = c("AGE", "SEX | TRT01A")))
   p <- set_report_population(p, "T1", "SAF")
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
   p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
@@ -84,7 +83,7 @@ test_that("the Check tab keeps the last check with its time; an edit since is sa
     # mended: the last check stays, and says so; T1's count is not known now
     an <- rv$p$ard$analyses
     an$variables[an$analysis_id == "SEX"] <- "SEX"
-    rv$p$ard$analyses <- an
+    rv$p <- set_ard_rows(rv$p, "analyses", "", an)
     session$flushReact()
     session$elapse(2100)
     expect_identical(session$userData$review_counts(), n[n$output_id != "T1", ], ignore_attr = "row.names")
@@ -227,7 +226,7 @@ test_that("nothing is checked, and no process started, by an opening, a switch, 
       session$elapse(2100)
     }
     p <- rv$p
-    p$outputs$description[1L] <- "Another title"
+    p <- .set_report_label(p, p$outputs$output_id[1L], "Another title")
     rv$p <- p
     session$elapse(2100)
     session$setInputs(save = 1)
@@ -267,8 +266,7 @@ test_that("a count is of the report as it was checked: an edit of it, or of what
     expect_setequal(after(function(p) .spec_set_item(p, tab, "plan_digits", list(AGE = 1L), below_args = "rounding")),
                     setdiff(ids, tab))
     expect_setequal(after(function(p) {
-      p$outputs$description[p$outputs$output_id == tab] <- "Another title"
-      p
+      .set_report_label(p, tab, "Another title")
     }), setdiff(ids, tab))
     expect_false(tab %in% after(function(p) set_report_population(
       p, tab, setdiff(p$ard$populations$population_id, report_population(p, tab))[1L])))
@@ -279,12 +277,12 @@ test_that("a count is of the report as it was checked: an edit of it, or of what
         p
       },
       setup = function(p) {
-        p$setup <- "x <- 1"
-        p
+        set_study_setup_text(p, "x <- 1")
       },
       populations = function(p) {
-        p$ard$populations$where[1L] <- "AGE > 0"
-        p
+        d <- ard_rows(p, "populations", "")
+        d$where[1L] <- "AGE > 0"
+        set_ard_rows(p, "populations", "", d)
       })
     for (e in names(all)) expect_identical(after(all[[e]]), character(), info = e)
     # the copy of the series
@@ -315,7 +313,10 @@ test_that("a report's own form says what the review's rules say of it, with no c
   s <- suppressMessages(sample_study_copy())
   review_facts(s)
   p <- s$planner
-  p$ard$analyses$variables[!is.na(p$ard$analyses$variables)] <- "NOVAR"
+  a <- ard_rows(p, "analyses", "")
+  # (a template report's rows are its template's: nobody types into them)
+  a$variables[!is.na(a$variables) & !a$output_id %in% .tpl_report_ids(p)] <- "NOVAR"
+  p <- set_ard_rows(p, "analyses", "", a)
   s$planner <- p
   all <- study_review(s, data = "cached", ard = FALSE, lang = "en")
   of <- function(r, id) {

@@ -47,7 +47,7 @@
   rhs <- e[[3L]]
   if (is.character(rhs) && length(rhs) == 1L) out$tpl <- rhs
   lhs <- e[[2L]]
-  if (is.na(out$tpl) || !is.call(lhs) || length(lhs) != 3L ||
+  if (is.na(out$tpl) || !is.call(lhs) || length(lhs) != 3L || !is.name(lhs[[1L]]) ||
       !as.character(lhs[[1L]]) %in% .cells_ops || !is.name(lhs[[2L]])) return(out)
   val <- lhs[[3L]]
   num <- NULL
@@ -113,7 +113,7 @@
   n <- length(x)
   last <- x[[n]]
   conds <- if (one(last)) x[-n] else x
-  if (!all(vapply(conds, function(z) inherits(z, "tfl_r"), NA))) return(NULL)
+  if (!all(vapply(conds, function(z) inherits(z, "tfl_r") && !.is_unset(z), NA))) return(NULL)
   list(type = "single", conds = lapply(conds, .cells_cond_parse),
        fallback = if (one(last)) last else NA_character_)
 }
@@ -455,9 +455,6 @@
 # (a form of the file this does not know), the whole `content:` block is
 # written anew from the items, .cells_block_whole().
 .spec_set_study_cells <- function(p, args) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   st <- .study_table_style(p)
   if (is.null(st$text)) {
     stop("The study's copy of the series ", st$series, " has no style_table (", st$rel,

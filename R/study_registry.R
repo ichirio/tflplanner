@@ -115,13 +115,7 @@ register_study <- function(path, home = tflplanner_home()) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(path)
     stop(.spec_invalid_condition(problems))
   }
-  # a figure's list for no report of the study is not taken in
-  fd <- names(r$planner$fig_designs %||% list())
-  for (f in setdiff(fd, r$planner$outputs$output_id)) {
-    r$planner <- .set_fig_list(r$planner, f, NULL)
-  }
   .write_state(r, home)
-  r$planner <- .spec_rebase(r$planner, r$meta)
   r$spec <- list(status = "same", files = .spec_diff(NULL, list()))
   .set_config("last_study", id, home)
   r

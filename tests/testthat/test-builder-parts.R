@@ -365,7 +365,7 @@ test_that("a part's id never reaches a program, a file or the table's sheets", {
   # the preview is the table's, parts and all
   expect_true(.preview_by_content(p, f$id))
   expect_false(.preview_by_content(p, f$pid))
-  # a part that is not there has no items: not the sheets' bridge
+  # a part that is not there has no items: not the sheets' ones
   expect_identical(builder_items(p, .part_id(f$id, "nothing")), .builder_items_ard_first(list()))
 })
 

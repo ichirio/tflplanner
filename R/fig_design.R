@@ -68,9 +68,11 @@
 # A figure report's size on its page (tflspec::tfl_fig_page_size()): its
 # report row's figure_width_in / figure_height_in -- inches, fit (the
 # page's body), or blank: the figure's own size (.fig_native_size())
-.fig_size_of <- function(x, output_id) {
+.fig_size_of <- function(x, output_id, fit = FALSE) {
   sp <- .spec_object_last(x, c(table_sheets(), report_sheets()),
                           unique(c(.study_keys$table, .study_keys$report)))
+  # (`fit`: as wide as the page's body, whatever its own width)
+  if (fit) sp$report$figure_width_in[sp$report$output_id %in% output_id] <- "fit"
   native <- .fig_native_size(x, output_id)
   tryCatch(tflspec::tfl_fig_page_size(sp, output_id, native = native),
            error = function(e) list(width_in = native[1L], height_in = native[2L],

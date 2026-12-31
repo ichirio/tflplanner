@@ -14,9 +14,6 @@ hashes_forget <- function() {
 # A new R session as far as the save is concerned: every cache of the spec
 # and the programs emptied, the record read again from its file
 hashes_fresh <- function() {
-  for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
-  .spec_base_cache$entries <- NULL
-  for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
   .ard_spec_cache$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)

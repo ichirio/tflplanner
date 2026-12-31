@@ -163,19 +163,8 @@ builder_write <- function(x, output_id, state, was = NULL) {
     !(identical(st$cat_format, "own") && is.na(st$cat_own %||% NA_character_))
   val_ch <- changed("value") && !is.null(st$value)
   if (cont_ch || dig_ch || cat_ch || val_ch) {
-    # (plan_cells() is written over its layers -- the study's copy of its
-    # series' style_table -- which the sheets do not hold (they hold
-    # reports only, tflspec#1078): a planner with no spec yet reads its
-    # items from the sheets, so its plan_cells() is read from the spec the
-    # write makes, or an argument of that layer (`na`) would be taken as
-    # left out, an !unset no sheet can say)
-    xs <- if (is.null(x$spec)) .spec_ensure(x) else x
-    its_c <- if (is.null(x$spec)) builder_items(xs, id) else its
-    pcw <- .builder_cells_write(its_c, st, was %||% now, cont_ch, dig_ch, cat_ch, val_ch)
-    if (!is.null(pcw)) {
-      w[[length(w) + 1L]] <- pcw
-      x <- xs
-    }
+    pcw <- .builder_cells_write(its, st, was %||% now, cont_ch, dig_ch, cat_ch, val_ch)
+    if (!is.null(pcw)) w[[length(w) + 1L]] <- pcw
   }
   fin(x)
 }
@@ -263,12 +252,16 @@ builder_write <- function(x, output_id, state, was = NULL) {
   if (cat_ch) {
     tpl <- .cat_template(st$cat_format, st$pct_decimals, st$value %||% "stat",
                          own = st$cat_own %||% NA_character_)
+    # (its conditions stay before it)
+    chain <- .cat_chain(pc)
+    if (!is.null(chain)) tpl <- c(lapply(chain$conds, `[[`, "raw"), tpl)
     # (the layers' template: what is below the report's own; read from the
     # sheets, with nothing below known, the plan's other than categorical)
     ref <- if (length(it) && !is.null(it[[1L]]$below)) below else pc[setdiff(names(pc), "categorical")]
     inh <- ref$categorical %||% ref$default
     add <- is.null(new$categorical)
-    new$categorical <- if (identical(inh, tpl)) NULL else tpl
+    # (the layers' own stays in the arguments: left out, it would be `!unset`)
+    new$categorical <- if (identical(inh, tpl)) ref$categorical else tpl
     # (a new one before the continuous rows, as tflspec writes them)
     if (add && !is.null(new$categorical) && "continuous" %in% names(new)) {
       nm <- setdiff(names(new), "categorical")

@@ -125,7 +125,7 @@
   for (id in back) {
     o <- tryCatch(tflspec::tfl_read_output(path_of(id)), error = function(e) NULL)
     if (!inherits(o, "tfl_output") || identical(o, p$spec$outputs[[id]])) next
-    # (a listing's columns are in the lf sheets, which only the whole bridge reads)
+    # (a listing's columns are in the lf sheets, which only the whole view has)
     p <- .spec_set_output(p, id, o, content_only = !identical(o$kind, "listing"))
   }
   p

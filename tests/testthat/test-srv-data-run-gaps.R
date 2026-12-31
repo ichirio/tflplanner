@@ -19,13 +19,12 @@ dr_study <- function(id = "DR", files = character(), ard = FALSE) {
   for (o in c("DM", "VS")) p <- add_output(p, o, process_code = "x <- 1")
   p <- add_output(p, "L1", type = "listing", at = "end")
   if (ard) {
-    p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-    p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                    where = "SAFFL == \"Y\"")
-    p$ard$analyses <- data.frame(output_id = c("DM", "VS"), analysis_id = c("AGE", "AGE"),
-                                 method = "continuous", population_id = "SAF", by = "TRT01A",
-                                 variables = "AGE")
-    for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
+    p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+    p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                       where = "SAFFL == \"Y\""))
+    p <- set_ard_rows(p, "analyses", "", data.frame(output_id = c("DM", "VS"), analysis_id = c("AGE", "AGE"),
+                                                    method = "continuous", population_id = "SAF",
+                                                    by = "TRT01A", variables = "AGE"))
   }
   s <- new_study(id, planner = p)
   for (f in files) {
@@ -135,8 +134,8 @@ test_that("the Data tab puts the files without a row into the catalog once, and 
     expect_true(all(c("data/adam/adsl.rds", "data/sdtm/dm.rds") %in% rv$p$ard$datasets$path))
     expect_true("In the data catalog now: ADSL, DM" %in% vapply(notes(), function(x) x$text, ""))
     # a row the user took away is not put back by opening the tab again
-    rv$p$ard$datasets <- rv$p$ard$datasets[rv$p$ard$datasets$path != "data/sdtm/dm.rds", ,
-                                           drop = FALSE]
+    rv$p <- set_ard_rows(rv$p, "datasets", "",
+                         rv$p$ard$datasets[rv$p$ard$datasets$path != "data/sdtm/dm.rds", , drop = FALSE])
     session$setInputs(nav = "outputs")
     session$setInputs(nav = "study_data")
     expect_false("data/sdtm/dm.rds" %in% rv$p$ard$datasets$path)

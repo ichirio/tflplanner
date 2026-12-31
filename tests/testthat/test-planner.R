@@ -28,7 +28,7 @@ test_that("code saved with tflspec's former engine names is read with rtfreporte
 test_that("copy, rename and remove act on all a report has", {
   skip_on_cran()
   local_home()
-  p <- .spec_in_step(suppressMessages(.create_sample01(run = FALSE))$planner)
+  p <- suppressMessages(.create_sample01(run = FALSE))$planner
   id <- p$ard$analyses$output_id[1L]
   p <- .set_toc_key(p, "section", stats::setNames(list("14.1 Demographics"), id))
   rows <- function(q, i) c(vapply(q$sheets, function(d) sum(d$output_id %in% i), 1L),
@@ -82,8 +82,7 @@ test_that("a grid's empty rows never become rows of an output_id", {
   q <- set_sheet_rows(p, "variables", "AE", rbind(v, spare, ""))
   expect_identical(q$sheets, p$sheets)
   a <- add_output(new_planner(), "T1")
-  a$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", analysis_id = "A", method = "categorical"), "analyses")
+  a <- set_ard_rows(a, "analyses", "T1", data.frame(analysis_id = "A", method = "categorical"))
   r <- ard_rows(a, "analyses", "T1")
   r$output_id <- NULL
   r[2, ] <- NA

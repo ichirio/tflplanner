@@ -157,15 +157,14 @@ preview_pages <- function(x, output_id, data) {
   res
 }
 
-# The report as the preview of its table plans it when the planner has a
-# spec (.code_spec(): a view ahead of it bridged): resolved on its template
+# The report as the preview of its table plans it (.code_spec()): resolved on its template
 # chain and the study's copy of its series -- its stub, its cells, its
 # blanks, its columns and column header are the series' since tflspec#1078,
 # no study row of the sheets -- with its data steps left out
 # (normalize_ard(), the Rework, its own data code): the preview's `data` is
 # the normalized data, as tflspec writes the plan of a table normalized in
-# its data part.  NULL -- the sheets plan it -- with no spec, a report the
-# spec has not, or a content of its own code.  A definition that does not
+# its data part.  NULL -- the sheets plan it -- when the study's files do
+# not read, for a report the spec has not, or a content of its own code.  A definition that does not
 # hold stops, with tflspec's words.
 .preview_spec_output <- function(x, output_id) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
@@ -677,8 +676,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 # orientation and margins (tflspec::tfl_fig_page_size(), a figure fitted
 # to the body); NULL when the page cannot say
 .page_body_in <- function(p, output_id) {
-  w <- tryCatch(.fig_size_of(set_page_cell(p, "report", "figure_width_in", output_id, "fit"),
-                             output_id)$width_in, error = function(e) NULL)
+  w <- tryCatch(.fig_size_of(p, output_id, fit = TRUE)$width_in, error = function(e) NULL)
   if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
 }
 

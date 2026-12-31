@@ -83,7 +83,7 @@
 # role population (.tpl_role_arg()): no analysis set.  FALSE for any other
 # report, and for a template not found
 .report_tpl_no_set <- function(x, output_id) {
-  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  tp <- tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
   if (is.null(tp)) return(FALSE)
   prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
   length(prm) > 0L && is.null(.tpl_role_arg(prm))

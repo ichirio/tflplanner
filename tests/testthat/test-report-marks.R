@@ -25,7 +25,7 @@ test_that("an edit of one report works out its row alone, and gives the rows a w
   # a report's title; its analysis (the report and those that read its ARD)
   k <- 1L
   id <- ids[k]
-  s$planner$outputs$description[k] <- "Another title"
+  s$planner <- .set_report_label(s$planner, id, "Another title")
   m <- .report_marks_next(s, was = m)
   expect_identical(asked, list(id))
   same(m)
@@ -36,7 +36,9 @@ test_that("an edit of one report works out its row alone, and gives the rows a w
   need <- Filter(function(i) any(setdiff(makes, i) %in% .report_ard_ids(s$planner, i)), ids)
   from <- if (length(need)) intersect(.report_ard_ids(s$planner, need[1L]), makes)[1L] else makes[1L]
   r <- match(from, s$planner$ard$analyses$output_id)
-  s$planner$ard$analyses$label[r] <- "Another label"
+  an <- ard_rows(s$planner, "analyses", "")
+  an$label[r] <- "Another label"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", an)
   m <- .report_marks_next(s, was = m)
   expect_true(from %in% asked[[1L]])
   if (length(need)) expect_true(need[1L] %in% asked[[1L]])
@@ -68,12 +70,12 @@ test_that("a change of anything shared works out every row", {
     x
   }
   all_again(with_p(function(p) {
-    p$ard$populations$label[1L] <- "Another set"
-    p
+    d <- ard_rows(p, "populations", "")
+    d$label[1L] <- "Another set"
+    set_ard_rows(p, "populations", "", d)
   }), what = "an analysis set")
   all_again(with_p(function(p) {
-    p$ard$study$value[1L] <- paste0(p$ard$study$value[1L], " ")
-    p
+    .spec_set_study_value(p, c("settings", "treatment"), "TRT02A")
   }), what = "a setting of the study")
   all_again(with_p(function(p) {
     p$spec$study$dir <- paste0(p$spec$study$dir, "/")
@@ -110,44 +112,8 @@ test_that("a change of anything shared works out every row", {
   testthat::local_mocked_bindings(.body_changed_reports = function(a, b) stop("no"))
   m <- .report_marks_next(s)
   all_again(with_p(function(p) {
-    p$outputs$description[1L] <- "x"
-    p
+    .set_report_label(p, p$outputs$output_id[1L], "x")
   }), what = "a comparison that stops")
-})
-
-test_that("the base kept for a report's next edit gives what a new one gives", {
-  skip_on_cran()
-  local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
-  p <- s$planner
-  n <- 0L
-  real <- .spec_bridge
-  testthat::local_mocked_bindings(.spec_bridge = function(...) {
-    n <<- n + 1L
-    real(...)
-  })
-  clear <- function() rm(list = ls(.spec_cut_cache), envir = .spec_cut_cache)
-  id <- p$outputs$output_id[1L]
-  sync <- function(p) .spec_sync_run(p, p$spec$meta, only = id)
-  k <- 1L
-  clear()
-  for (i in 1:3) {
-    p$outputs$description[k] <- paste("Title", i)
-    n <- 0L
-    got <- sync(p)
-    expect_identical(n, if (i == 1L) 2L else 1L)
-    clear()
-    want <- sync(p)
-    expect_identical(got$spec[c("outputs", "text", "where")], want$spec[c("outputs", "text", "where")])
-    expect_identical(attr(got, "changed"), attr(want, "changed"))
-  }
-  # the series' copy changed: bridged again
-  f <- list.files(file.path(s$path, "spec", "series"), recursive = TRUE, full.names = TRUE)[1L]
-  Sys.setFileTime(f, Sys.time() + 60)
-  p$outputs$description[k] <- "Title 4"
-  n <- 0L
-  sync(p)
-  expect_identical(n, 2L)
 })
 
 test_that("a pass that could not read a run's record is not kept", {

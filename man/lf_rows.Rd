@@ -24,7 +24,7 @@ set_lf_rows(x, sheet, output_id, rows)
 }
 \description{
 \code{lf_rows()} gives a report's rows of \code{listings}, \code{listing_cols} or
-\code{figures}; \code{set_lf_rows()} puts them back, edited.  \code{listing_types()}
+\code{figures}; \code{set_lf_rows()} puts a listing's back, edited.  \code{listing_types()}
 are the listing types of the company standards (rtfreporter's).
 }
 \examples{

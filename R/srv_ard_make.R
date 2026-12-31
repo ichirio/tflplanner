@@ -213,10 +213,10 @@
     st_msg(if (!is.null(text)) list(text = text, blocks = blocks, fields = fields))
     invisible()
   }
-  # the planner with the form's rows in the report's SPEC (`f(p)`: the rows);
+  # the planner with the report `id`'s rows as `f(p)` has them in its SPEC;
   # NULL when they cannot be written, said in the form
-  st_put <- function(f) {
-    tryCatch(.ard_edit(rv$p, f), error = function(e) {
+  st_put <- function(id, f) {
+    tryCatch(.ard_edit(rv$p, id, f), error = function(e) {
       st_say(.error_text(e, t))
       NULL
     })

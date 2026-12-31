@@ -73,7 +73,7 @@ test_that("the analysis form follows what is its own: another analysis, another 
     a <- rv$p$ard$analyses
     r <- a[a$output_id %in% "T-14-1-2" & a$analysis_id %in% "DISP", , drop = FALSE]
     r$analysis_id <- "ZZNEW"
-    rv$p$ard$analyses <- rbind(a, r)
+    rv$p <- set_ard_rows(rv$p, "analyses", "", rbind(a, r))
     session$elapse(500)
     expect_gt(an_form(output)$n, n)
     # a dataset more in the catalog (the data field's choices)
@@ -81,7 +81,7 @@ test_that("the analysis form follows what is its own: another analysis, another 
     d <- rv$p$ard$datasets
     d[nrow(d) + 1L, ] <- NA
     d$dataset[nrow(d)] <- "ADNEW"
-    rv$p$ard$datasets <- d
+    rv$p <- set_ard_rows(rv$p, "datasets", "", d)
     session$elapse(500)
     expect_gt(an_form(output)$n, n)
     # the sheet's grid changed the row: the form asks to be drawn

@@ -9,15 +9,13 @@ local_home2 <- function(env = parent.frame()) {
 ard_planner <- function() {
   p <- add_output(new_planner(), "DM")
   p <- add_output(p, "L1", type = "listing")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "DM", data.frame(
+    analysis_id = c("BIGN", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
-    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE")))
 }
 
 test_that("a report's analyses are edited like the other sheets", {
@@ -126,7 +124,9 @@ test_that("the definition is saved, reopened and run", {
   # a function the installed package has not: the definition's check says
   # so at the save (tflspec >= a22e3f94), and no ARD program is written
   o2 <- o
-  o2$planner$ard$analyses$method[2] <- "cards::ard_nope"
+  a <- ard_rows(o2$planner, "analyses", "")
+  a$method[2] <- "cards::ard_nope"
+  o2$planner <- set_ard_rows(o2$planner, "analyses", "", a)
   o2 <- suppressMessages(save_study(o2))
   expect_match(o2$ard_problem %||% "", "ard_nope")
   # a failing ARD program leaves the study ARD and records its error
@@ -139,7 +139,9 @@ test_that("the definition is saved, reopened and run", {
   expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
 
   bad <- o
-  bad$planner$ard$analyses$method[2] <- "cards::ard_nope"
+  a <- ard_rows(bad$planner, "analyses", "")
+  a$method[2] <- "cards::ard_nope"
+  bad$planner <- set_ard_rows(bad$planner, "analyses", "", a)
   r <- run_ard(bad, "DM")
   expect_null(r$ard)
   expect_match(r$error, "ard_nope")
@@ -162,7 +164,9 @@ test_that("the study's analyses are exported as CDISC ARS", {
   skip_on_cran()
   local_home2()
   p <- ard_planner()
-  p$ard$analyses$purpose <- "SECONDARY OUTCOME MEASURE"
+  a <- ard_rows(p, "analyses", "")
+  a$purpose <- "SECONDARY OUTCOME MEASURE"
+  p <- set_ard_rows(p, "analyses", "", a)
   s <- new_study("A2", planner = p)
   d <- withr_tempdir()
   f <- export_ars(s, d)
@@ -175,7 +179,9 @@ test_that("the study's analyses are exported as CDISC ARS", {
   ck <- utils::read.csv(f[["check"]], stringsAsFactors = FALSE)
   expect_false(any(ck$kind == "check" & ck$item == "purpose"))
   # a blank purpose is listed
-  s$planner$ard$analyses$purpose <- NA
+  a <- ard_rows(s$planner, "analyses", "")
+  a$purpose <- NA
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   ck <- utils::read.csv(export_ars(s, d)[["check"]], stringsAsFactors = FALSE)
   expect_true(any(ck$item == "purpose"))
   # a study's own ARD function: its file and its statistics reach the ARS
@@ -186,15 +192,17 @@ test_that("the study's analyses are exported as CDISC ARS", {
                "  function(data, by, variables, ...) stop(\"not run\"),",
                "  stat_names = c(\"estimate\", \"p.value\"))"),
              file.path(fdir, "ard_mine.R"))
-  s$planner$ard$study <- rbind(s$planner$ard$study, data.frame(
-    key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s$planner$ard$analyses$purpose <- "SECONDARY OUTCOME MEASURE"
-  s$planner$ard$analyses$method[2] <- "ard_mine"
+  s$planner <- set_ard_rows(s$planner, "study", "", rbind(s$planner$ard$study, data.frame(
+    key = "source", value = "programs/ard/functions/ard_mine.R")))
+  a <- ard_rows(s$planner, "analyses", "")
+  a$purpose <- "SECONDARY OUTCOME MEASURE"
+  a$method[2] <- "ard_mine"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   ars <- tflspec::tfl_read_ars_json(export_ars(s, d)[["json"]])
   code <- unlist(lapply(ars$methods, function(m) m$codeTemplate$code))
   expect_true(any(grepl("programs/ard/functions/ard_mine.R", code, fixed = TRUE)))
   expect_true(any(grepl("ard_mine(data", code, fixed = TRUE)))
-  s$planner$ard$analyses <- s$planner$ard$analyses[0, ]
+  s$planner <- set_ard_rows(s$planner, "analyses", "", s$planner$ard$analyses[0, ])
   expect_error(export_ars(s, d), "no analyses")
 })
 
@@ -248,11 +256,13 @@ test_that("a report's code lists reach its ARD program", {
   skip_if(utils::packageVersion("tflspec") < "0.0.24.9031")
   local_home2()
   p <- ard_planner()
-  p$ard$analyses$method[1] <- "categorical"
-  p$ard$analyses <- rbind(p$ard$analyses, p$ard$analyses[1, ])
-  p$ard$analyses$analysis_id[3] <- "AGEGR"
-  p$ard$analyses$by[3] <- "TRT01A"
-  p$ard$analyses$variables[3] <- "AGEGR1"
+  a <- ard_rows(p, "analyses", "")
+  a$method[1] <- "categorical"
+  a <- rbind(a, a[1, ])
+  a$analysis_id[3] <- "AGEGR"
+  a$by[3] <- "TRT01A"
+  a$variables[3] <- "AGEGR1"
+  p <- set_ard_rows(p, "analyses", "", a)
   p <- set_codelist(p, "DM", data.frame(
     variable = "AGEGR1", value = c("<65", "65-80", ">80", "unknown"),
     order = c("1", "2", "3", "4"), stringsAsFactors = FALSE))
@@ -304,13 +314,11 @@ test_that("the analysis data is saved, reopened and run (tflspec #135)", {
   local_home2()
   p <- ard_planner()
   a <- p$ard$analyses
-  p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
-    output_id = a$output_id[a$analysis_id == "AGE"][1L],
-    data_id = "adsl_saf", from = "ADSL", population_id = "SAF",
-    where = "AGE >= 18"), "analysis_data")
+  p <- set_ard_rows(p, "analysis_data", a$output_id[a$analysis_id == "AGE"][1L], data.frame(
+    data_id = "adsl_saf", from = "ADSL", population_id = "SAF", where = "AGE >= 18"))
   a$data[a$analysis_id == "AGE"] <- "adsl_saf"
   a$population_id[a$analysis_id == "AGE"] <- NA
-  p$ard$analyses <- .normalize_ard_sheet(a, "analyses")
+  p <- set_ard_rows(p, "analyses", "", a)
   s <- new_study("A2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("A2")
@@ -348,8 +356,7 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   local_home2()
   p <- ard_planner()
   # an analysis data made by code, `from` left blank: not a valid definition
-  p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
-    output_id = "DM", data_id = "adsl_x", code = "adsl"), "analysis_data")
+  p <- set_ard_rows(p, "analysis_data", "DM", data.frame(data_id = "adsl_x", code = "adsl"))
   s <- new_study("A2", planner = p)
   # saving: no ARD program, and a message that says why (the rest is saved)
   expect_message(s2 <- save_study(s), "no ARD program was written")
@@ -382,10 +389,8 @@ test_that("a report whose analyses make no `ard`: its program stops saying so, t
   local_home2()
   p <- ard_planner()
   p <- add_output(p, "FIT")
-  fit <- .normalize_ard_sheet(data.frame(
-    output_id = "FIT", analysis_id = "LM", method = "stats::lm", population_id = "SAF",
-    args = "AGE ~ SEX", type = "model"), "analyses")
-  p$ard$analyses <- rbind(p$ard$analyses, fit)
+  p <- set_ard_rows(p, "analyses", "FIT", data.frame(
+    analysis_id = "LM", method = "stats::lm", population_id = "SAF", args = "AGE ~ SEX", type = "model"))
   expect_message(s <- new_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
   ard_dir <- file.path(s$path, "programs", "ard")
   # (the other report's program as ever; the setup and the autoexec too)

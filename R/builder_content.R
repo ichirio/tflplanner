@@ -42,12 +42,12 @@
 # `present` (TRUE; FALSE for a card shown though the plan has no such item
 # yet).  `args` are the plan's (the report's over its layers'), `own_args`
 # what the report says itself (NULL: nothing).  Read from the spec (the
-# report's YAML over its layers); from the sheets while they hold edits
-# the spec has not taken yet.  normalize_ard() is required, and its
+# report's YAML over its layers); from the sheets when the study's
+# files do not read.  normalize_ard() is required, and its
 # hierarchy step 1's (`meta`: ard_meta(), for the sheets' way).
 builder_items <- function(x, output_id, meta = NULL) {
   sp <- .spec_items(x, output_id)
-  # (a part, not found in the spec: none -- never the sheets' bridge)
+  # (a part, not found in the spec: none -- never the sheets)
   items <- if (is.null(sp) && !is.null(.part_of(output_id))) list() else
     if (is.null(sp)) .builder_items_sheets(x, output_id, meta) else {
     own_fn <- vapply(sp$own, function(it) it$fn, "")
@@ -82,7 +82,7 @@ builder_items <- function(x, output_id, meta = NULL) {
   args
 }
 
-# ... from the sheets (the bridge): the report's and the defaults' items,
+# ... from the sheets (a study whose files do not read): the report's and the defaults' items,
 # and normalize_ard() from the ARD's hierarchy (`meta`) and the table's
 # any-event row (tables$overall_label)
 .builder_items_sheets <- function(x, output_id, meta = NULL) {
@@ -142,11 +142,14 @@ builder_items <- function(x, output_id, meta = NULL) {
 # column's switch, the column header's lines), each placed after the last
 # item that comes before it in the schema's order
 .builder_items_shown <- function(items, always = character()) {
-  have <- vapply(items, function(it) it$fn, "")
   rank <- function(fn) as.numeric(.schema_of(fn)$rank %||% 500)
-  for (fn in setdiff(always, have)) {
-    it <- list(fn = fn, args = list(), from = "own", path = fn, revert = FALSE,
-               present = FALSE)
+  # (`fn`, or "fn#2": a second call of a verb that has a card each)
+  for (path in always) {
+    fn <- sub("#.*$", "", path)
+    n <- sum(vapply(items, function(it) identical(it$fn, fn), NA))
+    if (n >= .path_k(path)) next
+    it <- list(fn = fn, args = list(), from = "own",
+               path = if (n) paste0(fn, "#", n + 1L) else fn, revert = FALSE, present = FALSE)
     r <- rank(fn)
     have <- vapply(items, function(it) it$fn, "")
     before <- which(vapply(have, rank, 0) <= r)

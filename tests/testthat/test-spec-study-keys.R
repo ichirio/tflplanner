@@ -19,18 +19,9 @@ keys_study <- function() {
 }
 # the ai block as written, and the title
 block_of <- function(f) {
-  b <- .yaml_top_blocks(readLines(f, encoding = "UTF-8", warn = FALSE))
+  b <- .yaml_key_chunks(readLines(f, encoding = "UTF-8", warn = FALSE))
   list(title = sub("^title: ", "", b$title[1L]), ai = b$ai)
 }
-
-test_that("the YAML's top-level blocks, as written", {
-  b <- .yaml_top_blocks(c("study_id: X", "settings:", "  s:", "    a: 1", "# c",
-                          "'ai':", "  language: ja"))
-  expect_identical(names(b), c("study_id", "settings", "ai"))
-  expect_identical(b$settings, c("settings:", "  s:", "    a: 1", "# c"))
-  expect_identical(.yaml_top_blocks(character()), list())
-  expect_identical(.yaml_top_blocks(NULL), list())
-})
 
 test_that("a title changed and saved keeps study.yml's ai block", {
   f <- keys_study()
@@ -51,12 +42,12 @@ test_that("a title changed and saved keeps study.yml's ai block", {
   expect_true(all(spec_status("KS-1")$status == "same"))
 })
 
-test_that("a title edit not saved yet: the spec's study.yml keeps the block (the view's sync)", {
+test_that("a title edit not saved yet: the spec's study.yml keeps the block", {
   f <- keys_study()
   s <- suppressMessages(open_study("KS-1"))
   meta <- s$meta
   meta$title <- "Unsaved title"
-  p <- .spec_sync(s$planner, meta)
+  p <- .spec_put_study(s$planner, meta)
   txt <- p$spec$text[["study.yml"]]
   expect_true(any(txt == "title: Unsaved title"))
   expect_identical(sum(txt == "ai:"), 1L)
@@ -65,23 +56,10 @@ test_that("a title edit not saved yet: the spec's study.yml keeps the block (the
   expect_identical(p$spec$study$study$ai$language, "ja")
   # a second edit on top of the first: kept once, not twice
   meta$title <- "Unsaved again"
-  p <- .spec_sync(p, meta)
+  p <- .spec_put_study(p, meta)
   txt <- p$spec$text[["study.yml"]]
   expect_true(any(txt == "title: Unsaved again"))
   expect_identical(sum(txt == "ai:"), 1L)
-})
-
-test_that("a planner with no spec, written whole, keeps the block too", {
-  f <- keys_study()
-  before <- block_of(f)
-  s <- suppressMessages(open_study("KS-1"))
-  s$planner <- .planner_body(s$planner)
-  s$meta$title <- "Written whole"
-  s <- suppressMessages(save_study(s))
-  after <- block_of(f)
-  expect_identical(after$title, "Written whole")
-  expect_identical(after$ai, before$ai)
-  expect_identical(s$planner$spec$study$study$ai$language, "ja")
 })
 
 test_that("saving study.yml keeps every key the writer does not write, a settings: key too (tflspec#910)", {
@@ -104,50 +82,26 @@ test_that("saving study.yml keeps every key the writer does not write, a setting
   # as the writer has them, the ones it left out not back.  settings.style
   # is no key the writer writes (PR-3b: a study has no page configuration
   # of its own): kept as written, for the read to say it
-  expect_identical(k$lines, c(new[1:5], "  style: mine", "  # my own", "  my_key:", "  - a", "  - b",
-                              new[6:8],
-                              "# by hand", "formats:", "  pct: '%.1f'",
-                              "# The AI kit", "ai:", "  language: Japanese", "texts:", "  a: b"))
-  expect_identical(k$kept, list(top = c("formats", "ai", "texts"), settings = c("style", "my_key")))
-  # the values read: the kept ones as the old file has them
-  mine <- list(study_id = "X", settings = list(rounding = "r"))
-  was <- list(study_id = "X", title = "Old", settings = list(rounding = "sas", style = "mine", my_key = c("a", "b")),
-              formats = list(pct = "%.1f"), ai = list(language = "Japanese"))
-  expect_identical(.keep_study_yml_values(mine, was, k$kept),
-                   list(study_id = "X", settings = list(rounding = "r", style = "mine", my_key = c("a", "b")),
-                        formats = list(pct = "%.1f"), ai = list(language = "Japanese")))
+  expect_identical(k, c(new[1:5], "  style: mine", "  # my own", "  my_key:", "  - a", "  - b",
+                        new[6:8],
+                        "# by hand", "formats:", "  pct: '%.1f'",
+                        "# The AI kit", "ai:", "  language: Japanese", "texts:", "  a: b"))
   # a key the new text has: the new one, once
   k2 <- .keep_study_yml_keys(c(new, "ai:", "  language: English"), old)
-  expect_identical(sum(k2$lines == "ai:"), 1L)
-  expect_true("  language: English" %in% k2$lines)
-  expect_false("  language: Japanese" %in% k2$lines)
+  expect_identical(sum(k2 == "ai:"), 1L)
+  expect_true("  language: English" %in% k2)
+  expect_false("  language: Japanese" %in% k2)
   # no settings: in the new text: one of its own; an old flow map's keys as
   # the YAML package writes them -- an old `rounding` too: not a setting
   # the writer writes (the study's rounding is options.yml's rounding:), so
   # kept as it was, for the read to say where it moved; an old block at 4
   # spaces at 2
   k3 <- .keep_study_yml_keys(new[-(4:5)], c("study_id: X", "settings: {rounding: sas, extra: 3}"))
-  expect_identical(k3$lines, c(new[-(4:5)], "settings:", "  rounding: sas", "  extra: 3"))
+  expect_identical(k3, c(new[-(4:5)], "settings:", "  rounding: sas", "  extra: 3"))
   k4 <- .keep_study_yml_keys(new, c("settings:", "    rounding: sas", "    deep:", "      a: 1"))
-  expect_identical(k4$lines, c(new[1:5], "  deep:", "    a: 1", new[6:8]))
+  expect_identical(k4, c(new[1:5], "  deep:", "    a: 1", new[6:8]))
   # nothing before: the writer's text
-  expect_identical(.keep_study_yml_keys(new, character())$lines, new)
-  expect_identical(.keep_study_yml_keys(new, character())$kept, list(top = character(), settings = character()))
-})
-
-test_that("a study written whole keeps what of the folder's study.yml the writer does not write (tflspec#910)", {
-  root <- tempfile("keepkeys")
-  dir.create(root)
-  on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  writeLines(c("study_id: X", "settings:", "  rounding: sas", "  my_key: kept",
-               "# by hand", "formats:", "  pct: '%.1f'", "ai:", "  language: Japanese"),
-             file.path(root, "study.yml"))
-  p <- list(spec = list(text = list(study.yml = c("study_id: X", "settings:", "  rounding: r")),
-                        study = NULL))
-  q <- .spec_keep_file_blocks(p, root)
-  expect_identical(q$spec$text[["study.yml"]],
-                   c("study_id: X", "settings:", "  rounding: r", "  my_key: kept",
-                     "# by hand", "formats:", "  pct: '%.1f'", "ai:", "  language: Japanese"))
+  expect_identical(.keep_study_yml_keys(new, character()), new)
 })
 
 test_that("the keys the save writes are keys study.yml takes (tflspec's list, spec-keys-v2)", {
@@ -183,7 +137,7 @@ test_that("a save keeps study.yml's unknown blocks, settings: keys and ai:; the 
   expect_true(all(pr$file == "study.yml"), info = paste(pr$file, collapse = ", "))
   expect_true(all(pr$severity == "warning"))
   # a change that rewrites study.yml: the writer's keys change, the others stay
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- .spec_set_rounding(s$planner, "r")
   s$meta$title <- "A new title"
   s <- suppressMessages(save_study(s))
   expect_identical(block_of(f)$title, "A new title")

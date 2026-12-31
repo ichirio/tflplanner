@@ -7,9 +7,16 @@ skip_if_no_item_sheets <- function() {
           "this tflspec has no conditions / ards sheets (tflspec#827)")
 }
 
+item_planner <- function() {
+  p <- add_output(add_output(new_planner(), "T-3"), "T-4")
+  set_ard_rows(p, "analyses", "", data.frame(output_id = c("T-3", "T-4"), analysis_id = c("ORR", "SHIFT"),
+                                             method = "cards::ard_tabulate", variables = "AVALC",
+                                             params = c("subgroup | subgroup_lvl | where", "tox_dir | param | row_analysis_id")))
+}
+
 test_that("conditions keep their param columns, a report's rows set and read by output_id", {
   skip_if_no_item_sheets()
-  p <- new_planner()
+  p <- item_planner()
   orr <- data.frame(analysis_id = "ORR", row = c("1", "2"), subgroup = c("ALL", "SEX"),
                     subgroup_lvl = c("ALL", "F"), where = c("TRUE", "SEX == \"F\""))
   shift <- data.frame(analysis_id = "SHIFT", row = "1", tox_dir = "High",
@@ -34,7 +41,7 @@ test_that("conditions keep their param columns, a report's rows set and read by 
 
 test_that("ards keep a call's keys; a fixed sheet still drops a column it has not", {
   skip_if_no_item_sheets()
-  p <- new_planner()
+  p <- item_planner()
   calls <- data.frame(analysis_id = "SHIFT", row = c("1", "2"),
                       by = c("TRT01A | PARAM | tox_dir | base", "TRT01A | PARAM"),
                       variables = c("worst", "worst"))
@@ -50,7 +57,7 @@ test_that("ards keep a call's keys; a fixed sheet still drops a column it has no
 
 test_that("the open columns survive the study's ARD copy (JSON) read back", {
   skip_if_no_item_sheets()
-  p <- new_planner()
+  p <- item_planner()
   p <- set_ard_rows(p, "conditions", "T-3",
                     data.frame(analysis_id = "ORR", row = "1", subgroup = "ALL", where = "TRUE"))
   f <- tempfile(fileext = ".json")

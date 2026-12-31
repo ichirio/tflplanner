@@ -5,7 +5,6 @@
 
 # `rows` as the listing's rows of `sheet`, by what they change
 .set_listing_rows <- function(x, sheet, output_id, rows) {
-  x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
   rows$output_id <- rep(output_id, nrow(rows))
@@ -83,13 +82,6 @@
 }
 # The form's changed fields (`values`, a list by the row's columns) written
 .set_listing_form <- function(x, output_id, values) {
-  if (is.null(x$spec)) {
-    row <- lf_rows(x, "listings", output_id)
-    if (!nrow(row)) row[1L, ] <- NA
-    row[names(values)] <- values
-    return(set_lf_rows(x, "listings", output_id, row))
-  }
-  x <- .spec_in_step(x)
   was <- .listing_rows(x, output_id)
   now <- was
   if (!nrow(now$listings)) now$listings[1L, ] <- NA
@@ -107,7 +99,11 @@
   cell <- function(d, k) if (NROW(d) && k %in% names(d)) as.character(d[[k]][1L]) else NA_character_
   a <- was$listings
   b <- now$listings
-  moved <- function(k) !identical(cell(a, k), cell(b, k))
+  # (a row that names its data has no dataset or set beside it: not cleared)
+  named <- !is.na(cell(b, "data"))
+  moved <- function(k) {
+    !identical(cell(a, k), cell(b, k)) && !(named && k %in% c("dataset", "population_id") && is.na(cell(b, k)))
+  }
   # (the cards the sheet cannot say are shown there, not changed)
   if (moved("content_more")) .stop_said(.lf_more_words)
   # its data: which row it prints, and that row's own keys
