@@ -852,16 +852,6 @@ add_standard_defaults <- function(x, study_id) {
 .study_row_sheets <- c("report", "digits", "tokens")
 .study_report_cols <- c("file", "program", "type", "template", "pattern", "extends")
 
-# The columns of a sheet's grid that the Study defaults target (`target`
-# NA) shows but does not take: every one of a look sheet's, the report
-# sheet's but its settings (.study_report_cols).  None for a report or ALL.
-.study_rows_read_only <- function(sheet, cols, target) {
-  if (!(length(target) == 1L && is.na(target))) return(character())
-  if (!sheet %in% .study_row_sheets) return(cols)
-  if (identical(sheet, "report")) return(setdiff(cols, .study_report_cols))
-  character()
-}
-
 # A company default_<sheet>'s rows as a study's rows of that sheet: none
 # for a look sheet; of the report sheet, its settings only
 .std_study_rows <- function(d, sh) {

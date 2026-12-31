@@ -31,9 +31,7 @@ filled).
 variable, and a key with no more than \code{max_levels} levels), its label
 when the ARD carries one, and a running \code{order} for the analysis
 variables.  Rows already there are kept; only their blank \code{levels} and
-\code{label} are filled.  \code{fill_tables()} fills the blank cells of the
-report's \code{tables} row: the column key, and the hierarchy (\code{rows},
-\code{label}, \code{sort}) or \code{group = variable}.
+\code{label} are filled.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

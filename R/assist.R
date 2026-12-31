@@ -454,9 +454,7 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #' variable, and a key with no more than `max_levels` levels), its label
 #' when the ARD carries one, and a running `order` for the analysis
 #' variables.  Rows already there are kept; only their blank `levels` and
-#' `label` are filled.  `fill_tables()` fills the blank cells of the
-#' report's `tables` row: the column key, and the hierarchy (`rows`,
-#' `label`, `sort`) or `group = variable`.
+#' `label` are filled.
 #'
 #' @param x An `tflplanner`.
 #' @param output_id The report.
@@ -534,41 +532,6 @@ fill_variables <- function(x, output_id, meta,
   if (!identical(heads, was$heads)) {
     lb[["variable"]] <- heads
     set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
-  }
-  if (length(set)) x <- .spec_set_items(x, output_id, set, changes_only = TRUE)
-  attr(x, "changed") <- changed
-  x
-}
-
-#' @rdname fill_variables
-#' @noRd
-fill_tables <- function(x, output_id, meta) {
-  .stop_part(output_id)
-  its <- builder_items(x, output_id, meta)
-  tp <- .builder_args(its, "table_plan") %||% list()
-  as_args <- function(v) if (length(v) == 1L) v else as.list(v)
-  h <- meta$hierarchy
-  sug <- list(cols = if (length(meta$by)) as_args(meta$by))
-  sort <- NULL
-  if (length(h)) {
-    outer <- h[-length(h)]
-    sug$rows <- if (length(outer)) as.list(stats::setNames(outer, paste0("group", seq_along(outer))))
-    sug$label <- list(label = h[length(h)])
-    sort <- c(".overall", "group1", ".depth", "-n", "label")
-  } else {
-    sug$rows <- list(group = "variable")
-  }
-  changed <- 0L
-  for (k in names(sug)) {
-    if (!is.null(sug[[k]]) && is.null(tp[[k]])) {
-      tp[[k]] <- sug[[k]]
-      changed <- changed + 1L
-    }
-  }
-  set <- if (changed) list(list(fn = "table_plan", args = tp))
-  if (!is.null(sort) && is.null(.builder_args(its, "plan_sort"))) {
-    set <- c(set, list(list(fn = "plan_sort", args = list(keys = as.list(sort)))))
-    changed <- changed + 1L
   }
   if (length(set)) x <- .spec_set_items(x, output_id, set, changes_only = TRUE)
   attr(x, "changed") <- changed
@@ -694,40 +657,6 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
 }
 
 # -------------------------------------------------------------- choices
-
-# What a sheet's columns may offer as a dropdown, from an ARD's metadata.
-# Typing anything else stays allowed.
-grid_choices <- function(sheet, meta) {
-  keys <- names(meta$keys)
-  vars <- meta$variables$variable
-  if (is.null(meta)) keys <- vars <- character()
-  stats <- meta$stats
-  cp <- cell_presets()
-  switch(sheet,
-    tables = list(
-      cols = keys,
-      rows = c("group = variable", paste0("group1 = ", keys)),
-      label = c(paste0("label = ", keys), "label = .label"),
-      sort = c(".overall | group1 | .depth | -n | label", "FALSE"),
-      stats = c("cells", "rows"), value = c("stat", "stat_fmt")),
-    variables = list(variable = unique(c(keys, vars))),
-    cells = list(
-      variable = unique(c("continuous", "categorical", vars)),
-      context = meta$contexts,
-      row = unique(unlist(lapply(cp, `[[`, "row"))),
-      template = {
-        t <- unique(unlist(lapply(cp, `[[`, "template")))
-        if (length(stats)) t[!vapply(t, function(z)
-          length(.missing_stats(z, stats)) > 0L, NA)] else t
-      },
-      digits = NULL),
-    columns = list(column = unique(c("row_label", ".values", keys))),
-    col_header = list(
-      cols = c("row_label", ".values", "row_label | .values", "3:last"),
-      span = c("each", keys),
-      text = NULL),
-    list())
-}
 
 # ------------------------------------------------------------ defaults
 

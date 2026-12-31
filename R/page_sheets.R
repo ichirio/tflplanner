@@ -212,20 +212,3 @@ page_tokens_from <- function(x, output_id) {
   rownames(out) <- NULL
   out
 }
-
-# A report's own token value (NA: back to Standard's)
-set_page_token <- function(x, output_id, name, value) {
-  d <- .normalize_sheet(x$sheets$tokens, "tokens")
-  mine <- .is_id(d$output_id, output_id) & trimws(d$name) == name
-  if (is.na(value)) {
-    d <- d[!mine, , drop = FALSE]
-  } else if (any(mine)) {
-    d$value[which(mine)[1L]] <- value
-  } else {
-    d <- rbind(d, .normalize_sheet(data.frame(output_id = output_id, name = name,
-                                              value = value), "tokens"))
-  }
-  rownames(d) <- NULL
-  x$sheets$tokens <- d
-  x
-}
