@@ -71,7 +71,7 @@ test_that("the ARD result kept for one report is not shown under another", {
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
   for (id in c("T1", "T2")) {
-    s$planner <- first_table(s$planner, id, "data/adam/adsl.rds", adsl, "SAFFL", "ARM", c("AGE", "SEX"))
+    s$planner <- start_summary_table(s$planner, id, "data/adam/adsl.rds", adsl, "SAFFL", "ARM", c("AGE", "SEX"))
   }
   save_study(s)
   shiny::testServer(server_for("GC3"), {

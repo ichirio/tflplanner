@@ -362,7 +362,7 @@
 # list(ard =, the view's ARD sheets cut to the report, NULL with no view;
 # header_cols =, NULL when not noted: tflspec resolves the report for them).
 .report_reads <- function(p, ids, outputs) {
-  series <- .series_copy_md5(p$spec$study$dir)
+  series <- .series_copy_state(p$spec$study$dir)
   # safe: the one place that reads the view for the code lists; split once, then a copy cut to each report
   ard_of <- .ard_specs_by_report(p$ard)
   lapply(stats::setNames(nm = ids), function(id) {
@@ -377,7 +377,7 @@
 # and its added analyses, which no column header reads, and the series copy):
 # the same resolve that makes the view's rows, so none is made again for them
 .keep_header_cols <- function(dir, o, full) {
-  .header_cols_memo$by[[paste(dir, o$id)]] <- list(of = .header_cols_of(o), series = .series_copy_md5(dir),
+  .header_cols_memo$by[[paste(dir, o$id)]] <- list(of = .header_cols_of(o), series = .series_copy_state(dir),
                                                   cols = .tflspec_fn(".header_n_cols")(full$content))
 }
 .header_cols_of <- function(o) o[setdiff(names(o), c("page", "ard"))]

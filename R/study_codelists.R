@@ -43,7 +43,7 @@
 #'   comes from: `"series"` (as the series has it), `"changed"` (the
 #'   series', written in the study), `"added"` (the study's own, no list of
 #'   the series) or `"define"` (read only); `used_by`, the reports that name
-#'   the list, and `own_list`, the reports with a list of their own for the
+#'   the list or take it by their variable's name, and `own_list`, the reports with a list of their own for the
 #'   variable (`" | "` between them; `NA`: none).
 #'   `study_codelist()`: a data frame, a row a value in the list's order:
 #'   `value`, `label`, and `in_series`, whether the series' list has the
@@ -75,6 +75,9 @@ study_codelists <- function(x) {
                  ifelse(names(lists) %in% names(.scl_series(sp)), "changed", "added"))
   uses <- .scl_uses(sp)
   own <- .scl_own_lists(sp)
+  # (the reports that take a list by their variable's name, without naming it: SR1546)
+  taken <- .study_codelists(x)
+  taken <- taken[taken$open %in% TRUE, , drop = FALSE]
   vars <- sp$study$adam_meta$variables
   in_define <- function(k) paste(vars$dataset[k], vars$variable[k], sep = ".")
   bar <- function(v) if (length(v)) paste(unique(v), collapse = " | ") else NA_character_
@@ -89,7 +92,8 @@ study_codelists <- function(x) {
     v <- lapply(unique(c(nm, stats::na.omit(used$variable))), function(k) {
       if (k %in% vars$variable) in_define(vars$variable %in% k) else k
     })
-    row(nm, bar(unlist(v)), length(lists[[i]]), from[i], bar(used$output_id),
+    row(nm, bar(unlist(v)), length(lists[[i]]), from[i],
+        bar(c(used$output_id, taken$output_id[taken$variable == nm])),
         bar(own$output_id[own$variable == nm]))
   })
   rows <- c(rows, lapply(names(define), function(nm) {

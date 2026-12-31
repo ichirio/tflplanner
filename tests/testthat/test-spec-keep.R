@@ -38,7 +38,8 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   p <- add_output(p, "T2", type = "table", description = "other")
   text_sheets <- list(
     codelists = function(n) data.frame(variable = "SEX", value = paste0("v", seq_len(n)),
-                                       label = .odd[seq_len(n)], order = c("2", "1", NA)[seq_len(n)]),
+                                       label = .odd[seq_len(n)], order = c("2", "1", "3")[seq_len(n)]),
+    # (a list is held in the object in its order, every value with its place: no blank order)
     titles = function(n) data.frame(line = as.character(seq_len(n)), left = .odd[seq_len(n)],
                                     center = rev(.odd)[seq_len(n)], right = "r"),
     footnotes = function(n) data.frame(line = as.character(seq_len(n)), left = .odd[seq_len(n)]),
@@ -85,6 +86,11 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
       after <- sheet_rows(rv$p, sh, "T1")
       want <- d
       want[[col]][1L] <- new
+      # (a code list is held in its `order`: the same rows, in that order)
+      if (sh == "codelists") {
+        want <- want[order(as.numeric(want$order)), , drop = FALSE]
+        rownames(want) <- NULL
+      }
       expect_identical(after, want, info = sh)
       # the other report's rows and the study defaults: untouched
       expect_identical(sheet_rows(rv$p, sh, "T2"), sheet_rows(before, sh, "T2"),

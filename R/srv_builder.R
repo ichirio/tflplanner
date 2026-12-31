@@ -822,7 +822,7 @@
     if (identical(st$sort, "own")) {
       return(shiny::div(
         class = "small",
-        t("Order: as the sheets say (tables$sort)."), " ",
+        t("Order: the report's own, which the card does not write (plan_sort)."), " ",
         shiny::actionLink("b_sort_reset", t("Use the card's order"))))
     }
     key <- st$key[1L]

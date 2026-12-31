@@ -170,25 +170,25 @@ test_that("a report has its own lists, and the study's by a variable's name wher
                     cl_ard(s, "DM3")))
 })
 
-test_that("an own list edited in the sheet wins at once; one removed there is the study's by name again", {
+test_that("an own list written by the app wins at once; one removed is the study's by name again", {
   cl_home()
   s <- cl_study("CL3")
   p <- s$planner
-  # DM: an own list, not yet taken into the spec (the sheet is ahead)
+  # DM: an own list, written into the report's object
   p <- set_codelist(p, "DM", data.frame(variable = "SEX", value = c("M", "F"),
                                         label = c("EditM", "EditF"), order = c("1", "2")))
-  expect_false(identical(.planner_body(p), p$spec$base))
+  expect_identical(.planner_body(p), p$spec$base)
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM", "SEX"), c("EditM", "EditF"))
-  # DM3: the own list removed in the sheet: the report defines none, so the
-  # study's list (defaults.yml) is taken by the variable's name
-  p$sheets$codelists <- p$sheets$codelists[!p$sheets$codelists$output_id %in% "DM3", , drop = FALSE]
+  # DM3: the own list removed: the report defines none, so the study's list
+  # (defaults.yml) is taken by the variable's name
+  p <- .spec_put_codelists(p, "DM3", p$sheets$codelists[0L, , drop = FALSE])
   expect_identical(nrow(sheet_rows(p, "codelists", "DM3")), 0L)
   cl <- .study_codelists(p)
   expect_identical(cl_labels(cl, "DM3", "SEX"), c("DefF", "DefM"))
 })
 
-test_that("an own list with no layer behind it, removed in the sheet, gives no rows and does not come back from the spec", {
+test_that("an own list with no layer behind it, removed, gives no rows and does not come back from the spec", {
   cl_home()
   s <- cl_study("CL3B")
   p <- set_codelist(s$planner, "DM3", data.frame(variable = "AGEGR1", value = c("a", "b"),
@@ -196,10 +196,10 @@ test_that("an own list with no layer behind it, removed in the sheet, gives no r
   p <- save_study(`$<-`(s, "planner", p))$planner
   expect_identical(cl_labels(.study_codelists(p), "DM3", "AGEGR1"), c("A", "B"))
   expect_identical(.planner_body(p), p$spec$base)
-  p$sheets$codelists <- p$sheets$codelists[!(p$sheets$codelists$output_id %in% "DM3" &
-                                               p$sheets$codelists$variable %in% "AGEGR1"), , drop = FALSE]
-  expect_false(identical(.planner_body(p), p$spec$base))
-  expect_false("AGEGR1" %in% .study_codelists(p)$variable)
+  own <- sheet_rows(p, "codelists", "DM3")
+  p <- .spec_put_codelists(p, "DM3", own[!own$variable %in% "AGEGR1", , drop = FALSE])
+  expect_identical(.planner_body(p), p$spec$base)
+  expect_false("AGEGR1" %in% .study_codelists(p)$variable[.study_codelists(p)$output_id %in% "DM3"])
 })
 
 test_that("a report that cannot be resolved does not stop the lists: the sheet's rows stand", {
@@ -261,7 +261,10 @@ test_that("a study with no rounding line and no define.xml: the console's ARD is
 test_that("no spec: the sheet's lists as they are", {
   p <- cl_planner()
   expect_null(.study_codelists(p))
-  p <- set_codelist(p, "DM", data.frame(variable = "SEX", value = c("F", "M"), order = c("1", "2")))
+  # (a planner of no study spec has its rows in the view only: set_codelist() makes the spec, so the rows are put in)
+  p$sheets$codelists <- data.frame(output_id = "DM", variable = "SEX", value = c("F", "M"), label = NA_character_,
+                                   order = c("1", "2"), under = NA_character_, list = NA_character_,
+                                   stringsAsFactors = FALSE)
   expect_null(p$spec)
   expect_identical(.study_codelists(p), p$sheets$codelists)
   # a spec of no report: the same rows, as an ARD program takes them

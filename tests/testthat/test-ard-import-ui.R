@@ -24,7 +24,7 @@ test_that("ARDs are taken in, used, compared, replaced and removed on the ARD ta
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- as.data.frame(cards::ADSL)
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   save_study(s)
   run_ard(s)

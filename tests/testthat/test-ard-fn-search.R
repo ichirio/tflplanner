@@ -193,7 +193,7 @@ test_that("the screen says why a function was found, and its category", {
   s <- new_study("FS")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   save_study(s)
   shiny::testServer(server_for("FS"), {
@@ -247,7 +247,7 @@ test_that("the chooser is one line once a function is chosen", {
   s <- new_study("FC")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   save_study(s)
   shiny::testServer(server_for("FC"), {
@@ -460,7 +460,7 @@ test_that("the form starts from the setting a word means", {
   s <- new_study("FP")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   save_study(s)
   shiny::testServer(server_for("FP"), {
@@ -495,7 +495,7 @@ test_that("a setting that replaces the analysis's own arguments says so", {
   s <- new_study("FR")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   a <- ard_rows(s$planner, "analyses", "T1")
   k <- which(a$analysis_id == "CONT")

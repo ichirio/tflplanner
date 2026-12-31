@@ -108,7 +108,8 @@ test_that("a code list file is read into a report's code lists", {
   p <- add_output(new_planner(), "T1")
   p <- set_codelist(p, "T1", cl)
   d <- sheet_rows(p, "codelists", "T1")
-  expect_identical(d$label, c("Female", "Male", "Under 65"))
+  # (a list is held in its `order`: Male 1, Female 2 as the file says; a variable's rows stay together)
+  expect_identical(d$label, c("Male", "Female", "Under 65"))
   # read again: the same values replaced, others kept
   p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = "F", label = "Women",
                                   order = "2", stringsAsFactors = FALSE))

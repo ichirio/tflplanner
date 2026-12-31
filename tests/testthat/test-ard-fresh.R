@@ -127,6 +127,11 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
   a <- a[a$output_id %in% a_table, , drop = FALSE]
   a$output_id <- a_figure
   s$planner$ard$analyses <- rbind(s$planner$ard$analyses, a)
+  # (with the data they read: a definition that is not valid has no fingerprint)
+  ad <- s$planner$ard$analysis_data
+  ad <- ad[ad$output_id %in% a_table, , drop = FALSE]
+  ad$output_id <- a_figure
+  s$planner$ard$analysis_data <- rbind(s$planner$ard$analysis_data, ad)
   made <- 0L
   local_mocked_bindings(.run_ard = function(...) {
     made <<- made + 1L

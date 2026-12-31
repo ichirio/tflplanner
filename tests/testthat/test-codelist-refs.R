@@ -8,39 +8,6 @@ skip_without_list_refs <- function() {
   skip_if_not("list" %in% sheet_columns("codelists"), "this tflspec has no code-list references (tflspec#977)")
 }
 
-test_that("a reference's rows are made from the study's lists, the other rows kept", {
-  scl <- list(SEX = c(F = "Female", M = "Male", U = "Unknown"), RACE = c("ASIAN", "WHITE"))
-  d <- data.frame(output_id = c("T1", "T1", "T1", "T2", "T2", "T2", "T3", "T3"),
-                  variable = c("SEX", "SEX", "AGEGR1", "SEX", "RACE", "ETH", "SEX", "SEX"),
-                  value = c("F", "M", "<65", "x", "y", "z", "F", "M"),
-                  label = c("Old F", "Male", "Under 65", "x", NA, NA, NA, NA),
-                  order = c("1", "2", "1", "1", "1", "1", "1", "2"), under = NA_character_,
-                  list = c("SEX", "SEX", NA, "SEX: M | F", "RACE", "NOPE", "SEX", NA),
-                  note = NA_character_, stringsAsFactors = FALSE)
-  r <- .cl_refs_remake(d, scl)
-  t1 <- r[r$output_id == "T1", ]
-  # all the list's codes in its order, the study's labels
-  expect_identical(t1$value, c("F", "M", "U", "<65"))
-  expect_identical(t1$label, c("Female", "Male", "Unknown", "Under 65"))
-  expect_identical(t1$order, c("1", "2", "3", "1"))
-  expect_identical(t1$list, c("SEX", "SEX", "SEX", NA))
-  # the codes picked, in the order picked; a list of codes alone: the code
-  t2 <- r[r$output_id == "T2", ]
-  expect_identical(t2$value, c("M", "F", "ASIAN", "WHITE", NA))
-  expect_identical(t2$label, c("Male", "Female", "ASIAN", "WHITE", NA))
-  # a list the study has not got: one row, its cell and no code (as tflspec)
-  expect_identical(t2$list[5L], "NOPE")
-  expect_true(is.na(t2$order[5L]))
-  # cells that differ: left as they are (tflspec stops on them, naming them)
-  expect_identical(r[r$output_id == "T3", ], d[d$output_id == "T3", ], ignore_attr = TRUE)
-  # nothing a reference: the same rows
-  expect_identical(.cl_refs_remake(d[3L, ], scl), d[3L, ])
-  # a code the study's list has not got: the cell alone too
-  d2 <- d[4L, ]
-  d2$list <- "SEX: M | X"
-  expect_identical(.cl_refs_remake(d2, scl)$value, NA_character_)
-})
-
 test_that("a grid's edit of a study's list, or of the list column, is put back", {
   old <- data.frame(variable = c("SEX", "SEX", "AGEGR1"), value = c("F", "M", "<65"),
                     label = c("Female", "Male", "Under 65"), order = c("1", "2", "1"),
@@ -172,9 +139,6 @@ test_that("a study's list in a report: its rows on open, set_codelist(), the stu
   expect_identical(cl$label[cl$variable == "SEX"], c("Female", "Male"))
   expect_identical(unique(cl$list[cl$variable == "AGEGR1"]), "AGEGR1: >=65 | <65")
   expect_identical(cl$value[cl$variable == "AGEGR1"], c(">=65", "<65"))
-  # the rows tflspec gave are the rows made here (one reading of the cell)
-  expect_identical(.cl_refs_remake(s$planner$sheets$codelists, s$planner$spec$study$codelists),
-                   s$planner$sheets$codelists)
   # set_codelist(): the study's lists are read only, the report's own are not
   expect_error(set_codelist(s$planner, "T1", data.frame(variable = "SEX", value = "U")),
                "SEX in T1 is one of the study's lists")
@@ -199,8 +163,9 @@ test_that("a study's list in a report: its rows on open, set_codelist(), the stu
   # an edit of the report's own list: its file alone, the reference kept, the
   # study's lists given to the bridge (no warning) and defaults.yml's text kept
   p <- set_codelist(s$planner, "T1", data.frame(variable = "RACE", value = "ASIAN", label = "Asian people"))
+  # (written into the object by the edit itself: nothing left for a save to convert)
   expect_no_warning(p2 <- .spec_sync(p, p$spec$meta))
-  expect_identical(attr(p2, "changed"), "spec/outputs/T1.yml")
+  expect_length(attr(p2, "changed"), 0L)
   y <- p2$spec$text[["spec/outputs/T1.yml"]]
   expect_identical(file_codelists(y)$SEX, list(list = "SEX"))
   expect_true(any(grepl("Asian people", y, fixed = TRUE)))

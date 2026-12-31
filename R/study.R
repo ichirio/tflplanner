@@ -649,8 +649,6 @@ open_study <- function(study, home = tflplanner_home()) {
   .set_config("last_study", id, home)
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(s$path)
-  # the variables' headings of an earlier form, the table's labels now
-  s$planner <- .move_heading_rows(s$planner)
   s
 }
 

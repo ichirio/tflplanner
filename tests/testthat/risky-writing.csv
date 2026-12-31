@@ -128,7 +128,7 @@ ard_stack.R,pasted_code,2
 ard_stack.R,swallowed,2
 arg_defs_table.R,swallowed,5
 arg_defs.R,swallowed,2
-assist.R,suppressed,3
+assist.R,suppressed,2
 assist.R,swallowed,4
 assist.R,tables,9
 atomic_write.R,suppressed,3
@@ -171,10 +171,9 @@ check_bg.R,tables,1
 child_guard.R,swallowed,3
 code_options.R,pasted_code,1
 code_options.R,swallowed,2
-codelist_refs.R,tables,6
 codelists.R,suppressed,3
 codelists.R,swallowed,2
-codelists.R,tables,8
+codelists.R,tables,4
 col_header_form.R,suppressed,3
 col_header_form.R,swallowed,2
 combine_batch.R,swallowed,4
@@ -193,9 +192,7 @@ fig_ard.R,tables,4
 fig_design.R,suppressed,2
 fig_design.R,swallowed,5
 fig_design.R,tables,4
-first_table.R,suppressed,1
 first_table.R,swallowed,2
-first_table.R,tables,4
 form_live.R,tables,1
 home.R,suppressed,1
 home.R,swallowed,6
@@ -274,7 +271,7 @@ spec_check.R,swallowed,3
 spec_check.R,tables,8
 spec_model.R,pasted_code,1
 spec_model.R,swallowed,11
-spec_model.R,tables,28
+spec_model.R,tables,27
 spec_source.R,pasted_code,1
 spec_source.R,suppressed,6
 spec_source.R,swallowed,7

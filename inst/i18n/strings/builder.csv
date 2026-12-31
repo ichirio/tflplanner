@@ -29,7 +29,7 @@
 "row: variable","行: 変数"
 "By name","名前順"
 "Code list's order","コードリストの順"
-"Order: as the sheets say (tables$sort).","並び順: シートのとおり（tables$sort）。"
+"Order: the report's own, which the card does not write (plan_sort).","並び順: この帳票独自の順序です（カードでは書けない順序。plan_sort）。"
 "Use the card's order","カードの並び順にする"
 "All columns together","全列の合計"
 "Counted in","数える列"

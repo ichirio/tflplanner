@@ -104,7 +104,7 @@ test_that("the analysis form: a function needing a missing package is marked, ch
   s <- new_study("NP")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   save_study(s)
   missing_pkgs("survival")
