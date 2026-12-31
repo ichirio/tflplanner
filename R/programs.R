@@ -242,8 +242,8 @@ report_info <- function(x, output_id) {
 
 # The lines before a Rework, as the table's plan would say them: the
 # content's normalize_ard() with its arguments -- tflspec writes them (the
-# lines before a marker step) -- else, with no spec to ask, the
-# definitions' (.rework_normalize_sheets())
+# lines before a marker step); it writes none (the content is R of its own,
+# or does not hold): the plain one
 .rework_mark <- "data <- data  # rework"
 .rework_normalize_lines <- function(x, output_id) {
   y <- .code_output(x, output_id)
@@ -255,25 +255,7 @@ report_info <- function(x, output_id) {
     i <- match(.rework_mark, code)
     if (!is.na(i) && i > 1L) return(code[seq_len(i - 1L)])
   }
-  .rework_normalize_sheets(x, output_id)
-}
-
-# The same from the sheets: the steps before table_plan() in the pipe that
-# tfl_table_code() writes for the table's plan (the same call as the
-# program's, so the same arguments), as `data <- ard |> normalize_ard(...)`
-.rework_normalize_sheets <- function(x, output_id) {
-  sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  code <- tryCatch(
-    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_spec_last(x$ard)),
-    error = function(e) tryCatch(tflspec::tfl_table_code(sp, output_id, pipe = "|>"),
-                                 error = function(e) NULL))
-  i <- match("plan <- ard |>", code)
-  j <- grep("^  table_plan\\(", code)[1L]
-  if (is.na(i) || is.na(j) || j <= i + 1L) return("data <- ard |> normalize_ard()")
-  steps <- code[(i + 1L):(j - 1L)]
-  steps[length(steps)] <- sub(" \\|>$", "", steps[length(steps)])
-  one <- paste("data <- ard |>", trimws(steps[1L]))
-  if (length(steps) == 1L && nchar(one) <= 80L) one else c("data <- ard |>", steps)
+  "data <- ard |> normalize_ard()"
 }
 
 # a report whose ARD was made elsewhere and taken in (ard_source =
@@ -603,8 +585,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # The values the reports of a study share (tflspec::tfl_report_program()'s
-# `shared`); a spec of the sheets is made only for a report that needs it.
-# `output_id` the report the program is for: a listing's set on its row
+# `shared`).  `output_id` the report the program is for: a listing's set on its row
 # (.lf_with_report_set(); S5)
 .report_shared <- function(x, output_id = NULL) {
   list(
@@ -613,20 +594,23 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     ard_spec = function() .ard_spec_last(x$ard),
     codelists = function() .study_codelists(x, if (!is.null(output_id)) .program_reads(x, output_id)),
     listings = function() tflspec::tfl_listing_spec(
-      if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
-    sheets = function() .spec_object_last(x, c(table_sheets(), report_sheets()),
-                                          unique(c(.study_keys$table, .study_keys$report))),
-    table_sheets = function() .spec_object_last(x, table_sheets(), .study_keys$table))
+      if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE))
 }
 
 # A table's normalization for the builder's ARD preview (fetch_ard()) when
-# the table says none: the line its definitions say -- the hierarchy of its
-# hierarchical analysis, the any-event row (tables$overall_label):
-# tflspec::tfl_normalize_code()
+# the table says none: the hierarchy of its hierarchical analysis (a report
+# with no analyses of its own: its normalize_ard()'s), and what its
+# normalize_ard() says of the any-event row and the stacks
 .normalize_line <- function(x, output_id) {
-  sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  tryCatch(tflspec::tfl_normalize_code(sp, .ard_spec_last(x$ard), output_id),
-           error = function(e) "data <- normalize_ard(ard)")
+  a <- ard_rows(x, "analyses", output_id)
+  args <- .builder_args(builder_items(x, output_id), "normalize_ard")
+  args <- args[intersect(names(args), c(if (!nrow(a)) "hierarchy", "overall", "stack", "stack_sep",
+                                        "stack_nest"))]
+  h <- a$variables[a$method %in% c("hierarchical", "cards::ard_stack_hierarchical",
+                                   "cards::ard_stack_hierarchical_count")]
+  if (length(h)) args$hierarchy <- .split_bar(h[1L])
+  txt <- if (length(args)) tflspec::tfl_args_to_r("normalize_ard", args)
+  paste0("data <- normalize_ard(", paste(c("ard", txt), collapse = ", "), ")")
 }
 
 # The whole study's table and report spec, kept for the next report of
