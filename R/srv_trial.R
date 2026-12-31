@@ -187,9 +187,7 @@
       }
       return(trial_shown(x, pv))
     }
-    # (a table's pane says its own error: no RTF from a preview with one;
-    # preview() and not preview_now(), whose value waits for typing to stop
-    # and may still be the one from before the press)
+    # (a table's pane says its own error: no RTF from a preview with one)
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(set_job(x$id, "failed"))
     }

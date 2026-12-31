@@ -10,7 +10,7 @@
   hdr_page <- shiny::reactiveVal(NULL)
   shiny::observe({
     bform_drawn()
-    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    pv <- tryCatch(preview(), error = function(e) NULL)
     if (!length(pv$pages)) return()
     now <- list(id = pv$id, cols = names(pv$pages[[1L]]$data))
     if (identical(now, shiny::isolate(hdr_page()))) return()
@@ -76,7 +76,7 @@
   # what the header's outputs read of the preview: an edit of the cells makes
   # the table again and leaves these as they were (nothing drawn again)
   hdr_pv <- .changed_only(shiny::reactive({
-    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    pv <- tryCatch(preview(), error = function(e) NULL)
     list(id = pv$id, lines = if (length(pv$pages)) pv$pages[[1L]]$col_header,
          tokens = attr(pv$pages, "header_tokens"), n = attr(pv$pages, "n_candidates"))
   }), priority = 1)
@@ -528,7 +528,7 @@
     if (on_page() || !tpl_late()) return()
     pv_wait(id)
     session$onFlushed(function() if (!session$isClosed()) pv_wait(NULL), once = TRUE)
-    # (before the preview's debounce, 100, asks for the table)
+    # (before the preview is asked for)
   }, priority = 101)
   preview <- shiny::reactive({
     id <- current()
@@ -549,7 +549,7 @@
     keep <- function(r) {
       if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
       # (a table drawn from an ARD its definition has left behind: said as
-      # old, 4-1-7-7.  Here, not in preview_now(): a press would draw the
+      # old, 4-1-7-7.  Here, not where it is drawn: a press would draw the
       # table twice)
       if (!is.null(r$pages) && identical(preview_state(id), "outdated")) r$stale <- TRUE
       r
@@ -586,33 +586,23 @@
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
              error = function(e) list(id = id, error = .error_text(e, t)))
   })
-  # a change typed in the builder: drawn once the typing stops; another
-  # report: drawn at once (the waiting is for the typing, and a debounced
-  # value would still be the report before)
-  preview_d <- shiny::debounce(preview, 100)
-  # (still to come in sight: the table of what is there already, till the card
-  # is on the page and the debounce is over.  Not one R has yet to make: that
-  # is behind, its place says so and the mark goes)
+  # (what is typed waits in its own form, .waiting(): none here.  Still to
+  # come in sight: the table of what is there already, till the card is on the
+  # page.  Not one R has yet to make: that is behind, its place says so and
+  # the mark goes)
   .in_sight(session, "preview", function() {
     if (!identical(active_page(), "builder")) return(FALSE)
-    said <- function(x) tryCatch(x(), error = identity)
-    pv <- said(preview)
-    isTRUE(pv$card_first) || !identical(pv, said(preview_d))
-  })
-  preview_now <- shiny::reactive({
-    id <- current()
-    pv <- preview_d()
-    if (!identical(pv$id, id) || isTRUE(pv$card_first)) pv <- preview()
-    pv
+    # safe: a preview that stops says so in its own place; nothing is to come
+    isTRUE(tryCatch(preview(), error = function(e) NULL)$card_first)
   })
   # the page step's picture reads it here: a table made again with nothing
-  # changed (a title typed: the table comes 0.1 s after it) does not draw the
+  # changed (a title typed) does not draw the
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
   on_page <- function() on_make() && identical(input$step, "page")
   shiny::observe({
-    page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
+    page_table(if (on_page()) tryCatch(preview(), error = function(e) NULL))
   }, priority = 1)
   # the first page as the report's rows and the study defaults make it:
   # header, titles, the body's start, footnotes, footer
@@ -666,7 +656,7 @@
     }
     body <- if (identical(info$type, "table")) {
       pv <- page_table()
-      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)
+      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview(), error = function(e) NULL)
       last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
       if (isTRUE(pv$stale)) {
         shiny::tagList(.stale_ui(last, t),

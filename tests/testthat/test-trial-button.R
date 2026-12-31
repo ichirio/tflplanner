@@ -143,9 +143,9 @@ test_that("a press draws the table once in each place when it is made anew, and 
     Sys.setFileTime(f, was - 86400)
     drawn <<- 0L
     press()
-    # (the content step and the page step, each on its pane and in its window:
-    # the last table dimmed while the ARD is made, then the new one)
-    expect_identical(drawn, 8L)
+    # (each on its pane and in its window: on the content step the last table
+    # dimmed while the ARD is made, then the new one; on the page step the new)
+    expect_identical(drawn, 6L)
     drawn <<- 0L
     press()
     expect_identical(drawn, 0L)

@@ -61,22 +61,47 @@ test_that("an edit of a cell's format makes the ARD's fingerprint once and draws
   n <- new.env()
   # (.ard_packages_print(): once a fingerprint made)
   calls_of(c(".ard_packages_print", ".preview_spec_pages", "pane_head", ".ard_card_ui",
-             "header_chips_ui", "col_header_values_choices"), n, test)
+             "header_chips_ui", "col_header_values_choices", "ard_preview_state",
+             ".group_choices"), n, test)
   buttons <- character()
   btn <- .btn
   local_mocked_bindings(.btn = function(id, ...) {
     buttons <<- c(buttons, id)
     btn(id, ...)
   })
+  # (the table drawn: `body_in` is the content step's, not the page's picture)
+  tables <- 0L
+  html <- preview_html
+  local_mocked_bindings(preview_html = function(pages, ..., body_in) {
+    if (missing(body_in)) return(html(pages, ...))
+    tables <<- tables + 1L
+    html(pages, ..., body_in = body_in)
+  })
+  # (the fields drawn, by their label)
+  tip <- with_tip
+  local_mocked_bindings(with_tip = function(label, ...) {
+    buttons <<- c(buttons, paste(unlist(label), collapse = " "))
+    tip(label, ...)
+  })
   local_mocked_bindings(.behind_one = function(...) TRUE)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     edit <- edit_open(session, "14.1.3")
+    expect_true("Rework" %in% buttons)
     for (v in c("n", "nNpct")) {
       rm(list = ls(n, all.names = TRUE), envir = n)
-      buttons <- character()
+      buttons <<- character()
+      tables <<- 0L
       edit("cat", v)
       expect_identical(n$.preview_spec_pages, 1L)
       expect_identical(n$.ard_packages_print, 1L)
+      # (the table: once in the pane, once in its larger window -- a session
+      # of tests draws what is hidden too --, and its ARD asked after once)
+      expect_identical(tables, 2L)
+      expect_identical(n$ard_preview_state, 1L)
+      # (the rework's editor, where a person may be typing; the analysis
+      # form's variables)
+      expect_false("Rework" %in% buttons)
+      expect_null(n$.group_choices)
       # (the note, the ARD's card, the header's chips and counts)
       expect_null(n$pane_head)
       expect_null(n$.ard_card_ui)

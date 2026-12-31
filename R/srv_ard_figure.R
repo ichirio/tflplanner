@@ -188,9 +188,18 @@
   })
   # the preview's ARD of a report: missing, outdated, current
   # (ard_preview_state(): what it was made from against now)
+  # (the current report's, asked for by its table, its step and its Trial run
+  # line: worked out once)
   preview_state <- function(id) {
+    if (!is.null(id) && identical(id, shiny::isolate(current()))) return(preview_state_now())
+    preview_state_of(id)
+  }
+  preview_state_now <- shiny::reactive(preview_state_of(current()))
+  preview_state_of <- function(id) {
     rv$ard_ver
-    p_ard()
+    # (at each edit, whatever it was of: a data, setup or program file changed
+    # outside meanwhile is found too)
+    rv$p
     if (is.null(id) || !has_study()) return(NA_character_)
     tryCatch(ard_preview_state(shiny::isolate(current_study()), id),
              error = function(e) NA_character_)
