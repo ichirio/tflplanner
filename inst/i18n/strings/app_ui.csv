@@ -2,7 +2,7 @@
 "Right-click to add or delete rows. Paste from Excel works. Blank = not set. Several values in one cell: separate with |. Spaces at the start or end of a text are kept only in quotes: ""  Total"".","行の追加・削除は右クリック。Excel からの貼り付け可。空欄 = 未指定。1 セルに複数は | 区切り。文字の前後の空白は、引用符で囲んだときだけ残ります（""  合計""）。"
 "What do these mean?","それぞれの意味"
 "A report","各帳票"
-"its own rows. Where it has none, it uses the study standard.","その帳票専用の行。専用の行が無い項目は、試験標準が使われます。"
+"what is set for this report alone. What it does not set comes from the study standard.","その帳票だけの設定。設定のない項目には、試験標準が使われます。"
 "what every report uses unless it says otherwise. With it chosen, step 4 page sets the study's values to insert and the names of the RTF files and programs; the study's look (page header, footer, cell template ...) is its copy of its series.","どの帳票も、指定がなければこれを使います。選ぶと、4 page で試験の差し込む値と、RTF ファイル・プログラムの名前を設定できます。試験の見た目（ページヘッダー、フッター、セルテンプレートなど）は、試験のシリーズのコピーが持ちます。"
 "Register a folder","既存フォルダを登録"
 "Refresh","更新"

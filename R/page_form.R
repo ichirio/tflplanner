@@ -174,7 +174,7 @@ $(document).on('shiny:value', function(e) {
 # a field's label: its meaning, then (its argument); when the field shows
 # another unit than the code's (points as half points, inches as twips),
 # the conversion is in its (i), not the label
-.pg_label <- function(text, arg, kind = "", t = identity) {
+.pg_label <- function(text, arg, kind = "", t = identity, tip = NULL) {
   conv <- switch(kind,
                  pt = sprintf(t("The code writes half points: %s = pt x 2 (9 pt is 18)."), arg),
                  inches = sprintf(t("The code writes twips: %s = in x 1440 (1 in is 1440)."), arg),
@@ -182,7 +182,7 @@ $(document).on('shiny:value', function(e) {
   # (on one line: a long one cut, whole in its title -- a row's inputs level)
   shiny::tags$label(title = paste0(text, " (", arg, ")"),
                     shiny::span(class = "pg-lab-text", text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")"))),
-                    if (!is.null(conv)) help_tip(conv))
+                    if (!is.null(conv %||% tip)) help_tip(conv %||% t(tip)))
 }
 
 # rtfreporter's own default of an argument (what the code leaves to it), as
@@ -233,7 +233,7 @@ $(document).on('shiny:value', function(e) {
   }
   shiny::div(
     class = "pg-field",
-    .pg_label(t(f$label), f$arg, f$kind, t),
+    .pg_label(t(f$label), f$arg, f$kind, t, f$tip),
     input,
     shiny::div(
       class = "d-flex flex-wrap align-items-center gap-1 mt-1",

@@ -88,7 +88,8 @@
     list(arg = "auto_title", label = "Title from the table's name", kind = "logical"),
     list(arg = "title_label_align", label = "Title's alignment", kind = "choice",
          choices = c("left", "center", "right")),
-    list(arg = "cont_title", label = "Continued title", kind = "text")),
+    list(arg = "cont_title", label = "Continued title", kind = "text",
+         tip = "A line under the titles on the second and later pages of a table, e.g. (continued). Blank: no such line.")),
   rtf_figures = list(
     list(arg = "width_twips", label = "Width (in)", kind = "inches"),
     list(arg = "height_twips", label = "Height (in)", kind = "inches"),

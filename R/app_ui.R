@@ -468,7 +468,7 @@ app_ui <- function(lang = "en") {
       class = "small text-muted",
       shiny::tags$summary(t("What do these mean?")),
       shiny::p(shiny::strong(t("A report")), ": ",
-               t("its own rows. Where it has none, it uses the study standard.")),
+               t("what is set for this report alone. What it does not set comes from the study standard.")),
       shiny::p(shiny::strong(t("Study standard")), ": ",
                t("what every report uses unless it says otherwise. With it chosen, step 4 page sets the study's values to insert and the names of the RTF files and programs; the study's look (page header, footer, cell template ...) is its copy of its series.")),
       # the marks after a report's title: its run's state

@@ -382,6 +382,16 @@
       # the rows of a continuous variable, their decimals: only when the
       # table has one (left out, what the definition says is kept)
       if (cont) builder_rows_ui(bs, st, m$stats),
+      # (a ready-made set of them, the company standards', cell_presets(): the
+      # categorical ones are the formats offered below)
+      if (cont && !part) shiny::selectInput(
+        "b_cell_set", width = "100%", selectize = FALSE,
+        with_tip(t("Add ready-made rows"),
+                 t("Choosing a set adds its rows to those above, for every continuous variable. A row of the same name takes the set's template; the other rows stay.")),
+        choices = c(stats::setNames("", t("(choose the rows to add)")), local({
+          k <- grep("^Continuous: ", names(cell_presets()), value = TRUE)
+          stats::setNames(k, sub("^Continuous: ", "", k))
+        }))),
       if (!has("plan_digits")) digits_ui,
       shiny::radioButtons(
         bid("cat"),
@@ -408,11 +418,7 @@
       shiny::uiOutput(bid("warn")),
       # each variable: the common template or its own, its conditions
       # (a KM table's prob / time) -- #454
-      shiny::uiOutput("b_cv_ui"),
-      # a named set of rows of the company standards (cell_presets()),
-      # written into plan_cells()
-      if (!part) shiny::selectInput("b_cell_set", t("Add cells"), width = "100%", selectize = FALSE,
-        choices = c(stats::setNames("", t("(choose a set)")), stats::setNames(nm = names(cell_presets())))))
+      shiny::uiOutput("b_cv_ui"))
     # plan_labels(): each variable's heading, levels and nesting (a summary
     # table; the values-and-labels card of the next step takes them over)
     vr_own <- vr_items
