@@ -757,7 +757,7 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   home <- getOption("tflplanner.home")
   m0 <- spec_md5(s$path)
   expect_identical(.study_setting(s$planner, "treatment"), NA_character_)
-  s$planner$study[["treatment"]] <- "TRT01P"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "treatment"), "TRT01P")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "study.yml")
   y <- yaml::read_yaml(file.path(s$path, "study.yml"))
@@ -774,7 +774,7 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_identical(changed_files(m1, spec_md5(s2$path)), character())
   # blank again: gone from study.yml
-  s2$planner$study[["treatment"]] <- NA_character_
+  s2$planner <- .spec_set_study_value(s2$planner, c("settings", "treatment"), NULL)
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_null(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$treatment)
 })
@@ -819,8 +819,8 @@ test_that("settings: sd_missing survives open, an unchanged save, a rewrite of s
     expect_identical(changed_files(m0, spec_md5(s$path)), character())
     # a change that rewrites study.yml (the treatment variable), and of the
     # rounding (options.yml rounding:): the value stays
-    s$planner$study[["treatment"]] <- "TRT01P"
-    s$planner$study[["rounding"]] <- "r"
+    s$planner <- .spec_set_study_value(s$planner, c("settings", "treatment"), "TRT01P")
+    s$planner <- .spec_set_rounding(s$planner, "r")
     s <- suppressMessages(save_study(s, home = home))
     expect_true(all(c("study.yml", "spec/options.yml") %in% changed_files(m0, spec_md5(s$path))))
     y <- yaml::read_yaml(file.path(s$path, "study.yml"))
@@ -860,7 +860,7 @@ test_that("settings: adam_levels (#742): the sample's define_xml survives open a
   expect_identical(.study_adam_levels(s2$planner), "none")
   expect_identical(nrow(s2$planner$spec$study$adam_meta$codelists), 0L)
   # none written as it is: read back as none
-  s2$planner$study[["adam_levels"]] <- "none"
+  s2$planner <- .spec_set_study_value(s2$planner, c("settings", "adam_levels"), "none")
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_identical(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$adam_levels, "none")
   s3 <- suppressMessages(open_study("SAMPLE-01", home = home))
@@ -873,7 +873,7 @@ test_that("a study without settings: sd_missing keeps no such line", {
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   expect_identical(s$planner$study[["sd_missing"]], NA_character_)
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- .spec_set_rounding(s$planner, "r")
   s <- suppressMessages(save_study(s, home = home))
   expect_false(any(grepl("sd_missing", readLines(file.path(s$path, "study.yml")))))
 })
@@ -904,10 +904,10 @@ test_that("sd_missing set and then removed leaves no line", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
-  s$planner$study[["sd_missing"]] <- "NA"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "sd_missing"), "NA")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(yaml::read_yaml(file.path(s$path, "study.yml"))$settings$sd_missing, "NA")
-  s$planner$study[["sd_missing"]] <- NA_character_
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "sd_missing"), NULL)
   s <- suppressMessages(save_study(s, home = home))
   expect_false(any(grepl("sd_missing", readLines(file.path(s$path, "study.yml")))))
 })

@@ -183,7 +183,7 @@ test_that("a save keeps study.yml's unknown blocks, settings: keys and ai:; the 
   expect_true(all(pr$file == "study.yml"), info = paste(pr$file, collapse = ", "))
   expect_true(all(pr$severity == "warning"))
   # a change that rewrites study.yml: the writer's keys change, the others stay
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- .spec_set_rounding(s$planner, "r")
   s$meta$title <- "A new title"
   s <- suppressMessages(save_study(s))
   expect_identical(block_of(f)$title, "A new title")

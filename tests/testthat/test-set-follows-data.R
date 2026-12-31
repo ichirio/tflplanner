@@ -71,8 +71,7 @@ test_that("2-3-5: Undo puts the report's set back with its data's, a report rena
   s <- sf_study()
   id <- "T-14-1-1"
   # (the sample writes its header's text of the set itself: here the set's own)
-  tk <- s$planner$sheets$tokens
-  s$planner$sheets$tokens <- tk[!(tk$output_id %in% id & tk$name %in% "OUTPUT_POPULATION"), ]
+  s$planner <- .pgs_set_token(s$planner, id, "OUTPUT_POPULATION", NULL)
   tk <- .with_population_tokens(s$planner)$sheets$tokens
   expect_identical(tk$value[tk$output_id %in% id & tk$name %in% "OUTPUT_POPULATION"], "Safety Analysis Set")
   p <- sf_change(s$planner, id, NA)
