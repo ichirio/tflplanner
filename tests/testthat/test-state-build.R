@@ -416,16 +416,16 @@ test_that("8-4-3: an edit made while the files do not read is merged once they a
       session$flushReact()
       rv <- session$userData$rv
       expect_identical(rv$spec$status, "invalid", info = way)
-      rv$p <- .set_report_label(rv$p, "T-14-1-3", "Edited meanwhile")
+      edited <- way != "no copy kept"
+      # (with no copy of its SPEC nothing can be edited: refused before anything is typed away)
+      if (edited) rv$p <- .set_report_label(rv$p, "T-14-1-3", "Edited meanwhile") else
+        expect_error(.set_report_label(rv$p, "T-14-1-3", "Edited meanwhile"), "the report has no SPEC")
       session$flushReact()
       writeLines(c("# mended", y), f, useBytes = TRUE)
       session$setInputs(spec_reload = 1)
-      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
-      if (way == "no copy kept") {
-        expect_match(said[length(said)], "what was not saved has to be made again", fixed = TRUE)
-        expect_true(session$userData$dirty())
-      } else {
-        expect_false(identical(rv$spec$status, "invalid"), info = way)
+      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"] == "Edited meanwhile", edited, info = way)
+      expect_false(identical(rv$spec$status, "invalid"), info = way)
+      if (edited) {
         session$setInputs(save = 1)
         expect_false(session$userData$dirty(), info = way)
       }
