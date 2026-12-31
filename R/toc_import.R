@@ -352,9 +352,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
                       collapse = " "),
       stringsAsFactors = FALSE), "titles"))
   }
-  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
-                              unique(c(.study_keys$table, .study_keys$report))),
-                 error = function(e) NULL)
+  sp <- tryCatch(.report_rows_spec(x), error = function(e) NULL)
   function(id) {
     if (is.null(sp)) return(character())
     tryCatch(tflspec::tfl_report_tokens(sp, id), error = function(e) character())

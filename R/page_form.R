@@ -666,10 +666,8 @@ $(document).on('shiny:value', function(e) {
     .normalize_sheet(x0$sheets$titles, "titles"),
     .normalize_sheet(data.frame(output_id = id, line = "999",
                                 center = paste0("{", .pg_info_items, "}", collapse = " ")), "titles"))
-  dflt <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object(.with_population_tokens(x0), c(table_sheets(), report_sheets()),
-                 unique(c(.study_keys$table, .study_keys$report))), id),
-    error = function(e) list())
+  dflt <- tryCatch(tflspec::tfl_report_tokens(.report_rows_spec(x0), id),
+                   error = function(e) list())
   go <- function(where, label) shiny::tags$button(
     type = "button", class = "pg-act btn btn-link", `data-act` = "goto", `data-name` = where, label)
   field <- function(k, label) {
