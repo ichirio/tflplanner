@@ -55,9 +55,19 @@ speed_actions <- function(id, count, reset) {
 speed_md5 <- function(root) {
   f <- list.files(root, recursive = TRUE, all.files = TRUE)
   f <- f[grepl("^(spec|programs)/|^study\\.yml$", f) & !grepl("(^|/)\\.edited/|^spec/\\.rejected/", f)]
-  md5 <- stats::setNames(unname(tools::md5sum(file.path(root, f))), f)
+  # (without the day they were written: two saves may lie on both sides of midnight)
+  days <- paste(format(Sys.Date() - 0:1), collapse = "|")
+  md5 <- vapply(f, function(x) {
+    path <- file.path(root, x)
+    raw <- readBin(path, "raw", file.size(path))
+    if (any(raw == 0L)) return(unname(tools::md5sum(path)))
+    tmp <- tempfile()
+    on.exit(unlink(tmp))
+    writeLines(gsub(days, "DAY", rawToChar(raw), useBytes = TRUE), tmp, useBytes = TRUE)
+    unname(tools::md5sum(tmp))
+  }, "")
   yml <- readLines(file.path(root, "study.yml"), encoding = "UTF-8", warn = FALSE)
-  md5[["study.yml"]] <- paste(yml[!startsWith(yml, "updated:")], collapse = "\n")
+  md5[["study.yml"]] <- gsub(days, "DAY", paste(yml[!startsWith(yml, "updated:")], collapse = "\n"))
   # (a file kept for its comments is in a folder named by the time)
   names(md5) <- sub("^spec/[.]backup/comments-[0-9-]+/", "spec/.backup/comments/", names(md5))
   md5[order(names(md5))]

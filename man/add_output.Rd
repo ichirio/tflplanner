@@ -51,8 +51,8 @@ before it is sorted.  (A step that is the report's own code instead:
 \item{section}{The section of the TOC the report is under (its heading,
 "14.1 Demographics"); \code{NA}: from its ID's numbers.}
 
-\item{population}{The report's analysis set, a population_id (see
-\code{\link[=set_report_population]{set_report_population()}}, which also makes its analysis data).}
+\item{population}{The report's analysis set, a population_id, written as
+\code{\link[=set_report_population]{set_report_population()}} writes it.}
 
 \item{at}{Where the new report goes: \code{"natural"} (where its id sorts
 among the others) or \code{"end"}.}
