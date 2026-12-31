@@ -422,7 +422,7 @@ test_that("the levels and the settings that say they are applied come in with th
   # an edited copy comes in (a backup is made), then a define's levels are applied
   x <- readLines(file.path(before, "study.yml"))
   s0 <- open_study("LVK")
-  s0$planner$study[["rounding"]] <- "sas"
+  s0$planner <- .spec_set_rounding(s0$planner, "sas")
   suppressMessages(save_study(s0))
   bk <- basename(suppressMessages(import_spec_files("LVK", before))$backup)
   s1 <- open_study("LVK")
