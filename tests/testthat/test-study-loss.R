@@ -91,7 +91,7 @@ test_that("unregistering a study whose folder is out of reach keeps its history 
   expect_identical(r$path, normalizePath(moved, "/"))
   # (registering may add the state it found)
   expect_identical(setdiff(hist, list.files(file.path(.store_dir("UL", home), "history"))), character())
-  expect_identical(.read_draft("UL", home)$planner$outputs$description[1], "not saved yet")
+  expect_identical(.read_draft("UL", home, r$path)$planner$outputs$description[1], "not saved yet")
   expect_false(dir.exists(.kept_home_dir("UL", home)))
 })
 

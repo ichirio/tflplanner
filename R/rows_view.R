@@ -126,6 +126,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   hit <- .rv_kept$studies[[.rv_at(m)]]
   if (!identical(hit$key, m$key)) {
     hit <- .rv_tried(.rv_study_back(m$spec$study))
+    # (its page alone cannot be made, no copy of its series there: the rest)
+    if (is.null(hit$rows)) hit$rows <- .rv_tried(.rv_study_back(m$spec$study, setdiff(.rv_groups, "report")))$rows
     hit <- list(key = m$key, rows = .rv_study_rows(m$spec$study, hit$rows), said = hit$said)
     .rv_kept$studies[[.rv_at(m)]] <- NULL
     .rv_kept$studies <- utils::tail(c(.rv_kept$studies, stats::setNames(list(hit), .rv_at(m))), 4L)
@@ -133,12 +135,12 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   m$said <- hit$said
   m$study <- hit$rows
 }
-.rv_study_back <- function(st) {
+.rv_study_back <- function(st, groups = .rv_groups) {
   # (the defaults' page gives the report sheet's study row; their content and
   # the styles' give reports' rows only)
   if (!is.null(st$defaults)) st$defaults["content"] <- list(NULL)
   st$styles <- lapply(st$styles, function(l) { l["content"] <- list(NULL); l })
-  tflspec::tfl_sheets_from_spec(st, list())
+  tflspec::tfl_sheets_from_spec(st, list(), groups = c(groups, "study"))
 }
 .rv_study_rows <- function(st, back) {
   # the study's keys: where its files go is the layout's; study.yml's settings
@@ -157,10 +159,9 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   lf <- .empty_lf()
   given <- intersect(.lf_sheet_names, names(back$listing))
   lf[given] <- frames(given, back$listing, .normalize_lf_sheet)
-  code <- back$planner$setup_code[is.na(back$planner$output_id) | !nzchar(back$planner$output_id)]
   list(sheets = frames(.rv_sheet_names(), back$table, .normalize_sheet),
        ard = frames(names(.ard_sheets()), back$ard, function(d, s) .normalize_ard_sheet(d %||% data.frame(), s)),
-       lf = lf, study = study, setup = .renamed_calls(if (length(code)) code[[1L]] else NA_character_))
+       lf = lf, study = study, setup = .renamed_calls(as.character(st$study$setup %||% NA)))
 }
 
 # What tflspec's conversion `expr` gives, and what it said: its warnings and its
@@ -302,7 +303,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
       # (a report whose row cannot be made is on the list all the same)
       if (is.null(x$rows) && g == "report") {
         x$rows$outputs <- .empty_outputs()[NA_integer_, ]
-        x$rows$outputs$output_id <- id
+        x$rows$outputs[c("output_id", "description", "section")] <-
+          list(id, m$toc[[id]]$label %||% outputs[[id]]$label %||% NA_character_, m$toc[[id]]$section %||% NA_character_)
       }
       kept[[id]]$groups[g] <- list(x$rows)
       kept[[id]]$said[g] <- list(x$said)

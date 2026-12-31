@@ -185,7 +185,9 @@
 }
 # (whether the ARD definition holds: a table's program is written without it
 # when it does not, whichever report's rows stop it)
-.program_key_ard_ok <- function(p) !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL))
+.program_key_ard_ok <- function(p) {
+  .rv_once(.rv_made(p$spec), "ard_ok", !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
+}
 
 # The key as it was while the planner held its rows (.program_def_md5_old()): the
 # study's rows and the report's own of every sheet with it

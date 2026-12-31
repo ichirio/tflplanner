@@ -80,8 +80,11 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
   unlink(file.path(s$path, "spec"), recursive = TRUE)
   o <- suppressMessages(open_study("S1"))
   expect_identical(o$spec$status, "invalid")
-  expect_identical(o$planner$sheets, s$planner$sheets)
-  expect_identical(o$planner$outputs, s$planner$outputs)
+  # (its copy of the series is gone too: what a report's templates and the study's
+  # page give is not there; the list of the reports and the study's own are)
+  expect_identical(o$planner$outputs[c("output_id", "description")], s$planner$outputs[c("output_id", "description")])
+  expect_identical(sheet_rows(o$planner, "codelists", NA), sheet_rows(s$planner, "codelists", NA))
+  expect_identical(o$planner$spec$outputs, s$planner$spec$outputs)
   expect_identical(o$planner$setup, s$planner$setup)
   expect_identical(o$planner$study, s$planner$study)
   expect_equal(o$meta$title, "Title")
@@ -110,7 +113,7 @@ test_that("an existing folder is registered from its workbooks", {
 
   r <- open_study(s$path)                         # registers it
   expect_equal(nrow(list_studies()), 1)
-  expect_identical(r$planner$sheets, s$planner$sheets)
+  expect_identical(as.list(r$planner$sheets), as.list(s$planner$sheets))
 
   # a moved folder is followed when opened from where it is
   to <- file.path(dirname(s$path), "moved")
