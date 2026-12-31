@@ -94,7 +94,13 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 # TOC's order (then those it has not), what every row depends on beside the
 # report, and what readers asked for so far
 .rv_made <- function(spec) {
-  for (m in .rv_kept$made) if (identical(m$spec, spec)) return(m)
+  for (k in seq_along(.rv_kept$made)) {
+    m <- .rv_kept$made[[k]]
+    if (identical(m$spec, spec)) {
+      if (k > 1L) .rv_kept$made <- c(list(m), .rv_kept$made[-k])
+      return(m)
+    }
+  }
   m <- new.env(parent = emptyenv())
   m$spec <- spec
   m$rows <- list()

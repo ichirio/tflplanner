@@ -240,9 +240,8 @@
   ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
   o <- tflspec::tfl_output("PART", "table", content = it$own,
                            template = if (!is.null(ser)) list(name = paste0(ser, c("/page_standard", "/style_table"))))
-  back <- tryCatch(
-    .rv_sheets(.spec_study_lean(x$spec$study), .sheets_expand(x$spec$study, list(PART = o)), groups = "content"),
-    error = function(e) NULL)
+  back <- .rv_tried(tflspec::tfl_sheets_from_spec(.spec_study_lean(x$spec$study), .sheets_expand(x$spec$study, list(PART = o)),
+                                                  groups = c("content", "codelists")))$rows
   out <- list()
   for (s in intersect(table_sheets(), names(back$table))) {
     d <- .normalize_sheet(back$table[[s]], s)
@@ -253,7 +252,7 @@
 }
 
 # ... one sheet's rows of it, as sheet_rows() gives a report's (no row: the
-# planner's sheet with none)
+# sheet's columns with none)
 .part_sheet_rows <- function(x, sheet, part_id) {
   v <- .part_sheets(x, part_id)[[sheet]]
   if (is.null(v) || !nrow(v)) return(sheet_rows(x, sheet, NA)[0L, , drop = FALSE])

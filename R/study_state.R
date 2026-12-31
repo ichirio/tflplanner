@@ -52,8 +52,9 @@
 # The md5 follows the study's definition only: not R's version (the
 # serialization's header, which names it, is left out), not the packages'.
 # (Beside the programs, not in their banners: a program's file changes only
-# when its code does -- a run's md5 of it stays the run's.)
-.program_def_md5 <- function(p, id) .program_md5_of(.program_key(p, id))
+# when its code does -- a run's md5 of it stays the run's.
+# "2:" says which key it is of: a record without it is one of before)
+.program_def_md5 <- function(p, id) paste0("2:", .program_md5_of(.program_key(p, id)))
 .program_md5_of <- function(key) {
   b <- serialize(list(key, .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
@@ -108,13 +109,13 @@
 }
 # (whether a program's record is for this checksum and definition; `def_old`,
 # the definitions of before -- .program_def_md5_old() -- are worked out only
-# when the record is not today's, which is then written)
+# for a record of before, which is then written as today's)
 .program_def_current <- function(f, chk, def, def_old = NULL) {
   x <- .program_defs(dirname(f))
   k <- match(basename(f), x$program)
   if (is.na(k) || is.na(chk) || !identical(x$checksum[k], chk)) return(FALSE)
   if (identical(x$definition[k], def)) return(TRUE)
-  old <- x$definition[k] %in% def_old
+  old <- !startsWith(x$definition[k], "2:") && x$definition[k] %in% def_old
   if (old) .program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f)))
   old
 }

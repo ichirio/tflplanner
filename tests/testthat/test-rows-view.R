@@ -246,13 +246,13 @@ test_that("a contradiction in a report's analyses is refused at the edit and sai
   p <- s$planner
   o <- p$spec$outputs[["X-9"]]
   bad <- list(
-    list(o$analysis[[1L]], c(o$analysis[[2L]], list(name = "x"))),
-    list(o$analysis[[1L]], modifyList(o$analysis[[2L]], list(label = list(a = list(1, 2))))),
-    list(o$analysis[[1L]], modifyList(o$analysis[[2L]], list(analysis_ids = list(SEX = "Q")))))
+    list(o$ard$analyses[[1L]], c(o$ard$analyses[[2L]], list(name = "x"))),
+    list(o$ard$analyses[[1L]], modifyList(o$ard$analyses[[2L]], list(label = list(a = list(1, 2))))),
+    list(o$ard$analyses[[1L]], modifyList(o$ard$analyses[[2L]], list(analysis_ids = list(SEX = "Q")))))
   why <- c("on a nested item", "is a map of single values", "is a map of its variables")
   for (k in seq_along(bad)) {
     x <- o
-    x$analysis <- bad[[k]]
+    x$ard$analyses <- bad[[k]]
     expect_error(.spec_set_report(p, "X-9", x), why[k])
   }
   # the same written into the file by hand: a problem of the study, as before
@@ -263,7 +263,7 @@ test_that("a contradiction in a report's analyses is refused at the edit and sai
   expect_identical(s2$spec$status, "invalid")
   expect_match(paste(s2$spec$problems$message, collapse = " "), why[1L])
   # rows asked for all the same: none of that report's, the others' there
-  p$spec$outputs[["X-9"]]$analysis <- bad[[1L]]
+  p$spec$outputs[["X-9"]]$ard$analyses <- bad[[1L]]
   expect_identical(nrow(ard_rows(p, "analyses", "X-9")), 0L)
   expect_gt(nrow(p$ard$analyses), 50L)
   expect_true("X-9" %in% p$outputs$output_id)
