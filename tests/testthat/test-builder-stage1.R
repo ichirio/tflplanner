@@ -495,7 +495,7 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     expect_identical(rv$p, p_before)
     # an edit of the report: drawn anew, a number of its own
     p2 <- rv$p
-    p2$outputs$description[p2$outputs$output_id == "T-A"] <- "Another title"
+    p2 <- .set_report_label(p2, "T-A", "Another title")
     rv$p <- p2
     back("T-B")
     back("T-A")

@@ -155,7 +155,7 @@ test_that("3-7-3-2: no key of an analysis is lost in a stack: the parent's, insi
   given <- function(cn, v, ids = c("CONT", "CAT")) {
     x <- stack_planner()
     x <- set_ard_rows(x, "analysis_data", "T1", data.frame(data_id = "adsl_saf", from = "ADSL", population_id = "SAF"))
-    x$ard$records <- data.frame(record_id = "REC", dataset = "ADSL", where = "AGE > 2")
+    x <- set_ard_rows(x, "records", "", data.frame(record_id = "REC", dataset = "ADSL", where = "AGE > 2"))
     a <- ard_rows(x, "analyses", "T1")
     a$output_id <- NULL
     i <- a$analysis_id %in% ids

@@ -148,11 +148,11 @@ test_that("a function is tried on the study's data as the ARD programs make it",
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADLB, file.path(s$path, "data/adam/adlb.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
     dataset = c("ADSL", "ADLB"), level = "adam",
-    path = c("data/adam/adsl.rds", "data/adam/adlb.rds")), "datasets")
-  s$planner$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""), "populations")
+    path = c("data/adam/adsl.rds", "data/adam/adlb.rds")))
+  s$planner <- set_ard_rows(s$planner, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
   s <- use_company_ard_function(s, "ard_cv")
   save_study(s)
   # ADLB has no SAFFL: its subjects are those of the analysis set (ADSL's)

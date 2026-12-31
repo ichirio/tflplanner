@@ -137,9 +137,7 @@ test_that("a card's label is the meaning and the verb; an argument's the meaning
 test_that("read and written back unchanged, the sheets stay as they are", {
   skip_on_cran()
   p <- add_output(new_planner(), "DM")
-  p$sheets$tables <- .normalize_sheet(data.frame(
-    output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
-  p <- rows_planner(p)
+  p <- .spec_set_item(p, "DM", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   m <- ard_meta(cards::ard_stack(
     cards::ADSL, .by = TRT01A,
     cards::ard_continuous(variables = AGE),
