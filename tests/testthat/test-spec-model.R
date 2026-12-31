@@ -473,7 +473,7 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   # (said once, in study_setup.R's common section, which every program
   # sources; no report's program)
   expect_true(any(grepl("rtfreporter.rounding = \"r\"",
-                        study_setup_code(list(), study = .study_rounding_source(q)),
+                        study_setup_code(list(), study = .setup_catalog_used(q$spec$study, q)),
                         fixed = TRUE)))
   expect_false(any(grepl("rounding = \"r\"", program_code(q, "T-14-3-1"), fixed = TRUE)))
   # back to sas: the files as they were (the sample's options.yml as the writer writes it)
@@ -521,7 +521,7 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   expect_identical(.forced_rounding(n), tflspec::.rounding_default())
   expect_null(n$spec$study$options$rounding)
   expect_true(any(grepl(sprintf("rtfreporter.rounding = \"%s\"", tflspec::.rounding_default()),
-                        study_setup_code(list(), study = .study_rounding_source(n)), fixed = TRUE)))
+                        study_setup_code(list(), study = .setup_catalog_used(n$spec$study, n)), fixed = TRUE)))
   # only sas or r
   expect_error(.spec_set_rounding(p, "iec60559"), "\"sas\" or \"r\"")
   # saved and opened again: the rounding read back, study.yml without it
