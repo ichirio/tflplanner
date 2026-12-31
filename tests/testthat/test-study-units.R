@@ -82,7 +82,7 @@ test_that("a report added, one taken out and the list's order come over; both or
 test_that("a report's entry and file are answered together", {
   s <- .un_study()
   mine <- s
-  mine$planner$outputs$description[mine$planner$outputs$output_id == dm] <- "Mine"
+  mine$planner <- .set_report_label(mine$planner, dm, "Mine")
   base <- .study_units(s)
   now <- base
   k <- paste0("entry:", dm)
@@ -243,7 +243,7 @@ test_that("what is unsaved: units, the page and series edits, the series copy's 
   expect_true(.unsaved(e, s))
   e$planner <- .spec_set_output(e$planner, dm, s$planner$spec$outputs[[dm]])
   local_mocked_bindings(.spec_bridge_run = function(...) stop("the spec was worked out"))
-  e$planner$outputs$description[1L] <- "typed"
+  e$planner <- .set_report_label(e$planner, e$planner$outputs$output_id[1L], "typed")
   expect_true(.unsaved(e, s))
 })
 

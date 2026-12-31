@@ -179,7 +179,7 @@ test_that("a file of the copy copied again in the app is taken in, unsaved chang
     session$flushReact()
     expect_true(any(grepl("conf.level = 0.9)", scr_rows(list(planner = rv$p))$code, fixed = TRUE)))
     p <- rv$p
-    p$outputs$description <- "Another title"
+    for (i in output_ids(p)) p <- .set_report_label(p, i, "Another title")
     rv$p <- p
     session$flushReact()
     session$setInputs(series_recopy = list(key = "tflspec_v1/t_response"))
@@ -212,7 +212,7 @@ test_that("what the app itself writes into the copy is no change made outside: t
     rv <- session$userData$rv
     session$setInputs(nav = "make", target = scr_id, step = "page")
     p <- rv$p
-    p$outputs$description <- "Another title"
+    for (i in output_ids(p)) p <- .set_report_label(p, i, "Another title")
     rv$p <- p
     session$flushReact()
     session$setInputs(pg_copy_series = 1)
@@ -268,7 +268,7 @@ test_that("a study open while another session saved a value of the copy: its sav
   a$planner$series_edits <- list(tflspec_v1 = list(conf_level = "0.9"))
   suppressMessages(save_study(a))
   mine <- s
-  mine$planner$outputs$description <- "Another title"
+  for (i in output_ids(mine$planner)) mine$planner <- .set_report_label(mine$planner, i, "Another title")
   b <- suppressMessages(save_study(mine, base = s))
   expect_identical(b$planner$outputs$description, "Another title")
   expect_match(scr_code(b, "ard"), "conf.level = 0.9)", fixed = TRUE)

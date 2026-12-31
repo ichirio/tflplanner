@@ -34,7 +34,7 @@ test_that("files that do not read: the card, no save, write back", {
     expect_match(h, "spec_writeback", fixed = TRUE)
     # a save stops: nothing written, the fingerprints as they were
     before <- .read_state("SA-1")$files
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$setInputs(save = 1)
     expect_identical(.read_state("SA-1")$files, before)
     # written back from the last save: the study reads, the change unsaved
@@ -55,7 +55,7 @@ test_that("written back with unsaved changes, then saved: what another session s
     # another session: T-2's description, and a report of its own
     b <- suppressMessages(open_study("SA-1"))
     base <- b
-    b$planner$outputs$description[2] <- "theirs"
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[2], "theirs")
     b$planner <- add_output(b$planner, "T-3", type = "table", description = "their own")
     suppressMessages(save_study(b, base = base))
     # a file changed in an editor stops the save; written back from the last save
@@ -73,9 +73,9 @@ test_that("written back with unsaved changes, then saved: what another session s
     expect_identical(rv$p$outputs$output_id, now$output_id)
 
     # the same thing changed by both: the save stops, theirs stays
-    rv$p$outputs$description[1] <- "mine again"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "mine again")
     b <- base <- suppressMessages(open_study("SA-1"))
-    b$planner$outputs$description[1] <- "theirs again"
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[1], "theirs again")
     suppressMessages(save_study(b, base = base))
     set_title(s$path, "From the file again")
     session$setInputs(save = 3)
@@ -93,7 +93,7 @@ test_that("Reading the definition files again takes them in, unsaved changes mer
     rv <- session$userData$rv
     expect_identical(rv$spec$status, "same")
     # an unsaved change of another part, then an edit of the file
-    rv$p$outputs$description[2] <- "mine"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[2], "mine")
     set_title(s$path, "From the file")
     session$setInputs(spec_reload = 1)
     expect_identical(rv$spec$status, "adopted")
@@ -158,7 +158,7 @@ test_that("a draft made before the files changed is merged on open", {
   home <- local_home()
   s <- spec_app_study()
   d <- open_study("SA-1")
-  d$planner$outputs$description[2] <- "drafted"
+  d$planner <- .set_report_label(d$planner, d$planner$outputs$output_id[2], "drafted")
   .write_draft(d)
   set_title(s$path, "Edited while closed")
   shiny::testServer(server_for("SA-1"), {

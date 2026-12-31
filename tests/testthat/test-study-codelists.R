@@ -346,7 +346,9 @@ test_that("the ARS reads a report's own lists: a condition on a label stops", {
   s <- cl_study("CL13")
   p <- s$planner
   i <- which(p$ard$analyses$output_id == "DM3" & p$ard$analyses$analysis_id == "AGE")
-  p$ard$analyses$where[i] <- "SEX == \"OwnF\""
+  a <- ard_rows(p, "analyses", "")
+  a$where[i] <- "SEX == \"OwnF\""
+  p <- set_ard_rows(p, "analyses", "", a)
   s$planner <- p
   # (OwnF is DM3's own label of F)
   expect_error(.ars_build(s), "SEX: write \"F\" for \"OwnF\"", fixed = TRUE)

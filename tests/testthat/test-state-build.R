@@ -87,7 +87,7 @@ test_that("8-4-8, 8-4-3: unsaved changes made with another build are kept, on th
   n <- .sb_n(.sb_open(x), x$id)
   # the view's alone (the draft has no spec), a template's argument, and both
   text <- function(p) {
-    p$outputs$description[p$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+    p <- .set_report_label(p, "T-14-1-2", "Left unsaved")
     p
   }
   for (e in list(list(text = TRUE, arg = FALSE), list(text = FALSE, arg = TRUE), list(text = TRUE, arg = TRUE))) {
@@ -148,7 +148,7 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
   # out, the question still there: an app closed then had lost the changes)
   x <- .sb_study()
   s <- .sb_open(x)
-  s$planner$outputs$description[s$planner$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+  s$planner <- .set_report_label(s$planner, "T-14-1-2", "Left unsaved")
   .write_draft(s, x$home)
   # the same report's label changed by hand in the report list's file
   f <- file.path(x$path, "spec", "toc.yml")
@@ -269,7 +269,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
   s <- .sb_open(x)
   expect_identical(s$spec$status, "invalid")
   mine <- s
-  mine$planner$outputs$description[1L] <- "Edited"
+  mine$planner <- .set_report_label(mine$planner, mine$planner$outputs$output_id[1L], "Edited")
   e <- tryCatch(suppressMessages(save_study(mine, home = x$home, base = s)), error = identity)
   expect_s3_class(e, "tflplanner_spec_invalid")
   expect_match(conditionMessage(e), "gone_arg", fixed = TRUE)
@@ -281,7 +281,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
     session$flushReact()
     rv <- session$userData$rv
     p <- rv$p
-    p$outputs$description[1L] <- "Edited"
+    p <- .set_report_label(p, p$outputs$output_id[1L], "Edited")
     rv$p <- p
     session$flushReact()
     shown <<- character()
@@ -293,7 +293,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
   # the file put right and read again: saved
   writeLines(y, file.path(x$path, r), useBytes = TRUE)
   s <- suppressMessages(reload_from_spec("SAMPLE-01", home = x$home))
-  s$planner$outputs$description[1L] <- "Edited"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1L], "Edited")
   s <- suppressMessages(save_study(s, home = x$home))
   expect_identical(.sb_open(x)$planner$outputs$description[1L], "Edited")
 })
@@ -382,7 +382,7 @@ test_that("8-4-3: an edit made while the files do not read: the changes of befor
     session$flushReact()
     rv <- session$userData$rv
     p <- rv$p
-    p$outputs$description[1L] <- "Edited meanwhile"
+    p <- .set_report_label(p, p$outputs$output_id[1L], "Edited meanwhile")
     rv$p <- p
     session$elapse(5000)
   }))

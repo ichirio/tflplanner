@@ -30,9 +30,14 @@ test_that("a template card shows the .xpt's columns once data.yml points at it (
   p <- s$planner
   i <- toupper(p$ard$datasets$dataset) == "ADSL"
   xpt <- p$ard$datasets$path[i]
-  p$ard$datasets$path[i] <- sub("[.]xpt$", ".rds", xpt)
+  path_of <- function(p, v) {
+    d <- ard_rows(p, "datasets", "")
+    d$path[i] <- v
+    set_ard_rows(p, "datasets", "", d)
+  }
+  p <- path_of(p, sub("[.]xpt$", ".rds", xpt))
   expect_null(.tpl_data_cols(s$path, p)$ADSL)
   # pointed at the .xpt: its columns
-  p$ard$datasets$path[i] <- xpt
+  p <- path_of(p, xpt)
   expect_true(all(c("USUBJID", "SEX", "AGE") %in% names(.tpl_data_cols(s$path, p)$ADSL)))
 })

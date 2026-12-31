@@ -29,7 +29,7 @@ test_that("a file without spec_version, nothing changed: not written, no notice 
   # (only a report is changed: its title)
   p <- s$planner
   id <- p$outputs$output_id[1L]
-  p$outputs$description[1L] <- "An edited description"
+  p <- .set_report_label(p, p$outputs$output_id[1L], "An edited description")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = k$home))
   # (the toc has the changed report's own entry: the other three as they were)
