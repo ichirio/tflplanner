@@ -642,8 +642,12 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
       # (rows with conditions are cell_rows(): its rows are its arguments)
       call <- inherits(pc[[v]], "tfl_call")
       old <- if (call) pc[[v]]$args else pc[[v]]
-      keep <- if (is.list(old) && !is.null(names(old)) && all(nzchar(names(old)))) old else list()
-      rows <- c(keep[!names(keep) %in% names(rows)], rows)
+      # (a format with no row name has no place beside named rows: said, not replaced)
+      if (length(old) && (is.null(names(old)) || !all(nzchar(names(old))))) {
+        stop(sprintf(tr("%s has a format without a row name, so no rows can be added to it. Give it a row name first."), v),
+             call. = FALSE)
+      }
+      rows <- c(old[!names(old) %in% names(rows)], rows)
       if (call) pc[[v]]$args <- rows else pc[[v]] <- rows
     }
     return(.spec_set_item(x, output_id, "plan_cells", pc, changes_only = TRUE))

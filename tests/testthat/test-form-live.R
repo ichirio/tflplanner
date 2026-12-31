@@ -236,6 +236,14 @@ test_that("Undo of a form: an analysis that took the ID the form gave up stays",
   expect_identical(.form_object_back(now, x0, x1), now)
 })
 
+test_that("Undo of a form keeps a dataset added to the study's catalogue meanwhile", {
+  ds <- function(name, label) list(dataset = name, label = label)
+  x0 <- list(ds("ADSL", "Subjects"))
+  x1 <- list(ds("ADSL", "Subject level"))
+  now <- c(x1, list(ds("ADAE", "Events")))
+  expect_identical(.form_object_back(now, x0, x1), list(ds("ADSL", "Subjects"), ds("ADAE", "Events")))
+})
+
 test_that("Undo in the analysis form has the steps of the report shown, not those of a report or study before", {
   skip_on_cran()
   skip_if_not_installed("cards")
