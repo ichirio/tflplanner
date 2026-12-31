@@ -113,9 +113,9 @@ test_that("a token added and removed from the form; the veil only for the user's
 
 test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set; a row wins", {
   p <- add_output(new_planner(), "T1")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = 'SAFFL == "Y"'), "populations")
-  p <- set_report_population(rows_planner(p), "T1", "SAF")
+  p <- set_ard_rows(p, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = 'SAFFL == "Y"'))
+  p <- set_report_population(p, "T1", "SAF")
   q <- .with_population_tokens(p)
   expect_identical(page_tokens(q, "T1")$value, .pop_label(p, "SAF"))
   # not written to the planner's sheets
@@ -124,8 +124,7 @@ test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set
   r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_POPULATION", "Safety Analysis Set"))
   expect_identical(page_tokens(r, "T1")$value, "Safety Analysis Set")
   # the report's tokens as the program has them
-  p$sheets$header <- .normalize_sheet(data.frame(output_id = NA, line = "1",
-                                                 center = "({OUTPUT_POPULATION})"), "header")
+  p <- .pgs_set_line(p, NA, "header", "first:1", center = "({OUTPUT_POPULATION})")
   tok <- tflspec::tfl_report_tokens(.spec_object_last(p, c(table_sheets(), report_sheets()),
                                                       unique(c(.study_keys$table, .study_keys$report))), "T1")
   expect_identical(tok[["OUTPUT_POPULATION"]], .pop_label(p, "SAF"))

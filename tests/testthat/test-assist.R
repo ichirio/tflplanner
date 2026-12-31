@@ -171,7 +171,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
   adsl$SEX <- factor(adsl$SEX, levels = c("M", "F"))
   attr(adsl$SEX, "label") <- "Sex at birth"
   saveRDS(adsl, file.path(s$path, "data", "adam", "adsl.rds"))
-  s$planner$outputs$process_code <- NA
+  s$planner <- set_report_process_code(s$planner, "DM", NA)
   s$planner <- set_step_code(s$planner, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
@@ -183,13 +183,13 @@ test_that("fetch_ard() runs the data part from the study folder", {
   expect_equal(m$variables$levels, "M | F")                # the factor
   expect_equal(m$variables$label, "Sex at birth")
 
-  s$planner$outputs$process_code <- "data <- stop('rework failed')"
+  s$planner <- set_report_process_code(s$planner, "DM", "data <- stop('rework failed')")
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "ard")
   expect_match(m$error, "rework failed")
   expect_equal(m$variables$variable, "SEX")
   # a Rework that leaves no `data` is the error, as the program says it
-  s$planner$outputs$process_code <- "ard <- ard"
+  s$planner <- set_report_process_code(s$planner, "DM", "ard <- ard")
   m <- fetch_ard(s, "DM")
   expect_match(m$error, "the data.steps leave no `data`", fixed = TRUE)
   expect_match(m$error, "tflplanner: the definition of DM does not hold: ", fixed = TRUE)

@@ -159,8 +159,8 @@ test_that("the study's own settings and the ADaM levels row change study.yml alo
   speed_define(s)
   p1 <- .adam_levels_apply(s$planner, "data/adam/define.xml", s$path, t = identity)
   p2 <- .adam_levels_clear(p1, s$path)
-  p2$study[["treatment"]] <- "TRT01A"
-  p2$study[["sd_missing"]] <- "-"
+  p2 <- .spec_set_study_value(p2, c("settings", "treatment"), "TRT01A")
+  p2 <- .spec_set_study_value(p2, c("settings", "sd_missing"), "-")
   b1 <- .planner_body(p1)
   b2 <- .planner_body(p2)
   expect_false(identical(b1, b2))

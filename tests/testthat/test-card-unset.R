@@ -452,10 +452,10 @@ test_that("the review reads a page value's (none), in either language, as no val
   bad <- function(r) r$message[grepl("must be a number", r$message, fixed = TRUE)]
   expect_length(bad(review_problems(p)), 0L)
   # (the word as typed on a Japanese screen)
-  p$sheets$page$margin_top_in[p$sheets$page$output_id %in% "T-14-3-1"] <- tr("(none)", "ja")
+  p <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_top_in", tr("(none)", "ja"))
   expect_length(bad(review_problems(p)), 0L)
   # a value that is no number is still said
-  p$sheets$page$margin_top_in[p$sheets$page$output_id %in% "T-14-3-1"] <- "wide"
+  p <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_top_in", "wide")
   expect_length(bad(review_problems(p)), 1L)
 })
 
