@@ -730,7 +730,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   ds <- attr(spec, "datasets")
   ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id]
   if (length(ds)) {
-    x <- .set_toc_key(x, "datasets", lapply(ds, function(v) as.list(.split_bar(v))))
+    # (a report whose TOC names none: no key)
+    x <- .set_toc_key(x, "datasets", lapply(ds, function(v) if (length(v <- .split_bar(v))) as.list(v)))
     new_ids <- rep$output_id[rep$status == "new"]
     for (id in intersect(names(ds), new_ids)) {
       v <- .split_bar(ds[[id]])

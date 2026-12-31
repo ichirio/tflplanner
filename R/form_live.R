@@ -135,13 +135,16 @@
   if (identical(x0, x1)) return(now)
   if (identical(now, x1)) return(x0)
   map <- function(x) is.null(x) || (is.list(x) && !is.null(names(x)) && !inherits(x, c("tfl_r", "tfl_unset")))
-  items <- function(x) is.null(x) || (is.list(x) && is.null(names(x)) && !anyNA(vapply(x, .item_id, "")))
+  # (an item's name: its `id:`; a dataset of the study's catalogue, its `dataset:`)
+  ids <- function(x) vapply(x %||% list(), function(e) {
+    if (is.na(i <- .item_id(e)) && is.list(e) && is.character(e[["dataset"]])) e[["dataset"]][1L] else i
+  }, "")
+  items <- function(x) is.null(x) || (is.list(x) && is.null(names(x)) && !anyNA(ids(x)) && !anyDuplicated(ids(x)))
   if (!is.null(now) && map(now) && map(x0) && map(x1)) {
     for (k in union(names(x0), names(x1))) {
       if (!identical(x0[[k]], x1[[k]])) now[[k]] <- .form_object_back(now[[k]], x0[[k]], x1[[k]])
     }
   } else if (!is.null(now) && items(now) && items(x0) && items(x1)) {
-    ids <- function(x) vapply(x %||% list(), .item_id, "")
     i0 <- ids(x0)
     i1 <- ids(x1)
     # (an id the form gave up is another item's now: nothing is put over it)

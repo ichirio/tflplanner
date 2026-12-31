@@ -47,7 +47,7 @@ test_that("the continued title of a table's later pages: written, in the program
   before <- readBin(f, "raw", 1e6)
   pf_run(x$s, id, function(do) {
     expect_match(do$form(), 'data-arg="cont_title"', fixed = TRUE)
-    # (no field for what changes nothing in a report of one table, or stops its program)
+    # (one table with none of these in its file: no field for them)
     for (a in c("page_break", "space_before", "first_rows")) {
       expect_false(grepl(paste0('data-arg="', a, '"'), do$form(), fixed = TRUE), info = a)
     }
@@ -120,7 +120,7 @@ test_that("Study standard: the study's own values to insert are added, changed a
   expect_identical(readBin(f, "raw", 1e6), before)
 })
 
-test_that("a key no field shows stays when the form is edited beside it", {
+test_that("keys of the file stay when the form is edited beside them", {
   skip_on_cran()
   x <- pf_study()
   id <- "T-14-1-1"
@@ -144,6 +144,7 @@ test_that("a key no field shows stays when the form is edited beside it", {
   x$s <- s
   x$s$planner <- pf_again(x)
   pf_run(x$s, id, function(do) {
+    for (a in .pgs_flow_keys) expect_match(do$form(), paste0('data-arg="', a, '"'), fixed = TRUE)
     do$edit("arg", "A4", fn = "rtf_page", arg = "paper_size")
     do$edit("arg", "TRUE", fn = "rtf_tables", arg = "auto_title")
     do$save()
@@ -204,4 +205,153 @@ test_that("Study standard: the study's file names are set, in the study's file a
   p <- pf_again(x)
   expect_identical(p$spec$study$study$settings$file, "{output_id}.rtf")
   expect_identical(report_info(p, id)$program, paste0(id, ".R"))
+})
+
+test_that("a report of several objects: each object's place on the page, never first_rows with a new page", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  s <- x$s
+  o <- s$planner$spec$outputs[[id]]
+  items <- o$content
+  o$content <- list(tflspec::tfl_plot("first", items, input = "ard", form = "map"),
+                    tflspec::tfl_plot("again", items, input = "ard", form = "map"))
+  o$page$layout <- list(list(object = "first"), list(object = "again"))
+  s$planner <- .spec_set_output(s$planner, id, o)
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  before <- readBin(f, "raw", 1e6)
+  x$s <- s
+  x$s$planner <- pf_again(x)
+  input_of <- function(html, object, arg) {
+    m <- regmatches(html, gregexpr("<(input|select)[^>]*>", html))[[1L]]
+    m[grepl(sprintf('data-arg="%s"', arg), m, fixed = TRUE) &
+        grepl(sprintf('data-name="%s"', object), m, fixed = TRUE)]
+  }
+  row <- function(do, arg, value) do$edit("row", value, name = "again", arg = arg)
+  pf_run(x$s, id, function(do) {
+    html <- do$form()
+    # (the first object always starts a page: nothing to set there but the title)
+    for (a in .pgs_flow_keys) expect_length(input_of(html, "first", a), 0)
+    expect_length(input_of(html, "first", "cont_title"), 1)
+    for (a in c(.pgs_flow_keys, "cont_title")) expect_length(input_of(html, "again", a), 1)
+    # (rtf_tables: cont_title is not read of a layout: no field without a value)
+    expect_false(grepl('data-fn="rtf_tables" data-arg="cont_title"', html, fixed = TRUE))
+    expect_match(input_of(html, "again", "first_rows"), "disabled", fixed = TRUE)
+    html <- row(do, "page_break", "FALSE")
+    expect_no_match(input_of(html, "again", "first_rows"), "disabled", fixed = TRUE)
+    # (a number rtf_tables() refuses is not written)
+    row(do, "first_rows", "0")
+    expect_null(do$planner()$spec$outputs[[id]]$page$layout[[2L]]$first_rows)
+    html <- row(do, "first_rows", "3")
+    # ... and with it set a new page cannot be chosen
+    expect_match(html, '<option value="TRUE" disabled>', fixed = TRUE)
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(p$spec$outputs[[id]]$page$layout[[2L]],
+                   list(object = "again", page_break = FALSE, first_rows = 3L))
+  prog <- paste(readLines(file.path(x$s$path, study_layout()[["programs_tfl"]], report_info(p, id)$program)), collapse = "\n")
+  expect_match(prog, "page_break = FALSE", fixed = TRUE)
+  expect_match(prog, "first_rows = 3", fixed = TRUE)
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    row(do, "first_rows", "")
+    row(do, "page_break", "")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("a table's own place on the page: its fields where the file says them, locked together", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  s <- x$s
+  o <- s$planner$spec$outputs[[id]]
+  o$page$rtf_tables <- list(first_rows = 12L)
+  s$planner <- .spec_set_output(s$planner, id, o, page_only = TRUE)
+  html <- as.character(.page_form_ui(s$planner, id, identity))
+  expect_match(html, 'data-arg="page_break"', fixed = TRUE)
+  expect_false(grepl('data-arg="space_before"', html, fixed = TRUE))
+  # (the file has the pair that stops the program: said, and only FALSE to choose)
+  expect_match(html, "first_rows with a new page stops the program", fixed = TRUE)
+  expect_match(html, '<option value="TRUE" disabled>', fixed = TRUE)
+})
+
+test_that("a band's lines change places with their cells and height; not with a line not written here", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  s <- x$s
+  p <- set_page_line(s$planner, id, "footnotes", "1", left = "one")
+  p <- set_page_line(p, id, "footnotes", "2", center = "two")
+  p <- .pgs_set_line_height(p, id, "footnotes", "2", 300L)
+  s$planner <- p
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  before <- readBin(f, "raw", 1e6)
+  x$s <- s
+  x$s$planner <- pf_again(x)
+  lines <- function(p) .pgs_lines(.pgs_spec(p), id, "footnotes")
+  own <- function(p) .pgs_layers(.pgs_spec(p), id)$own$footnotes
+  # (a line of the study standard: its buttons say why they do nothing)
+  d <- .pgs_lines(.pgs_spec(x$s$planner), id, "header")
+  expect_match(.pgs_no_move(d, 2L, -1L), "not written here", fixed = TRUE)
+  expect_match(.pgs_no_move(lines(x$s$planner), 1L, -1L), "No line to change places with", fixed = TRUE)
+  pf_run(x$s, id, function(do) {
+    html <- do$form()
+    expect_match(html, 'data-act="down" title="Move the line down" data-band="footnotes" data-line="1"', fixed = TRUE)
+    expect_false(grepl('data-act="up" title="Move the line up" data-band="footnotes" data-line="1"', html, fixed = TRUE))
+    expect_false(grepl('data-act="down" title="Move the line down" data-band="header"', html, fixed = TRUE))
+    do$act("down", band = "footnotes", line = "1")
+    expect_identical(lines(do$planner())$center, c("two", NA))
+    expect_identical(lines(do$planner())$left, c(NA, "one"))
+    expect_identical(own(do$planner())[["1"]]$row_height_twips, 300L)
+    expect_null(own(do$planner())[["2"]]$row_height_twips)
+    do$act("up", band = "footnotes", line = "2")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+  # a line's own height: its field, in the program, taken back
+  pf_run(x$s, id, function(do) {
+    html <- do$edit("height", "-1", band = "footnotes", line = "1")
+    expect_null(own(do$planner())[["1"]]$row_height_twips)
+    do$edit("height", "400", band = "footnotes", line = "1")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(own(p)[["1"]], list(left = "one", row_height_twips = 400L))
+  prog <- paste(readLines(file.path(x$s$path, study_layout()[["programs_tfl"]], report_info(p, id)$program)), collapse = "\n")
+  expect_match(prog, "row_height_twips = 400", fixed = TRUE)
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    do$edit("height", "", band = "footnotes", line = "1")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("lines that cover the study standard's: moved, nothing of the covered line comes through", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  p <- x$s$planner
+  lines <- function(p) .pgs_lines(.pgs_spec(p), id, "header")
+  was <- lines(p)
+  # (Change here on the first two lines of the standard's header)
+  for (k in 1:2) p <- .pgs_set_line(p, id, "header", was$line[k], was$left[k], was$center[k], was$right[k])
+  p <- .pgs_move_line(p, id, "header", was$line[1L], 1L)
+  now <- lines(p)
+  cells <- c("left", "center", "right")
+  expect_identical(now$line, was$line)
+  expect_identical(unlist(now[1L, cells]), unlist(was[2L, cells]))
+  expect_identical(unlist(now[2L, cells]), unlist(was[1L, cells]))
+  expect_identical(unlist(now[-(1:2), cells]), unlist(was[-(1:2), cells]))
+  # a blank line moved over a written one: blank, not the standard's text
+  p <- .pgs_set_line(p, id, "header", was$line[3L])
+  p <- .pgs_move_line(p, id, "header", was$line[3L], -1L)
+  now <- lines(p)
+  expect_true(all(is.na(unlist(now[2L, cells]))))
+  expect_identical(unlist(now[3L, cells]), unlist(was[1L, cells]))
 })

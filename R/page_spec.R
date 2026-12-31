@@ -88,6 +88,10 @@
     list(arg = "auto_title", label = "Title from the table's name", kind = "logical"),
     list(arg = "title_label_align", label = "Title's alignment", kind = "choice",
          choices = c("left", "center", "right")),
+    list(arg = "page_break", label = "New page", kind = "logical"),
+    list(arg = "space_before", label = "Blank lines before", kind = "number", rule = "count"),
+    list(arg = "first_rows", label = "Rows on the page before", kind = "number", rule = "rows",
+         tip = "How many of the table's rows stand on the page of what is before it; the rest on pages of their own. Only with page_break FALSE."),
     list(arg = "cont_title", label = "Continued title", kind = "text",
          tip = "A line under the titles on the second and later pages of a table, e.g. (continued). Blank: no such line.")),
   rtf_figures = list(
@@ -96,6 +100,10 @@
     list(arg = "align", label = "Alignment", kind = "choice", choices = c("left", "center", "right"))),
   rtf_titles = .pgs_band_fields,
   rtf_footnotes = .pgs_band_fields)
+
+# rtf_tables()'s arguments that say where a table starts: fields only where
+# they can matter (.page_tables_ui())
+.pgs_flow_keys <- c("page_break", "space_before", "first_rows")
 
 # a card's meaning, its title "meaning (function())"
 .pgs_cards <- c(rtf_page = "Paper and margins", rtf_style = "Text defaults",
@@ -130,6 +138,7 @@
   switch(rule,
          positive = , inches = v <= 0,
          count = v < 0 || v != round(v),
+         rows = v < 1 || v != round(v),
          points = v <= 0 || v != round(v))
 }
 
@@ -151,6 +160,7 @@
          positive = t("Give a number more than 0 (0.75)."),
          count = t("Give a whole number, 0 or more."),
          points = t("Give a number of points, more than 0 and at most 72."),
+         rows = t("Give a whole number, 1 or more."),
          inches = t("Give a number more than 0, or fit."))
 }
 
@@ -591,10 +601,7 @@
     if (is.na(f$from)) next
     # (a band unset above the line: the line is not printed, nothing to say)
     if (f$unset && .pgs_unset(layers[[f$from]][[band]])) next
-    cells <- .pgs_resolved_list(lapply(layers, function(l) {
-      m <- l[[band]]
-      if (.pgs_unset(m)) m else if (is.list(m)) m[[ln]]
-    }))
+    cells <- .pgs_line_map(layers, band, ln)
     cell <- function(k) .pgs_text(if (is.list(cells) && !.pgs_unset(cells)) cells[[k]])
     out[nrow(out) + 1L, ] <- list(ln, cell("left"), cell("center"), cell("right"), f$from, f$unset)
   }
@@ -605,6 +612,14 @@
   out <- out[order(rank, is.na(n), n, out$line), , drop = FALSE]
   rownames(out) <- NULL
   out
+}
+
+# A line of a band as the layers (nearest first) make it: its cells and keys
+.pgs_line_map <- function(layers, band, line) {
+  .pgs_resolved_list(lapply(layers, function(l) {
+    m <- l[[band]]
+    if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
+  }))
 }
 
 # a line's values in the layers (nearest first) put together, as resolved
@@ -886,13 +901,33 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .pgs_write(p, target, page)
 }
 
+# The rows of a report's `page: layout:` (its objects, placed in order) and
+# the layer they come from; NULL with none
+.pgs_layout <- function(sp, target) {
+  f <- .pgs_find(.pgs_layers(sp, target), "layout")
+  ok <- is.list(f$value) && length(f$value) &&
+    all(vapply(f$value, function(r) is.list(r) && is.character(r$object), NA))
+  if (ok) list(rows = f$value, from = f$from)
+}
+
+# One key of an object's row of the layout set (NULL: taken out).  The rows
+# are one value: written in the report's own page as a whole, or not at all
+# when they are again what the layers below say
+.pgs_set_row <- function(p, target, object, arg, value) {
+  layers <- .pgs_layers(.pgs_spec(p), target)
+  rows <- .pgs_find(layers, "layout")$value
+  i <- match(object, vapply(rows, function(r) r$object, ""))
+  if (is.na(i)) return(p)
+  rows[[i]][[arg]] <- value
+  own <- layers$own
+  own$layout <- if (!identical(rows, .pgs_find(layers[-1L], "layout")$value)) rows
+  .pgs_write(p, target, own)
+}
+
 # A line's cells as typed (`parts`: left, center, right) as the target's own value
 .pgs_line_value <- function(layers, band, line, parts) {
   if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) return(tflspec::tfl_unset())
-  below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
-    m <- l[[band]]
-    if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
-  }))
+  below <- .pgs_line_map(layers[-1L], band, line)
   cells <- list()
   for (k in names(parts)) {
     v <- parts[[k]]
@@ -933,6 +968,63 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     own[[band]] <- NULL
     own
   }
+  .pgs_write(p, target, own)
+}
+
+# Why line `i` of a band (.pgs_lines()) cannot change places with the one
+# above (`by` -1) or below it (1); NULL: it can.  A line's number says where
+# it prints and which line of the layers below it covers, so only two lines
+# written here, of the same part of the band, change places
+.pgs_no_move <- function(d, i, by) {
+  part <- function(k) if (grepl(":", d$line[k], fixed = TRUE)) sub(":.*$", "", d$line[k]) else ""
+  j <- i + by
+  if (!identical(d$from[i], "own")) {
+    return("This line is not written here: its number decides its place. Press Change here to move it.")
+  }
+  if (d$omitted[i]) return("A line left out keeps its number.")
+  if (j < 1L || j > nrow(d) || part(j) != part(i)) {
+    return("No line to change places with in this part of the band.")
+  }
+  if (!identical(d$from[j], "own") || d$omitted[j]) {
+    return("The line there is not written here (or left out): its number decides its place.")
+  }
+  NULL
+}
+
+# Two lines of a band change places: each number gets what the other printed,
+# its cells, height and other keys.  What the line below that number has and
+# the moved one has not is taken away, so nothing of it comes through
+.pgs_move_line <- function(p, target, band, line, by) {
+  sp <- .pgs_spec(p)
+  d <- .pgs_lines(sp, target, band)
+  i <- match(line, d$line)
+  if (is.na(i) || !is.null(.pgs_no_move(d, i, by))) return(p)
+  keys <- d$line[c(i, i + by)]
+  target <- .pgs_def_target(sp, target, c(band, line))
+  layers <- .pgs_layers(sp, target)
+  now <- lapply(keys, function(k) .pgs_line_map(layers, band, k))
+  own <- layers$own
+  for (n in 1:2) {
+    v <- now[[3L - n]]
+    if (is.list(v)) {
+      v <- Filter(Negate(.pgs_unset), v)
+      under <- .pgs_line_map(layers[-1L], band, keys[n])
+      for (k in setdiff(names(under), names(v))) v[[k]] <- tflspec::tfl_unset()
+    }
+    own[[band]][keys[n]] <- list(v)
+  }
+  .pgs_write(p, target, own)
+}
+
+# A target's own line's height (NULL: the band's, or the layers' below)
+.pgs_set_line_height <- function(p, target, band, line, value) {
+  sp <- .pgs_spec(p)
+  target <- .pgs_def_target(sp, target, c(band, line))
+  own <- .pgs_layers(sp, target)$own
+  v <- own[[band]][[line]]
+  if (!is.list(v) || .pgs_unset(v)) return(p)
+  v$row_height_twips <- value
+  own[[band]][line] <- list(v)
   .pgs_write(p, target, own)
 }
 

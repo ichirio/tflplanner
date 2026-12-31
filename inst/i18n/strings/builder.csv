@@ -94,4 +94,5 @@
 "(choose the rows to add)","（足す行の組み合わせを選ぶ）"
 "Add ready-made rows","定型の行を足す"
 "Choosing a set adds its rows to those above, for every continuous variable. A row of the same name takes the set's template; the other rows stay.","選ぶと、その組の行を上の行に足します。すべての連続変数に効きます。同じ名前の行は組のテンプレートに替わり、ほかの行はそのまま残ります。"
+"%s has a format without a row name, so no rows can be added to it. Give it a row name first.","%s は、行の名前のない書式になっているため、行を足せません。先に行の名前を付けてください。"
 "The ARD has no %s: add it to the ARD code, or edit the template.","ARD に %s がありません。ARD 作成コードに追加するか、テンプレートを直してください。"
