@@ -673,7 +673,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .with_population_tokens <- function(x) {
   o <- x$outputs
   if (is.null(o) || !nrow(o)) return(x)
-  # (the names page_tokens_from() finds for a report, the sheet read once
+  # (the names of the tokens a report has, the sheet read once
   # for all the reports: 0.1 s and more at each edit of a study of 27, #1203)
   tk <- .normalize_sheet(x$sheets$tokens, "tokens")
   said <- function(id, name) {
