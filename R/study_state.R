@@ -116,7 +116,8 @@
   if (is.na(k) || is.na(chk) || !identical(x$checksum[k], chk)) return(FALSE)
   if (identical(x$definition[k], def)) return(TRUE)
   old <- !startsWith(x$definition[k], "2:") && x$definition[k] %in% def_old
-  if (old) .program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f)))
+  # safe: a look at a study that cannot be written to does not stop: its record stays the one of before
+  if (old) tryCatch(.program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f))), error = function(e) NULL)
   old
 }
 # (whether a report's program is recorded as written from the definition

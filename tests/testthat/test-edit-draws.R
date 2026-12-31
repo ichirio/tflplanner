@@ -119,16 +119,12 @@ test_that("after an edit of the content, a code list, an analysis, a title and a
     settle()
     expect_match(pv(), "Drug-A-as-edited", fixed = TRUE)
     # a title
-    p <- rv$p
-    p$outputs$description[p$outputs$output_id == "14.1.3"] <- "A description as edited"
-    rv$p <- p
+    rv$p <- .set_report_label(rv$p, "14.1.3", "A description as edited")
     settle()
     expect_match(html(output$report_head), "A description as edited", fixed = TRUE)
     # an analysis: the ARD is another's now, said where it shows
     expect_identical(session$userData$rv$p$spec$study$dir, s$path)
-    p <- rv$p
-    p$ard$analyses$variables[which(p$ard$analyses$output_id == "14.1.3")[1L]] <- "AGEGR1"
-    rv$p <- p
+    rv$p <- set_report_population(rv$p, "14.1.3", "FAS")
     settle()
     expect_match(html(output$step_mark_ard), "outdated")
     expect_match(pv(), "ARD is outdated")

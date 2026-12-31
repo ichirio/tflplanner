@@ -5,8 +5,7 @@
 skip_on_cran()
 skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
 
-# the sample study, its state then as an older tflspec left it: a template
-# report's analyses never read (`gone`), made by the builds `made_by`
+# the sample study, its state then as other builds (`made_by`) left it
 .sb_study <- function(env = parent.frame()) {
   home <- local_home(env)
   suppressMessages(sample_study_copy(home))
@@ -14,16 +13,8 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   suppressMessages(save_study(s, home = home))
   list(home = home, path = s$path, id = "F-14-2-3")
 }
-.sb_older <- function(f, gone, made_by = NULL) {
+.sb_older <- function(f, made_by = NULL) {
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  cut <- function(p) {
-    a <- p$ard$analyses
-    keep <- !vapply(a$output_id, identical, NA, gone)
-    p$ard$analyses <- lapply(a, `[`, keep)
-    p
-  }
-  st$planner <- cut(st$planner)
-  if (!is.null(st[["spec"]]$base)) st[["spec"]]$base <- cut(st[["spec"]]$base)
   st$made_by <- made_by
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
 }
@@ -39,16 +30,25 @@ test_that("8-4-8: a state made by another build is read anew from the files, onc
   expect_named(now, c("tflplanner", "tflspec", "rtfreporter"))
   expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
   # the same builds: opened from the state, no file read
-  .sb_older(f, x$id, now)
-  expect_identical(.sb_n(.sb_open(x), x$id), 0L)
+  .sb_older(f, now)
+  whole <- 0L
+  read <- .read_spec
+  local_mocked_bindings(.read_spec = function(...) {
+    whole <<- whole + 1L
+    read(...)
+  })
+  expect_identical(.sb_n(.sb_open(x), x$id), n)
+  expect_identical(whole, 0L)
   # each of the packages another one, newer or older (the same version, built
   # another time, too); a state of before says none
   other <- c(lapply(names(now), function(p) utils::modifyList(now, stats::setNames(list(paste(now[[p]], "x")), p))),
              list(utils::modifyList(now, list(tflspec = "0.0.1")), NULL))
   for (m in other) {
-    .sb_older(f, x$id, m)
+    .sb_older(f, m)
+    whole <- 0L
     expect_no_message(s <- open_study("SAMPLE-01", home = x$home))
     expect_identical(s$spec$status, "same")
+    expect_identical(whole, 1L)
     expect_identical(.sb_n(s, x$id), n)
     expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
   }
@@ -72,7 +72,7 @@ test_that("8-4-8: a state whose sheets are the same takes the builds' names too"
   s$planner <- edit(s$planner)
   .write_draft(s, x$home)
   for (f in c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home))) {
-    .sb_older(f, x$id, list(tflspec = "0.0.1"))
+    .sb_older(f, list(tflspec = "0.0.1"))
   }
 }
 .sb_label <- function(p, id) .tpl_of(p, id)$args$x_label

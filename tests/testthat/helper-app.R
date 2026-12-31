@@ -92,6 +92,10 @@ expect_view_of_spec <- function(p, info = NULL) {
   expect_identical(rows(), was, info = info)
 }
 forget_rows <- function() for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+# the planner as a plain list, its rows with it: what a rule is given to judge that no
+# study's definition can say (an id twice, analyses of no report)
+plain_planner <- function(p) c(lapply(stats::setNames(nm = .rv_parts), function(k) if (k == "sheets") as.list(p$sheets) else p[[k]]), list(spec = p$spec))
+
 # a report's object (`p$spec$outputs`)
 .spec_output <- function(p, output_id) p$spec$outputs[[output_id]]
 

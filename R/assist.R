@@ -709,9 +709,9 @@ inherited_rows <- function(x, sheet, output_id) {
   # sheets hold reports only, tflspec#1078; .study_band_rows())
   if (!nrow(def) && sheet %in% .study_bands) {
     s <- .study_band_rows(x, sheet)
-    if (nrow(s) && all(names(d) %in% names(s))) def <- s[names(d)]
+    if (nrow(s) && all(names(def) %in% names(s))) def <- s[names(def)]
   }
-  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  own <- sheet_rows(x, sheet, output_id)
   k <- .default_keys[[sheet]]
   if (is.null(k) || !nrow(own)) return(def)
   if (identical(k, NA)) return(def[0, , drop = FALSE])

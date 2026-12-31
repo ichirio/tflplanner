@@ -159,10 +159,16 @@ test_that("a report whose definition is not read is left out by name, the others
     expect_null(expect_silent(.study_codelists(p, "14.1.2")))
   }, .tflspec_fn = function(name) if (identical(name, ".report_codelists")) not_read else real_fn(name))
 
-  bad <- p
-  bad$ard$study <- rbind(bad$ard$study, data.frame(key = "rounding", value = "r"))
+  of_study <- .rv_study_rows
+  local_mocked_bindings(.rv_study_rows = function(...) {
+    x <- of_study(...)
+    x$ard$study <- rbind(x$ard$study, data.frame(key = "rounding", value = "r"))
+    x
+  })
+  forget_rows()
   .cl_memo$reports <- list()
-  cl <- .study_codelists(bad)
+  expect_true("rounding" %in% p$ard$study$key)
+  cl <- .study_codelists(p)
   for (id in three) {
     one <- cl[cl$output_id %in% id, , drop = FALSE]
     rownames(one) <- NULL

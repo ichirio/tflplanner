@@ -128,35 +128,20 @@ test_that("report_content() and report_data() check what the code left", {
   expect_error(e$report_data(utils::data, "data"), "leaves `data` as function", fixed = TRUE)
 })
 
-test_that("a study of an earlier version in a form no longer read is not opened by half: one sentence, no file changed", {
+test_that("a state of the format before opens by its text; the rows it held are not read", {
   skip_on_cran()
   local_home()
   s <- suppressMessages(new_study("OLD1", planner = add_output(add_output(new_planner(), "T-1"), "F-1", type = "figure")))
   f <- .state_file("OLD1")
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  forms <- list(
-    data_code = function(ps) { ps$outputs$data_code <- list("ard <- my_ard()", NULL); ps },
-    user = function(ps) { ps$sheets$report <- list(output_id = list("F-1"), type = list("user")); ps },
-    figures = function(ps) { ps$lf$figures <- list(output_id = list("F-1"), datasets = list("ADSL")); ps })
-  bytes <- function() {
-    all <- list.files(c(s$path, tflplanner_home()), recursive = TRUE, all.files = TRUE, full.names = TRUE)
-    lapply(stats::setNames(nm = all), function(x) readBin(x, "raw", file.size(x)))
-  }
-  for (k in names(forms)) {
-    old <- st
-    old$planner <- forms[[k]](st$planner)
-    writeLines(jsonlite::toJSON(old, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null"), f, useBytes = TRUE)
-    before <- bytes()
-    e <- tryCatch(open_study("OLD1"), error = identity)
-    expect_s3_class(e, "tflplanner_said")
-    expect_identical(conditionMessage(e), sprintf(.old_state_words, "OLD1"))
-    # (its folder given: the same)
-    expect_error(open_study(s$path), "made by an earlier version", fixed = TRUE)
-    expect_identical(bytes(), before)
-  }
-  # the state of today's form is read
-  writeLines(jsonlite::toJSON(st, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null"), f, useBytes = TRUE)
-  expect_identical(output_ids(open_study("OLD1")$planner), output_ids(s$planner))
+  st$format <- 4L
+  st$reports <- st$analyses <- NULL
+  st$planner <- list(outputs = list(output_id = list("T-1", "GONE")), sheets = list(report = list(output_id = list("GONE"))))
+  writeLines(.json(st), f, useBytes = TRUE)
+  expect_identical(.study_summary("OLD1")$reports, 2L)
+  o <- open_study("OLD1")
+  expect_identical(o$spec$status, "same")
+  expect_identical(output_ids(o$planner), output_ids(s$planner))
 })
 
 test_that("the review checks a step's code against the rules", {
@@ -306,8 +291,8 @@ test_that("a figure of its own code has its analysis set's subjects, adsl_sub, b
   expect_identical(as.character(res$content$USUBJID),
                    sort(unique(as.character(adsl$USUBJID[adsl$SAFFL %in% "Y"]))))
   # a figure with no set: none made
-  p0 <- p
-  p0$outputs$population[match("F-14-2-1", p0$outputs$output_id)] <- NA_character_
+  p0 <- .set_toc_key(p, "population", list(`F-14-2-1` = NULL))
+  p0$spec$outputs[["F-14-2-1"]] <- tflspec::tfl_set_report_set(p0$spec$outputs[["F-14-2-1"]], NULL)
   expect_null(.code_subjects_lines(p0, "F-14-2-1"))
 })
 

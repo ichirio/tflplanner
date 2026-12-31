@@ -143,20 +143,14 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   p <- set_ard_rows(p, "analyses", "", data.frame(
     output_id = "T1", analysis_id = c("AGE", "SEX"), method = "continuous", dataset = "ADSL",
     population_id = c("SAF", "ENR"), by = "TRT01A", variables = "AGE"))
-  # a row of a report the list does not have: no writer makes one (an older
-  # study's rows), so it is put into the rows as such a study holds it
-  old <- p$ard$analyses[1L, ]
-  old$output_id <- "T9"
-  old$analysis_id <- "X"
-  p$ard$analyses <- rbind(p$ard$analyses, old)
   p <- .set_toc_key(p, "datasets", list(T1 = "ADSL | ADXX"))
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
-  p <- .set_toc_key(p, "population", list(T1 = "SAF", T2 = "FAS"))
+  set_of <- function(p, id, set) .spec_set_report(p, id, tflspec::tfl_set_report_set(p$spec$outputs[[id]], set))
+  p <- set_of(set_of(p, "T1", "SAF"), "T2", "FAS")
   r <- review_problems(p, lang = "en")
   # T2: no title, no analyses, its analysis set unknown
   expect_true(.has(r, "R01", "T2", "titles"))
   expect_false(.has(r, "R01", "T1"))
-  expect_true(.has(r, "R05", "T2", "_tflplanner", "T2", "population"))
   expect_true(.has(r, "R06", "T2", "analyses"))
   # a listing with no columns, a figure with no design
   expect_true(.has(r, "R06", "L1", "listing_cols"))
@@ -164,12 +158,20 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   # a dataset the list names that the catalog does not have
   expect_true(.has(r, "R08", "T1", "_tflplanner", "T1", "datasets"))
   expect_match(r$message[r$rule == "R08"], "ADXX", fixed = TRUE)
-  # analyses of a report the list does not have; another analysis set
-  expect_true(.has(r, "A11", "T9", "analyses", "X"))
+  # analyses of a report the list does not have (no definition says them: the rule alone)
+  x <- plain_planner(p)
+  old <- x$ard$analyses[1L, ]
+  old$output_id <- "T9"
+  old$analysis_id <- "X"
+  x$ard$analyses <- rbind(x$ard$analyses, old)
+  expect_true(.has(.rules_ard_list(x), "A11", "T9", "analyses", "X"))
+  # a set of the list alone, unknown (T2) or another than an analysis's (T1)
+  x$outputs$population[match(c("T1", "T2"), x$outputs$output_id)] <- c("SAF", "FAS")
+  expect_true(.has(.rules_report_list(x), "R05", "T2", "_tflplanner", "T2", "population"))
+  r <- .rules_ard_list(x)
   expect_true(.has(r, "A12", "T1", "analyses", "SEX", "population_id"))
   # R04: a table with no analysis set and analyses that name none
-  p2 <- p
-  p2 <- .set_toc_key(p2, "population", list(T1 = NULL))
+  p2 <- set_of(p, "T1", NULL)
   a <- ard_rows(p2, "analyses", "T1")
   a$population_id <- NA
   p2 <- set_ard_rows(p2, "analyses", "T1", a)
@@ -181,9 +183,9 @@ test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   p2 <- set_ard_rows(p2, "analyses", "T1", a)
   expect_false(.has(review_problems(p2, lang = "en"), "R04", "T1"))
   # R02 / R07: an id twice; two reports writing one file
-  p3 <- p
+  p3 <- plain_planner(p)
   p3$outputs <- rbind(p3$outputs, p3$outputs[p3$outputs$output_id == "T1", ])
-  expect_true(.has(review_problems(p3, lang = "en"), "R02", "T1"))
+  expect_true(.has(.rules_report_list(p3), "R02", "T1"))
   p4 <- .set_toc_key(p, "file", list(T2 = "T1.rtf"))
   expect_true(.has(review_problems(p4, lang = "en"), "R07", "T2", "report", "T2", "file"))
   # output_id narrows
@@ -424,8 +426,6 @@ test_that("R01: a report whose page prints its title has one; without a label it
   id <- names(p$spec$outputs)[1L]
   p <- .set_report_label(p, id, NA)
   expect_no_match(program_code(p, id), "^#  Title")
-  tok <- p$sheets$tokens
-  p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
   p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
   r <- review_problems(p, lang = "en")
   expect_identical(r$output_id[r$rule == "R01"], id)
