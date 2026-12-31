@@ -619,6 +619,28 @@
     attr(p, "changed") <- character()
     return(p)
   }
+  # MEASURE (this branch alone): who still has rows turned into the object
+  local({
+    fn <- vapply(sys.calls(), function(cl) {
+      h <- cl[[1L]]
+      if (is.name(h)) as.character(h) else ""
+    }, "")
+    ns <- fn[nzchar(fn) & vapply(fn, function(f) nzchar(f) && exists(f, envir = topenv(), inherits = FALSE), NA)]
+    ns <- setdiff(ns, c("guarded", "builder_guard", "tr", "t"))
+    tst <- unlist(lapply(sys.calls(), function(cl) if (identical(cl[[1L]], as.name("test_that"))) as.character(cl[[2L]])[1L]))
+    base <- if (is.null(sp)) NULL else sp$base
+    what <- if (is.null(sp)) "NOSPEC" else if (is.null(base)) "NOBASE" else if (identical(body, base)) "FIELDS" else {
+      d <- unlist(lapply(union(names(body), names(base)), function(n) {
+        if (identical(body[[n]], base[[n]])) return(NULL)
+        if (n %in% c("sheets", "ard", "lf")) {
+          k <- union(names(body[[n]]), names(base[[n]]))
+          paste0(n, "$", k[!vapply(k, function(i) identical(body[[n]][[i]], base[[n]][[i]]), NA)])
+        } else n
+      }))
+      paste0("ROWS ", paste(d, collapse = ","))
+    }
+    cat(sprintf("\n@SYNC@ %s | %s | %s\n", what, paste(utils::tail(ns, 7L), collapse = ">"), tst[1L] %||% "-"), file = stderr())
+  })
   # (the study's default page configuration travels with the sheets)
   style <- sp$study$study$settings$style
   # (and the study's code lists: a report's `list` cell names one)
