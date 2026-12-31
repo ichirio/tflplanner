@@ -28,7 +28,7 @@ test_that("a report's analyses are edited like the other sheets", {
   rows$analysis_id[1] <- "ANY"
   rows$method[1] <- "subjects"
   p <- set_ard_rows(p, "analyses", "AE", rows)
-  expect_equal(p$ard$analyses$output_id, c("DM", "DM", "AE"))
+  expect_equal(p$ard$analyses$output_id, c("AE", "DM", "DM"))
   q <- copy_output(p, "DM", "DM2")
   expect_equal(nrow(ard_rows(q, "analyses", "DM2")), 2)
   q <- rename_output(q, "DM2", "DM3")

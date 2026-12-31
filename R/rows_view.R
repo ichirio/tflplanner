@@ -143,10 +143,12 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   tflspec::tfl_sheets_from_spec(st, list(), groups = c(groups, "study"))
 }
 .rv_study_rows <- function(st, back) {
-  # the study's keys: where its files go is the layout's; study.yml's settings
-  # no sheet holds (the treatment variable, the missing SD) as they are there
+  # the study's keys: where its files go is the layout's unless study.yml says
+  # it; its settings no sheet holds (the treatment variable, the missing SD)
+  # as they are there
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
   study <- stats::setNames(rep(NA_character_, length(keys)), keys)
+  study[.study_keys$report] <- .study_folders()
   said <- back$table$study
   said <- said[said$key %in% keys & !is.na(said$value), , drop = FALSE]
   study[said$key] <- said$value
@@ -154,12 +156,12 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     v <- st$study$settings[[k]]
     if (length(v) == 1L && !is.na(v) && (k %in% .study_settings_blank_ok || nzchar(as.character(v)))) study[[k]] <- as.character(v)
   }
-  study[.study_keys$report] <- .study_folders()
   frames <- function(names, from, read) lapply(stats::setNames(nm = names), function(s) read(from[[s]], s))
   lf <- .empty_lf()
   given <- intersect(.lf_sheet_names, names(back$listing))
   lf[given] <- frames(given, back$listing, .normalize_lf_sheet)
-  list(sheets = frames(.rv_sheet_names(), back$table, .normalize_sheet),
+  # (most have none: not read, as in .rv_split())
+  list(sheets = frames(.rv_sheet_names(), back$table, function(d, s) .normalize_sheet(if (NROW(d)) d, s)),
        ard = frames(names(.ard_sheets()), back$ard, function(d, s) .normalize_ard_sheet(d %||% data.frame(), s)),
        lf = lf, study = study, setup = .renamed_calls(as.character(st$study$setup %||% NA)))
 }
@@ -186,8 +188,13 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 
 # Stops, or warns, with what tflspec says of the definition of the study's data
 # and of the analyses (and figures) of the reports `ids`: a contradiction found
-# as a file is read or an edit is made.  The table sheets, slow, are not asked for
+# as a file is read or an edit is made; and with what it says of the definitions
+# of their templates (a study's copy of an older version: the page offers to renew
+# it).  The table sheets, slow, are not asked for
 .rv_check <- function(p, ids = names(p$spec$outputs)) {
+  dir <- p$spec$study$dir
+  def <- .tflspec_fn(".tpl_def")
+  for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(o$template$name, dir)
   m <- .rv_made(p$spec)
   .rv_study(m)
   fig <- ids[vapply(p$spec$outputs[ids], function(o) identical(o$kind, "figure"), NA)]
@@ -195,8 +202,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   .rv_reports(m, fig, "figures")
   said <- m$said
   for (k in .rv_at(m, ids)) said <- c(said, .rv_kept$reports[[k]]$said$ard, .rv_kept$reports[[k]]$said$figures)
-  for (w in said) if (inherits(w, "warning")) warning(w)
-  for (e in said) if (inherits(e, "error")) stop(e)
+  # (as they were said: the warnings, then the error)
+  for (x in said[order(vapply(said, inherits, NA, "error"))]) rlang::cnd_signal(x)
   invisible(p)
 }
 
@@ -208,11 +215,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   for (s in names) if (NROW(from[[s]])) {
     d <- read(from[[s]], s)
     at <- split(seq_len(nrow(d)), factor(d$output_id %||% rep(NA, nrow(d)), ids))
-    for (id in ids[lengths(at) > 0L]) {
-      x <- d[at[[id]], , drop = FALSE]
-      rownames(x) <- NULL
-      out[[id]][[s]] <- x
-    }
+    for (id in ids[lengths(at) > 0L]) out[[id]][[s]] <- .rows_at(d, at[[id]])
   }
   out
 }
@@ -224,12 +227,10 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   all <- all[names(.empty_outputs())]
   all$process_code <- .renamed_calls(all$process_code)
   Map(function(id, x) {
-    d <- all[all$output_id %in% id, , drop = FALSE]
-    rownames(d) <- NULL
     for (cn in intersect(c("data_code", "content_code"), names(x$report))) {
       x$report[[cn]] <- .renamed_calls(x$report[[cn]])
     }
-    list(sheets = x, outputs = d)
+    list(sheets = x, outputs = .rows_at(all, which(all$output_id %in% id)))
   }, names(sheets), sheets)
 }
 
@@ -285,6 +286,8 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   without <- function(groups) ids[!vapply(ids, function(id) all(groups %in% names(kept[[id]]$groups)), NA)]
   old <- without(groups)
   first <- without(intersect(groups, .rv_first))
+  # (the files of the series are looked at once for all)
+  if (length(old) > 1L && tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   # (.spec_study_lean(): a template report's study is another)
   if (length(first) > 1L) for (some in split(first, vapply(outputs[first], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
@@ -316,6 +319,10 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     .rv_kept$reports <- utils::tail(.rv_kept$reports, max(.rv_keep, length(outputs)))
   }
   lapply(kept, function(x) {
+    # (a listing that names no analysis set keeps the subjects of the TOC's)
+    if (identical(x$key[[1L]]$kind, "listing") && NROW(x$groups$report$outputs) && is.na(x$groups$report$outputs$population)) {
+      x$groups$report$outputs$population <- as.character(x$key[[2L]]$population %||% NA)[1L]
+    }
     g <- unname(x$groups[groups])
     part <- function(k) unlist(lapply(g, `[[`, k), recursive = FALSE)
     list(sheets = part("sheets"), ard = part("ard"), lf = part("lf"),
@@ -332,7 +339,9 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   out <- lapply(stats::setNames(nm = cols), function(k) {
     unlist(lapply(frames, function(d) d[[k]] %||% rep(NA_character_, nrow(d))), use.names = FALSE)
   })
-  structure(out, class = "data.frame", row.names = .set_row_names(sum(vapply(frames, nrow, 1L))))
+  # (the attributes in the order R's own edits of a frame leave them: the
+  # records of programs are of its bytes, .code_hash_md5())
+  structure(out, row.names = .set_row_names(sum(vapply(frames, nrow, 1L))), class = "data.frame")
 }
 
 # One sheet of `part` ("sheets", "ard", "lf"), whole.  A sheet with no output_id
