@@ -88,6 +88,10 @@
     list(arg = "auto_title", label = "Title from the table's name", kind = "logical"),
     list(arg = "title_label_align", label = "Title's alignment", kind = "choice",
          choices = c("left", "center", "right")),
+    list(arg = "page_break", label = "New page", kind = "logical"),
+    list(arg = "space_before", label = "Blank lines before", kind = "number", rule = "count"),
+    list(arg = "first_rows", label = "Rows on the page before", kind = "number", rule = "rows",
+         tip = "How many of the table's rows stand on the page of what is before it; the rest on pages of their own. Only with page_break FALSE."),
     list(arg = "cont_title", label = "Continued title", kind = "text",
          tip = "A line under the titles on the second and later pages of a table, e.g. (continued). Blank: no such line.")),
   rtf_figures = list(
@@ -96,6 +100,10 @@
     list(arg = "align", label = "Alignment", kind = "choice", choices = c("left", "center", "right"))),
   rtf_titles = .pgs_band_fields,
   rtf_footnotes = .pgs_band_fields)
+
+# rtf_tables()'s arguments that say where a table starts: fields only where
+# they can matter (.page_tables_ui())
+.pgs_flow_keys <- c("page_break", "space_before", "first_rows")
 
 # a card's meaning, its title "meaning (function())"
 .pgs_cards <- c(rtf_page = "Paper and margins", rtf_style = "Text defaults",
@@ -130,6 +138,7 @@
   switch(rule,
          positive = , inches = v <= 0,
          count = v < 0 || v != round(v),
+         rows = v < 1 || v != round(v),
          points = v <= 0 || v != round(v))
 }
 
@@ -151,6 +160,7 @@
          positive = t("Give a number more than 0 (0.75)."),
          count = t("Give a whole number, 0 or more."),
          points = t("Give a number of points, more than 0 and at most 72."),
+         rows = t("Give a whole number, 1 or more."),
          inches = t("Give a number more than 0, or fit."))
 }
 
@@ -891,6 +901,29 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   }
   page <- .pgs_put(layers$own, c(fn, arg), value)
   .pgs_write(p, target, page)
+}
+
+# The rows of a report's `page: layout:` (its objects, placed in order) and
+# the layer they come from; NULL with none
+.pgs_layout <- function(sp, target) {
+  f <- .pgs_find(.pgs_layers(sp, target), "layout")
+  ok <- is.list(f$value) && length(f$value) &&
+    all(vapply(f$value, function(r) is.list(r) && is.character(r$object), NA))
+  if (ok) list(rows = f$value, from = f$from)
+}
+
+# One key of an object's row of the layout set (NULL: taken out).  The rows
+# are one value: written in the report's own page as a whole, or not at all
+# when they are again what the layers below say
+.pgs_set_row <- function(p, target, object, arg, value) {
+  layers <- .pgs_layers(.pgs_spec(p), target)
+  rows <- .pgs_find(layers, "layout")$value
+  i <- match(object, vapply(rows, function(r) r$object, ""))
+  if (is.na(i)) return(p)
+  rows[[i]][[arg]] <- value
+  own <- layers$own
+  own$layout <- if (!identical(rows, .pgs_find(layers[-1L], "layout")$value)) rows
+  .pgs_write(p, target, own)
 }
 
 # A line's cells as typed (`parts`: left, center, right) as the target's own value

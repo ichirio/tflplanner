@@ -655,12 +655,22 @@
       bad <- .pgs_bad_text(f, e$value)
       # (a size that cannot be written stays typed, marked; a number is
       # written as typed, the form drawn from it marks it)
-      held <- bad && f$kind %in% c("pt", "inches")
+      # (and one that stops the program: where a table starts)
+      held <- bad && (f$kind %in% c("pt", "inches") || f$arg %in% .pgs_flow_keys)
       pg_typed_set(id, key, if (held) e$value)
       # (its text said with it: a drawing made before this entry may have
       # taken its place)
       pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t), if (held) e$value)
       if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
+    } else if (identical(e$kind, "row") && !is.na(id)) {
+      f <- .pgs_field("rtf_tables", e$arg)
+      shiny::req(!is.null(f))
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, paste0("row_", e$name), e$arg, if (bad) .pgs_problem_text(f, t))
+      v <- trimws(e$value %||% "")
+      if (!bad) page_write(guarded(.pgs_set_row(p, id, e$name, e$arg, if (e$arg == "cont_title") {
+        if (nzchar(v)) v
+      } else .pgs_value(v, f$kind))))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
