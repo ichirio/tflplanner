@@ -217,7 +217,7 @@ test_that("one title changed is the title's lines of the files that say it, and 
   files <- function() {
     f <- c("study.yml", list.files(file.path(s$path, c("spec", "programs")), recursive = TRUE, full.names = TRUE))
     f[1L] <- file.path(s$path, f[1L])
-    stats::setNames(lapply(f, function(x) grep("^updated:|^# +Checksum", readLines(x, encoding = "UTF-8", warn = FALSE),
+    stats::setNames(lapply(f, function(x) grep("^updated:|^# +(Checksum|Generated) ", readLines(x, encoding = "UTF-8", warn = FALSE),
                                                invert = TRUE, value = TRUE)), substring(f, nchar(s$path) + 2L))
   }
   before <- files()
