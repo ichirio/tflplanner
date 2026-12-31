@@ -836,9 +836,7 @@
     to <- input$tpl_switch
     if (is.null(tp) || !length(to) || !nzchar(to) || identical(to, tp$name)) return()
     # (none yet, and nothing of its own beside it: nothing to say first)
-    if (is.null(tp$name)) {
-      if (.report_empty(rv$p, id)) return(tpl_choose(id, to))
-    }
+    if (.report_empty(rv$p, id)) return(tpl_choose(id, to))
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
     set <- tpl_switch_set(tp, id)
