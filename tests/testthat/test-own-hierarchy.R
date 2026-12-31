@@ -38,6 +38,17 @@ test_that("a table's normalize_ard() has the hierarchy of its own hierarchical a
   # an edit of another analysis's cell writes nothing
   d <- .spec_set_item(p, "AE", "plan_columns", list(widths = list(row_label = 3)))
   expect_null(hier(an(d, "AGE", "continuous")))
+  # a form's Undo: the analysis and its hierarchy as they were, taken away or changed in it;
+  # with the report edited elsewhere meanwhile too
+  a0 <- .spec_output(a, "AE")
+  for (mine in list(an(a, NULL), an(a, "AESOC | AEDECOD"))) {
+    expect_identical(.spec_output(.form_restore(mine, a, mine), "AE"), a0)
+    now <- .spec_set_item(mine, "AE", "plan_columns", list(widths = list(row_label = 3)))
+    back <- .form_restore(now, a, mine)
+    expect_identical(hier(back), c("AEBODSYS", "AEDECOD"))
+    expect_identical(ard_rows(back, "analyses", "AE")$variables, "AEBODSYS | AEDECOD")
+    expect_true("plan_columns" %in% vapply(.spec_output(back, "AE")$content, function(i) i$fn, ""))
+  }
   # saved and read again
   s$planner <- a
   suppressMessages(save_study(s))
