@@ -286,7 +286,7 @@
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   sp$study$adam_meta <- meta
   p$spec <- sp
-  # (the three settings are study.yml's: the object, its lines; the view -- the study row
+  # (the three settings are study.yml's: the object, its lines; the rows -- the study row
   # and the ARD's study sheet -- is made from it)
   .spec_set_study_values(p, lapply(.adam_levels_keys, function(k) c("settings", k)),
                          list(kind, rel, format(now, "%Y-%m-%dT%H:%M:%S")))

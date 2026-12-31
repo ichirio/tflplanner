@@ -302,7 +302,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 }
 
 # Are the programs of two planners the same, for all .program_due() asks of
-# them: all of the view, and of the spec all but the save's records (its texts,
+# them: all of the rows, and of the spec all but the save's records (its texts,
 # its stamps, where the study is)
 .same_for_programs <- function(a, b) {
   if (is.null(a) || is.null(b)) return(FALSE)

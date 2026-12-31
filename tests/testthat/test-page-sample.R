@@ -95,14 +95,11 @@ test_that("a study's own token reaches the form and the sample of a report after
 test_that("a report's analysis set and section are its tokens unless a row says them", {
   x <- add_output(add_output(new_planner(), "T-1", type = "table"), "T-2", type = "table")
   x <- .set_toc_key(x, "section", list(`T-1` = "Safety", `T-2` = "Efficacy"))
-  tk <- function(x) {
-    d <- .with_population_tokens(x)$sheets$tokens
-    d[d$name %in% "OUTPUT_SECTION", c("output_id", "value")]
-  }
-  expect_identical(tk(x)$value, c("Safety", "Efficacy"))
+  tk <- function(x) vapply(c("T-1", "T-2"), function(id) .report_info_tokens(x, id)[["OUTPUT_SECTION"]], "", USE.NAMES = FALSE)
+  expect_identical(tk(x), c("Safety", "Efficacy"))
   # (T-2's own row wins; then one for every report)
   y <- .pgs_set_token(x, "T-2", "OUTPUT_SECTION", "Its own")
-  expect_setequal(paste(tk(y)$output_id, tk(y)$value), c("T-1 Safety", "T-2 Its own"))
+  expect_identical(tk(y), c("Safety", "Its own"))
   y <- .pgs_set_token(x, NA_character_, "OUTPUT_SECTION", "All")
-  expect_identical(tk(y)$value, "All")
+  expect_identical(tk(y), c("All", "All"))
 })

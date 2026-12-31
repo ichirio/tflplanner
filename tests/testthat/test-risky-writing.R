@@ -50,7 +50,7 @@ test_that("the writes into a planner's rows are counted on their own; reading th
                "  s$planner$sheets$cells <- x",
                "  p[['lf']]$listings <- x",
                "  names(p$sheets) <- x",
-               "  p <- set_sheet_rows(p, 'cells', 'T1', x)",
+               "  p$ard$analyses$label[1L] <- x",
                "  p$study <- x",
                "  a <- p$sheets$cells",
                "  x[p$outputs$output_id] <- 1",

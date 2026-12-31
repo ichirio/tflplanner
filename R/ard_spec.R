@@ -169,7 +169,7 @@
 # behind the screen, a report at a time: .ard_hash_part()).
 .study_codelists <- function(p, ids = NULL, alone = FALSE) {
   sp <- p$spec
-  # (the rows of the reports' own lists: the view of the object)
+  # (the rows of the reports' own lists)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
   rows <- rows[setdiff(names(rows), "note")]
   of <- function(keep) {
@@ -238,11 +238,11 @@
     asked <- in_toc(have)
     stale <- asked[asked %in% c(stale, stale_of(setdiff(asked, out)))]
   }
-  # (several to make: the whole view read once, which the app keeps.  One:
-  # the whole view if the app has read it for this state, else that report's
-  # part, kept -- the whole one takes eight times as long after an edit.  A
+  # (several to make: all the rows read once, which the app keeps.  One:
+  # all the rows if the app has read them for this state, else that report's
+  # part, kept -- reading them all takes eight times as long after an edit.  A
   # view one report's rows stop: each report's rows alone)
-  # safe: the view only read, as .report_reads() cuts it by report; nothing written to it
+  # safe: the rows only read, as .report_reads() cuts them by report
   view <- p$ard
   whole <- if (length(stale) && !is.null(view)) {
     if (length(stale) > 1L || alone) .cl_ok(.cl_read(.ard_spec_last(view))) else .ard_spec_kept(view)
@@ -316,7 +316,7 @@
   NULL
 }
 
-# One report's part of the view, read: kept, the last 50 (apart from
+# One report's part of the rows, read: kept, the last 50 (apart from
 # .ard_spec_last()'s few, which the whole views are)
 .ard_spec_part <- function(ard) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
@@ -327,18 +327,18 @@
 }
 
 # What the reports `ids` (of the objects `outputs`) read, the templates filled
-# in: the one place that reads the view for their code lists.  Needed of each
+# in: the one place that reads the rows for their code lists.  Needed of each
 # analysis of a report: `by`, `strata`, `variables`, `args`, `code`, `post`
 # (and an item's `ards`); of its data rows, and those of no report:
 # `output_id`, `data_id`, `levels`; what the study shares, for the rows to
 # read as a definition; and the columns of its column header, noted when its
-# template was filled in (.keep_header_cols()).  The view is made from the
-# object; fed from the object later, the callers do not see it.  By id,
-# list(ard =, the view's ARD sheets cut to the report, NULL with no view;
+# template was filled in (.keep_header_cols()).
+# By id,
+# list(ard =, the ARD sheets cut to the report, NULL with none;
 # header_cols =, NULL when not noted: tflspec resolves the report for them).
 .report_reads <- function(p, ids, outputs) {
   series <- .series_copy_state(p$spec$study$dir)
-  # safe: the one place that reads the view for the code lists; split once, then a copy cut to each report
+  # safe: the one place that reads the rows for the code lists; split once, then a copy cut to each report
   ard_of <- .ard_specs_by_report(p$ard)
   lapply(stats::setNames(nm = ids), function(id) {
     kept <- .header_cols_memo$by[[paste(p$spec$study$dir, id)]]
@@ -350,7 +350,7 @@
 # The columns of a report's column header as its filled-in template `full` has
 # them, noted with what they come from (the report's object `o` but its page
 # and its added analyses, which no column header reads, and the series copy):
-# the same resolve that makes the view's rows, so none is made again for them
+# the same resolve that makes the rows, so none is made again for them
 .keep_header_cols <- function(dir, o, full) {
   .header_cols_memo$by[[paste(dir, o$id)]] <- list(of = .header_cols_of(o), series = .series_copy_state(dir),
                                                   cols = .tflspec_fn(".header_n_cols")(full$content))

@@ -216,7 +216,7 @@ test_that("a code list of the study taken from another state is in the view too"
   writeLines(other$planner$spec$text[[f]], file.path(s$path, f))
   now <- suppressMessages(reload_from_spec("SAMPLE-01"))$planner
   expect_true("Black" %in% now$sheets$codelists$label)
-  expect_identical(.planner_body(out$planner), .planner_body(now))
+  expect_true(.same_planner(out$planner, now))
 })
 
 test_that("what is unsaved: units, the page and series edits, the series copy's texts; an edit undone is none", {

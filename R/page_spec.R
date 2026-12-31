@@ -702,7 +702,7 @@
 
 # A target's own page written: the report's file, or the configuration's (a
 # set of defaults.yml; Standard: the study's default one) with the study's
-# tokens (study.yml), and the view's rows of it made again
+# tokens (study.yml), and it alone changed
 .pgs_write <- function(p, target, page) {
   if (!length(page)) page <- NULL
   sp <- p$spec

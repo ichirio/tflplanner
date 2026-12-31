@@ -20,15 +20,13 @@ cl_trt <- "TRT01A: [{value: Placebo}, {value: Xanomeline Low Dose}, {value: Xano
 cl_planner <- function() {
   # (the company's tokens the built-in page header says: with none it stops)
   p <- with_sample_tokens(add_output(new_planner(), "DM"))
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
-    method = c("categorical", "continuous"), population_id = "SAF",
-    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  rows_planner(p)
+  p <- set_ard_rows(p, "study", "", data.frame(key = "id", value = "USUBJID"))
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "DM", data.frame(
+    analysis_id = c("BIGN", "AGE"), method = c("categorical", "continuous"), population_id = "SAF",
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE")))
 }
 
 # A study of the YAML spec, in step with its files, with: DM and DM2
@@ -38,12 +36,11 @@ cl_planner <- function() {
 # `file`.
 cl_study <- function(id, file = TRUE) {
   p <- cl_planner()
-  a <- p$ard$analyses
+  a <- ard_rows(p, "analyses", "DM")
   a[3, ] <- NA
   a[3, c("output_id", "analysis_id", "method", "population_id", "variables")] <-
     c("DM", "SEX", "categorical", "SAF", "SEX")
-  p$ard$analyses <- .normalize_ard_sheet(a, "analyses")
-  p <- rows_planner(p)
+  p <- set_ard_rows(p, "analyses", "DM", a)
   p <- copy_output(p, "DM", "DM2")
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
@@ -226,17 +223,6 @@ test_that("a study with no rounding line and no define.xml: the console's ARD is
   expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
 })
 
-test_that("rows alone (a study whose files do not read): the sheet's lists stand", {
-  p <- .empty_view()
-  p$sheets$codelists <- data.frame(output_id = "DM", variable = "SEX", value = c("F", "M"), label = NA_character_,
-                                   order = c("1", "2"), under = NA_character_, list = NA_character_,
-                                   stringsAsFactors = FALSE)
-  p$spec <- .empty_spec()
-  cl <- .study_codelists(p)
-  expect_identical(cl[c("output_id", "variable", "value", "order")],
-                   p$sheets$codelists[c("output_id", "variable", "value", "order")])
-})
-
 test_that("the code lists' screen reads the sheet's rows of its report", {
   cl_home()
   s <- cl_study("CL7")
@@ -362,23 +348,6 @@ test_that("a change to a left-over spec/codelists.yml is no change to the study"
   # removed outside: no change either
   unlink(cp)
   expect_identical(open_study("CL18")$spec$status, "same")
-})
-
-test_that("the other readers of the sheets leave an old workbook's rows with no report out too", {
-  cl_home()
-  s <- cl_study("CL19")
-  s$planner$sheets$codelists[nrow(s$planner$sheets$codelists) + 1L, ] <- NA
-  s$planner$sheets$codelists[nrow(s$planner$sheets$codelists), c("variable", "value")] <-
-    c("ANRIND", "LOW")
-  expect_true(anyNA(s$planner$sheets$codelists$output_id))
-  # (preview_pages() of the sheets -- a planner with no spec; with one it
-  # plans the report resolved, #964 -- builds the table spec first: it stops
-  # later, on no data)
-  p <- s$planner
-  p$spec <- NULL
-  msg <- tryCatch(preview_pages(p, "DM", data.frame()),
-                  error = function(e) conditionMessage(e))
-  expect_false(grepl("has no `output_id`", msg, fixed = TRUE))
 })
 
 # ---- a study saved before tflspec #659 ----------------------------------------

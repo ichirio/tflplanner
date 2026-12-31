@@ -160,8 +160,6 @@ test_that("a section is the heading when there is one, else the ID's numbers", {
                    c("14.1", "14.2 Vitals", "14.10 Labs", "Other"))
   # an older study's report list (no section): from the IDs
   p <- add_output(new_planner(), "T-14-1-1")
-  p$outputs$section <- NULL
-  p <- .renamed_outputs(p)
   expect_true("section" %in% names(p$outputs))
   expect_identical(.report_rows(p)$section, "14.1")
 })

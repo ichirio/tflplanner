@@ -104,7 +104,6 @@ test_that("a part's cards read the part's own items, not the table's sheets", {
   # no layer under it: nothing inherited, nothing written to the sheets
   expect_identical(nrow(inherited_rows(p, "tables", f$pid)), 0L)
   expect_identical(nrow(sheet_rows(p, "cells", f$pid)), 5L)
-  expect_error(set_sheet_rows(p, "tables", f$pid, data.frame(cols = "A")), "no rows in the sheets")
   st <- builder_read(p, f$pid)
   expect_identical(st$key, "ARM")
   expect_identical(st$rows, c("n", "Mean", "SD", "Median", "Min, Max"))
@@ -514,8 +513,9 @@ test_that("a figure's preview reads an ARD that stands, and makes it only when w
   expect_identical(n, 1L)
   # its definition changed, or another report's was kept: made
   s2 <- s
-  i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
-  s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+  a2 <- ard_rows(s$planner, "analyses", id)
+  a2$variables[1L] <- "WEIGHTBL"
+  s2$planner <- set_ard_rows(s$planner, "analyses", id, a2)
   expect_identical(.preview_ard(s2, id, a)$ard$stat, 2L)
   expect_identical(.preview_ard(s, id, modifyList(a, list(id = "T-14-1-1")))$ard$stat, 3L)
   # the study's rows, while they are the definition's as it is now

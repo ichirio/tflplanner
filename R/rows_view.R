@@ -119,18 +119,22 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   if (!is.null(m$study)) return(m$study)
   hit <- .rv_kept$studies[[.rv_at(m)]]
   if (!identical(hit$key, m$key)) {
-    hit <- list(key = m$key, rows = .rv_study_rows(m$spec$study))
+    hit <- .rv_tried(.rv_study_back(m$spec$study))
+    hit <- list(key = m$key, rows = .rv_study_rows(m$spec$study, hit$rows), said = hit$said)
     .rv_kept$studies[[.rv_at(m)]] <- NULL
     .rv_kept$studies <- utils::tail(c(.rv_kept$studies, stats::setNames(list(hit), .rv_at(m))), 4L)
   }
+  m$said <- hit$said
   m$study <- hit$rows
 }
-.rv_study_rows <- function(st) {
+.rv_study_back <- function(st) {
   # (the defaults' page gives the report sheet's study row; their content and
   # the styles' give reports' rows only)
   if (!is.null(st$defaults)) st$defaults["content"] <- list(NULL)
   st$styles <- lapply(st$styles, function(l) { l["content"] <- list(NULL); l })
-  back <- .rv_sheets(st, list())
+  tflspec::tfl_sheets_from_spec(st, list())
+}
+.rv_study_rows <- function(st, back) {
   # the study's keys: where its files go is the layout's; study.yml's settings
   # no sheet holds (the treatment variable, the missing SD) as they are there
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
@@ -153,14 +157,40 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
        lf = lf, study = study, setup = .renamed_calls(if (length(code)) code[[1L]] else NA_character_))
 }
 
-# tflspec's sheets of reports.  (What they cannot hold is no loss: a save writes
-# the spec's own text; tflspec's warnings of it -- "... is not kept" -- are not shown)
-.rv_sheets <- function(study, outputs, ...) {
-  withCallingHandlers(
-    tflspec::tfl_sheets_from_spec(study, outputs, ...),
+# What tflspec's conversion `expr` gives, and what it said: its warnings and its
+# error.  Asking for rows never stops: a definition they cannot be made of has
+# none, and what makes it so is said where it is read or written, .rv_check().
+# (What the sheets cannot hold, "... is not kept", is no loss: a save writes the
+# spec's own text)
+.rv_tried <- function(expr) {
+  said <- list()
+  rows <- withCallingHandlers(
+    # safe: said by .rv_check()
+    tryCatch(expr, error = function(e) {
+      said <<- c(said, list(e))
+      NULL
+    }),
     warning = function(w) {
-      if (grepl("not kept", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+      if (!grepl("not kept", conditionMessage(w), fixed = TRUE)) said <<- c(said, list(w))
+      invokeRestart("muffleWarning")
     })
+  list(rows = rows, said = said)
+}
+
+# Stops, or warns, with what tflspec says of the definition of the study's data
+# and of the analyses (and figures) of the reports `ids`: a contradiction found
+# as a file is read or an edit is made.  The table sheets, slow, are not asked for
+.rv_check <- function(p, ids = names(p$spec$outputs)) {
+  m <- .rv_made(p$spec)
+  .rv_study(m)
+  fig <- ids[vapply(p$spec$outputs[ids], function(o) identical(o$kind, "figure"), NA)]
+  .rv_reports(m, ids, "ard")
+  .rv_reports(m, fig, "figures")
+  said <- m$said
+  for (k in .rv_at(m, ids)) said <- c(said, .rv_kept$reports[[k]]$said$ard, .rv_kept$reports[[k]]$said$figures)
+  for (w in said) if (inherits(w, "warning")) warning(w)
+  for (e in said) if (inherits(e, "error")) stop(e)
+  invisible(p)
 }
 
 # The sheets `names` of `from` as `read(d, s)` gives them, the rows of the
@@ -193,19 +223,19 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   list(sheets = sheets, outputs = d)
 }
 
-# The rows of one report (`outs`, its template's items filled in), by group
-.rv_convert <- function(study, outs, id, groups) {
-  back <- .rv_sheets(study, outs, groups = groups)
-  sheets <- function(g) {
+# The rows of one report (`outs`, its template's items filled in) of the group `g`
+.rv_convert <- function(study, outs, id, g) {
+  back <- tflspec::tfl_sheets_from_spec(study, outs, groups = g)
+  sheets <- function() {
     all <- .rv_sheet_names()
     x <- .rv_part(back$table, all[vapply(all, function(s) .rv_group("sheets", s) == g, NA)], id,
                   .normalize_sheet)
     for (s in names(x)) x[[s]] <- .sheet_optional_drop(x[[s]], s)
     x
   }
-  lapply(stats::setNames(nm = groups), function(g) switch(g,
-    content = , codelists = list(sheets = sheets(g)),
-    report = .rv_report(back, id, sheets(g)),
+  switch(g,
+    content = , codelists = list(sheets = sheets()),
+    report = .rv_report(back, id, sheets()),
     ard = list(ard = .rv_part(back$ard, names(.ard_sheets()), id, .normalize_ard_sheet)),
     listing = list(lf = .rv_part(back$listing, .lf_sheet_names, id, .normalize_lf_sheet)),
     figures = {
@@ -213,7 +243,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
       d <- back$figures[[id]]
       if (!is.null(d)) d <- .fig_norm(d)
       list(fig = if (length(Filter(length, d))) .fig_norm(unclass(d)))
-    }))
+    })
 }
 
 # The `groups` of the reports `ids`, by id: the kept ones, the others
@@ -233,8 +263,16 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   for (id in old) {
     study <- .spec_study_lean(m$spec$study, outputs[id])
     if (is.null(kept[[id]]$full)) kept[[id]]$full <- .sheets_expand(study, outputs[id])
-    new <- setdiff(groups, names(kept[[id]]$groups))
-    kept[[id]]$groups[new] <- .rv_convert(study, kept[[id]]$full, id, new)
+    for (g in setdiff(groups, names(kept[[id]]$groups))) {
+      x <- .rv_tried(.rv_convert(study, kept[[id]]$full, id, g))
+      # (a report whose row cannot be made is on the list all the same)
+      if (is.null(x$rows) && g == "report") {
+        x$rows$outputs <- .empty_outputs()[NA_integer_, ]
+        x$rows$outputs$output_id <- id
+      }
+      kept[[id]]$groups[g] <- list(x$rows)
+      kept[[id]]$said[g] <- list(x$said)
+    }
   }
   if (length(old)) {
     .rv_kept$reports[at[old]] <- NULL
@@ -290,6 +328,13 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     none <- base[0L, , drop = FALSE]
     if (part == "sheets") .sheet_optional_drop(none, s) else none
   }
+}
+
+# The reports as their rows are made of them: a template's items filled in
+.rv_expanded <- function(p) {
+  m <- .rv_made(p$spec)
+  .rv_reports(m, m$ids, "codelists")
+  lapply(stats::setNames(nm = m$ids), function(id) .rv_kept$reports[[.rv_at(m, id)]]$full[[id]])
 }
 
 # Two planners whose rows are the same: made from the same

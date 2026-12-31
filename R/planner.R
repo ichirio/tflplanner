@@ -14,7 +14,7 @@
 
 #' The table and report sheets
 #'
-#' The sheet names of each half of the view, in their order.
+#' The sheet names of each half of the definition, in their order.
 #'
 #' @return `table_sheets()` and `report_sheets()` return a character vector.
 #' @noRd

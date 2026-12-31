@@ -126,6 +126,7 @@
     sp$text <- sp$text[order(names(sp$text), method = "radix")]
     sp$origin <- .saved_origin(sp$outputs)
     was$planner$spec <- sp
+    .rv_check(was$planner, now)
     attr(was, "problems") <- .spec_problems()
     was
   }, warning = say_whole, error = say_whole)
@@ -441,13 +442,13 @@
 # .study_of_state()) give, read with the copy as it is now
 .copy_reports <- function(was) {
   was$planner <- .view_of_copy(was$planner, was$path)
-  behind <- .with_study_context(was$path, .programs_behind(was, names(was$planner$spec$outputs)))
+  behind <- .with_study_context(was$path, .programs_behind(was, as.character(names(was$planner$spec$outputs))))
   unique(unlist(lapply(behind, function(x) if (x$state != "kept") x$id)))
 }
 
 # The reports `ids` of a study just read (`r`, .read_spec()) whose template
 # tflspec cannot write out, as problems: the report's file and tflspec's
-# reason.  (.sheets_from_spec() passes such a report as it is, its rows
+# reason.  (.sheets_expand() passes such a report as it is, its rows
 # then missing in the sheets.)  A report with only a required value not given
 # yet is read: unfinished, as its card says (.tpl_missing_report()).  tflspec
 # looks for one after the names and the values given, so what is wrong with

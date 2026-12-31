@@ -140,7 +140,7 @@ test_that("an argument written into the report's file only, and back; the same a
   expect_true(any(grepl("orientation = \"portrait\"", program_code(q, "T-14-1-1"), fixed = TRUE)))
   r <- .pgs_set_arg(q, "T-14-1-1", "rtf_page", "orientation", NULL)
   expect_identical(texts_changed(p, r), character())
-  expect_identical(.planner_body(r), .planner_body(p))
+  expect_true(.same_planner(r, p))
   expect_identical(program_code(r, "T-14-1-1"), program_code(p, "T-14-1-1"))
   # compact's 0.5 typed: nothing
   expect_identical(texts_changed(p, .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_left_in",

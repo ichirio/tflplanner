@@ -42,5 +42,5 @@ test_that("4-2-3-2: a TOC taken in writes its text of the set only when it is no
   expect_identical(text(q, "T-14-1-1"), character())
   expect_identical(text(q, "T-14-1-2"), "All Treated Subjects")
   # the header prints the TOC's text all the same
-  expect_identical(text(.with_population_tokens(q), "T-14-1-1"), "Safety Analysis Set")
+  expect_identical(.report_info_tokens(q, "T-14-1-1")[["OUTPUT_POPULATION"]], "Safety Analysis Set")
 })

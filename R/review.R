@@ -183,7 +183,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review
   st <- st[!names(st) %in% .study_app_only_settings]
-  spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
+  spec <- c(.review_page_unset(as.list(p$sheets)), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   # the template of each report, for tflspec's table rules: a row its
   # template writes itself is not spoken of (SR1510); an older tflspec ignores it

@@ -141,7 +141,7 @@ test_that("a change only the spec holds is something new", {
   local_home()
   s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(s))
-  p <- .study_spec_keys(s$planner)
+  p <- s$planner
   expect_true(.save_shows_nothing_new(p, p))
   # the save's stamps, its records: not seen
   q <- p

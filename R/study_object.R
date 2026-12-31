@@ -287,7 +287,7 @@
   new <- edit(was)
   parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], was[[k]]), NA)]
   p$spec$study <- new
-  .spec_set_study_part(p, parts)
+  .rv_check(.spec_set_study_part(p, parts), character())
 }
 
 # ---- what a save says of the study ------------------------------------------------

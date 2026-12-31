@@ -27,10 +27,6 @@ rl_holds <- function(p, info) {
   writeLines(rl_toc(p), f, useBytes = TRUE)
   read <- yaml::yaml.load_file(f, handlers = list(r = function(x) x))$outputs
   expect_identical(.toc_ids(read), rl_ids(p), info = info)
-  v <- .planner_from_spec(p$spec$study, p$spec$outputs)$outputs
-  v <- v[match(p$outputs$output_id, v$output_id), ]
-  rownames(v) <- NULL
-  expect_identical(p$outputs, v, info = info)
 }
 
 test_that("copy, rename, delete, order and sets change their own lines of the TOC and leave the rest", {

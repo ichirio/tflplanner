@@ -32,12 +32,9 @@ test_that("an opened study holds its spec, in step with the sheets' view", {
   expect_identical(sp$where[["T-14-1-1"]], "spec/outputs/T-14-1-1.yml")
   expect_true(all(c(.study_file(), "spec/toc.yml") %in% names(sp$text)))
   # the view made from the spec is the sheets the screens read
-  v <- .planner_from_spec(sp$study, sp$outputs)
-  expect_identical(v$sheets$tables, s$planner$sheets$tables)
-  expect_identical(v$outputs, .planner_body(s$planner)$outputs)
-  # the spec is not part of what is compared or kept
-  expect_null(.state_of(s)$planner$spec)
-  expect_true(.same_planner(s$planner, .planner_body(s$planner)))
+  expect_view_of_spec(s$planner)
+  # no rows, and no spec, in what is kept of the study
+  expect_null(.state_of(s)$planner)
 })
 
 test_that("opened and saved with no change, no spec file is written", {
@@ -153,7 +150,6 @@ test_that("a draft keeps what only the spec holds, and gives it back (#415)", {
   expect_false(is.null(d$planner$spec))
   expect_identical(d$planner$spec$outputs[[id]]$content[[k]]$args$kept_arg, "kept")
   # taken back (as the app does) and saved: both are in the file
-  d$planner <- .study_spec_keys(d$planner)
   m0 <- spec_md5(d$path)
   d <- suppressMessages(save_study(d, home = home))
   expect_identical(changed_files(m0, spec_md5(d$path)), rel)
@@ -188,7 +184,7 @@ test_that("a report written into the spec has its view made again", {
   o <- s$planner$spec$outputs[[id]]
   p <- .spec_set_output(s$planner, id, o)
   # the same report: the same view
-  expect_identical(.planner_body(p)$sheets, .planner_body(s$planner)$sheets)
+  expect_identical(as.list(p$sheets), as.list(s$planner$sheets))
   expect_identical(p$outputs, s$planner$outputs)
   # its set changed in the spec (where its data says it, A2-T:
   # tfl_set_report_set(); a top-level `population:` is an old form):
@@ -204,7 +200,7 @@ test_that("a planner with no spec is refused by a save, in plain words", {
   skip_on_cran()
   s <- model_sample()
   m0 <- spec_md5(s$path)
-  s$planner <- .planner_body(s$planner)
+  s$planner$spec <- NULL
   expect_error(save_study(s, home = getOption("tflplanner.home")), "no study definition")
   expect_identical(spec_md5(s$path), m0)
 })

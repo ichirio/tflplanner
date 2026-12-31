@@ -1,7 +1,7 @@
 # The study definition as tflspec's YAML spec (2026-10-15): study.yml and
 # spec/ (data.yml, defaults.yml, toc.yml,
 # outputs/<id>.yml), one file a report.  The planner holds the spec itself
-# and the sheets the screens read are a view of it (spec_model.R, #407).  A study whose
+# and the sheets the screens read are made from it (rows_view.R).  A study whose
 # spec/ still holds the workbooks of an earlier tflplanner is not read: it
 # says the old files are no longer read, and how to convert them.
 
@@ -35,7 +35,12 @@
 }
 
 # The planner read from a study folder
-.planner_from_yaml <- function(root) .planner_with(.spec_of_folder(root))
+.planner_from_yaml <- function(root) {
+  p <- .planner_with(.spec_of_folder(root))
+  # (a study.yml alone, with no copy of a series yet, has nothing to check)
+  if (.has_yaml_spec(root) || length(.study_series_in(root))) .rv_check(p)
+  p
+}
 
 # The study's own code lists of tflspec's study$codelists: its defaults.yml's,
 # without the names only its series copies have (attribute "from": "study"

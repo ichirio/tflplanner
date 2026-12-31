@@ -11,7 +11,7 @@
 #   where    the file each report is in, by id
 #   meta     the study's fields its study.yml says
 #   origin   which report of the study as saved each one is (.renames())
-#   copy     the study's copy of its series the view was made with
+#   copy     the study's copy of its series the rows are made with
 #
 # Every planner has one: a study with no report yet the empty one
 # (.empty_spec()).  Every edit writes it, and the file's text with it, for one
@@ -625,10 +625,10 @@
     sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
   }
   p$spec <- sp
-  p
+  if (is.null(output)) p else .rv_check(p, output_id)
 }
 
-# The study's spec with no rows of its own for the view: its
+# The study's spec with no rows of its own: its
 # defaults' content and page (a report's rows are its own).
 # A template report among `outputs` keeps the defaults: its template
 # extends them (tflspec#779), so they give rows of the report's own -- left

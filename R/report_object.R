@@ -42,7 +42,7 @@
 }
 
 # A report's SPEC written, and its line of the TOC's file with it when its set
-# is another now (the list on the screen shows the report's; the view and the
+# is another now (the list on the screen shows the report's; the rows and the
 # base agree after this write, so no later save would mend the line)
 .spec_set_report <- function(x, id, o) {
   st <- x$spec$study
@@ -179,7 +179,7 @@
     item <- .cells_onto(item, was[from[r], ], now[r, ], new[[r]], data_row = identical(idc, "data_id"))
     parts(item, was[[idc]][from[r]], now[[idc]][r], new[[r]])
   })
-  # (an item the view has no row of stays: a listing's data, shown by its
+  # (an item with no row stays: a listing's data, shown by its
   # own screen)
   c(items[!iid %in% was[[idc]]], out)
 }

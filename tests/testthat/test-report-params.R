@@ -180,7 +180,7 @@ test_that("a template report's set written from the report list or step 1 stays 
   expect_false(grepl("analysis_id", file_of(b), fixed = TRUE))
   # (a view the sheets cannot hold whole -- a template report's col_header
   # -- warns nothing: the files keep it)
-  expect_no_warning(.planner_from_spec(b$spec$study, b$spec$outputs))
+  expect_no_warning({ forget_rows(); as.list(b$sheets) })
   # back to SAF: the report as it was added
   c2 <- set_report_population(b, "T-ZZ-1", "SAF")
   expect_identical(c2$spec$outputs[["T-ZZ-1"]]$template, before$template)
