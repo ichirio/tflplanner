@@ -73,6 +73,13 @@
         shiny::tags$script(shiny::HTML(.header_js)))
     })
   }))
+  # what the header's outputs read of the preview: an edit of the cells makes
+  # the table again and leaves these as they were (nothing drawn again)
+  hdr_pv <- .changed_only(shiny::reactive({
+    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    list(id = pv$id, lines = if (length(pv$pages)) pv$pages[[1L]]$col_header,
+         tokens = attr(pv$pages, "header_tokens"), n = attr(pv$pages, "n_candidates"))
+  }), priority = 1)
   # under a line with {tokens}: what each value column prints, as the preview
   # has it (drawn on its own, as the chips)
   # (the outputs of the lines shown now; another report's go, as
@@ -86,10 +93,10 @@
     hdr_say <<- as.character(now)
     lapply(bform$hdr, function(l) {
       output[[hid(l$uid, "say")]] <- shiny::renderUI({
-        pv <- tryCatch(preview_now(), error = function(e) NULL)
+        pv <- hdr_pv()
         lines <- shiny::isolate(hdr_now())
         i <- match(l$uid, vapply(lines, `[[`, 1L, "uid"))
-        hd <- if (length(pv$pages) && identical(pv$id, bform$id)) pv$pages[[1L]]$col_header
+        hd <- if (identical(pv$id, bform$id)) pv$lines
         if (is.na(i) || length(hd) != length(lines) ||
             !any(grepl("{", unlist(lapply(lines[[i]]$cells, `[[`, "text")), fixed = TRUE))) return(NULL)
         tab <- hdr_tab(lines)
@@ -107,18 +114,17 @@
     output[[paste0("b", n, "_hdr_tok")]] <- shiny::renderUI({
       keys <- input[[bid("key")]] %||% bform$st$key
       toks <- header_token_choices(keys, input[[bid("hdr_n")]] %||% bform$hdr_n)
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
-      toks <- header_token_labels(toks, attr(pv$pages, "header_tokens"))
+      toks <- header_token_labels(toks, hdr_pv()$tokens)
       header_chips_ui(toks, t)
     })
     # what {n} counts: the populations the ARD states (the preview's), each
     # with its values; the choice kept while the preview is made again
     output[[paste0("b", n, "_hdr_n_ui")]] <- shiny::renderUI({
       keys <- input[[bid("key")]] %||% bform$st$key
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
+      pv <- hdr_pv()
       cur <- shiny::isolate(input[[bid("hdr_n")]])
       now <- if (is.null(cur)) bform$hdr_n else if (nzchar(cur)) cur else NA_character_
-      ch <- col_header_values_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
+      ch <- col_header_values_choices(pv$n, keys, now, tr = t)
       shiny::tagList(
         shiny::radioButtons(bid("hdr_n"), NULL, choiceNames = unname(as.list(names(ch$choices))),
                             choiceValues = unname(as.list(ch$choices)),
@@ -435,15 +441,18 @@
   # What the report's ARD holds (#343): folded to one line above the
   # right-hand tabs, a small table when opened, the whole normalized ARD on
   # a button (read only then).  From what "read the ARD" saved (meta_of()).
-  output$builder_ard_card <- shiny::renderUI({
+  # (of the study, the card reads the page variable alone; none for a
+  # template report: in its analysis step's result, #1290)
+  ard_card_of <- .changed_only(shiny::reactive({
     id <- current()
-    shiny::req(!is.null(id), identical(report_kind(), "table"))
-    m <- meta_of(id)
+    if (is.null(id) || !identical(report_kind(), "table") || !is.null(.tpl_of(rv$p, id))) return(NULL)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-    pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    # (a template report's: in its analysis step's result, #1290)
-    if (!is.null(.tpl_of(rv$p, id))) return(NULL)
-    .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t)
+    list(id = id, page_by = .split_list(pb[!is.na(pb)][1L] %||% NA_character_))
+  }))
+  output$builder_ard_card <- shiny::renderUI({
+    of <- ard_card_of()
+    shiny::req(of)
+    .ard_card_ui(ard_card_summary(meta_of(of$id), page_by = of$page_by, tr = t), t)
   })
   shiny::observeEvent(input$ard_card_all, {
     id <- current()

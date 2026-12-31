@@ -307,11 +307,18 @@
            listing = identical(lf_pv()$id, id) && !is.null(lf_pv()$pages),
            FALSE)
   }
-  output$trial_btn <- shiny::renderUI({
+  # (held while a required value of the template is empty: the panes say which)
+  trial_held <- .changed_only(shiny::reactive({
     id <- current()
-    shiny::req(id)
-    # (held while a required value of the template is empty: the panes say which)
-    tpl_hold_btn(.btn("trial_run", t("Trial run"), class = "btn-sm btn-primary"), id)
+    # safe: asked in an observer, where an error would end the app; the panes
+    # say what is wrong, and the run itself checks the values again
+    if (!is.null(id)) list(id = id, missing = tryCatch(length(tpl_missing_items(id)) > 0L, error = function(e) FALSE))
+  }))
+  output$trial_btn <- shiny::renderUI({
+    b <- trial_held()
+    shiny::req(b)
+    btn <- .btn("trial_run", t("Trial run"), class = "btn-sm btn-primary")
+    if (b$missing) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
   })
   output$trial_line <- shiny::renderUI({
     id <- current()
