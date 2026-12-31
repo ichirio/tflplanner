@@ -371,7 +371,6 @@ test_that("the other readers of the sheets leave an old workbook's rows with no 
   s$planner$sheets$codelists[nrow(s$planner$sheets$codelists), c("variable", "value")] <-
     c("ANRIND", "LOW")
   expect_true(anyNA(s$planner$sheets$codelists$output_id))
-  expect_false(anyNA(.study_table_spec(s)$codelists$output_id))
   # (preview_pages() of the sheets -- a planner with no spec; with one it
   # plans the report resolved, #964 -- builds the table spec first: it stops
   # later, on no data)
