@@ -705,10 +705,7 @@
       # study's others are on the Data tab
       shiny::div(
         class = "border rounded",
-        # a study of the old format: why its analysis data are not here
-        if (length(.old_format(rv$p)))
-          shiny::p(class = "small text-warning m-2", t(.old_format_line))
-        else if (!length(mine) && !length(auto))
+        if (!length(mine) && !length(auto))
           shiny::p(class = "small text-muted m-2", t("None yet: New analysis data makes one.")),
         lapply(mine, row_of),
         lapply(auto, auto_row)))
@@ -718,9 +715,7 @@
     shiny::tagList(
       shiny::h6(class = "mt-3 mb-1", with_tip(
         t("Analyses"),
-        t("The report's analyses. Each one's Data: one of the analysis data above; the denominator of a percent: chosen with it. ARD: the data of the analyses' results (the tables are made from it). Population: the subjects a percent is of (SAF ...)."))),
-      if (length(.old_format(rv$p)))
-        shiny::p(class = "small text-warning mb-1", t(.old_format_line)))
+        t("The report's analyses. Each one's Data: one of the analysis data above; the denominator of a percent: chosen with it. ARD: the data of the analyses' results (the tables are made from it). Population: the subjects a percent is of (SAF ...)."))))
   })
   .srv_keep(environment())
 }

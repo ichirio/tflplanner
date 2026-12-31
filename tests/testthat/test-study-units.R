@@ -82,7 +82,7 @@ test_that("a report added, one taken out and the list's order come over; both or
 test_that("a report's entry and file are answered together", {
   s <- .un_study()
   mine <- s
-  mine$planner$outputs$description[mine$planner$outputs$output_id == dm] <- "Mine"
+  mine$planner <- .set_report_label(mine$planner, dm, "Mine")
   base <- .study_units(s)
   now <- base
   k <- paste0("entry:", dm)

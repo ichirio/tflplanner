@@ -600,7 +600,7 @@ test_that("the setup files of one report are kept until the study changes, never
   expect_identical(made, c("study", figs))
   # another definition: made anew, with what it says now
   p <- s$planner
-  p$setup <- "changed_setup <- 1"
+  p <- set_study_setup_text(p, "changed_setup <- 1")
   b <- files(p, "A", "x <- 1")
   expect_identical(made, c("study", figs, "study"))
   expect_true(any(grepl("changed_setup <- 1", b[[1L]], fixed = TRUE)))

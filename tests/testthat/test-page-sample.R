@@ -94,7 +94,7 @@ test_that("a study's own token reaches the form and the sample of a report after
 
 test_that("a report's analysis set and section are its tokens unless a row says them", {
   x <- add_output(add_output(new_planner(), "T-1", type = "table"), "T-2", type = "table")
-  x$outputs$section <- c("Safety", "Efficacy")
+  x <- .set_toc_key(x, "section", list(`T-1` = "Safety", `T-2` = "Efficacy"))
   tk <- function(x) {
     d <- .with_population_tokens(x)$sheets$tokens
     d[d$name %in% "OUTPUT_SECTION", c("output_id", "value")]

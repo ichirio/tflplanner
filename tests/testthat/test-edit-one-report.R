@@ -36,8 +36,9 @@ test_that("an analysis edited is checked on its report alone, with the whole stu
     said <- function() paste(as.character(output$ard_check$html), collapse = " ")
     good <- said()
     label <- function(p, value) {
-      p$ard$analyses$label[which(p$ard$analyses$output_id == one)[1L]] <- value
-      p
+      a <- ard_rows(p, "analyses", "")
+      a$label[which(a$output_id == one)[1L]] <- value
+      set_ard_rows(p, "analyses", "", a)
     }
     seen <- checked_reports({
       rv$p <- label(rv$p, "Another label")
@@ -47,7 +48,9 @@ test_that("an analysis edited is checked on its report alone, with the whole stu
     expect_identical(said(), good)
     # (a definition that does not hold: the whole study's message, as before)
     bad <- rv$p
-    bad$ard$analyses$method[which(bad$ard$analyses$output_id == one)[1L]] <- "no such method"
+    a <- ard_rows(bad, "analyses", "")
+    a$method[which(a$output_id == one)[1L]] <- "no such method"
+    bad <- set_ard_rows(bad, "analyses", "", a)
     rv$p <- bad
     session$flushReact()
     expect_match(said(), "no such method", fixed = TRUE)

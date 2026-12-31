@@ -79,7 +79,9 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
 
     # a change of the definition: the RTF stays, marked
     p <- rv$p
-    p$ard$populations$where[1L] <- "AGE > 1"
+    pp <- ard_rows(p, "populations", "")
+    pp$where[1L] <- "AGE > 1"
+    p <- set_ard_rows(p, "populations", "", pp)
     rv$p <- p
     rv$ver <- rv$ver + 1L
     # (the line waits for typing to stop)
@@ -105,7 +107,9 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
 tb_change_by <- function(rv, id) {
   p <- rv$p
   i <- which(p$ard$analyses$output_id == id & p$ard$analyses$by %in% "TRT01A")
-  p$ard$analyses$by[i] <- "SEX"
+  a <- ard_rows(p, "analyses", "")
+  a$by[i] <- "SEX"
+  p <- set_ard_rows(p, "analyses", "", a)
   rv$p <- p
   rv$ver <- rv$ver + 1L
 }
@@ -333,7 +337,9 @@ test_that("a listing and a figure make their RTF; a preview with an error starts
     }
     session$setInputs(target = "T-14-1-3")
     p <- rv$p
-    p$ard$populations$where[1L] <- "NOSUCHVARIABLE == 1"
+    pp <- ard_rows(p, "populations", "")
+    pp$where[1L] <- "NOSUCHVARIABLE == 1"
+    p <- set_ard_rows(p, "populations", "", pp)
     rv$p <- p
     rv$ver <- rv$ver + 1L
     suppressWarnings(suppressMessages(session$setInputs(trial_run = 3)))

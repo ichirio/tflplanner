@@ -56,8 +56,7 @@ test_that("the status: what is applied, then the file, when and how much; none o
   p <- new_planner()
   expect_identical(.study_adam_levels(p), "none")
   expect_identical(.adam_levels_status_text(.adam_levels_state(p)), "No levels are applied")
-  p$study[["adam_levels"]] <- "codelists"
-  expect_identical(.study_adam_levels(p), "none")
+  expect_identical(.study_adam_levels(fake_levels("codelists")), "none")
   p <- fake_levels("define_xml", "data/adam/define.xml", "2026-11-22T10:15:30", rows = 3L)
   expect_identical(.adam_levels_counts(p), c(variables = 3L, codelists = 1L))
   expect_identical(.adam_levels_status_text(.adam_levels_state(p), counts = .adam_levels_counts(p)),
@@ -404,7 +403,7 @@ test_that("the levels and the settings that say they are applied come in with th
   # an edited copy comes in (a backup is made), then a define's levels are applied
   x <- readLines(file.path(before, "study.yml"))
   s0 <- open_study("LVK")
-  s0$planner$study[["rounding"]] <- "sas"
+  s0$planner <- .spec_set_rounding(s0$planner, "sas")
   suppressMessages(save_study(s0))
   bk <- basename(suppressMessages(import_spec_files("LVK", before))$backup)
   s1 <- open_study("LVK")

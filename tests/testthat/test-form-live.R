@@ -4,14 +4,14 @@
 
 fl_study <- function(id) {
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "DM", data.frame(
     output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
     method = c("cards::ard_tabulate", "cards::ard_summary"),
     population_id = "SAF", where = c(NA, "AGE >= 18"),
-    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE")))
   s <- suppressMessages(new_study(id, planner = p))
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))

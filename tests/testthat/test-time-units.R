@@ -33,8 +33,8 @@ test_that("a dataset column named like a program constant is an error of the rev
   saveRDS(data.frame(USUBJID = 1:2, AVAL = c(30, 60), days_per_month = 1),
           file.path(s$path, "data", "adam", "adtte.rds"))
   saveRDS(data.frame(USUBJID = 1:2, SAFFL = "Y"), file.path(s$path, "data", "adam", "adsl.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADTTE"), path = c("data/adam/adsl.rds", "data/adam/adtte.rds")), "datasets")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADTTE"), path = c("data/adam/adsl.rds", "data/adam/adtte.rds")))
   r <- study_review(s, data = "read", lang = "en")
   d3 <- r[r$rule == "D03", , drop = FALSE]
   expect_identical(nrow(d3), 1L)

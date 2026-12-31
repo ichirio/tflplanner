@@ -123,7 +123,7 @@ sample_study_copy <- function(home = tflplanner_home()) {
 # `tokens:`: COMPANY, STATUS), which tflspec's built-in page header says.  A
 # token with no value stops a report's code (tflspec#1065), so a study made
 # from a bare planner (new_planner()) is given them: `p` with them as the
-# tokens sheet's study rows.  `sample_tokens_file()`: the file itself, for a folder
+# study's tokens.  `sample_tokens_file()`: the file itself, for a folder
 # that has no study made by the app.
 sample_tokens_file <- function() {
   f <- file.path(tflspec::tfl_series_dir("tflspec_v1"), "options.yml")
@@ -132,8 +132,7 @@ sample_tokens_file <- function() {
 }
 with_sample_tokens <- function(p) {
   tk <- yaml::read_yaml(sample_tokens_file())$tokens
-  p$sheets$tokens <- rbind(.normalize_sheet(p$sheets$tokens, "tokens"), .normalize_sheet(
-    data.frame(output_id = NA_character_, name = names(tk), value = unlist(tk, use.names = FALSE)), "tokens"))
+  for (nm in names(tk)) p <- .pgs_set_token(p, NA_character_, nm, tk[[nm]])
   p
 }
 

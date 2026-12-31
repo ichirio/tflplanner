@@ -31,7 +31,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   lapply(stats::setNames(file.path(x$path, f), f), function(i) readBin(i, "raw", file.size(i)))
 }
 .su_edited <- function(p, id = p$outputs$output_id[1L]) {
-  p$outputs$description[p$outputs$output_id == id] <- "Edited"
+  p <- .set_report_label(p, id, "Edited")
   p
 }
 

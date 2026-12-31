@@ -56,7 +56,7 @@ test_that("a report whose items are all taken away is written so and read back s
   o <- s$planner$spec$outputs[["T-ON-2"]]
   o$content <- list()
   s$planner <- .spec_set_output(s$planner, "T-ON-2", o)
-  s$planner$outputs$description[s$planner$outputs$output_id == "T-ON-1"] <- "Another title"
+  s$planner <- .set_report_label(s$planner, "T-ON-1", "Another title")
   s <- suppressWarnings(suppressMessages(save_study(s)))
   expect_identical(items("T-ON-2", s$planner), 0L)
   expect_identical(once_read(file_of("T-ON-2"))$content, list())
@@ -72,9 +72,11 @@ test_that("a save of one report edited makes its program once, and does not buil
   skip_on_cran()
   home <- local_home()
   s <- once_study(home)
-  save <- function(s, id, title) {
-    mine <- s
-    mine$planner$outputs$description[mine$planner$outputs$output_id == id] <- title
+  titled <- function(s, id, title) {
+    s$planner <- .set_report_label(s$planner, id, title)
+    s
+  }
+  save <- function(s, mine) {
     suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
   }
   made <- set <- character()
@@ -97,14 +99,15 @@ test_that("a save of one report edited makes its program once, and does not buil
       put(p, output_id, ...)
     })
   # (the first gives the report the widths it has not, where it needs some)
-  s <- save(s, "T-ON-1", "One")
+  s <- save(s, titled(s, "T-ON-1", "One"))
   read <- character()
   local_mocked_bindings(tfl_read_output = function(path, ...) {
     if (startsWith(path, s$path)) read <<- c(read, basename(path))
     reader(path, ...)
   }, .package = "tflspec")
+  mine <- titled(s, "T-ON-1", "Two")
   made <- set <- looked <- character()
-  s <- save(s, "T-ON-1", "Two")
+  s <- save(s, mine)
   # (each program looked at once, before anything is written)
   expect_identical(looked, output_ids(s$planner))
   # (no widths of its own to compare, none written: its file is read by nobody
@@ -129,7 +132,7 @@ test_that("a report the save itself changes is looked at again: its program is t
     invisible(output_id)
   }, .package = "tflspec")
   mine <- s
-  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-ON-1"] <- "One"
+  mine$planner <- .set_report_label(mine$planner, "T-ON-1", "One")
   s <- suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
   f <- file.path(s$path, "programs", "tfl", "T-ON-1.R")
   expect_match(paste(readLines(f), collapse = "\n"), "3.21", fixed = TRUE)
@@ -146,9 +149,8 @@ test_that("two planners are the same for the programs but for the save's own rec
   attr(q, "changed") <- "a file"
   expect_true(.same_for_programs(p, q))
   others <- list(
-    function(q) { q$outputs$description[1L] <- "another"; q },
-    function(q) { q$ard$analyses$label[1L] <- "another"; q },
-    function(q) { q$setup <- "x <- 1"; q },
+    function(q) .set_report_label(q, "T-ON-1", "another"),
+    function(q) set_study_setup_text(q, "x <- 1"),
     function(q) { q$spec$outputs[[1L]]$label <- "another"; q },
     function(q) { q$spec$study$study$settings$note <- "another"; q })
   for (f in others) expect_false(.same_for_programs(p, f(p)))
@@ -165,7 +167,7 @@ test_that("the datasets of the reports are worked out once a save, and again for
     work(x, output_id, type)
   })
   mine <- s
-  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-ON-1"] <- "One"
+  mine$planner <- .set_report_label(mine$planner, "T-ON-1", "One")
   s <- suppressWarnings(suppressMessages(.save_study(mine, home, s, fill_widths = TRUE, stops = "ask", hold = TRUE)))
   expect_true(all(output_ids(s$planner) %in% sub(" .*", "", asked)))
   expect_identical(anyDuplicated(asked), 0L)
@@ -174,8 +176,9 @@ test_that("the datasets of the reports are worked out once a save, and again for
   k <- which(!is.na(p$ard$analyses$output_id) & is.na(p$ard$analyses$data))[1L]
   id <- p$ard$analyses$output_id[k]
   expect_false("ADOTHER" %in% .report_datasets(p, id))
-  q <- p
-  q$ard$analyses$dataset[k] <- "ADOTHER"
+  a <- ard_rows(p, "analyses", "")
+  a$dataset[k] <- "ADOTHER"
+  q <- set_ard_rows(p, "analyses", "", a)
   expect_true("ADOTHER" %in% .report_datasets(q, id))
   expect_false("ADOTHER" %in% .report_datasets(p, id))
 })
@@ -232,7 +235,7 @@ test_that("a study opened with nothing changed: its first save reads no file aga
   fresh <- function() rm(list = ls(.state_seen, all.names = TRUE), envir = .state_seen)
   open <- function() suppressMessages(open_study(id, home = home))
   edit <- function(s, k, text) {
-    s$planner$outputs$description[s$planner$outputs$output_id == k] <- text
+    s$planner <- .set_report_label(s$planner, k, text)
     s
   }
   title <- function(k) tflspec::tfl_read_output(file.path(open()$path, "spec", "outputs", paste0(k, ".yml")))$label

@@ -610,7 +610,7 @@
       row <- o[o$output_id == id, names(o) != "description", drop = FALSE]
       # safe: read only, as above
       sets <- p$ard$populations
-      list(id, row, p$spec$outputs[[id]], p$spec$study, p$study, .adata_rows(p, id), sets,
+      list(id, row, .spec_but_label(p, id), p$study, .adata_rows(p, id), sets,
            study_open(), rv$discard_ver)
     } else if (identical(input$target, .default_rows)) {
       list(NA_character_, rv$p$spec$study, rv$p$study, study_open(), rv$discard_ver)
@@ -680,7 +680,9 @@
       }))
     } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(.set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
+      # (Standard's: the study's file names, study.yml `settings:`)
+      page_write(guarded(if (is.na(id)) .spec_set_study_value(p, c("settings", e$name), if (nzchar(v)) v) else
+        .set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))

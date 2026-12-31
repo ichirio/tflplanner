@@ -211,7 +211,7 @@
 }
 
 # One entry's old lines with its changed keys' lines (`chunks`, the
-# writer's), the keys gone left out and the new ones at its end
+# writer's), the keys gone left out, a new one after the key before it in `now`
 .yaml_item_changed <- function(lines, was, chunks, now, indent) {
   mine <- .yaml_key_chunks(.yaml_undash(lines, indent), indent)
   if (!setequal(names(mine), names(was)) || !all(names(now) %in% names(chunks))) .yaml_unmerged("an entry's keys are not one line each")
@@ -221,13 +221,15 @@
   end <- last[-seq_len(n)]
   mine[[length(mine)]] <- last[seq_len(n)]
   above <- function(x) x[seq_len(which(!grepl("^[[:space:]]*#", x))[1L] - 1L)]
-  keep <- lapply(intersect(names(mine), names(now)), function(k) {
+  stays <- intersect(names(mine), names(now))
+  keep <- lapply(stats::setNames(nm = stays), function(k) {
     if (identical(.yaml_norm(was[k]), .yaml_norm(now[k]))) return(mine[[k]])
     up <- above(mine[[k]])
     c(up, .yaml_with_note(chunks[[k]], mine[[k]][setdiff(seq_along(mine[[k]]), seq_along(up))], was[[k]]))
   })
-  more <- chunks[setdiff(names(now), names(mine))]
-  .yaml_dash(c(unlist(keep), unlist(more, use.names = FALSE), end), indent)
+  more <- setdiff(names(now), stays)
+  all <- c(keep, chunks[more])[.ids_after(stays, more, names(now))]
+  .yaml_dash(c(unlist(all, use.names = FALSE), end), indent)
 }
 
 # A list of maps' lines `new` over `old`, entry by entry on the first key of an
@@ -302,7 +304,7 @@
   for (k in gone) p$study[[k]] <- NA_character_
   # safe: here the view is made from the object
   p$setup <- v$setup
-  for (s in c("datasets", "populations", "study")) {
+  for (s in c("study", names(.study_entries))) {
     # safe: here the view is made from the object
     if (!identical(p$ard[[s]], v$ard[[s]])) p$ard[[s]] <- v$ard[[s]]
   }

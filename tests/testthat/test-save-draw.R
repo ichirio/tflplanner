@@ -72,7 +72,7 @@ test_that("an edit saved draws nothing that reads the planner or the study; the 
     session$setInputs(save = 1L)
     edit <- function(v) {
       p <- rv$p
-      p$outputs$description[p$outputs$output_id == id] <- v
+      p <- .set_report_label(p, id, v)
       rv$p <- p
       session$flushReact()
     }
@@ -111,7 +111,7 @@ test_that("what another session saved meanwhile is drawn", {
   ids <- output_ids(s$planner)[1:2]
   k <- draw_counts()
   title <- function(p, id, v) {
-    p$outputs$description[p$outputs$output_id == id] <- v
+    p <- .set_report_label(p, id, v)
     p
   }
   suppressWarnings(shiny::testServer(server_for(s$meta$study_id), {
@@ -158,7 +158,7 @@ test_that("a change only the spec holds is something new", {
   q$spec$where <- q$spec$where[-1L]
   expect_false(.save_shows_nothing_new(q, p))
   q <- p
-  q$outputs$description[1L] <- "Another"
+  q <- .set_report_label(q, q$outputs$output_id[1L], "Another")
   expect_false(.save_shows_nothing_new(p, q))
   # the study: its own fields are, the save's list of files is not
   b <- s

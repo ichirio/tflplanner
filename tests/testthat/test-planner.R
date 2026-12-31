@@ -82,8 +82,7 @@ test_that("a grid's empty rows never become rows of an output_id", {
   q <- set_sheet_rows(p, "variables", "AE", rbind(v, spare, ""))
   expect_identical(q$sheets, p$sheets)
   a <- add_output(new_planner(), "T1")
-  a$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", analysis_id = "A", method = "categorical"), "analyses")
+  a <- set_ard_rows(a, "analyses", "T1", data.frame(analysis_id = "A", method = "categorical"))
   r <- ard_rows(a, "analyses", "T1")
   r$output_id <- NULL
   r[2, ] <- NA

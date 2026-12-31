@@ -7,27 +7,27 @@ dp_planner <- function() {
   p <- add_output(new_planner(), "L1", type = "listing")
   p <- add_output(p, "L2", type = "listing")
   p <- add_output(p, "F1", type = "figure")
-  # (its data written as rows, then the spec they say)
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(
     dataset = c("ADAE", "ADSL"), level = "ADaM",
-    path = c("data/adam/adae.rds", "data/adam/adsl.rds")), "datasets")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""), "populations")
-  p <- rows_planner(p)
+    path = c("data/adam/adae.rds", "data/adam/adsl.rds")))
+  p <- set_ard_rows(p, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "L1", "adae_ser", from = "ADAE", where = "AESER == \"Y\"")
   p <- set_analysis_data(p, "F1", "adae_ser", from = "ADAE", where = "AESER == \"Y\"")
-  p <- set_lf_rows(p, "listings", "L1", data.frame(data = "adae_ser", sort = "USUBJID"))
+  p <- set_lf_rows(p, "listings", "L1", transform(lf_rows(p, "listings", "L1"), sort = "USUBJID"))
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(vars = "USUBJID"))
   p <- set_lf_rows(p, "listings", "L2", data.frame(dataset = "ADAE", population_id = "SAF"))
-  set_lf_rows(p, "listing_cols", "L2", data.frame(vars = "USUBJID"))
+  p <- set_lf_rows(p, "listing_cols", "L2", data.frame(vars = "USUBJID"))
+  study_planner(p)
 }
 
 test_that("a listing of an analysis data, or of an analysis set's subjects: its data part first", {
   p <- dp_planner()
   code <- unlist(strsplit(data_lines(p, "L1"), "\n", fixed = TRUE))
   expect_true(any(startsWith(code, "adae_ser <- ")))
-  expect_true("  adae_ser," %in% code)
-  expect_lt(grep("^adae_ser <- ", code)[1L], match("  adae_ser,", code))
+  at <- grep("^data <- ", code)[1L]
+  expect_match(paste(code[at + 0:1], collapse = " "), "adae_ser", fixed = TRUE)
+  expect_lt(grep("^adae_ser <- ", code)[1L], at)
   expect_silent(parse(text = program_code(p, "L1")))
   code2 <- unlist(strsplit(data_lines(p, "L2"), "\n", fixed = TRUE))
   expect_true(any(startsWith(code2, "adsl_sub <- ")))

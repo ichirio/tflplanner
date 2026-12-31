@@ -285,7 +285,9 @@ test_that("the ARS reads a report's own lists: a condition on a label stops", {
   s <- cl_study("CL13")
   p <- s$planner
   i <- which(p$ard$analyses$output_id == "DM3" & p$ard$analyses$analysis_id == "AGE")
-  p$ard$analyses$where[i] <- "SEX == \"OwnF\""
+  a <- ard_rows(p, "analyses", "")
+  a$where[i] <- "SEX == \"OwnF\""
+  p <- set_ard_rows(p, "analyses", "", a)
   s$planner <- p
   # (OwnF is DM3's own label of F)
   expect_error(.ars_build(s), "SEX: write \"F\" for \"OwnF\"", fixed = TRUE)
@@ -324,19 +326,6 @@ test_that("a file added outside is not removed by a save over the files; a study
   md5 <- unname(tools::md5sum(cp))
   save_study(s, spec = "overwrite")
   expect_identical(unname(tools::md5sum(cp)), md5)
-})
-
-test_that("rows with no report are an old workbook's: the old format; a left-over file's lists are not", {
-  cl_home()
-  s <- cl_study("CL16")
-  expect_false(anyNA(s$planner$sheets$codelists$output_id))
-  expect_false("codelists" %in% .old_format(s$planner))
-  # a planner of a workbook with a row of no report
-  p <- s$planner
-  p$spec <- NULL
-  p$sheets$codelists[nrow(p$sheets$codelists) + 1L, ] <- NA
-  p$sheets$codelists[nrow(p$sheets$codelists), c("variable", "value")] <- c("ANRIND", "LOW")
-  expect_true("codelists" %in% .old_format(p))
 })
 
 test_that("a re-saved spec file with only its line ends changed is no change to the study", {

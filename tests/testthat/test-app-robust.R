@@ -9,10 +9,9 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
     output_id = "T1", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
-    "analyses")
+    dataset = "ADSL", variables = "AGE"))
   new_study("S1", planner = p)
 }
 

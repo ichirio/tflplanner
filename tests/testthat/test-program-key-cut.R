@@ -7,7 +7,7 @@ test_that("one report's row edited: only that report's definition md5 moves", {
   a0 <- .program_def_md5(p, "T-A")
   b0 <- .program_def_md5(p, "T-B")
   q <- p
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "A edited"
+  q <- .set_report_label(q, "T-A", "A edited")
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
   expect_identical(.program_def_md5(q, "T-B"), b0)
   # (a sheet's row of T-A too)
@@ -64,7 +64,7 @@ test_that("a figure printing a table's numbers keys on the table's rows too (#12
   expect_identical(.program_reads(p, "F-1"), c("F-1", "T-A"))
   f0 <- .program_def_md5(p, "F-1")
   q <- p
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "A edited"
+  q <- .set_report_label(q, "T-A", "A edited")
   expect_false(identical(.program_def_md5(q, "F-1"), f0))
 })
 
@@ -73,7 +73,7 @@ test_that("a report named 'shared' keys on its own rows; a report with no TOC en
                   "T-B", description = "B", type = "table")
   s0 <- .program_def_md5(p, "shared")
   q <- p
-  q$outputs$description[q$outputs$output_id == "shared"] <- "S edited"
+  q <- .set_report_label(q, "shared", "S edited")
   expect_false(identical(.program_def_md5(q, "shared"), s0))
   st <- list(toc = list(outputs = list(list(id = "T-1", label = "x"))))
   expect_identical(.program_key_spec_study(st, "T-1A"), st)
@@ -104,7 +104,7 @@ test_that("the same study in another folder: the same definition", {
   expect_false(identical(def(q), def(p)))
   unlink(f)
   expect_identical(def(q), def(p))
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "edited"
+  q <- .set_report_label(q, "T-A", "edited")
   expect_false(identical(def(q), def(p)))
 })
 

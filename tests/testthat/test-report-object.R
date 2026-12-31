@@ -289,8 +289,7 @@ test_that("Undo takes back the form's change alone: the report list's other chan
   expect_false(identical(set_of(mine), set_of(p)))
   # meanwhile: labels (another report's, this one's), a code step, the order, a report added, one gone
   now <- .set_report_label(.set_report_label(mine, "T-14-1-2", "Another label"), id, "This one's label")
-  now$outputs$process_code <- NA_character_
-  now$outputs$process_code[now$outputs$output_id == "T-14-1-5"] <- "x <- x"
+  now <- set_report_process_code(now, "T-14-1-5", "x <- x")
   now <- remove_output(add_output(now, "T-14-9-9", "New", type = "table"), "T-14-1-6")
   now <- .set_list_order(now, rev(now$outputs$output_id))
   back <- .form_restore(now, p, mine)

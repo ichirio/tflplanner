@@ -107,7 +107,7 @@ test_that("the figure turns outdated with the table's ARD, and the preview and t
   an <- s$planner$ard$analyses
   k <- an$output_id %in% "T-14-2-2" & an$analysis_id == "KM"
   an$code[k] <- sub("150, 180)", "150)", an$code[k], fixed = TRUE)
-  s$planner$ard$analyses <- an
+  s$planner <- set_ard_rows(s$planner, "analyses", "", an)
   s <- suppressMessages(save_study(s))
   expect_identical(fig_state(s), list(status = "outdated", why = "ard:T-14-2-2"))
   # the working ARD made again (a design aid's): the figure's state is its
@@ -121,7 +121,7 @@ test_that("the figure turns outdated with the table's ARD, and the preview and t
   # changed again; an official run of the figure alone does not start: it
   # reads the ARD of a report the run does not select (#790)
   an$code[k] <- sub("150)", "150, 180)", an$code[k], fixed = TRUE)
-  s$planner$ard$analyses <- an
+  s$planner <- set_ard_rows(s$planner, "analyses", "", an)
   s <- suppressMessages(save_study(s))
   b0 <- run_batch(s, c("ard", "tfl"), only = "F-14-2-2", code = FALSE)
   expect_false(b0$ok)
@@ -302,14 +302,14 @@ rd_planner <- function(ids = c("DM", "VS")) {
   p <- add_output(new_planner(), ids[1])
   p <- add_output(p, ids[2])
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = ids, analysis_id = c("AGE", "AGE"),
-    method = "continuous", population_id = "SAF", by = "TRT01A",
-    variables = "AGE")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  for (id in ids) {
+    p <- set_ard_rows(p, "analyses", id, data.frame(
+      analysis_id = "AGE", method = "continuous", population_id = "SAF", by = "TRT01A",
+      variables = "AGE"))
+  }
   p
 }
 
@@ -345,14 +345,15 @@ test_that("a figure's source is a need whether or not its code reads it; an unkn
   expect_false("F2" %in% names(.batch_reads_needs(r)))
   expect_true(is.na(r$reads[r$report == "F2"]))
   # a source that names no report
-  p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "table:GONE"
+  # (set_fig_ard_source() refuses a table the study has not: the object's writer below it)
+  p <- .ard_source_put(p, "F2", "table:GONE")
   expect_identical(.batch_reads_unresolved(.batch_report_reads(p)),
                    c(F2 = "source report not found"))
   # no source: nothing
   p <- set_fig_ard_source(p, "F2", NULL)
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)
   # an import has none
-  p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "import:x.rds"
+  p <- use_imported_ard(p, "F2", "x.rds")
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)
   expect_false("F2" %in% names(.batch_reads_needs(.batch_report_reads(p))))
 })

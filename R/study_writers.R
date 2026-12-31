@@ -49,8 +49,6 @@
 
 # ---- the study's sheets: datasets, populations, the study keys --------------------
 
-.study_ard_sheets <- c("datasets", "populations", "study")
-
 # A study sheet (datasets, populations, study) with the rows `rows` put into the
 # study's object, its data.yml / study.yml lines the lines of what changed
 .study_sheet_put <- function(x, sheet, rows) {
@@ -70,12 +68,14 @@
 .study_put_sheet <- function(st, sheet, now, was = NULL) {
   now <- .drop_blank_rows(as.data.frame(now, stringsAsFactors = FALSE))
   if (!is.null(was)) was <- .drop_blank_rows(as.data.frame(was, stringsAsFactors = FALSE))
-  if (sheet %in% c("datasets", "populations")) {
+  if (sheet %in% names(.study_entries)) {
     old <- st$data
     st$data[[sheet]] <- .study_entries_put(st$data[[sheet]], sheet, was, now)
     # (a condition that is R text is written by the rule of one condition: a map
     # where it was one, or is new and fits -- R/where_map.R)
     if (identical(sheet, "populations")) st$data <- .where_part_rule(st$data, old)
+  } else if (sheet != "study") {
+    stop("`", sheet, "` is not written from rows: write it in the study's data.yml.", call. = FALSE)
   } else {
     ok <- !is.na(now$key) & nzchar(now$key) & !is.na(now$value)
     v <- stats::setNames(as.list(now$value[ok]), now$key[ok])
@@ -94,18 +94,25 @@
   st
 }
 
-# The entries `old` of data.yml's `datasets:` / `populations:` for the rows `now`
+# The lists of data.yml written from rows: the column that names a row, the key
+# that names its entry, the cells that are R
+.study_entries <- list(
+  datasets = list(col = "dataset", key = "dataset"),
+  populations = list(col = "population_id", key = "id", r = c("where", "derive")),
+  records = list(col = "record_id", key = "id", r = "where"))
+
+# The entries `old` of a list of data.yml for the rows `now`
 # (`was`: the rows the entries made, as the sheet showed them): a row is matched to
 # its entry by its id; one with another id and the same cells otherwise is a renamed
 # entry; the order is `now`'s
 .study_entries_put <- function(old, sheet, was, now) {
   if (!nrow(now)) return(NULL)
-  id_col <- if (sheet == "datasets") "dataset" else "population_id"
-  id_key <- if (sheet == "datasets") "dataset" else "id"
-  conv <- .tflspec_fn(".conv_rows")
+  e <- .study_entries[[sheet]]
+  id_col <- e$col
+  id_key <- e$key
   make <- function(r) {
-    if (identical(sheet, "datasets")) return(conv(r, function(...) NULL, NA, "datasets")[[1L]])
-    conv(r, function(...) NULL, NA, "populations", r_cols = c("where", "derive"), rename = c(population_id = "id"))[[1L]]
+    .tflspec_fn(".conv_rows")(r, function(...) NULL, NA, sheet, r_cols = as.character(e$r),
+                              rename = stats::setNames(id_key, id_col))[[1L]]
   }
   old_ids <- vapply(old %||% list(), function(e) as.character(e[[id_key]] %||% NA_character_)[1L], "")
   was_ids <- if (!is.null(was)) as.character(was[[id_col]]) else character()
@@ -134,8 +141,8 @@
     if (.same_ard_rows(was[k, , drop = FALSE], now[r, , drop = FALSE])) return(e)
     w <- was[k, , drop = FALSE]
     n <- now[r, , drop = FALSE]
-    names(w)[names(w) == "population_id"] <- "id"
-    names(n)[names(n) == "population_id"] <- "id"
+    names(w)[names(w) == id_col] <- id_key
+    names(n)[names(n) == id_col] <- id_key
     .cells_onto(e, w, n, made)
   })
 }

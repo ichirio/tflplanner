@@ -90,10 +90,9 @@ test_that("a column the form makes: the errors in words", {
 test_that("1-1: a column made in the form, saved as the sheet's derive", {
   local_home()
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", population_id = "SAF",
                          derive = "G = ifelse(AGE < 65, \"a\", ifelse(AGE < 75, \"b\", \"c\"))")
   s <- new_study("DV", planner = p)

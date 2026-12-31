@@ -120,7 +120,7 @@ test_that("a direct edit that does not read: open as saved, no save, write back 
   expect_true(any(grepl("T-1.yml", o$spec$problems$file, fixed = TRUE)))
   expect_identical(sheet_rows(o$planner, "titles", "T-1")$center, "Old title")
   # a save is stopped, whatever it changes
-  o$planner$outputs$description[1] <- "changed in the app"
+  o$planner <- .set_report_label(o$planner, o$planner$outputs$output_id[1], "changed in the app")
   expect_error(save_study(o), class = "tflplanner_spec_changed")
   expect_error(reload_from_spec("SP-1"), class = "tflplanner_spec_invalid")
   # fixed in the editor, then reloaded: taken in
@@ -211,14 +211,14 @@ test_that("two sessions: another's save passes the guard, an outside edit does n
   b$planner <- .pgs_set_line(b$planner, "T-2", "titles", "1", center = "B's")
   save_study(b, base = open_study("SP-1"))
   a2 <- a
-  a2$planner$outputs$description[1] <- "A's"
+  a2$planner <- .set_report_label(a2$planner, a2$planner$outputs$output_id[1], "A's")
   saved <- save_study(a2, base = a)
   expect_identical(saved$planner$outputs$description[1], "A's")
   expect_identical(sheet_rows(saved$planner, "titles", "T-2")$center, "B's")
   # an edit in the editor after A opened: A's save stops
   a <- open_study("SP-1")
   edit_title(s, "Outside")
-  a$planner$outputs$description[1] <- "A again"
+  a$planner <- .set_report_label(a$planner, a$planner$outputs$output_id[1], "A again")
   expect_error(save_study(a, base = a), class = "tflplanner_spec_changed")
 })
 
@@ -226,7 +226,7 @@ test_that("a save writes the files whose part changed, and reads none", {
   spec_home()
   s <- spec_study()
   local_mocked_bindings(.planner_from_yaml = function(...) stop("read"))
-  s$planner$outputs$description[1] <- "report list only"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "report list only")
   # the report list is the TOC: written, not read; the reports' files not
   out <- save_study(s)
   st <- function(f) out$files$status[basename(out$files$file) == f]

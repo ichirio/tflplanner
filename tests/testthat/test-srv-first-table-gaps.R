@@ -171,7 +171,7 @@ test_that("Delete warns of the figures that read the table's ARD", {
   local_home()
   p <- add_output(new_planner(), "T-1", at = "end")
   p <- add_output(p, "F-1", type = "figure", at = "end")
-  p$sheets$report$ard_source <- ifelse(p$sheets$report$output_id == "F-1", "table:T-1", NA)
+  p <- set_fig_ard_source(p, "F-1", "table:T-1")
   new_study("FT", planner = p)
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {

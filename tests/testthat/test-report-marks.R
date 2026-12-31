@@ -25,7 +25,7 @@ test_that("an edit of one report works out its row alone, and gives the rows a w
   # a report's title; its analysis (the report and those that read its ARD)
   k <- 1L
   id <- ids[k]
-  s$planner$outputs$description[k] <- "Another title"
+  s$planner <- .set_report_label(s$planner, id, "Another title")
   m <- .report_marks_next(s, was = m)
   expect_identical(asked, list(id))
   same(m)
@@ -36,7 +36,9 @@ test_that("an edit of one report works out its row alone, and gives the rows a w
   need <- Filter(function(i) any(setdiff(makes, i) %in% .report_ard_ids(s$planner, i)), ids)
   from <- if (length(need)) intersect(.report_ard_ids(s$planner, need[1L]), makes)[1L] else makes[1L]
   r <- match(from, s$planner$ard$analyses$output_id)
-  s$planner$ard$analyses$label[r] <- "Another label"
+  an <- ard_rows(s$planner, "analyses", "")
+  an$label[r] <- "Another label"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", an)
   m <- .report_marks_next(s, was = m)
   expect_true(from %in% asked[[1L]])
   if (length(need)) expect_true(need[1L] %in% asked[[1L]])
@@ -68,12 +70,12 @@ test_that("a change of anything shared works out every row", {
     x
   }
   all_again(with_p(function(p) {
-    p$ard$populations$label[1L] <- "Another set"
-    p
+    d <- ard_rows(p, "populations", "")
+    d$label[1L] <- "Another set"
+    set_ard_rows(p, "populations", "", d)
   }), what = "an analysis set")
   all_again(with_p(function(p) {
-    p$ard$study$value[1L] <- paste0(p$ard$study$value[1L], " ")
-    p
+    .spec_set_study_value(p, c("settings", "treatment"), "TRT02A")
   }), what = "a setting of the study")
   all_again(with_p(function(p) {
     p$spec$study$dir <- paste0(p$spec$study$dir, "/")
@@ -110,8 +112,7 @@ test_that("a change of anything shared works out every row", {
   testthat::local_mocked_bindings(.body_changed_reports = function(a, b) stop("no"))
   m <- .report_marks_next(s)
   all_again(with_p(function(p) {
-    p$outputs$description[1L] <- "x"
-    p
+    .set_report_label(p, p$outputs$output_id[1L], "x")
   }), what = "a comparison that stops")
 })
 

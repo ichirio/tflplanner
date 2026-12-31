@@ -421,11 +421,6 @@
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    # a study of the old format: said once
-    if (length(.old_format(s$planner))) {
-      shiny::showNotification(t(.old_format_msg), type = "warning",
-                              duration = .note_secs, id = "study_note_old_format")
-    }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
     rv$spec <- s$spec
