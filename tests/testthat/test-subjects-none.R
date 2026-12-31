@@ -14,7 +14,7 @@ sn_planner <- function(p, ..., subj = "adsl_sub") {
   # (the report's analyses read its subjects data by its name)
   a <- p$ard$analyses
   a$data[a$output_id %in% "T-14-1-1" & a$data %in% "adsl_saf"] <- subj
-  p$ard$analyses <- a
+  p <- set_ard_rows(p, "analyses", "", a)
   .adata_set_rows(p, "T-14-1-1", sn_rows(..., subj = subj))
 }
 sn_lines <- function(p, id = "adae_sub") {

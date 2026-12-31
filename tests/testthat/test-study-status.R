@@ -128,7 +128,7 @@ test_that("a study field no program reads makes no program again; adam_levels ma
                                                              vapply(ids, function(id) report_info(s$planner, id)$program, ""))] == "unchanged"))
   # adam_levels: none -- study.yml's settings, which tflspec reads for every
   # report (its code lists checked against it) and for the setup's ADaM line
-  s$planner$study[["adam_levels"]] <- "none"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "adam_levels"), "none")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(n, length(ids))
   expect_false(identical(readLines(setup_file, encoding = "UTF-8"), setup2))
