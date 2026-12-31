@@ -653,7 +653,7 @@
 # drawn from (a value that changes when they do)
 .pgs_pages <- function(sp) {
   if (is.null(sp)) return(NULL)
-  list(sp$style_edits, sp$study$study$tokens,
+  list(sp$study$study$tokens,
        lapply(sp$outputs, function(o) list(o$page, o$tokens, o$template)))
 }
 

@@ -415,13 +415,12 @@
   output$program_dc <- shiny::renderText(program_text())
   output$program_cc <- shiny::renderText(program_text())
   # -- step 3: the page configuration and the form (R/page_sheets.R, R/page_form.R)
-  # the report half's sheets, a value that changes only when they do (an
-  # edit of a table's cell does not draw the form again)
-  page_sheets <- shiny::reactiveVal(NULL)
+  # the reports' pages, a value that changes only when they do (an edit of a
+  # table's cell does not draw the form again)
+  page_now <- shiny::reactiveVal(NULL)
   shiny::observe({
-    # (and the spec's pages: an argument no sheet has a column for, #438)
-    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
-    if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
+    s <- if (!is.null(rv$p)) list(.pgs_pages(rv$p$spec), rv$p$style_edits)
+    if (!identical(s, shiny::isolate(page_now()))) page_now(s)
   })
   # the study's style definitions (its copy of the series, else the installed
   # one's): the bar and the dialog are drawn again only when they change (or
@@ -431,12 +430,12 @@
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
   # (read again only when the study's copy of its series changes: every
-  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  # edit of a page built the study's spec for them, 3 s, #1203 G1)
   # (and for the page step, not when a study is opened)
   names_key <- NULL
   shiny::observe({
     if (!step_open("page")) return()
-    page_sheets()
+    page_now()
     cv <- copy_ver()
     has_p <- !is.null(rv$p)
     dir <- shiny::isolate(rv$study$path)
@@ -533,7 +532,7 @@
       copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({
-    page_sheets()
+    page_now()
     now <- pat_now()
     shiny::req(!is.na(now))
     sp <- .pgs_spec(shiny::isolate(rv$p))
@@ -577,7 +576,7 @@
     }), once = TRUE)
   }
   output$pat_form <- shiny::renderUI({
-    page_sheets()
+    page_now()
     copy_ver()
     now <- pat_now()
     shiny::req(!is.na(now))
@@ -595,7 +594,7 @@
     if (is.null(p2) || identical(p2, rv$p)) return()
     rv$p <- p2
   }, ignoreInit = TRUE)
-  # what the form of a report is made from beside page_sheets(): a change of
+  # what the form of a report is made from beside page_now(): a change of
   # the study that leaves it (the report's description typed) draws no form,
   # and asks for no spec of it (#1529).  Another study, or the changes
   # discarded: drawn, a field may hold a text that was not written.  What
@@ -619,7 +618,7 @@
   }, priority = 1)
   # (an equal form isn't sent again: the page keeps its fields)
   output$page_form <- .send_if_new(shiny::renderUI({
-    page_sheets()
+    page_now()
     copy_ver()
     id <- form_from()[[1L]]
     if (is.null(id)) return(NULL)

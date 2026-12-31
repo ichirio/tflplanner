@@ -3,9 +3,6 @@
 # page, header, footer, titles, footnotes, tokens): each value with where it
 # comes from -- the report's own rows or Standard's (the blank rows).
 
-.page_sheets <- c("report", "page", "header", "footer", "titles",
-                  "footnotes", "tokens")
-
 # A page configuration's id on the sheets and in the page dialog: "@<name>"
 .is_pattern_id <- function(id) !is.na(id) & startsWith(id, "@")
 
