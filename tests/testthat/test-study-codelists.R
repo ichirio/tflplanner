@@ -406,15 +406,15 @@ test_that("an import takes no spec/codelists.yml in: alone it is no definition f
   d <- withr_tempdir()
   one <- file.path(d, "lists.yml")
   writeLines(cl_file_text, one)
-  expect_true(is.na(.import_place(one, character())))
+  expect_true(is.na(.import_place(one)))
   expect_error(preview_spec_import("CL21", one), "No definition file")
   # a copy of the study folder (an export) with the file in it
   dir.create(file.path(d, "copy", "spec"), recursive = TRUE)
   file.copy(file.path(s$path, "study.yml"), file.path(d, "copy", "study.yml"))
   writeLines(cl_file_text, file.path(d, "copy", "spec", "codelists.yml"))
-  expect_true(is.na(.import_place(file.path(d, "copy", "spec", "codelists.yml"), character(),
+  expect_true(is.na(.import_place(file.path(d, "copy", "spec", "codelists.yml"),
                                   "spec/codelists.yml")))
-  stage <- .stage_import(s$path, file.path(d, "copy"), output_ids(s$planner))
+  stage <- .stage_import(s$path, file.path(d, "copy"))
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   expect_false("codelists.yml" %in% basename(attr(stage, "placed")))
 })

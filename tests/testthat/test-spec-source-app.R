@@ -62,7 +62,7 @@ test_that("written back with unsaved changes, then saved: what another session s
     set_title(s$path, "From the file")
     session$setInputs(save = 1)
     title <- function(p) sheet_rows(p, "titles", "T-1")$center
-    expect_identical(title(.study_from_state(.read_state("SA-1"))$planner), "Old title")
+    expect_identical(title(.study_of_state(.read_state("SA-1"))$planner), "Old title")
     session$setInputs(spec_writeback = 1)
     expect_identical(title(rv$p), "mine")
     session$setInputs(save = 2)

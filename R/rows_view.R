@@ -373,8 +373,9 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   lapply(stats::setNames(nm = m$ids), function(id) .rv_kept$reports[[.rv_at(m, id)]]$full[[id]])
 }
 
-# Two planners whose rows are the same: made from the same
+# Two planners of the same definition (the study's copy of its series is a
+# matter of its files: a save that writes an edit of it changes no definition)
 .same_planner <- function(a, b) {
-  x <- lapply(list(a, b), function(p) { m <- .rv_made(p$spec); list(m$key, m$toc, m$spec$outputs) })
+  x <- lapply(list(a, b), function(p) { m <- .rv_made(p$spec); list(m$key$study, m$toc, m$spec$outputs) })
   identical(x[[1L]], x[[2L]])
 }

@@ -834,7 +834,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # reads with the study's other files), with the study's copy of its series.
 # `backup`: the copy is one of the study's backups, the whole definition as
 # it was, so the study's own files are not under it
-.stage_import <- function(root, path, ids, backup = FALSE) {
+.stage_import <- function(root, path, backup = FALSE) {
   stage <- tempfile("tflplanner-import")
   sp <- study_layout()[["spec"]]
   dir.create(file.path(stage, sp, "outputs"), recursive = TRUE)
@@ -878,7 +878,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   flat <- character()
   yaml_in <- character()
   for (f in files) {
-    to <- .import_place(f, ids, rel_of(f))
+    to <- .import_place(f, rel_of(f))
     if (is.na(to)) next
     if (identical(to, "(old)")) {
       old <- c(old, f)
@@ -992,7 +992,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   TRUE
 }
 # Where a file of a copy goes, from what it holds; NA: not a definition file
-.import_place <- function(f, ids, rel = basename(f)) {
+.import_place <- function(f, rel = basename(f)) {
   sp <- study_layout()[["spec"]]
   ext <- tolower(tools::file_ext(f))
   rel <- gsub("\\\\", "/", rel)
@@ -1085,7 +1085,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   # (an import reads the folder's files, and changes some before its save)
   .check_unfinished_save(st$path)
   s <- .study_from_state(st)
-  stage <- .stage_import(s$path, path, output_ids(s$planner), backup)
+  stage <- .stage_import(s$path, path, backup)
   kept <- FALSE
   on.exit(if (!kept) unlink(stage, recursive = TRUE), add = TRUE)
   parts <- .files_differ(s$path, stage)

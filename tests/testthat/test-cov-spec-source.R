@@ -53,15 +53,15 @@ test_that("where a copy's workbooks go: the flat one, an earlier tflplanner's, a
     writexl::write_xlsx(stats::setNames(rep(list(data.frame(a = 1)), length(sheets)), sheets), f)
     f
   }
-  expect_identical(.import_place(book("flat.xlsx", c("toc", "cells")), "T-1"), "(flat)")
-  expect_identical(.import_place(book("old.xlsx", c("titles", "page")), "T-1"), "(old)")
-  expect_true(is.na(.import_place(book("other.xlsx", c("Budget", "Notes")), "T-1")))
+  expect_identical(.import_place(book("flat.xlsx", c("toc", "cells"))), "(flat)")
+  expect_identical(.import_place(book("old.xlsx", c("titles", "page"))), "(old)")
+  expect_true(is.na(.import_place(book("other.xlsx", c("Budget", "Notes")))))
   json <- file.path(d, "ard.json")
   writeLines("{}", json)
-  expect_identical(.import_place(json, "T-1"), "(old)")
+  expect_identical(.import_place(json), "(old)")
   txt <- file.path(d, "notes.txt")
   writeLines("x", txt)
-  expect_true(is.na(.import_place(txt, "T-1")))
+  expect_true(is.na(.import_place(txt)))
 })
 
 test_that("where a copy's YAML files go: by their place, Windows separators too, else by what they hold", {
@@ -72,30 +72,30 @@ test_that("where a copy's YAML files go: by their place, Windows separators too,
     f
   }
   f <- y("T-1.yml", "id: T-1")
-  expect_identical(.import_place(f, "T-1", "copy\\spec\\outputs\\T-1.yml"), "spec/outputs/T-1.yml")
-  expect_true(is.na(.import_place(f, "T-1", "spec/codelists.yml")))
+  expect_identical(.import_place(f, "copy\\spec\\outputs\\T-1.yml"), "spec/outputs/T-1.yml")
+  expect_true(is.na(.import_place(f, "spec/codelists.yml")))
   # an old figure design in spec/figures/: by its place (#900), whatever it
   # holds -- layers, only data steps and a plot, panels, or only `content`
   # (which on its own would read as spec/defaults.yml)
-  expect_identical(.import_place(y("F-1.yml", "layers: []"), "T-1", "spec/figures/F-1.yml"), "(old)")
-  expect_identical(.import_place(y("F-2.yml", c("data: []", "plot: {}")), "T-1",
+  expect_identical(.import_place(y("F-1.yml", "layers: []"), "spec/figures/F-1.yml"), "(old)")
+  expect_identical(.import_place(y("F-2.yml", c("data: []", "plot: {}")),
                                  "copy/spec/figures/F-2.yml"), "(old)")
-  expect_identical(.import_place(y("F-3.yml", c("plots: []", "compose: {}")), "T-1",
+  expect_identical(.import_place(y("F-3.yml", c("plots: []", "compose: {}")),
                                  "copy\\spec\\figures\\F-3.yml"), "(old)")
-  expect_identical(.import_place(y("F-4.yml", "content: []"), "T-1",
+  expect_identical(.import_place(y("F-4.yml", "content: []"),
                                  "spec/figures/F-4.yml"), "(old)")
   # a file named spec/figures.yml is no figure design: a file of the spec
-  expect_identical(.import_place(y("figures.yml", "layers: []"), "T-1", "spec/figures.yml"),
+  expect_identical(.import_place(y("figures.yml", "layers: []"), "spec/figures.yml"),
                    "spec/figures.yml")
-  expect_identical(.import_place(y("s.yml", "study_id: CS-1"), "T-1"), .study_file())
-  expect_identical(.import_place(y("l.yml", "layers: []"), "T-1"), "(old)")
-  expect_identical(.import_place(y("d.yml", "styles: {}"), "T-1"), "spec/defaults.yml")
-  expect_identical(.import_place(y("data.yml", "datasets: []"), "T-1"), "spec/data.yml")
-  expect_identical(.import_place(y("toc.yml", "outputs: []"), "T-1"), "spec/toc.yml")
+  expect_identical(.import_place(y("s.yml", "study_id: CS-1")), .study_file())
+  expect_identical(.import_place(y("l.yml", "layers: []")), "(old)")
+  expect_identical(.import_place(y("d.yml", "styles: {}")), "spec/defaults.yml")
+  expect_identical(.import_place(y("data.yml", "datasets: []")), "spec/data.yml")
+  expect_identical(.import_place(y("toc.yml", "outputs: []")), "spec/toc.yml")
   # a file that is not a map: a report's, by its name
-  expect_identical(.import_place(y("T-9 mine.yml", "just text"), "T-1"),
+  expect_identical(.import_place(y("T-9 mine.yml", "just text")),
                    "spec/outputs/T-9 mine.yml")
-  expect_true(is.na(.import_place(y("other.yml", "other: 1"), "T-1")))
+  expect_true(is.na(.import_place(y("other.yml", "other: 1"))))
 })
 
 test_that("an earlier tflplanner's workbook goes where its sheets say", {

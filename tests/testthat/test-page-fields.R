@@ -132,7 +132,7 @@ test_that("keys of the file stay when the form is edited beside them", {
   o$page$rtf_style <- list(titles = list(bold = TRUE))
   o$page$rtf_document <- list(font_table = list(list(name = "Courier New"), list(name = "MS Mincho")))
   o$page$rtf_tables <- list(page_break = FALSE, space_before = 2L, first_rows = 12L)
-  s$planner <- .spec_set_output(s$planner, id, o, page_only = TRUE)
+  s$planner <- .spec_set_output(s$planner, id, o)
   save_study(s)
   f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
   kept <- function() {
@@ -270,7 +270,7 @@ test_that("a table's own place on the page: its fields where the file says them,
   s <- x$s
   o <- s$planner$spec$outputs[[id]]
   o$page$rtf_tables <- list(first_rows = 12L)
-  s$planner <- .spec_set_output(s$planner, id, o, page_only = TRUE)
+  s$planner <- .spec_set_output(s$planner, id, o)
   html <- as.character(.page_form_ui(s$planner, id, identity))
   expect_match(html, 'data-arg="page_break"', fixed = TRUE)
   expect_false(grepl('data-arg="space_before"', html, fixed = TRUE))
