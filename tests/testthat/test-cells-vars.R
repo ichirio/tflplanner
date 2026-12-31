@@ -322,3 +322,44 @@ test_that("a cell's condition stays when the format after it is changed", {
   own$cat_own <- NA_character_
   expect_identical(cat_of(builder_write(p, id, own, was = st)), cat_of(p))
 })
+
+test_that("conditions of a cell are all kept, with a format after them or none", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  few <- tflspec::tfl_r("n < 5 ~ '<5'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  with_cells <- function(x) {
+    pc <- .builder_args(builder_items(p0, id), "plan_cells")
+    pc$categorical <- x
+    .builder_item_write(p0, id, "plan_cells", pc)
+  }
+  pick <- function(p, format, own = NA_character_) {
+    was <- st <- builder_read(p, id)
+    st$cat_format <- format
+    st$cat_own <- own
+    cat_of(builder_write(p, id, st, was = was))
+  }
+  # two conditions before the format
+  two <- with_cells(list(zero, few, "{n:.0f} ({p:.1f%})"))
+  expect_identical(builder_read(two, id)$cat_format, "npct")
+  expect_identical(pick(two, "n"), list(zero, few, "{n:.0f}"))
+  expect_identical(pick(two, "own", "{n} / {N}"), list(zero, few, "{n} / {N}"))
+  # conditions alone: a format chosen comes after them; none chosen, none written
+  for (x in list(list(zero, few), list(zero))) {
+    p <- with_cells(x)
+    st <- builder_read(p, id)
+    expect_identical(st$cat_format, "own")
+    expect_true(is.na(st$cat_own))
+    expect_equal(pick(p, "own"), cat_of(p))
+    expect_identical(pick(p, "nNpct"), c(x, "{n:.0f}/{N:.0f} ({p:.1f%})"))
+    expect_identical(pick(p, "own", "{n}"), c(x, "{n}"))
+  }
+  # (one condition, not in a list)
+  p <- with_cells(zero)
+  expect_identical(pick(p, "own", "{n}"), list(zero, "{n}"))
+  # what the card says
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = list(zero, few)))),
+                   "n == 0 \u2192 0; n < 5 \u2192 <5")
+})

@@ -399,15 +399,15 @@
           stats::setNames("own", t("Own"))),
         selected = st$cat_format, inline = TRUE),
       if (!is.null(chain)) shiny::p(
-        class = "small text-muted", t("Before it, kept as written:"), " ",
-        shiny::tags$code(.cells_entry_text(chain[-length(chain)]))),
+        class = "small text-muted mb-1", t("Applied first:"), " ", shiny::tags$code(.cat_conds_text(chain)),
+        help_tip(t("A cell that meets the condition prints the text after the arrow; every other cell prints the format chosen here. Changing the format keeps the condition. To change the condition: Edit as R, on this card."))),
       shiny::conditionalPanel(
         sprintf("input['%s'] == 'own'", bid("cat")),
         shiny::textInput(bid("cat_own"), t("Template"),
                          # one's own starts from the format chosen now
-                         if (is.na(st$cat_own %||% NA))
-                           .cat_template(st$cat_format, st$pct_decimals,
-                                         st$value %||% "stat") else st$cat_own,
+                         if (!is.na(st$cat_own %||% NA)) st$cat_own else
+                           if (!identical(st$cat_format, "own"))
+                             .cat_template(st$cat_format, st$pct_decimals, st$value %||% "stat"),
                          placeholder = "{n} ({p:.1f%})", width = "100%"),
         shiny::p(class = "small text-muted",
                  t("{n} the count, {N} the denominator, {p} the proportion; a format after a colon: {p:.1f%} prints 16.3%, {p:.2f} 0.16. The table on the right shows it."))),

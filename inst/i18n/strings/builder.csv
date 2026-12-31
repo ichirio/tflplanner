@@ -1,6 +1,7 @@
 "en","ja"
 "The builder is for Tables; Listings and Figures are made in their data code.","ビルダーは Table 用です。Listing / Figure はデータ準備コードで作ります。"
-"Before it, kept as written:","この前に、書いたまま残る条件："
+"Applied first:","先に当てはめる条件:"
+"A cell that meets the condition prints the text after the arrow; every other cell prints the format chosen here. Changing the format keeps the condition. To change the condition: Edit as R, on this card.","条件に合うセルには矢印の後の文字が出ます。ほかのセルには、ここで選んだ書式が出ます。書式を変えても条件は残ります。条件を変えるには、このカードの「R で編集」を使います。"
 "Decimals of the percent","% の小数桁数"
 "This table has no ARD yet: the builder is built from it.","この Table にはまだ ARD がありません。ビルダーは ARD から作られます。"
 "Drag to order, type to rename; every change is written to the SPEC (YAML) and shown in the code and the preview on the right.","ドラッグで並べ替え、入力で名前を変えられます。変更は SPEC（YAML）に書かれ、右のコードとプレビューに出ます。"

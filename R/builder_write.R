@@ -265,7 +265,7 @@ builder_write <- function(x, output_id, state, was = NULL) {
                          own = st$cat_own %||% NA_character_)
     # (its conditions stay before it)
     chain <- .cat_chain(pc)
-    if (!is.null(chain)) tpl <- c(chain[-length(chain)], tpl)
+    if (!is.null(chain)) tpl <- c(lapply(chain$conds, `[[`, "raw"), tpl)
     # (the layers' template: what is below the report's own; read from the
     # sheets, with nothing below known, the plan's other than categorical)
     ref <- if (length(it) && !is.null(it[[1L]]$below)) below else pc[setdiff(names(pc), "categorical")]
