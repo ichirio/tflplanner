@@ -112,11 +112,7 @@ spec_file_lines <- function(f) {
 
 # A planner of no study has no study id: a report program needs the tokens its
 # page's header says, {STUDY_ID} and the sample standard's COMPANY and STATUS
-with_study_id <- function(p) {
-  p$sheets$tokens <- rbind(p$sheets$tokens, .normalize_sheet(
-    data.frame(output_id = NA_character_, name = "STUDY_ID", value = "S1"), "tokens"))
-  p
-}
+with_study_id <- function(p) .pgs_set_token(p, NA_character_, "STUDY_ID", "S1")
 program_planner <- function() with_study_id(with_sample_tokens(new_planner()))
 
 # A template report's arguments put in the builder, as after Add (spec
