@@ -328,13 +328,13 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
 
 test_that("a quoted title keeps its spaces through the save and the program", {
   local_home()
-  p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
-  p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
-  new_study("S1", planner = rows_planner(p))
+  p <- with_sample_tokens(with_plan(add_output(new_planner(), "T1", type = "table"), "T1"))
+  p <- .pgs_set_line(p, "T1", "titles", "1", left = "Table 1")
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")
-    title <- function(x) set_sheet_rows(rv$p, "titles", "T1", data.frame(line = "1", left = x))
+    title <- function(x) .pgs_set_line(rv$p, "T1", "titles", "1", left = x)
     rv$p <- title("\"  Indented title\"")
     session$setInputs(save = 1)
     q <- open_study("S1")$planner

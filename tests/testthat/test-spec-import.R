@@ -3,8 +3,8 @@
 imp_study <- function(id = "IM-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
+  p <- .pgs_set_line(p, "T-2", "titles", "1", center = "Other")
   suppressMessages(new_study(id, planner = p))
 }
 

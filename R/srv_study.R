@@ -8,7 +8,7 @@
 # The ids of the toasts about the open study: taken away when the study
 # changes, so a toast does not cover the next study's steps
 .study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
-                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+                     "study_note_headings", "tpl_args_missing")
 .drop_study_notes <- function() {
   for (i in .study_note_ids) shiny::removeNotification(i)
   invisible(NULL)
@@ -494,6 +494,8 @@
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (nothing is shown of the study: neither its files nor a copy reads)
+    none <- if (identical(sp$status, "invalid") && isTRUE(rv$study$planner$spec$unread)) shiny::p(t(.no_copy_words))
     # (no file changed: the last save is no better than the files)
     new_packages <- isTRUE(sp$not_changed) && !old
     if (new_packages) {
@@ -503,7 +505,7 @@
       # (updating is the advice only when a package is OLDER than the study was last opened with)
       older <- .packages_older(pk)
       return(shiny::tagList(
-        if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
+        none %||% if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
         else shiny::p(t("The files below hold something this version does not read. Nobody changed them: they are as they were when the study was last saved. The reason beside each file says where it is and what is wrong. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
         if (older) shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner.")))
         else shiny::p(shiny::strong(t("Change the files as each reason says, then press \"Read the files again\". If a reason is not clear, show this message to the person who looks after tflplanner."))),
@@ -528,9 +530,9 @@
           .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
                class = "btn-sm btn-primary"))))
     }
-    back <- if (!old) write_back(sfx, "btn-sm btn-outline-danger")
+    back <- if (!old && is.null(none)) write_back(sfx, "btn-sm btn-outline-danger")
     shiny::tagList(
-      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+      none %||% shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         if (is.null(back$why)) t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again. Until then the study cannot be saved.")),
       back$why,

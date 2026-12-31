@@ -69,8 +69,7 @@
 # report row's figure_width_in / figure_height_in -- inches, fit (the
 # page's body), or blank: the figure's own size (.fig_native_size())
 .fig_size_of <- function(x, output_id, fit = FALSE) {
-  sp <- .spec_object_last(x, c(table_sheets(), report_sheets()),
-                          unique(c(.study_keys$table, .study_keys$report)))
+  sp <- .report_rows_spec(x)
   # (`fit`: as wide as the page's body, whatever its own width)
   if (fit) sp$report$figure_width_in[sp$report$output_id %in% output_id] <- "fit"
   native <- .fig_native_size(x, output_id)

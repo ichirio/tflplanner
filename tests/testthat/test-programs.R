@@ -103,9 +103,9 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
     variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
-  p <- set_sheet_rows(p, "tables", "AE", data.frame(
-    cols = "TRTA", rows = "group1 = AEBODSYS",
-    overall_label = "Subjects with at least one TEAE"))
+  p <- .spec_set_item(p, "AE", "normalize_ard", list(
+    hierarchy = c("AEBODSYS", "AEDECOD"), overall = "Subjects with at least one TEAE"))
+  p <- .spec_set_item(p, "AE", "table_plan", list(cols = "TRTA", rows = list(group1 = "AEBODSYS")))
   code <- program_code(p, "AE")
   # in the table's pipe (tflspec #302)
   i <- which(code == "plan <- ard |>")

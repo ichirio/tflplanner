@@ -352,10 +352,10 @@
   full <- full || unrecorded
   # (files that do not read: the study as last saved, with the spec of the kept
   # copy where that one reads -- what is changed meanwhile is merged by it once
-  # the files are mended.  One with none is said when it is needed: do_reload())
+  # the files are mended.  With none, no report is shown: .no_copy_words)
   invalid <- function(problems, ...) {
-    # safe: a kept copy that does not read either is said by do_reload()
-    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
+    # safe: a kept copy that does not read either is said, .no_copy_words
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% .study_unshown(s)
     s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
     s
   }
@@ -669,6 +669,9 @@ spec_status <- function(study, home = tflplanner_home()) {
       if (!is.null(again <- .copy_again_text(problems$file))) paste0("\n", again)),
       call = NULL, problems = problems, old_form = isTRUE(old_form), spec = spec))
 }
+
+# What is said of a study whose files do not read when no copy of them does
+.no_copy_words <- "The definition files below cannot be read, and there is no copy of the last save that can be read, so the reports are not shown. The files stay as they are. Change them as each reason says, then read them again. Until then the study cannot be saved."
 
 # A study open as last saved because its files do not read is not written:
 # its view has none of what they say, and would take it from them.  What is
