@@ -627,7 +627,7 @@ $(document).on('shiny:value', function(e) {
 .page_files_ui <- function(x, sp, id, t) {
   info <- report_info(x, id)
   shiny::tagList(
-    .page_file_fields(.toc_entries(list(spec = sp))[[id]] %||% list(), info, t),
+    .page_file_fields(Find(function(e) identical(as.character(e$id), id), sp$study$toc$outputs) %||% list(), info, t),
     # (the report's own `note:`, printed nowhere)
     .page_fold(t("Remark"), help_tip(t("Kept in the report's file; not printed anywhere.")), shiny::tags$textarea(
       class = "pg-in form-control form-control-sm", rows = 2, `data-kind` = "note", `data-key` = "note",

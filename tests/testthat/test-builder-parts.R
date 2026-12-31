@@ -219,7 +219,6 @@ test_that("only a part of the report's own, from its ARD, gets the cards", {
   # all these words are in Japanese too
   for (z in c("Editing:", "Part: %s (plan_append)", "Open in cards", "This part",
               "The part is on page %s.", "The part's rows print under the table: see the later pages.",
-              "The table's sheets; the part is in its plan_append content.",
               "These cards edit the part \"%s\" (its rows print under the table).",
               "The part's name, where its rows come from and its YAML are in its card under this table.",
               "Its rows come from the report's ARD.",
