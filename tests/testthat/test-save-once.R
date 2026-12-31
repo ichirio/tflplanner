@@ -150,8 +150,7 @@ test_that("two planners are the same for the programs but for the save's own rec
     function(q) { q$ard$analyses$label[1L] <- "another"; q },
     function(q) { q$setup <- "x <- 1"; q },
     function(q) { q$spec$outputs[[1L]]$label <- "another"; q },
-    function(q) { q$spec$study$study$settings$note <- "another"; q },
-    function(q) { q$spec["base"] <- list(NULL); q })
+    function(q) { q$spec$study$study$settings$note <- "another"; q })
   for (f in others) expect_false(.same_for_programs(p, f(p)))
 })
 

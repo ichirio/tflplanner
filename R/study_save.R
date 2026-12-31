@@ -110,16 +110,32 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   p
 }
 
-# The reports, and the study's own parts, whose rows differ in two planners
+# The reports, and the study's own parts and sheets, whose rows differ in two planners
 .rows_that_differ <- function(p, q) {
   a <- .planner_body(p)
   b <- .planner_body(q)
-  # safe: the rows are compared, never written back
-  own <- function(x) c(list(study = x$study, setup = x$setup), x$ard[setdiff(names(x$ard), .ard_item_sheets())])
-  a1 <- own(a)
-  b1 <- own(b)
+  # (a sheet's rows of no report: the study's tokens, datasets, sets)
+  no_report <- function(x, s) {
+    d <- .sheet_rows_of(x[[s]], reports = FALSE)
+    rownames(d) <- NULL
+    d
+  }
   unique(c(.body_changed_reports(a, b, own = TRUE),
-           names(a1)[!vapply(seq_along(a1), function(k) identical(a1[[k]], b1[[k]]), NA)]))
+           Filter(function(k) !identical(a[[k]], b[[k]]), c("study", "setup")),
+           unlist(lapply(c("sheets", "ard", "lf"), function(g) {
+             Filter(function(s) {
+               # (a column that a report's rows need is no difference)
+               d <- .sheet_optional_even(list(no_report(a[[g]], s), no_report(b[[g]], s)), s)
+               !identical(d[[1L]], d[[2L]])
+             }, names(a[[g]]))
+           }))))
+}
+# A sheet's rows that are of a report, or those that are of none (no id, or a
+# page pattern's); a sheet with no `output_id` as it is
+.sheet_rows_of <- function(d, reports) {
+  if (!"output_id" %in% names(d)) return(d)
+  of <- !is.na(d$output_id) & nzchar(d$output_id) & !.is_pattern_id(d$output_id)
+  d[of == reports, , drop = FALSE]
 }
 
 # What of the rows is not what the object says: reports, the study's own parts, the
@@ -133,7 +149,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(p)))))
     same <- vapply(p$spec$where, function(f) identical(as.character(text[[f]]), as.character(unlist(st$text[[f]]))), NA)
     ids <- union(.body_changed_reports(now, .planner_from_state(st), own = TRUE), names(p$spec$where)[!same])
-    Reduce(.spec_view_output, ids, .study_spec_keys(.spec_view_study(p)))
+    study <- p
+    # safe: rows to compare with, never written back
+    for (g in c("sheets", "ard", "lf")) study[[g]] <- lapply(p[[g]], .sheet_rows_of, reports = TRUE)
+    Reduce(.spec_view_output, ids, .study_spec_keys(.spec_view_study_page(.spec_view_study(study))))
   } else {
     .planner_of_spec(p$spec, p$spec$meta)
   }

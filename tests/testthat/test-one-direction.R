@@ -96,7 +96,9 @@ test_that("rows changed by hand are told from an edit of the whole study, a rena
   # ... with rows by hand on top: those and no others
   p$outputs$description[p$outputs$output_id == "T-RENAMED"] <- "BY-HAND label"
   p$study[["treatment"]] <- "BYHAND"
-  expect_setequal(.hand_rows(p, st), c("T-RENAMED", "study"))
+  p$sheets$tokens$value[1L] <- "BY-HAND token"
+  p$sheets$codelists[nrow(p$sheets$codelists) + 1L, c("variable", "value")] <- c("SEX", "BY-HAND value")
+  expect_setequal(.hand_rows(p, st), c("T-RENAMED", "study", "tokens", "codelists"))
   # the reports put in another order by hand, one taken out
   p <- s$planner
   p$outputs <- p$outputs[rev(seq_along(ids)), ]
