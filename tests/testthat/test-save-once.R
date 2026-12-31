@@ -30,13 +30,13 @@ once_read <- function(lines) {
   tflspec::tfl_read_output(f)
 }
 
-test_that("every kind of report edited in the view is, in the spec, what its file reads back as", {
+test_that("every kind of report edited is, in the spec, what its file reads back as", {
   skip_on_cran()
   s <- once_study(local_home())
   p <- s$planner
   # (each on its own: a part of one is not another's)
-  p$outputs$description <- paste(p$outputs$description, "edited")
-  sp <- .spec_sync(p, s$meta)$spec
+  for (id in output_ids(p)) p <- .set_report_label(p, id, paste(p$spec$outputs[[id]]$label, "edited"))
+  sp <- .spec_now(p, s$meta)
   ids <- names(sp$outputs)
   expect_true(all(c("T-ON-1", "T-ON-2", "T-ON-3", "T-ON-4") %in% ids))
   expect_setequal(vapply(sp$outputs, `[[`, "", "kind"), c("table", "listing", "figure"))
@@ -149,9 +149,8 @@ test_that("two planners are the same for the programs but for the save's own rec
   attr(q, "changed") <- "a file"
   expect_true(.same_for_programs(p, q))
   others <- list(
-    function(q) { q$outputs$description[1L] <- "another"; q },
-    function(q) { q$ard$analyses$label[1L] <- "another"; q },
-    function(q) { q$setup <- "x <- 1"; q },
+    function(q) .set_report_label(q, "T-ON-1", "another"),
+    function(q) set_study_setup_text(q, "x <- 1"),
     function(q) { q$spec$outputs[[1L]]$label <- "another"; q },
     function(q) { q$spec$study$study$settings$note <- "another"; q },
     function(q) { q$spec["base"] <- list(NULL); q })

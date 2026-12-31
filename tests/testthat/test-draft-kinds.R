@@ -16,10 +16,11 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
          rounding = .forced_rounding(p), reports = p$outputs,
          margin = page_arg(p, "T-14-3-1", "rtf_page", "margin_left_in"))
   }
+  sectioned <- function(p, v) .set_toc_key(p, "section", stats::setNames(list(v), output_ids(p)[1L]))
   kinds <- list(
     `a footnote` = function(session, rv) rv$p <- footnote(rv$p, "A footnote left unsaved"),
     `report list` = function(session, rv) rv$p <- described(rv$p, "A description left unsaved"),
-    `TOC: a section` = function(session, rv) rv$p$outputs$section[1] <- "A section left unsaved",
+    `TOC: a section` = function(session, rv) rv$p <- sectioned(rv$p, "A section left unsaved"),
     `TOC: the order` = function(session, rv) rv$p <- .set_list_order(rv$p, rev(rv$p$outputs$output_id)),
     `the study's title` = function(session, rv) rv$meta[[2L]] <- "A study field left unsaved",
     rounding = function(session, rv) session$setInputs(rounding = setdiff(c("r", "sas"), .forced_rounding(rv$p))[[1L]]),
@@ -67,7 +68,7 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
       kinds[[k]](session, rv)
       if (k == "a footnote") rv$p <- footnote(rv$p, "A footnote of the mix")
       if (k == "report list") rv$p <- described(rv$p, "A description of the mix")
-      if (k == "TOC: a section") rv$p$outputs$section[1] <- "A section of the mix"
+      if (k == "TOC: a section") rv$p <- sectioned(rv$p, "A section of the mix")
     }
   }
   for (k in names(kinds)) {
@@ -126,7 +127,7 @@ test_that("a draft of a study field and a report's text together bridges no whol
   suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   s$meta$title <- "A title left unsaved"
-  s$planner$outputs$description[2] <- "A description left unsaved"
+  s$planner <- .set_report_label(s$planner, output_ids(s$planner)[2L], "A description left unsaved")
   whole <- 0L
   bridge <- .spec_bridge
   local_mocked_bindings(.spec_bridge = function(..., only = NULL) {

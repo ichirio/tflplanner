@@ -19,10 +19,9 @@ asf_cell <- function(session, output, row, col, value) {
                   rDataDim = list(length(data), length(hdr)))))
 }
 asf_study <- function() {
-  p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(new_planner(), "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
+  p <- add_output(p, "DM")
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", where = "AGE >= 65")
   p <- set_analysis_data(p, "DM", "adsl_sex", from = "ADSL", where = "SEX == \"F\"")
   s <- new_study("SF", planner = p)

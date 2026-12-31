@@ -57,8 +57,7 @@ test_that("the status: what is applied, then the file, when and how much; none o
   p <- new_planner()
   expect_identical(.study_adam_levels(p), "none")
   expect_identical(.adam_levels_status_text(.adam_levels_state(p)), "No levels are applied")
-  p$study[["adam_levels"]] <- "codelists"
-  expect_identical(.study_adam_levels(p), "none")
+  expect_identical(.study_adam_levels(fake_levels("codelists")), "none")
   p <- fake_levels("define_xml", "data/adam/define.xml", "2026-11-22T10:15:30", rows = 3L)
   expect_identical(.adam_levels_counts(p), c(variables = 3L, codelists = 1L))
   expect_identical(.adam_levels_status_text(.adam_levels_state(p), counts = .adam_levels_counts(p)),

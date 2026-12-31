@@ -93,3 +93,9 @@ test_that("a part that does not read by itself (a quoted text's line that begins
   expect_identical(as.character(out), new)
   expect_match(attr(out, "unmerged"), "do not read by themselves", fixed = TRUE)
 })
+
+test_that("a key new in an entry of a list is written at its place, the entry's other lines as they were", {
+  old <- c("outputs:", "- id: A", "  kind: table  # mine", "  population: SAF", "- id: B", "  kind: listing")
+  new <- c("outputs:", "- id: A", "  kind: table", "  section: '14.1'", "  population: SAF", "- id: B", "  kind: listing")
+  expect_identical(.yaml_lines_changed(new, old), append(old, "  section: '14.1'", 3L), ignore_attr = TRUE)
+})

@@ -550,13 +550,13 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   expect_identical(unname(s3$planner$study[["rounding"]]), "r")
 })
 
-test_that("the study sheet's rounding key (the view) goes to options.yml `rounding:` through the bridge", {
+test_that("the study's rounding is one line of options.yml, gone when it is taken back", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   m0 <- spec_md5(s$path)
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- .spec_set_rounding(s$planner, "r")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "spec/options.yml")
   expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
@@ -565,7 +565,7 @@ test_that("the study sheet's rounding key (the view) goes to options.yml `roundi
   expect_false(any(grepl("rounding: sas", d, fixed = TRUE)))
   expect_identical(.forced_rounding(s$planner), "r")
   # blank: no rounding left
-  s$planner$study[["rounding"]] <- NA_character_
+  s$planner <- .spec_set_rounding(s$planner, NULL)
   s <- suppressMessages(save_study(s, home = home))
   expect_null(tflspec::tfl_read_study_spec(s$path)$options$rounding)
   f <- file.path(s$path, "spec", "options.yml")
@@ -779,9 +779,8 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   expect_null(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$treatment)
 })
 
-test_that("a planner kept before the treatment key reads it as not set", {
+test_that("a study with no treatment key reads it as not set", {
   p <- new_planner()
-  p$study <- p$study[c("rounding", "output_path", "program_dir")]
   expect_identical(.study_setting(p, "treatment"), NA_character_)
   f <- tempfile(fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
