@@ -109,6 +109,7 @@
 .check_code_cells <- function(p, outputs = NULL, ard_file = .ard_json) {
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
+  if (!is.null(outputs)) p <- .planner_of_reports(p, outputs)
   for (i in seq_len(nrow(.code_cells))) {
     cc <- .code_cells[i, ]
     d <- switch(cc$part,
@@ -117,10 +118,7 @@
                 lf = (p$lf %||% .empty_lf())[[cc$sheet]],
                 outputs = p$outputs)
     if (is.null(d) || !nrow(d) || !cc$column %in% names(d)) next
-    keep <- if (!is.null(outputs) && "output_id" %in% names(d)) {
-      is.na(d$output_id) | d$output_id %in% outputs
-    } else rep(TRUE, nrow(d))
-    for (r in which(keep)) {
+    for (r in seq_len(nrow(d))) {
       msg <- .parse_problem(d[[cc$column]][r], cc$kind)
       if (is.null(msg)) next
       sheet <- if (cc$part == "outputs") .planner_sheet else cc$sheet
@@ -224,7 +222,7 @@
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
   spec <- NULL
-  a <- if (whole) p$ard else .sheets_only(p["ard"], outputs)$ard
+  a <- (if (whole) p else .planner_of_reports(p, outputs))$ard
   if (!is.null(a) && nrow(a$analyses)) {
     spec <- tryCatch(.ard_spec(a), error = function(e) {
       out <<- rbind(out, .problem_rows(.sheet_file("ard", "", ard_file), "", "", "",

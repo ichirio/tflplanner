@@ -4,48 +4,13 @@
 # SEX, codes: [M, F]}`, those codes in that order.  On the codelists sheet
 # each of its rows has the reference in its `list` cell (`SEX`, `SEX: M |
 # F`), and its rows are the study's codes and labels, which tflspec writes
-# and does not read back.  Here those rows are derived: shown read only,
-# never edited, and made again from the study's lists whenever these change
-# (.spec_codelist_refs()), so the programs written from the rows (the ARD,
-# the listings, the ARD's hash) never use a list the study no longer has.
+# and does not read back: shown read only, never edited.
 
 # The variables of a report's rows that are references (a `list` cell)
 .cl_ref_vars <- function(rows) {
   if (is.null(rows) || !nrow(rows) || !"list" %in% names(rows)) return(character())
   lc <- as.character(rows$list)
   unique(rows$variable[!is.na(lc) & nzchar(trimws(lc))])
-}
-
-# The planner with every reference's rows made again from the report's object
-# and the study's lists (p$spec$study$codelists).  Those rows alone.  The one place
-# that does it: on open and reload (.spec_attach()), and wherever the study's
-# lists change in memory.
-.spec_codelist_refs <- function(p) {
-  for (id in names(p$spec$outputs)) {
-    o <- p$spec$outputs[[id]]
-    refs <- names(o$codelists)[vapply(o$codelists, tflspec::.cl_is_ref, NA)]
-    if (!length(refs)) next
-    outs <- stats::setNames(list(o), id)
-    v <- .planner_from_spec(.spec_study_lean(p$spec$study, outs), outs)
-    new <- sheet_rows(v, "codelists", id)
-    p <- .put_ref_rows(p, id, new, refs)
-  }
-  p
-}
-
-# `x` with the report `id`'s rows of the variables `refs` taken from `new`,
-# each where the variable's first row was (at the end when it had none)
-.put_ref_rows <- function(x, id, new, refs) {
-  old <- sheet_rows(x, "codelists", id)
-  for (k in setdiff(names(old), names(new))) new[[k]] <- rep(NA_character_, nrow(new))
-  parts <- lapply(union(old$variable, refs), function(v) {
-    d <- if (v %in% refs) new else old
-    d[d$variable %in% v, names(old), drop = FALSE]
-  })
-  rows <- do.call(rbind, c(list(old[0L, , drop = FALSE]), parts))
-  rownames(rows) <- NULL
-  rownames(old) <- NULL
-  if (identical(rows, old)) x else set_sheet_rows(x, "codelists", id, rows)
 }
 
 # A grid's rows of a report's code lists (`d`) with what the grid cannot

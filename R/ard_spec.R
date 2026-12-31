@@ -500,11 +500,7 @@
 #' ard_rows(x, "analyses", "T-1")  # a report's analyses
 #' @export
 ard_rows <- function(x, sheet, output_id = "") {
-  d <- x$ard[[sheet]]
-  if (!sheet %in% .ard_report_sheets || identical(output_id, "") || is.na(output_id)) {
-    return(d)
-  }
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .planner_rows(x, "ard", sheet, if (sheet %in% .ard_report_sheets && !is.na(output_id)) output_id else "")
 }
 
 # Whether a report's analyses make an ARD: a figure's `type: value` and
@@ -549,43 +545,16 @@ ard_rows <- function(x, sheet, output_id = "") {
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
   if (!sheet %in% .ard_item_sheets()) return(.study_sheet_put(x, sheet, rows))
   if (!identical(output_id, "") && !is.na(output_id)) {
-    return(.ard_edit(x, output_id, function(x) .put_ard_rows(x, sheet, output_id, rows)))
+    return(.ard_edit(x, output_id, function(x) {
+      rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
+      rows$output_id <- rep(output_id, nrow(rows))
+      .draft_rows(x, sheet, .normalize_ard_sheet(rows, sheet))
+    }))
   }
   # (every report's: each one whose rows changed, one after the other)
   rows <- .normalize_ard_sheet(.drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE)), sheet)
   if (anyNA(rows$output_id)) stop("Every row of `", sheet, "` needs its report (`output_id`).", call. = FALSE)
   for (id in .ard_changed_reports(x$ard[[sheet]], rows)) x <- set_ard_rows(x, sheet, id, .ard_rows_of(rows, id))
-  x
-}
-
-# ... the rows of the view alone (.spec_view_output(): made from the SPEC)
-.put_ard_rows <- function(x, sheet, output_id = "", rows) {
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  whole <- !sheet %in% c(.ard_report_sheets, "analysis_data") || identical(output_id, "") ||
-    is.na(output_id)
-  if (!whole) rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_ard_sheet(rows, sheet)
-  if (whole) {
-    x$ard[[sheet]] <- rows
-    return(x)
-  }
-  d <- x$ard[[sheet]]
-  # (a sheet of open columns: the report's and the others' columns together,
-  # blank where a row has none)
-  if (sheet %in% .ard_open_sheets) {
-    cols <- union(names(d), names(rows))
-    d <- .ard_with_cols(d, cols)
-    rows <- .ard_with_cols(rows, cols)
-  }
-  mine <- !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(d)
-  rest <- d[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  d <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-             rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
-                  drop = FALSE])
-  rownames(d) <- NULL
-  x$ard[[sheet]] <- d
   x
 }
 

@@ -174,7 +174,7 @@
   .code_hash_pass({
     f <- .study_setup_present(study$path)
     p <- study$planner
-    rec <- .code_hash_key("ard setup", "", list(study$path, study$meta, .planner_body(p), p$spec$study,
+    rec <- .code_hash_key("ard setup", "", list(study$path, study$meta, p$spec$outputs, p$spec$study,
                                                 names(f), .md5_kept(f)))
     x <- .code_hash_get("ard setup", rec)
     if (is.null(x)) .code_hash_put("ard setup", rec, x <- .ard_setup_made(study, f))
@@ -188,7 +188,7 @@
   at <- match("setup", names(f))
   # (none yet, or one of an earlier form, which a save may keep: as it is)
   if (!is.na(at) && !.is_old_setup(f[[at]])) {
-    si <- .study_setup_inputs(.study_field_tokens_out(.study_spec_keys(study$planner)))
+    si <- .study_setup_inputs(.study_field_tokens_out(study$planner))
     tmp <- tempfile(fileext = ".R")
     on.exit(unlink(tmp), add = TRUE)
     code <- study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup)

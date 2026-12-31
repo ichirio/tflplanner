@@ -250,10 +250,10 @@
 # What the check of a study is made from: what every report reads -- the
 # study's fields, its spec but the report list's entries, its copy of the series
 # -- and each report's own, its spec and its entry.  A study whose files do not
-# read has its view alone, the same for all
+# read has none
 .check_reads <- function(study) {
   sp <- study$planner$spec
-  if (isTRUE(sp$unread)) return(list(all = list(study$meta, .planner_body(study$planner))))
+  if (isTRUE(sp$unread)) return(list(all = list(study$meta, sp)))
   st <- sp$study
   entries <- st$toc$outputs %||% list()
   names(entries) <- .toc_ids(entries)

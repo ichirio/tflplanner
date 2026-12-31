@@ -32,7 +32,7 @@ report_population <- function(x, output_id) {
 # (.data_population()): left as it is
 .lf_with_report_set <- function(x, output_id) {
   lf <- x[["lf"]]
-  lr <- if (is.list(lf)) lf[["listings"]]
+  lr <- lf[["listings"]]
   pop <- report_population(x, output_id)
   if (is.null(lr) || is.na(pop)) return(lf)
   mine <- !is.na(lr[["output_id"]]) & lr[["output_id"]] == output_id
@@ -675,7 +675,7 @@ set_report_population <- function(x, output_id, population) {
         if (identical(a$population_id[j], old)) a$population_id[j] <- new
         if (identical(a$denominator[j], old)) a$denominator[j] <- new
       }
-      x$ard$analyses <- a
+      x <- .draft_rows(x, "analyses", a)
     }
   }
   attr(x, "data_id") <- NULL

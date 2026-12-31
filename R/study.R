@@ -216,10 +216,8 @@ study_layout <- function() {
 
 # The keys a study decides for its specs: where the RTF files go and where
 # the programs are, both relative to the study folder.
-.study_spec_keys <- function(p) {
-  p$study[["output_path"]] <- study_layout()[["tfl"]]
-  p$study[["program_dir"]] <- study_layout()[["programs_tfl"]]
-  p
+.study_folders <- function() {
+  c(output_path = study_layout()[["tfl"]], program_dir = study_layout()[["programs_tfl"]])
 }
 
 #' Create, open, register and list studies
@@ -336,7 +334,6 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     .new_study_rounding(planner, std)
   }
   p$spec <- .study_places(p$spec)
-  p <- .study_spec_keys(p)
   # (the series the study is made with, its folder not there yet: .planner_series())
   p$series <- series
   # (its setup code read now: a series with none stops here)
@@ -584,33 +581,23 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 .new_study <- function(path, meta, planner) {
   structure(list(path = normalizePath(path, "/", mustWork = FALSE),
-                 meta = meta, planner = .study_spec_keys(planner)),
+                 meta = meta, planner = planner),
             class = "rtfstudy")
 }
 
-# (the study's fields and the rows of its last save; its spec is its files',
+# (the study's fields of its last save; its spec is its files',
 # put in after (.spec_attach(), .study_of_state()).  Till then, and when neither
-# they nor the copy kept of them read (.study_unshown()), an empty one marked
+# they nor the copy kept of them read, an empty one marked
 # `unread`: neither saved nor kept as a draft.  `refused`: the ids of the reports whose
 # program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  s <- .new_study(st$path, meta, .planner_from_state(st))
-  s$planner$spec <- .empty_spec()
+  s <- .new_study(st$path, meta, .planner_with(.empty_spec()))
   s$planner$spec$study$dir <- s$path
   s$planner$spec$unread <- TRUE
   s$planner <- .spec_of_fields(s$planner, meta)
   s$refused <- as.character(unlist(st$refused))
-  s
-}
-
-# The study `s` (.study_from_state()) of which neither the files nor a copy
-# read: it has no report, and the app shows only why (.no_copy_words)
-.study_unshown <- function(s) {
-  p <- .empty_view()
-  p$spec <- s$planner$spec
-  s$planner <- .study_spec_keys(p)
   s
 }
 

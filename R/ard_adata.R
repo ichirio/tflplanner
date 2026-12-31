@@ -28,18 +28,9 @@
   .ard_edit(x, output_id, function(x) .adata_put_rows(x, output_id, rows))
 }
 .adata_put_rows <- function(x, output_id, rows) {
-  ad <- .adata_rows(x)
   rows <- .normalize_ard_sheet(as.data.frame(rows, stringsAsFactors = FALSE), "analysis_data")
   rows$output_id <- rep(output_id, nrow(rows))
-  mine <- !is.na(ad$output_id) & ad$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(ad)
-  rest <- ad[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  out <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-               rest[setdiff(seq_len(nrow(rest)), seq_len(before)), , drop = FALSE])
-  rownames(out) <- NULL
-  x$ard$analysis_data <- out
-  x
+  .draft_rows(x, "analysis_data", rows)
 }
 
 # the rows a data is made from, from the first to itself (NULL: none)
@@ -550,7 +541,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       k <- !is.na(a$output_id) & a$output_id == output_id
       if (!is.null(a$data)) a$data[k & !is.na(a$data) & a$data == old] <- row$data_id
       a$denominator[k & !is.na(a$denominator) & a$denominator == old] <- row$data_id
-      x$ard$analyses <- a
+      x <- .draft_rows(x, "analyses", a)
       ad$from[!is.na(ad$from) & ad$from == old] <- row$data_id
       ad$subjects_in[!is.na(ad$subjects_in) & ad$subjects_in == old] <- row$data_id
       # (a row that says nothing goes by the name adsl_sub: each other row
@@ -670,8 +661,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   a$dataset[hit] <- NA
   a$population_id[hit] <- NA
   if (!is.na(common)) a$where[hit] <- NA
-  x$ard$analyses <- a
-  x
+  .draft_rows(x, "analyses", a)
 }
 
 # The analysis data `id` as the ARD program makes it (tflspec writes the

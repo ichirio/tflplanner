@@ -322,7 +322,7 @@
     say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
-      rv$p <- rv$saved <- .study_spec_keys(out$planner)
+      rv$p <- rv$saved <- out$planner
       rv$meta <- rv$saved_meta <- out$meta[.study_fields()]
       rv$spec <- out$spec
       rv$status_ver <- rv$status_ver + 1L
@@ -388,7 +388,6 @@
     rv$draft_waits <- FALSE
     .drop_study_notes()
     say_save_notes(s$path)
-    s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
     # too, not only one opened: #680)
@@ -649,7 +648,7 @@
   shiny::observeEvent(input$draft_restore, {
     d <- rv$draft
     if (!is.null(d)) {
-      rv$p <- .study_spec_keys(d$planner)
+      rv$p <- d$planner
       rv$meta <- d$meta[.study_fields()]
       bump()
     }
@@ -674,7 +673,7 @@
     shiny::removeModal()
     if (is.null(m)) return()
     s <- m[[which]]
-    rv$p <- .study_spec_keys(s$planner)
+    rv$p <- s$planner
     rv$meta <- s$meta[.study_fields()]
     rv$draft <- NULL
     # (nothing of the draft left: it is answered)
@@ -720,7 +719,7 @@
     if (unsaved && is.null(m)) return()
     if (own) s$spec <- list(status = "same", files = spec_status(id))
     rv$study <- s
-    rv$saved <- .study_spec_keys(s$planner)
+    rv$saved <- s$planner
     rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
@@ -730,7 +729,7 @@
         ask_conflict(m$conflicts, m$study, m$mine)
         return()
       }
-      rv$p <- .study_spec_keys(m$study$planner)
+      rv$p <- m$study$planner
       rv$meta <- m$study$meta[.study_fields()]
     } else {
       rv$p <- rv$saved
@@ -774,7 +773,7 @@
     say_save_notes(s$path)
     held$p <- held$before <- NULL
     rv$study <- s
-    rv$p <- rv$saved <- .study_spec_keys(s$planner)
+    rv$p <- rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
@@ -827,7 +826,7 @@
     # base, .merge_saved() -- moved here, the base would hold the other's
     # changes, and the save take them back)
     if (!unsaved) {
-      rv$p <- rv$saved <- .study_spec_keys(w$planner)
+      rv$p <- rv$saved <- w$planner
       rv$meta <- rv$saved_meta <- w$meta[.study_fields()]
     }
     rv$spec <- list(status = "same")
@@ -1002,14 +1001,14 @@
     # (what the screens show is what was saved: they are not drawn again,
     # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
     # marks and what says "saved" are, below)
-    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner) &&
+    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(mine, s$planner) &&
       .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
     merged <- if (length(kept_back)) {
       u <- lapply(list(mine, with_held(saved)), function(p) .study_units(list(meta = s$meta, planner = p)))
       length(.changed_units(u[[1L]], u[[2L]])) > 0L
-    } else !.same_planner(.study_spec_keys(mine), saved)
+    } else !.same_planner(mine, saved)
     refused <- vapply(names(kept_back$why), function(id) {
       .save_refused_text(kept_back$why[[id]], now, rv$saved, t, held = id, asked = is.character(leaves))
     }, "")
@@ -1028,7 +1027,7 @@
     # (the widths the save gave reports: drawn, but not others' changes)
     # (the edits of the study's copy of its series are written now: drawn again)
     written <- !identical(mine[c("style_edits", "series_edits")], now[c("style_edits", "series_edits")])
-    if (merged || written || !.same_planner(.study_spec_keys(mine), now)) bump()
+    if (merged || written || !.same_planner(mine, now)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     # (a save changes what is on disk, not what a report is made from: the
@@ -2449,7 +2448,7 @@
     if (is.null(s)) return()
     say_save_notes(s$path)
     rv$study <- s
-    rv$p <- rv$saved <- .study_spec_keys(s$planner)
+    rv$p <- rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     backup <- sub(paste0("^", s$path, "/"), "", s$backup)
     rv$spec <- list(status = "imported", parts = parts, outputs = s$spec$outputs,

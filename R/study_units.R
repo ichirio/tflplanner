@@ -228,7 +228,7 @@
 }
 
 # A report's file as another state has it: its object, its own lines (its
-# comments too) and its place; the view's rows from it
+# comments too) and its place
 .put_report_unit <- function(p, id, u) {
   if (is.null(u)) return(.spec_set_output(p, id, NULL))
   p <- .spec_set_output(p, id, u$output)
@@ -240,22 +240,13 @@
 }
 
 # Files with no object writer (spec/defaults.yml ...) put in as text (NULL: taken
-# away), and the study read again with them, its view too
+# away), and the study read again with them
 .put_plain_files <- function(p, files, root) {
   text <- p$spec$text
   for (f in names(files)) text[[f]] <- files[[f]]
   sp <- .spec_from_text(text, root)
-  sp$origin <- p$spec$origin
-  .put_other_edits(.planner_of_spec(sp, p$spec$meta), .other_edits(p))
-}
-
-# The planner of a spec read, its view made from it
-.planner_of_spec <- function(sp, meta) {
-  p <- .study_spec_keys(.planner_from_spec(sp$study, sp$outputs))
-  attr(p, "not_converted") <- NULL
-  p$spec <- sp
-  p$spec$copy <- .study_series_md5(sp$study$dir)
-  .spec_of_fields(.spec_codelist_refs(p), meta)
+  sp[c("origin", "meta", "copy")] <- list(p$spec$origin, p$spec$meta, .study_series_md5(root))
+  .put_other_edits(.planner_with(sp), .other_edits(p))
 }
 
 # What a planner holds unsaved that is no unit: the edits its save writes into

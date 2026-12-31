@@ -81,8 +81,8 @@
 # ---------------------------------------------------------------- reading
 
 # The study of the last save (`was`, .study_of_state()) with the reports whose
-# files alone changed since (`changed`): those files read, their reports' rows
-# of the view made again, every other report as it was.  What .read_spec()
+# files alone changed since (`changed`): those files read, every other report
+# as it was.  What .read_spec()
 # gives; NULL when that is to read them all: a file of the whole study
 # changed (the report list only in the entries of these reports is none), a
 # file holds several reports, a report is in two files, or anything is said
@@ -125,10 +125,7 @@
     sp$text[vapply(new, `[[`, "", "file")] <- lapply(new, `[[`, "text")
     sp$text <- sp$text[order(names(sp$text), method = "radix")]
     sp$origin <- .saved_origin(sp$outputs)
-    p <- was$planner
-    p$spec <- sp
-    for (id in ids) p <- .spec_view_output(p, id)
-    was$planner <- .study_spec_keys(.view_in_order(p))
+    was$planner$spec <- sp
     attr(was, "problems") <- .spec_problems()
     was
   }, warning = say_whole, error = say_whole)
@@ -155,26 +152,6 @@
     x
   }
   identical(others(a), others(b))
-}
-
-# The view's reports in the order a full read has them, the ARD's and the
-# listings' rows with them: the study's rows, the reports of the list in its
-# order, then the others by their files.  (The table sheets' rows are read by
-# report: a report read again has its rows last)
-.view_in_order <- function(p) {
-  ids <- unique(c(.toc_ids(p$spec$study$toc$outputs), names(p$spec$outputs)))
-  sorted <- function(d) {
-    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
-    d <- d[order(match(d$output_id, ids, nomatch = 0L)), , drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }
-  for (part in c("ard", "lf")) p[[part]][] <- lapply(p[[part]], sorted)
-  # safe: the view just made from the files, its rows put in order, none changed
-  p$outputs <- sorted(p$outputs)
-  # safe: as above
-  p$fig_designs <- p$fig_designs[order(match(names(p$fig_designs), ids))]
-  p
 }
 
 # A study's definition read from its files -- the YAML spec, whole, and
@@ -252,8 +229,7 @@
   }
   if (!is.null(y)) {
     # (with the study's fields and the study's lists a report names)
-    s$planner <- .spec_of_fields(.spec_codelist_refs(.study_spec_keys(y)), meta)
-    attr(s$planner, "not_converted") <- NULL
+    s$planner <- .spec_of_fields(y, meta)
   }
   s$meta <- meta
   if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
@@ -355,7 +331,7 @@
   # the files are mended.  With none, no report is shown: .no_copy_words)
   invalid <- function(problems, ...) {
     # safe: a kept copy that does not read either is said, .no_copy_words
-    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% .study_unshown(s)
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
     s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
     s
   }
@@ -460,14 +436,13 @@
   .spec_said_keys(r)
 }
 
-# The reports a change of the study's copy of its series reaches: those the
-# last save's own lines (`was`, .study_of_state()), read with the copy as it is
-# now, make other rows of
+# The reports a change of the study's copy of its series reaches: those whose
+# programs on file are not what the last save's own lines (`was`,
+# .study_of_state()) give, read with the copy as it is now
 .copy_reports <- function(was) {
-  now <- .planner_of_spec(was$planner$spec, was$meta)
-  # (both as a state gives them back)
-  now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(now)))))
-  .body_changed_reports(.planner_body(was$planner), .planner_body(now), own = TRUE)
+  was$planner <- .view_of_copy(was$planner, was$path)
+  behind <- .with_study_context(was$path, .programs_behind(was, names(was$planner$spec$outputs)))
+  unique(unlist(lapply(behind, function(x) if (x$state != "kept") x$id)))
 }
 
 # The reports `ids` of a study just read (`r`, .read_spec()) whose template

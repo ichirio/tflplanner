@@ -549,7 +549,7 @@ fill_variables <- function(x, output_id, meta,
     lb[["variable"]] <- heads
     set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
   }
-  if (length(set)) x <- .spec_set_items(x, output_id, set, changes_only = TRUE)
+  if (length(set)) x <- .spec_set_items(x, output_id, set)
   attr(x, "changed") <- changed
   x
 }
@@ -666,12 +666,12 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
       rows <- c(old[!names(old) %in% names(rows)], rows)
       if (call) pc[[v]]$args <- rows else pc[[v]] <- rows
     }
-    return(.spec_set_item(x, output_id, "plan_cells", pc, changes_only = TRUE))
+    return(.spec_set_item(x, output_id, "plan_cells", pc))
   }
   if (preset %in% names(header_presets())) {
     # (the report's header lines replaced whole, the card's other arguments kept)
     w <- .builder_header_write(builder_items(x, output_id), list(header = preset))
-    return(if (is.null(w)) x else .spec_set_items(x, output_id, list(w), changes_only = TRUE))
+    return(if (is.null(w)) x else .spec_set_items(x, output_id, list(w)))
   }
   stop("No preset '", preset, "'.", call. = FALSE)
 }
@@ -702,10 +702,9 @@ add_preset <- function(x, output_id, preset, variable = NULL) {
 #'   cells the report's own non-blank cells override.
 #' @noRd
 inherited_rows <- function(x, sheet, output_id) {
-  d <- x$sheets[[sheet]]
+  def <- sheet_rows(x, sheet, NA)
   # (a builder part has no layers under it: none of the defaults' rows)
-  if (!is.null(.part_of(output_id))) return(d[0L, , drop = FALSE])
-  def <- d[is.na(d$output_id), , drop = FALSE]
+  if (!is.null(.part_of(output_id))) return(def[0L, , drop = FALSE])
   # (a band's study lines: its copy of its series' standard page -- the
   # sheets hold reports only, tflspec#1078; .study_band_rows())
   if (!nrow(def) && sheet %in% .study_bands) {

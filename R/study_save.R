@@ -86,80 +86,8 @@ print.rtfstudy <- function(x, ...) {
 #' @export
 save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
-  study$planner <- .rows_by_hand(study$planner, .read_state(study$meta$study_id, home))
+  if (is.null(study$planner$spec)) stop("The planner has no study definition: make it with new_planner() or open_study().", call. = FALSE)
   .save_study(study, home, base, match.arg(spec), fill_widths)
-}
-
-# A script's planner before its save.  A save writes the study's object
-# (`p$spec`); the rows (p$sheets, p$ard, p$outputs ...) are only a view of it.
-# Rows a script changed by hand are therefore no edit: they are named in a
-# warning and made again from the object, so that neither the programs nor the
-# state the save writes say what the definition files do not.  (The app's own
-# save does not ask: its rows are only ever made from the object.)  `st`: the
-# study's state, what the rows were at the last save.
-.rows_by_hand <- function(p, st) {
-  if (is.null(p$spec)) stop("The planner has no study definition: make it with new_planner() or open_study().", call. = FALSE)
-  # (a study whose files do not read: refused by the save itself)
-  what <- if (!isTRUE(p$spec$unread)) .hand_rows(p, st)
-  if (!length(what)) return(p)
-  warning("Rows of the planner were changed by hand (", paste(what, collapse = ", "), "): a save writes the ",
-          "study's definition, not its rows, so these changes are not saved. Use the package's functions ",
-          "(set_ard_rows(), set_card_arg(), set_page_line() ...), which change the definition.", call. = FALSE)
-  b <- .planner_body(.planner_of_spec(p$spec, p$spec$meta))
-  for (k in names(b)) p[[k]] <- b[[k]]
-  p
-}
-
-# The reports, and the study's own parts and sheets, whose rows differ in two planners
-.rows_that_differ <- function(p, q) {
-  a <- .planner_body(p)
-  b <- .planner_body(q)
-  # (a sheet's rows of no report: the study's tokens, datasets, sets)
-  no_report <- function(x, s) {
-    d <- .sheet_rows_of(x[[s]], reports = FALSE)
-    rownames(d) <- NULL
-    d
-  }
-  unique(c(.body_changed_reports(a, b, own = TRUE),
-           Filter(function(k) !identical(a[[k]], b[[k]]), c("study", "setup")),
-           unlist(lapply(c("sheets", "ard", "lf"), function(g) {
-             Filter(function(s) {
-               # (a column that a report's rows need is no difference)
-               d <- .sheet_optional_even(list(no_report(a[[g]], s), no_report(b[[g]], s)), s)
-               !identical(d[[1L]], d[[2L]])
-             }, names(a[[g]]))
-           }))))
-}
-# A sheet's rows that are of a report, or those that are of none (no id, or a
-# page pattern's); a sheet with no `output_id` as it is
-.sheet_rows_of <- function(d, reports) {
-  if (!"output_id" %in% names(d)) return(d)
-  of <- !is.na(d$output_id) & nzchar(d$output_id) & !.is_pattern_id(d$output_id)
-  d[of == reports, , drop = FALSE]
-}
-
-# What of the rows is not what the object says: reports, the study's own parts, the
-# reports' order.  Seen without making all the rows again (5 s for 37 reports): the
-# study's own, and those of a report whose rows or file differ from the last save's,
-# are made again and compared; the others are as they were saved
-.hand_rows <- function(p, st) {
-  text <- p$spec$text
-  q <- if (length(st$text)) {
-    # (both as a state gives them back)
-    now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(p)))))
-    same <- vapply(p$spec$where, function(f) identical(as.character(text[[f]]), as.character(unlist(st$text[[f]]))), NA)
-    ids <- union(.body_changed_reports(now, .planner_from_state(st), own = TRUE), names(p$spec$where)[!same])
-    study <- p
-    # safe: rows to compare with, never written back
-    for (g in c("sheets", "ard", "lf")) study[[g]] <- lapply(p[[g]], .sheet_rows_of, reports = TRUE)
-    Reduce(.spec_view_output, ids, .study_spec_keys(.spec_view_study_page(.spec_view_study(study))))
-  } else {
-    .planner_of_spec(p$spec, p$spec$meta)
-  }
-  toc <- .toc_ids(p$spec$study$toc$outputs)
-  # safe: the order is compared, never written back
-  now <- p$outputs$output_id
-  c(.rows_that_differ(p, q), if (!identical(intersect(now, toc), intersect(toc, now))) "the order of the reports")
 }
 
 # `first`: what the caller itself writes in the study's spec/ (an import's
@@ -187,7 +115,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .check_spec_read(study)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
-  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
+  p <- .study_field_tokens_out(study$planner)
   study$planner <- p
   study$held <- study$unwritten <- NULL
   meta <- study$meta[.study_fields()]
@@ -202,7 +130,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   # (an import's was read with the copy it brings, `first`)
-  if (is.null(first)) study$planner <- p <- .view_of_copy(p, meta, root)
+  if (is.null(first)) study$planner <- p <- .view_of_copy(p, root)
   # (what it found of each program, for what is written below)
   looked <- NULL
   if (hold) {
@@ -381,7 +309,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   view <- function(p) {
     sp <- p$spec
     if (!is.null(sp)) {
-      sp <- sp[c("where", "outputs", "study")]
+      sp <- sp[c("where", "outputs", "study", "copy")]
       sp$study$dir <- NULL
       sp$study$study[c("created", "updated", "tflplanner")] <- NULL
     }
@@ -437,7 +365,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (the error says whose it is)
   refuse <- function(i) stop(`[[<-`(why[[i]], "refused_report", names(why)[i]))
   if (length(k) && setequal(k, changed) && !length(unlist(.other_edits(p)))) refuse(1L)
-  study$unwritten <- why[names(why) %in% names(.programs_refused(.planner_of_spec(on_file, file_meta[.study_fields()]), root, names(why)))]
+  study$unwritten <- why[names(why) %in% names(.programs_refused(.view_of_copy(.planner_with(on_file), root), root, names(why)))]
   # (a report with no change of its own, written as the files are: refused for a
   # shared thing changed here)
   shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)] & !names(why) %in% names(study$unwritten)

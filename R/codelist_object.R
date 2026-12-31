@@ -80,7 +80,7 @@
   for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA
   cl <- .codelists_keep_keys(.codelists_to_object(rows), o$codelists, names(rows))
   o$codelists <- if (length(cl)) cl else NULL
-  .spec_set_output(p, id, o, changes_only = TRUE)
+  .spec_set_output(p, id, o)
 }
 
 # The rows of a report's code lists typed on the screen that have no variable

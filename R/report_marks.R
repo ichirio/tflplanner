@@ -32,23 +32,6 @@
   file.path(root, unique(unlist(lapply(f, .program_sources))))
 }
 
-# A view without the rows of the reports `ids` (added or gone: their own,
-# which no other report's row is made from)
-.marks_without <- function(x, ids) {
-  if (!length(ids)) return(x)
-  if (is.data.frame(x)) {
-    if (!"output_id" %in% names(x)) return(x)
-    x <- x[!x$output_id %in% ids, , drop = FALSE]
-    rownames(x) <- NULL
-    return(x)
-  }
-  if (!is.list(x)) return(x)
-  x[] <- lapply(x, .marks_without, ids)
-  # safe: rows left out of a copy only compared, never written back
-  if (!is.null(x$fig_designs)) x$fig_designs <- x$fig_designs[!names(x$fig_designs) %in% ids]
-  x
-}
-
 # The reports whose own files are the ones that differ between two
 # .marks_files(): a report's file, its report and ARD programs.  character()
 # for none; NULL for "all": any other file, the runs' index, the folder
@@ -79,50 +62,20 @@
 }
 
 # The reports whose rows may differ between two planners: character() for
-# none, NULL for "all, or it cannot be told".  The view's own rows
-# (.body_changed_reports()) and the spec's reports, both.  A report added or
-# gone is one of them; the others in another order are "all".
+# none, NULL for "all, or it cannot be told".  A report added or gone is one of
+# them; the others in another order are "all".
 .marks_changed <- function(p, was) {
-  a <- .planner_body(p)
-  b <- .planner_body(was)
-  now <- a$outputs$output_id
-  old <- b$outputs$output_id
-  new <- setdiff(now, old)
-  gone <- setdiff(old, now)
-  a <- .marks_without(a, new)
-  b <- .marks_without(b, gone)
-  ids <- character()
-  if (!identical(a, b)) {
-    # (any error: it cannot be told, so all)
-    # safe: NULL means "cannot be told": every row is worked out
-    ids <- tryCatch(.body_changed_reports(a, b), error = function(e) NULL)
-    if (is.null(ids)) return(NULL)
-  }
-  sa <- p$spec
-  sb <- was$spec
-  ids <- unique(c(ids, new, gone))
-  if (identical(sa, sb)) return(ids)
-  # (what else a spec holds -- its text, its base -- is no part of a mark;
-  # its study is, with every report's object)
-  if (is.null(sa) || is.null(sb)) return(NULL)
-  # (the study but for the TOC's entries, each its report's own)
-  shared <- function(s) {
-    x <- s$study
-    x$toc$outputs <- NULL
-    x
-  }
-  if (!identical(shared(sa), shared(sb))) return(NULL)
-  # each report's object and TOC entry, by ID; the order is the list's own
-  # (.body_changed_reports() above)
-  entries <- function(s) {
-    e <- s$study$toc$outputs %||% list()
-    stats::setNames(e, vapply(e, function(i) as.character(i$id %||% ""), ""))
-  }
+  a <- .rv_made(p$spec)
+  b <- .rv_made(was$spec)
+  if (!identical(a$key, b$key)) return(NULL)
+  new <- setdiff(a$ids, b$ids)
+  gone <- setdiff(b$ids, a$ids)
+  if (!identical(setdiff(a$ids, new), setdiff(b$ids, gone))) return(NULL)
   differ <- function(a, b) {
     k <- union(names(a), names(b))
     k[!vapply(k, function(i) identical(a[[i]], b[[i]]), NA)]
   }
-  unique(c(ids, differ(sa$outputs, sb$outputs), differ(entries(sa), entries(sb))))
+  unique(c(new, gone, differ(a$spec$outputs, b$spec$outputs), differ(a$toc, b$toc)))
 }
 
 # An edit of one report: what reads the statuses hears it, and it is counted,

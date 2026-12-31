@@ -15,7 +15,7 @@
 # SPEC gives no program (its code stops; `why`).
 # Attribute `problem`: why the ARD definition makes no program, or NULL.
 .programs_behind <- function(study, ids, tfl = TRUE, batch = FALSE) {
-  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
+  p <- .study_field_tokens_out(study$planner)
   root <- study$path
   lay <- study_layout()
   ids <- intersect(ids, p$outputs$output_id)

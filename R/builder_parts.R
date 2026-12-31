@@ -241,7 +241,7 @@
   o <- tflspec::tfl_output("PART", "table", content = it$own,
                            template = if (!is.null(ser)) list(name = paste0(ser, c("/page_standard", "/style_table"))))
   back <- tryCatch(
-    .sheets_from_spec(.spec_study_lean(x$spec$study), list(PART = o)),
+    .rv_sheets(.spec_study_lean(x$spec$study), .sheets_expand(x$spec$study, list(PART = o)), groups = "content"),
     error = function(e) NULL)
   out <- list()
   for (s in intersect(table_sheets(), names(back$table))) {
@@ -255,9 +255,8 @@
 # ... one sheet's rows of it, as sheet_rows() gives a report's (no row: the
 # planner's sheet with none)
 .part_sheet_rows <- function(x, sheet, part_id) {
-  d <- x$sheets[[sheet]]
   v <- .part_sheets(x, part_id)[[sheet]]
-  if (is.null(v) || !nrow(v)) return(d[0L, , drop = FALSE])
+  if (is.null(v) || !nrow(v)) return(sheet_rows(x, sheet, NA)[0L, , drop = FALSE])
   v$output_id <- rep(part_id, nrow(v))
   v
 }

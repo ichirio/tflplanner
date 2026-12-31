@@ -235,8 +235,8 @@ reset_study_codelist <- function(x, name) {
 }
 
 # The planner with the study's list `name` set to `rows` (NULL: taken
-# away): the text of spec/defaults.yml, the study's lists as tflspec reads
-# them from it, and the rows of the view made from them.  The save writes it.
+# away): the text of spec/defaults.yml and the study's lists as tflspec reads
+# them from it.  The save writes it.
 .scl_write <- function(p, name, rows) {
   sp <- p$spec
   rel <- tflspec::.study_path("defaults")
@@ -248,10 +248,6 @@ reset_study_codelist <- function(x, name) {
   sp$text[[rel]] <- text
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  # (the rows a template's default makes from the list)
-  uses <- .scl_uses(p)
-  p <- .spec_codelist_refs(p)
-  for (id in intersect(uses$output_id[uses$list == name], names(sp$outputs))) p <- .spec_view_output(p, id)
   p
 }
 
@@ -337,7 +333,7 @@ reset_study_codelist <- function(x, name) {
 # from the view, whose rows have a template's own
 # references too: the `list` cells and the R text `study$codelists$SEX`.
 .scl_uses <- function(p) {
-  sheets <- p$sheets
+  sheets <- as.list(p$sheets)
   out <- data.frame(output_id = character(), list = character(), variable = character(),
                     stringsAsFactors = FALSE)
   cl <- sheets$codelists

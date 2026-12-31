@@ -59,7 +59,6 @@
 # is new: widths filled in, another's edits merged, a change made outside
 # in a part of the spec that no sheet holds.
 .save_shows_nothing_new <- function(mine, saved) {
-  if (!.same_planner(mine, saved)) return(FALSE)
   # (edits that waited beside the spec and are written now)
   beside <- c("style_edits", "series_edits")
   if (!identical(mine[beside], saved[beside])) return(FALSE)

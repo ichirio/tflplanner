@@ -260,21 +260,6 @@ sheet_columns <- function(sheet) {
   invisible(d)
 }
 
-.renamed_outputs <- function(p) {
-  # a column the report list gained since (section): blank
-  for (cn in setdiff(names(.empty_outputs()), names(p$outputs))) {
-    p$outputs[[cn]] <- rep(NA_character_, nrow(p$outputs))
-  }
-  p$outputs$process_code <- .renamed_calls(p$outputs$process_code)
-  r <- p$sheets$report
-  for (cn in intersect(c("data_code", "content_code"), names(r))) {
-    r[[cn]] <- .renamed_calls(r[[cn]])
-  }
-  p$sheets$report <- r
-  p$setup <- .renamed_calls(p$setup)
-  p
-}
-
 .empty_outputs <- function() {
   data.frame(output_id = character(), description = character(),
              process_code = character(),
@@ -306,9 +291,8 @@ new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
            call. = FALSE)
     }
   }
-  p <- .empty_view()
+  p <- .planner_with(.empty_spec(series))
   p$series <- series
-  p$spec <- .empty_spec(series)
   p <- .spec_of_fields(p, list())
   # (the settings given: edits of the empty study's object; a blank says nothing
   # but for .study_settings_blank_ok)
@@ -324,18 +308,9 @@ new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   p
 }
 
-# The view of no report and no study fact, without a spec: what a planner read
-# from a state's or a workbook's sheets is filled into, its spec put in after
-.empty_view <- function() {
-  keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
-  sh <- c(table_sheets(), report_sheets())
-  structure(list(sheets = stats::setNames(lapply(sh, .empty_sheet), sh),
-                 study = stats::setNames(rep(NA_character_, length(keys)), keys),
-                 outputs = .empty_outputs(),
-                 setup = NA_character_, ard = .empty_ard_spec(),
-                 lf = .empty_lf(), fig_designs = list()),
-            class = "tflplanner")
-}
+# A planner is the study's spec (`spec`), and the few things that wait beside it
+# for the save; its rows are made when asked (R/rows_view.R)
+.planner_with <- function(spec) structure(list(spec = spec), class = "tflplanner")
 
 # The spec of a study with no report yet: read, as any study's, from a folder that
 # holds the empty files and a copy of `series` (none when no series is given: a
@@ -372,19 +347,11 @@ print.tflplanner <- function(x, ...) {
   cat("<tflplanner> ", nrow(x$outputs), " report(s)", sep = "")
   if (nrow(x$outputs)) cat(":", paste(x$outputs$output_id, collapse = ", "))
   cat("\n")
-  n <- vapply(x$sheets, nrow, 1L)
-  n <- n[n > 0L]
-  if (length(n)) {
-    cat("  rows:", paste(sprintf("%s %d", names(n), n), collapse = ", "),
-        "\n")
-  }
   invisible(x)
 }
 
-#' Report ids the definition names
+#' The ids of a definition's reports, in the report list's order
 #'
-#' The report list first, then any id a sheet or the ARD definition names
-#' that the list lacks.
 #' @param x An `tflplanner`.
 #' @return A character vector.
 #' @examples
@@ -392,14 +359,7 @@ print.tflplanner <- function(x, ...) {
 #' x <- add_output(x, "F-14-2-1", type = "figure")
 #' output_ids(x)
 #' @export
-output_ids <- function(x) {
-  seen <- unlist(lapply(x$sheets, `[[`, "output_id"), use.names = FALSE)
-  # (a page pattern's rows, @<name>, are not a report's)
-  seen <- seen[!.is_pattern_id(seen)]
-  # an output may be defined in the ARD before it is on the report list
-  unique(c(x$outputs$output_id, stats::na.omit(seen),
-           stats::na.omit(x$ard$analyses$output_id)))
-}
+output_ids <- function(x) x$outputs$output_id
 
 # ---------------------------------------------------------------- reading
 
@@ -600,10 +560,7 @@ sheet_rows <- function(x, sheet, output_id = "") {
   # (a builder part's: the sheet rows its own items make, none of the
   # report's -- R/builder_parts.R)
   if (!is.null(.part_of(output_id))) return(.part_sheet_rows(x, sheet, output_id))
-  d <- x$sheets[[sheet]]
-  if (identical(output_id, "")) return(d)
-  if (is.na(output_id)) return(d[is.na(d$output_id), , drop = FALSE])
-  .sheet_optional_drop(d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE], sheet)
+  .planner_rows(x, "sheets", sheet, output_id)
 }
 
 # A grid's empty rows (its spare row, a row cleared) say nothing -- and
@@ -618,32 +575,6 @@ sheet_rows <- function(x, sheet, output_id = "") {
   }, logical(nrow(rows)))
   filled <- matrix(filled, nrow = nrow(rows))
   rows[rowSums(filled) > 0, , drop = FALSE]
-}
-
-# Put back what the filter showed, edited: the rows outside the filter
-# stay, in place, and the edited ones go where the first shown one was.
-set_sheet_rows <- function(x, sheet, output_id = "", rows) {
-  if (!is.null(.part_of(output_id))) {
-    stop("A part has no rows in the sheets: its items are written into the report's spec.", call. = FALSE)
-  }
-  d <- x$sheets[[sheet]]
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  if (!identical(output_id, "")) rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_sheet(rows, sheet)
-  if (identical(output_id, "")) {
-    x$sheets[[sheet]] <- rows
-    return(x)
-  }
-  shown <- if (is.na(output_id)) is.na(d$output_id) else
-    !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(shown)) which(shown)[1L] - 1L else nrow(d)
-  rest <- d[!shown, , drop = FALSE]
-  before <- sum(!shown[seq_len(at)])
-  x$sheets[[sheet]] <- .sheet_rbind(sheet, rest[seq_len(before), , drop = FALSE], rows,
-                                    rest[setdiff(seq_len(nrow(rest)),
-                                                 seq_len(before)), , drop = FALSE])
-  rownames(x$sheets[[sheet]]) <- NULL
-  x
 }
 
 # ---------------------------------------------------------------- writing
@@ -710,39 +641,4 @@ check_planner <- function(x) {
   r <- .spec_read_back(dir)
   if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
   r[c("output_id", "ok", "message")]
-}
-
-# The planner from the sheets as tflspec reads them (`sp`: the table and
-# report sheets and `study`, the key / value rows) and the report list (`pl`:
-# the _tflplanner sheet's rows, its setup row's output_id blank; NULL
-# none): what .planner_from_yaml() reads from the YAML spec.
-.planner_from_sheets <- function(sp, pl = NULL) {
-  p <- .empty_view()
-  for (s in names(p$sheets)) p$sheets[[s]] <- .normalize_sheet(sp[[s]], s)
-  st <- sp$study
-  for (i in seq_len(nrow(st %||% data.frame()))) {
-    if (st$key[i] %in% names(p$study) && !is.na(st$value[i])) {
-      p$study[[st$key[i]]] <- st$value[i]
-    }
-  }
-  if (!is.null(pl)) {
-    d <- as.data.frame(pl, stringsAsFactors = FALSE)
-    for (cn in names(.empty_outputs())) {
-      if (!cn %in% names(d)) d[[cn]] <- NA_character_
-    }
-    d$output_id <- trimws(d$output_id)
-    d$output_id[!is.na(d$output_id) & !nzchar(d$output_id)] <- NA
-    setup <- d$setup_code[is.na(d$output_id)] %||% character()
-    if (length(setup)) p$setup <- setup[1L]
-    d <- d[!is.na(d$output_id), names(.empty_outputs()), drop = FALSE]
-    p$outputs <- d[!duplicated(d$output_id), , drop = FALSE]
-  }
-  # (a report the sheets name and the list does not: its row after the others)
-  left <- setdiff(output_ids(p), p$outputs$output_id)
-  if (length(left)) {
-    p$outputs[nrow(p$outputs) + seq_along(left), ] <- NA_character_
-    p$outputs$output_id[is.na(p$outputs$output_id)] <- left
-  }
-  rownames(p$outputs) <- NULL
-  p
 }

@@ -34,16 +34,8 @@
   f[file.exists(file.path(root, f))]
 }
 
-# The planner read from a study folder: its spec (.spec_of_folder()) and the
-# view made from it.  What the YAML holds that the sheets cannot is the
-# attribute `not_converted`.
-.planner_from_yaml <- function(root) {
-  sp <- .spec_of_folder(root)
-  # (a study.yml alone, with no copy of a series yet: no page to make rows of)
-  p <- if (.has_yaml_spec(root) || length(.study_series_in(root))) .planner_from_spec(sp$study, sp$outputs) else .empty_view()
-  p$spec <- sp
-  p
-}
+# The planner read from a study folder
+.planner_from_yaml <- function(root) .planner_with(.spec_of_folder(root))
 
 # The study's own code lists of tflspec's study$codelists: its defaults.yml's,
 # without the names only its series copies have (attribute "from": "study"
@@ -194,7 +186,7 @@
     p$style_edits <- NULL
   }
   # (the programs written next are of the copy as it is written now)
-  p <- .view_of_copy(p, meta, root)
+  p <- .view_of_copy(p, root)
   # (what is saved is what the next renames are renamed from)
   p$spec$origin <- .saved_origin(p$spec$outputs)
   attr(files, "planner") <- p
@@ -204,16 +196,10 @@
 # Is a file (its path in the study) one of the study's copy of its series?
 .is_series_file <- function(f) startsWith(as.character(f), paste0(study_layout()[["spec"]], "/series/"))
 
-# The planner whose view is read with the study's copy of its series as it is
-# now: one read with another (a value of the copy saved now, another session's
-# save, the last save written back) is read again from its spec, its analyses
-# and values being the copy's
-.view_of_copy <- function(p, meta, root) {
-  now <- .study_series_md5(root)
-  if (!is.null(p$spec$copy) && !identical(p$spec$copy, now)) {
-    p <- .put_other_edits(.planner_of_spec(p$spec, meta), .other_edits(p))
-  }
-  p$spec$copy <- now
+# The planner with the study's copy of its series as it is now: its rows are
+# those the copy's templates give
+.view_of_copy <- function(p, root) {
+  p$spec$copy <- .study_series_md5(root)
   p
 }
 

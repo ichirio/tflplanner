@@ -85,34 +85,13 @@ lf_rows <- function(x, sheet, output_id) {
 # the view's rows as they are: a listing that prints a named data has that
 # data's facts in the data's own row
 .view_lf_rows <- function(x, sheet, output_id) {
-  d <- (x$lf %||% .empty_lf())[[sheet]]
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .planner_rows(x, "lf", sheet, output_id)
 }
 
 #' @rdname lf_rows
 #' @export
 set_lf_rows <- function(x, sheet, output_id, rows) {
   .set_listing_rows(x, match.arg(sheet, c("listings", "listing_cols")), output_id, rows)
-}
-
-# the view's rows of a report alone: what .spec_view_output() makes from the
-# report's object
-.put_lf_rows <- function(x, sheet, output_id, rows) {
-  if (is.null(x$lf)) x$lf <- .empty_lf()
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_lf_sheet(rows, sheet)
-  d <- x$lf[[sheet]]
-  mine <- !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(d)
-  rest <- d[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  d <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-             rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
-                  drop = FALSE])
-  rownames(d) <- NULL
-  x$lf[[sheet]] <- d
-  x
 }
 
 # How many of a listing's settings the listing sheets' columns cannot say:
