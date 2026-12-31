@@ -206,4 +206,8 @@ gs <- Sys.getenv("GITHUB_STEP_SUMMARY")
 if (nzchar(gs)) {
   cat(c("## Tests", summary_line, if (length(problems)) c("", "Problems:", problems)), file = gs, sep = "\n", append = TRUE)
 }
+# MEASURE (this branch alone)
+lg <- unlist(lapply(list.files(work, "^worker-.*[.]log$", full.names = TRUE), readLines, warn = FALSE))
+cat("SYNCCOUNT", table(sub("^@SYNC@ ", "", grep("^@SYNC@", lg, value = TRUE))) |> (\(x) paste(x, names(x), sep = " | "))(), sep = "\nSYNC ")
+cat("\n")
 quit(status = if (length(problems)) 1L else 0L)
