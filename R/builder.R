@@ -101,6 +101,15 @@ builder_stats <- function() {
 
 # which format, with how many decimals, a template is; one the standards do
 # not have is the table's own ("own", `own` the template)
+# (a cell with conditions, `[!r n == 0 ~ '0', "{n} ({p:.1f%})"]`: the form's
+# format is its last template; the conditions stand before it.  NULL: none,
+# or none with a template at its end)
+.cat_chain <- function(args) {
+  x <- args$categorical %||% args$default
+  if (!is.list(x) || inherits(x, "tfl_call") || !is.null(names(x)) || length(x) < 2L) return(NULL)
+  last <- x[[length(x)]]
+  if (is.character(last) && !inherits(last, "tfl_r") && length(last) == 1L) x
+}
 .cat_read <- function(tpl) {
   f <- .cat_formats()
   if (is.na(tpl)) return(list(key = f$key[1L], pct = 1))

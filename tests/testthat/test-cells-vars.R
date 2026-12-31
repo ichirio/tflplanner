@@ -294,3 +294,31 @@ test_that("the plan_cells card of a style file: no arguments, a flow content, th
   # (the comment is not the card)
   expect_null(.cells_card_lines(four))
 })
+
+test_that("a cell's condition stays when the format after it is changed", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  # (the study standard's own: the condition, then the format)
+  expect_identical(cat_of(p), list(zero, "{n} ({p:.1f%})"))
+  st <- builder_read(p, id)
+  # the format after the condition is the one the form shows
+  expect_identical(st[c("cat_format", "cat_own")], list(cat_format = "own", cat_own = "{n} ({p:.1f%})"))
+  # untouched: as it was
+  expect_identical(cat_of(builder_write(p, id, st, was = st)), cat_of(p))
+  own <- st
+  own$cat_format <- "own"
+  own$cat_own <- "{n} / {N}"
+  q <- builder_write(p, id, own, was = st)
+  expect_identical(cat_of(q), list(zero, "{n} / {N}"))
+  back <- builder_read(q, id)
+  expect_identical(back$cat_own, "{n} / {N}")
+  # one of the formats offered; one's own left blank: nothing is written
+  own$cat_format <- "n"
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), list(zero, "{n:.0f}"))
+  own$cat_format <- "own"
+  own$cat_own <- NA_character_
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), cat_of(p))
+})

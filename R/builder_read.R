@@ -493,7 +493,8 @@ builder_read <- function(x, output_id, meta = NULL) {
 
   cat_row <- ce[(!is.na(ce$variable) & ce$variable == "categorical") |
                   (is.na(ce$variable) & is.na(ce$row)), , drop = FALSE]
-  cr <- .cat_read(cat_row$template[1L])
+  chain <- .cat_chain(.builder_args(its, "plan_cells"))
+  cr <- .cat_read(if (is.null(chain)) cat_row$template[1L] else chain[[length(chain)]])
   cat_format <- cr$key
   pct_decimals <- cr$pct
   cat_own <- cr$own %||% NA_character_

@@ -379,6 +379,7 @@
                t("Unticked: the table does not show the variable's rows (written as the row filter, plan_filter()); the ARD stays as it is.")),
       choices = v$variable, selected = setdiff(v$variable, hidden), inline = TRUE)
     # plan_cells(): what the cells print
+    chain <- .cat_chain(.builder_args(items, "plan_cells"))
     cells_body <- shiny::tagList(
       shiny::radioButtons(
         bid("value"),
@@ -397,6 +398,9 @@
         c(stats::setNames(.cat_formats()$key, .cat_formats()$label),
           stats::setNames("own", t("Own"))),
         selected = st$cat_format, inline = TRUE),
+      if (!is.null(chain)) shiny::p(
+        class = "small text-muted", t("Before it, kept as written:"), " ",
+        shiny::tags$code(.cells_entry_text(chain[-length(chain)]))),
       shiny::conditionalPanel(
         sprintf("input['%s'] == 'own'", bid("cat")),
         shiny::textInput(bid("cat_own"), t("Template"),

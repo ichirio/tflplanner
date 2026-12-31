@@ -1,5 +1,6 @@
 "en","ja"
 "The builder is for Tables; Listings and Figures are made in their data code.","ビルダーは Table 用です。Listing / Figure はデータ準備コードで作ります。"
+"Before it, kept as written:","この前に、書いたまま残る条件："
 "Decimals of the percent","% の小数桁数"
 "This table has no ARD yet: the builder is built from it.","この Table にはまだ ARD がありません。ビルダーは ARD から作られます。"
 "Drag to order, type to rename; every change is written to the SPEC (YAML) and shown in the code and the preview on the right.","ドラッグで並べ替え、入力で名前を変えられます。変更は SPEC（YAML）に書かれ、右のコードとプレビューに出ます。"
