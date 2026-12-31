@@ -589,9 +589,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 }
 
 # (the study's fields and the rows of its last save; its spec is its files',
-# put in after (.spec_attach(), .study_of_state()).  Till then, and when they do
-# not read, an empty one marked `unread`: the study is shown by its rows, and
-# neither saved nor kept as a draft.  `refused`: the ids of the reports whose
+# put in after (.spec_attach(), .study_of_state()).  Till then, and when neither
+# they nor the copy kept of them read (.study_unshown()), an empty one marked
+# `unread`: neither saved nor kept as a draft.  `refused`: the ids of the reports whose
 # program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
@@ -602,6 +602,15 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s$planner$spec$unread <- TRUE
   s$planner <- .spec_of_fields(s$planner, meta)
   s$refused <- as.character(unlist(st$refused))
+  s
+}
+
+# The study `s` (.study_from_state()) of which neither the files nor a copy
+# read: it has no report, and the app shows only why (.no_copy_words)
+.study_unshown <- function(s) {
+  p <- .empty_view()
+  p$spec <- s$planner$spec
+  s$planner <- .study_spec_keys(p)
   s
 }
 
@@ -667,6 +676,12 @@ open_study <- function(study, home = tflplanner_home()) {
 # definition files were changed outside tflplanner
 .spec_note <- function(s) {
   sp <- s$spec
+  if (identical(sp$status, "invalid") && isTRUE(s$planner$spec$unread)) {
+    if (.packages_older(sp$packages)) message("Update the packages (update_tflplanner()), start R again and open the study.")
+    return(message(.no_copy_words, "\n",
+                   paste0("  ", sp$problems$file, ": ", sp$problems$message, collapse = "\n"),
+                   if (!is.null(again <- .copy_again_text(sp$problems$file, s$path))) paste0("\n", again)))
+  }
   if (identical(sp$status, "adopted")) {
     message("The definition files were changed outside tflplanner; the ",
             "changes were loaded: ", paste(sp$files$file, collapse = ", "), ".")
