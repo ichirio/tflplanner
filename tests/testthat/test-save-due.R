@@ -115,7 +115,7 @@ test_that("an edit of one report is in its object already: a save makes no rows 
   expect_identical(y$created, "2020-02-03")
   # ... also in a view taken into its spec before the save (the study's own rows edited)
   p <- suppressMessages(open_study("SAMPLE-01"))$planner
-  p$sheets$tokens <- rbind(p$sheets$tokens, .normalize_sheet(data.frame(name = "MYWORD", value = "Another"), "tokens"))
+  p <- .pgs_set_token(p, NA, "MYWORD", "Another")
   p <- .spec_in_step(p)
   expect_identical(p$spec$study$study$tokens$MYWORD, "Another")
   expect_identical(p$spec$study$study$created, "2020-02-03")
