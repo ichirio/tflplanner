@@ -84,10 +84,14 @@
 # The packages an ARD made by `code` in this study is computed with, as they
 # are now: those the code, the study's setup and its series' functions name,
 # and the core's; with what these use (cardx fits a model by the package it
-# suggests for it).  Those installed
+# suggests for it).  Those installed.  `setup`: the code of study_setup.R as
+# the report uses it (.ard_made_now()), in the place of the file's
 .setup_packages_cache <- new.env(parent = emptyenv())
-.ard_packages <- function(study, code = character()) {
-  f <- c(unname(.study_setup_present(study$path)), .setup_series_r_files(study$path))
+.ard_packages <- function(study, code = character(), setup = NULL) {
+  f <- .study_setup_present(study$path)
+  if (!is.null(setup)) f <- f[names(f) != "setup"]
+  code <- c(code, setup)
+  f <- c(unname(f), .setup_series_r_files(study$path))
   key <- paste(f, .md5_kept(f), collapse = "\r")
   if (!identical(.setup_packages_cache$key, key)) {
     .setup_packages_cache$named <- .code_packages(unlist(lapply(f, readLines, warn = FALSE, encoding = "UTF-8")))
@@ -99,8 +103,8 @@
 }
 
 # ... as one text for .ard_print(), another when one is updated or installed again
-.ard_packages_print <- function(study, code) {
-  d <- .ard_packages(study, code)
+.ard_packages_print <- function(study, code, setup = NULL) {
+  d <- .ard_packages(study, code, setup)
   c(R.version.string, paste(d$package, d$version, d$built))
 }
 

@@ -334,12 +334,13 @@ fetch_ard <- function(study, output_id, timeout = 300,
   info <- file.info(files)
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
+  made <- .ard_made_now(study, output_id)
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .setup_code_print(study$path),
            .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
-           data, .ard_packages_print(study, c(code, proc %||% "")))
+           data, .ard_packages_print(study, c(code, proc %||% ""), if (!identical(made$setup(), "unknown")) made$setup_code(output_id)))
   txt <- .md5_lines(txt)
   if (!is.null(was) && !startsWith(was, txt)) return(txt)
-  paste(txt, .ard_made_print(.ard_made_now(study, output_id), output_id, own), sep = "|")
+  paste(txt, .ard_made_print(made, output_id, own), sep = "|")
 }
 
 # What a figure's or a listing's preview is made from, to say when it has

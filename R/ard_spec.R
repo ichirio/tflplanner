@@ -666,7 +666,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
   ids <- if (is.null(output_id)) .ard_report_ids(study$planner)
   # safe: with no print no record is kept: the ARD is held to the setup it recorded and the program on disk
   made_from <- lapply(stats::setNames(nm = ids), function(id) tryCatch(.ard_print(study, id, own = TRUE), error = function(e) NULL))
-  px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
+  px <- .run_rscript(c(.source_study_setup_line("globalenv()", study, tmp), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f, warm = warm)

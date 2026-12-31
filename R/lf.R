@@ -229,7 +229,15 @@ preview_listing <- function(study, output_id) {
 }
 
 # the line a preview run in a fresh R starts its code with: the same
-.source_study_setup_line <- function(env = ".e") {
-  f <- encodeString(.study_setup_path(), quote = "\"")
+# (`study`, `dir`: the setup the SPEC gives now when it is another one than the
+# last save's, written into the folder `dir`)
+.source_study_setup_line <- function(env = ".e", study = NULL, dir = NULL) {
+  f <- .study_setup_path()
+  code <- if (!is.null(study)) .with_study_context(study$path, .setup_new(study))
+  if (!is.null(code) && !identical(code, "unknown")) {
+    f <- file.path(normalizePath(dir, "/"), "study_setup.R")
+    .write_lf(code, f)
+  }
+  f <- encodeString(f, quote = "\"")
   sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
 }
