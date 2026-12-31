@@ -461,12 +461,13 @@
                                        pr$message[i]))))))
   }
   # does a file of the study's copy of its series not read (what the renewal can mend)?
-  renewable_copy <- function() {
+  # (worked out once for what the reading said: it reads the whole copy)
+  renewable_copy <- shiny::reactive({
     pr <- rv$spec$problems
     path <- rv$study$path
-    !is.null(path) && !is.null(pr) && any(grepl("^spec/series/", pr$file)) &&
-      isTRUE(tryCatch(any(.series_renew_plan(path, pr)$unreadable), error = function(e) FALSE))
-  }
+    !is.null(path) && !is.null(pr) &&
+      isTRUE(tryCatch(any(.series_renewable(.series_renew_plan(path, pr))), error = function(e) FALSE))
+  })
   open_renew <- function() {
     shiny::req(has_study())
     if (isTRUE(dirty())) return(notify(t("There are unsaved changes. Save first."), "warning"))
@@ -535,6 +536,7 @@
         if (is.null(back$why)) t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again. Until then the study cannot be saved.")),
       back$why,
+      if (old && renewable_copy()) shiny::p(shiny::strong(t("The files under spec/series/ are the study's copy of the templates: do not change them by hand, renew the copy with the button below. Change only the other files."))),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
         # (a copy of the series older than this version: the renewal, as the register dialog offers it)
@@ -1636,30 +1638,34 @@
     })))
   renew_offer <- function(path, problems, reload = FALSE) {
     pl <- tryCatch(.series_renew_plan(path, problems), error = function(e) NULL)
-    if (is.null(pl) || !any(pl$unreadable)) return(FALSE)
+    if (is.null(pl) || !any(.series_renewable(pl))) return(FALSE)
     renew_pending(list(path = path, problems = problems, plan = pl, reload = reload))
     base <- function(ids) sub("^[^/]+/", "", ids)
-    some <- function(x) if (length(x) > 6L) paste0(paste(x[1:6], collapse = ", "), ", ...") else paste(x, collapse = ", ")
+    all_of <- function(x) paste(x, collapse = ", ")
+    some <- function(x) if (length(x) > 6L) paste0(all_of(x[1:6]), ", ...") else all_of(x)
     unread <- pl[pl$unreadable, , drop = FALSE]
     stays <- pl[pl$action %in% c("keep", "both") & !pl$unreadable, , drop = FALSE]
     gone <- pl[pl$action == "gone", , drop = FALSE]
     ask <- unread[unread$action %in% c("keep", "both"), , drop = FALSE]
+    new <- unread$id[unread$action == "renew"]
     # the reports that will need other names once the copy is renewed (worked out on a copy in a temporary folder)
     then <- .series_renew_preview(path, problems)
     shiny::showModal(shiny::modalDialog(
       title = t("The copy of the series in this study is of an earlier version"),
-      shiny::p(sprintf(t("This version cannot read: %s."), some(basename(unread$rel)))),
+      shiny::p(sprintf(t("This version cannot read: %s."), all_of(basename(unread$rel)))),
       shiny::p(t("Renewing the copy opens the study.")),
       shiny::tags$ul(
-        shiny::tags$li(sprintf(t("Files renewed: %d"), sum(pl$action == "renew" & pl$unreadable))),
+        if (length(new)) shiny::tags$li(sprintf(t("Files renewed: %d (%s)"), length(new), all_of(base(new)))),
+        if (length(then$added)) shiny::tags$li(sprintf(
+          t("Files added, which a renewed one extends: %d (%s)"), length(then$added), all_of(base(then$added)))),
         if (nrow(stays)) shiny::tags$li(sprintf(
           t("Files the study changed, which stay as they are: %d (%s)"), nrow(stays), some(base(stays$id)))),
         if (nrow(gone)) shiny::tags$li(sprintf(
           t("Files this version no longer ships, which stay: %d (%s)"), nrow(gone), some(base(gone$id)))),
         shiny::tags$li(t("The files now in the copy stay in the study folder, in spec/.backup/<date and time>/."))),
-      if (NROW(then)) shiny::tagList(
+      if (NROW(then$reports)) shiny::tagList(
         shiny::p(shiny::strong(t("After the renewal these reports need other names (the app does not change them; the lines are shown again after the renewal):"))),
-        rename_table(then)),
+        rename_table(then$reports)),
       shiny::p(class = "small", t("The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.")),
       if (nrow(ask)) shiny::checkboxGroupInput(
         "renew_aside",

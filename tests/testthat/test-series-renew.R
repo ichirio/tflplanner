@@ -98,6 +98,77 @@ test_that("renew: the files not changed by the study are renewed, the others sta
   expect_true(dir.exists(r$backup))
 })
 
+# files the reading does not stop at, and the check refuses (what a copy of an earlier version has): the
+# colours of the figures' style by their old name; `record`: the copy's record knows them as copied
+late_refused <- function(x, record = TRUE) {
+  f <- file.path(x$tpl, "style_figure.yml")
+  ln <- readLines(f, warn = FALSE)
+  stopifnot(any(grepl("^ +colours:", ln)))
+  writeLines(sub("^( +)colours:", "\\1colors:", ln), f)
+  if (!record) return(invisible())
+  root <- dirname(dirname(x$tpl)); ent <- .copied_read(root, "tflspec_v1")
+  ent[["templates/style_figure.yml"]]$md5 <- .copy_md5(f)
+  .copied_write(root, "tflspec_v1", ent)
+}
+
+test_that("a copied file only the check refuses is renewed too, and every report is made; the others stay byte for byte", {
+  skip_on_cran()
+  x <- old_copy_study()
+  late_refused(x)
+  e <- tryCatch(register_study(x$path), error = function(e) e)
+  # (the reading names the one it stops at)
+  expect_false(any(grepl("style_figure", e$problems$file)))
+  pl <- .series_renew_plan(x$path, e$problems)
+  expect_setequal(pl$id[pl$unreadable], c("tflspec_v1/f_forest_hr", "tflspec_v1/style_figure"))
+  before <- tree_md5(x$tpl)
+  r <- .series_renew(x$path, problems = e$problems)
+  expect_setequal(r$done, c("tflspec_v1/f_forest_hr", "tflspec_v1/style_figure"))
+  after <- tree_md5(x$tpl)
+  same <- setdiff(names(before), c("f_forest_hr.yml", "style_figure.yml"))
+  expect_identical(after[same], before[same])
+  expect_identical(nrow(tflspec::.check_copied_files(x$path)), 0L)
+  # the lines it names, by hand, then the figures (all on that style) and a table are made
+  for (i in seq_len(nrow(r$reports))) {
+    f <- file.path(x$path, r$reports$file[i]); ln <- readLines(f, warn = FALSE)
+    writeLines(replace(ln, match(r$reports$old[i], ln), r$reports$new[i]), f)
+  }
+  s <- suppressMessages(register_study(x$path))
+  ids <- c("F-14-2-1", "F-14-2-2", "F-14-2-3", "F-14-2-4", "T-14-1-2")
+  suppressMessages(run_study(s, ids, wait = TRUE))
+  rtf <- list.files(file.path(x$path, "output"), "[.]rtf$", recursive = TRUE)
+  for (id in ids) expect_true(any(startsWith(basename(rtf), id)), info = id)
+})
+
+test_that("a file only the check refuses that the study changed stays, and may be ticked", {
+  x <- old_copy_study()
+  late_refused(x, record = FALSE)
+  e <- tryCatch(register_study(x$path), error = function(e) e)
+  id <- "tflspec_v1/style_figure"
+  pl <- .series_renew_plan(x$path, e$problems)
+  expect_true(pl$unreadable[pl$id == id])
+  expect_identical(pl$action[pl$id == id], "keep")
+  expect_false(id %in% .series_renew(x$path, problems = e$problems)$done)
+  expect_true(id %in% .series_renew(x$path, aside = id, problems = e$problems)$done)
+})
+
+test_that("an older form of the copied templates: the texts say to copy them again, not to change them by hand", {
+  x <- old_copy_study()
+  e <- tryCatch(register_study(x$path), error = function(e) e)
+  expect_match(conditionMessage(e), "do not change them by hand, copy them again", fixed = TRUE)
+  s <- list(path = x$path, spec = list(status = "invalid", old_form = TRUE, problems = e$problems))
+  m <- tryCatch(.spec_note(s), message = conditionMessage)
+  expect_match(m, "do not change them by hand, copy them again", fixed = TRUE)
+  # (the R lines, as printed, copy them again)
+  code <- parse(text = tail(strsplit(trimws(m), "\n", fixed = TRUE)[[1L]], 2L))
+  env <- new.env(parent = asNamespace("tflplanner"))
+  suppressWarnings(for (z in as.list(code)) eval(z, env))
+  expect_identical(nrow(tflspec::.check_copied_files(x$path)), 0L)
+  # a report's own line: nothing about the copy
+  expect_null(.copy_again_text("spec/outputs/F-14-2-4.yml", x$path))
+  # a template of the study's own, which this version does not ship: by hand
+  expect_null(.copy_again_text("spec/series/tflspec_v1/templates/compact.yml", x$path))
+})
+
 test_that("a changed file that is itself unreadable is put aside only when named", {
   x <- old_copy_study(forest_changed = TRUE)
   e <- tryCatch(register_study(x$path), error = function(e) e)
@@ -159,7 +230,7 @@ test_that("a study already registered whose copy does not read: the same offer i
                      severity = "error", message = "`figure`: no longer read", stringsAsFactors = FALSE)
     session$userData$rv$spec <- list(status = "invalid", problems = pr, files = NULL, old_form = TRUE)
     session$setInputs(spec_renew = 1L)
-    expect_match(shown, "Files renewed", fixed = TRUE)
+    expect_match(shown, "Files renewed: 1 (f_forest_hr)", fixed = TRUE)
     session$setInputs(renew_ok = 1L)
     expect_false(identical(session$userData$rv$spec$status, "invalid"))
   }))

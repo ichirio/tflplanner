@@ -179,7 +179,8 @@
   # (the report sheets' grids again when step 3's form writes them: a grid
   # drawn before cannot write over it)
   page_ver <- shiny::reactiveVal(0L)
-  for (sheet in setdiff(c(table_sheets(), report_sheets()), "codelists")) local({
+  # (`tables`: its cards alone, the content step's "Structure" and beside it)
+  for (sheet in setdiff(c(table_sheets(), report_sheets()), c("codelists", "tables"))) local({
     sh <- sheet
     out_id <- paste0("hot_", sh)
     # (the report open, not the one the question about unsaved changes is for)
@@ -366,12 +367,6 @@
     if (is.null(current())) return(NULL)
     shiny::div(class = "rp-assist border rounded p-2 mb-2", ...)
   }
-  output$assist_tables <- shiny::renderUI(assist_box(
-    shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-center",
-      .btn("fill_tables", t("Fill table roles")),
-      shiny::span(class = "small text-muted",
-                  t("From the ARD: the column key, and the hierarchy (rows, label, sort) or group = variable. Blank cells only.")))))
   output$assist_variables <- shiny::renderUI(assist_box(
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center",
@@ -456,11 +451,6 @@
     if (is.null(m)) return()
     after_fill(guarded(fill_variables(rv$p, current(), m)), "variables",
                "variables")
-  })
-  shiny::observeEvent(input$fill_tables, {
-    m <- need_meta()
-    if (is.null(m)) return()
-    after_fill(guarded(fill_tables(rv$p, current(), m)), "tables", "tables")
   })
   shiny::observeEvent(input$add_cells, {
     if (is.null(current())) return()

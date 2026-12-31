@@ -16,7 +16,9 @@
 # The files of the study's series copy and what to do with each:
 # series, template, id (what tfl_recopy_templates() takes), rel (path under
 # the study folder), status, action ("renew", "keep", "both", "gone", "same")
-# and `unreadable` (the file is named by `problems$file`).
+# and `unreadable` (this version refuses the file: named by `problems$file`, the
+# reading's, or an error of tflspec's check on it, .check_copied_files() -- a
+# reading stops at some files only, the others stop the check or the run).
 .series_renew_plan <- function(study_dir, problems = NULL) {
   study_dir <- normalizePath(study_dir, "/", mustWork = TRUE)
   st <- tfl_template_status(study_dir)
@@ -26,12 +28,34 @@
                  stringsAsFactors = FALSE))
   }
   rel <- substring(normalizePath(st$file, "/", mustWork = FALSE), nchar(study_dir) + 2L)
+  refused <- c(problems$file, file.path(study_layout()[["spec"]], tflspec::.check_copied_files(study_dir)$file))
   action <- c(source_changed = "renew", study_changed = "keep", both_changed = "both",
               source_missing = "gone", same = "same")[st$status]
   data.frame(series = st$series, template = st$template,
              id = paste0(st$series, "/", st$template), rel = rel, status = st$status,
-             action = unname(action), unreadable = rel %in% (problems$file %||% character()),
+             action = unname(action), unreadable = rel %in% refused,
              stringsAsFactors = FALSE)
+}
+
+# The rows of a plan the renewal can put right: refused by this version, and shipped by it
+.series_renewable <- function(plan) plan$unreadable & plan$action %in% c("renew", "keep", "both")
+
+# What to do about a refused file of the study's copy of a series, for the texts that say
+# "change the files as each line says": not that, the copy is made again.  `path`, the study
+# folder; NULL: not known here.  `files`, the refused files; NULL when none is a copied one.
+.copy_again_text <- function(files, path = NULL) {
+  hit <- files[grepl("^spec/series/", files)]
+  if (length(hit) && !is.null(path)) {
+    # safe: a copy whose plan cannot be made keeps every file it was asked about
+    pl <- tryCatch(.series_renew_plan(path), error = function(e) NULL)
+    if (!is.null(pl)) hit <- intersect(hit, pl$rel[pl$action %in% c("renew", "keep", "both")])
+  }
+  if (!length(hit)) return(NULL)
+  q <- encodeString(if (is.null(path)) "<study folder>" else normalizePath(path, "/", FALSE), quote = "\"")
+  paste0("The files under spec/series/ are the study's copy of the templates: do not change them by hand, ",
+         "copy them again. In the app: \"Renew the copy of the series\". In R:\n",
+         "  st <- tfl_template_status(", q, ")\n",
+         "  tfl_recopy_templates(", q, ", paste0(st$series, \"/\", st$template)[st$status == \"source_changed\"])")
 }
 
 # Renews the study's copy: every "renew" file, and the files of `aside` (ids
@@ -46,7 +70,7 @@
   stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
   old <- options(tflplanner.backup_stamp = stamp)
   on.exit(options(old), add = TRUE)
-  # only what the refusal needs: a renewed template takes its own parameter names, so a file that
+  # only the files refused: a renewed template takes its own parameter names, so a file that
   # reads is left as it is (a report that runs with it keeps running); `aside`: ticked, changed by the study
   todo <- plan$id[(plan$action == "renew" & plan$unreadable) | (plan$id %in% aside & plan$action %in% c("keep", "both"))]
   for (id in todo) suppressWarnings(tfl_recopy_templates(study_dir, id))
@@ -201,7 +225,8 @@
 
 # What the renewal would make of the reports, before it is pressed: the study's spec/ and study.yml
 # copied to a temporary folder, renewed there, the reports looked at as .series_renew() does.  Nothing
-# of the study is written.  `aside`: the ticked ids.  NULL when it cannot be worked out.
+# of the study is written.  `aside`: the ticked ids.  What .series_renew() gives (`done`, `added`,
+# `reports`); NULL when it cannot be worked out.
 .series_renew_preview <- function(study_dir, problems = NULL, aside = character()) {
   study_dir <- normalizePath(study_dir, "/", mustWork = TRUE)
   tmp <- tempfile("renew-preview")
@@ -210,5 +235,5 @@
   spec <- study_layout()[["spec"]]
   ok <- file.copy(file.path(study_dir, c("study.yml", spec)), tmp, recursive = TRUE)
   if (!all(ok)) return(NULL)
-  tryCatch(.series_renew(tmp, aside = aside, problems = problems)$reports, error = function(e) NULL)
+  tryCatch(.series_renew(tmp, aside = aside, problems = problems), error = function(e) NULL)
 }

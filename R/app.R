@@ -109,7 +109,7 @@
 }
 
 # the sheets whose tab offers help of its own above the grid
-.assisted <- c("tables", "variables", "cells", "col_header")
+.assisted <- c("variables", "cells", "col_header")
 
 # a report's ARD, in the same four words everywhere (ard_status()'s states)
 .ard_state_labels <- c(built = "Made", outdated = "Outdated",
