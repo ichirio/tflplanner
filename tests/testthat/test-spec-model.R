@@ -480,7 +480,8 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   st3 <- st
   st3$cat_format <- "nNpct"
   q <- builder_write(p, id, st3, was = st)
-  expect_identical(cells(q)$categorical, "{n:.0f}/{N:.0f} ({p:.1f%})")
+  # (the study's condition before it stays)
+  expect_equal(cells(q)$categorical, list(tflspec::tfl_r("n == 0 ~ '0'"), "{n:.0f}/{N:.0f} ({p:.1f%})"))
   # (the sample standard's `na` is a key of the cells too, after the categorical count)
   expect_identical(setdiff(names(cells(q)), "na")[1:2], c("categorical", "continuous"))
   st4 <- st

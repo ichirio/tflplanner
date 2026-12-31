@@ -263,12 +263,16 @@ builder_write <- function(x, output_id, state, was = NULL) {
   if (cat_ch) {
     tpl <- .cat_template(st$cat_format, st$pct_decimals, st$value %||% "stat",
                          own = st$cat_own %||% NA_character_)
+    # (its conditions stay before it)
+    chain <- .cat_chain(pc)
+    if (!is.null(chain)) tpl <- c(lapply(chain$conds, `[[`, "raw"), tpl)
     # (the layers' template: what is below the report's own; read from the
     # sheets, with nothing below known, the plan's other than categorical)
     ref <- if (length(it) && !is.null(it[[1L]]$below)) below else pc[setdiff(names(pc), "categorical")]
     inh <- ref$categorical %||% ref$default
     add <- is.null(new$categorical)
-    new$categorical <- if (identical(inh, tpl)) NULL else tpl
+    # (the layers' own stays in the arguments: left out, it would be `!unset`)
+    new$categorical <- if (identical(inh, tpl)) ref$categorical else tpl
     # (a new one before the continuous rows, as tflspec writes them)
     if (add && !is.null(new$categorical) && "continuous" %in% names(new)) {
       nm <- setdiff(names(new), "categorical")

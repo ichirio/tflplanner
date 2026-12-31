@@ -101,6 +101,21 @@ builder_stats <- function() {
 
 # which format, with how many decimals, a template is; one the standards do
 # not have is the table's own ("own", `own` the template)
+# (a cell with conditions, `[!r n == 0 ~ '0', "{n} ({p:.1f%})"]`: the
+# conditions, `conds`, and the format after them, `fallback`, the form's own;
+# NA: none after them.  NULL: no conditions)
+.cat_chain <- function(args) {
+  x <- args$categorical %||% args$default
+  s <- .cells_single_parse(if (inherits(x, "tfl_r")) list(x) else x)
+  if (length(s$conds)) s
+}
+# ... as the card says them: "n == 0 \u2192 0"
+.cat_conds_text <- function(chain) {
+  paste(vapply(chain$conds, function(cond) {
+    if (!cond$ok) return(.cells_entry_text(cond$raw))
+    paste(cond$col, cond$op, .cells_value_r(cond$value), "\u2192", cond$tpl)
+  }, ""), collapse = "; ")
+}
 .cat_read <- function(tpl) {
   f <- .cat_formats()
   if (is.na(tpl)) return(list(key = f$key[1L], pct = 1))
