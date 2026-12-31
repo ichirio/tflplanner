@@ -90,12 +90,6 @@
     }
     shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
   }
-  output$part_spec_note <- shiny::renderUI({
-    pn <- bpart_name()
-    if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)
-    shiny::div(class = "small text-muted mb-1",
-               t("The table's sheets; the part is in its plan_append content."))
-  })
   output$builder_pages <- shiny::renderUI({
     pv <- preview_now()
     if (is.null(pv$pages)) return(NULL)
@@ -602,7 +596,6 @@
     p2 <- guarded(.pgs_set_style(rv$p, id, v[1L]))
     if (is.null(p2) || identical(p2, rv$p)) return()
     rv$p <- p2
-    page_ver(page_ver() + 1L)
   }, ignoreInit = TRUE)
   # what the form of a report is made from beside page_sheets(): a change of
   # the study that leaves it (the report's description typed) draws no form,
@@ -639,7 +632,6 @@
   page_write <- function(p2) {
     if (is.null(p2)) return()
     rv$p <- p2
-    page_ver(page_ver() + 1L)
   }
   # the form's target: the report chosen, or -- in the pattern dialog -- a
   # pattern (@name) or Standard
@@ -689,9 +681,10 @@
         out$note <- if (nzchar(v)) v
         .spec_set_output(o, id, out)
       }))
-    } else if (identical(e$kind, "toc") && !is.na(id) && e$name %in% c("file", "program")) {
+    } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(.set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
+      page_write(guarded(if (is.na(id)) .set_row_value(p, "report", e$name, v, id) else
+        .set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))

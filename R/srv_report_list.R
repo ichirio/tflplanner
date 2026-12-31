@@ -284,13 +284,11 @@
 
   # (the list marks the report shown: while the study's unsaved changes
   # are asked about, the one still open, not the one clicked -- current()
-  # is that report; a row that is no report, the study defaults or every
-  # row, as chosen)
+  # is that report; the study standard's row is no report, as chosen)
   report_picker_server(
     "rp", list_rows, now = shiny::reactive(current() %||% input$target),
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
-    fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
-                            c(.default_rows, .all_rows)),
+    fixed = stats::setNames(list(t("Study standard")), .default_rows),
     lang = lang,
     counts = review_counts, goto = "review_goto", marks = run_marks, again = shiny::reactive(rp_again()))
   # the report list's and the runs' search: DT's own, on a hidden column
@@ -458,7 +456,7 @@
   output$no_reports <- shiny::renderText({
     p_list()
     none <- has_study() && !NROW(shiny::isolate(rv$p)$outputs)
-    if (none && !(input$target %||% .no_rows) %in% c(.default_rows, .all_rows)) "yes" else ""
+    if (none && !identical(input$target %||% .no_rows, .default_rows)) "yes" else ""
   })
   shiny::outputOptions(output, "no_reports", suspendWhenHidden = FALSE)
   page <- shiny::reactive({

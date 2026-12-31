@@ -430,7 +430,8 @@ $(document).on('shiny:value', function(e) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(NULL)
   shiny::div(`data-pg-target` = .pg_target(NA_character_), shiny::div(
-    class = "pg-card", shiny::h6(t("Values to insert")), .page_tokens_ui(sp, NA_character_, t)))
+    class = "pg-card", shiny::h6(t("Values to insert")), .page_tokens_ui(sp, NA_character_, t)),
+    .page_std_files_ui(x, t))
 }
 
 .page_tokens_ui <- function(sp, id, t, kind = NULL) {
@@ -602,21 +603,33 @@ $(document).on('shiny:value', function(e) {
 
 # The names of the report's RTF file and program (its TOC entry's `file` /
 # `program`; blank: the study's name), folded
-.page_files_ui <- function(x, sp, id, t) {
-  e <- .toc_entries(list(spec = sp))[[id]]
-  info <- report_info(x, id)
-  field <- function(k, label, shown) shiny::div(
+.page_fold <- function(title, ...) shiny::tags$details(class = "pg-card pg-lower", shiny::tags$summary(title), ...)
+
+# the file names' two fields: `e` what is said, `shown` what is used without
+.page_file_fields <- function(e, shown, t) {
+  field <- function(k, label) shiny::div(
     class = "pg-field",
     .pg_label(label, k, t = t),
-    shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm", value = e[[k]] %||% "",
-                      placeholder = basename(shown), `data-kind` = "toc", `data-name` = k,
+    shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm",
+                      value = if (is.na(e[[k]] %||% NA)) "" else e[[k]],
+                      placeholder = basename(shown[[k]]), `data-kind` = "toc", `data-name` = k,
                       `data-key` = paste0("toc:", k)))
-  fold <- function(title, ...) shiny::tags$details(class = "pg-card pg-lower", shiny::tags$summary(title), ...)
+  .page_fold(t("File names"), shiny::div(class = "pg-grid", field("file", t("RTF file")),
+                                         field("program", t("Program"))))
+}
+
+# the study's file names (study.yml settings:, the report sheet's row of no report)
+.page_std_files_ui <- function(x, t) {
+  .page_file_fields(as.list(sheet_rows(x, "report", NA_character_)[1L, ]),
+                    list(file = "{output_id}.rtf", program = "{output_id}.R"), t)
+}
+
+.page_files_ui <- function(x, sp, id, t) {
+  info <- report_info(x, id)
   shiny::tagList(
-    fold(t("File names"), shiny::div(class = "pg-grid", field("file", t("RTF file"), info$file),
-                                     field("program", t("Program"), info$program))),
+    .page_file_fields(.toc_entries(list(spec = sp))[[id]] %||% list(), info, t),
     # (the report's own `note:`, printed nowhere)
-    fold(t("Remark"), help_tip(t("Kept in the report's file; not printed anywhere.")), shiny::tags$textarea(
+    .page_fold(t("Remark"), help_tip(t("Kept in the report's file; not printed anywhere.")), shiny::tags$textarea(
       class = "pg-in form-control form-control-sm", rows = 2, `data-kind` = "note", `data-key` = "note",
       sp$outputs[[id]]$note)))
 }

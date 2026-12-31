@@ -412,8 +412,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 
 # The sentences, by kind (the English is the key of inst/i18n/strings/)
 .program_name_templates <- c(
-  reserved = "Report %s: the program %s is the name of a file tflplanner writes itself. Give the report another `program` on the report sheet.",
-  duplicate = "Reports %s and %s share the program %s (names that differ only in case are one file). Give each its own `program` on the report sheet.",
+  reserved = "Report %s: the program %s is the name of a file tflplanner writes itself. Give the report another program name (step 4 page, File names).",
+  duplicate = "Reports %s and %s share the program %s (names that differ only in case are one file). Give each its own program name (step 4 page, File names).",
   ard_reserved = "The ARD program of the output ID %s would be %s, the name of a file tflplanner writes itself. Use another output ID.",
   ard_duplicate = "The output IDs %s and %s make the same ARD program %s (names that differ only in case are one file). Use output IDs whose ARD programs differ.")
 

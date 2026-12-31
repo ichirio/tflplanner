@@ -74,13 +74,6 @@
   # as opening the builder again and redrew its form mid-typing.
   active_page <- shiny::reactiveVal("")
   shiny::observe(active_page(active_page_now()), priority = 100)
-  shiny::observeEvent(list(rv$btouched, input$table_right), {
-    if (identical(active_page(), "builder") && identical(input$table_right, "spec") &&
-        isTRUE(rv$btouched)) {
-      rv$btouched <- FALSE
-      bump()
-    }
-  })
   shiny::observeEvent(active_page(), {
     if (identical(active_page(), "builder")) rv$bver <- rv$bver + 1L
     if (active_page() %in% c("table_spec", "report_spec") && rv$btouched) {

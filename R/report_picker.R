@@ -347,7 +347,7 @@ $(document).on('keydown', '.rp-picker', function(e) {
   if (!items.length) return;
   var i = items.index(items.filter('.rp-focus'));
   if (i < 0) i = items.index(items.filter('.rp-now'));
-  // nothing marked: the first report found (the two fixed rows above it)
+  // nothing marked: the first report found (the fixed row above it)
   var first = items.index($(this).find('.rp-list .rp-item:visible').first());
   if (e.key === 'Enter') {
     var k = i >= 0 ? i : first;
@@ -385,8 +385,8 @@ report_picker_compact_ui <- function(id, lang = "en") {
 }
 
 # `rows` a reactive of .report_rows(), `now` the value chosen (an output id,
-# or the study defaults / every report's rows), `pick` called with the
-# value the user chose; `fixed` the two rows always first (value = label);
+# or the study defaults), `pick` called with the value the user chose;
+# `fixed` the rows always first (value = label);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
 # list again; `again` a reactive that changes when the chooser is to show

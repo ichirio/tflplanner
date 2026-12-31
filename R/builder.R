@@ -2,8 +2,8 @@
 # described the way one thinks of it -- which arms in which order, which
 # variables in which order with which label and levels, which statistics
 # with how many decimals -- instead of sheet rows.  It reads that from the
-# same sheets the grids show and writes it back to them, so the two views
-# never disagree; and it shows the table as it will print.
+# definition's sheets and writes it back to them, and it shows the table as
+# it will print.
 
 #' The rows the builder offers for a continuous variable
 #'

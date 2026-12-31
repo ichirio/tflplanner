@@ -294,22 +294,12 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
   area <- r$area
   key <- r$row
   id <- r$output_id
-  keys <- list(variables = "variable", codelists = c("variable", "value"),
-               cells = c("variable", "context", "row"),
-               digits = c("variable", "statistic"), columns = "column",
-               header = "line", footer = "line", titles = "line",
-               footnotes = "line", tokens = "name", datasets = "dataset",
-               populations = "population_id")
+  keys <- list(datasets = "dataset", populations = "population_id")
   out <- list(go = NULL, nav = list(), inputs = list(), grid = NULL,
               keycols = character(), key = key, field = r$field, row_index = NA)
   if (sheet %in% setdiff(table_sheets(), "codelists")) {
+    # (its card: the content step)
     out$go <- "tables"
-    # (`tables` has no grid: its cards are in the content step)
-    if (sheet != "tables") {
-      out$nav <- list(table_right = "spec", table_sheet = sheet)
-      out$grid <- paste0("hot_", sheet)
-      out$keycols <- keys[[sheet]] %||% character()
-    }
   } else if (identical(area, "figure") && identical(sheet, "report")) {
     # a figure's ARD source and its analyses: the figure's step 2
     out$go <- "ard"
@@ -321,10 +311,8 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     # tflspec's check of the template's arguments: the content step
     out$go <- "content"
   } else if (sheet %in% report_sheets()) {
+    # (its field: the page step's form)
     out$go <- "report_spec"
-    out$nav <- list(page_right = "spec", page_sheet = sheet)
-    out$grid <- paste0("hot_", sheet)
-    out$keycols <- keys[[sheet]] %||% character()
   } else if (identical(sheet, "codelists")) {
     out$go <- "adata"
     out$inputs <- list(rep_cl_pick = sub(" / .*$", "", key))
@@ -358,7 +346,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     # (tflspec's check of the study's own settings, its files)
     out$nav <- list(nav = "study")
   } else {
-    # (its row of a card with no sheet here: the content step)
+    # (any other: the content step)
     out$go <- "content"
   }
   out
@@ -377,19 +365,6 @@ $(document).on('shiny:connected', function() {
     function focus(tries) {
       if (!x.grid) return;
       var el = document.getElementById(x.grid);
-      // (a grid in a folded box is drawn once the box is open: gone on with
-      // when it has been, not with the rows of the time before)
-      var box = el && el.closest('details');
-      if (box && !box.open) {
-        var on = function(e) {
-          if (e.name !== x.grid) return;
-          $(document).off('shiny:value', on);
-          setTimeout(function() { focus(0); }, 50);
-        };
-        $(document).on('shiny:value', on);
-        box.open = true;
-        return;
-      }
       var w = el && window.HTMLWidgets ? HTMLWidgets.find('#' + x.grid) : null;
       var hot = w && w.hot;
       if (!hot || !el.offsetParent) {

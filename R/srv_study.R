@@ -2555,11 +2555,8 @@
     cur <- pick %||% shiny::isolate(input$target)
     ch <- if (is.null(p)) c("-" = .no_rows) else
       c(if (!length(ids)) c("-" = .no_rows), stats::setNames(list(
-        stats::setNames(ids, ids),
-        stats::setNames(c(.default_rows, .all_rows),
-                        c(t("Study standard"), t("ALL (every row)")))),
-        c(t("Reports"), t("Rows for every report (ARD, Page)"))))
-    vals <- c(ids, .default_rows, .all_rows, if (!length(ids)) .no_rows)
+        stats::setNames(ids, ids), .default_rows), c(t("Reports"), t("Study standard"))))
+    vals <- c(ids, .default_rows, if (!length(ids)) .no_rows)
     want <- shiny::isolate(rv$want)
     rv$want <- NULL
     # (a study just opened that has no report: nothing chosen)
