@@ -118,7 +118,7 @@
 .study_yml_keys <- function(part = "study") .tflspec_fn(".spec_keys_of")(part)
 
 # study.yml's top-level keys the save writes: the study's fields, when it
-# was created and updated and by which tflplanner (.spec_sync_run()), and
+# was created and updated and by which tflplanner (.spec_put_study()), and
 # what tflspec's tfl_yaml_from_sheets() writes from the sheets
 # (spec_version, packages, settings, keys, setup, tokens) -- of the keys
 # study.yml takes (.study_yml_keys()).  Always written from the planner,

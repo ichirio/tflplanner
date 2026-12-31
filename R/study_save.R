@@ -120,6 +120,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
+  study$planner <- p <- .spec_put_study(p, meta)
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   # (an import's was read with the copy it brings, `first`)
