@@ -213,8 +213,7 @@ test_that("after each kind of study edit the object is the one the files give, o
 test_that("one title changed is the title's lines of the files that say it, and nothing else changes", {
   local_home()
   # (the second save is made on the next day: a program's date is no change of the title)
-  days <- as.Date("2026-03-31") + 0:1
-  day <- days[1L]
+  day <- as.Date("2026-03-31")
   local_mocked_bindings(Sys.Date = function() day, .package = "base")
   s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(suppressMessages(open_study(s$meta$study_id))))
@@ -223,11 +222,11 @@ test_that("one title changed is the title's lines of the files that say it, and 
     f[1L] <- file.path(s$path, f[1L])
     stats::setNames(lapply(f, function(x) {
       x <- grep("^updated:|^# +Checksum", readLines(x, encoding = "UTF-8", warn = FALSE), invert = TRUE, value = TRUE)
-      gsub(paste(format(days), collapse = "|"), "DAY", x)
+      sub("^(# +Generated .*, )[0-9-]{10}$", "\\1<day>", x)
     }), substring(f, nchar(s$path) + 2L))
   }
   before <- files()
-  day <- days[2L]
+  day <- day + 1
   s$meta$title <- "A title typed anew"
   s <- suppressMessages(save_study(s))
   after <- files()
