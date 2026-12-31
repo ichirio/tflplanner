@@ -7,8 +7,7 @@
 skip_on_cran()
 
 .rv_ui_study <- function() {
-  p <- add_output(new_planner(), "T1", type = "table", description = "one",
-                  population = "SAF")
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
   p <- add_output(p, "L1", type = "listing", description = "a listing", at = "end")
   p$ard$populations <- .normalize_ard_sheet(
@@ -20,6 +19,7 @@ skip_on_cran()
     output_id = "T1", analysis_id = c("AGE", "SEX"), method = c("continuous", "categorical"),
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
     variables = c("AGE", "SEX | TRT01A")), "analyses")
+  p <- set_report_population(p, "T1", "SAF")
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
   p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   p
@@ -128,8 +128,8 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     expect_identical(tg$go, "ard")
     expect_identical(tg$inputs, list(ard_ol_pick = "SEX"))
     # a code list value: the card at the top of the data step, the column's grid
-    p <- set_analysis_data(session$userData$rv$p, "T1", "adsl_saf", from = "ADSL",
-                           population_id = "SAF")
+    # (the report's set has made its analysis data)
+    p <- session$userData$rv$p
     tg <- .review_target(data.frame(output_id = "T1", sheet = "codelists", row = "SEX / U",
                                     field = "value", area = "codelists", stringsAsFactors = FALSE), p)
     expect_identical(tg$go, "adata")
