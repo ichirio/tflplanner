@@ -13,12 +13,11 @@
 
 .rf_template_words <- "%s: its content comes from its template %s: change the template's arguments, or turn the report into code first."
 .rf_no_spec_words <- "%s: the report has no SPEC."
-.rf_shared_words <- "The report %s shares its file %s with others: it cannot be changed here."
 .rf_data_rows_words <- "%s: a %s's data cannot be written as code. Write the R in a row of its analysis data."
 .rf_no_rework_words <- "%s: a figure has no rework. Write the R in its analysis data or in its content step."
 .rf_steps_not_r_words <- "%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file."
 
-# `f(o)` put into the report `id`'s object: the new planner.  A report in a file shared with others is refused (.stop_said()), and so
+# `f(o)` put into the report `id`'s object: the new planner.  A report in a file shared with others is refused (.spec_set_output()), and so
 # is one that has a template to take its content from when `f` changes the
 # content (`content`; its page is the report's own).
 .report_object_put <- function(x, id, f, content = TRUE) {
@@ -26,13 +25,8 @@
   if (!is.null(tp)) {
     .stop_said(.rf_template_words, id, tp$name)
   }
-  sp <- x$spec
-  o <- sp$outputs[[id]]
+  o <- x$spec$outputs[[id]]
   if (is.null(o)) .stop_said(.rf_no_spec_words, id)
-  rel <- sp$where[[id]]
-  if (!is.null(rel) && sum(sp$where == rel) > 1L) {
-    .stop_said(.rf_shared_words, id, rel)
-  }
   .spec_set_report(x, id, f(o))
 }
 
