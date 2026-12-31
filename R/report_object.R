@@ -60,8 +60,9 @@
   for (s in sheets) x$ard[[s]] <- .ard_no_report(x$ard[[s]], after$ard[[s]])
   .rest_of(x, before, after, all_sheets)
 }
-# A report's SPEC written, and its line of the TOC's file with it when its set
-# is another now (the list on the screen shows the report's; the view and the
+# A report's SPEC written: a table's normalize_ard() with its own hierarchical
+# analysis (.o_with_hierarchy()), and its line of the TOC's file with it when its
+# set is another now (the list on the screen shows the report's; the view and the
 # base agree after this write, so no later save would mend the line)
 .spec_set_report <- function(x, id, o) {
   x <- .spec_in_step(x)
@@ -69,8 +70,32 @@
   was <- x$spec$outputs[[id]]
   set <- .o_population(o, st)
   if (!is.null(was) && !identical(.o_population(was, st), set)) x <- .spec_set_toc_population(x, id, set)
-  .spec_set_output(x, id, o)
+  .spec_set_output(x, id, if (is.null(.tpl_of(x, id))) .o_with_hierarchy(was, o) else o)
 }
+# The table `o` whose normalize_ard() has the hierarchy of its own hierarchical
+# analysis, when that is another than `was` has: it follows for as long as it
+# says what the analysis said; any other was set by a person and stays
+.o_with_hierarchy <- function(was, o) {
+  of <- function(o) {
+    for (a in Filter(is.list, if (is.list(o$ard)) o$ard$analyses)) {
+      if (any(a$method %in% .hier_methods)) return(as.character(unlist(a$variables)))
+    }
+    character()
+  }
+  now <- of(o)
+  if (!identical(o$kind, "table") || identical(now, of(was))) return(o)
+  k <- which(vapply(o$content, function(it) identical(it$fn, "normalize_ard"), NA))[1L]
+  has <- if (!is.na(k)) o$content[[k]]$args$hierarchy
+  if (!is.null(has) && !identical(as.character(unlist(has)), of(was))) return(o)
+  if (is.na(k)) {
+    if (length(now)) o$content <- c(list(tflspec::tfl_item("normalize_ard", list(hierarchy = now))), o$content)
+    return(o)
+  }
+  o$content[[k]]$args$hierarchy <- if (length(now)) now
+  if (!length(o$content[[k]]$args)) o$content[[k]] <- NULL
+  o
+}
+.hier_methods <- c("hierarchical", "cards::ard_stack_hierarchical", "cards::ard_stack_hierarchical_count")
 # `x` with what else changed from `before` to `after` (a report's line of the
 # list, the study's datasets), and the attributes `after` carries
 .rest_of <- function(x, before, after, sheets) {
