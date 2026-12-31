@@ -58,7 +58,7 @@ test_that("an official run started elsewhere is followed from the next save on, 
     expect_null(rv$job)
     f <- .record_run(px, s, "ard+tfl", before = "20261013_101010_all")
     # (an edit alone does not look for one)
-    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "Another title"
+    rv$p <- .set_report_label(rv$p, id, "Another title")
     session$flushReact()
     expect_null(rv$job)
     session$setInputs(save = 2L)
@@ -69,7 +69,7 @@ test_that("an official run started elsewhere is followed from the next save on, 
     expect_identical(rv$job_batches_before, "20261013_101010_all")
     expect_match(output$job$html, "the official run (started ", fixed = TRUE)
     # a save while it goes on: the same run is followed, the edit is saved
-    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "A third title"
+    rv$p <- .set_report_label(rv$p, id, "A third title")
     session$flushReact()
     session$setInputs(save = 3L)
     expect_false(session$userData$dirty())

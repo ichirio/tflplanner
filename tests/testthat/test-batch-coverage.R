@@ -40,14 +40,13 @@ bc_planner <- function() {
   p <- add_output(new_planner(), "DM")
   p <- add_output(p, "VS")
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", path = "data/adam/adsl.rds"), "datasets")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
-    "populations")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("DM", "VS"), analysis_id = "AGE", method = "continuous",
-    population_id = "SAF", by = "TRT01A", variables = "AGE"), "analyses")
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
+  for (id in c("DM", "VS")) {
+    p <- set_ard_rows(p, "analyses", id, data.frame(
+      analysis_id = "AGE", method = "continuous", population_id = "SAF", by = "TRT01A", variables = "AGE"))
+  }
   p
 }
 

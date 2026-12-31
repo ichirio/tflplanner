@@ -404,8 +404,9 @@ test_that("a table whose analysis failed in the run is \"failed\" here as it is 
   p <- add_output(p, "T-1", type = "table")
   p <- add_output(p, "T-2", type = "table")
   p <- add_output(p, "F-1", type = "figure")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("T-1", "T-2"), analysis_id = "N", method = "categorical", data = "adsl"), "analyses")
+  for (id in c("T-1", "T-2")) {
+    p <- set_ard_rows(p, "analyses", id, data.frame(analysis_id = "N", method = "categorical", data = "adsl"))
+  }
   p <- set_fig_ard_source(p, "F-1", "table:T-1")
   s <- new_study("CBE", planner = p)
   for (d in c("tfl", "ard")) for (id in c("T-1", "T-2", "F-1")) {

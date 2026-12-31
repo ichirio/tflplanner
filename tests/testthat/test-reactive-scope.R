@@ -53,9 +53,8 @@ test_that("a table's cell edited: the ARD state and the report list are not work
     expect_gt(n$rows, r0)
     # the ARD definition: both
     r1 <- n$rows
-    rv$p$ard$populations <- .normalize_ard_sheet(
-      data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
-      "populations")
+    rv$p <- set_ard_rows(rv$p, "populations", "",
+                         data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
     session$flushReact()
     expect_gt(n$ard, a0)
     expect_gt(n$rows, r1)

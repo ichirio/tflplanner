@@ -3,10 +3,10 @@
 # books_planner(): tflspec's example workbooks (extdata/ard-spec) as a
 # planner -- the sheets tflspec's reader gives, the report list every sheet
 # names -- the fixture of the tests of the sheets' view.
-books_planner <- function(paths = NULL) {
+books_planner <- function(paths = NULL, edit = identity) {
   paths <- paths %||% file.path(system.file("extdata", "ard-spec", package = "tflspec"),
                                 c("report.xlsx", "study.xlsx"))
-  p <- .planner_from_sheets(tflspec::tfl_read_table_spec(paths))
+  p <- .planner_from_sheets(edit(tflspec::tfl_read_table_spec(paths)))
   .renamed_outputs(p)
 }
 
@@ -18,21 +18,24 @@ books_planner <- function(paths = NULL) {
 # tokens: the sample standard's COMPANY and STATUS, which the header of the
 # test series' standard page says (a token with no value stops the program)
 books_study_planner <- function() {
-  p <- books_planner()
-  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
-    x <- p$sheets[[sh]]
-    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
-    st <- is.na(x$output_id) | !nzchar(x$output_id)
-    if (!any(st)) next
-    if (identical(sh, "report")) {
-      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
-    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
-      x <- x[!st, , drop = FALSE]
-      rownames(x) <- NULL
+  # (the sheets as read, before they are a planner's: what a study holds)
+  held <- function(sp) {
+    for (sh in intersect(c(table_sheets(), report_sheets()), names(sp))) {
+      x <- sp[[sh]]
+      if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
+      st <- is.na(x$output_id) | !nzchar(x$output_id)
+      if (!any(st)) next
+      if (identical(sh, "report")) {
+        for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
+      } else if (!sh %in% c(.study_row_sheets, "codelists")) {
+        x <- x[!st, , drop = FALSE]
+        rownames(x) <- NULL
+      }
+      sp[[sh]] <- x
     }
-    p$sheets[[sh]] <- x
+    sp
   }
-  rows_planner(with_sample_tokens(p))
+  with_sample_tokens(rows_planner(books_planner(edit = held)))
 }
 
 # old_books_write(): a planner as the two workbooks of an earlier tflplanner

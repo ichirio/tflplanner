@@ -9,13 +9,12 @@ cov_dbl_study <- function(id = "DB-1") {
   p <- new_planner()
   p <- add_output(p, "DM", process_code = "x <- 1")
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(output_id = "DM", analysis_id = "AGE",
-                               method = "continuous", population_id = "SAF", by = "TRT01A",
-                               variables = "AGE")
-  for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "DM", data.frame(analysis_id = "AGE",
+                                                    method = "continuous", population_id = "SAF",
+                                                    by = "TRT01A", variables = "AGE"))
   suppressMessages(new_study(id, planner = p))
 }
 

@@ -4,16 +4,14 @@
 cl_planner <- function() {
   p <- add_output(new_planner(), "T1")
   p <- add_output(p, "T2")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds",
-                               derive = "AGEGRP = ifelse(AGE < 65, \"<65\", \">=65\")")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = c("T1", "T1"), analysis_id = c("SEX", "AGE"),
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds",
+                                                  derive = "AGEGRP = ifelse(AGE < 65, \"<65\", \">=65\")"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "T1", data.frame(
+    analysis_id = c("SEX", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
-    by = "TRT01A", variables = c("SEX", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  rows_planner(p)
+    by = "TRT01A", variables = c("SEX", "AGE")))
 }
 
 test_that("a code list is a report's: set, copied from another report", {
@@ -104,9 +102,8 @@ test_that("a study of the old format: said once, and why step 2 is empty", {
   skip_on_cran()
   local_home()
   p <- cl_planner()
-  p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", data_id = "adsl_saf", from = "ADSL", population_id = "SAF"),
-    "analysis_data")
+  p <- set_ard_rows(p, "analysis_data", "T1", data.frame(
+    data_id = "adsl_saf", from = "ADSL", population_id = "SAF"))
   expect_length(.old_format(p), 0L)
   old <- p
   old$ard$analysis_data$output_id <- NA_character_
@@ -327,9 +324,9 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
 
 test_that("a column's grid shows under when it has one or is an inner term", {
   p <- cl_planner()
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", analysis_id = "AE", method = "hierarchical",
-    population_id = "SAF", by = "TRT01A", variables = "AEBODSYS | AEDECOD"), "analyses")
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
+    analysis_id = "AE", method = "hierarchical",
+    population_id = "SAF", by = "TRT01A", variables = "AEBODSYS | AEDECOD"))
   expect_true(.codelist_shows_under(p, "T1", "AEDECOD"))
   expect_false(.codelist_shows_under(p, "T1", "AEBODSYS"))
   expect_false(.codelist_shows_under(p, "T1", "SEX"))

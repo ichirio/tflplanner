@@ -77,7 +77,7 @@ test_that("Close with unsaved changes offers to save; with a preview going on it
   shown <- cov_st_shown()
   shiny::testServer(server_for("ST-1"), {
     rv <- session$userData$rv
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$flushReact()
     session$setInputs(close_app = 1)
     m <- shown$modals()[length(shown$modals())]
@@ -102,7 +102,7 @@ test_that("a save drops the study's draft itself; the settings' sample button op
   shown <- cov_st_shown()
   shiny::testServer(server_for("ST-1"), {
     rv <- session$userData$rv
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$flushReact()
     session$elapse(2100)
     expect_false(is.null(.read_draft("ST-1")))

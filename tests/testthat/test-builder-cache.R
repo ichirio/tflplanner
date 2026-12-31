@@ -10,16 +10,12 @@ test_that("the cache key: an edit, a study-level row, the ARD and the language e
   expect_identical(k(p), k0)
   # an edit of the report
   p1 <- p
-  p1$outputs$description[p1$outputs$output_id == "T-A"] <- "Another title"
+  p1 <- .set_report_label(p1, "T-A", "Another title")
   expect_false(identical(k(p1), k0))
   # a study-level row (no report's own: read by every report)
   sh <- names(Filter(function(d) is.data.frame(d) && "output_id" %in% names(d) && nrow(d), p$sheets))
   expect_true(length(sh) > 0L)
-  p2 <- p
-  d <- p2$sheets[[sh[[1L]]]]
-  row <- d[1L, , drop = FALSE]
-  row$output_id <- NA_character_
-  p2$sheets[[sh[[1L]]]] <- rbind(d, row)
+  p2 <- .pgs_set_token(p, NA_character_, "PROTOCOL", "BS-001")
   expect_false(identical(k(p2), k0))
   # the ARD, the language, the cards added or switched off here
   expect_false(identical(k(p, m = list(by = "SEX")), k0))
@@ -28,7 +24,7 @@ test_that("the cache key: an edit, a study-level row, the ARD and the language e
   expect_false(identical(k(p, off = "plan_total"), k0))
   # (another report's edit: the outputs are read by every report -- drawn anew)
   p3 <- p
-  p3$outputs$description[p3$outputs$output_id == "T-B"] <- "B"
+  p3 <- .set_report_label(p3, "T-B", "B")
   expect_false(identical(k(p3), k0))
 })
 
