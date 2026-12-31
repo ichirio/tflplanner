@@ -132,9 +132,8 @@ test_that("P01 resolves each report against the study, reads the folders too and
 
 test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one",
-                  population = "SAF")
-  p <- add_output(p, "T2", type = "table", population = "FAS")
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table")
   p <- add_output(p, "L1", type = "listing", description = "a listing")
   p <- add_output(p, "F1", type = "figure", description = "a figure")
   p$ard$populations <- .normalize_ard_sheet(
@@ -390,8 +389,8 @@ test_that("P02: a program calling a function tflspec no longer has", {
 
 test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) gives it one (#1186)", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table", description = "one", population = "SAF")
-  p <- add_output(p, "T2", type = "table", description = "two", population = "SAF")
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table", description = "two")
   p <- .pgs_set_line(p, NA, "header", "1", center = "{OUTPUT_TITLE}")
   p <- .pgs_set_token(p, "T1", "OUTPUT_TITLE", "Age")
   testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {

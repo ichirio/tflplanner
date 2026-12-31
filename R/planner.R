@@ -495,8 +495,8 @@ output_ids <- function(x) {
 #'   `"table"` is written on the `report` sheet.
 #' @param section The section of the TOC the report is under (its heading,
 #'   "14.1 Demographics"); `NA`: from its ID's numbers.
-#' @param population The report's analysis set, a population_id (see
-#'   [set_report_population()], which also makes its analysis data).
+#' @param population The report's analysis set, a population_id, written as
+#'   [set_report_population()] writes it.
 #' @param at Where the new report goes: `"natural"` (where its id sorts
 #'   among the others) or `"end"`.
 #' @param template For a report of a template: the template and its arguments,
@@ -543,7 +543,8 @@ add_output <- function(x, output_id, description = NA_character_,
   o <- tflspec::tfl_output(id, type, label = if (.is_blank(description)) NA_character_ else as.character(description),
                            template = list(name = .usual_styles(type, .planner_series(x)$series)))
   if (!is.na(process_code)) o <- .object_process_code(o, as.character(process_code))
-  x <- .spec_add_output(x, o, label = description, section = section, population = population)
+  x <- .spec_add_output(x, o, label = description, section = section)
+  if (!.is_blank(population)) x <- set_report_population(x, id, population)
   # (`at = "end"`: after the others)
   # safe: only the order of the reports is read
   if (identical(at, "end")) .set_list_order(x, c(setdiff(x$outputs$output_id, id), id)) else x
