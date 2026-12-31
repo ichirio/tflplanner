@@ -404,3 +404,26 @@ test_that("3-14-2-1: each value says the file it is written in; 3-13-2-1: the la
   # nothing below a value only the report has
   expect_null(.pg_below(NA_character_, "x", NA, identity))
 })
+
+test_that("a line's own row height stays when its text is changed", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  id <- "T-14-1-1"
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  y <- readLines(f)
+  at <- grep("left: SD = Standard Deviation.", y, fixed = TRUE)
+  y <- append(y, "      row_height_twips: 400", at)
+  writeLines(y, f)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- set_page_line(s$planner, id, "footer", "1", left = "SD, changed")
+  suppressMessages(save_study(s))
+  y[at] <- "      left: SD, changed"
+  expect_identical(readLines(f), y)
+  # (reverted: the line is gone whole, as before)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- set_page_line(s$planner, id, "footer", "1", how = "drop")
+  suppressMessages(save_study(s))
+  expect_false(any(grepl("row_height_twips", readLines(f))))
+})

@@ -40,7 +40,8 @@ test_that("a study opened: no mark, no ARD, no count of the data is worked out b
     session$setInputs(nav = "outputs")
     session$flushReact()
     expect_identical(n[["ard"]], 0L)
-    expect_null(said)
+    # (those of before are taken back, none told yet)
+    expect_identical(said, list())
     expect_identical(n[["marks"]], 0L)
     expect_identical(n[["facts"]], 1L)
     run_later(session)
@@ -461,4 +462,57 @@ test_that("packages are loaded each after what it imports, an unknown one left o
   expect_identical(p[length(p)], "shiny")
   expect_lt(match("rlang", p), match("later", p, nomatch = length(p) + 1L))
   expect_false(anyDuplicated(p) > 0L)
+})
+
+test_that("ahead of the marks at an opening one report's work at a time is done, and none before the first", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  ids <- names(.spec_now(s$planner)$outputs)
+  .cl_memo$reports <- list()
+  .ard_hash_cache$of <- NULL
+  n <- .cl_memo$made
+  parts <- .ard_hash_parts(s)
+  expect_identical(.cl_memo$made, n)
+  expect_setequal(vapply(parts, `[[`, "", "id"), ids)
+  # (the view of the whole study read once at most, not one report's part each)
+  reads <- 0L
+  spec <- .ard_spec
+  local_mocked_bindings(.ard_spec = function(...) {
+    reads <<- reads + 1L
+    spec(...)
+  })
+  made <- vapply(parts, function(x) {
+    was <- .cl_memo$made
+    .ard_hash_part(x)
+    .cl_memo$made - was
+  }, 0L)
+  expect_true(all(made == 1L))
+  expect_lte(reads, 1L)
+  # what is asked for all of them afterwards is made, and is what it would be
+  hashed <- character()
+  hash <- tflspec::tfl_ard_spec_hash
+  local_mocked_bindings(tfl_ard_spec_hash = function(x, id, ...) {
+    hashed <<- c(hashed, id)
+    hash(x, id, ...)
+  }, .package = "tflspec")
+  n <- .cl_memo$made
+  cl <- .study_codelists(s$planner)
+  h <- .ard_hash_variants(s, .ard_report_ids(s$planner))
+  expect_identical(.cl_memo$made, n)
+  expect_identical(hashed, character())
+  # a report edited since: a part of the study as it was does not stand for it
+  id <- .ard_report_ids(s$planner)[1L]
+  e <- s
+  o <- .spec_output(e$planner, id)
+  o$analysis[[1L]]$where <- "AGE > 30"
+  e$planner <- .spec_set_output(e$planner, id, o)
+  .ard_hash_part(parts[[match(id, vapply(parts, `[[`, "", "id"))]])
+  now <- .ard_hash_variants(e, .ard_report_ids(e$planner))
+  expect_false(identical(now[[id]], h[[id]]))
+  expect_identical(now[names(now) != id], h[names(h) != id])
+  .cl_memo$reports <- list()
+  .ard_hash_cache$of <- NULL
+  expect_identical(.study_codelists(s$planner), cl)
+  expect_identical(.ard_hash_variants(s, names(h)), h)
 })
