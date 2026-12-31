@@ -278,3 +278,80 @@ test_that("a table's own place on the page: its fields where the file says them,
   expect_match(html, "first_rows with a new page stops the program", fixed = TRUE)
   expect_match(html, '<option value="TRUE" disabled>', fixed = TRUE)
 })
+
+test_that("a band's lines change places with their cells and height; not with a line not written here", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  s <- x$s
+  p <- set_page_line(s$planner, id, "footnotes", "1", left = "one")
+  p <- set_page_line(p, id, "footnotes", "2", center = "two")
+  p <- .pgs_set_line_height(p, id, "footnotes", "2", 300L)
+  s$planner <- p
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  before <- readBin(f, "raw", 1e6)
+  x$s <- s
+  x$s$planner <- pf_again(x)
+  lines <- function(p) .pgs_lines(.pgs_spec(p), id, "footnotes")
+  own <- function(p) .pgs_layers(.pgs_spec(p), id)$own$footnotes
+  # (a line of the study standard: its buttons say why they do nothing)
+  d <- .pgs_lines(.pgs_spec(x$s$planner), id, "header")
+  expect_match(.pgs_no_move(d, 2L, -1L), "not written here", fixed = TRUE)
+  expect_match(.pgs_no_move(lines(x$s$planner), 1L, -1L), "No line to change places with", fixed = TRUE)
+  pf_run(x$s, id, function(do) {
+    html <- do$form()
+    expect_match(html, 'data-act="down" title="Move the line down" data-band="footnotes" data-line="1"', fixed = TRUE)
+    expect_false(grepl('data-act="up" title="Move the line up" data-band="footnotes" data-line="1"', html, fixed = TRUE))
+    expect_false(grepl('data-act="down" title="Move the line down" data-band="header"', html, fixed = TRUE))
+    do$act("down", band = "footnotes", line = "1")
+    expect_identical(lines(do$planner())$center, c("two", NA))
+    expect_identical(lines(do$planner())$left, c(NA, "one"))
+    expect_identical(own(do$planner())[["1"]]$row_height_twips, 300L)
+    expect_null(own(do$planner())[["2"]]$row_height_twips)
+    do$act("up", band = "footnotes", line = "2")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+  # a line's own height: its field, in the program, taken back
+  pf_run(x$s, id, function(do) {
+    html <- do$edit("height", "-1", band = "footnotes", line = "1")
+    expect_null(own(do$planner())[["1"]]$row_height_twips)
+    do$edit("height", "400", band = "footnotes", line = "1")
+    do$save()
+  })
+  p <- pf_again(x)
+  expect_identical(own(p)[["1"]], list(left = "one", row_height_twips = 400L))
+  prog <- paste(readLines(file.path(x$s$path, study_layout()[["programs_tfl"]], report_info(p, id)$program)), collapse = "\n")
+  expect_match(prog, "row_height_twips = 400", fixed = TRUE)
+  x$s$planner <- p
+  pf_run(x$s, id, function(do) {
+    do$edit("height", "", band = "footnotes", line = "1")
+    do$save()
+  })
+  expect_identical(readBin(f, "raw", 1e6), before)
+})
+
+test_that("lines that cover the study standard's: moved, nothing of the covered line comes through", {
+  skip_on_cran()
+  x <- pf_study()
+  id <- "T-14-1-1"
+  p <- x$s$planner
+  lines <- function(p) .pgs_lines(.pgs_spec(p), id, "header")
+  was <- lines(p)
+  # (Change here on the first two lines of the standard's header)
+  for (k in 1:2) p <- .pgs_set_line(p, id, "header", was$line[k], was$left[k], was$center[k], was$right[k])
+  p <- .pgs_move_line(p, id, "header", was$line[1L], 1L)
+  now <- lines(p)
+  cells <- c("left", "center", "right")
+  expect_identical(now$line, was$line)
+  expect_identical(unlist(now[1L, cells]), unlist(was[2L, cells]))
+  expect_identical(unlist(now[2L, cells]), unlist(was[1L, cells]))
+  expect_identical(unlist(now[-(1:2), cells]), unlist(was[-(1:2), cells]))
+  # a blank line moved over a written one: blank, not the standard's text
+  p <- .pgs_set_line(p, id, "header", was$line[3L])
+  p <- .pgs_move_line(p, id, "header", was$line[3L], -1L)
+  now <- lines(p)
+  expect_true(all(is.na(unlist(now[2L, cells]))))
+  expect_identical(unlist(now[3L, cells]), unlist(was[1L, cells]))
+})

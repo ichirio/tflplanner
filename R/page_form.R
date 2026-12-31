@@ -150,6 +150,8 @@ $(document).on('shiny:value', function(e) {
 .pg-act.btn-link { font-size: .7rem; padding: 0 .2rem; }
 .pg-lower > summary { font-size: .75rem; color: var(--bs-secondary-color, #6b7280); margin-top: .3rem; }
 .pg-lower .pg-grid { margin-top: .3rem; }
+.pg-height { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); margin-left: .5rem; }
+.pg-height input { display: inline-block; width: 4.5rem; padding: 0 .3rem; font-size: .75rem; }
 .pg-lines td { padding: .15rem .3rem; vertical-align: middle; font-size: .8rem; }
 .pg-band { table-layout: fixed; width: 100%; }
 .pg-band td, .pg-band th { overflow-wrap: anywhere; }
@@ -442,6 +444,28 @@ $(document).on('shiny:value', function(e) {
   }
   btn <- function(act, line, label, title = NULL) .pg_btn(act, label, title, `data-band` = band,
                                                           `data-line` = line)
+  # up and down, on every line of a band of several: one that cannot move
+  # says why (on its frame: a disabled button shows no tooltip)
+  moves <- function(i) if (nrow(d) > 1L) lapply(c(up = -1L, down = 1L), function(by) {
+    why <- .pgs_no_move(d, i, by)
+    word <- if (by < 0L) "Move the line up" else "Move the line down"
+    mark <- if (by < 0L) "\u2191" else "\u2193"
+    if (is.null(why)) btn(if (by < 0L) "up" else "down", d$line[i], mark, t(word)) else
+      shiny::span(title = t(why), shiny::tags$button(
+        type = "button", class = "btn btn-link pg-act", disabled = NA, `aria-label` = t(word), mark))
+  })
+  # a line's own height: a field on a line written here, else what it has
+  height <- function(r, own) {
+    h <- if (!r$omitted) .pgs_line_map(.pgs_layers(sp, id), band, r$line)
+    h <- if (is.list(h) && !.pgs_unset(h$row_height_twips)) h$row_height_twips
+    if (own && !r$omitted) shiny::tags$label(
+      class = "pg-height", t("Row height (twips)"), " ",
+      shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm", value = h,
+                        `data-kind` = "height", `data-band` = band, `data-line` = r$line,
+                        `data-key` = paste(band, r$line, "height", sep = ":"),
+                        id = .pg_field_id(id, band, paste0(r$line, "_height"))))
+    else if (!is.null(h)) shiny::span(class = "pg-from", sprintf("%s: %s", t("Row height (twips)"), h))
+  }
   # (what the line is without this target's own)
   d0 <- if (any(d$from %in% "own")) .pgs_lines(sp, id, band, below = TRUE)
   below_ui <- function(line) {
@@ -473,7 +497,8 @@ $(document).on('shiny:value', function(e) {
       shiny::tags$td(cell(r, "right", own)))
     shiny::tagList(main, shiny::tags$tr(
       class = "pg-line-src", shiny::tags$td(),
-      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts, if (own) below_ui(r$line))))
+      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts, moves(i), height(r, own),
+                     if (own) below_ui(r$line))))
   })
   shiny::tagList(
     if (nrow(d)) shiny::tags$table(

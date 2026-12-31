@@ -680,6 +680,12 @@
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
       page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
+    } else if (identical(e$kind, "height")) {
+      f <- .pgs_field("rtf_titles", "row_height_twips")
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, e$band, paste0(e$line, "_height"), if (bad) .pgs_problem_text(f, t))
+      if (!bad) page_write(guarded(.pgs_set_line_height(p, id, e$band, e$line,
+                                                        .pgs_value(e$value, f$kind))))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
@@ -743,6 +749,8 @@
         .pgs_set_band(p, id, a$band, tflspec::tfl_unset())
       },
       bandon = .pgs_set_band(p, id, a$band, band_was[[paste(rv$study$path, id, a$band)]]),
+      up = .pgs_move_line(p, id, a$band, a$line, -1L),
+      down = .pgs_move_line(p, id, a$band, a$line, 1L),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
