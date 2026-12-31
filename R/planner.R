@@ -488,8 +488,7 @@ output_ids <- function(x) {
 #'   It starts from `data`, the normalized ARD (`data <- ard |> normalize_ard()`,
 #'   with the table's arguments, is written before it), and leaves the
 #'   result in `data`, what the plan is given (`mutate()` ...); `NA`: none,
-#'   the table's plan normalizes `ard` (`ard |> normalize_ard() |> table_plan()`).  A listing's: a rework of its `data`
-#'   before it is sorted.  (A step that is the report's own code instead:
+#'   the table's plan normalizes `ard` (`ard |> normalize_ard() |> table_plan()`).  (A step that is the report's own code instead:
 #'   [set_step_code()].)
 #' @param type The report's type, one of `report_types()`; anything but
 #'   `"table"` is written on the `report` sheet.

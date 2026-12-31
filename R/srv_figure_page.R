@@ -308,19 +308,9 @@
     if (startsWith(field, "step:")) return(step_code(rv$p, id, sub("^step:", "", field)))
     rv$p$outputs[[field]][match(id, rv$p$outputs$output_id)]
   }
-  # the report's rework (process_code): where its `data` is made -- a table's
-  # from its ARD (the Content step), a listing's from its records (the Analysis
-  # data step); the editor is drawn in the one that fits the report's kind,
-  # folded, and so only once
-  # (the editor of the kind that left is taken out in one flush and the
-  # other's put in in the next: the id is never on the page twice)
-  rework_kind <- shiny::reactiveVal("")
-  shiny::observeEvent(report_kind(), {
-    rework_kind("")
-    session$onFlushed(function() rework_kind(shiny::isolate(report_kind())), once = TRUE)
-  })
-  rework_ui <- function(kind) shiny::renderUI({
-    if (!identical(rework_kind(), kind)) return(NULL)
+  # a table's rework (process_code), folded, in the Content step
+  output$rework_table <- shiny::renderUI({
+    if (!identical(report_kind(), "table")) return(NULL)
     id <- shiny::isolate(current())
     v <- if (is.null(id)) NA else shiny::isolate(field_value(id, "process_code"))
     shiny::tags$details(
@@ -330,14 +320,11 @@
         "process_code",
         with_tip(t("Rework"),
                  paste(t("Rework: usually blank (the standard one). Write code to change the data before the table is made."),
-                       sprintf(t("A table: optional R that runs after normalize_ard(), before table_plan(). It starts from `data`, the normalized ARD, and leaves the result in `data`. A listing: change `data` after its condition, before its order. (A whole step of your own code: R program at the top of step %s or %s.)"), .step_no("ard"), .step_no("content")))),
+                       sprintf(t("R that runs after normalize_ard(), before table_plan(). It starts from `data`, the normalized ARD, and leaves the result in `data`. (A whole step of your own code: R program at the top of step %s or %s.)"), .step_no("ard"), .step_no("content")))),
         value = if (length(v) && !is.na(v)) v else "", rows = 5, width = "100%",
         resize = "vertical", placeholder = "data <- data |> dplyr::mutate(...)"))
   })
-  output$rework_table <- rework_ui("table")
-  output$rework_data <- rework_ui("listing")
   shiny::outputOptions(output, "rework_table", suspendWhenHidden = FALSE)
-  shiny::outputOptions(output, "rework_data", suspendWhenHidden = FALSE)
   shiny::observeEvent(list(current(), rv$ver), {
     id <- current()
     val <- function(v) if (length(v) && !is.na(v)) v else ""

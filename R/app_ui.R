@@ -505,9 +505,7 @@ app_ui <- function(lang = "en") {
           "output.report_kind == 'listing'",
           shiny::conditionalPanel(
             "output.content_is_code != 'yes'",
-            shiny::div(class = "rp-code-only", shiny::uiOutput("lf_data_form"),
-                       # (its rework, process_code: its data after the condition)
-                       shiny::uiOutput("rework_data"))),
+            shiny::div(class = "rp-code-only", shiny::uiOutput("lf_data_form"))),
           shiny::conditionalPanel(
             "output.content_is_code == 'yes'",
             shiny::p(class = "text-muted small",

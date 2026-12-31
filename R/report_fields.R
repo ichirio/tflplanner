@@ -5,7 +5,7 @@
 #
 #   the report's R code of a step (the report sheet's data_code, content_code)
 #                                     o$data$code (a table's), o$content (!r)
-#   a table's or listing's rework     o$data$steps (outputs$process_code)
+#   a table's rework                  o$data$steps (outputs$process_code)
 #   a figure's ARD source             o$page$report$ard_source (report sheet)
 #   a report's datasets               its line of toc.yml `datasets:`
 #
@@ -16,6 +16,7 @@
 .rf_shared_words <- "The report %s shares its file %s with others: it cannot be changed here."
 .rf_data_rows_words <- "%s: a %s's data cannot be written as code. Write the R in a row of its analysis data."
 .rf_no_rework_words <- "%s: a figure has no rework. Write the R in its analysis data or in its content step."
+.rf_listing_rework_words <- "%s: a listing has no rework. Write the R in its data row (then)."
 .rf_steps_not_r_words <- "%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file."
 
 # `f(o)` put into the report `id`'s object: the new planner.  A report in a file shared with others is refused (.stop_said()), and so
@@ -60,11 +61,10 @@
   o
 }
 
-# A table's or listing's rework (R after the data is read) on the object
+# A table's rework (R after the data is read) on the object
 .object_process_code <- function(o, code) {
-  if (!(o$kind %||% "table") %in% c("table", "listing")) {
-    .stop_said(.rf_no_rework_words, o$id)
-  }
+  kind <- o$kind %||% "table"
+  if (kind != "table") .stop_said(if (kind == "listing") .rf_listing_rework_words else .rf_no_rework_words, o$id)
   old <- o$data$steps
   if (length(old) && !all(vapply(old, inherits, NA, "tfl_r"))) {
     .stop_said(.rf_steps_not_r_words, o$id)
@@ -73,7 +73,7 @@
   o
 }
 
-# A table's or listing's rework (the report list's process_code): the object's
+# A table's rework (the report list's process_code): the object's
 # data steps
 set_report_process_code <- function(x, output_id, code) {
   if (!output_id %in% output_ids(x)) stop("No report ", output_id, ".", call. = FALSE)

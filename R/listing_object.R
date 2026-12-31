@@ -81,9 +81,40 @@
   ad <- .adata_rows(x, output_id)
   stats::setNames(.adata_subjects(ad), ad$data_id)
 }
-# The form's changed fields (`values`, a list by the row's columns) written
+# The R added after the keys of the row a listing prints (its `then`): "" when
+# it has none
+.listing_then <- function(x, output_id) {
+  v <- tflspec::.listing_row(x$spec$outputs[[output_id]])$then
+  if (length(v)) as.character(v) else ""
+}
+# ... changed: one step more of the row's pipe
+.set_listing_then <- function(x, output_id, code) {
+  if (!is.null(.tpl_of(x, output_id))) .stop_said(.lf_tpl_words, output_id)
+  o <- x$spec$outputs[[output_id]]
+  row <- tflspec::.listing_row(o)
+  if (is.null(row)) .stop_said(.lf_no_dataset)
+  if (nzchar(code)) {
+    # safe: text that is no R is refused in the next line, with the words
+    e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
+    if (length(e) != 1L || !is.call(e[[1L]]) || as.character(e[[1L]])[1L] %in% c("<-", "<<-", "=")) .stop_said(.lf_then_words)
+  }
+  r <- .o_row_put(o, row$id, function(a) .put_key(a, "then", if (nzchar(code)) tflspec::tfl_r(code), c(names(a), "then")),
+                  .listing_subjects(x, output_id))
+  o <- r$o
+  o$data$data <- r$id
+  .spec_set_report(x, output_id, o)
+}
+.lf_then_words <- "One step that goes on from the row's data, with no assignment: dplyr::mutate(X = 1)."
+# The form's changed fields (`values`, a list by the row's columns, and `then`)
+# written
 .set_listing_form <- function(x, output_id, values) {
   x <- .spec_in_step(x)
+  if (!is.null(values$then)) {
+    code <- trimws(values$then)
+    values$then <- NULL
+    if (length(values)) x <- .set_listing_form(x, output_id, values)
+    return(.set_listing_then(x, output_id, code))
+  }
   was <- .listing_rows(x, output_id)
   now <- was
   if (!nrow(now$listings)) now$listings[1L, ] <- NA
