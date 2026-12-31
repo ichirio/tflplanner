@@ -1,4 +1,4 @@
-# A save looks at, bridges and writes what changed, and at every report a shared
+# A save looks at and writes what changed, and at every report a shared
 # thing changed for (tflplanner#1513, step 7)
 
 skip_on_cran()

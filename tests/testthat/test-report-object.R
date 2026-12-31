@@ -410,8 +410,7 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   expect_true(all(c("T-14-8-1", "T-14-9-9") %in% ids))
   expect_false("T-14-1-3" %in% ids)
   expect_true(all(c("# the TOC of the study", "  # planned", "    programmer: A", "    # agreed on 12-01") %in% toc(q)))
-  q <- p
-  q$outputs <- q$outputs[rev(seq_len(nrow(q$outputs))), ]
+  q <- .set_list_order(p, rev(output_ids(p)))
   ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_identical(setdiff(ids, "T-14-8-1"), q$outputs$output_id)
   expect_true("T-14-8-1" %in% ids)

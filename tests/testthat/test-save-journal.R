@@ -64,7 +64,7 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "  p <- s$planner",
     "  p <- add_output(p, \"T-NEW-1\", type = \"table\")",
     "  p <- remove_output(p, \"L-16-2-7\")",
-    "  s$planner <- tflplanner:::p",
+    "  s$planner <- p",
     "  counting <- TRUE",
     "  s <- suppressMessages(save_study(s))",
     "}",

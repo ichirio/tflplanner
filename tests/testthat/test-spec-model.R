@@ -200,17 +200,13 @@ test_that("a report written into the spec has its view made again", {
   expect_view_of_spec(p)
 })
 
-test_that("a planner with no spec is written whole, and gets one", {
+test_that("a planner with no spec is refused by a save, in plain words", {
   skip_on_cran()
   s <- model_sample()
-  home <- getOption("tflplanner.home")
+  m0 <- spec_md5(s$path)
   s$planner <- .planner_body(s$planner)
-  s <- suppressMessages(save_study(s, home = home))
-  expect_false(is.null(s$planner$spec))
-  expect_setequal(names(s$planner$spec$outputs), s$planner$outputs$output_id)
-  # the same reports in the files
-  o <- suppressMessages(open_study("SAMPLE-01", home = home))
-  expect_identical(o$planner$outputs$output_id, s$planner$outputs$output_id)
+  expect_error(save_study(s, home = getOption("tflplanner.home")), "no study definition")
+  expect_identical(spec_md5(s$path), m0)
 })
 
 test_that("a report's items say where each argument comes from (#417)", {
@@ -539,13 +535,13 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   expect_identical(unname(s3$planner$study[["rounding"]]), "r")
 })
 
-test_that("the study sheet's rounding key (the view) goes to options.yml `rounding:` through the bridge", {
+test_that("the study's rounding goes to options.yml `rounding:`", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   m0 <- spec_md5(s$path)
-  s$planner$study[["rounding"]] <- "r"
+  s$planner <- set_study_settings(s$planner, rounding = "r")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(changed_files(m0, spec_md5(s$path)), "spec/options.yml")
   expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
@@ -554,7 +550,7 @@ test_that("the study sheet's rounding key (the view) goes to options.yml `roundi
   expect_false(any(grepl("rounding: sas", d, fixed = TRUE)))
   expect_identical(.forced_rounding(s$planner), "r")
   # blank: no rounding left
-  s$planner$study[["rounding"]] <- NA_character_
+  s$planner <- .spec_set_rounding(s$planner, NA_character_)
   s <- suppressMessages(save_study(s, home = home))
   expect_null(tflspec::tfl_read_study_spec(s$path)$options$rounding)
   f <- file.path(s$path, "spec", "options.yml")

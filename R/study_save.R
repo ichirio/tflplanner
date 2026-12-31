@@ -98,15 +98,14 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # save does not ask: its rows are only ever made from the object.)  `st`: the
 # study's state, what the rows were at the last save.
 .rows_by_hand <- function(p, st) {
+  if (is.null(p$spec)) stop("The planner has no study definition: make it with new_planner() or open_study().", call. = FALSE)
   # (a study whose files do not read: refused by the save itself)
-  if (isTRUE(p$spec$unread) || .rows_as_saved(p, st)) return(p)
-  v <- .planner_of_spec(p$spec, p$spec$meta)
-  what <- .rows_that_differ(p, v)
+  what <- if (!isTRUE(p$spec$unread)) .hand_rows(p, st)
   if (!length(what)) return(p)
   warning("Rows of the planner were changed by hand (", paste(what, collapse = ", "), "): a save writes the ",
           "study's definition, not its rows, so these changes are not saved. Use the package's functions ",
           "(set_ard_rows(), set_card_arg(), set_page_line() ...), which change the definition.", call. = FALSE)
-  b <- .planner_body(v)
+  b <- .planner_body(.planner_of_spec(p$spec, p$spec$meta))
   for (k in names(b)) p[[k]] <- b[[k]]
   p
 }
@@ -115,6 +114,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 .rows_that_differ <- function(p, q) {
   a <- .planner_body(p)
   b <- .planner_body(q)
+  # safe: the rows are compared, never written back
   own <- function(x) c(list(study = x$study, setup = x$setup), x$ard[setdiff(names(x$ard), .ard_item_sheets())])
   a1 <- own(a)
   b1 <- own(b)
@@ -122,24 +122,25 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
            names(a1)[!vapply(seq_along(a1), function(k) identical(a1[[k]], b1[[k]]), NA)]))
 }
 
-# Are the rows what the object says, seen without making them all again (5 s for
-# 37 reports): the rows, or the file, of a report differ from the last save's --
-# made again and compared --, the others are as they were saved?  FALSE too when it
-# cannot be told so: another file of the definition changed
-.rows_as_saved <- function(p, st) {
-  if (!length(st$text)) return(FALSE)
+# What of the rows is not what the object says: reports, the study's own parts, the
+# reports' order.  Seen without making all the rows again (5 s for 37 reports): the
+# study's own, and those of a report whose rows or file differ from the last save's,
+# are made again and compared; the others are as they were saved
+.hand_rows <- function(p, st) {
   text <- p$spec$text
-  files <- union(names(text), names(st$text))
-  files <- files[!vapply(files, function(f) identical(as.character(text[[f]]), as.character(unlist(st$text[[f]]))), NA)]
-  reports <- startsWith(files, paste0(tflspec::.study_path("outputs"), "/"))
-  if (length(setdiff(files[!reports], c(tflspec::.study_path("toc"), .study_file())))) return(FALSE)
-  # (both as a state gives them back)
-  now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(p)))))
-  ids <- union(.rows_that_differ(now, .planner_from_state(st)), names(p$spec$where)[p$spec$where %in% files])
-  if (!all(ids %in% names(p$spec$outputs))) return(FALSE)
-  q <- p
-  for (id in ids) q <- .spec_view_output(q, id)
-  !length(.rows_that_differ(p, q))
+  q <- if (length(st$text)) {
+    # (both as a state gives them back)
+    now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(p)))))
+    same <- vapply(p$spec$where, function(f) identical(as.character(text[[f]]), as.character(unlist(st$text[[f]]))), NA)
+    ids <- union(.body_changed_reports(now, .planner_from_state(st), own = TRUE), names(p$spec$where)[!same])
+    Reduce(.spec_view_output, ids, .study_spec_keys(.spec_view_study(p)))
+  } else {
+    .planner_of_spec(p$spec, p$spec$meta)
+  }
+  toc <- .toc_ids(p$spec$study$toc$outputs)
+  # safe: the order is compared, never written back
+  now <- p$outputs$output_id
+  c(.rows_that_differ(p, q), if (!identical(intersect(now, toc), intersect(toc, now))) "the order of the reports")
 }
 
 # `first`: what the caller itself writes in the study's spec/ (an import's

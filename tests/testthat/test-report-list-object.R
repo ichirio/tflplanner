@@ -17,7 +17,7 @@ rl_study <- function(env = parent.frame()) {
 }
 rl_toc <- function(p) p$spec$text[["spec/toc.yml"]]
 rl_ids <- function(p) .toc_ids(p$spec$study$toc$outputs)
-# the planner is the one its files give, and nothing waits for the bridge
+# the planner is the one its files give
 rl_holds <- function(p, info) {
   expect_view_of_spec(p, info = info)
   d <- tempfile("rl")

@@ -35,7 +35,7 @@ test_that("every kind of report edited is, in the spec, what its file reads back
   s <- once_study(local_home())
   p <- s$planner
   # (each on its own: a part of one is not another's)
-  p <- .set_toc_key(p, "label", stats::setNames(paste(p$outputs$description, "edited"), output_ids(p)))
+  for (id in output_ids(p)) p <- .set_report_label(p, id, paste("Title of", id, "edited"))
   sp <- p$spec
   ids <- names(sp$outputs)
   expect_true(all(c("T-ON-1", "T-ON-2", "T-ON-3", "T-ON-4") %in% ids))

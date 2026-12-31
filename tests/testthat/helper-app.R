@@ -81,7 +81,7 @@ tpl_cards_html <- function(output, main = "tpl_card") {
 # starts from (a study's series is chosen when it is made, canon 11-24)
 test_series <- "tflspec_v1"
 new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
-# (a planner of no study bridges with the test series: .planner_series())
+# (a planner of no study has the test series: .planner_series())
 options(tflplanner.series = test_series)
 
 # A planner with these rows: `p`, a planner whose rows (sheets, ard, lf, outputs, setup) the
@@ -106,7 +106,12 @@ rows_planner <- function(p) {
   tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, series = s$series)
   # (what is the study's own, not its rows': as the planner has it)
   own <- names(p$spec$text)[!grepl("^spec/(outputs/|toc[.]yml|data[.]yml)", names(p$spec$text))]
-  for (f in own) writeLines(p$spec$text[[f]], file.path(dir, f), useBytes = TRUE)
+  for (f in own) {
+    lines <- as.character(p$spec$text[[f]])
+    # (study.yml: the tokens and keys the rows say, with the rest of the study's own)
+    if (identical(f, .study_file())) lines <- .keep_study_yml_keys(.study_yml_lines(file.path(dir, f)), lines)
+    writeLines(lines, file.path(dir, f), useBytes = TRUE)
+  }
   p$spec <- .spec_load(.spec_view_dir(dir))
   .spec_of_fields(p, list())
 }

@@ -80,6 +80,32 @@ test_that("a save says which rows were changed by hand, and writes the object", 
   expect_identical(suppressMessages(open_study("SAMPLE-01"))$spec$status, "same")
 })
 
+test_that("rows changed by hand are told from an edit of the whole study, a rename and a report taken out", {
+  skip_on_cran()
+  s <- od_study()
+  st <- .read_state("SAMPLE-01")
+  ids <- s$planner$outputs$output_id
+  p <- .spec_set_rounding(s$planner, setdiff(c("r", "sas"), .forced_rounding(s$planner))[1L])
+  p <- set_study_codelist(p, "SEX", data.frame(value = c("M", "F"), label = c("Men", "Women")))
+  p <- set_study_token(p, "COMPANY", "Another")
+  p <- rename_output(p, ids[2L], "T-RENAMED")
+  p <- remove_output(p, ids[3L])
+  p <- .set_list_order(p, rev(p$outputs$output_id))
+  expect_length(.hand_rows(p, st), 0L)
+  expect_length(.rows_that_differ(p, .planner_of_spec(p$spec, p$spec$meta)), 0L)
+  # ... with rows by hand on top: those and no others
+  p$outputs$description[p$outputs$output_id == "T-RENAMED"] <- "BY-HAND label"
+  p$study[["treatment"]] <- "BYHAND"
+  expect_setequal(.hand_rows(p, st), c("T-RENAMED", "study"))
+  # the reports put in another order by hand, one taken out
+  p <- s$planner
+  p$outputs <- p$outputs[rev(seq_along(ids)), ]
+  expect_identical(.hand_rows(p, st), "the order of the reports")
+  p <- s$planner
+  p$outputs <- p$outputs[-1L, ]
+  expect_identical(.hand_rows(p, st), ids[1L])
+})
+
 test_that("a folder with a study.yml alone is a study with no report yet, and takes one", {
   skip_on_cran()
   local_home()

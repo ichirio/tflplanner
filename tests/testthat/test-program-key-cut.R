@@ -42,7 +42,7 @@ test_that("one report edited: the others' keys stay (#1203 G3)", {
   p <- s$planner
   b0 <- .program_def_md5(p, "T-B")
   a0 <- .program_def_md5(p, "T-A")
-  q <- set_page_cell(p, "page", "paper_size", "T-A", "a4")
+  q <- set_page_arg(p, "T-A", "rtf_page", "paper_size", "a4")
   expect_identical(.program_def_md5(q, "T-B"), b0)
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
 })
