@@ -394,7 +394,9 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
   pane <- function(v) as.character(Filter(function(x) identical(x$attribs[["data-value"]], v),
                                           panes)[[1L]])
-  expect_true(grepl("hot_tables", pane("spec"), fixed = TRUE))
+  expect_true(grepl("hot_columns", pane("spec"), fixed = TRUE))
+  # (the table's roles are the builder's cards alone)
+  expect_false(grepl("hot_tables|assist_tables", pane("spec")))
   expect_true(grepl("builder_preview", pane("result"), fixed = TRUE))
   expect_true(grepl("program_table", pane("code"), fixed = TRUE))
   expect_false(grepl("builder_form", pane("spec"), fixed = TRUE))

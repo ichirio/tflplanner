@@ -752,7 +752,7 @@ app_ui <- function(lang = "en") {
               grid_note,
               do.call(bslib::navset_card_underline,
                       c(list(id = "table_sheet"),
-                        lapply(setdiff(table_sheets(), "codelists"), sheet_panel)))))),
+                        lapply(setdiff(table_sheets(), c("codelists", "tables")), sheet_panel)))))),
           code = shiny::tagList(
             .tpl_step_tabs("", lang)$code,
             shiny::div(class = "rp-at-content",
