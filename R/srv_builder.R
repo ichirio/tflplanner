@@ -178,7 +178,7 @@
     # the cards added or switched off here, the language: its form again,
     # with its inputs' ids and the builder's state as drawn; a return to a
     # report draws nothing, tflplanner#1203 G2)
-    ckey <- if (!part && is.null(bform$just_added)) {
+    ckey <- if (!part && is.null(bform$just_added) && !length(bform$pending[[id]])) {
       .bform_cache_key(shiny::isolate(rv$p), id, m, lang, case = builder_case(),
                        added = bform$added_by[[id]], off = bform$off_by[[id]],
                        fresh = id %in% bnew$ids)
@@ -265,6 +265,11 @@
                                   off = bform$off_by[[id]] %||% character(),
                                   fresh = id %in% bnew$ids, template = tpl,
                                   code_fns = if (tpl) .tpl_code_fns(p0, id) else character())
+    items <- lapply(items, function(it) {
+      held <- bform$pending[[id]][[it$path]]
+      if (!is.null(held) && !isTRUE(it$present)) it$args <- held
+      it
+    })
     # (a part: not a part of its own, nor the Total column and the decimals
     # -- the report's, the study's)
     # (nor the pages, header, widths and style; its cards are marked "This
@@ -798,10 +803,10 @@
     shiny::removeModal()
     if (.args_same_r(it$fn, args, it$args %||% list())) return()
     k <- if (grepl("#", it$path, fixed = TRUE)) as.integer(sub("^.*#", "", it$path)) else 1L
-    p2 <- guarded(.builder_item_write(rv$p, bform$id, it$fn, args, k))
+    p2 <- guarded(card_write(rv$p, bform$id, it, args))
     if (is.null(p2)) return()
+    if (!identical(p2, rv$p)) rv$btouched <- TRUE
     rv$p <- p2
-    rv$btouched <- TRUE
     rv$bver <- rv$bver + 1L
   })
   # the Code tab's lines -> the cards that wrote them (code_jump())
@@ -976,8 +981,12 @@
       field_problems(path, attr(now[[path]], "problems"))
       args <- form_item_args(it, now[[path]])
       if (.args_same_r(fn, args, it$args %||% list())) next
-      p2 <- guarded(.builder_item_write(rv$p, bform$id, fn, args, k))
+      p2 <- guarded(card_write(rv$p, bform$id, it, args, fn))
       if (is.null(p2)) next
+      if (identical(p2, rv$p)) {
+        bform$items[[at[1L]]]$args <- args
+        next
+      }
       rv$p <- p2
       rv$btouched <- TRUE
       # (what the card says now: the next edit is told from it)
@@ -998,9 +1007,25 @@
                !identical(.arg_to_r(fresh$args$stack), .arg_to_r(it$args$stack))) ||
             (dots && length(.dots_args(fn, fresh$args)) != length(.dots_args(fn, it$args))) ||
             identical(fn, "plan_nest")) rv$bver <- rv$bver + 1L
+      } else {
+        # (taken away for want of a value: drawn again, saying which)
+        bform$items[[at[1L]]]$present <- FALSE
+        rv$bver <- rv$bver + 1L
       }
     }
   }))
+  # A card's arguments written -- but not a call that would stop for want
+  # of them (.card_missing()): the report's own item goes, and the card stays
+  # on the screen with what was typed, till the study is closed
+  card_write <- function(p, id, it, args, fn = it$fn) {
+    miss <- !is.null(.card_missing(fn, args))
+    held <- bform$pending[[id]] %||% list()
+    held[[it$path %||% fn]] <- if (miss) args
+    bform$pending[[id]] <- held
+    if (!miss) return(.builder_item_write(p, id, fn, args, .path_k(it$path)))
+    bform$added_by[[id]] <- unique(c(bform$added_by[[id]] %||% character(), it$path %||% fn))
+    if (isTRUE(it$present)) .builder_item_revert(p, id, fn, .path_k(it$path)) else p
+  }
   # A card switched on (or added): written with its usual values, or --
   # a verb with none -- written with no argument (`plan_filter()`) and
   # opened to be filled (its fields, or R): adding a card is a change of
@@ -1012,19 +1037,21 @@
     .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
-    added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
+    added <- unique(c(bform$added_by[[id]] %||% character(), it$path %||% it$fn))
     bform$added_by[[id]] <- added
     off <- bform$off_by[[id]] %||% character()
     if (on) {
-      bform$off_by[[id]] <- setdiff(off, it$fn)
+      bform$off_by[[id]] <- setdiff(off, c(it$fn, it$path))
       hier <- length(bform$st$hierarchy) > 0L
       args <- .plan_starter_args(it$fn, bform$st, hier, meta = bform$meta) %||% list()
       # (a card the report's content has already: nothing more to write)
       if (length(args) || !isTRUE(it$present)) {
-        p2 <- guarded(.builder_item_write(rv$p, id, it$fn, args, .path_k(it$path)))
+        p2 <- guarded(card_write(rv$p, id, it, args))
         if (is.null(p2)) return()
-        rv$p <- p2
-        rv$btouched <- TRUE
+        if (!identical(p2, rv$p)) {
+          rv$p <- p2
+          rv$btouched <- TRUE
+        }
       }
       bform$just_added <- it$path %||% it$fn
     } else {
@@ -1051,6 +1078,7 @@
     ard_res(NULL)
     bform$added_by <- NULL
     bform$off_by <- NULL
+    bform$pending <- NULL
     bform$undo <- NULL
     bform$just_added <- NULL
   }, ignoreInit = TRUE, priority = 10)
@@ -1066,8 +1094,9 @@
     shiny::req(!is.null(it), isTRUE(it$removable), identical(id, bcur()))
     undo <- list(id = id, fn = it$fn, added = bform$added_by[[id]], off = bform$off_by[[id]],
                  p = NULL)
-    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$fn)
-    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
+    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$path)
+    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$path))
+    bform$pending[[id]][[it$path]] <- NULL
     if (isTRUE(it$present) && identical(it$from, "own")) {
       undo$p <- rv$p
       p2 <- if (identical(it$fn, "plan_total")) {
@@ -1233,14 +1262,22 @@
     e <- if (length(e) != 1L || is.na(e) || !nzchar(trimws(e))) NA_character_ else trimws(e)
     # (the field's own echo: the text it was given, word for word)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (identical(e, trimws(old))) return()
+    if (identical(e, trimws(old))) {
+      filter_of$said <- list(bform$id, e)
+      return()
+    }
+    # (no condition counts once the field has shown the one there is: before
+    # it has its value, a new drawing says none -- and the card, taken away
+    # for want of one, would be drawn again without it)
+    if (is.na(e) && !identical(filter_of$said, list(bform$id, trimws(old)))) return()
     args <- it$args %||% list()
     # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
     args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)
-    p2 <- guarded(.builder_item_write(rv$p, bform$id, "plan_filter", args))
+    p2 <- guarded(card_write(rv$p, bform$id, it, args))
     if (is.null(p2)) return()
+    if (!identical(p2, rv$p)) rv$btouched <- TRUE
     rv$p <- p2
-    rv$btouched <- TRUE
+    filter_of$said <- list(bform$id, e)
     bform$filter_where <- e
     bform$hidden <- .hidden_vars_read(e)
     fresh <- .builder_item_at(tryCatch(builder_items(p2, bform$id, bform$meta), error = function(e) list()),
@@ -1250,6 +1287,9 @@
       bform$items[[at[1L]]][c("args", "own_args", "from", "arg_from", "below", "revert", "present")] <-
         fresh[c("args", "own_args", "from", "arg_from", "below", "revert", "present")]
       if (!was_present || !identical(fresh$from, it$from)) rv$bver <- rv$bver + 1L
+    } else if (isTRUE(it$present)) {
+      bform$items[[at[1L]]]$present <- FALSE
+      rv$bver <- rv$bver + 1L
     }
   }))
   # plan_levels(.drop_empty = ): a variable's values with no record hidden

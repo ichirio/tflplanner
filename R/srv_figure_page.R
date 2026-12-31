@@ -655,12 +655,22 @@
       bad <- .pgs_bad_text(f, e$value)
       # (a size that cannot be written stays typed, marked; a number is
       # written as typed, the form drawn from it marks it)
-      held <- bad && f$kind %in% c("pt", "inches")
+      # (and one that stops the program: where a table starts)
+      held <- bad && (f$kind %in% c("pt", "inches") || f$arg %in% .pgs_flow_keys)
       pg_typed_set(id, key, if (held) e$value)
       # (its text said with it: a drawing made before this entry may have
       # taken its place)
       pg_say(id, e$fn, e$arg, if (bad) .pgs_problem_text(f, t), if (held) e$value)
       if (!held) page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
+    } else if (identical(e$kind, "row") && !is.na(id)) {
+      f <- .pgs_field("rtf_tables", e$arg)
+      shiny::req(!is.null(f))
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, paste0("row_", e$name), e$arg, if (bad) .pgs_problem_text(f, t))
+      v <- trimws(e$value %||% "")
+      if (!bad) page_write(guarded(.pgs_set_row(p, id, e$name, e$arg, if (e$arg == "cont_title") {
+        if (nzchar(v)) v
+      } else .pgs_value(v, f$kind))))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -670,6 +680,12 @@
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
       page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
+    } else if (identical(e$kind, "height")) {
+      f <- .pgs_field("rtf_titles", "row_height_twips")
+      bad <- .pgs_bad_text(f, e$value)
+      pg_say(id, e$band, paste0(e$line, "_height"), if (bad) .pgs_problem_text(f, t))
+      if (!bad) page_write(guarded(.pgs_set_line_height(p, id, e$band, e$line,
+                                                        .pgs_value(e$value, f$kind))))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
         return(notify(.pg_token_taken_msg(e$name, t), "warning"))
@@ -733,6 +749,8 @@
         .pgs_set_band(p, id, a$band, tflspec::tfl_unset())
       },
       bandon = .pgs_set_band(p, id, a$band, band_was[[paste(rv$study$path, id, a$band)]]),
+      up = .pgs_move_line(p, id, a$band, a$line, -1L),
+      down = .pgs_move_line(p, id, a$band, a$line, 1L),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
