@@ -114,7 +114,6 @@ ard_data_choice.R,swallowed,2
 ard_data_choice.R,tables,2
 ard_fn_search.R,suppressed,1
 ard_fresh.R,swallowed,3
-ard_import_ui.R,tables,1
 ard_import.R,swallowed,1
 ard_import.R,tables,1
 ard_objects.R,swallowed,1
@@ -154,7 +153,7 @@ builder_parts.R,swallowed,2
 builder_parts.R,tables,1
 builder_preview.R,pasted_code,1
 builder_preview.R,suppressed,3
-builder_preview.R,swallowed,13
+builder_preview.R,swallowed,12
 builder_preview.R,tables,1
 builder_read.R,pasted_code,1
 builder_read.R,suppressed,2
@@ -215,9 +214,8 @@ live_runs.R,swallowed,5
 need_pkg.R,swallowed,14
 need_pkg.R,tables,2
 page_form.R,suppressed,2
-page_form.R,swallowed,3
-page_form.R,table_writes,3
-page_form.R,tables,7
+page_form.R,swallowed,2
+page_form.R,tables,1
 page_sheets.R,suppressed,1
 page_sheets.R,swallowed,1
 page_sheets.R,tables,2
@@ -240,7 +238,7 @@ report_object.R,swallowed,1
 report_object.R,tables,2
 report_picker.R,suppressed,1
 report_picker.R,swallowed,5
-report_picker.R,tables,8
+report_picker.R,tables,7
 report_population.R,swallowed,3
 report_population.R,table_writes,1
 report_population.R,tables,17
@@ -250,8 +248,8 @@ review_data.R,swallowed,4
 review_facts.R,swallowed,2
 review_facts.R,tables,2
 review_ui.R,suppressed,1
-review.R,swallowed,20
-review.R,tables,30
+review.R,swallowed,17
+review.R,tables,29
 run_programs.R,tables,1
 run_zip.R,suppressed,1
 run_zip.R,swallowed,1
@@ -296,7 +294,7 @@ srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,tables,5
 srv_ard_make.R,swallowed,9
 srv_ard_make.R,tables,29
-srv_ard_own.R,tables,10
+srv_ard_own.R,tables,4
 srv_builder_rows.R,suppressed,4
 srv_builder_rows.R,swallowed,3
 srv_builder.R,swallowed,11
@@ -306,8 +304,8 @@ srv_data_run.R,swallowed,7
 srv_data_run.R,tables,4
 srv_double.R,suppressed,1
 srv_double.R,swallowed,3
-srv_double.R,tables,3
-srv_figure_page.R,tables,12
+srv_double.R,tables,2
+srv_figure_page.R,tables,10
 srv_first_table.R,suppressed,2
 srv_first_table.R,tables,3
 srv_header_arg.R,swallowed,3
@@ -315,7 +313,7 @@ srv_report_list.R,tables,5
 srv_series.R,suppressed,1
 srv_study.R,suppressed,8
 srv_study.R,swallowed,12
-srv_study.R,tables,11
+srv_study.R,tables,8
 srv_toc.R,suppressed,1
 srv_toc.R,swallowed,3
 srv_toc.R,tables,1
@@ -336,7 +334,7 @@ study_save.R,swallowed,2
 study_save.R,tables,2
 study_settings.R,tables,1
 study_setup.R,pasted_code,1
-study_setup.R,swallowed,3
+study_setup.R,swallowed,2
 study_setup.R,tables,9
 study_state.R,swallowed,5
 study_state.R,table_writes,6
@@ -355,10 +353,9 @@ template_report.R,pasted_code,3
 template_report.R,suppressed,2
 template_report.R,swallowed,27
 template_report.R,tables,1
-toc_import.R,suppressed,8
-toc_import.R,swallowed,6
-toc_import.R,table_writes,1
-toc_import.R,tables,26
+toc_import.R,suppressed,7
+toc_import.R,swallowed,4
+toc_import.R,tables,23
 toc_rules_check.R,swallowed,1
 toc_rules_import.R,suppressed,1
 toc_rules_reports.R,suppressed,1

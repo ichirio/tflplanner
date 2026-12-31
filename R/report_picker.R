@@ -27,10 +27,8 @@
 # step 3), else its own title line that is not its number nor its analysis
 # set, else its description
 .report_short_title <- function(x, output_id) {
-  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
-  own <- tk$value[!is.na(tk$output_id) & tk$output_id == output_id &
-                    trimws(tk$name) == "OUTPUT_TITLE"]
-  if (length(own) && !is.na(own[1L]) && nzchar(trimws(own[1L]))) return(trimws(own[1L]))
+  own <- .own_title_token(x$spec$outputs[[output_id]])
+  if (nzchar(own)) return(own)
   lines <- .title_lines(x, output_id)
   lines <- trimws(lines[!grepl("^(Table|Figure|Listing)\\s|^<.*>$", trimws(lines))])
   d <- x$outputs$description[match(output_id, x$outputs$output_id)]

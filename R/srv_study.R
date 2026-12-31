@@ -170,10 +170,10 @@
     batch_list_reset()
   }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
-  # figures, report rows and titles
-  p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
-                                    p$sheets$report, p$sheets$titles, p$sheets$tokens,
-                                    p$study))
+  # figures, titles and whether their content is code (not a table's cell)
+  p_list <- p_part(function(p) list(
+    p$outputs, p$ard, p$lf, p$fig_designs, p$spec$study,
+    lapply(p$spec$outputs, function(o) list(o[names(o) != "content"], inherits(o$content, "tfl_r")))))
   # A new table's first drawing in the builder (#417): the description the
   # builder shows is put in the planner -- the preview's, the next edit's
   # -- but held: until something is changed it is no change (not saved, no

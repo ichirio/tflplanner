@@ -433,7 +433,6 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   pops <- p$ard$populations$population_id
   a <- p$ard$analyses
   ad_all <- .adata_rows(p)
-  tok <- p$sheets$tokens
   files <- character()
   # (R01: whether the study's header prints a report's title, read once;
   # the reports' tokens worked out from one spec object, when it does)
@@ -445,9 +444,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     # R01: no title -- no line of the titles (its own, the defaults), no
     # OUTPUT_TITLE of its own, and no header or title line that prints its
     # title ({OUTPUT_TITLE}, the report's label) with a value (#1186)
-    own_title <- tok$value[!is.na(tok$output_id) & tok$output_id == id &
-                             tok$name %in% "OUTPUT_TITLE"]
-    if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% ""))) &&
+    if (!length(.title_lines(p, id)) && !nzchar(.own_title_token(p$spec$outputs[[id]])) &&
         !title_tok(id)) {
       add("R01", id, "titles", "", "", args = id)
     }
@@ -950,7 +947,6 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
 # for a study whose header is its series' page.  A report with no label
 # prints its template's ("Standard table look"): no title of its own.
 .title_token_reader <- function(p) {
-  from_sheets <- .title_token_sheets(p)
   sp <- tryCatch(.code_spec(p), error = function(e) NULL)
   title <- function(o, labelled) {
     r <- .resolved_last(o, sp$study)
@@ -967,37 +963,13 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   seen <- list()
   function(id) {
     o <- sp$outputs[[id]]
-    if (is.null(o)) return(from_sheets(id))
+    if (is.null(o)) return(FALSE)
     labelled <- is.character(o$label) && any(!is.na(o$label) & nzchar(trimws(o$label)))
     like <- list(labelled, o$kind, o$template$name, o$page, o$tokens)
     for (k in seen) if (identical(k$like, like)) return(k$title)
-    v <- tryCatch(title(o, labelled), error = function(e) NULL)
-    if (is.null(v)) return(from_sheets(id))
+    # (one that can't be worked out: its label is its title)
+    v <- tryCatch(title(o, labelled), error = function(e) labelled)
     seen[[length(seen) + 1L]] <<- list(like = like, title = v)
     v
-  }
-}
-
-# The same from the sheets alone, for a study whose files do not read: its
-# header or titles band prints {OUTPUT_TITLE} and the report has one.  The
-# bands are read once and the spec object made once (at most), not per
-# report: a review reads every report.  ({OUTPUT_LABEL} is the report's
-# number, made from its id when blank: not a title.)
-.title_token_sheets <- function(p) {
-  says <- any(vapply(c("header", "titles"), function(band) {
-    d <- .study_band(p, band)
-    !is.null(d) && nrow(d) > 0L &&
-      any(grepl("{OUTPUT_TITLE}", unlist(d[intersect(.toc_cells, names(d))]), fixed = TRUE))
-  }, NA))
-  if (!says) return(function(id) FALSE)
-  spec <- NULL
-  function(id) {
-    if (is.null(spec)) {
-      spec <<- tryCatch(.report_rows_spec(p), error = function(e) NA)
-    }
-    if (identical(spec, NA)) return(FALSE)
-    tk <- tryCatch(tflspec::tfl_report_tokens(spec, id), error = function(e) character())
-    v <- tk["OUTPUT_TITLE"]
-    !is.na(v) && nzchar(trimws(v))
   }
 }
