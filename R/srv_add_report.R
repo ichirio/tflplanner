@@ -1907,9 +1907,7 @@
       }
       # (the ARD's line, a code report's above its tabs: here, #1290)
       line <- tryCatch({
-        pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-        pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-        .ard_card_ui(ard_card_summary(meta_of(id), page_by = pb, tr = t), t, all = FALSE)
+        .ard_card_ui(ard_card_summary(meta_of(id), page_by = .page_by_of(rv$p, id), tr = t), t, all = FALSE)
       }, error = function(e) NULL)
       objs <- tpl_objs()
       bodies <- c(list(ard = shiny::tagList(

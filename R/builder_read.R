@@ -394,7 +394,7 @@ builder_read <- function(x, output_id, meta = NULL) {
   lard <- list()
   # the columns the plan makes (the stack's subgroup, subgroup_level ...;
   # .stat_group): their order is the plan's, not their code list's
-  plan_made <- c(.stack_keys(tb$stack[1L], tb$stack_nest[1L]), ".stat_group")
+  plan_made <- c(.stack_keys(.builder_args(its, "normalize_ard")), ".stat_group")
   lev_of <- function(v) {
     own <- .split_list(vr$levels[match(v, vr$variable)])
     ard <- if (is.null(meta)) character() else if (v %in% names(meta$keys)) meta$keys[[v]] else
@@ -515,7 +515,7 @@ builder_read <- function(x, output_id, meta = NULL) {
     layers <- .row_layers_read(tb$rows[1L])
   }
   layer_choices <- .layer_choices(names(meta$keys), key, vars, length(hier) > 0L,
-                                  tb$stack[1L], tb$stack_nest[1L])
+                                  .builder_args(its, "normalize_ard"))
   list(key = key, arms = arms, variables = variables, levels = levels,
        rows = rows, templates = templates, value = value, digits = digits,
        exceptions = exc, cat_format = cat_format, cat_own = cat_own,
