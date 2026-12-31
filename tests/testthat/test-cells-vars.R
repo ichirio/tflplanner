@@ -359,6 +359,11 @@ test_that("conditions of a cell are all kept, with a format after them or none",
   # (one condition, not in a list)
   p <- with_cells(zero)
   expect_identical(pick(p, "own", "{n}"), list(zero, "{n}"))
+  # (a condition that calls a function by its package: shown as R)
+  near <- tflspec::tfl_r("dplyr::near(n, 0) ~ '0'")
+  p <- with_cells(list(near, "{n:.0f}"))
+  expect_identical(pick(p, "own", "{n}"), list(near, "{n}"))
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = near))), "dplyr::near(n, 0) ~ '0'")
   # what the card says
   expect_identical(.cat_conds_text(.cat_chain(list(categorical = list(zero, few)))),
                    "n == 0 \u2192 0; n < 5 \u2192 <5")

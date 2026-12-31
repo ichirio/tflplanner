@@ -410,7 +410,7 @@
                              .cat_template(st$cat_format, st$pct_decimals, st$value %||% "stat"),
                          placeholder = "{n} ({p:.1f%})", width = "100%"),
         shiny::p(class = "small text-muted",
-                 t("{n} the count, {N} the denominator, {p} the proportion; a format after a colon: {p:.1f%} prints 16.3%, {p:.2f} 0.16. The table on the right shows it."))),
+                 t("{n} the count, {N} the denominator, {p} the proportion; a format after a colon: {p:.1f%} prints 16.3%, {p:.2f} 0.16. The table on the right shows it. Left blank, the format of before stays."))),
       shiny::conditionalPanel(
         sprintf("input['%s'] == 'stat' && input['%s'] != 'own'", bid("value"), bid("cat")),
         shiny::numericInput(bid("pct"), t("Decimals of the percent"),

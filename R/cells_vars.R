@@ -47,7 +47,7 @@
   rhs <- e[[3L]]
   if (is.character(rhs) && length(rhs) == 1L) out$tpl <- rhs
   lhs <- e[[2L]]
-  if (is.na(out$tpl) || !is.call(lhs) || length(lhs) != 3L ||
+  if (is.na(out$tpl) || !is.call(lhs) || length(lhs) != 3L || !is.name(lhs[[1L]]) ||
       !as.character(lhs[[1L]]) %in% .cells_ops || !is.name(lhs[[2L]])) return(out)
   val <- lhs[[3L]]
   num <- NULL
