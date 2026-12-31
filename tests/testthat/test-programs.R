@@ -30,9 +30,7 @@ test_that("a table program writes out its plan and report (its data not saved) a
   expect_true("data <- my_pk()" %in% code)
   expect_false(any(grepl("TODO", code)))
 
-  p$sheets$report <- rbind(p$sheets$report, NA)
-  p$sheets$report[nrow(p$sheets$report), c("output_id", "program")] <-
-    c("AE", "t_ae_{output_id}")
+  p <- .set_toc_key(p, "program", c(AE = "t_ae_{output_id}"))
   expect_equal(report_info(p, "AE")$program, "t_ae_AE.R")
 })
 
@@ -82,10 +80,9 @@ test_that("the report list names the datasets a report reads, and its title", {
   expect_identical(.report_datasets(p, "F-14-2-2"), c("ADSL", "ADTTE"))
   # the title: the titles sheet's own lines, not the running study lines
   expect_identical(.report_title(p, "T-14-1-1"), "")
-  p$sheets$titles <- data.frame(
-    output_id = c(NA, "T-14-1-1", "T-14-1-1"), line = c("1", "1", "2"),
-    left = NA, center = c("Study {PAGE}", "Table 14.1.1", "Demographics"),
-    right = NA, note = NA, stringsAsFactors = FALSE)
+  p <- .pgs_set_line(p, NA_character_, "titles", "1", center = "Study {PAGE}")
+  p <- .pgs_set_line(p, "T-14-1-1", "titles", "1", center = "Table 14.1.1")
+  p <- .pgs_set_line(p, "T-14-1-1", "titles", "2", center = "Demographics")
   expect_identical(.report_title(p, "T-14-1-1"), "Table 14.1.1 / Demographics")
 })
 
@@ -105,8 +102,8 @@ test_that("the report types stay English in the Japanese app", {
 
 test_that("a table's normalization is what its definitions say: the hierarchy, the any-event row (tflspec #236)", {
   p <- with_plan(add_output(program_planner(), "AE"), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
     variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
@@ -144,8 +141,8 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
 
 test_that("a Rework follows the table's own normalize_ard() arguments", {
   p <- with_plan(add_output(program_planner(), "AE"), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
     variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
@@ -153,7 +150,7 @@ test_that("a Rework follows the table's own normalize_ard() arguments", {
     list(fn = "normalize_ard", args = list(hierarchy = c("AEBODSYS", "AEDECOD"),
                                            overall = "Subjects with at least one TEAE")),
     list(fn = "table_plan", args = list(cols = "TRTA", rows = list(group1 = "AEBODSYS")))))
-  p$outputs$process_code[p$outputs$output_id == "AE"] <- "data <- data[data$variable != \"AGE\", ]"
+  p <- set_report_process_code(p, "AE", "data <- data[data$variable != \"AGE\", ]")
   code <- program_code(p, "AE")
   i <- .normalize_at(code)
   expect_identical(code[i + 1:6], c(
@@ -167,7 +164,7 @@ test_that("a Rework follows the table's own normalize_ard() arguments", {
   expect_silent(parse(text = code))
   # the arguments the table's plan says when it has no Rework
   q <- p
-  q$outputs$process_code[q$outputs$output_id == "AE"] <- NA_character_
+  q <- set_report_process_code(q, "AE", NA_character_)
   expect_true(all(code[i + 2:4] %in% program_code(q, "AE")))
 })
 
@@ -229,9 +226,9 @@ test_that("a Rework that leaves no `data` is a definition that does not hold, in
   expect_true(any(grepl("the definition of T2 does not hold: the data.steps leave no `data`",
                         code, fixed = TRUE)))
   # `data` anywhere is enough; code that does not parse is R's to say
-  q$outputs$process_code <- "ard <- ard\ndata <- ard"
+  q <- set_report_process_code(q, "T2", "ard <- ard\ndata <- ard")
   expect_false(any(grepl("does not hold", program_code(q, "T2"), fixed = TRUE)))
-  q$outputs$process_code <- "ard <- (ard"
+  q <- set_report_process_code(q, "T2", "ard <- (ard")
   expect_false(any(grepl("does not hold", program_code(q, "T2"), fixed = TRUE)))
 })
 

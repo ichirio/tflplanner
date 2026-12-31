@@ -67,6 +67,8 @@ test_that("a figure that reads a table's ARD: the table's analyses are what it i
   expect_identical(.fig_ard_source(p, fig), list(kind = "table", id = tab))
   a <- .preview_print(s, fig)
   expect_identical(.preview_print(s, fig), a)
-  s$planner$ard$analyses$label[1L] <- "Another label"
+  a <- ard_rows(s$planner, "analyses", "")
+  a$label[1L] <- "Another label"
+  s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   expect_false(identical(.preview_print(s, fig), a))
 })

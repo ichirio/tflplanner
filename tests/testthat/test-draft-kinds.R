@@ -9,6 +9,7 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   footnote <- function(p, text) {
     .pgs_set_line(p, "T-14-3-1", "footer", "1", left = text)
   }
+  described <- function(p, text) .set_report_label(p, p$outputs$output_id[2], text)
   as_said <- function(p, meta) {
     u <- .study_units(list(planner = .study_spec_keys(p), meta = meta))
     list(parts = u[order(names(u))], order = attr(u, "ids"), style = p$style_edits, series = p$series_edits,
@@ -17,9 +18,9 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   }
   kinds <- list(
     `a footnote` = function(session, rv) rv$p <- footnote(rv$p, "A footnote left unsaved"),
-    `report list` = function(session, rv) rv$p$outputs$description[2] <- "A description left unsaved",
+    `report list` = function(session, rv) rv$p <- described(rv$p, "A description left unsaved"),
     `TOC: a section` = function(session, rv) rv$p$outputs$section[1] <- "A section left unsaved",
-    `TOC: the order` = function(session, rv) rv$p$outputs <- `rownames<-`(rv$p$outputs[rev(seq_len(nrow(rv$p$outputs))), , drop = FALSE], NULL),
+    `TOC: the order` = function(session, rv) rv$p <- .set_list_order(rv$p, rev(rv$p$outputs$output_id)),
     `the study's title` = function(session, rv) rv$meta[[2L]] <- "A study field left unsaved",
     rounding = function(session, rv) session$setInputs(rounding = setdiff(c("r", "sas"), .forced_rounding(rv$p))[[1L]]),
     treatment = function(session, rv) session$setInputs(study_treatment = "TRT02A"),
@@ -60,12 +61,12 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   # (the mix: all but the last two, which undo each other)
   kinds$mix <- function(session, rv) for (k in names(kinds)[1:9]) {
     if (k %in% c("rounding", "treatment", "token")) {
-      if (k == "treatment") rv$p$study[["treatment"]] <- "TRT03A"
+      if (k == "treatment") rv$p <- .spec_set_study_value(rv$p, c("settings", "treatment"), "TRT03A")
       if (k == "rounding") rv$p <- .spec_set_rounding(rv$p, setdiff(c("r", "sas"), .forced_rounding(rv$p))[[1L]])
     } else {
       kinds[[k]](session, rv)
       if (k == "a footnote") rv$p <- footnote(rv$p, "A footnote of the mix")
-      if (k == "report list") rv$p$outputs$description[2] <- "A description of the mix"
+      if (k == "report list") rv$p <- described(rv$p, "A description of the mix")
       if (k == "TOC: a section") rv$p$outputs$section[1] <- "A section of the mix"
     }
   }
