@@ -52,7 +52,7 @@
 #' A listing's or figure's definition
 #'
 #' `lf_rows()` gives a report's rows of `listings`, `listing_cols` or
-#' `figures`; `set_lf_rows()` puts them back, edited.  `listing_types()`
+#' `figures`; `set_lf_rows()` puts a listing's back, edited.  `listing_types()`
 #' are the listing types of the company standards (rtfreporter's).
 #'
 #' @param x A `tflplanner`.
@@ -92,12 +92,11 @@ lf_rows <- function(x, sheet, output_id) {
 #' @rdname lf_rows
 #' @export
 set_lf_rows <- function(x, sheet, output_id, rows) {
-  if (!identical(sheet, "figures") && !is.null(x$spec)) return(.set_listing_rows(x, sheet, output_id, rows))
-  .put_lf_rows(x, sheet, output_id, rows)
+  .set_listing_rows(x, match.arg(sheet, c("listings", "listing_cols")), output_id, rows)
 }
 
 # the view's rows of a report alone: what .spec_view_output() makes from the
-# report's object, and a planner's with no SPEC
+# report's object
 .put_lf_rows <- function(x, sheet, output_id, rows) {
   if (is.null(x$lf)) x$lf <- .empty_lf()
   rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))

@@ -23,7 +23,7 @@
   # last run in step 2), as wide on the sample as on the page
   page_sample_figure <- function(p, id) {
     sz <- .fig_size_of(p, id)
-    body_w <- .fig_size_of(set_page_cell(p, "report", "figure_width_in", id, "fit"), id)$width_in
+    body_w <- .fig_size_of(p, id, fit = TRUE)$width_in
     pct <- round(min(100, 100 * sz$width_in / body_w))
     caption <- shiny::div(class = "text-muted small text-center", .fig_size_words(sz, t))
     img <- function(bytes) shiny::tags$img(
@@ -374,10 +374,8 @@
       return()
     }
     if (length(i) && !identical(rv$p$outputs[[field]][i], value)) {
-      # (the rework is the report's object's: its data steps)
-      if (identical(field, "process_code")) {
-        if (!put_field(set_report_process_code(rv$p, owner$id, value))) return()
-      } else rv$p$outputs[[field]][i] <- value
+      set <- if (identical(field, "process_code")) set_report_process_code else .set_report_label
+      if (!put_field(set(rv$p, owner$id, value))) return()
       # the other editors of the same field show it too
       for (e in setdiff(names(editors)[vapply(names(editors), field_of, "") == field],
                         input_id)) {
@@ -685,8 +683,7 @@
       }))
     } else if (identical(e$kind, "toc") && e$name %in% c("file", "program")) {
       v <- trimws(e$value %||% "")
-      page_write(guarded(if (is.na(id)) .set_row_value(p, "report", e$name, v, id) else
-        .set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
+      page_write(guarded(.set_toc_key(p, e$name, stats::setNames(list(if (nzchar(v)) v), id))))
     } else if (identical(e$kind, "info") && !is.na(id) && !.is_pattern_id(id)) {
       v <- trimws(e$value %||% "")
       page_write(guarded(.set_report_info(p, id, e$name, if (nzchar(v)) v else NA_character_)))

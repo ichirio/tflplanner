@@ -5,7 +5,6 @@
 "Analyses","解析数"
 "Built","作成日時"
 "No file yet. Saving writes it.","まだファイルがありません。保存すると書き出します。"
-"%s: analyses of no report yet. Add the report to the Report list to make its table.","%s: まだ帳票の無い解析です。Table を作るには、帳票一覧で帳票を追加してください。"
 "New analysis","新しい解析"
 "Every report's analyses (with output_id)","すべての帳票の解析（output_id つき）"
 "its ARD definition","ARD の定義"

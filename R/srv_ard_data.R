@@ -1347,25 +1347,15 @@
   })
   output$ard_check <- shiny::renderUI({
     msg <- ard_valid()
-    # analyses of an output the report list does not have: they run, but
-    # no table reads them until it is added (Reports > Add)
-    ids <- unique(stats::na.omit(rv$p$ard$analyses$output_id))
-    orphan <- setdiff(ids, rv$p$outputs$output_id)
-    note <- if (length(orphan)) shiny::div(
-      class = "alert alert-info py-1 small mt-2",
-      sprintf(t("%s: analyses of no report yet. Add the report to the Report list to make its table."),
-              paste(orphan, collapse = ", ")))
     if (is.null(msg)) {
       a <- rv$p$ard$analyses
       n <- nrow(a)
       tg <- ard_target()
       mine <- if (!is.null(tg)) sum(!is.na(a$output_id) & a$output_id == tg) else NA
-      return(shiny::tagList(
-        shiny::p(class = "small text-success mt-2",
-                 if (is.na(mine)) sprintf(t("%d analyses; the definition reads without errors."), n) else
-                   sprintf(t("This report's analyses: %d (the study's: %d). The definition reads without errors."),
-                           mine, n)),
-        note))
+      return(shiny::p(
+        class = "small text-success mt-2",
+        if (is.na(mine)) sprintf(t("%d analyses; the definition reads without errors."), n) else
+          sprintf(t("This report's analyses: %d (the study's: %d). The definition reads without errors."), mine, n)))
     }
     if (length(.old_format(rv$p))) {
       return(shiny::div(

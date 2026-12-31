@@ -14,7 +14,7 @@
 # however many steps `f` takes (an edit within an edit is the same draft's).
 # The attributes `f` leaves on the draft are the result's.
 .ard_edit <- function(x, id, f) {
-  if (is.null(x$spec) || !is.null(attr(x, "ard_draft"))) return(f(x))
+  if (!is.null(attr(x, "ard_draft"))) return(f(x))
   x <- .spec_in_step(x)
   y <- x
   for (s in .ard_item_sheets()) y$ard[[s]] <- .ard_rows_of(x$ard[[s]], id)
@@ -96,6 +96,10 @@
       tflspec::.data_items(now$analysis_data, id)))
   }
   if (!all(vapply(.ard_report_sheets, function(s) .same_ard_rows(was[[s]], now[[s]]), NA))) {
+    for (s in .ard_open_sheets) {
+      lost <- setdiff(now[[s]]$analysis_id, c(now$analyses$analysis_id, was[[s]]$analysis_id))
+      if (length(lost)) stop(id, ": `", s, "` has rows of no analysis: ", paste(lost, collapse = ", "), ".", call. = FALSE)
+    }
     new <- tflspec::.analysis_items(now$analyses, now$conditions, now$ards, id)
     # (an analysis's condition rows and calls are its item's own lists)
     of <- function(d, a) if (NROW(d)) d[d$analysis_id %in% a, , drop = FALSE]

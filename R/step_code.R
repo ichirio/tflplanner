@@ -55,22 +55,7 @@ set_step_code <- function(x, output_id, step = c("data", "content"), code) {
     code <- sub("\n+$", "", gsub("\r\n?", "\n", code))
     if (!nzchar(trimws(code))) code <- NA_character_
   }
-  # (a report with its SPEC: the code is its object's, the rows made from it)
-  y <- .report_object_put(x, output_id, function(o) .object_step_code(o, step, code))
-  if (!is.null(y)) return(y)
-  r <- x$sheets$report
-  cn <- paste0(step, "_code")
-  if (!cn %in% names(r)) r[[cn]] <- rep(NA_character_, nrow(r))
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    if (is.na(code)) return(x)
-    r[nrow(r) + 1L, ] <- NA_character_
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r[[cn]][i] <- code
-  x$sheets$report <- r
-  x
+  .report_object_put(x, output_id, function(o) .object_step_code(o, step, code))
 }
 
 #' @rdname step_code
@@ -82,14 +67,10 @@ report_datasets <- function(x, output_id) {
 #' @rdname step_code
 #' @export
 set_report_datasets <- function(x, output_id, datasets) {
-  i <- match(output_id, x$outputs$output_id)
-  if (is.na(i)) stop("No report ", output_id, ".", call. = FALSE)
+  if (!output_id %in% output_ids(x)) stop("No report ", output_id, ".", call. = FALSE)
   ds <- unique(toupper(trimws(as.character(datasets))))
   ds <- ds[!is.na(ds) & nzchar(ds)]
-  # (a report with its SPEC: its line of the TOC's file)
-  if (!is.null(x$spec)) return(.set_toc_key(x, "datasets", stats::setNames(list(if (length(ds)) as.list(ds)), output_id)))
-  x$outputs$datasets[i] <- if (length(ds)) paste(ds, collapse = " | ") else NA_character_
-  x
+  .set_toc_key(x, "datasets", stats::setNames(list(if (length(ds)) as.list(ds)), output_id))
 }
 
 # Is the step the report's own code?

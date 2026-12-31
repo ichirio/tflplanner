@@ -55,10 +55,6 @@
 # study's object, its data.yml / study.yml lines the lines of what changed
 .study_sheet_put <- function(x, sheet, rows) {
   rows <- .normalize_ard_sheet(.drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE)), sheet)
-  if (is.null(x$spec)) {
-    x$ard[[sheet]] <- rows
-    return(x)
-  }
   if (!is.null(attr(x, "ard_draft"))) stop("The study's `", sheet, "` cannot change within a report's edit.", call. = FALSE)
   was <- x$ard[[sheet]]
   if (.same_ard_rows(was, rows)) return(x)
