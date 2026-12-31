@@ -31,6 +31,54 @@
                    population = if (.is_blank(pop)) NA_character_ else pop)
 }
 
+# What a report's template is changed from (2-4-8): its template, or -- a report
+# of style templates only, as the TOC brings them (2-4-8-2) -- no name and no
+# arguments.  NULL: a report whose template is not chosen here
+.tpl_from <- function(p, output_id) {
+  tp <- .tpl_of(p, output_id)
+  o <- p$spec$outputs[[output_id]]
+  if (!is.null(tp) || is.null(o) || .names_template(o, p$spec$study$dir)) return(tp)
+  list(name = NULL, args = list())
+}
+
+# The report without the data rows that only carry its analysis set: those
+# the set's own writer makes for a report that has none (the TOC's set)
+.o_without_set_rows <- function(p, output_id) {
+  o <- p$spec$outputs[[output_id]]
+  set <- .o_population(o)
+  if (is.na(set)) return(o)
+  bare <- o
+  bare["data"] <- bare["ard"] <- list(NULL)
+  made <- .write_report_population(.spec_set_output(p, output_id, bare), output_id, set)$spec$outputs[[output_id]]
+  if (identical(o$data, made$data) && identical(o$ard, made$ard)) bare else o
+}
+
+# Has the report nothing to make it from yet: no template, and no data,
+# analysis or content of its own?
+.report_empty <- function(p, output_id) {
+  tp <- .tpl_from(p, output_id)
+  if (is.null(tp) || !is.null(tp$name)) return(FALSE)
+  o <- .o_without_set_rows(p, output_id)
+  !length(o$content) && !length(o$data) && !length(o$ard) && is.null(.ard_import_of(p, output_id)) &&
+    !any(vapply(c("data", "content"), function(s) .is_code_step(p, output_id, s), NA))
+}
+
+# A report of style templates only given the template `name` (2-4-8-2),
+# written as a new report of it is.  Its label, page and own cards stay, and
+# its analysis set (2-4-8-3); beside footnotes of its own, the template's
+# are left out, as the TOC's import leaves them (2-1-3-1)
+.spec_choose_template <- function(p, output_id, name) {
+  set <- .o_population(p$spec$outputs[[output_id]])
+  o <- .o_without_set_rows(p, output_id)
+  o$template <- .new_template_output(output_id, o$kind, list(name = name), p$spec$study)$template
+  p <- .write_report_population(p, output_id, if (!is.na(set)) set, output = o)
+  own <- names(o$page$footnotes)
+  if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
+    p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
+  }
+  p
+}
+
 #' Write all of a template report's arguments, or only those it changes
 #'
 #' Converts the report's SPEC between its two forms: `"full"` writes every
