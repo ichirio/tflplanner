@@ -301,12 +301,11 @@ jobs:
           cat(length(files), "files:", files, fill = TRUE)
           Sys.setenv(TEST_FILES = paste(files, collapse = " "))
           if (Sys.getenv("SHARD") != "2") quit(status = 0L)
-          s1 <- system2(file.path(R.home("bin"), "Rscript"), c("-e", shQuote("library(testthat); library(tflplanner); test_file('tests/testthat/test-zz-look.R', package = 'tflplanner', load_package = 'installed')")))
-          Sys.setenv(TEST_PROCS = "1", TEST_FILES = "test-ard-fingerprint.R")
-          s2 <- system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R")
-          cat("LOOK alone status", s2, "\n")
-          Sys.setenv(TEST_PROCS = "1", TEST_FILES = "test-fig-page-size.R test-ard-fingerprint.R")
-          quit(status = system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R"))
+          look <- file.path(getwd(), "look.txt")
+          Sys.setenv(LOOK_FILE = look)
+          st <- system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R")
+          cat("LOOK FILE\n", if (file.exists(look)) readLines(look) else "none", "LOOK END\n", sep = "\n")
+          quit(status = st)
 
   # (with it: preview and finished program compared over the sample,
   # test-preview-as-program-heavy.R, two minutes)
