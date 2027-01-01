@@ -284,13 +284,13 @@
   charToRaw(enc2utf8(txt))
 }
 
-# The md5 of the source as a copy named `name` holds it
-.copy_source_md5 <- function(from, name = NULL) {
-  if (is.null(name)) return(.copy_md5(from))
+# Is the source, as a copy named `name` holds it, the text `md5` is of?
+.copy_source_matches <- function(from, name, md5) {
+  if (is.null(name)) return(.md5_matches(from, md5))
   f <- tempfile(fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeBin(.copy_source_bytes(from, name), f)
-  .copy_md5(f)
+  .md5_matches(f, md5)
 }
 
 # The name a copy says in its `name:` when it differs from its source's
@@ -436,12 +436,12 @@
              stringsAsFactors = FALSE)
 }
 
-# a copied file's state against its entry and its source file
+# a copied file's state against its entry and its source file (line ends alone
+# are no change, 8-4-4-3)
 .copied_state <- function(copy, source, md5, name = NULL) {
   if (is.na(source) || !file.exists(source)) return("source_missing")
-  now <- if (file.exists(copy)) .copy_md5(copy) else NA_character_
-  study <- !identical(now, md5)
-  src <- !identical(.copy_source_md5(source, name), md5)
+  study <- !.md5_matches(copy, md5)
+  src <- !.copy_source_matches(source, name, md5)
   if (study && src) "both_changed" else if (study) "study_changed" else if (src) "source_changed" else "same"
 }
 

@@ -832,9 +832,13 @@
   # .write_report_population(); review M12)
   shiny::observeEvent(input$tpl_switch, {
     id <- current()
-    tp <- .tpl_of(rv$p, id %||% "")
+    tp <- .tpl_from(rv$p, id %||% "")
     to <- input$tpl_switch
     if (is.null(tp) || !length(to) || !nzchar(to) || identical(to, tp$name)) return()
+    # (none yet, nothing of its own beside it, its kind's usual styles:
+    # nothing to say first)
+    styles <- if (is.null(tp$name)) .styles_picked(rv$p$spec$outputs[[id]])
+    if (!length(styles) && isTRUE(guarded(.report_empty(rv$p, id)))) return(tpl_choose(id, to))
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
     set <- tpl_switch_set(tp, id)
@@ -848,6 +852,8 @@
         set)),
       shiny::p(t("Arguments dropped:"), " ",
                if (length(drop)) shiny::code(paste(drop, collapse = ", ")) else t("(none)")),
+      if (length(styles)) shiny::p(t("The new template's page and look replace:"), " ",
+                                   shiny::code(paste(.tpl_name_shown(styles), collapse = ", "))),
       shiny::p(class = "small text-muted", t("The report's own cards are kept.")),
       footer = shiny::tagList(
         shiny::tags$button(type = "button", class = "btn btn-default", `data-bs-dismiss` = "modal",
@@ -871,6 +877,7 @@
     c(tryCatch(.tpl_role_arg(.tpl_params(tp$name)), error = function(e) NULL), .tpl_role_arg(to_prm))
   }
   tpl_changed <- function(tp) {
+    if (is.null(tp$name)) return(character())
     tflspec::.tpl_changed_args(.tpl_write_args(list(name = tp$name), tp$args), rv$p$spec$study)
   }
   # (the report's set, kept over the switch, whatever the two templates say
@@ -903,16 +910,53 @@
     }
     notify(sprintf(t("The SPEC writes %d arguments of the template. The output stays the same."), n))
   })
+  # may the study's reports use the template `name`?  If not, it is said
+  tpl_usable <- function(name) {
+    if (.tpl_is_copied(rv$study$path, name)) return(TRUE)
+    notify(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), name), "error")
+    tpl_ver(tpl_ver() + 1L)
+    FALSE
+  }
+  # the template of a report that had none (2-4-8-2): from here on as a new
+  # report of it -- its cards, and its first preview once nothing is missing
+  tpl_choose <- function(id, to) {
+    if (!tpl_usable(to)) return(invisible())
+    p2 <- guarded(.spec_choose_template(rv$p, id, to))
+    if (is.null(p2)) return(tpl_ver(tpl_ver() + 1L))
+    # (the set the report had, or the text the TOC gave for one the study does
+    # not have: not taken for the template's)
+    was <- rv$p$spec$outputs[[id]]
+    set <- .o_population(p2$spec$outputs[[id]], p2$spec$study)
+    said <- .o_population(was, rv$p$spec$study)
+    if (is.na(said) && !is.na(set)) said <- was$tokens$OUTPUT_POPULATION %||% NA_character_
+    if (!.is_blank(said) && !identical(said, set)) {
+      notify(sprintf(t("The report's analysis set is \"%s\", the template uses %s: check it in the data step."),
+                     said, if (is.na(set)) t("(none)") else set), "warning")
+    }
+    kind <- report_kind()
+    tpl_ready$id <- id
+    tpl_mode_send(TRUE, kind, ready = FALSE, id = id)
+    tpl_parts_open(id)
+    if (identical(kind, "table")) tpl_autoprev$want <- id
+    rv$p <- p2
+    rv$bver <- rv$bver + 1L
+    .status_edited(rv)
+    tpl_ver(tpl_ver() + 1L)
+    bump()
+    first <- tpl_missing_items(id, p2)
+    if (length(first)) {
+      bslib::nav_select("step", first[[1L]]$step)
+      session$sendCustomMessage("rp-into-view", first[[1L]]$field)
+    }
+  }
   shiny::observeEvent(input$tpl_switch_ok, {
     shiny::removeModal()
     id <- current()
-    tp <- .tpl_of(rv$p, id %||% "")
+    tp <- .tpl_from(rv$p, id %||% "")
     to <- input$tpl_switch
     if (is.null(tp) || is.null(to)) return()
-    if (!.tpl_is_copied(rv$study$path, to)) {
-      notify(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), to), "error")
-      return(tpl_ver(tpl_ver() + 1L))
-    }
+    if (is.null(tp$name)) return(tpl_choose(id, to))
+    if (!tpl_usable(to)) return()
     to_prm <- .tpl_params(to)
     args <- tp$args[tpl_switch_keep(tp, to_prm)]
     # (the report's set: the setter's, tpl_write(population =))
@@ -1468,11 +1512,36 @@
         if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step."))))
     if (is.null(added)) card else shiny::tagList(card, added)
   }
+  # the choice of the report's template, `now` the one it has (NULL: none
+  # yet, 2-4-8-2): a new one is confirmed in a dialog where it drops something
+  tpl_select <- function(kind, now) {
+    others <- .tpl_list(kind, rv$study$path)$name
+    # (a template outside the study's series -- an old study's, which this
+    # tflspec still reads -- shown as the one chosen, greyed: not offered)
+    outside <- if (!is.null(now) && !now %in% others) now
+    shiny::tags$select(
+      class = "form-select form-select-sm ms-auto", style = "width: auto",
+      title = if (is.null(now)) t("Choose a template") else t("Change the template"),
+      onchange = "Shiny.setInputValue('tpl_switch', this.value, {priority: 'event'})",
+      if (is.null(now)) shiny::tags$option(value = "", selected = NA, t("Choose a template")),
+      lapply(c(outside, others), function(n) shiny::tags$option(
+        value = n, selected = if (identical(n, now)) NA,
+        disabled = if (identical(n, outside)) NA,
+        # (several templates: "a + b", 2-4-7-4)
+        if (grepl("+", n, fixed = TRUE)) .tpl_name_shown(n) else n)))
+  }
+  tpl_head_title <- function(id, name) shiny::tagList(
+    with_tip(shiny::strong(t("Template")),
+             sprintf(t("Saved in spec/outputs/%s.yml as template: name and its args only."), id)),
+    shiny::code(.tpl_call_name(name)))
   # ... and the template's own card, above the steps (NULL: none)
   tpl_head_make <- function(id) {
     p <- shiny::isolate(rv$p)
-    tp <- .tpl_of(p, id)
+    tp <- .tpl_from(p, id)
     if (is.null(tp)) return(NULL)
+    if (is.null(tp$name)) return(bslib::card(class = "mb-2 border-primary", bslib::card_header(shiny::div(
+      class = "d-flex flex-wrap gap-2 align-items-center",
+      tpl_head_title(id, NULL), tpl_select(report_info(p, id)$type, NULL)))))
     prm_all <- .tpl_params(tp$name)
     args <- tp$args
     kind <- report_info(p, id)$type
@@ -1485,11 +1554,6 @@
       .tpl_refused_alert(refused, tpl_field_items(
         tp$name, intersect(refused$args, names(.tpl_shown(prm_all))), prm_all), t)
     } else tpl_missing_alert(tpl_missing_items(id, p))
-    others <- .tpl_list(kind, rv$study$path)$name
-    # (a template outside the study's series -- an old study's, which this
-    # tflspec still reads -- shown as the one chosen, greyed: not offered)
-    outside <- if (!tp$name %in% others) tp$name
-    others <- c(outside, others)
     # (what the report's template: holds that is no argument of the
     # template: kept as written and shown, tflspec stops on it -- #751)
     extra <- setdiff(names(args), names(prm_all))
@@ -1503,19 +1567,8 @@
       bslib::card_header(shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center",
         # (the name once, in the choice of template: #751 item 7)
-        with_tip(shiny::strong(t("Template")),
-                 sprintf(t("Saved in spec/outputs/%s.yml as template: name and its args only."), id)),
-        shiny::code(.tpl_call_name(tp$name)),
-        # (another template: chosen here, confirmed in a dialog)
-        shiny::tags$select(
-          class = "form-select form-select-sm ms-auto", style = "width: auto",
-          title = t("Change the template"),
-          onchange = "Shiny.setInputValue('tpl_switch', this.value, {priority: 'event'})",
-          lapply(others, function(n) shiny::tags$option(
-            value = n, selected = if (identical(n, tp$name)) NA,
-            disabled = if (identical(n, outside)) NA,
-            # (several templates: "a + b", 2-4-7-4)
-            if (grepl("+", n, fixed = TRUE)) .tpl_name_shown(n) else n))),
+        tpl_head_title(id, tp$name),
+        tpl_select(kind, tp$name),
         # (one way: the template's items written into the report as code;
         # a plain button, not an input)
         shiny::tags$button(
