@@ -141,6 +141,41 @@ test_that("tfl_runner_code(): a study with no programs still gives the head", {
   expect_true(".batch_needs <- list()" %in% code)
 })
 
+test_that("the runner picks reports by name in a study with no ARD program, or no report program", {
+  # a study of figures and listings alone: nothing makes an ARD
+  plan <- function(m, ...) {
+    env <- new.env()
+    eval(parse(text = tfl_runner_code(m)), env)
+    env$.batch_plan(c("ard", "tfl"), c(...))
+  }
+  m <- runner_manifest()
+  m$needs <- list()
+  m$unresolved <- character()
+  no_ard <- m
+  no_ard$programs$ard <- character()
+  no_ard$ard_outputs <- character()
+  for (name in c("T-2", "t_ae.R", "t_ae")) {
+    got <- plan(no_ard, name)$selected
+    expect_length(got$ard, 0L)
+    expect_identical(got$tfl, "programs/tfl/t_ae.R")
+  }
+  # (the whole study, one left out, a named batch: no missing value among them)
+  expect_identical(plan(no_ard)$selected, no_ard$programs)
+  left <- plan(no_ard, "--exclude=T-2")
+  expect_identical(left$selected$tfl, "programs/tfl/t_demo.R")
+  expect_identical(left$excluded, "programs/tfl/t_ae.R")
+  expect_identical(plan(no_ard, "--batch=main")$selected, no_ard$programs)
+  expect_error(plan(no_ard, "T-9"), "The name 'T-9' stands for no output.", fixed = TRUE)
+  no_tfl <- m
+  no_tfl$programs$tfl <- character()
+  no_tfl$report_ids <- character()
+  no_tfl$outputs <- list()
+  expect_identical(plan(no_tfl, "T-2")$selected$ard, "programs/ard/ard_t_ae.R")
+  # with both: the id, and each program's own name, as before
+  expect_identical(plan(m, "T-2")$selected, list(ard = "programs/ard/ard_t_ae.R", tfl = "programs/tfl/t_ae.R"))
+  expect_identical(plan(m, "ard_t_ae", "T-2")$selected$tfl, "programs/tfl/t_ae.R")
+})
+
 test_that("tfl_runner_code(): an empty element stays character()", {
   m <- runner_manifest()
   m$sets$none <- character()
