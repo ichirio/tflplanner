@@ -263,6 +263,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     stop(.pair_condition(tr("The installed tflspec does not read tflplanner's own sample study.", lang),
                          detail = conditionMessage(e), lang = lang))
   })
+  .rv_make_all(s)
   # (results that cannot be put in leave no study either)
   if (answer && run) .sample_place_results(s, src)
   made <- TRUE
