@@ -10,7 +10,7 @@
 # The items a rule set may name besides tflspec's report fields: report-list
 # facts of tflplanner, not report-sheet fields (D9)
 .toc_extra_items <- c("phase", "topline", "sap_no", "std_shell", "reference",
-                      "shell", "number")
+                      "shell", "number", "template")
 
 # The settings of a rule set (toc_rules' columns) and what a blank means
 .toc_rule_defaults <- list(
@@ -69,6 +69,10 @@
 #' header rows, phases, suffixes, Topline flag, shell sheet names, how the
 #' output id is made; a blank takes the default).  A workbook written
 #' before either reads as one set, `standard`, with the defaults.
+#'
+#' The item `template` is a column with the name of a template of the
+#' study's series for each report (`t_dm_baseline`, or with its series,
+#' `tflspec_v1/t_dm_baseline`): the report's first template ([toc_apply()]).
 #'
 #' * `toc_rules()`: every rule set, its settings with the defaults filled.
 #' * `toc_rule_set()`: one, by name.

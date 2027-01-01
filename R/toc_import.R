@@ -184,7 +184,8 @@ toc_title_offset <- function(x) {
 #'   line it will be), `kept` (the lines edited here the TOC did not
 #'   change: kept unless chosen), `info` (one row an item of a report's
 #'   information that differs: `output_id`, `name` (`"OUTPUT_LABEL"`,
-#'   `"OUTPUT_TITLE"`, `"OUTPUT_POPULATION"`, `"OUTPUT_SECTION"`), `now`,
+#'   `"OUTPUT_TITLE"`, `"OUTPUT_POPULATION"`, `"OUTPUT_SECTION"`,
+#'   `"REPORT_LABEL"`, `"TEMPLATE"` (added to a report with none)), `now`,
 #'   `toc`, `action` -- `"add"`, `"update"`, `"keep"` (edited or cleared
 #'   here, the TOC unchanged) or `"ask"`); and the `last` and
 #'   `title_offset` it was given.
@@ -213,6 +214,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   kept <- list()
   info <- list()
   printed <- .toc_printed(x)
+  templates <- .toc_templates(x, spec)
   status <- character()
   for (id in ids) {
     if (!id %in% have) {
@@ -240,7 +242,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     tn <- report_info(x, id)$type
     tt <- spec$report$type[match(id, spec$report$output_id)]
     if (.toc_type_differs(tn, tt, id %in% guessed)) changed <- TRUE
-    inf <- .toc_info_changes(x, spec, last, id, printed(id))
+    inf <- .toc_info_changes(x, spec, last, id, printed(id), templates)
     if (any(inf$action %in% c("add", "update", "ask"))) changed <- TRUE
     if (nrow(inf)) info[[length(info) + 1L]] <- inf
     status[[id]] <- if (changed) "changed" else "same"
@@ -290,8 +292,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # list's): a row an item, with `action` "add" (none here, and the TOC gives
 # another than the last time), "update" (here as the last TOC said), "keep"
 # (edited or cleared here, the TOC unchanged) or "ask" (edited here, and
-# changed in the TOC).  "keep" and "ask" stay unless chosen.
-.toc_info_changes <- function(x, spec, last, id, printed = character()) {
+# changed in the TOC).  "keep" and "ask" stay unless chosen.  With
+# `templates` (.toc_templates()), the template a report with none gets.
+.toc_info_changes <- function(x, spec, last, id, printed = character(), templates = NULL) {
   vals <- .toc_tokens(spec, id)
   items <- setdiff(names(.toc_token_items), "OUTPUT_SECTION")
   items <- c(items[vapply(items, function(k) .study_says(x, k), NA)], "OUTPUT_SECTION", "REPORT_LABEL")
@@ -329,7 +332,59 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     out[[length(out) + 1L]] <- data.frame(output_id = id, name = k, now = n_, toc = t_,
                                           action = a, stringsAsFactors = FALSE)
   }
+  tpl <- templates$template[templates$output_id == id]
+  if (length(tpl) && !is.na(tpl)) {
+    out[[length(out) + 1L]] <- data.frame(output_id = id, name = "TEMPLATE", now = NA_character_,
+                                          toc = tpl, action = "add", stringsAsFactors = FALSE)
+  }
   if (length(out)) do.call(rbind, out) else .toc_no_info()
+}
+
+# The type a new report of a TOC is added with: a table when none is said
+.toc_new_type <- function(type) if (is.na(type) || !type %in% report_types()) "table" else type
+
+# Whether a report has no template yet and one can be chosen for it (2-4-8-2)
+.toc_no_tpl <- function(x, id) {
+  tp <- .tpl_from(x, id)
+  !is.null(tp) && is.null(tp$name)
+}
+
+# What the template names a TOC gives (`attr(spec, "templates")`) are to the
+# reports with no template yet, new ones included: `template` the full name
+# "<series>/<template>" of the study's series, or NA and `why`: "series" (no
+# template of the series) or "kind" (one for another type of report).  A name
+# may be written without its series.
+.toc_templates <- function(x, spec) {
+  given <- attr(spec, "templates") %||% character()
+  ids <- as.character(names(given))
+  ids <- ids[vapply(ids, function(id) !id %in% output_ids(x) || .toc_no_tpl(x, id), NA)]
+  given <- as.character(given[ids])
+  # (the templates the report's template box offers)
+  tt <- if (length(ids)) .tpl_list(report_types(), x$spec$study$dir)
+  i <- match(given, tt$name)
+  i[is.na(i)] <- match(given[is.na(i)], sub("^.*/", "", tt$name))
+  type <- vapply(ids, function(id) {
+    if (id %in% output_ids(x)) report_info(x, id)$type else
+      .toc_new_type(spec$report$type[match(id, spec$report$output_id)])
+  }, "")
+  why <- rep(NA_character_, length(ids))
+  why[which(tt$kind[i] != type)] <- "kind"
+  why[is.na(i)] <- "series"
+  template <- as.character(tt$name[i])
+  template[!is.na(why)] <- NA_character_
+  data.frame(output_id = ids, given = given, template = template, why = why,
+             stringsAsFactors = FALSE)
+}
+
+# The lines that say which names of a TOC were not taken as templates
+# (.toc_templates()), one a reason; none when every name was
+.toc_no_template_lines <- function(d, t = identity) {
+  line <- function(why, msg) {
+    i <- which(d$why == why)
+    if (length(i)) sprintf(msg, paste(sprintf("%s (%s)", d$output_id[i], d$given[i]), collapse = ", "))
+  }
+  c(line("series", t("No such template, the report has none: %s.")),
+    line("kind", t("The template is for another type of report: %s.")))
 }
 
 # The tokens each report prints now, by its id: a value of its own, else the
@@ -634,6 +689,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' the report (`!unset`); a footnote equal to a template line is that line
 #' (blanks at the ends and case aside), not printed twice.  A report the TOC
 #' gives no footnote keeps its template's lines.
+#' A report with no template yet gets the one the TOC names for it (a
+#' template of the study's series, of the report's type): its first
+#' template.  One that has a template keeps its own.
 #'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
@@ -658,8 +716,11 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #'   (those deleted since are made again).
 #' @return The `tflplanner`, with attributes `made` (the analysis data
 #'   made), `set_moved` and `of_template` (the reports made from a template,
-#'   whose analysis data stay the template's), and `left` (`<report>: <data>`,
-#'   data of all subjects the report's set was not put on).
+#'   whose analysis data stay the template's), `left` (`<report>: <data>`,
+#'   data of all subjects the report's set was not put on), and `no_template`
+#'   (a data frame `output_id`, `given`, `template`, `why`: the reports left
+#'   without a template, the TOC's name being none of the study's series
+#'   (`"series"`) or for another type (`"kind"`)).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -685,9 +746,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   rep <- changes$reports
   # new reports
   for (id in rep$output_id[rep$status == "new"]) {
-    type <- if (id %in% names(types)) types[[id]] else
-      spec$report$type[match(id, spec$report$output_id)]
-    if (is.na(type) || !type %in% report_types()) type <- "table"
+    type <- .toc_new_type(if (id %in% names(types)) types[[id]] else
+      spec$report$type[match(id, spec$report$output_id)])
     # (its label, the TOC's first title text, is written with the report's
     # other information below; none: none, the Check says so)
     x <- add_output(x, id, type = type, at = "end")
@@ -720,26 +780,33 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # analysis data of a table's, kept to its set's subjects
   ds <- attr(spec, "datasets")
   ds <- ds[!is.na(names(ds)) & names(ds) %in% output_ids(x)]
+  new_ids <- rep$output_id[rep$status == "new"]
   if (length(ds)) {
     # (a report whose TOC names none: no key)
     x <- .set_toc_key(x, "datasets", lapply(ds, function(v) if (length(v <- .split_bar(v))) as.list(v)))
-    new_ids <- rep$output_id[rep$status == "new"]
     for (id in intersect(names(ds), new_ids)) {
       if (identical(report_info(x, id)$type, "listing")) x <- .toc_listing_data(x, id)
     }
-    if (isTRUE(make_data)) {
-      for (id in names(ds)) {
-        if (!id %in% new_ids && !isTRUE(again)) next
-        if (!identical(report_info(x, id)$type, "table")) next
-        # (a report made from a template: its data are the template's)
-        if (!is.null(.tpl_of(x, id))) {
-          of_tpl <- c(of_tpl, id)
-          next
-        }
-        x <- .ard_edit(x, id, function(x) .toc_make_data(x, id))
-        made <- c(made, attr(x, "made"))
-        attr(x, "made") <- NULL
+  }
+  # the template the TOC names, to a report with none: after its set and its
+  # dataset, which it keeps, and before the analysis data (a template's
+  # report has the template's)
+  templates <- .toc_templates(x, spec)
+  for (i in which(!is.na(templates$template))) {
+    x <- .spec_choose_template(x, templates$output_id[i], templates$template[i])
+  }
+  if (length(ds) && isTRUE(make_data)) {
+    for (id in names(ds)) {
+      if (!id %in% new_ids && !isTRUE(again)) next
+      if (!identical(report_info(x, id)$type, "table")) next
+      # (a report made from a template: its data are the template's)
+      if (!is.null(.tpl_of(x, id))) {
+        of_tpl <- c(of_tpl, id)
+        next
       }
+      x <- .ard_edit(x, id, function(x) .toc_make_data(x, id))
+      made <- c(made, attr(x, "made"))
+      attr(x, "made") <- NULL
     }
   }
   if (length(made)) attr(x, "made") <- unique(made)
@@ -803,6 +870,8 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   attr(x, "set_moved") <- if (nrow(moved)) moved
   attr(x, "of_template") <- if (length(of_tpl)) of_tpl
   attr(x, "left") <- if (length(left)) left
+  none <- templates[!is.na(templates$why), , drop = FALSE]
+  attr(x, "no_template") <- if (nrow(none)) none
   x
 }
 
@@ -1182,7 +1251,7 @@ toc_profile <- function(study) {
 
 # What an import by the rules adds to the record: shells.csv, profile.yml,
 # problems.csv and reports.csv (each report's phase, SAP number, standard
-# shell, reference and where it is in the TOC)
+# shell, reference, template name as given and where it is in the TOC)
 .toc_record_result <- function(dir, id, result, copies, originals, md5) {
   r <- result$reports
   # a report's shell is in the source of that name: its copy, its name as
@@ -1199,7 +1268,7 @@ toc_profile <- function(study) {
   utils::write.csv(p, file.path(dir, "problems.csv"), row.names = FALSE, na = "")
   ex <- data.frame(output_id = r$output_id, base_id = r$base_id,
                    phase = as.character(r$phase), sap_no = r$sap_no,
-                   std_shell = r$std_shell, reference = r$reference,
+                   std_shell = r$std_shell, reference = r$reference, template = r$template,
                    batches = r$batches, source = r$.source, sheet = r$.sheet,
                    row = as.character(r$.row), import_id = id, stringsAsFactors = FALSE)
   utils::write.csv(ex, file.path(dir, "reports.csv"), row.names = FALSE, na = "")

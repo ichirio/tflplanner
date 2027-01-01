@@ -26,6 +26,10 @@ output id is made; a blank takes the default).  A workbook written
 before either reads as one set, \code{standard}, with the defaults.
 }
 \details{
+The item \code{template} is a column with the name of a template of the
+study's series for each report (\code{t_dm_baseline}, or with its series,
+\code{tflspec_v1/t_dm_baseline}): the report's first template (\code{\link[=toc_apply]{toc_apply()}}).
+
 \itemize{
 \item \code{toc_rules()}: every rule set, its settings with the defaults filled.
 \item \code{toc_rule_set()}: one, by name.
