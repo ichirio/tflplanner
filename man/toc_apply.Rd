@@ -55,7 +55,7 @@ whose analysis data stay the template's), and \code{left} (\verb{<report>: <data
 data of all subjects the report's set was not put on).
 }
 \description{
-Adds the TOC's new reports (their type, program, file, note, titles and
+Adds the TOC's new reports (their type, program, file, titles and
 footnotes) and, for the reports already there, puts in what the TOC
 holds by the rule \code{\link[=toc_changes]{toc_changes()}} describes: a line added, updated or
 removed; one edited here and changed in the TOC only when \code{use_toc}
