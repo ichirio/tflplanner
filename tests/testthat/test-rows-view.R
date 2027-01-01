@@ -329,6 +329,31 @@ test_that("no function asks a planner for every report's rows to read the study'
                            "planner.R:   if (inherits(x, \"tflplanner\")) .rv_made(x$spec)$ids else x$outputs$output_id"), character())
 })
 
+test_that("a study made with its reports has the rows of them all in the file: the first check makes none", {
+  skip_on_cran()
+  skip_if_not(all(nzchar(.code_hash_rec$builds)), "a package without a build time keeps none")
+  s <- rv_sample()
+  f <- .rv_file(.rv_made(s$planner$spec))
+  unlink(f)
+  for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  .rv_make_all(s)
+  for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  expect_identical(rv_converted(study_review(s, data = "none", ard = FALSE, lang = "en")), 0L)
+  # (without the file, in whatever order the groups are asked: a template's items are
+  # filled in once a report)
+  forget_rows()
+  real <- .sheets_expand
+  filled <- character()
+  testthat::local_mocked_bindings(.sheets_expand = function(study, outputs) {
+    filled <<- c(filled, names(outputs))
+    real(study, outputs)
+  })
+  for (g in c("content", "report", "ard", "listing")) .rv_reports(.rv_made(s$planner$spec), output_ids(s$planner), g)
+  expect_identical(anyDuplicated(filled), 0L)
+  # (the makers of such studies do it)
+  expect_true(all(vapply(list(.sample_make, .make_big_study), function(f) ".rv_make_all" %in% all.names(body(f)), NA)))
+})
+
 test_that("the reports' rows are kept for the next R session: none is made again, a changed report alone, all by another maker", {
   skip_on_cran()
   skip_if_not(all(nzchar(.code_hash_rec$builds)), "a package without a build time keeps none")

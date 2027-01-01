@@ -288,30 +288,35 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     kept <- .rv_found(m, ids)
     old <- without(groups)
   }
-  first <- without(intersect(groups, .rv_first))
+  # (one that has some of them already is not made with others, .rv_together())
+  first <- Filter(function(id) !any(.rv_first %in% names(kept[[id]]$groups)), without(intersect(groups, .rv_first)))
   slow <- if ("content" %in% groups) without("content")
   # (the files of the series are looked at once for all)
   if (length(old) > 1L && tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
+  # the definitions of `some` with their templates' items filled in, each once
+  full <- function(some, study) {
+    new <- some[vapply(some, function(id) is.null(kept[[id]]$full), NA)]
+    if (length(new)) {
+      x <- .sheets_expand(study, outputs[new])
+      for (id in new) kept[[id]]$full <<- x[id]
+    }
+    unlist(lapply(unname(kept[some]), `[[`, "full"), recursive = FALSE)
+  }
   # (.spec_study_lean(): a template report's study is another)
   if (length(first) > 1L) for (some in split(first, vapply(outputs[first], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
-    full <- .sheets_expand(study, outputs[some])
-    x <- .rv_together(study, full)
-    for (id in some) {
-      kept[[id]]$full <- full[id]
-      kept[[id]]$groups[names(x[[id]])] <- x[[id]]
-    }
+    x <- .rv_together(study, full(some, study))
+    for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
   # (the table sheets of many, as a check of the study asks: together too)
   if (length(slow) > 1L) for (some in split(slow, vapply(outputs[slow], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
-    for (id in some) if (is.null(kept[[id]]$full)) kept[[id]]$full <- .sheets_expand(study, outputs[id])
-    x <- .rv_together(study, unlist(lapply(unname(kept[some]), `[[`, "full"), recursive = FALSE), "content")
+    x <- .rv_together(study, full(some, study), "content")
     for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
   for (id in without(groups)) {
     study <- .spec_study_lean(m$spec$study, outputs[id])
-    if (is.null(kept[[id]]$full)) kept[[id]]$full <- .sheets_expand(study, outputs[id])
+    full(id, study)
     for (g in setdiff(groups, names(kept[[id]]$groups))) {
       x <- .rv_tried(.rv_convert(study, kept[[id]]$full, g)[[id]][[g]])
       # (a report whose row cannot be made is on the list all the same)
@@ -361,10 +366,11 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   file.path(tflplanner_home(), "cache", "rows", paste0(.code_hash_md5(dir), ".rds"))
 }
 # (.with_study_catalogs() sets these two for a check, from the study's copy of its
-# series, which is in the key)
+# series, which is in the key; the company's series folder is there by its files,
+# and a session that names its home later has another text here)
 .rv_maker <- function() {
   env <- .maker_env()
-  env$options[c("tflspec.ard_methods", "tflspec.ard_statistics")] <- NULL
+  env$options[c("tflspec.ard_methods", "tflspec.ard_statistics", "tflspec.series_dir")] <- NULL
   env
 }
 # Is `x`, as read from the file, what .rv_write_file() writes for this definition and
@@ -409,6 +415,13 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   }, error = function(e) FALSE, warning = function(w) FALSE)
   if (!ok) unlink(tmp)
   invisible()
+}
+
+# A study made with many reports at once: all their rows, for the first check of the
+# next session (37 reports: four seconds of it).  A person's save does not wait for them
+.rv_make_all <- function(study) {
+  m <- .rv_made(study$planner$spec)
+  invisible(.rv_reports(m, m$ids))
 }
 
 # Frames one under the other, by column: `empty` gives the first columns, a
