@@ -205,7 +205,7 @@
               if (!.is_blank(u$variables[1L])) paste0("variables = ", .vars(u$variables[1L])),
               if (!.is_blank(u$args[1L])) u$args[1L]), collapse = ", ")
     } else "by = ARM, variables = AGE"
-    dch <- .an_data_choices(rv$p$ard$datasets$dataset, rv$p$ard$populations, now = data_now,
+    dch <- .an_data_choices(.study_rows(rv$p, "datasets")$dataset, .study_rows(rv$p, "populations"), now = data_now,
                              words = data_words_list(), counts = data_counts())
     ch <- c(stats::setNames("__cards__", t("cards' example data (cards::ADSL)")), dch[dch != ""])
     if (!nzchar(data_now)) data_now <- "__cards__"

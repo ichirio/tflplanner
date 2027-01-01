@@ -47,7 +47,7 @@
 .set_list_order <- function(p, ids) {
   e <- .toc_entries(p)
   # safe: only the order of the reports is read
-  known <- intersect(p$outputs$output_id, names(e))
+  known <- intersect(output_ids(p), names(e))
   toc <- .toc_take(list(outputs = e), list(outputs = e[known]), list(outputs = e[union(intersect(ids, known), known)]))
   .spec_set_toc(p, toc$outputs)
 }

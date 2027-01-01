@@ -401,7 +401,7 @@
   toc_pops <- shiny::reactive({
     res <- toc_result()
     if (inherits(res, "error") || !.toc_has_item(res, "population") || !nrow(res$reports)) return(NULL)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     adsl <- tryCatch(an_data(po$dataset[1L] %||% tflspec::.subject_data()), error = function(e) NULL)
     tryCatch(toc_populations(rv$p, res$reports, data = adsl), error = function(e) NULL)
   })

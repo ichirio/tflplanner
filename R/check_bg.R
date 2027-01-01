@@ -49,7 +49,7 @@
                           every = 1) {
   .review_bg_in(job, {
     p <- job$study$planner
-    ids <- p$outputs$output_id
+    ids <- output_ids(p)
     # (its files do not read: the review's rows are all there is)
     if (isTRUE(p$spec$unread)) {
       give(list(n = job$n, path = job$study$path, total = 0L, left = 0L, done = c(ids, ".study")))
@@ -278,7 +278,7 @@
 # The study's data files, their sizes and times (nothing is read)
 .data_stamps <- function(study) {
   # safe: the data's catalog, read alone
-  f <- study$planner$ard$datasets$path
+  f <- .study_rows(study$planner, "datasets")$path
   i <- file.info(.data_file(study$path, f[!is.na(f) & nzchar(f)]), extra_cols = FALSE)
   list(i$size, as.numeric(i$mtime))
 }

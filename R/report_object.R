@@ -66,7 +66,7 @@
 
 # The reports made from a template
 .tpl_report_ids <- function(x) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   ids[vapply(ids, function(id) !is.null(.tpl_of(x, id)), NA)]
 }
 

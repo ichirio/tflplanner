@@ -655,8 +655,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   if (!nrow(b) || !length(ids)) return(x)
   have <- x$outputs$batches %||% rep(NA_character_, nrow(x$outputs))
   sets <- list()
-  for (id in intersect(ids, x$outputs$output_id)) {
-    i <- match(id, x$outputs$output_id)
+  for (id in intersect(ids, output_ids(x))) {
+    i <- match(id, output_ids(x))
     if (!is.na(have[i]) && nzchar(have[i])) next
     n <- b$batch[b$output_id == id]
     n <- n[vapply(n, function(v) !inherits(tryCatch(.check_batch_name(v), error = function(e) e), "error"), NA)]

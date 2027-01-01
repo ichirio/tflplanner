@@ -345,7 +345,7 @@ new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
 #' @export
 print.tflplanner <- function(x, ...) {
   cat("<tflplanner> ", nrow(x$outputs), " report(s)", sep = "")
-  if (nrow(x$outputs)) cat(":", paste(x$outputs$output_id, collapse = ", "))
+  if (nrow(x$outputs)) cat(":", paste(output_ids(x), collapse = ", "))
   cat("\n")
   invisible(x)
 }
@@ -359,7 +359,10 @@ print.tflplanner <- function(x, ...) {
 #' x <- add_output(x, "F-14-2-1", type = "figure")
 #' output_ids(x)
 #' @export
-output_ids <- function(x) x$outputs$output_id
+output_ids <- function(x) {
+  # (a planner's without a row made)
+  if (inherits(x, "tflplanner")) .rv_made(x$spec)$ids else x$outputs$output_id
+}
 
 # ---------------------------------------------------------------- reading
 
@@ -402,7 +405,7 @@ output_ids <- function(x) x$outputs$output_id
 # NA when the ID is free: one the TOC plans (an entry, no file yet) is, in
 # the TOC's own letters.
 .id_taken <- function(x, id, except = NULL) {
-  have <- as.character(x$outputs$output_id)
+  have <- as.character(output_ids(x))
   planned <- setdiff(.toc_ids(x$spec$study$toc$outputs), c(have, trimws(id)))
   have <- setdiff(c(have, planned), except)
   hit <- have[!is.na(have) & tolower(have) == tolower(trimws(id))]
@@ -414,7 +417,7 @@ output_ids <- function(x) x$outputs$output_id
   hit <- .id_taken(x, id, except)
   if (is.na(hit)) return(invisible(id))
   # safe: only which reports there are is read
-  if (!hit %in% x$outputs$output_id) .stop_said(.id_planned_msg, id, hit)
+  if (!hit %in% output_ids(x)) .stop_said(.id_planned_msg, id, hit)
   kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
   kind <- .type_labels[[kind]] %||% kind
   stop(if (identical(hit, id)) {
@@ -513,7 +516,7 @@ add_output <- function(x, output_id, description = NA_character_,
   if (!.is_blank(population)) x <- set_report_population(x, id, population)
   # (`at = "end"`: after the others)
   # safe: only the order of the reports is read
-  if (identical(at, "end")) .set_list_order(x, c(setdiff(x$outputs$output_id, id), id)) else x
+  if (identical(at, "end")) .set_list_order(x, c(setdiff(output_ids(x), id), id)) else x
 }
 
 # The templates of a new report that names none: the page of the study's series and,
@@ -525,7 +528,7 @@ add_output <- function(x, output_id, description = NA_character_,
 #' @rdname add_output
 #' @export
 sort_outputs <- function(x) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   to <- .natural_order(ids)
   if (identical(ids, to)) x else .set_list_order(x, to)
 }

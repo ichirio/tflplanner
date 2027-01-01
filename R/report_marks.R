@@ -13,7 +13,7 @@
   lay <- study_layout()
   dirs <- unique(c(dirname(lay[["programs_tfl"]]), lay[["spec"]], lay[["logs_preview"]], lay[["tfl"]]))
   # safe: only read: the files a mark depends on
-  own <- study$planner$ard$study
+  own <- .study_rows(study$planner, "study")
   own <- if (is.data.frame(own) && all(c("key", "value") %in% names(own))) {
     unlist(lapply(own$value[own$key %in% "source" & !is.na(own$value)], .split_bar))
   }
@@ -46,7 +46,7 @@
   p <- study$planner
   lay <- study_layout()
   # safe: only which reports there are is read
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   own <- function(f) {
     name <- sub("[.][^.]*$", "", basename(f))
     for (id in ids[ids %in% c(name, sub("^ard_", "", name))]) {
@@ -113,7 +113,7 @@
   end <- proc.time()[["elapsed"]] + secs
   p <- study$planner
   # safe: only which reports there are is read
-  all <- p$outputs$output_id
+  all <- output_ids(p)
   ver <- list(ver, study$meta, .marks_outside())
   files <- .marks_files(study)
   # (the programs as they were source the same files)
@@ -222,7 +222,7 @@
   run <- read(.report_run_light(study, ids))
   p <- study$planner
   # safe: only which reports there are is read
-  every <- length(ids) && identical(ids, p$outputs$output_id)
+  every <- length(ids) && identical(ids, output_ids(p))
   if (every || .report_facts_same(p)) {
     d <- .report_facts_kept(p)
     d <- d[match(ids, d$output_id), , drop = FALSE]

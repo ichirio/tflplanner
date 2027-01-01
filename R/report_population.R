@@ -58,7 +58,7 @@ report_population <- function(x, output_id) {
 # spec/data.yml; a planner with no YAML spec), or a tflspec without the
 # helper, has sets that are not known: the sheet's rows, as before.
 .study_set_rows <- function(p) {
-  po <- p$ard$populations
+  po <- .study_rows(p, "populations")
   if (is.null(po) || !nrow(po)) {
     po <- data.frame(population_id = character(), dataset = character(), where = character(),
                      stringsAsFactors = FALSE)
@@ -93,7 +93,7 @@ report_population <- function(x, output_id) {
 # standards' (their populations sheet's note), else the label of its flag in `data` (SAFFL: "Safety
 # Population Flag"), else its id
 .pop_label <- function(x, pop, data = NULL) {
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   k <- match(pop, po$population_id)
   if (is.na(k)) return(pop)
   # the sheet's own label first, then the company standards' note
@@ -122,7 +122,7 @@ report_population <- function(x, output_id) {
 # its dataset, its set, nothing else), else adsl_<set> is added.  The planner
 # with it; attr "data_id" its name, "added" TRUE when it was made.
 .ensure_pop_adata <- function(x, output_id, pop) {
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   k <- match(pop, po$population_id)
   if (is.na(k)) stop("No population '", pop, "'.", call. = FALSE)
   from <- po$dataset[k]
@@ -215,10 +215,10 @@ report_population <- function(x, output_id) {
   a <- x$ard$analyses
   a <- a[!is.na(a$output_id) & a$output_id == output_id, , drop = FALSE]
   used <- if (nrow(a)) unique(vapply(seq_len(nrow(a)), function(i)
-    .an_data_name(a$dataset[i], a$population_id[i], x$ard$populations), "")) else character()
-  ds <- x$ard$datasets$dataset
+    .an_data_name(a$dataset[i], a$population_id[i], .study_rows(x, "populations")), "")) else character()
+  ds <- .study_rows(x, "datasets")$dataset
   subs <- as.vector(outer(paste0(rn(ds), "_sub"), c("", 2:9), paste0))
-  c(rn(ds), paste0("pop_", rn(x$ard$populations$population_id)), subs,
+  c(rn(ds), paste0("pop_", rn(.study_rows(x, "populations")$population_id)), subs,
     used, .adata_rows(x, output_id)$data_id, "data", "population", "ard", "ards", "status")
 }
 
@@ -247,7 +247,7 @@ report_population <- function(x, output_id) {
   if (.is_blank(text)) return(NA_character_)
   norm <- function(v) gsub("\\s+", " ", trimws(tolower(v)))
   w <- norm(text)
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   ids <- po$population_id[!is.na(po$population_id)]
   if (!length(ids)) return(NA_character_)
   hit <- ids[norm(ids) == w]
@@ -496,7 +496,7 @@ set_report_population <- function(x, output_id, population) {
 # put on its subjects' rows; what reads them follows.  Attribute `left`: a
 # report's of none, its data of all subjects that take theirs from no row.
 .report_set_on_rows <- function(x, output_id, population) {
-  if (!population %in% x$ard$populations$population_id) return(NULL)
+  if (!population %in% .study_rows(x, "populations")$population_id) return(NULL)
   was <- x$spec$outputs[[output_id]]
   if (is.null(was)) return(NULL)
   # (a listing's data are in its file, not among the rows' analysis data)
@@ -526,7 +526,7 @@ set_report_population <- function(x, output_id, population) {
   x <- .spec_set_report(x, output_id, o)
   d <- .adata_rows(x, output_id)
   all <- .is_blank_v(d$population_id) & .is_blank_v(d$subjects_in) & !d$from %in% d$data_id
-  sets <- .o_analysis_sets(o, x$ard$populations$population_id)
+  sets <- .o_analysis_sets(o, .study_rows(x, "populations")$population_id)
   attr(x, "left") <- if (is.na(old)) c(d$data_id[all], unique(names(sets)[sets != population]))
   x
 }
@@ -605,7 +605,7 @@ set_report_population <- function(x, output_id, population) {
     }
     # (without one of its own: the template's default, if the study has it)
     d <- .o_population(.o_write_set(o, NA, study), study)
-    if (!is.na(d) && !d %in% x$ard$populations$population_id) {
+    if (!is.na(d) && !d %in% .study_rows(x, "populations")$population_id) {
       .stop_said(paste0("With none, the template of report %s takes the analysis set %s, which the study does not have. ",
                         "Choose a set of the study."), id, d)
     }
@@ -613,7 +613,7 @@ set_report_population <- function(x, output_id, population) {
   }
   v <- .o_data_sets(o)
   v <- v[!is.na(v)]
-  an <- .o_analysis_sets(o, x$ard$populations$population_id)
+  an <- .o_analysis_sets(o, .study_rows(x, "populations")$population_id)
   mine <- unique(c(names(v)[v == old], names(an)[an == old]))
   if (length(mine) > 1L) {
     .stop_said(paste0("Report %s has its analysis set in more than one place (%s). Taken off here, where it belongs ",
@@ -639,7 +639,7 @@ set_report_population <- function(x, output_id, population) {
 .report_set_view <- function(x, output_id, population) {
   if (!output_id %in% output_ids(x)) stop("No report '", output_id, "'.", call. = FALSE)
   new <- if (.is_blank(population)) NA_character_ else population
-  if (!is.na(new) && !new %in% x$ard$populations$population_id) {
+  if (!is.na(new) && !new %in% .study_rows(x, "populations")$population_id) {
     stop("No population '", new, "' in the study.", call. = FALSE)
   }
   old <- report_population(x, output_id)

@@ -18,7 +18,7 @@
   p <- .study_field_tokens_out(study$planner)
   root <- study$path
   lay <- study_layout()
-  ids <- intersect(ids, p$outputs$output_id)
+  ids <- intersect(ids, output_ids(p))
   behind <- list()
   ard_of <- stats::setNames(ids, vapply(ids, .ard_prog_name, ""))
   look <- function(code, f, state = .ard_program_state(code, f), def = NULL, id = NULL) {

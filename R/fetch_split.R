@@ -7,7 +7,7 @@
 # error of the reading is the one it stops with.
 .fetch_ard_start <- function(study, output_id, timeout = 300, home = tflplanner_home(), make = TRUE) {
   p <- study$planner
-  o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
+  o <- p$outputs[output_ids(p) == output_id, , drop = FALSE]
   # its data step's own code (its datasets and its ARD read first), or the
   # ARD its definition makes
   ard_code <- if (.is_code_step(p, output_id, "data")) {

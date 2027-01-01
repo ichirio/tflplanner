@@ -49,7 +49,7 @@
   ard_cols <- new.env()
   data_columns <- function() {
     if (!has_study()) return(character())
-    ds <- rv$p$ard$datasets
+    ds <- .study_rows(rv$p, "datasets")
     unique(unlist(lapply(ds$path[!is.na(ds$path)], function(pth) {
       f <- .data_file(rv$study$path, pth)
       if (!file.exists(f)) return(NULL)
@@ -72,8 +72,8 @@
         output_id = output_ids(p),
         method = c(.std_ard_methods()$method, ard_functions()),
         data = p$ard$analysis_data$data_id,
-        dataset = p$ard$datasets$dataset,
-        population_id = p$ard$populations$population_id,
+        dataset = .study_rows(p, "datasets")$dataset,
+        population_id = .study_rows(p, "populations")$population_id,
         # (tflspec B-5: the object an item reads: an analysis data, a named
         # item or a dataset)
         from = .ard_from_choices(p$ard),
@@ -81,17 +81,17 @@
         # (tflspec >= 0.0.24.9186: yes, the variables the data lack skipped)
         optional = c("yes", "no"),
         denominator = c("population", "row", "column", "cell",
-                        p$ard$populations$population_id,
-                        p$ard$datasets$dataset,
+                        .study_rows(p, "populations")$population_id,
+                        .study_rows(p, "datasets")$dataset,
                         p$ard$analysis_data$data_id)),
       datasets = list(path = if (has_study()) {
         f <- study_files(rv$study, "data")
         file.path(f$folder, f$file)
       }),
-      populations = list(dataset = p$ard$datasets$dataset),
+      populations = list(dataset = .study_rows(p, "datasets")$dataset),
       analysis_data = list(
-        from = c(p$ard$datasets$dataset, p$ard$analysis_data$data_id),
-        population_id = p$ard$populations$population_id,
+        from = c(.study_rows(p, "datasets")$dataset, p$ard$analysis_data$data_id),
+        population_id = .study_rows(p, "populations")$population_id,
         subjects_in = c(p$ard$analysis_data$data_id, "none")),
       study = list(key = c("id", "source")),
       list())
@@ -343,7 +343,7 @@
   # the data an analysis reads, as one choice: a dataset and an analysis
   # set ("<dataset>|<population_id>"), named as the program names it
   data_choices <- function(r) {
-    ch <- .an_data_choices(rv$p$ard$datasets$dataset, rv$p$ard$populations,
+    ch <- .an_data_choices(.study_rows(rv$p, "datasets")$dataset, .study_rows(rv$p, "populations"),
                            now = .an_data_value_row(r),
                            words = data_words_list(), counts = shiny::isolate(data_counts()),
                            adata = .adata_rows(rv$p, ard_target()), first = .adata_of_report(rv$p, ard_target()),
@@ -351,7 +351,7 @@
     # a dataset x analysis set that a plain analysis data of the report is
     # too: the analysis data is its one line
     ch <- .an_data_drop_same(ch, .an_data_value_row(r), .adata_rows(rv$p, ard_target()),
-                             rv$p$ard$populations, data_words_list()$groups[[3L]])
+                             .study_rows(rv$p, "populations"), data_words_list()$groups[[3L]])
     # on an analysis data: the analysis data only (a dataset x analysis set
     # stays for an analysis that reads one)
     if (is.list(ch) && startsWith(.an_data_value_row(r), "@")) ch[[length(ch)]] <- NULL
@@ -374,9 +374,9 @@
     shiny::req(has_study())
     ad <- .adata_rows(rv$p, ard_target())
     if (!nrow(ad)) return(character())
-    ds <- rv$p$ard$datasets
+    ds <- .study_rows(rv$p, "datasets")
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
-    key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(rv$p$ard$populations),
+    key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(.study_rows(rv$p, "populations")),
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
     if (!identical(ard_cols[["adata_key"]], key)) {
       w <- adata_count_words
@@ -391,8 +391,8 @@
   # catalog, the analysis sets or a data file changes
   data_counts <- shiny::reactive({
     shiny::req(has_study())
-    ds <- rv$p$ard$datasets
-    po <- rv$p$ard$populations
+    ds <- .study_rows(rv$p, "datasets")
+    po <- .study_rows(rv$p, "populations")
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
     key <- paste(c(rv$study$path, ds$dataset, ds$path, po$population_id, po$dataset, po$where,
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
@@ -525,7 +525,7 @@
   }
   # a dataset's data (for the choices), read once per file version
   an_data <- function(ds) {
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     pth <- d$path[match(ds, d$dataset)]
     if (!length(pth) || is.na(pth)) return(NULL)
     f <- .data_file(rv$study$path, pth)
@@ -540,7 +540,7 @@
   # the data an analysis reads: its own, else its analysis set's
   an_dataset <- function(ds, pop) {
     if (!is.null(ds) && !is.na(ds) && nzchar(ds)) return(ds)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     po$dataset[match(pop %||% NA_character_, po$population_id)]
   }
   # what a percentage may be of: the method's own default, the analysis
@@ -582,9 +582,9 @@
   st_key <- .changed_only(function() {
     tg <- ard_target()
     p <- rv$p
-    list(tg, has_study(), st_rows(), p$ard$datasets, p$ard$populations,
+    list(tg, has_study(), st_rows(), .study_rows(p, "datasets"), .study_rows(p, "populations"),
          if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
-         tg %in% p$outputs$output_id)
+         tg %in% output_ids(p))
   })
   output$ard_stat_ui <- shiny::renderUI({
     st_key()
@@ -641,7 +641,7 @@
     inside <- role == "inside"
     shiny::tagList(
       if (inside) stack_inside_note(r),
-      if (!tg %in% rv$p$outputs$output_id) shiny::div(
+      if (!tg %in% output_ids(rv$p)) shiny::div(
         class = "alert alert-info py-1 small",
         sprintf(t("%s is not a report yet: add it to the Report list to make its table."), tg)),
       shiny::h6(class = "mb-1", `data-an` = r$analysis_id, with_tip(

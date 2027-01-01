@@ -85,7 +85,7 @@
     lf_type(if (is.null(id)) "none" else report_info(rv$p, id)$type)
   }, priority = 10000)
   catalog <- shiny::reactive({
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     d[!is.na(d$dataset), , drop = FALSE]
   })
   dataset_columns <- function(ds) {
@@ -318,7 +318,7 @@
   # the condition) in the data step, the rest (type, rows per page,
   # code lists, order) in Content.  One reactive makes both, so the inputs
   # are drawn together (their ids share the counter) and read together.
-  lf_datasets <- p_part(function(p) p$ard$datasets$dataset)
+  lf_datasets <- p_part(function(p) .study_rows(p, "datasets")$dataset)
   lf_form_parts <- shiny::reactive({
     rv$ver
     lf_datasets()

@@ -306,7 +306,7 @@
   # it: not offered -- a flag that is an analysis set is registered in the
   # study first (#868, codex review 9).  NULL when there are none.
   tpl_flags_text <- function() {
-    fl <- .tpl_flags_undefined(tpl_data()[[tflspec::.subject_data()]], rv$p$ard$populations)
+    fl <- .tpl_flags_undefined(tpl_data()[[tflspec::.subject_data()]], .study_rows(rv$p, "populations"))
     if (!length(fl)) return(NULL)
     sprintf(t("ADSL's Y/N flags %s are not study populations: a flag that is a real analysis set is registered as a study population (spec/data.yml populations) first, then chosen here."),
             paste(fl, collapse = ", "))
@@ -973,7 +973,7 @@
     defs <- .dcard_defs()
     if (is.null(st) || is.null(defs)) return(NULL)
     d <- tpl_data()
-    ds <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
+    ds <- sort(unique(c(names(d), toupper(stats::na.omit(.study_rows(rv$p, "datasets")$dataset)))))
     pops <- as.character(.study_set_rows(rv$p)$population_id)
     tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
     tpl_dc_observe_add(.dcard_kinds(defs))
@@ -1340,7 +1340,7 @@
       refused = refused, filled = filled, when = .tpl_conditions(p, id, part),
       data = tpl_data(), sets = .study_set_rows(p),
       # safe: the study's datasets only read, to tell whether they are others
-      datasets = p$ard$datasets)
+      datasets = .study_rows(p, "datasets"))
     # (the arguments typed since the card was: several, when edits came in one flush)
     typed <- unique(made$typed)
     if (length(typed) && part != "data" && all(typed %in% names(prm))) {

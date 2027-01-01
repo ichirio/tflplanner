@@ -106,7 +106,7 @@
       told <- setup(at, ds)
       if (identical(told, "unknown")) return(told)
       # (its rework is the report's own code: a dataset it names is read)
-      own <- p$outputs$process_code[match(id, p$outputs$output_id)]
+      own <- p$outputs$process_code[match(id, output_ids(p))]
       own <- if (!is.na(own)) tolower(unlist(regmatches(own, gregexpr("[A-Za-z][A-Za-z0-9_]*", own))))
       .setup_code_for(told, c(ds, own), once("series data", .series_named_data(root)))
     },

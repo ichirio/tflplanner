@@ -56,7 +56,7 @@ export_ars <- function(study, dir, profile = c("cdisc", "siera")) {
     columns = if (profile == "siera") .ars_columns(study, a))
   ck <- suppressMessages(tflspec::tfl_check_ars(ars))
   un <- tflspec::tfl_ars_unmapped(ars)
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   # the outputs siera cannot run (fewer than three analyses, an analysis
   # without a grouping, a grouping on a derived column): left out of the
   # siera file, each with why -- a limit of siera, not a fault of the

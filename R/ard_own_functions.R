@@ -104,7 +104,7 @@ use_company_ard_function <- function(study, name, home = tflplanner_home()) {
     # what was copied, to tell later which side changed
     .record_copied(study, name, file.path(.own_fun_dir(home), own$file[i]))
   }
-  st <- study$planner$ard$study
+  st <- .study_rows(study$planner, "study")
   k <- match("source", st$key)
   have <- if (is.na(k)) character() else .split_bar(st$value[k])
   if (!rel %in% have) {
