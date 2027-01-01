@@ -3,15 +3,11 @@
 # study's own files are never written.
 
 tr_id <- "T-14-1-3"
-# (one copy of the sample study for the file; each test starts without trial/)
-tr_held <- new.env()
-tr_study <- function() {
-  if (is.null(tr_held$id)) {
-    tr_held$id <- suppressMessages(sample_study_copy())$meta$study_id
-  }
-  s <- suppressMessages(open_study(tr_held$id))
-  unlink(file.path(s$path, "trial"), recursive = TRUE, force = TRUE)
-  s
+# (a home and a copy of the sample study of its own for each test: what
+# another test file leaves in its worker is not in the way)
+tr_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
 }
 tr_wait <- function(s, id = tr_id, secs = 240) {
   t0 <- Sys.time()

@@ -2,14 +2,9 @@
 # the official run's, byte for byte but for the time stamp and the program's
 # path in the footer; its ARD file is the run's.
 
-tro_held <- new.env()
-tro_study <- function() {
-  if (is.null(tro_held$id)) {
-    tro_held$id <- suppressMessages(sample_study_copy())$meta$study_id
-  }
-  s <- suppressMessages(open_study(tro_held$id))
-  unlink(file.path(s$path, "trial"), recursive = TRUE, force = TRUE)
-  s
+tro_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
 }
 tro_wait <- function(s, id, secs = 300) {
   t0 <- Sys.time()

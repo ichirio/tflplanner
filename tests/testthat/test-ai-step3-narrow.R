@@ -33,7 +33,14 @@ test_that("step 3's table has its buttons in one column that does not break and 
 })
 
 test_that("the word WARNING as text has one colour: text-warning-emphasis (dots keep the plain class)", {
-  src <- function(f) paste(readLines(testthat::test_path("..", "..", "R", f), warn = FALSE), collapse = "\n")
+  # (each file's one function; an installed package has no R/ sources: the
+  # function as the namespace has it, its lines joined)
+  src <- function(f) {
+    path <- testthat::test_path("..", "..", "R", f)
+    if (file.exists(path)) return(paste(readLines(path, warn = FALSE), collapse = "\n"))
+    fn <- get(paste0(".", sub("[.]R$", "", f)), envir = asNamespace("tflplanner"))
+    gsub("\\s+", " ", paste(deparse(fn, width.cutoff = 500L), collapse = " "))
+  }
   expect_match(src("srv_ard_own.R"), 'warning = "text-warning-emphasis"', fixed = TRUE)
   expect_match(src("srv_double.R"), '"text-danger" else "text-warning-emphasis"', fixed = TRUE)
   expect_match(src("srv_ard_data.R"), '"text-danger" else "text-warning-emphasis"', fixed = TRUE)

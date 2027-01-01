@@ -244,8 +244,8 @@ test_that("a program that stops: the step it stopped in is named, with its log",
   tb_clean(id)
   s <- open_study(id)
   user <- file.path(s$path, "programs", "study_user.R")
+  # (not put back: the study is this test's own, gone with its home)
   was <- if (file.exists(user)) readLines(user)
-  withr::defer(if (is.null(was)) unlink(user) else writeLines(was, user))
   # (the study's own code, stopping in a trial's folder only: in the table's
   # content, then before any step)
   writeLines(c(was, "if (grepl(\"/trial/\", getwd(), fixed = TRUE)) plan_labels <- function(...) stop(\"no such column\")"), user)
