@@ -617,6 +617,22 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
   paste(paste(unname(tools::md5sum(st)), collapse = "+"), "", sep = "|")
 }
 
+# The setup files as the screen counts them: each by its md5, study_setup.R as the app
+# wrote it by its name alone.  What is in that one is the study's definition, counted
+# by who asks, and the datasets the study's reports read: another report's, saved, are
+# no change of this one.
+.setup_own_print <- function(root) {
+  f <- .study_setup_present(root)
+  md5 <- .md5_kept(f)
+  at <- match("setup", names(f))
+  if (!is.na(at)) {
+    key <- paste("as written", md5[at])
+    if (is.null(.code_file_cache[[key]])) .code_file_cache[[key]] <- !is.na(.program_file_hash(f[[at]]))
+    if (.code_file_cache[[key]]) md5[at] <- "as written"
+  }
+  paste(names(f), md5)
+}
+
 # The series' R files study_setup.R's record_report() counts, in its order:
 # for each study copy of a series it names there
 # (`file.path(path_spec, "series", "<series>", "R")`), the copy's R files,

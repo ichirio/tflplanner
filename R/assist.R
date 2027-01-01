@@ -359,7 +359,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   ds <- .study_rows(p, "datasets")$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
-  list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
+  list(sp$outputs[[id]], toc, st, p$setup, .setup_own_print(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
        if (identical(src$kind, "table")) .ard_print(study, src$id))
 }
 
