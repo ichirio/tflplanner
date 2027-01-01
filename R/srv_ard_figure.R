@@ -87,7 +87,7 @@
     k <- input$fig_ard_kind
     if (identical(k, src$kind)) return()
     if (identical(k, "table")) {
-      o <- rv$p$outputs$output_id
+      o <- output_ids(rv$p)
       tabs <- o[vapply(o, function(x) identical(report_info(rv$p, x)$type, "table"), NA)]
       if (!length(tabs)) {
         shiny::showNotification(t("The study has no table yet."), type = "warning")

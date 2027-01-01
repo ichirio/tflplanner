@@ -93,7 +93,7 @@ report_info <- function(x, output_id) {
     table = {
       a <- x$ard$analyses
       a <- a[!is.na(a$output_id) & a$output_id == output_id, , drop = FALSE]
-      po <- x$ard$populations
+      po <- .study_rows(x, "populations")
       pop_ds <- po$dataset[match(a$population_id, po$population_id)]
       # one that reads an analysis data: the datasets it is made from
       ad <- .adata_rows(x, output_id)
@@ -109,7 +109,7 @@ report_info <- function(x, output_id) {
     figure = {
       # (a template's figure reads its analysis data: its datasets)
       ad <- .adata_rows(x, output_id)
-      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations))
+      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = .study_rows(x, "populations")))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
@@ -131,7 +131,7 @@ report_info <- function(x, output_id) {
   data <- l$data %||% rep(NA_character_, nrow(l))
   as.character(unlist(lapply(seq_len(nrow(l)), function(i) {
     if (!data[i] %in% ad$data_id) return(l$dataset[i])
-    .adata_datasets(ad, data[i], x$ard$populations)
+    .adata_datasets(ad, data[i], .study_rows(x, "populations"))
   })))
 }
 
@@ -199,7 +199,7 @@ report_info <- function(x, output_id) {
   if (!identical(report_info(x, output_id)$type, "table")) return(FALSE)
   if (.is_code_step(x, output_id, "content")) return(FALSE)
   if (is.null(proc)) {
-    o <- x$outputs[x$outputs$output_id == output_id, , drop = FALSE]
+    o <- x$outputs[output_ids(x) == output_id, , drop = FALSE]
     proc <- if (nrow(o) && !is.na(o$process_code)) o$process_code else NA
   }
   if (!is.na(proc)) return(FALSE)
@@ -534,7 +534,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # when the caller has it already.
 .report_values <- function(x, output_id, co = .code_output(x, output_id)) {
   info <- report_info(x, output_id)
-  o <- x$outputs[x$outputs$output_id == output_id, , drop = FALSE]
+  o <- x$outputs[output_ids(x) == output_id, , drop = FALSE]
   type <- info$type
   out <- list(
     id = output_id, type = type, program = info$program, file = info$file,
@@ -570,7 +570,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     out$design <- .fig_list(x, output_id)
     ad <- .adata_rows(x, output_id)
     out$adata <- list(ids = ad$data_id, reads = unique(unlist(lapply(ad$data_id, function(i)
-      .adata_datasets(ad, i, x$ard$populations)))))
+      .adata_datasets(ad, i, .study_rows(x, "populations"))))))
     out$fig_codelists <- function() .fig_codelists(x, output_id)
     out$size <- function() .fig_size_of(x, output_id)
     # (written from the sheets -- a study whose files do not read --
@@ -663,7 +663,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   o <- spec$outputs[[output_id]]
   if (is.null(o) || is.null(spec$study)) return(NULL)
   said <- .tokens_said(o, spec$study)
-  i <- match(output_id, x$outputs$output_id)
+  i <- match(output_id, output_ids(x))
   add <- list()
   if (!is.na(i)) {
     # (the report's set as its one reader says it: a listing's row first, S5)

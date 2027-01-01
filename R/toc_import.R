@@ -207,7 +207,7 @@ toc_title_offset <- function(x) {
 toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)) {
   spec <- .toc_as_taken(x, spec)
   ids <- unique(stats::na.omit(spec$report$output_id))
-  have <- x$outputs$output_id
+  have <- output_ids(x)
   guessed <- attr(spec, "guessed") %||% character()
   lines <- list()
   kept <- list()
@@ -272,7 +272,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # title lines follow the TOC): the report list's description, which is
 # the report's `label:` and its TOC line's
 .report_label_now <- function(x, id) {
-  v <- as.character(x$outputs$description[match(id, x$outputs$output_id)])[1L]
+  v <- as.character(x$outputs$description[match(id, output_ids(x))])[1L]
   if (is.na(v) || !nzchar(trimws(v))) NA_character_ else v
 }
 .set_report_label <- function(x, id, value) {
@@ -302,7 +302,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     t_ <- vals[[k]]
     if (is.null(t_) || .is_blank(t_)) next
     n_ <- if (identical(k, "OUTPUT_SECTION")) {
-      if (is.null(x$outputs$section)) NA_character_ else x$outputs$section[match(id, x$outputs$output_id)]
+      if (is.null(x$outputs$section)) NA_character_ else x$outputs$section[match(id, output_ids(x))]
     } else if (identical(k, "REPORT_LABEL")) {
       .report_label_now(x, id)
     } else {
@@ -447,7 +447,7 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
                       stringsAsFactors = FALSE)
   fn <- spec$footnotes
   if (!is.null(fn) && nrow(fn)) {
-    for (id in intersect(unique(stats::na.omit(fn$output_id)), x$outputs$output_id)) {
+    for (id in intersect(unique(stats::na.omit(fn$output_id)), output_ids(x))) {
       tpl <- .toc_template_footnotes(x, id)
       tpl <- tpl[!tpl$gone, , drop = FALSE]
       off <- .toc_first_count(x, id)
@@ -700,7 +700,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # keeps its set, its toc line with it; an existing report's set moved is
   # said, attribute `set_moved`)
   made <- of_tpl <- left <- character()
-  ids <- intersect(names(populations), x$outputs$output_id)
+  ids <- intersect(names(populations), output_ids(x))
   new_pop <- vapply(ids, function(id) as.character(populations[[id]])[1L], "")
   was <- vapply(ids, function(id) report_population(x, id), "")
   go <- !vapply(new_pop, .is_blank, NA) & (is.na(was) | was != new_pop)
@@ -719,7 +719,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # until the ARD names its own); a new listing or figure reads them; the
   # analysis data of a table's, kept to its set's subjects
   ds <- attr(spec, "datasets")
-  ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id]
+  ds <- ds[!is.na(names(ds)) & names(ds) %in% output_ids(x)]
   if (length(ds)) {
     # (a report whose TOC names none: no key)
     x <- .set_toc_key(x, "datasets", lapply(ds, function(v) if (length(v <- .split_bar(v))) as.list(v)))
@@ -796,7 +796,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # out of the report (!unset; spec 2-1-3-1)
   un <- attr(spec, "footnote_unset")
   for (k in seq_len(nrow(un))) {
-    if (un$output_id[k] %in% x$outputs$output_id) {
+    if (un$output_id[k] %in% output_ids(x)) {
       x <- .pgs_set_line(x, un$output_id[k], "footnotes", un$line[k], omit = TRUE)
     }
   }
@@ -854,7 +854,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
 # study's first.  The planner, with attr "made".
 .toc_make_data <- function(x, output_id) {
   before <- .adata_rows(x, output_id)$data_id
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   pop <- report_population(x, output_id)
   if (is.na(pop)) pop <- po$population_id[!is.na(po$population_id)][1L]
   out <- function(x) {
@@ -862,8 +862,8 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
     x
   }
   if (is.na(pop %||% NA)) return(out(x))
-  v <- .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)])
-  have <- x$ard$datasets$dataset
+  v <- .split_bar(x$outputs$datasets[match(output_id, output_ids(x))])
+  have <- .study_rows(x, "datasets")$dataset
   v <- have[match(toupper(v), toupper(have))]
   pds <- po$dataset[match(pop, po$population_id)]
   v <- setdiff(v[!is.na(v)], c(pds, tflspec::.subject_data()))
@@ -885,12 +885,12 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   pop <- report_population(x, output_id)
   if (is.na(pop)) return(character())
   ad <- .adata_rows(x, output_id)
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   pds <- po$dataset[match(pop, po$population_id)]
   subj <- .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, pop, NA, NA)
   if (is.na(subj)) return(character())
-  v <- .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)] %||% NA)
-  have <- x$ard$datasets$dataset
+  v <- .split_bar(x$outputs$datasets[match(output_id, output_ids(x))] %||% NA)
+  have <- .study_rows(x, "datasets")$dataset
   v <- setdiff(have[match(toupper(v), toupper(have))], c(NA, pds))
   own <- vapply(v, function(d) .adata_same_as(ad, d, NA, subj, NA), "")
   c(own[!is.na(own)], subj)
@@ -1224,8 +1224,8 @@ toc_apply_extras <- function(x, result, last = NULL) {
   name <- result$rule_set$settings$topline_batch
   on <- result$batches$output_id
   sets <- list()
-  for (id in intersect(r$output_id, x$outputs$output_id)) {
-    i <- match(id, x$outputs$output_id)
+  for (id in intersect(r$output_id, output_ids(x))) {
+    i <- match(id, output_ids(x))
     have <- .split_bar(x$outputs$batches[i] %||% NA_character_)
     was <- name %in% unlist(last[[id]]$batches)
     if (id %in% on) {

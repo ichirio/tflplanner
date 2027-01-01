@@ -140,7 +140,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     p <- study$planner
   }
   lay <- study_layout()
-  progs <- vapply(p$outputs$output_id, function(id)
+  progs <- vapply(output_ids(p), function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,
   # or one another report's, stops the save)
@@ -327,7 +327,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # (attribute `due`: what .program_due() said of each)
 .programs_refused <- function(p, root, ids = all) {
   # safe: only which reports there are is read
-  all <- p$outputs$output_id
+  all <- output_ids(p)
   due <- list()
   why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
     x <- .program_due(p, id, root)
@@ -433,7 +433,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   ard_duplicate = c("_tflplanner", "output_id"))
 
 .program_name_problems <- function(p) {
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   ids <- ids[!is.na(ids) & nzchar(ids)]
   prog <- vapply(ids, function(id)
     tryCatch(report_info(p, id)$program, error = function(e) NA_character_), "")

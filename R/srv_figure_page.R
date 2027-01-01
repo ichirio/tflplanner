@@ -308,7 +308,7 @@
   field_of <- function(e) if (e %in% names(editor_field)) editor_field[[e]] else e
   field_value <- function(id, field) {
     if (startsWith(field, "step:")) return(step_code(rv$p, id, sub("^step:", "", field)))
-    rv$p$outputs[[field]][match(id, rv$p$outputs$output_id)]
+    rv$p$outputs[[field]][match(id, output_ids(rv$p))]
   }
   # the report's rework (process_code): where its `data` is made -- a table's
   # from its ARD (the Content step), a listing's from its records (the Analysis
@@ -369,7 +369,7 @@
     field <- field_of(input_id)
     value <- if (is.null(value) || !nzchar(trimws(value))) NA_character_ else
       value
-    i <- which(rv$p$outputs$output_id == owner$id)
+    i <- which(output_ids(rv$p) == owner$id)
     if (length(i) && startsWith(field, "step:")) {
       step <- sub("^step:", "", field)
       if (!identical(step_code(rv$p, owner$id, step), value)) put_field(set_step_code(rv$p, owner$id, step, value))
@@ -610,7 +610,7 @@
       o <- p$outputs
       row <- o[o$output_id == id, names(o) != "description", drop = FALSE]
       # safe: read only, as above
-      sets <- p$ard$populations
+      sets <- .study_rows(p, "populations")
       list(id, row, .spec_but_label(p, id), p$study, .adata_rows(p, id), sets,
            study_open(), rv$discard_ver)
     } else if (identical(input$target, .default_rows)) {
@@ -818,11 +818,11 @@
       if (type) shiny::textInput(
         "modal_section", t("Section (heading)"), width = "100%",
         value = {
-          s <- rv$p$outputs$section[match(current(), rv$p$outputs$output_id)]
+          s <- rv$p$outputs$section[match(current(), output_ids(rv$p))]
           if (length(s) && !is.na(s)) s else ""
         },
         placeholder = t("blank: from the ID")),
-      if (type && nrow(rv$p$ard$populations)) shiny::conditionalPanel(
+      if (type && nrow(.study_rows(rv$p, "populations"))) shiny::conditionalPanel(
         "output.modal_style_only", shiny::selectInput(
         "modal_pop", shiny::span(
           t("This report's population"),

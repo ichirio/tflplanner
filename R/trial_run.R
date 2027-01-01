@@ -432,7 +432,7 @@
 .trial_made <- function(study, id, given, ard_id) {
   p <- .trial_planner(study)
   # safe: only asks whether the report is listed
-  if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
+  if (!id %in% output_ids(p)) stop("The report ", id, " is not in the study.", call. = FALSE)
   root <- study$path
   # the texts, made from the screen's planner in the study's code context; the
   # series card's unsaved values are in the series the texts are made from

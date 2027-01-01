@@ -28,7 +28,7 @@
   o <- x$spec$outputs[[output_id]]
   if (is.null(o)) stop("No report '", output_id, "'.", call. = FALSE)
   named <- !all(is.na(c(was$listings$data, now$listings$data)))
-  .spec_set_report(x, output_id, .o_put_listing(o, was, now, .listing_set(x, output_id), x$ard$populations$population_id,
+  .spec_set_report(x, output_id, .o_put_listing(o, was, now, .listing_set(x, output_id), .study_rows(x, "populations")$population_id,
                                                 if (named) .listing_subjects(x, output_id)))
 }
 # The data rows an edit made for a listing that prints a named data

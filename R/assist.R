@@ -316,7 +316,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
 
 .ard_print_now <- function(study, output_id, was, own) {
   p <- study$planner
-  o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
+  o <- p$outputs[output_ids(p) == output_id, , drop = FALSE]
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
     paste(c(.code_inputs(p, output_id), step_code(p, output_id, "data")), collapse = "\n")
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
@@ -327,7 +327,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]
-  ds <- p$ard$datasets$path
+  ds <- .study_rows(p, "datasets")$path
   imp <- .ard_import_of(p, output_id)
   files <- c(character(), if (length(ds)) .data_file(study$path, ds[!is.na(ds) & nzchar(ds)]),
              if (!is.null(imp)) file.path(.import_dir(study), imp))
@@ -356,7 +356,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   toc <- Filter(function(o) identical(as.character(o$id %||% ""), id), st$toc$outputs %||% list())
   st <- st[setdiff(names(st), c("dir", "toc", "adam_meta"))]
   st$study <- st$study[setdiff(names(st$study), c("updated", "created"))]
-  ds <- p$ard$datasets$path
+  ds <- .study_rows(p, "datasets")$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
   list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),

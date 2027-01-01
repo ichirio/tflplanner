@@ -242,12 +242,12 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 # a report's own set too: a figure's program makes its subjects from it --
 # listings' data, figures' reads and code steps' registers), upper case.
 .reports_datasets <- function(x) {
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   ad <- .adata_rows(x)
   l <- x$lf$listings
   pops <- unique(c(x$ard$analyses$population_id, l$population_id, x$outputs$population))
   ids <- unique(c(x$ard$analyses$data, x$ard$analyses$denominator, l$data))
-  ds <- c(unlist(lapply(x$outputs$output_id, function(id)
+  ds <- c(unlist(lapply(output_ids(x), function(id)
             tryCatch(.report_datasets(x, id), error = function(e) character()))),
           po$dataset[match(pops[!is.na(pops)], po$population_id)],
           unlist(lapply(ids[!is.na(ids) & ids %in% ad$data_id], .adata_datasets,

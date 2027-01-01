@@ -19,7 +19,7 @@
 # the R files a study's ARD programs load (`source`, in that order), and
 # those in programs/ard/functions/ not loaded (yet); test files left out
 .study_fun_files <- function(study) {
-  st <- study$planner$ard$study
+  st <- .study_rows(study$planner, "study")
   k <- match("source", st$key)
   src <- if (is.na(k)) character() else .split_bar(st$value[k])
   src <- src[grepl("[.][Rr]$", src)]
@@ -391,7 +391,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
 
 # the study key `source` with one more file
 .add_source <- function(study, rel) {
-  st <- study$planner$ard$study
+  st <- .study_rows(study$planner, "study")
   k <- match("source", st$key)
   have <- if (is.na(k)) character() else .split_bar(st$value[k])
   if (rel %in% have) return(study)

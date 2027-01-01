@@ -67,7 +67,7 @@ study_status <- function(study) {
   p <- study$planner
   root <- study$path
   lay <- study_layout()
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   # the latest official run of each report (one reader with the report
   # list's lighter state); the program's own state from its file
   run <- .report_run_state(study, ids)
@@ -173,7 +173,7 @@ study_status <- function(study) {
 #' @export
 run_study <- function(study, output_id = NULL, wait = TRUE) {
   p <- study$planner
-  ids <- output_id %||% p$outputs$output_id
+  ids <- output_id %||% output_ids(p)
   # a figure printing an ARD's numbers: that ARD first, when it is not made
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the

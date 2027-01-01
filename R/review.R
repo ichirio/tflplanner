@@ -198,7 +198,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # The reports whose own code may make columns their definition does not say:
 # `step` a data or content step of their own code, `rework` a Rework
 .review_coded <- function(p) {
-  ids <- p$outputs$output_id %||% character()
+  ids <- output_ids(p) %||% character()
   proc <- p$outputs$process_code %||% rep(NA_character_, length(ids))
   list(step = ids[vapply(ids, function(id)
          .is_code_step(p, id, "data") || .is_code_step(p, id, "content"), NA)],
@@ -215,7 +215,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   if (is.null(cl) || !nrow(cl) || !length(study)) return(NULL)
   ref <- cl$list %||% rep(NA_character_, nrow(cl))
   cl <- cl[!is.na(cl$variable) & !is.na(cl$value) & (is.na(ref) | !nzchar(trimws(ref))) &
-             cl$output_id %in% p$outputs$output_id, , drop = FALSE]
+             cl$output_id %in% output_ids(p), , drop = FALSE]
   out <- list()
   for (i in which(!duplicated(cl[c("output_id", "variable")]))) {
     o <- cl$output_id[i]
@@ -233,7 +233,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 # The study's figures, by their report rows' type
 .review_figure_ids <- function(p) {
-  ids <- p$outputs$output_id %||% character()
+  ids <- output_ids(p) %||% character()
   ids[vapply(ids, function(id) identical(tryCatch(report_info(p, id)$type, error = function(e) NA),
                                          "figure"), NA)]
 }
@@ -427,7 +427,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
                  args = ids[i] %|% "")
   }
   ids <- unique(ids[!is.na(ids) & nzchar(trimws(ids))])
-  pops <- p$ard$populations$population_id
+  pops <- .study_rows(p, "populations")$population_id
   a <- p$ard$analyses
   ad_all <- .adata_rows(p)
   files <- character()
@@ -476,7 +476,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     }
     # R08: a dataset the report list names that the catalog does not have
     lst <- .split_bar(o$datasets[match(id, o$output_id)] %||% NA)
-    for (d in setdiff(toupper(lst), toupper(p$ard$datasets$dataset))) {
+    for (d in setdiff(toupper(lst), toupper(.study_rows(p, "datasets")$dataset))) {
       add("R08", id, "_tflplanner", id, "datasets", args = c(id, d))
     }
   }
@@ -515,7 +515,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   if (is.null(a) || !nrow(a)) return(NULL)
   out <- list()
   add <- function(...) out[[length(out) + 1L]] <<- .rv_row(...)
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   ad_all <- .adata_rows(p)
   # A11: analyses of a report the list does not have
   for (id in setdiff(unique(stats::na.omit(a$output_id)), ids)) {
@@ -561,14 +561,14 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # for the study, and under each report that reads it
 .rule_d01 <- function(study) {
   p <- study$planner
-  d <- p$ard$datasets
+  d <- .study_rows(p, "datasets")
   if (is.null(d) || !nrow(d)) return(NULL)
   gone <- d$dataset[!is.na(d$path) & nzchar(d$path) &
                       !.dataset_file_there(study$path, d$path)]
   if (!length(gone)) return(NULL)
   out <- lapply(gone, function(g) .rv_row("D01", NA_character_, "datasets", g, "path",
                                           args = g))
-  for (id in p$outputs$output_id) {
+  for (id in output_ids(p)) {
     used <- tryCatch(toupper(.report_datasets(p, id)), error = function(e) character())
     for (g in intersect(toupper(gone), used)) {
       out[[length(out) + 1L]] <- .rv_row("D01", id, "datasets", g, "path", args = g)
@@ -629,7 +629,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     seen
   }
   sourced_by <- unique(unlist(lapply(names(info), function(f) info[[f]]$sources)))
-  p_ids <- study$planner$outputs$output_id
+  p_ids <- output_ids(study$planner)
   out <- list()
   for (f in names(info)) {
     x <- info[[f]]
@@ -792,7 +792,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   p <- study$planner
   dir <- file.path(.store_dir(study$meta$study_id, home), "facts")
   if (isTRUE(refresh)) unlink(dir, recursive = TRUE)
-  ds <- p$ard$datasets
+  ds <- .study_rows(p, "datasets")
   ds <- ds[!is.na(ds$dataset) & !is.na(ds$path), , drop = FALSE]
   path_of <- function(d) {
     k <- match(toupper(d), toupper(ds$dataset))
@@ -803,7 +803,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
     i <- file.info(f)
     list(path = normalizePath(f, "/"), mtime = as.numeric(i$mtime), size = i$size)
   }
-  pops <- p$ard$populations
+  pops <- .study_rows(p, "populations")
   pop_ds <- unique(toupper(stats::na.omit(pops$dataset)))
   units <- list()
   not_read <- character()
@@ -855,7 +855,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   f <- tfl_data_facts(data, populations = p$ard,
                                listings = tryCatch(tflspec::tfl_listing_spec(p$lf, check = FALSE),
                                                    error = function(e) NULL))
-  po <- p$ard$populations
+  po <- .study_rows(p, "populations")
   mine <- po$population_id[toupper(po$dataset) %in% toupper(d)]
   cd <- f$conditions
   list(dataset = f$datasets[[toupper(d)]],
@@ -879,7 +879,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
     mine <- mine | more
   }
   ids <- paste(ad$output_id[mine], ad$data_id[mine])
-  po <- p$ard$populations
+  po <- .study_rows(p, "populations")
   pop_d <- po$population_id[toupper(po$dataset) %in% D]
   dat <- if (!is.null(a$data)) a$data else rep(NA_character_, nrow(a))
   ar <- toupper(a$dataset) %in% D | paste(a$output_id, dat) %in% ids |
