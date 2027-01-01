@@ -8,3 +8,4 @@
 "The last preview failed (see Preview).","最後のプレビューが失敗しました（プレビューで確かめてください）。"
 "Not checked, or changed since the last check (Check tab)","まだチェックしていないか、前回のチェックの後に変更があります（［チェック］タブ）"
 "Not checked","未チェック"
+"Not known: its run or its ARD could not be read","不明（実行または ARD を読めませんでした）"

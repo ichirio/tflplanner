@@ -43,6 +43,8 @@ run that made its ARD.  A change to the definition reaches the reports
 it is about and no others.  A change of the data marks no report: a run
 is the result of the data and the definition of its time, and its
 folder is never touched.
+\item \verb{not known} -- a later run than the one that made the report (or its
+ARD's record) cannot be read
 \item \code{ok}
 }
 

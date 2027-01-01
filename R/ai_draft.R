@@ -17,8 +17,9 @@
 .ai_requests_dir <- file.path("ai", "requests")
 .ai_drafts_dir <- file.path("ai", "spec", "outputs")
 .ai_repairs_dir <- file.path("ai", "repairs")
-# a request's status, worst last (as tflspec's print ranks them)
-.ai_status_rank <- c(ok = 1L, warning = 2L, `no answer` = 3L, error = 4L)
+# a request's status, worst last (as tflspec's print ranks them; "not
+# known": its check stopped)
+.ai_status_rank <- c(ok = 1L, warning = 2L, `not known` = 3L, `no answer` = 4L, error = 5L)
 
 .ai_rel <- function(...) gsub("\\\\", "/", file.path(...))
 
@@ -165,7 +166,8 @@
   x
 }
 
-# `reports` with `state` (ok, warning, error, no answer): the one function
+# `reports` with `state` (ok, warning, error, no answer; not known: nothing
+# was found, but the check has no row of it, having stopped): the one function
 # of the copy (.ai_draft_state()) says which drafts do not read or are not
 # allowed (ERROR); the others with a finding are WARNING, the rest as
 # their level.  A report with no title says where its title comes from.
@@ -176,6 +178,9 @@
   k <- match(reports$output_id, st$output_id)
   reports$state <- .ai_shown_level(reports$status, st$state[k])
   reports$state[st$state[k] %in% "error"] <- "error"
+  lost <- reports$state %in% "ok" & !reports$output_id %in% checks$reports$output_id
+  reports$state[lost] <- "not known"
+  reports$first[lost] <- .ai_check_stopped_text
   # (`noprog`: the finding that makes it WARNING still stops a program -- an
   # error finding other than the missing title, which no program waits for)
   reports$noprog <- reports$status %in% "error" & reports$state %in% "warning"
@@ -198,6 +203,9 @@
   }
   reports
 }
+
+# (said of a draft whose check stopped; in the app's words: .ai_reason_words())
+.ai_check_stopped_text <- "the check stopped before it was done with this draft: check again"
 
 # The level a report is shown at: its state (6-5-1-8) where the check has
 # made one, else its status
@@ -222,9 +230,11 @@
   paste(substring(fs, nchar(path) + 2L), unname(tools::md5sum(fs)), collapse = "\n")
 }
 
-# (written after each check; a failure to write only loses the keeping)
+# (written after each check; a failure to write only loses the keeping.  A
+# check that stopped is no answer to keep)
 .ai_check_keep <- function(path, co) {
-  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
+  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai")) ||
+      "not known" %in% co$reports$state) return(invisible(FALSE))
   ok <- tryCatch({
     saveRDS(list(sig = .ai_check_sig(path), collected = co), .ai_check_keep_file(path))
     TRUE
@@ -305,14 +315,14 @@
 # .ai_collect()'s (merged), NULL before a check.
 .ai_list_levels <- function(d, reports) {
   if (is.null(d) || is.null(reports) || !nrow(reports)) return(d)
-  rk <- c(.ai_status_rank, draft = 1L, `not answered` = 3L)
+  rk <- c(.ai_status_rank, draft = 1L, `not answered` = .ai_status_rank[["no answer"]])
   shown <- .ai_state_of(reports)
   if (is.null(d$noprog)) d$noprog <- rep(FALSE, nrow(d))
   for (i in seq_len(nrow(reports))) {
     j <- match(reports$output_id[i], d$output_id)
     s <- shown[i]
     if (!is.na(j)) d$noprog[j] <- isTRUE(reports$noprog[i])
-    if (is.na(j) || !s %in% c("warning", "error")) next
+    if (is.na(j) || !s %in% c("warning", "not known", "error")) next
     cur <- as.character(d$status[j])
     if (is.na(cur) || !cur %in% names(rk) || rk[[cur]] < rk[[s]]) {
       d$status[j] <- s
@@ -330,7 +340,7 @@
 # (tflspec::tfl_check_reports(): output_id, level, errors, warnings, notes,
 # confirms, confirm) and `fix` (the text for the agent's chat of each ERROR /
 # WARNING report, named by output_id, in the study's language); NULL when
-# tflspec cannot check
+# tflspec's check stopped: the drafts are not known then, .ai_add_state()
 # (`build`: each draft the checks pass is also built -- its data, ARD and
 # table / figure / listing -- and a build that stops is an ERROR like the
 # others; a tflspec without tfl_check_spec(build =) checks only)
@@ -352,8 +362,13 @@
   if (!is.null(output_id)) refused <- refused[refused$output_id %in% output_id, , drop = FALSE]
   can_build <- isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))
   check <- function(..., ids = output_id) {
+    # (whatever stops it -- a file, a package, a fault of the check -- the
+    # drafts are not known, and the app goes on; the reason is in the log)
     tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, output_id = ids, ...))),
-             error = function(e) NULL)
+             error = function(e) {
+               message("tflplanner: the drafts' check: ", conditionMessage(e))
+               NULL
+             })
   }
   # (what the allowlist accepted is all that goes on: a refused draft is read as text, its
   # refusal and its place are what is said of it, and no check, no build gets it)
@@ -370,12 +385,9 @@
   if (nrow(refused)) {
     # (the columns a newer tflspec adds, `settled_by`: blank for these rows)
     for (m in setdiff(names(probs), names(refused))) refused[[m]] <- ""
-    chk <- probs
-    probs <- rbind(refused[names(probs)], probs)
+    probs <- .ai_check_about(rbind(refused[names(probs)], probs), probs)
     rownames(probs) <- NULL
-    attr(probs, "ids") <- unique(c(refused$output_id, attr(chk, "ids")))
-    attr(probs, "kinds") <- attr(chk, "kinds")
-    attr(probs, "outputs_dir") <- attr(chk, "outputs_dir")
+    attr(probs, "ids") <- unique(c(refused$output_id, attr(probs, "ids")))
   }
   # (the fix text, the repairs and each report's first problem are made of
   # these: all go to the agent, so they name no subject, 6-6-4-3-2)
@@ -408,6 +420,13 @@
   list(reports = reports, fix = fix, problems = pb, settled = sp$settled)
 }
 
+# `rows` with what the check `of` says beside its rows: the drafts checked,
+# their kinds and folder (rbind() and `[` keep it or not, by the rows)
+.ai_check_about <- function(rows, of) {
+  for (k in c("ids", "kinds", "outputs_dir")) attr(rows, k) <- attr(of, k)
+  rows
+}
+
 # The check's rows (`probs`, tflspec::tfl_check_spec()'s) in two: `rest`, the
 # rows a draft can settle (all of them for a tflspec without the column
 # `settled_by`), and `settled`, the error and warning rows marked
@@ -418,11 +437,7 @@
                      message = character(), stringsAsFactors = FALSE)
   if (!is.data.frame(probs) || !"settled_by" %in% names(probs)) return(list(rest = probs, settled = none))
   user <- probs$settled_by %in% "user" & probs$level %in% c("error", "warning")
-  rest <- probs[!user, , drop = FALSE]
-  attr(rest, "ids") <- attr(probs, "ids")
-  attr(rest, "kinds") <- attr(probs, "kinds")
-  attr(rest, "outputs_dir") <- attr(probs, "outputs_dir")
-  list(rest = rest,
+  list(rest = .ai_check_about(probs[!user, , drop = FALSE], probs),
        settled = if (any(user)) unique(probs[user, names(none), drop = FALSE]) else none)
 }
 
@@ -448,9 +463,11 @@
 
 # A check's three levels as the user says them (the collect's status):
 # ERROR the SPEC does not read; WARNING it reads, no program can be made
-# from it yet; OK a program can be made.  "no answer": no draft yet.
+# from it yet; OK a program can be made.  "no answer": no draft yet; "not
+# known": the check stopped.
 .ai_check_level <- function(status) {
-  unname(c(ok = "OK", warning = "WARNING", error = "ERROR", `no answer` = "no draft")[status])
+  unname(c(ok = "OK", warning = "WARNING", error = "ERROR", `no answer` = "no draft",
+           `not known` = "not known")[status])
 }
 
 # a request's status: its worst report's (ok < warning < no answer < error);

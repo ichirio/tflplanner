@@ -752,9 +752,10 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 .ai_reason_words <- function(x, t = identity) {
   x <- as.character(x)
   fixed <- c("listed in the answer's `reports`, but the answer has no report file for it",
-             "no draft has been written for it yet", .ai_no_reason_text)
+             "no draft has been written for it yet", .ai_no_reason_text, .ai_check_stopped_text)
   words <- c(t("listed in the answer's `reports`, but the answer has no report file for it"),
-             t("no draft has been written for it yet"), t("the check gave no reason: check again"))
+             t("no draft has been written for it yet"), t("the check gave no reason: check again"),
+             t("the check stopped before it was done with this draft: check again"))
   i <- match(x, fixed)
   x[!is.na(i)] <- words[i[!is.na(i)]]
   pat <- "^another draft of request (.+) has an error: fix it, then check again$"

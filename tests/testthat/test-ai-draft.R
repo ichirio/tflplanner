@@ -145,8 +145,8 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   n <- .ai_counts(.ai_requests(path), co)
   expect_identical(n$drafts, 2L)
   expect_null(n$answers)
-  # (the reports': ok 1, no answer 2, error 2)
-  expect_identical(unname(n$status), c(as.integer(s1 == "ok"), as.integer(s1 == "warning"), 2L, 2L))
+  # (the reports': ok 1, not known 0, no answer 2, error 2)
+  expect_identical(unname(n$status), c(as.integer(s1 == "ok"), as.integer(s1 == "warning"), 0L, 2L, 2L))
 })
 
 test_that("the status line counts each report once: a conventions request lists reports of other requests (#1203 G14)", {

@@ -119,6 +119,10 @@
   # (the programs as they were source the same files)
   src <- if (!is.null(was) && identical(was$files, files)) was$src else .marks_sourced(study$path)
   at <- .files_stamp(src)
+  # (a state not known: from a record that did not read, looked at too -- and
+  # still while the rows are made a few at a time, or each one found so would
+  # begin them again)
+  held <- if (!is.null(was$held) || "not known" %in% was$d$state) .run_records_stamp(study$path)
   # (rows of analyses that do not read as a definition, half edited: nothing
   # is kept of such a pass; a report whose sources cannot be told reads itself)
   # safe: NULL: nothing of the pass is kept
@@ -128,7 +132,7 @@
   redo <- NULL
   touched <- if (!is.null(was)) .marks_touched(study, was$files, files)
   if (!is.null(was) && !is.null(makes) && !is.null(touched) && identical(was$ard, ard) &&
-      identical(was$ver, ver) && identical(was$at, at)) {
+      identical(was$ver, ver) && identical(was$held, held) && identical(was$at, at)) {
     redo <- .marks_changed(p, was$p)
     if (!is.null(redo)) redo <- union(redo, touched)
   }
@@ -178,7 +182,8 @@
   # (a pass with an error is not kept: the next one works all out again)
   if (failed && !length(todo)) files <- NULL
   attr(d, "failed") <- NULL
-  list(d = d, p = p, files = files, src = src, at = at, ver = ver, ard = ard, makes = makes, reads = rd,
+  list(d = d, p = p, files = files, held = if (length(todo) || "not known" %in% d$state) held,
+       src = src, at = at, ver = ver, ard = ard, makes = makes, reads = rd,
        path = study$path, todo = todo, failed = failed)
 }
 
@@ -210,16 +215,14 @@
 }
 
 .report_marks_rows <- function(study, ids, ard) {
-  # (a run's record that cannot be read just now, another program holding its
-  # file: the rows without it, and said, so that they are not kept)
+  # (what stops the reading is said, so that the rows are not kept)
   failed <- FALSE
-  read <- function(expr) tryCatch(expr, error = function(e) {
-    message("tflplanner: ", conditionMessage(e))
-    failed <<- TRUE
-    NULL
-  })
-  a <- if (ard) read(.ard_status(study, "run", only = ids))
-  run <- read(.report_run_light(study, ids))
+  withCallingHandlers({
+    # (the ARDs' states not asked for: none to add to the runs')
+    a <- if (ard) .read_or_say(.ard_status(study, "run", only = ids)) else
+      data.frame(output_id = character(), state = character())
+    run <- .read_or_say(.report_run_light(study, ids))
+  }, tflplanner_not_read = function(m) failed <<- TRUE)
   p <- study$planner
   # safe: only which reports there are is read
   every <- length(ids) && identical(ids, output_ids(p))
@@ -227,8 +230,8 @@
     d <- .report_facts_kept(p)
     d <- d[match(ids, d$output_id), , drop = FALSE]
     rownames(d) <- NULL
-    d$state <- .report_state(if (is.null(a)) NA else a$state[match(ids, a$output_id)],
-                             if (is.null(run)) NA else run$status[match(ids, run$output_id)])
+    d$state <- .report_state(if (!is.null(a)) a$state[match(ids, a$output_id)],
+                             if (!is.null(run)) run$status[match(ids, run$output_id)])
     if (!is.null(run)) d$preview_error <- run$preview_error[match(ids, run$output_id)] %in% TRUE
   } else d <- .report_rows(p, a, run, ids)
   if (failed) attr(d, "failed") <- TRUE

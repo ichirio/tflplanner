@@ -179,6 +179,17 @@
   # -- but held: until something is changed it is no change (not saved, no
   # draft), and leaving the report puts the planner back as it was
   held <- shiny::reactiveValues(p = NULL, before = NULL)
+  # The study's definition replaced by another state of it (a study opened, its
+  # files read again, a draft taken back, what others saved merged in): the one
+  # way, so that everything on the screen is made from the new one.  The
+  # builder's cards hold their items' arguments: drawn again, or their next
+  # edit would write the old ones back (rv$bver; none before the builder is).
+  take_planner <- function(p) {
+    held$p <- held$before <- NULL
+    rv$p <- p
+    rv$bver <- (rv$bver %||% 0L) + 1L
+    bump()
+  }
   unheld <- function(p) if (!is.null(held$p) && identical(p, held$p)) held$before else p
   dirty <- shiny::reactive({
     has_study() && .unsaved(list(planner = unheld(rv$p), meta = rv$meta),
@@ -322,13 +333,13 @@
     say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
-      rv$p <- rv$saved <- out$planner
+      rv$saved <- out$planner
       rv$meta <- rv$saved_meta <- out$meta[.study_fields()]
       rv$spec <- out$spec
       rv$status_ver <- rv$status_ver + 1L
       rv$ard_ver <- rv$ard_ver + 1L
       rv$studies_ver <- rv$studies_ver + 1L
-      bump()
+      take_planner(rv$saved)
       notify(sprintf(t("Taken in: %s. The files before are in %s."),
                      if (length(out$spec$parts)) .part_names(out$spec$parts) else "-",
                      sub(paste0("^", out$path, "/"), "", out$backup)))
@@ -393,13 +404,13 @@
     # too, not only one opened: #680)
     .use_study(s$path)
     .ai_kit_refresh_bg(s$path)
-    rv$p <- rv$saved <- s$planner
+    p <- rv$saved <- s$planner
     # a dataset delivered in another form than data.yml says (.xpt for .rds):
     # its path set to the file that is there, shown as an unsaved change and
     # said -- saving writes it to data.yml (#515)
     dl <- .datasets_as_delivered(s$planner, s$path)
     if (nrow(dl$changed)) {
-      rv$p <- dl$planner
+      p <- dl$planner
       say_delivered(dl$changed)
     }
     # a report's argument saved as R code text by an older card
@@ -414,13 +425,12 @@
     # an old study's ADaM levels (#742): codelists or none taken away (not
     # set is none), and said once when its levels were or may have been
     # applied before
-    lv <- .adam_levels_drop_old(rv$p)
-    if (!identical(lv$p, rv$p)) rv$p <- lv$p
+    lv <- .adam_levels_drop_old(p)
+    take_planner(lv$p)
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     report_choose(output_ids(s$planner)[1L])
-    bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
     # the definition files changed outside tflplanner (#274): taken in, or
@@ -650,9 +660,8 @@
   shiny::observeEvent(input$draft_restore, {
     d <- rv$draft
     if (!is.null(d)) {
-      rv$p <- d$planner
       rv$meta <- d$meta[.study_fields()]
-      bump()
+      take_planner(d$planner)
     }
     rv$draft <- NULL
     shiny::removeModal()
@@ -675,12 +684,11 @@
     shiny::removeModal()
     if (is.null(m)) return()
     s <- m[[which]]
-    rv$p <- s$planner
     rv$meta <- s$meta[.study_fields()]
+    take_planner(s$planner)
     rv$draft <- NULL
     # (nothing of the draft left: it is answered)
     if (isTRUE(m$draft) && !isTRUE(shiny::isolate(dirty()))) .drop_draft(rv$study$meta$study_id)
-    bump()
   }
   shiny::observeEvent(input$merge_files, merge_take("files"))
   shiny::observeEvent(input$merge_mine, merge_take("mine"))
@@ -731,13 +739,12 @@
         ask_conflict(m$conflicts, m$study, m$mine)
         return()
       }
-      rv$p <- m$study$planner
       rv$meta <- m$study$meta[.study_fields()]
+      take_planner(m$study$planner)
     } else {
-      rv$p <- rv$saved
       rv$meta <- rv$saved_meta
+      take_planner(rv$saved)
     }
-    bump()
     if (!own) notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
@@ -773,15 +780,13 @@
                   })
     if (is.null(s)) return(FALSE)
     say_save_notes(s$path)
-    held$p <- held$before <- NULL
     rv$study <- s
-    rv$p <- rv$saved <- s$planner
+    rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    if (is.function(after)) rv$p <- after(rv$p)
-    bump()
+    take_planner(if (is.function(after)) after(rv$saved) else rv$saved)
     # (the save made here would take the place of a draft that waits)
     if (isTRUE(rv$draft_waits)) if (isTRUE(save)) draft_aside() else offer_draft(s)
     if (isTRUE(save)) return(do_save())
@@ -828,12 +833,12 @@
     # base, .merge_saved() -- moved here, the base would hold the other's
     # changes, and the save take them back)
     if (!unsaved) {
-      rv$p <- rv$saved <- w$planner
+      rv$saved <- w$planner
       rv$meta <- rv$saved_meta <- w$meta[.study_fields()]
-    }
+      take_planner(rv$saved)
+    } else bump()
     rv$spec <- list(status = "same")
     rv$status_ver <- rv$status_ver + 1L
-    bump()
     notify(t("The replaced files were copied to spec/.rejected/."))
     if (isTRUE(rv$draft_waits)) offer_draft(rv$study)
   }
@@ -902,6 +907,14 @@
     if (!length(was)) return(character())
     f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
     f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
+  }
+  # The saves made: how many, and the reports the last one held back.  What was
+  # to be saved with the reports `ids` is saved once one was made after the
+  # `n` of then, by this save or a later one, and it held none of them back
+  saves_made <- shiny::reactiveVal(list(n = 0L, held = character()))
+  saved_since <- function(n, ids) {
+    x <- saves_made()
+    x$n > n && !any(ids %in% x$held)
   }
   # The study saved: TRUE; FALSE when it was not (it has said why), with the
   # attribute `held` when only those reports were not (.saved_but()).  What is to
@@ -1024,12 +1037,13 @@
       rv$p <- now
     }
     rv$saved <- s$planner
+    saves_made(list(n = shiny::isolate(saves_made())$n + 1L, held = names(refused)))
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)
     # (the edits of the study's copy of its series are written now: drawn again)
     written <- !identical(mine[c("style_edits", "series_edits")], now[c("style_edits", "series_edits")])
-    if (merged || written || !.same_planner(mine, now)) bump()
+    if (merged || written || !.same_planner(mine, now)) take_planner(now)
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     # (a save changes what is on disk, not what a report is made from: the
@@ -1226,8 +1240,7 @@
     discard_now()
   })
   discard_now <- function() {
-    held$p <- held$before <- NULL
-    rv$p <- rv$saved
+    take_planner(rv$saved)
     rv$meta <- rv$saved_meta
     # (the screens that keep a field of their own draw it again: #742)
     rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
@@ -1235,10 +1248,8 @@
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase(discarded = TRUE)
     guarded(.drop_draft(rv$study$meta$study_id))
-    # (the screens drawn again from it: the cards, the code, the preview)
-    rv$bver <- rv$bver + 1L
+    # (the screens drawn again from it: the code, the preview)
     rv$ard_ver <- rv$ard_ver + 1L
-    bump()
     notify(t("The changes were discarded: the study is as it was last saved."))
   }
   # [Close]: tflplanner stops -- where it runs on this computer only (an
@@ -2450,7 +2461,7 @@
     if (is.null(s)) return()
     say_save_notes(s$path)
     rv$study <- s
-    rv$p <- rv$saved <- s$planner
+    rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     backup <- sub(paste0("^", s$path, "/"), "", s$backup)
     rv$spec <- list(status = "imported", parts = parts, outputs = s$spec$outputs,
@@ -2458,7 +2469,7 @@
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
     rv$studies_ver <- rv$studies_ver + 1L
-    bump()
+    take_planner(rv$saved)
     notify(sprintf(t("Imported: %s. The files before are in %s."),
                    paste(.part_labels(parts), collapse = ", "), backup))
   })

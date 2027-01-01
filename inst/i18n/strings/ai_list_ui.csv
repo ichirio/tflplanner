@@ -67,3 +67,5 @@
 """%s""","「%s」"
 ", "," "
 "Changed in the study (copying overwrites it)","試験側で変更あり（コピーすると上書きします）"
+"not known","不明"
+"the check stopped before it was done with this draft: check again","この下書きのチェックが途中で止まりました。もう一度チェックしてください"

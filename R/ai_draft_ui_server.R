@@ -151,7 +151,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
-        paste0(paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", "),
+        paste0(paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status)[
+          names(n$status) != "not known" | n$status > 0L], collapse = ", "),
                if (check_old()) paste0(" ", t("(the check before the drafts changed)")))
       # (6-1-5-1: the questions waiting, when the AI asked any)
       nq <- api_questions$counts()
@@ -1327,7 +1328,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       cf <- co$confirm
       n_cf <- function(id) if (is.null(cf)) 0L else sum(cf$output_id == id)
       lv_cls <- c(OK = "text-success", WARNING = "text-warning-emphasis", ERROR = "text-danger",
-                  `no draft` = "text-muted")
+                  `no draft` = "text-muted", `not known` = "text-muted")
       # an ERROR or WARNING row's fix text, for the agent's chat (its
       # request's: one report a request)
       # each report's level: r$status, the one the status line and step 4
