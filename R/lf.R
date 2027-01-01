@@ -62,21 +62,10 @@
 #' @return `lf_rows()`: a data frame; `set_lf_rows()`: the `tflplanner`;
 #'   `listing_types()`: a data frame (`type`, `label`, `note`).
 #' @examples
-#' # a home in the temporary folder: used in this R session only, nothing
-#' # is written to your settings
-#' old <- options(tflplanner.home = NULL)
-#' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' \donttest{
-#' # (a few seconds: the sample study and its data)
-#' s <- create_sample_study(run = FALSE)
-#' rows <- lf_rows(s$planner, "listings", "16.2.7")
-#' rows[, c("output_id", "type", "dataset", "max_rows")]
-#' # change a row and put it back
-#' rows$max_rows <- 30
-#' p <- set_lf_rows(s$planner, "listings", "16.2.7", rows)
-#' lf_rows(p, "listings", "16.2.7")$max_rows
-#' }
-#' options(old)
+#' x <- add_output(new_planner(series = "tflspec_v1"), "L-1", type = "listing")
+#' x <- set_lf_rows(x, "listings", "L-1",
+#'                  data.frame(dataset = "ADAE", max_rows = 30))
+#' lf_rows(x, "listings", "L-1")[, c("output_id", "dataset", "max_rows")]
 #' @export
 lf_rows <- function(x, sheet, output_id) {
   d <- .view_lf_rows(x, sheet, output_id)
@@ -186,9 +175,10 @@ preview_listing <- function(study, output_id) {
   e <- new.env(parent = .helpers_env(asNamespace("rtfreporter")))
   # the study's setup first, as the program runs it (its packages, setup
   # code, helpers: tflspec#1038), then the data part; the app's options as
-  # they were afterwards (the setup sets the study's)
-  opts <- .source_study_setup(e)
+  # they were afterwards (the setup sets the study's), also when it stops
+  opts <- options()
   on.exit(.restore_options(opts), add = TRUE)
+  .source_study_setup(e)
   eval(parse(text = code, encoding = "UTF-8"), envir = e)
   # a template listing: the template's content on its records, as its
   # program plans it
@@ -205,13 +195,12 @@ preview_listing <- function(study, output_id) {
 # A preview's first step: the study's setup (programs/study_setup.R, as the
 # saved study has it) sourced into `env`, from the study folder (the
 # working folder), as a program sources it before its data part; nothing
-# when the study has none yet.  The options as they were before, for
-# .restore_options().
+# when the study has none yet.  It sets options: the caller keeps those of
+# before for .restore_options().
 .source_study_setup <- function(env) {
-  before <- options()
   f <- .study_setup_path()
   if (file.exists(f)) source(f, local = env, encoding = "UTF-8")
-  invisible(before)
+  invisible(NULL)
 }
 
 # The options as they were (`before`, options()): those changed since set
