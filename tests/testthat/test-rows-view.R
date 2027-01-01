@@ -296,7 +296,7 @@ test_that("a contradiction in a report's analyses is refused at the edit and sai
 test_that("the study's own sheets and the report ids are read without the rows of a report", {
   skip_on_cran()
   s <- rv_sample()
-  for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  forget_rows()
   made <- 0L
   real <- .sheets_expand
   testthat::local_mocked_bindings(.sheets_expand = function(study, outputs) {
@@ -326,4 +326,56 @@ test_that("no function asks a planner for every report's rows to read the study'
   re <- "(planner|\\$p|\\b[xp])\\$(ard\\$(datasets|populations|study)|outputs\\$output_id)\\b"
   expect_identical(setdiff(grep(re, l, value = TRUE, perl = TRUE),
                            "planner.R:   if (inherits(x, \"tflplanner\")) .rv_made(x$spec)$ids else x$outputs$output_id"), character())
+})
+
+test_that("the reports' rows are kept for the next R session: none is made again, a changed report alone, all by another maker", {
+  skip_on_cran()
+  skip_if_not(all(nzchar(.code_hash_rec$builds)), "a package without a build time keeps none")
+  s <- rv_sample()
+  forget_rows()
+  # a new session: the file alone is left
+  next_session <- function() for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  made <- character()
+  real <- .sheets_expand
+  testthat::local_mocked_bindings(.sheets_expand = function(study, outputs) {
+    made <<- c(made, names(outputs))
+    real(study, outputs)
+  })
+  asked <- function(p) {
+    made <<- character()
+    list(p$outputs, p$ard, p$lf, p$fig_designs)
+  }
+  p <- s$planner
+  ids <- output_ids(p)
+  was <- asked(p)
+  expect_setequal(made, ids)
+  next_session()
+  expect_identical(asked(p), was)
+  expect_identical(made, character())
+  # one report's edit
+  next_session()
+  q <- .set_report_label(p, ids[3L], "Another title")
+  now <- asked(q)
+  expect_identical(unique(made), ids[3L])
+  expect_identical(now[[1L]]$description[3L], "Another title")
+  # a save keeps them as they are then
+  s$planner <- q
+  s <- suppressMessages(save_study(s))
+  next_session()
+  s <- open_study(s$meta$study_id)
+  expect_identical(asked(s$planner)[[1L]]$description[3L], "Another title")
+  expect_identical(made, character())
+  # the study's own definition (every report's), another maker, a file that does not read
+  next_session()
+  asked(.spec_set_study_value(s$planner, c("settings", "treatment"), "TRT02A"))
+  expect_setequal(made, ids)
+  next_session()
+  withr::with_options(list(tflspec.another = "x"), asked(s$planner))
+  expect_setequal(made, ids)
+  f <- .rv_file(.rv_made(s$planner$spec))
+  expect_true(file.exists(f))
+  writeLines("no rds", f)
+  next_session()
+  asked(s$planner)
+  expect_setequal(made, ids)
 })
