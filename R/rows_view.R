@@ -9,12 +9,13 @@
 # little), and the study's copy of its series as the spec records it (p$spec$copy:
 # .view_of_copy() renews it).  The study's own rows: the same without a report.
 # What the readers got of the last few specs is kept whole, so that asking again
-# costs nothing.
+# costs nothing.  The reports' rows are kept for the next R session too (.rv_file()).
 
 .rv_kept <- new.env(parent = emptyenv())
 .rv_kept$reports <- list()   # by study folder and report, the last made last
 .rv_kept$studies <- list()   # by study folder
 .rv_kept$made <- list()      # by spec, the last asked first
+.rv_kept$files <- list()     # the files looked at in this session, by name: TRUE
 
 # At least this many reports are kept, and every report of the study at hand
 .rv_keep <- 200L
@@ -279,14 +280,14 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   outputs <- m$spec$outputs
   ids <- ids[ids %in% names(outputs)]
   if (!length(ids)) return(list())
-  keys <- lapply(stats::setNames(nm = ids), function(id) list(outputs[[id]], m$toc[[id]], m$key))
   at <- stats::setNames(.rv_at(m, ids), ids)
-  kept <- lapply(stats::setNames(nm = ids), function(id) {
-    x <- .rv_kept$reports[[at[[id]]]]
-    if (identical(x$key, keys[[id]])) x else list(key = keys[[id]])
-  })
+  kept <- .rv_found(m, ids)
   without <- function(groups) ids[!vapply(ids, function(id) all(groups %in% names(kept[[id]]$groups)), NA)]
   old <- without(groups)
+  if (length(old) && .rv_take_file(m)) {
+    kept <- .rv_found(m, ids)
+    old <- without(groups)
+  }
   first <- without(intersect(groups, .rv_first))
   # (the files of the series are looked at once for all)
   if (length(old) > 1L && tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
@@ -319,6 +320,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     .rv_kept$reports[at[old]] <- NULL
     .rv_kept$reports[at[old]] <- unname(kept[old])
     .rv_kept$reports <- utils::tail(.rv_kept$reports, max(.rv_keep, length(outputs)))
+    if (length(old) > 1L) .rv_write_file(m)
   }
   lapply(kept, function(x) {
     # (a listing that names no analysis set keeps the subjects of the TOC's)
@@ -330,6 +332,55 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     list(sheets = part("sheets"), ard = part("ard"), lf = part("lf"),
          fig = x$groups$figures$fig, outputs = x$groups$report$outputs)
   })
+}
+
+# What is kept of the reports `ids`, those of another definition without groups
+.rv_found <- function(m, ids) lapply(stats::setNames(nm = ids), function(id) {
+  x <- .rv_kept$reports[[.rv_at(m, id)]]
+  key <- list(m$spec$outputs[[id]], m$toc[[id]], m$key)
+  if (identical(x$key, key)) x else list(key = key)
+})
+
+# The reports' rows from one R session to the next: in a new one tflspec fills in
+# the templates of every report anew, with the loading of ggplot2 five seconds for
+# 37 reports on a screen.  One file for the study in use, in the home
+# (cache/rows/), with what the rows are made with (.maker_env()) and of (their
+# keys): of another content it is not taken.  A cache: losing it costs time only.
+# NULL: none for this planner, or a package without a build time
+.rv_file <- function(m) {
+  dir <- m$spec$study$dir
+  if (is.null(dir) || !identical(dir, .code_context$root) || !all(nzchar(.code_hash_rec$builds))) return(NULL)
+  file.path(tflplanner_home(), "cache", "rows", paste0(.code_hash_md5(dir), ".rds"))
+}
+# The file's rows among the kept ones, once a session: were there any?
+.rv_take_file <- function(m) {
+  f <- .rv_file(m)
+  if (is.null(f) || isTRUE(.rv_kept$files[[f]])) return(FALSE)
+  .rv_kept$files[[f]] <- TRUE
+  # safe: a kept file that does not read is made anew
+  x <- if (file.exists(f)) tryCatch(suppressWarnings(readRDS(f)), error = function(e) NULL)
+  if (!identical(x$key, m$key) || !identical(x$env, .maker_env())) return(FALSE)
+  at <- .rv_at(m, names(x$reports))
+  .rv_kept$reports[at] <- lapply(x$reports, function(r) { r$key <- c(r$key, list(m$key)); r })
+  TRUE
+}
+# Written when many were made, and at a save.  (A report tflspec says anything of
+# is left out: what it says holds functions of the session)
+.rv_write_file <- function(m) {
+  f <- .rv_file(m)
+  if (is.null(f)) return(invisible())
+  x <- Filter(function(r) length(r$groups) && !length(unlist(r$said, recursive = FALSE)), .rv_found(m, m$ids))
+  x <- lapply(x, function(r) { r$key <- r$key[1:2]; r })
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  tmp <- tempfile("rows-", tmpdir = dirname(f))
+  # safe: a cache that cannot be written costs the next session's time only
+  ok <- tryCatch({
+    saveRDS(list(env = .maker_env(), key = m$key, reports = x), tmp)
+    .rename_retry(tmp, f)
+    TRUE
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+  if (!ok) unlink(tmp)
+  invisible()
 }
 
 # Frames one under the other, by column: `empty` gives the first columns, a
@@ -380,6 +431,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 # A sheet of `ard` that is the study's alone ("datasets", "populations", "study"):
 # x$ard$<sheet> makes the analyses of every report first, seconds in a new R
 # session.  `x`: a planner, or a list with its rows (rows an AI gave)
+# safe: the one reader of these sheets
 .study_rows <- function(x, s) if (inherits(x, "tflplanner")) .planner_rows(x, "ard", s) else x$ard[[s]]
 
 # The reports as their rows are made of them: a template's items filled in

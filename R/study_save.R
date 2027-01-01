@@ -282,6 +282,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .save_step("committed")
   if (.journal_mine(root, job, stamp)) .journal_done(root, job)
   .set_config("last_study", study$meta$study_id, home)
+  .rv_write_file(.rv_made(study$planner$spec))
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
   study$ard_problem <- ard_problem
