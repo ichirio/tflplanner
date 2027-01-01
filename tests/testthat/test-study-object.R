@@ -193,11 +193,9 @@ test_that("the study's view facts are made from the object, and nobody in R/ ass
     hit <- Filter(function(n) {
       any(grepl(assigns, deparse(get(n, ns), width.cutoff = 500L)))
     }, fns)
-    allowed <- c(".planner_from_sheets", ".planner_from_state", ".renamed_outputs",
-                 ".sample_place_results", ".spec_view_study")
-    # (the search sees the view being made)
-    expect_true(".spec_view_study" %in% hit)
-    expect_identical(setdiff(hit, allowed), character())
+    # (the one left: the sample study's files put in their place; named, so
+    # that a search which sees nothing fails)
+    expect_identical(unname(hit), ".sample_place_results")
   }
 })
 
