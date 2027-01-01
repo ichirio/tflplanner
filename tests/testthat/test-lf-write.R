@@ -21,6 +21,12 @@ test_that("the writers end every line with \\n", {
   # the lines may be read from the file written (a promise, read when it is opened empty)
   .write_lf(c(readLines(f), "more"), f)
   expect_identical(readLines(f), c("a: 1", "b: \u00e9", "c", "more"))
+  # (and so may its line end)
+  k <- file.path(d, "crlf.yml")
+  writeBin(charToRaw("a: 1\r\n"), k)
+  .write_lf(c(readLines(k), "b: 2"), k, eol = .spec_line_end(k))
+  expect_identical(rawToChar(readBin(k, "raw", 100L)), "a: 1\r\nb: 2\r\n")
+  unlink(k)
   expect_identical(list.files(d, all.files = TRUE, no.. = TRUE), c("a.csv", "a.yml", "atomic.txt"))
 })
 
