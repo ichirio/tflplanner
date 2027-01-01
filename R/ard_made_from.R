@@ -79,13 +79,13 @@
   st[c("toc", "study")] <- list(NULL, st$study[setdiff(names(st$study), c("created", "updated", "tflplanner"))])
   setup <- function(at = NULL, ds = character()) {
     if (!is.null(at)) return(once(paste("setup at", at), .setup_told(.study_setup_present(at))))
-    same <- identical(kept$setup$study, st)
-    if (!same || !all(ds %in% kept$setup$asked)) {
+    same <- identical(kept$rule$study, st)
+    if (!same || !all(ds %in% kept$rule$asked)) {
       told <- in_study(.ard_setup_now(study))
       has <- if (is.list(told)) vapply(unlist(told$parts, recursive = FALSE), `[[`, "", "ds")
-      kept$setup <- list(study = st, told = told, asked = c(ds, has, if (same) kept$setup$asked))
+      kept$rule <- list(study = st, told = told, asked = c(ds, has, if (same) kept$rule$asked))
     }
-    kept$setup$told
+    kept$rule$told
   }
   list(
     program = function(id, own = FALSE) {
