@@ -23,7 +23,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           cache-version: no-source
-          extra-packages: any::testthat, github::ichirio/tflspec@79d194b29
+          extra-packages: any::testthat
           needs: check
       - name: Install and run the eight files
         shell: Rscript {0}
