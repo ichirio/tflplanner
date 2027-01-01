@@ -2435,7 +2435,7 @@ $(document).on('shiny:connected', function() {
       study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
     }),
     made("helpers", .study_helpers_path(), study_helpers_code),
-    if (any(grepl(.fig_setup_path(), run, fixed = TRUE))) {
+    if (.sources_fig_setup(run)) {
       made(paste("fig", output_id), .fig_setup_path(), function() .fig_setup_code(p, output_id))
     })
   if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
