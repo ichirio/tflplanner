@@ -546,10 +546,8 @@
   }
   # what the preview was made from: as a figure's, and the listing's rows and
   # columns; the pane says when it has changed
-  lf_def_key <- function(id) {
-    list(tryCatch(.preview_print(current_study(), id), error = function(e) NULL),
-         lf_rows(rv$p, "listings", id), lf_rows(rv$p, "listing_cols", id))
-  }
+  # safe: a definition that does not hold has no print; its preview says why
+  lf_def_key <- function(id) tryCatch(.listing_print(current_study(), id), error = function(e) NULL)
   output$lf_preview_out <- shiny::renderUI({
     # a template listing with a required argument empty (no columns left):
     # said, and no old pages to preview again

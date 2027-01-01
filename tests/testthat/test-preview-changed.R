@@ -72,3 +72,62 @@ test_that("a figure that reads a table's ARD: the table's analyses are what it i
   s$planner <- set_ard_rows(s$planner, "analyses", "", a)
   expect_false(identical(.preview_print(s, fig), a))
 })
+
+test_that("a save marks no preview and no trial run as old: another report's lines in the setup are not this one's", {
+  s <- suppressMessages(sample_study_copy(local_home()))
+  ids <- Filter(function(id) report_info(s$planner, id)$type == "table", s$planner$outputs$output_id)
+  sets <- lapply(ids, function(id) toupper(.report_datasets(s$planner, id)))
+  one <- ids[[1L]]
+  other <- ids[!vapply(sets, function(d) all(d %in% sets[[1L]]), NA)][[1L]]
+  full <- s$planner
+  for (id in setdiff(full$outputs$output_id, one)) s$planner <- remove_output(s$planner, id)
+  s <- suppressMessages(save_study(s))
+  marks <- function(s) list(.preview_print(s, one), .trial_print(s, one))
+  setup <- function() readLines(file.path(s$path, .study_setup_path()))
+  was <- marks(s)
+  saved <- setup()
+  s$planner <- .spec_add_template(s$planner, full$spec$outputs[[other]], label = other)
+  s <- suppressMessages(save_study(s))
+  # (the other report did bring lines)
+  expect_gt(length(setdiff(setup(), saved)), 0L)
+  expect_identical(marks(s), was)
+  # the setup edited by hand, the user's own code and the study's rounding count
+  f <- file.path(s$path, .study_setup_path())
+  lines <- readLines(f)
+  writeLines(c(lines, "x <- 1"), f)
+  expect_false(identical(marks(s), was))
+  writeLines(lines, f)
+  expect_identical(marks(s), was)
+  u <- file.path(s$path, .study_user_path())
+  own <- readLines(u)
+  writeLines(c(own, "x <- 1"), u)
+  expect_false(identical(marks(s), was))
+  writeLines(own, u)
+  s$planner <- .spec_set_rounding(s$planner, if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r")
+  expect_false(identical(marks(s), was))
+})
+
+test_that("a listing's preview: a save counts when it changes the lines of the setup the listing uses", {
+  s <- suppressMessages(sample_study_copy(local_home()))
+  type <- function(id) report_info(s$planner, id)$type
+  ids <- s$planner$outputs$output_id
+  one <- Filter(function(id) type(id) == "listing", ids)[[1L]]
+  used <- toupper(.report_datasets(s$planner, one))
+  # (the first analyses of a study bring the series' ARD functions, for every report: a
+  # table is there from the start)
+  table <- Filter(function(id) type(id) == "table", ids)[[1L]]
+  other <- Filter(function(id) !all(toupper(.report_datasets(s$planner, id)) %in% used), setdiff(ids, table))[[1L]]
+  full <- s$planner
+  for (id in setdiff(ids, c(one, table))) s$planner <- remove_output(s$planner, id)
+  s <- suppressMessages(save_study(s))
+  was <- .listing_print(s, one)
+  s$planner <- .spec_add_template(s$planner, full$spec$outputs[[other]], label = other)
+  s <- suppressMessages(save_study(s))
+  expect_identical(.listing_print(s, one), was)
+  # another rounding: counted when typed, and again when the save gives it to the setup
+  s$planner <- .spec_set_rounding(s$planner, if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r")
+  typed <- .listing_print(s, one)
+  expect_false(identical(typed, was))
+  s <- suppressMessages(save_study(s))
+  expect_false(identical(.listing_print(s, one), typed))
+})
