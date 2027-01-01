@@ -174,8 +174,9 @@ test_that("a listing's condition and order are greyed until a dataset is chosen,
     session$sendCustomMessage <- function(type, message) if (type == "rp-disable") told[[length(told) + 1L]] <<- message
     session$setInputs(nav = "make", step = "content", target = "L1")
     n <- session$userData$lf_env$n
-    greyed <- function(html, k) grepl(sprintf("<input[^>]*id=\"lf%d_%s\"[^>]* disabled", session$userData$lf_env$n, k), html)
+    greyed <- function(html, k) grepl(sprintf("<(input|textarea)[^>]*id=\"lf%d_%s\"[^>]* disabled", session$userData$lf_env$n, k), html)
     expect_true(greyed(output$lf_data_form$html, "where"))
+    expect_true(greyed(output$lf_data_form$html, "then"))
     expect_true(greyed(output$lf_form$html, "sort"))
     expect_false(greyed(output$lf_form$html, "max_rows"))
     expect_match(output$lf_data_form$html, "Greyed until a dataset is chosen.", fixed = TRUE)
@@ -190,7 +191,7 @@ test_that("a listing's condition and order are greyed until a dataset is chosen,
     # (nothing drawn again: a text in the fields stays)
     set(dataset = "ADSL")
     expect_identical(session$userData$lf_env$n, n)
-    expect_identical(told, lapply(c("where", "sort"), function(k) list(id = paste0("lf", n, "_", k), on = FALSE)))
+    expect_identical(told, lapply(c("where", "sort", "then"), function(k) list(id = paste0("lf", n, "_", k), on = FALSE)))
     set(where = "AGE > 65")
     expect_identical(lf_rows(rv$p, "listings", "L1")$where, "AGE > 65")
     # drawn with its dataset: open

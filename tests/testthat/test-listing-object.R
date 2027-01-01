@@ -282,6 +282,67 @@ test_that("a condition or an order refused stays in its field with the reason; t
   })
 })
 
+test_that("R added to a listing's data in its form is the `then` of its row: saved, read again, in the program", {
+  skip_on_cran()
+  home <- local_home()
+  suppressMessages(sample_study_copy(home))
+  id <- "L-16-2-7"
+  shiny::testServer(server_for("SAMPLE-01"), {
+    rv <- session$userData$rv
+    told <- list()
+    unlockBinding("sendCustomMessage", session)
+    session$sendCustomMessage <- function(type, message) if (type == "rp-field-problem") told[[length(told) + 1L]] <<- message
+    session$setInputs(target = id, nav = "make", step = "data")
+    expect_match(output$lf_data_form$html, "R code added (then)", fixed = TRUE)
+    set <- function(...) {
+      told <<- list()
+      v <- list(...)
+      names(v) <- paste0("lf", session$userData$lf_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+      session$elapse(1000)
+      session$flushReact()
+    }
+    was <- lf_rows(rv$p, "listings", id)
+    row <- function() tflspec::.listing_row(rv$p$spec$outputs[[id]])
+    row0 <- row()
+    set(type = was$type, dataset = was$dataset, where = if (is.na(was$where)) "" else was$where, sort = was$sort,
+        max_rows = as.numeric(was$max_rows), then = "")
+    expect_identical(row(), row0)
+    # (not one step of the pipe: said at the field, the row as it was)
+    for (bad in c("data <- head(data)", "dplyr::mutate(", "data$X", "1 + 1", "(dplyr::mutate(X = 1))", "function(d) d",
+                  "if (TRUE) head(data)", "head", "head()\nhead()")) {
+      set(then = bad)
+      expect_match(told[[1L]]$msg, "with no assignment", fixed = TRUE)
+      expect_identical(row(), row0)
+    }
+    set(then = "dplyr::mutate(AESEV = toupper(AESEV))")
+    expect_identical(as.character(row()$then), "dplyr::mutate(AESEV = toupper(AESEV))")
+    expect_identical(row()[names(row0)], row0)
+    # (emptied at the field: the row as before)
+    set(then = "")
+    expect_identical(row(), row0)
+    # (two steps of the pipe are one that goes on)
+    set(then = "dplyr::mutate(X = 1) |> dplyr::select(-X)")
+    expect_identical(as.character(row()$then), "dplyr::mutate(X = 1) |> dplyr::select(-X)")
+    set(then = "dplyr::mutate(AESEV = toupper(AESEV))")
+    session$setInputs(save = 1)
+    expect_false(session$userData$dirty())
+  })
+  p <- suppressMessages(open_study("SAMPLE-01", home = home))$planner
+  expect_identical(.listing_then(p, id), "dplyr::mutate(AESEV = toupper(AESEV))")
+  code <- unlist(strsplit(program_code(p, id), "\n", fixed = TRUE))
+  expect_silent(parse(text = code))
+  # (after the row's order)
+  order <- grep("arrange(", code, fixed = TRUE)
+  expect_gt(length(order), 0L)
+  expect_gt(grep("AESEV = toupper(AESEV)", code, fixed = TRUE), max(order))
+  # emptied: the row as before
+  q <- .set_listing_form(p, id, list(then = ""))
+  expect_null(tflspec::.listing_row(q$spec$outputs[[id]])$then)
+  # a listing has no rework, a table's row is not a listing's
+  expect_error(set_report_process_code(p, id, "data$X <- 1"), "a listing has no rework", fixed = TRUE)
+})
+
 # cells of the listing's table (`listings`) changed, as the table sends them
 lo_put <- function(p, id, ...) {
   d <- lf_rows(p, "listings", id)

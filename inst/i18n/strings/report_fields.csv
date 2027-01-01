@@ -4,3 +4,4 @@
 "%s: a %s's data cannot be written as code. Write the R in a row of its analysis data.","%s: %s のデータはコードでは書けません。R は、解析データの行に書いてください。"
 "%s: a figure has no rework. Write the R in its analysis data or in its content step.","%s: figure に後処理の欄はありません。R は、解析データか、コンテンツのコードに書いてください。"
 "%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file.","%s: この帳票のデータの手順は R のコードではないため、ここでは変えられません。帳票のファイルで変えてください。"
+"%s: a listing has no rework. Write the R in its data row (then).","%s: Listing に後処理の欄はありません。R は、データの行の then に書いてください。"

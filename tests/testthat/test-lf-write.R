@@ -21,6 +21,12 @@ test_that("the writers end every line with \\n", {
   # the lines may be read from the file written (a promise, read when it is opened empty)
   .write_lf(c(readLines(f), "more"), f)
   expect_identical(readLines(f), c("a: 1", "b: \u00e9", "c", "more"))
+  # (and so may its line end)
+  k <- file.path(d, "crlf.yml")
+  writeBin(charToRaw("a: 1\r\n"), k)
+  .write_lf(c(readLines(k), "b: 2"), k, eol = .spec_line_end(k))
+  expect_identical(rawToChar(readBin(k, "raw", 100L)), "a: 1\r\nb: 2\r\n")
+  unlink(k)
   expect_identical(list.files(d, all.files = TRUE, no.. = TRUE), c("a.csv", "a.yml", "atomic.txt"))
 })
 
@@ -65,7 +71,7 @@ test_that("a record matches a text file by its bytes or by its text with either 
   expect_identical(.spec_diff(rec, now)$status, "changed")
 })
 
-test_that("a study made with CRLF files opens and saves unchanged; a change writes that report's files in LF", {
+test_that("a study made with CRLF files opens and saves unchanged; a change keeps each spec file's own line end", {
   skip_on_cran()
   skip_if_quick()
   local_home()
@@ -105,7 +111,10 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
   s2 <- suppressMessages(save_study(s2, home = home))
   expect_identical(md5s(), before)
   expect_identical(study_status(s2)$status, status0)
-  # one report changed: its files are written, in LF; the others stay as they were
+  # one report changed: its files are written, those of the spec with the line end each had,
+  # never two kinds in one file, the others in LF; the files not changed stay as they were
+  cr0 <- vapply(file.path(root, names(before)), has_cr, NA)
+  names(cr0) <- names(before)
   ids <- s2$planner$outputs$output_id
   st <- s2
   st$planner <- .set_report_label(st$planner, st$planner$outputs$output_id[1L], "An edited description")
@@ -115,7 +124,14 @@ test_that("a study made with CRLF files opens and saves unchanged; a change writ
   expect_true(length(changed) >= 1L)
   expect_true(all(grepl(ids[1L], changed, fixed = TRUE) | changed %in% c("study.yml", "spec/toc.yml") |
                     grepl("^programs/tfl/[.]definitions", changed)))
-  for (f in changed) if (grepl("[.](yml|R)$", f)) expect_false(has_cr(file.path(root, f)), info = f)
+  one_end <- function(f) {
+    b <- readBin(f, "raw", file.size(f))
+    !any(b == as.raw(13L)) || sum(b == as.raw(13L)) == sum(b == as.raw(10L))
+  }
+  for (f in changed) if (grepl("[.](yml|R)$", f)) {
+    expect_identical(has_cr(file.path(root, f)), startsWith(f, "spec/") && isTRUE(cr0[[f]]), info = f)
+    expect_true(one_end(file.path(root, f)), info = f)
+  }
   kept <- setdiff(names(before), changed)
   expect_true(length(kept) > 5L)
   expect_true(any(vapply(file.path(root, kept), has_cr, NA)))

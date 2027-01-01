@@ -115,8 +115,10 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
 })
 
 test_that("a new figure or listing takes no rework: said, not dropped by the save", {
-  for (ty in c("figure", "listing")) {
-    expect_error(add_output(new_planner(), "X-1", type = ty, process_code = "x <- 1"), "Write the R in", info = ty)
+  says <- c(figure = "a figure has no rework. Write the R in its analysis data",
+            listing = "a listing has no rework. Write the R in its data row (then)")
+  for (ty in names(says)) {
+    expect_error(add_output(new_planner(), "X-1", type = ty, process_code = "x <- 1"), says[[ty]], fixed = TRUE, info = ty)
   }
   expect_identical(add_output(new_planner(), "X-1", process_code = "x <- 1")$outputs$process_code, "x <- 1")
 })

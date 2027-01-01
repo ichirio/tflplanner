@@ -105,7 +105,6 @@
     msg <- switch(lf_type(),
       none = t("Choose a Listing report on the left."),
       table = sprintf(t("This is a Table: it is made in step %s, the table builder's cards."), .step_no("content")),
-      listing = sprintf(t("A listing: its data (a dataset of the catalog, a condition, an order) and its columns. Its rework (step %s, Rework the data), if any, changes the data after the condition."), .step_no("data")),
       figure = t("This is a Figure: it is made in Make the figure."))
     # a listing's: the (i) of its form's heading
     if (identical(lf_type(), "listing")) return(NULL)
@@ -343,7 +342,7 @@
     # the fields as drawn: an edit writes only the fields that differ
     lf_env$last <- list(type = lv("type", .copy_setting("listing_type", "multiline")),
                         dataset = lv("dataset"), where = lv("where"),
-                        sort = lv("sort"),
+                        sort = lv("sort"), then = .listing_then(p, id),
                         max_rows = if (is.na(mr)) "" else as.character(mr))
     shown <- function(k) {
       x <- lf_env$refused[[id]][[k]]
@@ -352,12 +351,15 @@
     lf_env$marked <- character()
     # (a condition and an order are of a dataset's records)
     of_data <- function(field) {
-      if (nzchar(lf_env$last$dataset)) field else htmltools::tagQuery(field)$find("input")$addAttrs(disabled = NA)$allTags()
+      if (nzchar(lf_env$last$dataset)) return(field)
+      q <- htmltools::tagQuery(field)
+      for (tag in c("input", "textarea")) q$find(tag)$addAttrs(disabled = NA)
+      q$allTags()
     }
     list(
       data = shiny::div(
         class = "rp-b-card",
-        shiny::h6(with_tip(t("The data the listing reads"), sprintf(t("The listing's data: a dataset of the catalog and a condition. Its rework (step %s, Rework the data), if any, changes the data after the condition."), .step_no("data")))),
+        shiny::h6(with_tip(t("The data the listing reads"), t("The listing's data: a dataset of the catalog, a condition, and R of your own after them."))),
         shiny::div(
           class = "d-flex flex-wrap gap-2",
           shiny::selectInput(lf_id("dataset"), t("Dataset"),
@@ -365,10 +367,14 @@
                              selected = lv("dataset"), width = "200px")),
         of_data(shiny::textInput(lf_id("where"), with_tip(t("Condition (R)"), t(.lf_greyed)), value = shown("where"),
                                  width = "100%",
-                                 placeholder = paste(t("e.g."), "AESEV == \"SEVERE\"")))),
+                                 placeholder = paste(t("e.g."), "AESEV == \"SEVERE\""))),
+        of_data(shiny::textAreaInput(lf_id("then"), with_tip(t("R code added (then)"), c(
+          t("One more step of the data's pipe. It runs after the condition and the order."), t(.lf_greyed))),
+          value = shown("then"), rows = 2, width = "100%", resize = "vertical",
+          placeholder = paste(t("e.g."), "dplyr::mutate(AESEV = toupper(AESEV))")))),
       main = shiny::div(
         class = "rp-b-card",
-        shiny::h6(with_tip(t("Listing"), sprintf(t("A listing: its data (a dataset of the catalog, a condition, an order) and its columns. Its rework (step %s, Rework the data), if any, changes the data after the condition."), .step_no("data")))),
+        shiny::h6(with_tip(t("Listing"), t("A listing: its data (a dataset of the catalog, a condition, an order) and its columns."))),
         shiny::div(
           class = "d-flex flex-wrap gap-2",
           shiny::selectInput(lf_id("type"), t("Type"), type_ch,
@@ -397,7 +403,7 @@
     mr <- get("max_rows")
     list(sheet = "listings", values = list(
       type = get("type"), dataset = get("dataset") %||% "",
-      where = get("where") %||% "", sort = get("sort") %||% "",
+      where = get("where") %||% "", sort = get("sort") %||% "", then = get("then") %||% lf_env$last$then,
       # (a text that is no number: refused as one, not an empty field)
       max_rows = if (isTRUE(get("max_rows__bad"))) "?" else if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
@@ -443,7 +449,7 @@
     }
     lf_env$last[names(new)] <- new
     lf_mark(id, bad)
-    if ("dataset" %in% names(new)) for (k in c("where", "sort")) {
+    if ("dataset" %in% names(new)) for (k in c("where", "sort", "then")) {
       session$sendCustomMessage("rp-disable", list(id = lf_id(k), on = !nzchar(new$dataset)))
     }
     if (identical(p2, rv$p)) return()

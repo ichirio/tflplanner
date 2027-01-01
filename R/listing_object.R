@@ -80,8 +80,45 @@
   ad <- .adata_rows(x, output_id)
   stats::setNames(.adata_subjects(ad), ad$data_id)
 }
-# The form's changed fields (`values`, a list by the row's columns) written
+# The R added after the keys of the row a listing prints (its `then`; in pieces:
+# as tflspec reads them, one a line): "" when it has none
+.listing_then <- function(x, output_id) {
+  v <- tflspec::.listing_row(x$spec$outputs[[output_id]])$then
+  paste(unlist(lapply(v, as.character)), collapse = "\n")
+}
+# Does `code` go on from the row's data as the program writes it, `data |>` before
+# it?  R's own reading says so (`data$X`, `1 + 1` and `function(d) d` are calls
+# too, and no step); an assignment reads, and is none
+.is_then_step <- function(code) {
+  # safe: what R does not read is no step; the caller says it
+  read <- function(text) tryCatch(parse(text = text, keep.source = FALSE), error = function(e) NULL)
+  e <- read(code)
+  length(e) == 1L && length(read(paste0("data |>\n  ", code))) == 1L &&
+    !(is.call(e[[1L]]) && as.character(e[[1L]])[1L] %in% c("<-", "<<-", "="))
+}
+# ... changed: one step more of the row's pipe
+.set_listing_then <- function(x, output_id, code) {
+  if (!is.null(.tpl_of(x, output_id))) .stop_said(.lf_tpl_words, output_id)
+  o <- x$spec$outputs[[output_id]]
+  row <- tflspec::.listing_row(o)
+  if (is.null(row)) .stop_said(.lf_no_dataset)
+  if (nzchar(code) && !.is_then_step(code)) .stop_said(.lf_then_words)
+  r <- .o_row_put(o, row$id, function(a) .put_key(a, "then", if (nzchar(code)) tflspec::tfl_r(code), c(names(a), "then")),
+                  .listing_subjects(x, output_id))
+  o <- r$o
+  o$data$data <- r$id
+  .spec_set_report(x, output_id, o)
+}
+.lf_then_words <- "One step that goes on from the row's data, with no assignment: dplyr::mutate(X = 1)."
+# The form's changed fields (`values`, a list by the row's columns, and `then`)
+# written
 .set_listing_form <- function(x, output_id, values) {
+  if (!is.null(values$then)) {
+    code <- trimws(values$then)
+    values$then <- NULL
+    if (length(values)) x <- .set_listing_form(x, output_id, values)
+    return(.set_listing_then(x, output_id, code))
+  }
   was <- .listing_rows(x, output_id)
   now <- was
   if (!nrow(now$listings)) now$listings[1L, ] <- NA

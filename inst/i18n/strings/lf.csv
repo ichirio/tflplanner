@@ -11,3 +11,4 @@
 "The report %s shares its file %s with others. Give each report a file of its own to change it here.","帳票 %s のファイル %s は、ほかの帳票も使っています。帳票ごとに 1 つのファイルに分けると、ここで変えられます。"
 "Greyed until a dataset is chosen.","データセットを選ぶと入力できます。"
 "blank_row (a blank row after each record) is TRUE or FALSE.","blank_row（レコードごとの後の空行）は TRUE か FALSE です。"
+"One step that goes on from the row's data, with no assignment: dplyr::mutate(X = 1).","行のデータに続ける処理を 1 つだけ、代入なしで書いてください（例：dplyr::mutate(X = 1)）。"

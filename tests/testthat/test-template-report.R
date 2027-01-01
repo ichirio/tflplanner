@@ -243,8 +243,8 @@ test_that("a table's rework is at the top of the Content step, once", {
   expect_equal(lengths(gregexpr('id="rework_table"', ui, fixed = TRUE)), 1L)
   expect_true(at("rework_table") > at("ard_outline"))
   expect_true(at("rework_table") < at("content_mode_bar"))
-  # a listing's stays in the data step
-  expect_true(at("rework_data") < at("ard_outline"))
+  # a listing has none: the R is its data row's (then), in the data step's form
+  expect_false(grepl("rework_data", ui, fixed = TRUE))
 })
 
 test_that("a text argument: an emptied field goes back to the default, a text argument in general keeps ''", {
