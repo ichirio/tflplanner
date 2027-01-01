@@ -380,6 +380,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 # A sheet of `ard` that is the study's alone ("datasets", "populations", "study"):
 # x$ard$<sheet> makes the analyses of every report first, seconds in a new R
 # session.  `x`: a planner, or a list with its rows (rows an AI gave)
+# safe: the one reader of these sheets
 .study_rows <- function(x, s) if (inherits(x, "tflplanner")) .planner_rows(x, "ard", s) else x$ard[[s]]
 
 # The reports as their rows are made of them: a template's items filled in
