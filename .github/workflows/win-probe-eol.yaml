@@ -1,0 +1,41 @@
+# A short-lived run of eight test files on Windows, before and after a mend; never merged.
+on:
+  push:
+    branches: [s1/win-probe-eol]
+name: win-probe-eol
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ github.token }}
+      NOT_CRAN: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache-version: no-source
+          extra-packages: any::testthat, github::ichirio/tflspec@79d194b29
+          needs: check
+      - name: Install and run the eight files
+        shell: Rscript {0}
+        run: |
+          cat("#### line ends in the sample: ", sum(readBin("inst/sample/SAMPLE-01/spec/toc.yml", "raw", 1e6) == as.raw(13L)), " CR\n")
+          stopifnot(system("R CMD INSTALL --no-docs --no-multiarch .") == 0L)
+          library(tflplanner)
+          cat("#### tflspec ", utils::packageDescription("tflspec")$RemoteSha, "\n")
+          f <- "ai-check-r|ai-checks-read-accepted|ai-name-fields|lf-write|whole-write-templates|series-renew|series-copy|series-fns"
+          res <- testthat::test_dir("tests/testthat", filter = paste0("^(", f, ")$"), package = "tflplanner",
+                                    load_package = "installed", reporter = "check", stop_on_failure = FALSE)
+          d <- as.data.frame(res)
+          cat("#### RESULT\n")
+          print(aggregate(cbind(nb, failed, error, skipped) ~ file, transform(d, error = +error, skipped = +skipped), sum))
+          if (sum(d$failed) || any(d$error)) quit(status = 1L)
