@@ -105,13 +105,11 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
 }
 
 # All .review_planner() reads, what its kept rows are compared by:
-#   the view: its sheets (the reports, the sets, the datasets, the code lists,
-#     the ARD's, the listings') and the study's settings
 #   the spec: the reports' files and the study's (study.yml, data.yml,
 #     defaults.yml, options.yml, toc.yml) and an edit of the series not saved.
 #     Without what a save alone changes: its stamps, the files' text, the names
-#     before.  Of the study's fields and
-#     tokens only whether they have a value: a title of nothing else is none (R01)
+#     before.  Of the study's fields only whether they have a value: a title of
+#     nothing else is none (R01)
 #   the facts: of the data files and of the reports' ARDs
 #   the files: the study's own templates and its copy of its series (templates,
 #     styles, methods, statistics, R/)
@@ -122,12 +120,11 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   env <- .code_hash_env()
   if (is.null(env)) return(NULL)
   sp <- p$spec
-  body <- .planner_body(p)
   fields <- sp$study$study[intersect(.study_fields(), names(sp$study$study))]
   sp <- list(study = .program_key_spec_study(sp$study, with_dir = TRUE),
-             fields = .program_key_tokens(fields), outputs = sp$outputs,
+             fields = .program_key_tokens(fields), tokens = sp$study$study$tokens, outputs = sp$outputs,
              series = sp$text[.is_series_file(names(sp$text))])
-  list(body, sp, facts, .study_series_md5(root), getOption("tflplanner.series"), env, tflplanner_language())
+  list(sp, facts, .study_series_md5(root), getOption("tflplanner.series"), env, tflplanner_language())
 }
 
 # The rules the company standards leave out (settings `review_off`:
@@ -186,7 +183,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   # the app's own settings are not study-sheet keys: tflspec reads only
   # adam_levels of them, so the rest never reach its review
   st <- st[!names(st) %in% .study_app_only_settings]
-  spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
+  spec <- c(.review_page_unset(as.list(p$sheets)), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   # the template of each report, for tflspec's table rules: a row its
   # template writes itself is not spoken of (SR1510); an older tflspec ignores it

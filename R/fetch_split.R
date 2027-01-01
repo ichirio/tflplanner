@@ -92,7 +92,7 @@
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
     # the study's setup first, as the program runs it (tflspec#1038)
-    .source_study_setup_line(".e"),
+    .source_study_setup_line(".e", study, tmp),
     # (the report's ARD made next, in an environment of its own under the
     # setup's, as its ARD program runs after the setup: the series'
     # functions are there, #1297)

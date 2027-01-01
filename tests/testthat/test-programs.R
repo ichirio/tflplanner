@@ -38,7 +38,7 @@ test_that("listings and figures make `content` and skip the table plan", {
   p <- add_output(program_planner(), "L1", type = "listing")
   p <- add_output(p, "F1", type = "figure")
   expect_equal(report_info(p, "L1")$type, "listing")
-  expect_equal(p$sheets$report$type, c("listing", "figure"))
+  expect_equal(p$sheets$report$type, c("figure", "listing"))
   for (id in c("L1", "F1")) {
     code <- program_code(p, id)
     expect_silent(parse(text = code))

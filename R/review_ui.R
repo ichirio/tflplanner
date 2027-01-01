@@ -85,16 +85,16 @@ review_ui <- function(id, lang = "en") {
 # rows its own forms show.  `kept` (an environment): the last ones asked for,
 # with what they were made from
 .review_of_report <- function(study, output_id, lang, kept) {
-  p <- study$planner
-  # safe: the rules judge the view's sheets (tfl_review_spec()); nothing is written
-  one <- .sheets_only(list(planner = p$outputs, ard = p$ard, listing = p$lf), output_id)
+  p <- .planner_of_reports(study$planner, output_id)
   facts <- review_facts(study, read = FALSE)
-  key <- list(one, facts, .series_copy_state(study$path))
+  m <- .rv_made(p$spec)
+  key <- list(p$spec$outputs, m$toc[output_id], m$key, facts, .series_copy_state(study$path))
   if (identical(kept$key, key)) return(kept$rows)
-  p[c("outputs", "ard", "lf")] <- one[c("planner", "ard", "listing")]
   # (by the ARD methods of the study's copy of its series, as .review_planner())
+  # safe: the rules judge the rows (tfl_review_spec()), only read
+  ard <- p$ard
   r <- .with_study_catalogs(study$path, .review_with_data(
-    tflspec::tfl_review_spec(ard = one$ard), .review_data_rows(ard = one$ard, facts = facts), facts))
+    tflspec::tfl_review_spec(ard = ard), .review_data_rows(ard = ard, facts = facts), facts))
   kept$rows <- .review_language(.review_off(.review_bind(list(r, .rules_ard_list(p)))), lang)
   kept$key <- key
   kept$rows

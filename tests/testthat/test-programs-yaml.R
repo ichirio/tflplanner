@@ -17,7 +17,6 @@ test_that("the study's setup says the study's page and fields", {
   # (the study's setup's page section: the study's header, its copy of its
   # series' standard page, and the study's fields, their STUDY_* tokens
   # study.yml's)
-  sheets <- .planner_body(p)
   ss <- function(x) {
     i <- .study_setup_inputs(x)
     code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard,
@@ -34,8 +33,6 @@ test_that("the study's setup says the study's page and fields", {
   expect_true(length(o) >= 1L)
   expect_true(any(grepl('rtfreporter.font = "Courier New"', sp, fixed = TRUE)))
   expect_true(any(startsWith(sp, "header_page_standard <- rtf_header(")))
-  # (a planner of the sheets alone: none of the fields)
-  expect_false(any(grepl("^    STUDY_[A-Z_]+ = ", ss(sheets))))
 })
 
 test_that("a table's program writes what only its file holds", {

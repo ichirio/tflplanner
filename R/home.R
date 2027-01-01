@@ -448,7 +448,7 @@ studies_root <- function(home = tflplanner_home()) {
   files <- .spec_diff(st$files, .spec_fingerprints(s$path, st$files))
   if (all(files$status == "same")) {
     if (!isTRUE(attr(d, "other_build"))) return(as_is)
-    d$planner <- .put_other_edits(.planner_of_spec(d$planner$spec, d$meta), .other_edits(d$planner))
+    d$planner <- .view_of_copy(d$planner, s$path)
     return(list(study = d, conflicts = character()))
   }
   base <- .study_of_state(st, s$path)
@@ -583,17 +583,12 @@ studies_root <- function(home = tflplanner_home()) {
   file.path(.store_dir(id, home), "state.json")
 }
 
-.cols_df <- function(x) {
-  # a data frame as named columns; jsonlite keeps a zero-row frame's
-  # columns this way, which rows would lose
-  lapply(as.list(x), as.character)
-}
+# The form of the state file.  5: the text of every definition file (`text`)
+# alone; 4 had the planner's rows beside it, which are not read
+.state_format <- 5L
 
-# The form of the state file.  4: the text of every definition file (`text`);
-# the planner's sheets are kept for the open alone, which is then faster
-.state_format <- 4L
-
-.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
+# (one with no text of the files is of an earlier form: they are read whole)
+.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < 4L
 
 # Was a state (or a draft) made by other builds of the packages than this
 # session's (.made_by()), newer or older?  Its sheets are what those read in
@@ -637,74 +632,16 @@ studies_root <- function(home = tflplanner_home()) {
        path = study$path,
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
-       planner = .planner_state(study$planner),
        refused = if (length(study$refused)) as.list(study$refused),
-       # (the copy of its series the view was read with, .view_of_copy())
+       # (the copy of its series it was read with, .view_of_copy())
        copy = study$planner$spec$copy,
        # (in one order: the folder's list and a save's differ in it)
        text = if (length(text)) text[order(names(text), method = "radix")])
 }
 
-# A planner's sheets as the state keeps them (.planner_from_state() reads
-# them back)
-.planner_state <- function(p) {
-  list(study = as.list(p$study[!is.na(p$study)]),
-       setup = if (is.na(p$setup)) NULL else p$setup,
-       outputs = .cols_df(p$outputs),
-       sheets = lapply(p$sheets, .cols_df),
-       ard = lapply(p$ard %||% .empty_ard_spec(), .cols_df),
-       lf = lapply(p$lf %||% .empty_lf(), .cols_df),
-       fig_designs = if (length(p$fig_designs)) .fig_r_to_state(p$fig_designs))
-}
-
 .json <- function(x) {
   jsonlite::toJSON(x, auto_unbox = TRUE, pretty = TRUE, na = "null",
                    null = "null")
-}
-
-# (`open`: a sheet of open columns, .ard_open_sheets -- the columns the
-# state has beside the template's are kept, after them)
-.df_from <- function(cols, template, open = FALSE) {
-  if (open) for (cn in setdiff(names(cols), names(template))) template[[cn]] <- rep(NA_character_, nrow(template))
-  n <- if (length(cols)) max(0L, lengths(cols)) else 0L
-  out <- lapply(names(template), function(cn) {
-    v <- cols[[cn]]
-    if (is.null(v)) rep(NA_character_, n) else {
-      v <- as.character(unlist(lapply(v, function(e)
-        if (is.null(e)) NA_character_ else e)))
-      v
-    }
-  })
-  as.data.frame(stats::setNames(out, names(template)),
-                stringsAsFactors = FALSE)
-}
-
-.planner_from_state <- function(st) {
-  p <- .empty_view()
-  ps <- st$planner
-  .stop_old_state(ps, st$meta$study_id %||% "")
-  for (k in names(ps$study)) {
-    if (k %in% names(p$study)) p$study[[k]] <- as.character(ps$study[[k]])
-  }
-  if (!is.null(ps$setup)) p$setup <- as.character(ps$setup)
-  p$outputs <- .df_from(ps$outputs, .empty_outputs())
-  for (s in names(p$sheets)) {
-    # (open: a sheet with optional columns, R/codelist_display.R, has those the state has)
-    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]], p$sheets[[s]],
-                                               open = length(.sheet_optional(s)) > 0L), s)
-  }
-  if (!is.null(ps$lf)) {
-    for (s in names(p$lf)) {
-      p$lf[[s]] <- .normalize_lf_sheet(.df_from(ps$lf[[s]], p$lf[[s]]), s)
-    }
-  }
-  p$fig_designs <- .fig_designs_from_state(ps$fig_designs)
-  if (!is.null(ps$ard)) {
-    for (s in names(p$ard)) {
-      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
-    }
-  }
-  .renamed_outputs(p)
 }
 
 .read_state <- function(id, home = tflplanner_home()) {
@@ -729,6 +666,9 @@ studies_root <- function(home = tflplanner_home()) {
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
+  # (for the study list, .study_summary())
+  new$reports <- length(study$planner$spec$outputs)
+  new$analyses <- nrow(study$planner$ard$analyses)
   old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)
   # (by the last record: a file of the series' copy as it was is not read)
   new$files <- `attr<-`(.spec_fingerprints(study$path, old$files), "root", NULL)
@@ -796,11 +736,12 @@ studies_root <- function(home = tflplanner_home()) {
   }
   st <- .read_state(id, home)
   if (is.null(st)) return(NULL)
+  # (a state of format 4 has the rows themselves)
   n <- function(x) length(x$output_id %||% list())
   s <- list(stamp = stamp, format = st$format %||% 1L, files = !is.null(st$files),
             tflplanner = st$tflplanner, saved = st$saved, path = st$path,
-            meta = st$meta, reports = n(st$planner$outputs),
-            analyses = n(st$planner$ard$analyses))
+            meta = st$meta, reports = st$reports %||% n(st$planner$outputs),
+            analyses = st$analyses %||% n(st$planner$ard$analyses))
   # (not written: the list is still right, made from the state next time)
   try(.write_lf(.json(s), sf), silent = TRUE)
   s
@@ -829,7 +770,7 @@ studies_root <- function(home = tflplanner_home()) {
 # all its files again).  Judged from the heads only, never by opening it
 # (1-1-8-6).  A folder not found is not judged (the list marks it).
 .study_is_old <- function(sm, head) {
-  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < .state_format
+  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < 4L
   spec_old <- isTRUE(head$found) &&
     !identical(head$spec_version, as.integer(.tflspec_spec_version()))
   state_old || spec_old

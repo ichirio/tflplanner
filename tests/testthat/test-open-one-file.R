@@ -18,20 +18,6 @@ new_file <- function(s, id) {
     name = "tflspec_v1/t_dm_baseline", args = list(continuous = "AGE", categorical = "SEX"))), file_of(s, id))
 }
 
-# (the table sheets' rows by report, as they are read: which report's rows come
-# first says nothing)
-by_report <- function(x) {
-  if (is.data.frame(x) || !is.list(x)) return(x)
-  x[] <- lapply(x, by_report)
-  # (a state's sheets are lists of columns, a missing value NULL)
-  if (is.list(x$sheets)) x$sheets[] <- lapply(x$sheets, function(d) {
-    if (is.null(d$output_id)) return(d)
-    k <- order(vapply(d$output_id, function(i) as.character(i %||% NA), ""), method = "radix")
-    lapply(d, `[`, k)
-  })
-  x
-}
-
 # The study opened, and by a read of every file from the same state: the same
 # study, the same answer, the same state.  `short`: were the changed files
 # alone read?
@@ -52,17 +38,15 @@ same_as_whole <- function(s, short, what) {
     x$saved <- NULL
     # (its file's md5: the time it was saved is in it)
     attr(x, "md5") <- NULL
-    by_report(x)
+    x
   }
   a <- suppressMessages(.adopt_spec(st, home))
   expect_identical(whole, if (short) 0L else 1L, info = what)
   sa <- state()
   writeLines(kept, f, useBytes = TRUE)
   b <- suppressMessages(.adopt_spec(st, home, full = TRUE))
-  pa <- by_report(a$planner)
-  pb <- by_report(b$planner)
-  for (k in names(pb)) expect_identical(pa[[k]], pb[[k]], info = paste(what, k))
-  expect_identical(pa, pb, info = what)
+  for (k in names(unclass(b$planner))) expect_identical(a$planner[[k]], b$planner[[k]], info = paste(what, k))
+  expect_identical(a$planner, b$planner, info = what)
   expect_identical(a[c("meta", "spec", "path")], b[c("meta", "spec", "path")], info = what)
   expect_identical(sa, state(), info = what)
   invisible(b)
@@ -180,7 +164,7 @@ test_that("a file that does not read, holds two reports or another's id: all are
   expect_identical(a$planner$spec$outputs[["T-99-1"]]$label, "Another label")
   b <- reload_from_spec(s$meta$study_id)
   expect_identical(n, 1L)
-  expect_identical(by_report(a$planner), by_report(b$planner))
+  expect_identical(a$planner, b$planner)
 })
 
 test_that("what changed is checked: another report's ARD fault stops no report taken in, one of a change of the whole study does", {

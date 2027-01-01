@@ -235,8 +235,8 @@ reset_study_codelist <- function(x, name) {
 }
 
 # The planner with the study's list `name` set to `rows` (NULL: taken
-# away): the text of spec/defaults.yml, the study's lists as tflspec reads
-# them from it, and the rows of the view made from them.  The save writes it.
+# away): the text of spec/defaults.yml and the study's lists as tflspec reads
+# them from it.  The save writes it.
 .scl_write <- function(p, name, rows) {
   sp <- p$spec
   rel <- tflspec::.study_path("defaults")
@@ -248,10 +248,6 @@ reset_study_codelist <- function(x, name) {
   sp$text[[rel]] <- text
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  # (the rows a template's default makes from the list)
-  uses <- .scl_uses(p)
-  p <- .spec_codelist_refs(p)
-  for (id in intersect(uses$output_id[uses$list == name], names(sp$outputs))) p <- .spec_view_output(p, id)
   p
 }
 
@@ -333,33 +329,22 @@ reset_study_codelist <- function(x, name) {
 }
 
 # The reports that name a list of the study's: `output_id`, `list` and the
-# `variable` whose code list it is (NA: named in the report's content).  Read
-# from the view, whose rows have a template's own
-# references too: the `list` cells and the R text `study$codelists$SEX`.
+# `variable` whose code list it is (NA: named as R text, `study$codelists$SEX`,
+# elsewhere in the report, its template's own items read too)
 .scl_uses <- function(p) {
-  sheets <- p$sheets
-  out <- data.frame(output_id = character(), list = character(), variable = character(),
-                    stringsAsFactors = FALSE)
-  cl <- sheets$codelists
-  k <- !is.na(cl$list) & nzchar(trimws(cl$list))
-  if (any(k)) {
-    out <- data.frame(output_id = cl$output_id[k], list = vapply(cl$list[k], .cl_ref_name, ""),
-                      variable = cl$variable[k], stringsAsFactors = FALSE)
-  }
+  cl <- p$sheets$codelists
+  cl <- cl[!is.na(cl$output_id) & !is.na(cl$list) & nzchar(trimws(cl$list)), , drop = FALSE]
+  out <- data.frame(output_id = cl$output_id, list = vapply(cl$list, .cl_ref_name, "", USE.NAMES = FALSE),
+                    variable = cl$variable, stringsAsFactors = FALSE)
   rx <- "study\\$codelists(\\$`?|\\[\\[[\"'])([A-Za-z0-9_.]+)"
-  for (d in sheets) {
-    if (!"output_id" %in% names(d) || !nrow(d)) next
-    for (v in d) {
-      for (i in which(!is.na(v) & grepl(rx, v))) {
-        hit <- regmatches(v[i], gregexpr(rx, v[i]))[[1L]]
-        out <- rbind(out, data.frame(output_id = d$output_id[i], list = sub(rx, "\\2", hit),
-                                     variable = NA_character_, stringsAsFactors = FALSE))
-      }
-    }
+  reports <- .rv_expanded(p)
+  for (id in names(reports)) {
+    said <- as.character(unlist(reports[[id]], use.names = FALSE))
+    hit <- unique(unlist(regmatches(said, gregexpr(rx, said))))
+    if (length(hit)) out <- rbind(out, data.frame(output_id = id, list = sub(rx, "\\2", hit), variable = NA_character_,
+                                                  stringsAsFactors = FALSE))
   }
-  out <- unique(out[!is.na(out$output_id), , drop = FALSE])
-  rownames(out) <- NULL
-  out
+  unique(out)
 }
 
 # The variables a report has a code list of its own for (not one of the

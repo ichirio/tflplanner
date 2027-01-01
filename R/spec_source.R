@@ -81,8 +81,8 @@
 # ---------------------------------------------------------------- reading
 
 # The study of the last save (`was`, .study_of_state()) with the reports whose
-# files alone changed since (`changed`): those files read, their reports' rows
-# of the view made again, every other report as it was.  What .read_spec()
+# files alone changed since (`changed`): those files read, every other report
+# as it was.  What .read_spec()
 # gives; NULL when that is to read them all: a file of the whole study
 # changed (the report list only in the entries of these reports is none), a
 # file holds several reports, a report is in two files, or anything is said
@@ -125,10 +125,8 @@
     sp$text[vapply(new, `[[`, "", "file")] <- lapply(new, `[[`, "text")
     sp$text <- sp$text[order(names(sp$text), method = "radix")]
     sp$origin <- .saved_origin(sp$outputs)
-    p <- was$planner
-    p$spec <- sp
-    for (id in ids) p <- .spec_view_output(p, id)
-    was$planner <- .study_spec_keys(.view_in_order(p))
+    was$planner$spec <- sp
+    .rv_check(was$planner, now, files = TRUE)
     attr(was, "problems") <- .spec_problems()
     was
   }, warning = say_whole, error = say_whole)
@@ -155,26 +153,6 @@
     x
   }
   identical(others(a), others(b))
-}
-
-# The view's reports in the order a full read has them, the ARD's and the
-# listings' rows with them: the study's rows, the reports of the list in its
-# order, then the others by their files.  (The table sheets' rows are read by
-# report: a report read again has its rows last)
-.view_in_order <- function(p) {
-  ids <- unique(c(.toc_ids(p$spec$study$toc$outputs), names(p$spec$outputs)))
-  sorted <- function(d) {
-    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
-    d <- d[order(match(d$output_id, ids, nomatch = 0L)), , drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }
-  for (part in c("ard", "lf")) p[[part]][] <- lapply(p[[part]], sorted)
-  # safe: the view just made from the files, its rows put in order, none changed
-  p$outputs <- sorted(p$outputs)
-  # safe: as above
-  p$fig_designs <- p$fig_designs[order(match(names(p$fig_designs), ids))]
-  p
 }
 
 # A study's definition read from its files -- the YAML spec, whole, and
@@ -252,8 +230,7 @@
   }
   if (!is.null(y)) {
     # (with the study's fields and the study's lists a report names)
-    s$planner <- .spec_of_fields(.spec_codelist_refs(.study_spec_keys(y)), meta)
-    attr(s$planner, "not_converted") <- NULL
+    s$planner <- .spec_of_fields(y, meta)
   }
   s$meta <- meta
   if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
@@ -355,7 +332,7 @@
   # the files are mended.  With none, no report is shown: .no_copy_words)
   invalid <- function(problems, ...) {
     # safe: a kept copy that does not read either is said, .no_copy_words
-    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% .study_unshown(s)
+    s <- tryCatch(.study_of_state(st, s$path), error = function(e) NULL) %||% s
     s$spec <- list(status = "invalid", files = diff, problems = problems, ...)
     s
   }
@@ -460,19 +437,18 @@
   .spec_said_keys(r)
 }
 
-# The reports a change of the study's copy of its series reaches: those the
-# last save's own lines (`was`, .study_of_state()), read with the copy as it is
-# now, make other rows of
+# The reports a change of the study's copy of its series reaches: those whose
+# programs on file are not what the last save's own lines (`was`,
+# .study_of_state()) give, read with the copy as it is now
 .copy_reports <- function(was) {
-  now <- .planner_of_spec(was$planner$spec, was$meta)
-  # (both as a state gives them back)
-  now <- .planner_from_state(.from_json(.json(list(planner = .planner_state(now)))))
-  .body_changed_reports(.planner_body(was$planner), .planner_body(now), own = TRUE)
+  was$planner <- .view_of_copy(was$planner, was$path)
+  behind <- .with_study_context(was$path, .programs_behind(was, output_ids(was$planner), shared = FALSE))
+  unique(unlist(lapply(behind, function(x) if (x$state != "kept") x$id)))
 }
 
 # The reports `ids` of a study just read (`r`, .read_spec()) whose template
 # tflspec cannot write out, as problems: the report's file and tflspec's
-# reason.  (.sheets_from_spec() passes such a report as it is, its rows
+# reason.  (.sheets_expand() passes such a report as it is, its rows
 # then missing in the sheets.)  A report with only a required value not given
 # yet is read: unfinished, as its card says (.tpl_missing_report()).  tflspec
 # looks for one after the names and the values given, so what is wrong with
@@ -858,7 +834,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # reads with the study's other files), with the study's copy of its series.
 # `backup`: the copy is one of the study's backups, the whole definition as
 # it was, so the study's own files are not under it
-.stage_import <- function(root, path, ids, backup = FALSE) {
+.stage_import <- function(root, path, backup = FALSE) {
   stage <- tempfile("tflplanner-import")
   sp <- study_layout()[["spec"]]
   dir.create(file.path(stage, sp, "outputs"), recursive = TRUE)
@@ -902,7 +878,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   flat <- character()
   yaml_in <- character()
   for (f in files) {
-    to <- .import_place(f, ids, rel_of(f))
+    to <- .import_place(f, rel_of(f))
     if (is.na(to)) next
     if (identical(to, "(old)")) {
       old <- c(old, f)
@@ -1016,7 +992,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   TRUE
 }
 # Where a file of a copy goes, from what it holds; NA: not a definition file
-.import_place <- function(f, ids, rel = basename(f)) {
+.import_place <- function(f, rel = basename(f)) {
   sp <- study_layout()[["spec"]]
   ext <- tolower(tools::file_ext(f))
   rel <- gsub("\\\\", "/", rel)
@@ -1109,7 +1085,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   # (an import reads the folder's files, and changes some before its save)
   .check_unfinished_save(st$path)
   s <- .study_from_state(st)
-  stage <- .stage_import(s$path, path, output_ids(s$planner), backup)
+  stage <- .stage_import(s$path, path, backup)
   kept <- FALSE
   on.exit(if (!kept) unlink(stage, recursive = TRUE), add = TRUE)
   parts <- .files_differ(s$path, stage)

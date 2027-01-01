@@ -54,12 +54,10 @@
   .normalize_sheet(rows, band)
 }
 
-# A band's study lines: the sheet's rows with a blank output_id (a view
-# made before tflspec#1078, or one built in memory), else the study's copy
-# of its series (.study_band_rows())
+# A band's study lines: the sheet's rows with a blank output_id, else the
+# study's copy of its series (.study_band_rows())
 .study_band <- function(x, band) {
-  d <- x$sheets[[band]]
-  d <- if (is.null(d)) NULL else d[is.na(d$output_id), , drop = FALSE]
+  d <- sheet_rows(x, band, NA)
   if (NROW(d)) d else .study_band_rows(x, band)
 }
 

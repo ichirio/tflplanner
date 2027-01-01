@@ -1,12 +1,18 @@
 # A report's analysis data and analyses changed in its own SPEC object
 # (tflplanner#1513).  The functions and forms of the data and the analysis step
-# work out the report's rows; .ard_edit() gives them those rows and puts what
+# work out the report's rows; .ard_edit() gives them those rows, a draft, and puts what
 # they changed into the report's SPEC: a changed cell its one key of its one
 # item, an untouched key never written again (a condition's own form, a note
 # stay).  The planner's rows are made from the SPEC, never read back.
 
 # The sheets whose rows are a report's data and analyses
 .ard_item_sheets <- function() c("analysis_data", .ard_report_sheets)
+
+# In an edit: the draft's rows of a sheet set to `rows`
+.draft_rows <- function(x, sheet, rows) {
+  attr(x, "ard_draft")$ard[[sheet]] <- rows
+  x
+}
 
 # The report `id` changed by `f`, a function of a planner that gives the planner
 # back: it works on a draft, the study with this report's data and analyses
@@ -15,23 +21,18 @@
 # The attributes `f` leaves on the draft are the result's.
 .ard_edit <- function(x, id, f) {
   if (!is.null(attr(x, "ard_draft"))) return(f(x))
-  y <- x
-  for (s in .ard_item_sheets()) y$ard[[s]] <- .ard_rows_of(x$ard[[s]], id)
-  attr(y, "ard_draft") <- id
-  was <- y$ard
-  y <- f(y)
   sheets <- .ard_item_sheets()
-  if (!identical(y$ard[setdiff(names(y$ard), sheets)], was[setdiff(names(was), sheets)])) {
-    stop("An edit of ", id, "'s analyses changed the study's sheets.", call. = FALSE)
-  }
-  if (!all(vapply(sheets, function(s) .same_ard_rows(was[[s]], y$ard[[s]]), NA))) {
+  was <- lapply(stats::setNames(nm = names(.ard_sheets())), function(s) .planner_rows(x, "ard", s, id))
+  y <- f(structure(x, ard_draft = list(id = id, ard = was)))
+  now <- attr(y, "ard_draft")$ard
+  if (!all(vapply(sheets, function(s) .same_ard_rows(was[[s]], now[[s]]), NA))) {
     o <- x$spec$outputs[[id]]
     if (is.null(o)) stop("No report '", id, "' in the study.", call. = FALSE)
     if (!is.null(.tpl_of(x, id))) {
       stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
         message = sprintf(.tpl_rows_words, id), call = NULL, output_id = id)))
     }
-    x <- .spec_set_report(x, id, .o_put_ard_rows(o, was[sheets], y$ard[sheets]))
+    x <- .spec_set_report(x, id, .o_put_ard_rows(o, was[sheets], now[sheets]))
   }
   at <- attributes(y)
   for (n in setdiff(union(names(at), names(attributes(x))), c("names", "class", "changed", "ard_draft"))) {
@@ -41,7 +42,7 @@
 }
 
 # A report's SPEC written, and its line of the TOC's file with it when its set
-# is another now (the list on the screen shows the report's; the view and the
+# is another now (the list on the screen shows the report's; the rows and the
 # base agree after this write, so no later save would mend the line)
 .spec_set_report <- function(x, id, o) {
   st <- x$spec$study
@@ -178,7 +179,7 @@
     item <- .cells_onto(item, was[from[r], ], now[r, ], new[[r]], data_row = identical(idc, "data_id"))
     parts(item, was[[idc]][from[r]], now[[idc]][r], new[[r]])
   })
-  # (an item the view has no row of stays: a listing's data, shown by its
+  # (an item with no row stays: a listing's data, shown by its
   # own screen)
   c(items[!iid %in% was[[idc]]], out)
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/planner.R
 \name{output_ids}
 \alias{output_ids}
-\title{Report ids the definition names}
+\title{The ids of a definition's reports, in the report list's order}
 \usage{
 output_ids(x)
 }
@@ -13,8 +13,7 @@ output_ids(x)
 A character vector.
 }
 \description{
-The report list first, then any id a sheet or the ARD definition names
-that the list lacks.
+The ids of a definition's reports, in the report list's order
 }
 \examples{
 x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")

@@ -8,20 +8,10 @@
 # the folder of the old figure files beside the spec (spec/figures/<id>.yml)
 .fig_design_dir <- "figures"
 
-# A figure report's list as the sheets carry it (`p$fig_designs`, by id:
-# tflspec's sheets `figures`, tfl_sheets_from_spec() -- a figure of items:
-# its template, data rows and content, read back by tfl_yaml_from_sheets()),
-# kept as it is; NULL when the report has none
-.fig_list <- function(x, output_id) {
-  (x$fig_designs %||% list())[[output_id]]
-}
-
-# ... set (NULL drops it)
-.set_fig_list <- function(x, output_id, d) {
-  if (is.null(x$fig_designs)) x$fig_designs <- list()
-  x$fig_designs[[output_id]] <- if (!is.null(d)) .fig_norm(unclass(d))
-  x
-}
+# A figure report's list (`p$fig_designs`, by id: tflspec's sheets `figures`,
+# tfl_sheets_from_spec() -- a figure of items: its template, data rows and
+# content); NULL when the report has none
+.fig_list <- function(x, output_id) .rv_reports(.rv_made(x$spec), output_id, "figures")[[output_id]]$fig
 
 # a list as kept: nothing unset, numbers as doubles, lists of single
 # values as vectors -- the same, whether made here or read back from JSON
@@ -37,32 +27,6 @@
     return(x)
   }
   if (is.integer(x)) as.numeric(x) else x
-}
-
-# The lists in the study's state (JSON): R code in one (tflspec::tfl_r(),
-# YAML's `!r`) as JSON keeps it, list(`!r` = "code"), the code again when
-# it is read
-.fig_r_to_state <- function(x) {
-  if (inherits(x, "tfl_r")) return(list(`!r` = as.character(x)[1L]))
-  if (is.list(x)) {
-    a <- attributes(x)
-    x[] <- lapply(x, .fig_r_to_state)
-    attributes(x) <- a
-  }
-  x
-}
-.fig_r_from_state <- function(x) {
-  if (!is.list(x)) return(x)
-  if (identical(names(x), "!r") && length(x) == 1L) return(tflspec::tfl_r(x[[1L]]))
-  a <- attributes(x)
-  x[] <- lapply(x, .fig_r_from_state)
-  attributes(x) <- a
-  x
-}
-
-.fig_designs_from_state <- function(x) {
-  if (!length(x)) return(list())
-  lapply(.fig_r_from_state(x), .fig_norm)
 }
 
 # A figure report's size on its page (tflspec::tfl_fig_page_size()), as its

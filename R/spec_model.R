@@ -11,7 +11,7 @@
 #   where    the file each report is in, by id
 #   meta     the study's fields its study.yml says
 #   origin   which report of the study as saved each one is (.renames())
-#   copy     the study's copy of its series the view was made with
+#   copy     the study's copy of its series the rows are made with
 #
 # Every planner has one: a study with no report yet the empty one
 # (.empty_spec()).  Every edit writes it, and the file's text with it, for one
@@ -19,12 +19,8 @@
 # .spec_study_edit(), the list .spec_set_toc().  A save writes the files whose
 # text differs from the disk's.
 #
-# The sheets the screens read (p$sheets, p$outputs, p$ard, p$lf,
-# p$fig_designs, p$study, p$setup) are a view of the spec, made by
-# tflspec::tfl_sheets_from_spec() (.planner_from_spec()) and made again after
-# each edit for what it changed (.spec_view_output(), .spec_view_study()).
-# They are never read back: rows changed by hand reach no file, and
-# save_study() says so (.rows_by_hand()).
+# The rows the screens read (p$sheets, p$outputs, p$ard, p$lf, p$fig_designs,
+# p$study, p$setup) are made from it when asked, R/rows_view.R.
 
 # ------------------------------------------------------------- reading
 
@@ -68,16 +64,6 @@
        where = where, meta = NULL, key_problems = kp, origin = .saved_origin(outputs))
 }
 
-# tflspec::tfl_sheets_from_spec() with the template reports expanded first
-# (tflspec::tfl_template_to_spec()): the sheets then hold each one's items
-# -- its ARD, preview and program -- whichever tflspec is installed (one
-# that writes a template report to its own `templates` sheet, by name and
-# args, leaves the expanding to the caller).  One that cannot be expanded
-# (a KM type with no `data:` steps) is passed as it is, for tflspec to say.
-.sheets_from_spec <- function(study, outputs) {
-  .sheets_bridge(study, .sheets_expand(study, outputs))
-}
-
 # The reports as the sheets are made from them: a template report's items
 .sheets_expand <- function(study, outputs) {
   lapply(outputs, function(o) {
@@ -91,74 +77,17 @@
   })
 }
 
-.sheets_bridge <- function(study, outputs) {
-  # (what the sheets cannot hold is the view's loss only: a save writes the
-  # spec's own text, and the view records it in `not_converted`.  tflspec's warnings of it
-  # -- "... is not kept" -- are not shown: they never meant a loss in the
-  # study's files, #1203 G7)
-  withCallingHandlers(
-    tflspec::tfl_sheets_from_spec(study, outputs),
-    warning = function(w) {
-      if (grepl("not kept", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
-    })
-}
-
-# The planner (the sheets' view) made from a spec in memory: the sheets,
-# the report list and setup, the ARD definition, the listing and figure
-# sheets and the figure designs.  What the spec holds that the sheets cannot is the
-# attribute `not_converted`.
-.planner_from_spec <- function(study, outputs) {
-  back <- .sheets_from_spec(study, outputs)
-  p <- .planner_from_sheets(back$table, back$planner)
-  # study.yml's settings no sheet holds (the treatment variable, the missing SD)
-  st <- study$study$settings %||% list()
-  for (k in .study_own_settings) {
-    v <- st[[k]]
-    if (length(v) == 1L && !is.na(v) &&
-        (k %in% .study_settings_blank_ok || nzchar(as.character(v)))) {
-      p$study[[k]] <- as.character(v)
-    }
-  }
-  p$ard <- stats::setNames(lapply(names(.ard_sheets()), function(s)
-    .normalize_ard_sheet(back$ard[[s]] %||% data.frame(), s)), names(.ard_sheets()))
-  p$lf <- .empty_lf()
-  for (sh in intersect(.lf_sheet_names, names(back$listing))) {
-    p$lf[[sh]] <- .normalize_lf_sheet(back$listing[[sh]], sh)
-  }
-  for (id in names(back$figures)) {
-    # (a figure with nothing in its list -- no template, no content, no
-    # data -- has none)
-    d <- .fig_norm(back$figures[[id]])
-    if (length(Filter(length, d))) p <- .set_fig_list(p, id, d)
-  }
-  p <- .renamed_outputs(p)
-  attr(p, "not_converted") <- back$not_converted
-  p
-}
-
-# The planner without its spec: the view the screens read (what the state keeps)
-.planner_body <- function(p) {
-  if (is.null(p)) return(NULL)
-  p$spec <- NULL
-  # (what waits beside the spec for the save -- the Page tab's and the series
-  # card's edits of the study's copy of its series -- is no part of the view:
-  # unsaved by .other_edits())
-  p$style_edits <- p$series_edits <- NULL
-  attr(p, "not_converted") <- NULL
-  # (what a writer tells the screen: the datasets made, the records left -- no part of the view)
-  attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL
-  p
-}
-
-# Two planners the same, whatever spec they carry
-.same_planner <- function(a, b) identical(.planner_body(a), .planner_body(b))
-
 .spec_meta <- function(meta) {
-  m <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k) {
+  lapply(stats::setNames(nm = .study_fields()), function(k) {
     v <- meta[[k]]
     if (is.null(v) || !length(v)) NA_character_ else as.character(v[1L])
   })
-  m
+}
+
+# The planner with these of its reports alone: no other's rows are made
+.planner_of_reports <- function(p, ids) {
+  p$spec$outputs <- p$spec$outputs[names(p$spec$outputs) %in% ids]
+  p
 }
 
 # The planner whose spec's files say the study's fields `meta` (open, register,
@@ -174,9 +103,7 @@
 # it as a read error).
 .spec_attach <- function(s) {
   s$planner$spec <- .spec_of_folder(s$path)
-  # (a report's list that is one of the study's: its rows as the study's
-  # lists are now -- spec/defaults.yml read again, R/codelist_refs.R)
-  s$planner <- .spec_of_fields(.spec_codelist_refs(s$planner), s$meta)
+  s$planner <- .spec_of_fields(s$planner, s$meta)
   s
 }
 
@@ -261,22 +188,6 @@
 .spec_is_view_dir <- function(dir) {
   is.character(dir) && length(dir) == 1L && !is.na(dir) &&
     normalizePath(dir, "/", mustWork = FALSE) %in% .spec_view_dirs$dirs
-}
-
-# The sheets with the study's rows and the rows of reports `only` (NULL:
-# the study's rows alone), the other reports' rows and figures left out
-.sheets_only <- function(sh, only = NULL) {
-  own <- function(d) {
-    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
-    o <- d$output_id
-    d[is.na(o) | !nzchar(o) | startsWith(o, "@") | o %in% only, , drop = FALSE]
-  }
-  sh$planner <- own(sh$planner)
-  for (k in c("table", "ard", "listing")) {
-    if (is.list(sh[[k]])) for (s in names(sh[[k]])) sh[[k]][[s]] <- own(sh[[k]][[s]])
-  }
-  sh$figures <- if (length(only)) sh$figures[intersect(names(sh$figures), only)] else list()
-  sh
 }
 
 # Which part of the spec a file is: study, data, defaults, toc, output or
@@ -628,10 +539,9 @@
 # changed is the report's own from then on, the defaults' later changes
 # no longer reaching it -- #417 Q1), or nothing when it is the same.
 # `below_args`: arguments that stay the layers' (the study's rounding).
-.spec_set_item <- function(p, output_id, fn, args, k = 1L, below_args = character(),
-                           changes_only = FALSE) {
+.spec_set_item <- function(p, output_id, fn, args, k = 1L, below_args = character()) {
   .spec_set_items(p, output_id, list(list(fn = fn, args = args %||% list(), k = k,
-                                          below_args = below_args)), changes_only = changes_only)
+                                          below_args = below_args)))
 }
 
 # ... several items of a report at once (one write of its file): `items` a
@@ -639,7 +549,7 @@
 # FALSE).  `drop_empty`: an item left with no argument and nothing below it
 # is taken away (a verb of named `...` emptied: plan_levels() of no
 # variable is no call).
-.spec_set_items <- function(p, output_id, items, changes_only = FALSE) {
+.spec_set_items <- function(p, output_id, items) {
   if (!is.null(.part_of(output_id))) return(.spec_set_part_items(p, output_id, items))
   o <- p$spec$outputs[[output_id]]
   if (is.null(o)) stop("The spec has no report ", output_id, ".", call. = FALSE)
@@ -662,7 +572,7 @@
       tflspec::tfl_item_own(tflspec::tfl_item(fn, args), below)
     o$content <- .content_put(o$content, fn, k, own)
   }
-  .spec_set_output(p, output_id, o, content_only = TRUE, changes_only = changes_only)
+  .spec_set_output(p, output_id, o)
 }
 
 # The study's rounding, forced on every report (canon 1.33): spec/options.yml
@@ -677,22 +587,19 @@
 
 # ... and the report's own `k`-th item of `fn` taken away: the layers' again
 # (none: the verb is gone from the report's plan)
-.spec_revert_item <- function(p, output_id, fn, k = 1L, changes_only = FALSE) {
+.spec_revert_item <- function(p, output_id, fn, k = 1L) {
   if (!is.null(.part_of(output_id))) return(.spec_revert_part_item(p, output_id, fn, k))
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(p)
   if (sum(.content_fns(o$content) == fn) < k) return(p)
   o$content <- .content_put(o$content, fn, k, NULL)
-  .spec_set_output(p, output_id, o, content_only = TRUE, changes_only = changes_only)
+  .spec_set_output(p, output_id, o)
 }
 
 # A report written into the spec (a tfl_output; NULL removes it): the
-# report's text made by tflspec::tfl_write_output(), and its rows of the view
-# made again from it
-.spec_set_output <- function(p, output_id, output, content_only = FALSE, page_only = FALSE,
-                             changes_only = FALSE) {
+# report's text made by tflspec::tfl_write_output()
+.spec_set_output <- function(p, output_id, output) {
   sp <- p$spec
-  was <- if (changes_only) sp
   rel <- (if (output_id %in% names(sp$where)) sp$where[[output_id]]) %||%
     file.path(study_layout()[["spec"]], "outputs", paste0(output_id, ".yml"))
   if (sum(sp$where == rel) > 1L) {
@@ -718,142 +625,10 @@
     sp$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
   }
   p$spec <- sp
-  .spec_view_output(p, output_id, content_only = content_only && !is.null(output),
-                    page_only = page_only && !is.null(output), was = was)
+  if (is.null(output)) p else .rv_check(p, output_id)
 }
 
-# A write that changes a report's code lists and nothing else its sheets are
-# made from changes the codelists sheet alone, and those rows need no items:
-# saying the items on the sheets is most of the time a view takes, and the view
-# before and after the write would take two.  A template's items can be made
-# from a list, so the items are compared too.  NULL for any other write.
-.spec_view_lists <- function(p, id, was) {
-  without <- function(x) { x$codelists <- NULL; x }
-  o0 <- was$outputs[[id]]
-  o1 <- p$spec$outputs[[id]]
-  if (is.null(o0) || is.null(o1) || !identical(without(o0), without(o1))) return(NULL)
-  made_of <- function(spec, o) {
-    study <- .spec_study_lean(spec$study, list(o))
-    list(study = study, o = .sheets_expand(study, list(o))[[1L]])
-  }
-  a <- made_of(was, o0)
-  b <- made_of(p$spec, o1)
-  if (!identical(a$study, b$study) || !identical(without(a$o), without(b$o))) return(NULL)
-  rows <- function(x) {
-    x$o[c("content", "template", "ard", "data", "page")] <- list(NULL)
-    d <- .sheets_bridge(x$study, stats::setNames(list(x$o), id))$table$codelists
-    d <- .normalize_sheet(d, "codelists")
-    d <- d[!is.na(d$output_id) & d$output_id == id, names(d) != "output_id", drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }
-  new <- rows(b)
-  old <- sheet_rows(p, "codelists", id)
-  old$output_id <- NULL
-  rownames(old) <- NULL
-  if (!identical(rows(a), new) && !identical(old, new)) p <- set_sheet_rows(p, "codelists", id, new)
-  p
-}
-
-# One report's rows of the view made again from the spec: that report's alone
-# (the study's defaults, which give no row of the report's, left out:
-# .spec_study_lean()), and only its sheets whose rows changed are set (#417: a
-# card's save in well under a second).
-.spec_view_output <- function(p, output_id, content_only = FALSE, page_only = FALSE,
-                              was = NULL) {
-  sp <- p$spec
-  no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
-  if (!is.null(was)) {
-    lists <- .spec_view_lists(p, output_id, was)
-    if (!is.null(lists)) return(lists)
-  }
-  # (only the report's page or extends changed -- step 3's form: its report
-  # sheets alone, made without its content's items and its ARD; #438)
-  if (page_only && !is.null(sp$outputs[[output_id]])) {
-    o <- sp$outputs[[output_id]]
-    o["ard"] <- list(NULL)
-    if (!inherits(o$content, "tfl_r")) o["content"] <- list(NULL)
-    v <- .planner_from_spec(.spec_study_lean(sp$study, list(o)), stats::setNames(list(o), output_id))
-    for (s in intersect(report_sheets(), names(p$sheets))) {
-      new <- no_id(sheet_rows(v, s, output_id))
-      if (!identical(no_id(sheet_rows(p, s, output_id)), new)) p <- set_sheet_rows(p, s, output_id, new)
-    }
-    return(p)
-  }
-  # (only the report's content changed -- a card's edit: its table sheets
-  # alone, made from its content and code lists)
-  if (content_only && !is.null(sp$outputs[[output_id]])) {
-    rows_of <- function(spec) {
-      o <- spec$outputs[[output_id]]
-      o[c("ard", "data", "page")] <- list(NULL)
-      back <- .sheets_from_spec(.spec_study_lean(spec$study, list(o)), stats::setNames(list(o), output_id))
-      lapply(stats::setNames(nm = intersect(table_sheets(), names(p$sheets))), function(s) {
-        d <- .normalize_sheet(back$table[[s]], s)
-        no_id(d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE])
-      })
-    }
-    new <- rows_of(sp)
-    old <- if (!is.null(was)) rows_of(was)
-    for (s in names(new)) {
-      # (after a write that changes only some parts: the others keep what
-      # was typed and the object cannot hold, see below)
-      if (!is.null(old) && identical(old[[s]], new[[s]])) next
-      if (!identical(no_id(sheet_rows(p, s, output_id)), new[[s]])) p <- set_sheet_rows(p, s, output_id, new[[s]])
-    }
-    return(p)
-  }
-  view <- function(spec) {
-    outs <- spec$outputs[intersect(output_id, names(spec$outputs))]
-    .planner_from_spec(.spec_study_lean(spec$study, outs), outs)
-  }
-  v <- view(sp)
-  v0 <- if (!is.null(was)) view(was)
-  nc <- attr(p, "not_converted")
-  # a part of the report's view is set where the planner's differs from the
-  # object's; after a write that changes some parts (`was`: the spec before
-  # it), only where that write changed the object's -- the others keep what
-  # was typed and the object cannot hold
-  set_part <- function(p, part, put) {
-    new <- part(v)
-    if (!is.null(v0) && identical(part(v0), new)) return(p)
-    if (identical(part(p), new)) p else put(p, new)
-  }
-  for (s in names(p$sheets)) {
-    p <- set_part(p, function(x) no_id(sheet_rows(x, s, output_id)),
-                  function(p, new) set_sheet_rows(p, s, output_id, new))
-  }
-  # (a template item's condition rows and calls too -- conditions and ards,
-  # tflspec#827 -- a tflspec without them none)
-  for (s in c("analysis_data", .ard_report_sheets)) {
-    if (!"output_id" %in% names(v$ard[[s]])) next
-    p <- set_part(p, function(x) {
-      d <- x$ard[[s]]
-      if (!is.null(d)) no_id(d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE])
-    }, function(p, new) .put_ard_rows(p, s, output_id, new))
-  }
-  for (s in names(p$lf %||% .empty_lf())) {
-    p <- set_part(p, function(x) no_id(.view_lf_rows(x, s, output_id)),
-                  function(p, new) .put_lf_rows(p, s, output_id, new))
-  }
-  p <- set_part(p, function(x) .fig_list(x, output_id),
-                function(p, new) .set_fig_list(p, output_id, new))
-  p <- set_part(p, function(x) {
-    d <- x$outputs[x$outputs$output_id == output_id, names(p$outputs), drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }, function(p, new) {
-    i <- match(output_id, p$outputs$output_id)
-    if (!nrow(new)) p$outputs <- p$outputs[-i, , drop = FALSE]
-    else if (is.na(i)) p$outputs <- rbind(p$outputs, new)
-    else p$outputs[i, ] <- new
-    rownames(p$outputs) <- NULL
-    p
-  })
-  attr(p, "not_converted") <- nc
-  p
-}
-
-# The study's spec with no rows of its own for the view: its
+# The study's spec with no rows of its own: its
 # defaults' content and page (a report's rows are its own).
 # A template report among `outputs` keeps the defaults: its template
 # extends them (tflspec#779), so they give rows of the report's own -- left
@@ -903,72 +678,10 @@
   }
   part$args$content <- content
   o$content[[at]] <- part
-  .spec_set_output(p, pt$id, o, content_only = TRUE)
+  .spec_set_output(p, pt$id, o)
 }
 
 # ... and a part's `k`-th item of `fn` taken away
 .spec_revert_part_item <- function(p, part_id, fn, k = 1L) {
   .spec_set_part_items(p, part_id, list(list(fn = fn, args = list(), k = k, drop_empty = TRUE)))
-}
-
-# The reports two views differ by, when they differ by reports' own rows
-# alone (a row of a sheet with an output_id, a report's figure design):
-# their ids; NULL when anything else differs too (the study's rows, a
-# sheet's columns, the list of reports or its order) or nothing does.  A
-# sheet the same in both is not looked into.  `own`: the reports' ids whatever
-# else differs (a view edited keeps the study's rows no report uses any more,
-# which reading it again leaves out)
-.body_changed_reports <- function(a, b, own = FALSE) {
-  if (is.null(a) || is.null(b)) return(NULL)
-  own_id <- function(o) {
-    o <- as.character(o)
-    !is.na(o) & nzchar(o) & !startsWith(o, "@")
-  }
-  ids <- character()
-  one <- function(da, db) {
-    if (identical(da, db)) return(TRUE)
-    if (!is.data.frame(da) || !is.data.frame(db) || !identical(names(da), names(db)) ||
-        !"output_id" %in% names(da)) return(FALSE)
-    for (i in unique(c(da$output_id, db$output_id))) {
-      if (!own_id(i)) next
-      ra <- da[da$output_id %in% i, , drop = FALSE]
-      rb <- db[db$output_id %in% i, , drop = FALSE]
-      rownames(ra) <- NULL
-      rownames(rb) <- NULL
-      if (!identical(ra, rb)) ids <<- c(ids, i)
-    }
-    rest <- function(d) {
-      d <- d[!own_id(d$output_id), , drop = FALSE]
-      rownames(d) <- NULL
-      d
-    }
-    identical(rest(da), rest(db))
-  }
-  if (!own && !identical(names(a), names(b))) return(NULL)
-  # (a report added or gone, or the reports in another order: the study's
-  # list of reports, spec/toc.yml, differs -- no report's own rows)
-  if (!own && !identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
-  for (g in names(a)) {
-    if (identical(a[[g]], b[[g]])) next
-    if (identical(g, "fig_designs")) {
-      ka <- a[[g]] %||% list()
-      kb <- b[[g]] %||% list()
-      for (i in union(names(ka), names(kb))) if (!identical(ka[[i]], kb[[i]])) ids <- c(ids, i)
-      next
-    }
-    if (is.data.frame(a[[g]])) {
-      if (!one(a[[g]], b[[g]]) && !own) return(NULL)
-      next
-    }
-    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) {
-      if (own) next
-      return(NULL)
-    }
-    for (s in names(a[[g]])) {
-      # (a column that one report's rows need is no difference of the others')
-      d <- .sheet_optional_even(list(a[[g]][[s]], b[[g]][[s]]), s)
-      if (!one(d[[1L]], d[[2L]]) && !own) return(NULL)
-    }
-  }
-  if (length(ids)) unique(ids)
 }

@@ -702,7 +702,7 @@
 
 # A target's own page written: the report's file, or the configuration's (a
 # set of defaults.yml; Standard: the study's default one) with the study's
-# tokens (study.yml), and the view's rows of it made again
+# tokens (study.yml), and it alone changed
 .pgs_write <- function(p, target, page) {
   if (!length(page)) page <- NULL
   sp <- p$spec
@@ -718,7 +718,7 @@
     if (!length(page)) page <- NULL
     o["page"] <- list(.pgs_unflat_page(page, FALSE))
     o["tokens"] <- list(if (length(tk)) tk)
-    return(.spec_set_output(p, target, o, page_only = TRUE))
+    return(.spec_set_output(p, target, o))
   }
   # a definition of the study's copy: the planner's unsaved `style_edits`
   # (the study's save writes them, .style_save_edits()); the tokens are
@@ -749,7 +749,6 @@
     sp$text[[.study_file()]] <- .study_yml_tokens_lines(sp$text[[.study_file()]], new_tk)
     sp$style_edits <- NULL
     p$spec <- sp
-    p <- .spec_view_study_page(p)
   }
   p
 }
@@ -785,10 +784,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # (`sp$study[[part]]`, changed by the caller), as the lines
 # of what changed -- study.yml's keys the writer does not write kept as they are
 # (.keep_study_yml_keys()), data.yml and options.yml line by line as toc.yml is,
-# every comment as it was (R/study_object.R) -- and the view's study rows of
-# every sheet made again from the object (.spec_view_study(): the study row, the setup code, the ARD's datasets,
-# populations and study sheets, the tokens), as .spec_view_output() does for a
-# report; then the report sheets' study rows (blank and @<configuration>).
+# every comment as it was (R/study_object.R).
 .spec_set_study_part <- function(p, part = .study_object_parts) {
   sp <- p$spec
   files <- names(sp$text)
@@ -813,8 +809,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   # (the files in the order they were, unless one is new or gone)
   if (!setequal(files, names(sp$text))) sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  p <- .spec_view_study_page(p)
-  .spec_view_study(p)
+  p
 }
 
 # A study part's file text, as tflspec writes it from the study's spec.
@@ -891,24 +886,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (length(kept)) lines <- .drop_empty_map(lines)
   at <- which(is_key(lines) & key_of(lines) %in% steps)[1L]
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
-}
-
-# The view's study rows of the report sheets (blank output_id) made again
-# from the spec: the sheets hold reports only (tflspec#1078), so the study's
-# tokens (study.yml `tokens:`) are its only ones; any other is taken away
-.spec_view_study_page <- function(p) {
-  st <- p$spec$study
-  lean <- st
-  if (!is.null(lean$defaults)) lean$defaults["content"] <- list(NULL)
-  lean$styles <- lapply(lean$styles, function(l) { l["content"] <- list(NULL); l })
-  v <- .planner_from_spec(lean, list())
-  no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
-  for (s in report_sheets()) {
-    new <- sheet_rows(v, s, NA_character_)
-    old <- sheet_rows(p, s, NA_character_)
-    if (!identical(no_id(old), no_id(new))) p <- set_sheet_rows(p, s, NA_character_, no_id(new))
-  }
-  p
 }
 
 # A target's argument set: `value` the YAML value (NULL: back to the
@@ -1167,7 +1144,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (identical(paste0(ch$series, "/", paste(parts, collapse = "+")), new)) return(p)
   tp$name <- new
   o["template"] <- list(tp)
-  .spec_set_output(p, id, o, page_only = TRUE)
+  .spec_set_output(p, id, o)
 }
 
 # The study's copy of its series, made at the user's click (never without

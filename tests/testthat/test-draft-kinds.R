@@ -11,7 +11,7 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   }
   described <- function(p, text) .set_report_label(p, p$outputs$output_id[2], text)
   as_said <- function(p, meta) {
-    u <- .study_units(list(planner = .study_spec_keys(p), meta = meta))
+    u <- .study_units(list(planner = p, meta = meta))
     list(parts = u[order(names(u))], order = attr(u, "ids"), style = p$style_edits, series = p$series_edits,
          rounding = .forced_rounding(p), reports = p$outputs,
          margin = page_arg(p, "T-14-3-1", "rtf_page", "margin_left_in"))

@@ -1,7 +1,7 @@
 # A report's code lists in its SPEC object (tflplanner#1513, step 6): the
 # facts live there alone -- `codelists:`, a variable's rows of {value, label,
 # under} in their order, or the study's list by reference ({list, codes}) --
-# and the codelists sheet of the view is made from the object (tflspec's
+# and the codelists sheet is made from the object (tflspec's
 # sheets), read only.  The one writer of them is .spec_put_codelists().
 
 # Rows of the codelists sheet (variable, value, label, order, under, list) as
@@ -80,7 +80,7 @@
   for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA
   cl <- .codelists_keep_keys(.codelists_to_object(rows), o$codelists, names(rows))
   o$codelists <- if (length(cl)) cl else NULL
-  .spec_set_output(p, id, o, changes_only = TRUE)
+  .spec_set_output(p, id, o)
 }
 
 # The rows of a report's code lists typed on the screen that have no variable

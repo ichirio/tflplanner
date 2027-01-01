@@ -44,7 +44,11 @@
   .code_hash_rec$versions <- vapply(names(.code_hash_rec$builds), function(p)
     tryCatch(as.character(utils::packageVersion(p)), error = function(e) ""), "")
   .tflspec_home_options()
-  shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
+  # (shiny is a suggested package: the package loads without it, and the
+  # handler is there as soon as shiny is)
+  form_input <- function(...) shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
+  if (isNamespaceLoaded("shiny")) form_input() else
+    setHook(packageEvent("shiny", "onLoad"), form_input)
   invisible()
 }
 

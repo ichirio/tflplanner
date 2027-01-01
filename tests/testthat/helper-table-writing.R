@@ -5,7 +5,7 @@
 # read or assigned (`p$spec$outputs` and a report's `o$ard` are the objects'),
 # and every call of tfl_ard_spec().  No new code goes through
 # them.  Counted besides, on their own (`table_writes`): the places that write
-# into them -- an assignment to one, or a call of set_sheet_rows() --.  The rows
+# into them -- an assignment to one --.  The rows
 # are made from the objects in one place; that place says so (`# safe: ...`).
 .tables_of <- c("p", "x", "q", "x0", "p2", "body", "base", "planner")
 .tables_names <- c("sheets", "ard", "lf", "outputs", "fig_designs", "setup")
@@ -41,9 +41,9 @@
     }, NA)
     k[at[j[hit]]][seq_len(any(hit))]
   })
-  sort(c(unlist(into), k[tok == "SYMBOL_FUNCTION_CALL" & text == "set_sheet_rows"]))
+  sort(unlist(into))
 }
 planner_kinds <- c(rw_kinds, list(tables = structure(.tables_places, whole = TRUE),
                                   table_writes = structure(.table_writes_places, whole = TRUE)))
 planner_words <- c(rw_words, tables = "a planner's tables are read or written (sheets, ard, lf, outputs, fig_designs, setup, tfl_ard_spec()): use the report's or the study's object (p$spec, .spec_set_report())",
-                   table_writes = "a planner's rows are written (an assignment into sheets, ard, lf, outputs, fig_designs, setup, study, or set_sheet_rows()): write the report's or the study's object (.spec_set_item(), .spec_set_report(), .pgs_set_line(), .set_toc_key()); the rows follow")
+                   table_writes = "a planner's rows are written (an assignment into sheets, ard, lf, outputs, fig_designs, setup, study), which stops: write the report's or the study's object (.spec_set_item(), .spec_set_report(), .pgs_set_line(), .set_toc_key()); the rows follow")

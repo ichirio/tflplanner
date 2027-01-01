@@ -165,7 +165,7 @@ test_that("read and written back unchanged, the sheets stay as they are", {
       seen <- c(seen, it$fn)
       if (identical(it$fn, "normalize_ard")) next
       q <- .builder_item_write(s, id, it$fn, it$args, sum(seen == it$fn))
-      expect_identical(q$sheets, s$sheets, info = paste(id, it$fn))
+      expect_identical(as.list(q$sheets), as.list(s$sheets), info = paste(id, it$fn))
       expect_identical(q$spec$text, s$spec$text, info = paste(id, it$fn))
     }
   }

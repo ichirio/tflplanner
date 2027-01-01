@@ -32,7 +32,7 @@ report_population <- function(x, output_id) {
 # (.data_population()): left as it is
 .lf_with_report_set <- function(x, output_id) {
   lf <- x[["lf"]]
-  lr <- if (is.list(lf)) lf[["listings"]]
+  lr <- lf[["listings"]]
   pop <- report_population(x, output_id)
   if (is.null(lr) || is.na(pop)) return(lf)
   mine <- !is.na(lr[["output_id"]]) & lr[["output_id"]] == output_id
@@ -329,7 +329,7 @@ set_report_population <- function(x, output_id, population) {
 #   it (tflspec::tfl_set_report_set(): a figure's and a data map's on the
 #   data, a table's on its subjects rows or its template's set argument,
 #   never `common:`), its toc
-#   line following it (.spec_set_toc_population()), and the view's rows
+#   line following it (.spec_set_toc_population()), and the rows
 #   made again from the file (.spec_set_output()), so the save does not
 #   take it back.  A report that shares its file with others is refused (.spec_set_output()).
 # - a template report whose template takes the set as an argument of its
@@ -356,7 +356,7 @@ set_report_population <- function(x, output_id, population) {
   # (a template report's set lives in its file only -- its template's
   # argument or its subjects rows -- and its view's data and analyses are
   # its template's, not its own: each one written through its file, as the
-  # template card writes it.  Through the view, the template's expanded
+  # template card writes it.  Through rows, the template's expanded
   # data and analyses became the report's own on the save, #1203 G7)
   if (is.null(output) && n) {
     for (k in which(is.na(pops))) if (length(pops)) .none_check(x, output_id[k])
@@ -499,7 +499,7 @@ set_report_population <- function(x, output_id, population) {
   if (!population %in% x$ard$populations$population_id) return(NULL)
   was <- x$spec$outputs[[output_id]]
   if (is.null(was)) return(NULL)
-  # (a listing's data are in its file, not among the view's analysis data)
+  # (a listing's data are in its file, not among the rows' analysis data)
   if (!length(.o_data_sets(was))) return(NULL)
   old <- .o_population(was, x$spec$study)
   o <- .o_write_set(was, population, x$spec$study)
@@ -675,7 +675,7 @@ set_report_population <- function(x, output_id, population) {
         if (identical(a$population_id[j], old)) a$population_id[j] <- new
         if (identical(a$denominator[j], old)) a$denominator[j] <- new
       }
-      x$ard$analyses <- a
+      x <- .draft_rows(x, "analyses", a)
     }
   }
   attr(x, "data_id") <- NULL

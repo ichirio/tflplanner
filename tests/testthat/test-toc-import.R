@@ -663,9 +663,8 @@ test_that("a TOC's analysis set is in the list, the data, the study's TOC and on
   # (and the same for a report added with its set)
   for (k in report_types()) s$planner <- add_output(s$planner, paste0("X-", k), k, type = k, population = "SAF")
   said <- function(p, id) {
-    d <- sheet_rows(.with_population_tokens(p), "tokens", id)
     list(list = p$outputs$population[match(id, p$outputs$output_id)], set = report_population(p, id),
-         toc = unlist(.toc_entries(p)[[id]]$population), page = d$value[d$name == "OUTPUT_POPULATION"])
+         toc = unlist(.toc_entries(p)[[id]]$population), page = .report_info_tokens(p, id)[["OUTPUT_POPULATION"]])
   }
   ids <- c("T-1", "L-1", "F-1", paste0("X-", report_types()))
   was <- lapply(c(ids, "T-9"), said, p = s$planner)

@@ -82,37 +82,16 @@ lf_rows <- function(x, sheet, output_id) {
   d <- .view_lf_rows(x, sheet, output_id)
   if (identical(sheet, "listings")) .named_data_shown(x, output_id, d) else d
 }
-# the view's rows as they are: a listing that prints a named data has that
+# the rows as they are: a listing that prints a named data has that
 # data's facts in the data's own row
 .view_lf_rows <- function(x, sheet, output_id) {
-  d <- (x$lf %||% .empty_lf())[[sheet]]
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .planner_rows(x, "lf", sheet, output_id)
 }
 
 #' @rdname lf_rows
 #' @export
 set_lf_rows <- function(x, sheet, output_id, rows) {
   .set_listing_rows(x, match.arg(sheet, c("listings", "listing_cols")), output_id, rows)
-}
-
-# the view's rows of a report alone: what .spec_view_output() makes from the
-# report's object
-.put_lf_rows <- function(x, sheet, output_id, rows) {
-  if (is.null(x$lf)) x$lf <- .empty_lf()
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_lf_sheet(rows, sheet)
-  d <- x$lf[[sheet]]
-  mine <- !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(d)
-  rest <- d[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  d <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-             rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
-                  drop = FALSE])
-  rownames(d) <- NULL
-  x$lf[[sheet]] <- d
-  x
 }
 
 # How many of a listing's settings the listing sheets' columns cannot say:
@@ -250,7 +229,15 @@ preview_listing <- function(study, output_id) {
 }
 
 # the line a preview run in a fresh R starts its code with: the same
-.source_study_setup_line <- function(env = ".e") {
-  f <- encodeString(.study_setup_path(), quote = "\"")
+# (`study`, `dir`: the setup the SPEC gives now when it is another one than the
+# last save's, written into the folder `dir`)
+.source_study_setup_line <- function(env = ".e", study = NULL, dir = NULL) {
+  f <- .study_setup_path()
+  code <- if (!is.null(study)) .with_study_context(study$path, .setup_new(study))
+  if (!is.null(code) && !identical(code, "unknown")) {
+    f <- file.path(normalizePath(dir, "/"), "study_setup.R")
+    .write_lf(code, f)
+  }
+  f <- encodeString(f, quote = "\"")
   sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
 }

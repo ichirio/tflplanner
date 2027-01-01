@@ -21,7 +21,7 @@ test_that("the sample's YAML spec reads back to the same programs", {
   skip_on_cran()
   s <- yaml_sample()
   expect_true("spec/toc.yml" %in% .spec_files(s$path))
-  p <- .study_spec_keys(.planner_from_yaml(s$path))
+  p <- .planner_from_yaml(s$path)
   for (id in s$planner$outputs$output_id) {
     expect_identical(program_code(p, id), program_code(s$planner, id), info = id)
   }

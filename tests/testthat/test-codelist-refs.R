@@ -149,7 +149,6 @@ test_that("a study's list in a report: its rows on open, set_codelist(), the stu
   # again): the rows made again
   p <- s$planner
   p$spec$study$codelists$SEX <- c(M = "Men", F = "Women", U = "Unknown")
-  p <- .spec_codelist_refs(p)
   cl <- sheet_rows(p, "codelists", "T1")
   expect_identical(cl$value[cl$variable == "SEX"], c("M", "F", "U"))
   expect_identical(cl$label[cl$variable == "SEX"], c("Men", "Women", "Unknown"))

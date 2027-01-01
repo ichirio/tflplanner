@@ -21,12 +21,11 @@ fake_levels <- function(source = NA_character_, file = NA_character_, applied = 
                         rows = 0L, kept = list()) {
   # (a planner with its object: the settings are the object's, written by the study's writer)
   p <- .spec_of_fields(new_planner(), list(study_id = "AL-1"))
-  # (put into the object and the view as an old study file holds them: the writer stops on an old value)
+  # (put into the object as an old study file holds them: the writer stops on an old value)
   v <- stats::setNames(as.list(c(source, file, applied)), .adam_levels_keys)
   v <- v[!vapply(v, is.na, NA)]
   p$spec$study$study$settings[.adam_levels_keys] <- NULL
   p$spec$study$study$settings[names(v)] <- v
-  p$study[.adam_levels_keys] <- c(source, file, applied)
   p$spec$study$adam_meta <- list(
     variables = data.frame(dataset = rep("ADSL", rows), variable = rep("SEX", rows)),
     codelists = data.frame(codelist = rep("CL.SEX", rows)))
@@ -287,7 +286,7 @@ test_that("the screen: [Data] has ADaM levels; an old codelists is dropped on op
   orig <- open_study
   local_mocked_bindings(open_study = function(...) {
     s <- orig(...)
-    s$planner$spec$study$study$settings$adam_levels <- s$planner$study[["adam_levels"]] <- "codelists"
+    s$planner$spec$study$study$settings$adam_levels <- "codelists"
     s
   })
   notes <- character()

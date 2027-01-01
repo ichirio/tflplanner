@@ -72,15 +72,13 @@ test_that("2-3-5: Undo puts the report's set back with its data's, a report rena
   id <- "T-14-1-1"
   # (the sample writes its header's text of the set itself: here the set's own)
   s$planner <- .pgs_set_token(s$planner, id, "OUTPUT_POPULATION", NULL)
-  tk <- .with_population_tokens(s$planner)$sheets$tokens
-  expect_identical(tk$value[tk$output_id %in% id & tk$name %in% "OUTPUT_POPULATION"], "Safety Analysis Set")
+  expect_identical(.report_info_tokens(s$planner, id)[["OUTPUT_POPULATION"]], "Safety Analysis Set")
   p <- sf_change(s$planner, id, NA)
   back <- .form_restore(p, s$planner, p)
   expect_identical(sf_own(back, id), "SAF")
   expect_identical(sf_sets(back, id), sf_sets(s$planner, id))
   # the header's text of the set: none, not the letters NA
-  tk <- .with_population_tokens(p)$sheets$tokens
-  expect_false(any(tk$output_id %in% id & tk$name %in% "OUTPUT_POPULATION"))
+  expect_false("OUTPUT_POPULATION" %in% names(.code_output(p, id)$tokens))
   s$planner <- p
   suppressMessages(save_study(s))
   code <- paste(readLines(file.path(s$path, "programs", "tfl", paste0(id, ".R"))), collapse = "\n")

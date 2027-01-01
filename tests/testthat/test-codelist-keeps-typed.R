@@ -18,14 +18,6 @@ grid_edit2 <- function(session, output, id, row, values) {
   do.call(session$setInputs, v)
 }
 
-# cells of the first row of a report's rows of a sheet (a new row where it has none)
-typed_cells <- function(p, sheet, ...) {
-  d <- sheet_rows(p, sheet, "T1")
-  if (!nrow(d)) d[1L, ] <- NA_character_
-  for (cn in names(list(...))) d[[cn]][1L] <- list(...)[[cn]]
-  set_sheet_rows(p, sheet, "T1", d)
-}
-
 # a study of one table with a list of SEX; `typed` is done on the screen,
 # then a label of the list is edited: the report's rows of `sheets` then
 typed_then_code_edit <- function(typed, sheets) {
@@ -47,11 +39,11 @@ typed_then_code_edit <- function(typed, sheets) {
   got
 }
 
-test_that("a header row with no line number stays through a code list edit, with a margin and a width", {
+test_that("a header line stays through a code list edit, with a margin and a width", {
   local_home()
   got <- typed_then_code_edit(function(session, output, rv) {
-    rv$p <- typed_cells(rv$p, "header", left = "Typed")
-    rv$p <- typed_cells(rv$p, "page", margin_top_in = "1.75")
+    rv$p <- .pgs_set_line(rv$p, "T1", "header", "1", left = "Typed")
+    rv$p <- .pgs_set_arg(rv$p, "T1", "rtf_page", "margin_top_in", 1.75)
     # (a width the report's object does not have yet)
     rv$p <- .spec_set_item(rv$p, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   }, c("header", "page", "columns"))
@@ -60,13 +52,15 @@ test_that("a header row with no line number stays through a code list edit, with
   expect_identical(got$columns$rel_width, "3.5")
 })
 
-test_that("header rows stay through a code list edit while the page header is off", {
+test_that("a header taken off and a footer line stay through a code list edit", {
   local_home()
   got <- typed_then_code_edit(function(session, output, rv) {
-    rv$p <- typed_cells(rv$p, "header", line = "1", left = "Typed")
-    rv$p <- typed_cells(rv$p, "report", page_header = "FALSE")
-  }, c("header", "report"))
-  expect_identical(got$header$left, "Typed")
+    rv$p <- .pgs_set_line(rv$p, "T1", "footer", "1", left = "Typed")
+    o <- .spec_output(rv$p, "T1")
+    o$page$header <- tflspec::tfl_unset()
+    rv$p <- .spec_set_output(rv$p, "T1", o)
+  }, c("footer", "report"))
+  expect_identical(got$footer$left, "Typed")
   expect_identical(got$report$page_header, "FALSE")
 })
 
@@ -74,7 +68,7 @@ test_that("the Total column, on and off, leaves a width set elsewhere in the rep
   local_home()
   p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
-  s <- new_study("S1", planner = rows_planner(p))
+  s <- new_study("S1", planner = p)
   typed <- .spec_set_item(s$planner, "T1", "plan_columns", list(widths = list(row_label = 3.5)))
   on <- set_total_column(typed, "T1")
   off <- set_total_column(on, "T1", NULL)

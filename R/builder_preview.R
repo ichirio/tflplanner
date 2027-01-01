@@ -124,8 +124,8 @@ preview_pages <- function(x, output_id, data) {
   if (!is.null(r)) return(.preview_spec_pages(r, data))
   # (no such plan -- content of its own code, another kind of report, files
   # that do not read: the sheets)
-  sheets <- lapply(x$sheets[table_sheets()], function(d) {
-    d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
+  sheets <- lapply(stats::setNames(nm = table_sheets()), function(s) {
+    d <- sheet_rows(x, s, output_id)
     if (all(is.na(d$note))) d$note <- NULL
     d
   })

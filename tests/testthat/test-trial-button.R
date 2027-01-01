@@ -400,7 +400,10 @@ test_that("closing the session ends the background run", {
     expect_true(px$is_alive())
     session$close()
   })
+  # (the kill does not wait for the end; a run that ended by itself gives 0)
+  px$wait(10000)
   expect_false(px$is_alive())
+  expect_false(identical(px$get_exit_status(), 0L))
 })
 
 test_that("the line beside the button, state by state", {

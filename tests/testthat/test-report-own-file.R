@@ -12,7 +12,7 @@ skip_if_quick()  # slow: it makes and saves the sample study (helper.R)
 }
 # the rows of a report in every sheet, its id apart
 .own_rows <- function(p, id) {
-  d <- c(p$sheets, p$ard[c("analysis_data", .ard_report_sheets)], p$lf)
+  d <- c(as.list(p$sheets), p$ard[c("analysis_data", .ard_report_sheets)], p$lf)
   lapply(d, function(x) {
     x <- as.data.frame(x[x$output_id %in% id, sort(setdiff(names(x), "output_id")), drop = FALSE])
     rownames(x) <- NULL

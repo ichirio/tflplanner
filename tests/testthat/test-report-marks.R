@@ -108,12 +108,6 @@ test_that("a change of anything shared works out every row", {
   dir.create(dirname(log), recursive = TRUE, showWarnings = FALSE)
   writeLines("Error", log)
   all_again(s, what = "a preview's log")
-  # what cannot be told apart is worked out too
-  testthat::local_mocked_bindings(.body_changed_reports = function(a, b) stop("no"))
-  m <- .report_marks_next(s)
-  all_again(with_p(function(p) {
-    .set_report_label(p, p$outputs$output_id[1L], "x")
-  }), what = "a comparison that stops")
 })
 
 test_that("a pass that could not read a run's record is not kept", {

@@ -284,10 +284,9 @@ set_total_column <- function(x, output_id, label = "Total",
   # sheet of the report has no place in the object and stays)
   x <- if (on) {
     .spec_set_items(x, output_id, list(list(fn = "plan_total", args = c(
-      list(label = trimws(label)), if (position == "first") list(position = "first")))),
-      changes_only = TRUE)
+      list(label = trimws(label)), if (position == "first") list(position = "first")))))
   } else {
-    .spec_revert_item(x, output_id, "plan_total", changes_only = TRUE)
+    .spec_revert_item(x, output_id, "plan_total")
   }
   # the ARD's half: the report's own analyses by the column variable (a
   # stack's row, not the rows inside it; not what has no by to leave out)

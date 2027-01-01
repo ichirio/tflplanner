@@ -408,3 +408,83 @@ test_that("the finished sample study is current as it is made, every report of i
     expect_identical(ids[!.report_run_state(x, ids)$state %in% "ok"], character())
   }
 })
+
+# A new study with a table of ADSL (T1) and the data of two datasets
+mf_new_study <- function() {
+  s <- suppressMessages(create_study("MF-01", series = "tflspec_v1"))
+  for (x in c("adsl", "adae")) {
+    saveRDS(as.data.frame(getExportedValue("tflspec", x)), file.path(s$path, "data", "adam", paste0(x, ".rds")))
+  }
+  s$planner <- .spec_add_template(s$planner, tflspec::tfl_output("T1", "table", template = list(
+    name = "tflspec_v1/t_summary", population = "SAF", by = list("TRT01A"), continuous = list("AGE"),
+    categorical = list("SEX"))), label = "Subjects")
+  s
+}
+mf_save <- function(s) suppressWarnings(suppressMessages(save_study(s)))
+
+test_that("a trial's ARD is current after the first save and after another report's dataset is saved, outdated by its own", {
+  skip_on_cran()
+  local_home()
+  s <- mf_new_study()
+  suppressMessages(fetch_ard(s, "T1"))
+  expect_identical(ard_preview_state(s, "T1"), "current")
+  s <- mf_save(s)
+  expect_identical(ard_preview_state(s, "T1"), "current")
+  # another report, of a dataset the setup did not read: before the save and after it
+  s$planner <- .spec_add_template(s$planner, tflspec::tfl_output("T2", "table", template = list(
+    name = "tflspec_v1/t_event", by = list("TRT01A"), from = "ADAE",
+    events = list(list(id = "ANYAE", label = "Any TEAE")))), label = "Adverse events")
+  suppressMessages(fetch_ard(s, "T2"))
+  expect_identical(vapply(c("T1", "T2"), ard_preview_state, "", study = s), c(T1 = "current", T2 = "current"))
+  setup <- file.path(s$path, .study_setup_path())
+  expect_false(any(grepl("adae", readLines(setup, encoding = "UTF-8"))))
+  s <- mf_save(s)
+  expect_true(any(grepl("adae", readLines(setup, encoding = "UTF-8"))))
+  expect_identical(vapply(c("T1", "T2"), ard_preview_state, "", study = s), c(T1 = "current", T2 = "current"))
+  expect_identical(vapply(c("T1", "T2"), ard_preview_state, "", study = open_study("MF-01")),
+                   c(T1 = "current", T2 = "current"))
+  # its analysis changed: outdated, the other report's is not
+  changed <- s
+  o <- changed$planner$spec$outputs$T1
+  o$template$args$continuous <- list("AGE", "BMIBL")
+  changed$planner <- .spec_set_output(changed$planner, "T1", o)
+  expect_identical(vapply(c("T1", "T2"), ard_preview_state, "", study = changed), c(T1 = "outdated", T2 = "current"))
+  # the study's rounding: every report's
+  changed <- s
+  changed$planner <- .spec_set_study_value(changed$planner, c("settings", "rounding"), "sas")
+  expect_identical(vapply(c("T1", "T2"), ard_preview_state, "", study = changed), c(T1 = "outdated", T2 = "outdated"))
+  # a line more in the study's own setup code: it may change any ARD
+  user <- file.path(s$path, "programs", "study_user.R")
+  suppressMessages(fetch_ard(s, "T1"))
+  cat("\nx <- 1\n", file = user, append = TRUE)
+  expect_identical(ard_preview_state(s, "T1"), "outdated")
+})
+
+test_that("the setup's code as a report uses it: its datasets, those they are made from, their code lists", {
+  f <- withr::local_tempfile(fileext = ".R")
+  setup <- function(adsl = "read('adsl')", adae = "merge(read('adae'), study$adam$adsl)", more = NULL, rows = NULL, codes = NULL) {
+    writeLines(c("# ==== common:", "study_id <- 'A'", more,
+                 "study$adam_meta <- list(variables = tibble::tribble(~dataset, ~variable, ~codelist,",
+                 paste(c('"ADSL", "SEX", "CL.SEX"', rows), collapse = ", "), "),",
+                 "codelists = tibble::tribble(~codelist, ~value,", paste(c('"CL.SEX", "F"', codes), collapse = ", "), "))",
+                 sprintf('delayedAssign("adsl", %s, assign.env = study$adam)', adsl),
+                 sprintf('delayedAssign("adae", %s, assign.env = study$adam)', adae), "# ==== page:", "page <- 1"), f)
+    told <- .setup_told(c(setup = f))
+    list(adsl = .setup_code_for(told, "ADSL"), adae = .setup_code_for(told, "ADAE"))
+  }
+  was <- setup()
+  expect_false(any(grepl("adae", was$adsl, fixed = TRUE)))
+  same <- function(x) c(adsl = identical(x$adsl, was$adsl), adae = identical(x$adae, was$adae))
+  expect_identical(same(setup(adae = "read('adae')")), c(adsl = TRUE, adae = FALSE))
+  # ADAE is made with ADSL
+  expect_identical(same(setup(adsl = "read('adsl2')")), c(adsl = FALSE, adae = FALSE))
+  expect_identical(same(setup(more = "x <- 1")), c(adsl = FALSE, adae = FALSE))
+  # a variable and its codes of ADAE; a code of ADSL's
+  expect_identical(same(setup(rows = '"ADAE", "AESEV", "CL.SEV"', codes = '"CL.SEV", "MILD"')), c(adsl = TRUE, adae = FALSE))
+  expect_identical(same(setup(codes = '"CL.SEX", "M"')), c(adsl = FALSE, adae = FALSE))
+  # the study's own code names it: every report may read it
+  named <- setup(more = "both <- study$adam$adae")
+  expect_true(any(grepl("read(\"adae\")", named$adsl, fixed = TRUE)))
+  # a dataset a function of the series takes by name
+  expect_true(any(grepl("read(\"adae\")", .setup_code_for(.setup_told(c(setup = f)), "ADSL", "adae"), fixed = TRUE)))
+})

@@ -350,7 +350,6 @@ test_that("a study opened again and saved with nothing changed keeps every bundl
   # the next save
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
   st$format <- 2L
-  for (k in .ard_open_sheets) st$planner$ard[[k]] <- st$planner$ard[[k]][c("output_id", "analysis_id", "row")]
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   g <- file.path(s$path, "programs/ard/T-WOMEN.R")
   writeLines(gsub('quote(SEX == "F")', "quote(TRUE)", readLines(g), fixed = TRUE), g)

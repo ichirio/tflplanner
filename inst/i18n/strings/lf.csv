@@ -7,6 +7,7 @@
 "Rows per page: a whole number of 1 or more.","1 ページの行数は 1 以上の整数にしてください。"
 "A listing has one row here.","リスト帳票の行は 1 行だけです。"
 "The listing has a data row of its own now: %s","このリスト帳票だけのデータの行を作りました: %s"
+"The planner's rows are made from the study's definition and cannot be written. Use the package's functions (set_ard_rows(), set_card_arg(), set_page_line() ...), which change the definition.","プランナーの行は試験の定義から作られるもので、直接は書き換えられません。定義を変える関数（set_ard_rows()、set_card_arg()、set_page_line() など）を使ってください。"
 "The report %s shares its file %s with others. Give each report a file of its own to change it here.","帳票 %s のファイル %s は、ほかの帳票も使っています。帳票ごとに 1 つのファイルに分けると、ここで変えられます。"
 "Greyed until a dataset is chosen.","データセットを選ぶと入力できます。"
 "blank_row (a blank row after each record) is TRUE or FALSE.","blank_row（レコードごとの後の空行）は TRUE か FALSE です。"

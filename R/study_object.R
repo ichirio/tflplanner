@@ -280,45 +280,14 @@
 # ---- a change of the study's object -----------------------------------------------
 
 # The planner with the study's object changed by `edit` (a function of the
-# study object, giving the study object), then written and shown by
+# study object, giving the study object), then written by
 # .spec_set_study_part() for each part that changed.
 .spec_study_edit <- function(p, edit) {
   was <- p$spec$study
   new <- edit(was)
   parts <- .study_object_parts[!vapply(.study_object_parts, function(k) identical(new[[k]], was[[k]]), NA)]
   p$spec$study <- new
-  .spec_set_study_part(p, parts)
-}
-
-# The view's study facts (the study row's settings, the setup code, the study
-# sheets of the ARD, the study's tokens) made again from the spec's object.
-# Read-only for the screens: nobody in R/ assigns them (tests/testthat/test-study-object.R).
-.spec_view_study <- function(p) {
-  sp <- p$spec
-  v <- .planner_from_spec(.spec_study_lean(sp$study, list()), list())
-  for (k in names(v$study)) {
-    if (!identical(p$study[[k]], v$study[[k]])) p$study[[k]] <- v$study[[k]]
-  }
-  # (a study key the object has no more: not set)
-  gone <- setdiff(intersect(names(p$study), c(.study_own_settings, "rounding")), names(v$study))
-  for (k in gone) p$study[[k]] <- NA_character_
-  # safe: here the view is made from the object
-  p$setup <- v$setup
-  for (s in c("study", names(.study_entries))) {
-    # safe: here the view is made from the object
-    if (!identical(p$ard[[s]], v$ard[[s]])) p$ard[[s]] <- v$ard[[s]]
-  }
-  # safe: here the view is made from the object
-  tk <- p$sheets$tokens
-  if (is.data.frame(tk) && "output_id" %in% names(tk)) {
-    mine <- v$sheets$tokens
-    mine <- if (is.data.frame(mine)) mine[is.na(mine$output_id), , drop = FALSE] else mine
-    # safe: here the view is made from the object
-    p$sheets$tokens <- rbind(mine, tk[!is.na(tk$output_id), , drop = FALSE])
-    # safe: here the view is made from the object
-    rownames(p$sheets$tokens) <- NULL
-  }
-  p
+  .rv_check(.spec_set_study_part(p, parts), character())
 }
 
 # ---- what a save says of the study ------------------------------------------------
@@ -338,10 +307,10 @@
 }
 
 # The spec of a study: its settings say where the study's folder has the RTF
-# files and the programs (.study_spec_keys() in the view)
+# files and the programs
 .study_places <- function(sp) {
   st <- sp$study$study
-  places <- as.list(.study_spec_keys(list())$study)[.study_keys$report]
+  places <- as.list(.study_folders())
   if (identical(st$settings[.study_keys$report], places)) return(sp)
   st$settings[.study_keys$report] <- places
   .study_yml_put(sp, st)

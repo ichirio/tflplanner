@@ -116,26 +116,20 @@ test_that("{OUTPUT_POPULATION} by default the label of the report's analysis set
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = 'SAFFL == "Y"'))
   p <- set_report_population(p, "T1", "SAF")
-  q <- .with_population_tokens(p)
-  expect_identical(page_tokens(q, "T1")$value, .pop_label(p, "SAF"))
+  said <- function(p) .report_info_tokens(p, "T1")[["OUTPUT_POPULATION"]]
+  expect_identical(said(p), .pop_label(p, "SAF"))
   # not written to the planner's sheets
   expect_false("OUTPUT_POPULATION" %in% page_tokens(p, "T1")$name)
   # a row (the TOC's, typed) wins
-  r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_POPULATION", "Safety Analysis Set"))
-  expect_identical(page_tokens(r, "T1")$value, "Safety Analysis Set")
+  expect_identical(said(.pgs_set_token(p, "T1", "OUTPUT_POPULATION", "Safety Analysis Set")), "Safety Analysis Set")
   # the report's tokens as the program has them
   p <- .pgs_set_line(p, NA, "header", "first:1", center = "({OUTPUT_POPULATION})")
-  tok <- tflspec::tfl_report_tokens(.spec_object_last(p, c(table_sheets(), report_sheets()),
-                                                      unique(c(.study_keys$table, .study_keys$report))), "T1")
-  expect_identical(tok[["OUTPUT_POPULATION"]], .pop_label(p, "SAF"))
+  expect_identical(.code_output(p, "T1")$tokens$OUTPUT_POPULATION, .pop_label(p, "SAF"))
 })
 
 test_that("{OUTPUT_SECTION} by default the report's section; a row wins", {
   p <- add_output(new_planner(), "T1", section = "14.1 Demographics")
-  q <- .with_population_tokens(p)
-  d <- page_tokens(q, "T1")
-  expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1 Demographics")
-  r <- .with_population_tokens(.pgs_set_token(p, "T1", "OUTPUT_SECTION", "14.1"))
-  d <- page_tokens(r, "T1")
-  expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1")
+  expect_identical(.report_info_tokens(p, "T1")[["OUTPUT_SECTION"]], "14.1 Demographics")
+  r <- .pgs_set_token(p, "T1", "OUTPUT_SECTION", "14.1")
+  expect_identical(.report_info_tokens(r, "T1")[["OUTPUT_SECTION"]], "14.1")
 })

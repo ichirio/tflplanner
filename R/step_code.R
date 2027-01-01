@@ -238,20 +238,3 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
            if (!identical(of, output_id)) paste0(": ", of, "'s")),
     .code_block(a), "")
 }
-
-# ---- a study of an earlier version ------------------------------------------
-
-.old_state_words <- paste0("The study %s was made by an earlier version of tflplanner, in a form this version ",
-                           "does not read. Make it again with this version. Its files are as they were.")
-
-# The saved state of a study whose reports still have the report list's `data_code`, the
-# type `user` or a figures row (before 0.0.2.9206) is not read: nothing of it is changed
-.stop_old_state <- function(ps, study_id) {
-  has <- function(x) any(!is.na(x) & nzchar(trimws(x)))
-  txt <- function(x) as.character(unlist(lapply(x, function(v) v %||% NA_character_)))
-  if (has(txt(ps$outputs$data_code)) || "user" %in% tolower(txt(ps$sheets$report$type)) ||
-      has(txt(ps$lf$figures$output_id))) {
-    .stop_said(.old_state_words, study_id)
-  }
-  invisible()
-}

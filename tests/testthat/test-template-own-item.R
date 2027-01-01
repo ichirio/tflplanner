@@ -42,17 +42,23 @@ test_that("a template report is expanded before tflspec makes its sheets", {
   seen <- NULL
   real <- tflspec::tfl_sheets_from_spec
   local_mocked_bindings(tfl_sheets_from_spec = function(study, outputs, ...) {
-    seen <<- outputs
-    real(study, outputs)
+    if (length(outputs)) seen <<- outputs
+    real(study, outputs, ...)
   }, .package = "tflspec")
-  back <- .sheets_from_spec(p$spec$study, p$spec$outputs["T-99"])
+  forget_rows()
+  an <- ard_rows(p, "analyses", "T-99")
   expect_false(.names_template(seen[["T-99"]], p$spec$study$dir))  # (its style, PR-3b)
   expect_true(length(seen[["T-99"]]$content) > 0L)
   # the sheets hold the expanded items: its ARD (demog sets no cell rules of its own)
-  an <- back$ard$analyses
   expect_true(any(!is.na(an$output_id) & an$output_id == "T-99"))
   # a report with no template is passed as it is
-  plain <- tflspec::tfl_output("T-98", "table", content = list(), template = NULL)
-  .sheets_from_spec(p$spec$study, list(`T-98` = plain))
+  plain <- p$spec$outputs[["T-99"]]
+  plain$id <- "T-98"
+  plain$template <- c("tflspec_v1/page_standard", "tflspec_v1/style_table")
+  plain$data <- NULL
+  plain$content <- list(tflspec::tfl_item("table_plan", list(cols = "TRT01A")))
+  p <- .spec_add_output(p, plain)
+  plain <- p$spec$outputs[["T-98"]]
+  sheet_rows(p, "tables", "T-98")
   expect_identical(seen[["T-98"]], plain)
 })

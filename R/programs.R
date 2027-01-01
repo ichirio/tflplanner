@@ -12,9 +12,10 @@
 # rtfreporter resolves it: the report's own cells over the default row,
 # cell by cell.
 .resolve_row <- function(x, sheet, output_id) {
-  d <- x$sheets[[sheet]]
-  # (column by column: asked several times for every report at each drawing
-  # of the report list, and taking rows of a data frame is most of the time)
+  .rv_once(.rv_made(x$spec), paste("row", sheet, output_id), .resolve_row_now(x$sheets[[sheet]], output_id))
+}
+.resolve_row_now <- function(d, output_id) {
+  # (column by column: taking rows of a data frame is most of the time)
   base <- which(is.na(d$output_id))[1L]
   own <- which(d$output_id == output_id)[1L]
   row <- lapply(unclass(d), `[`, base)
@@ -554,8 +555,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     # subjects: its program starts with their part of the ARD definition;
     # its set as the report's one reader says it, report_population(): its
     # row's, else the report's -- the set tflspec writes onto its data; S5)
-    x$lf <- .lf_with_report_set(x, output_id)
-    l <- lf_rows(x, "listings", output_id)
+    l <- .lf_with_report_set(x, output_id)$listings
+    l <- .named_data_shown(x, output_id, l[l$output_id %in% output_id, , drop = FALSE])
     if (nrow(l)) {
       out$listing <- list(own = any(!is.na(c(l$data[1L] %||% NA, l$population_id[1L] %||% NA))))
     }
@@ -613,22 +614,6 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   paste0("data <- normalize_ard(", paste(c("ard", txt), collapse = ", "), ")")
 }
 
-# The whole study's table and report spec, kept for the next report of
-# the same definition: writing or checking every report's program (saving
-# a study, study_status()) built it once per report -- 0.2 s each, a minute
-# for 200 reports -- though it is the same for all of them.  The last two
-# are kept: a figure's page reads its size on the study and on the study
-# with the figure fitted to the page's body, in turn (#1203)
-.spec_cache <- new.env()
-.spec_object_last <- function(x, sheets, keys) {
-  key <- list(x, sheets, keys)
-  for (e in .spec_cache$kept) if (identical(e$key, key)) return(e$sp)
-  if ("tokens" %in% sheets) x <- .with_population_tokens(x)
-  sp <- .spec_object(x, sheets, keys)
-  .spec_cache$kept <- c(list(list(key = key, sp = sp)), utils::head(.spec_cache$kept, 1L))
-  sp
-}
-
 # The ARD definition of the planner's sheets, kept for the next report of the
 # same sheets (#738): writing every report's program read it once per table
 # report (0.1 s each).  Cache key: the ARD sheets and the company's
@@ -647,38 +632,6 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   spec <- withCallingHandlers(.ard_spec(ard), warning = function(w) said[[length(said) + 1L]] <<- w)
   .ard_spec_cache$kept <- c(list(list(key = key, spec = spec, said = said)), utils::head(.ard_spec_cache$kept, 3L))
   spec
-}
-
-# {OUTPUT_POPULATION} and {OUTPUT_SECTION} by default: the label of the
-# report's analysis set (step 1) and its section (the report list's), for a
-# report no row of the tokens sheet -- its own, its pattern's, Standard's --
-# says one for.  A TOC taken in is a row and wins.  Not written to the
-# sheets: the programs, the page's sample and step 3 see them.
-.with_population_tokens <- function(x) {
-  o <- x$outputs
-  if (is.null(o) || !nrow(o)) return(x)
-  # (the names of the tokens a report has, the sheet read once
-  # for all the reports: 0.1 s and more at each edit of a study of 27, #1203)
-  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
-  said <- function(id, name) {
-    any(trimws(tk$name) %in% name & (is.na(tk$output_id) | tk$output_id %in% id))
-  }
-  add <- list()
-  put <- function(id, name, value) {
-    if (.is_blank(value) || said(id, name)) return()
-    add[[length(add) + 1L]] <<- list(id, name, as.character(value))
-  }
-  for (i in seq_len(nrow(o))) {
-    id <- o$output_id[i]
-    pop <- if (!is.null(o$population)) o$population[i] else NA_character_
-    if (!.is_blank(pop)) put(id, "OUTPUT_POPULATION", .pop_label(x, pop))
-    if (!is.null(o$section)) put(id, "OUTPUT_SECTION", o$section[i])
-  }
-  if (!length(add)) return(x)
-  col <- function(i) vapply(add, `[[`, "", i)
-  x$sheets$tokens <- rbind(tk, .normalize_sheet(data.frame(
-    output_id = col(1L), name = col(2L), value = col(3L), stringsAsFactors = FALSE), "tokens"))
-  x
 }
 
 # ---- the programs from the YAML spec's items (#411) -------------------------
@@ -704,7 +657,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # `tokens`: the report's analysis set and section (the report list's) as
 # {OUTPUT_POPULATION} and {OUTPUT_SECTION} when no layer's `tokens:` says
 # them -- tflplanner's, passed by tflspec's `tokens =`, never written into
-# the report (impl plan 16.2; the sheets: .with_population_tokens())
+# the report (impl plan 16.2)
 .code_output <- function(x, output_id) {
   spec <- .code_spec(x)
   o <- spec$outputs[[output_id]]

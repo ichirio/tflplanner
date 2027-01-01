@@ -121,7 +121,7 @@
 # page included), so an edit is answered at once
 .trial_print <- function(study, id) {
   p <- study$planner
-  # (the program's key is of the view; .preview_print() has the report's own
+  # (the program's key is of the objects; .preview_print() has the report's own
   # object, the study's and the data files)
   list(def = .with_study_context(study$path, .trial_obj_md5(list(.program_def_md5(p, id),
                                                                 .preview_print(study, id)))),

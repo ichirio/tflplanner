@@ -138,16 +138,15 @@ test_that("presets add cells and replace the column header", {
 })
 
 test_that("a report inherits the defaults it has no row for", {
-  p <- add_output(new_planner(), "DM")
-  p$sheets$header <- .normalize_sheet(data.frame(
-    output_id = c(NA, NA, "DM"), line = c("1", "2", "2"),
-    left = c("Sponsor", "Protocol", "DM protocol")), "header")
-  i <- inherited_rows(p, "header", "DM")
-  expect_equal(i$left, "Sponsor")
-  p$sheets$col_header <- .normalize_sheet(data.frame(
-    output_id = c(NA, "DM"), line = "1", cols = ".values",
-    text = c("{col}", "x")), "col_header")
-  expect_equal(nrow(inherited_rows(p, "col_header", "DM")), 0)
+  local_home()
+  s <- new_study("INH", planner = add_output(new_planner(), "DM", type = "table"))
+  pg <- .style_page_get(s$path, test_series, "page_standard")
+  pg$header <- list(first = list(list(left = "Sponsor"), list(left = "Protocol")))
+  .style_page_set(s$path, test_series, "page_standard", pg)
+  p <- open_study("INH")$planner
+  expect_identical(inherited_rows(p, "header", "DM")$left, c("Sponsor", "Protocol"))
+  p <- .pgs_set_line(p, "DM", "header", "first:2", left = "DM protocol")
+  expect_identical(inherited_rows(p, "header", "DM")$left, "Sponsor")
 })
 
 test_that("fetch_ard() runs the data part from the study folder", {
