@@ -13,7 +13,8 @@ skip_if_not_installed("cards")
 
 fp_home <- function(env = parent.frame()) {
   home <- withr::local_tempdir(.local_envir = env)
-  withr::local_options(tflplanner.home = home, .local_envir = env)
+  # (the setup files an ARD is recorded with: none, unless a test sources a setup)
+  withr::local_options(tflplanner.home = home, tflspec.ard_sources = NULL, .local_envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
   home
 }
@@ -78,6 +79,14 @@ test_that("a study with a define.xml and a rounding: the console's ARD is built;
   s <- fp_set_rounding(s, "r")
   expect_identical(fp_state(s, id), "outdated")
   # (and made again, it is built)
+  fp_console_build(s, id)
+  expect_identical(fp_state(s, id), "built")
+  # made where the setup on disk was sourced, which still rounds the other way: outdated until the save writes it
+  withr::local_options(tflspec.ard_sources = c(company = "programs/company_setup.R", setup = "programs/study_setup.R",
+                                               user = "programs/study_user.R"))
+  fp_console_build(s, id)
+  expect_identical(fp_state(s, id), "outdated")
+  s <- suppressMessages(save_study(s))
   fp_console_build(s, id)
   expect_identical(fp_state(s, id), "built")
 })
