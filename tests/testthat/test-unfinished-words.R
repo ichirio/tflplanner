@@ -32,11 +32,10 @@ last_modal <- function(shown) shown$modals[[length(shown$modals)]]
 
 uw_study <- function(id) {
   p <- add_output(add_output(new_planner(), "DM"), "AE")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(output_id = "DM", analysis_id = "AGE", method = "cards::ard_summary",
-                               population_id = "SAF", by = "TRT01A", variables = "AGE")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "", data.frame(output_id = "DM", analysis_id = "AGE", method = "cards::ard_summary",
+                               population_id = "SAF", by = "TRT01A", variables = "AGE"))
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
   p <- set_analysis_data(p, "DM", "adsl_two", from = "ADSL", population_id = "SAF")
   s <- new_study(id, planner = p)

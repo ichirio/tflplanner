@@ -1,14 +1,3 @@
-test_that("a figure report's list with R code in it is saved in the state and read back", {
-  p <- .set_fig_list(add_output(new_planner(), "F1", type = "figure"), "F1", list(
-    content = list(list("ggplot2::scale_y_continuous" = list(labels = tflspec::tfl_r("scales::label_percent()"))))))
-  # JSON can hold it
-  js <- jsonlite::toJSON(.fig_r_to_state(p$fig_designs), auto_unbox = TRUE, null = "null", na = "null")
-  back <- .fig_designs_from_state(jsonlite::fromJSON(js, simplifyVector = FALSE))
-  lab <- back$F1$content[[1L]][[1L]]$labels
-  expect_s3_class(lab, "tfl_r")
-  expect_identical(as.character(lab), "scales::label_percent()")
-})
-
 test_that("a figure report is copied, renamed and removed with its content", {
   d <- withr::local_tempdir("fig-copy")
   withr::local_options(tflplanner.home = file.path(d, "home"))

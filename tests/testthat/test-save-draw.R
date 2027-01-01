@@ -72,7 +72,7 @@ test_that("an edit saved draws nothing that reads the planner or the study; the 
     session$setInputs(save = 1L)
     edit <- function(v) {
       p <- rv$p
-      p$outputs$description[p$outputs$output_id == id] <- v
+      p <- .set_report_label(p, id, v)
       rv$p <- p
       session$flushReact()
     }
@@ -111,7 +111,7 @@ test_that("what another session saved meanwhile is drawn", {
   ids <- output_ids(s$planner)[1:2]
   k <- draw_counts()
   title <- function(p, id, v) {
-    p$outputs$description[p$outputs$output_id == id] <- v
+    p <- .set_report_label(p, id, v)
     p
   }
   suppressWarnings(shiny::testServer(server_for(s$meta$study_id), {
@@ -122,7 +122,7 @@ test_that("what another session saved meanwhile is drawn", {
     })
     session$setInputs(save = 1L)
     other <- suppressMessages(open_study(s$path))
-    other$planner <- set_sheet_rows(other$planner, "titles", ids[2L], data.frame(line = "1", center = "Theirs"))
+    other$planner <- .pgs_set_line(other$planner, ids[2L], "titles", "1", center = "Theirs")
     suppressMessages(save_study(other))
     rv$p <- title(rv$p, ids[1L], "Mine")
     session$flushReact()
@@ -141,13 +141,12 @@ test_that("a change only the spec holds is something new", {
   local_home()
   s <- suppressMessages(sample_study_copy())
   s <- suppressMessages(save_study(s))
-  p <- .study_spec_keys(s$planner)
+  p <- s$planner
   expect_true(.save_shows_nothing_new(p, p))
   # the save's stamps, its records: not seen
   q <- p
   q$spec$study$study$updated <- "2030-01-01"
   q$spec$meta$tflplanner <- "0"
-  q$spec$base <- NULL
   expect_true(.save_shows_nothing_new(p, q))
   # a line in a file no sheet holds: seen (the definition's text is shown)
   q <- p
@@ -157,9 +156,9 @@ test_that("a change only the spec holds is something new", {
   # a report whose file the spec had not
   q <- p
   q$spec$where <- q$spec$where[-1L]
-  expect_false(.save_shows_nothing_new(q, p, .spec_now(p)))
+  expect_false(.save_shows_nothing_new(q, p))
   q <- p
-  q$outputs$description[1L] <- "Another"
+  q <- .set_report_label(q, q$outputs$output_id[1L], "Another")
   expect_false(.save_shows_nothing_new(p, q))
   # the study: its own fields are, the save's list of files is not
   b <- s

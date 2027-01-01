@@ -7,22 +7,21 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   suppressMessages(save_study(suppressMessages(open_study("SAMPLE-01", home = home)), home = home))
   tpl <- function(p) Filter(function(i) !is.null(.tpl_of(p, i)), p$outputs$output_id)[[1L]]
   footnote <- function(p, text) {
-    f <- sheet_rows(p, "footer", "T-14-3-1")
-    f$output_id <- NULL
-    f$left[1] <- text
-    set_sheet_rows(p, "footer", "T-14-3-1", f)
+    .pgs_set_line(p, "T-14-3-1", "footer", "1", left = text)
   }
+  described <- function(p, text) .set_report_label(p, p$outputs$output_id[2], text)
   as_said <- function(p, meta) {
-    u <- .study_units(list(planner = .study_spec_keys(p), meta = meta))
+    u <- .study_units(list(planner = p, meta = meta))
     list(parts = u[order(names(u))], order = attr(u, "ids"), style = p$style_edits, series = p$series_edits,
          rounding = .forced_rounding(p), reports = p$outputs,
          margin = page_arg(p, "T-14-3-1", "rtf_page", "margin_left_in"))
   }
+  sectioned <- function(p, v) .set_toc_key(p, "section", stats::setNames(list(v), output_ids(p)[1L]))
   kinds <- list(
     `a footnote` = function(session, rv) rv$p <- footnote(rv$p, "A footnote left unsaved"),
-    `report list` = function(session, rv) rv$p$outputs$description[2] <- "A description left unsaved",
-    `TOC: a section` = function(session, rv) rv$p$outputs$section[1] <- "A section left unsaved",
-    `TOC: the order` = function(session, rv) rv$p$outputs <- `rownames<-`(rv$p$outputs[rev(seq_len(nrow(rv$p$outputs))), , drop = FALSE], NULL),
+    `report list` = function(session, rv) rv$p <- described(rv$p, "A description left unsaved"),
+    `TOC: a section` = function(session, rv) rv$p <- sectioned(rv$p, "A section left unsaved"),
+    `TOC: the order` = function(session, rv) rv$p <- .set_list_order(rv$p, rev(rv$p$outputs$output_id)),
     `the study's title` = function(session, rv) rv$meta[[2L]] <- "A study field left unsaved",
     rounding = function(session, rv) session$setInputs(rounding = setdiff(c("r", "sas"), .forced_rounding(rv$p))[[1L]]),
     treatment = function(session, rv) session$setInputs(study_treatment = "TRT02A"),
@@ -63,13 +62,13 @@ test_that("each kind of unsaved change alone, and all of them: left, offered, ta
   # (the mix: all but the last two, which undo each other)
   kinds$mix <- function(session, rv) for (k in names(kinds)[1:9]) {
     if (k %in% c("rounding", "treatment", "token")) {
-      if (k == "treatment") rv$p$study[["treatment"]] <- "TRT03A"
+      if (k == "treatment") rv$p <- .spec_set_study_value(rv$p, c("settings", "treatment"), "TRT03A")
       if (k == "rounding") rv$p <- .spec_set_rounding(rv$p, setdiff(c("r", "sas"), .forced_rounding(rv$p))[[1L]])
     } else {
       kinds[[k]](session, rv)
       if (k == "a footnote") rv$p <- footnote(rv$p, "A footnote of the mix")
-      if (k == "report list") rv$p$outputs$description[2] <- "A description of the mix"
-      if (k == "TOC: a section") rv$p$outputs$section[1] <- "A section of the mix"
+      if (k == "report list") rv$p <- described(rv$p, "A description of the mix")
+      if (k == "TOC: a section") rv$p <- sectioned(rv$p, "A section of the mix")
     }
   }
   for (k in names(kinds)) {
@@ -122,21 +121,14 @@ test_that("a new figure or listing takes no rework: said, not dropped by the sav
   expect_identical(add_output(new_planner(), "X-1", process_code = "x <- 1")$outputs$process_code, "x <- 1")
 })
 
-test_that("a draft of a study field and a report's text together bridges no whole study", {
+test_that("a draft of a study field and a report's text together is read back", {
   skip_on_cran()
   home <- local_home()
   suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   s$meta$title <- "A title left unsaved"
-  s$planner$outputs$description[2] <- "A description left unsaved"
-  whole <- 0L
-  bridge <- .spec_bridge
-  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
-    if (is.null(only)) whole <<- whole + 1L
-    bridge(..., only = only)
-  })
+  s$planner <- .set_toc_key(s$planner, "label", stats::setNames("A description left unsaved", output_ids(s$planner)[2]))
   .write_draft(s, home)
-  expect_identical(whole, 0L)
   d <- .read_draft("SAMPLE-01", home)
   expect_identical(d$planner$spec$study$study$title, "A title left unsaved")
   expect_identical(d$planner$outputs$description[2], "A description left unsaved")

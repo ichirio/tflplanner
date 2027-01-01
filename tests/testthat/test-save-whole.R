@@ -14,7 +14,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
 }
 .sw_file <- function(s, id) file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
 .sw_note <- function(p, id, text) {
-  o <- .spec_now(p)$outputs[[id]]
+  o <- p$spec$outputs[[id]]
   o$note <- text
   .spec_set_output(p, id, o)
 }
@@ -316,7 +316,7 @@ test_that("a held-back save says that others' changes came in only when they did
     session$flushReact()
     rv <- session$userData$rv
     # (a table with no widths: this save gives it the default ones)
-    o <- .drop_widths(.spec_now(rv$p)$outputs[["T-14-1-1"]])
+    o <- .drop_widths(rv$p$spec$outputs[["T-14-1-1"]])
     o$note <- "Mine"
     rv$p <- .sw_note(.spec_set_output(rv$p, "T-14-1-1", o), dm, "Held")
     session$setInputs(save = 1)

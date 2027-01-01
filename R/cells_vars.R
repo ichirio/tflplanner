@@ -455,9 +455,6 @@
 # (a form of the file this does not know), the whole `content:` block is
 # written anew from the items, .cells_block_whole().
 .spec_set_study_cells <- function(p, args) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   st <- .study_table_style(p)
   if (is.null(st$text)) {
     stop("The study's copy of the series ", st$series, " has no style_table (", st$rel,

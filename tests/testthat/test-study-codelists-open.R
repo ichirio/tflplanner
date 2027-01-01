@@ -49,9 +49,11 @@ test_that("one report whose ARD definition is not valid leaves the others' lists
   expect_false(is.na(h0))
   # 14.1.2 gets the analyses of 14.1.1 without their data: not valid
   p <- s$planner
-  a <- p$ard$analyses[p$ard$analyses$output_id %in% "14.1.1", , drop = FALSE]
-  a$output_id <- "14.1.2"
-  p$ard$analyses <- rbind(p$ard$analyses, a)
+  full <- tflspec::tfl_template_to_spec(p$spec$outputs[["14.1.1"]], p$spec$study)
+  o <- p$spec$outputs[["14.1.2"]]
+  o$template <- c("tflspec_v1/page_standard", "tflspec_v1/style_table")
+  o$ard <- full$ard["analyses"]
+  p$spec$outputs[["14.1.2"]] <- o
   expect_error(.ard_spec(p$ard), class = "tflspec_spec_error")
   s$planner <- p
   cl1 <- expect_no_error(.study_codelists(p))
@@ -61,4 +63,11 @@ test_that("one report whose ARD definition is not valid leaves the others' lists
   key <- function(x) sort(do.call(paste, c(lapply(x, as.character), sep = "\r")))
   expect_identical(key(cl1), key(cl0[keep, , drop = FALSE]))
   expect_identical(.ard_hash_now(s, "14.1.1"), h0)
+})
+
+test_that("the study's facts for a draft say a report takes a list by its variable's name (SR1546)", {
+  local_home()
+  s <- new_study("S1")
+  facts <- paste(.ai_study_facts(s$path), collapse = "\n")
+  expect_match(facts, "takes the list without naming it", fixed = TRUE)
 })

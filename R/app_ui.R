@@ -127,7 +127,6 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-dirty { color: #b45309; font-weight: 600; }
 .rp-study { font-weight: 600; }
 .rp-assist { background: var(--bs-tertiary-bg, #f6f7f9); }
-.rp-inherited td { color: #6b7280; }
 .rhandsontable.html-fill-item { flex: none !important; }
 /* a table or a page at its full size: the dialog as wide as the window (the
    dialog itself scrolls, nothing in it does) */
@@ -446,26 +445,7 @@ app_ui <- function(lang = "en") {
                        ...)
   }
 
-  # a sheet's grid, with its help (in a tab of its own, or alone)
-  sheet_body <- function(sheet) {
-    shiny::tagList(
-      if (sheet %in% .assisted) shiny::uiOutput(paste0("assist_", sheet)),
-      rhandsontable::rHandsontableOutput(paste0("hot_", sheet)),
-      shiny::uiOutput(paste0("inh_", sheet)),
-      shiny::tags$details(
-        class = "rp-help mt-2",
-        shiny::tags$summary(t("Column help")),
-        DT::DTOutput(paste0("help_", sheet))))
-  }
-  sheet_panel <- function(sheet) {
-    bslib::nav_panel(t(.sheet_labels[[sheet]]), value = sheet, sheet_body(sheet))
-  }
-  # a paragraph of help, as an (i) where there is no heading (R/help_tip.R)
-  about <- function(x) about_tip(x, lang)
   edit_note <- t("Right-click to add or delete rows. Paste from Excel works. Blank = not set. Several values in one cell: separate with |. Spaces at the start or end of a text are kept only in quotes: \"  Total\".")
-  grid_note <- shiny::div(
-    class = "text-muted small mb-1",
-    with_tip(t("Editing the sheet"), edit_note))
   # a step of making a report: its name (one place: .step_labels) and its
   # state's mark
   step_title <- function(step) {
@@ -488,11 +468,9 @@ app_ui <- function(lang = "en") {
       class = "small text-muted",
       shiny::tags$summary(t("What do these mean?")),
       shiny::p(shiny::strong(t("A report")), ": ",
-               t("its own rows. Where it has none, it uses the study standard.")),
+               t("what is set for this report alone. What it does not set comes from the study standard.")),
       shiny::p(shiny::strong(t("Study standard")), ": ",
-               t("rows whose output_id is blank: only the study's tokens, the statistics' decimals and the report files' settings. The study's look (the page header, the run-information footer, the usual cell template ...) is its copy of its series: change it in step 4 page.")),
-      shiny::p(shiny::strong(t("ALL")), ": ",
-               t("every row of every report and the defaults at once, with output_id shown: for bulk edits and pasting from Excel.")),
+               t("what every report uses unless it says otherwise. With it chosen, step 4 page sets the study's values to insert and the names of the RTF files and programs; the study's look (page header, footer, cell template ...) is its copy of its series.")),
       # the marks after a report's title: its run's state
       shiny::p(shiny::strong(t("The marks")), ": ",
                lapply(names(.report_state_marks), function(k) shiny::span(
@@ -697,16 +675,7 @@ app_ui <- function(lang = "en") {
       id = "page_form_box",
       # the page as a form: each value with where it comes from
       shiny::textInput("description", t("Description"), width = "100%"),
-      shiny::uiOutput("page_form"),
-      # the sheets themselves, the same rows
-      shiny::tags$details(
-        class = "rp-help mt-2", id = "page_sheets_box",
-        # (its grids are drawn while it is open)
-        ontoggle = "Shiny.setInputValue('page_sheets_open', this.open)",
-        shiny::tags$summary(t("Details: edit the sheets")),
-        grid_note,
-        do.call(bslib::navset_card_underline,
-                c(list(id = "page_sheet"), lapply(report_sheets(), sheet_panel))))))
+      shiny::uiOutput("page_form")))
 
 
   # -- what the steps make: one column beside them (#1234) -----------------
@@ -743,16 +712,9 @@ app_ui <- function(lang = "en") {
             .tpl_step_tabs("", lang)$spec,
             shiny::div(
               class = "rp-at-content",
-              # (in part scope: one line -- the sheets are the table's)
-              shiny::uiOutput("part_spec_note"),
               shiny::div(class = "rp-code-only",
-              shiny::uiOutput("type_note"),
               shiny::div(class = "rp-assist border rounded p-2 mb-2",
-                         shiny::uiOutput("assist")),
-              grid_note,
-              do.call(bslib::navset_card_underline,
-                      c(list(id = "table_sheet"),
-                        lapply(setdiff(table_sheets(), c("codelists", "tables")), sheet_panel)))))),
+                         shiny::uiOutput("assist"))))),
           code = shiny::tagList(
             .tpl_step_tabs("", lang)$code,
             shiny::div(class = "rp-at-content",
@@ -1051,7 +1013,7 @@ app_ui <- function(lang = "en") {
           DT::DTOutput("ard_conds")),
         bslib::nav_panel(
           t("ARDs taken in"), value = "imports",
-          pane_head(t("ARDs taken in"), t("An ARD made elsewhere (a CRO, another program), kept in input/ard/: making the ARD never overwrites it. A report uses it when its report row says so.")),
+          pane_head(t("ARDs taken in"), t("An ARD made elsewhere (a CRO, another program), kept in input/ard/: making the ARD never overwrites it. A report uses it when you press \"Use it for the report chosen\".")),
           shiny::div(class = "mb-2",
                      .btn("imp_new", t("Take in an ARD..."), class = "btn-sm btn-primary")),
           DT::DTOutput("imp_list"),

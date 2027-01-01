@@ -76,7 +76,8 @@
     .codelist_part_ui(
       .codelist_lines(cl), rep_cl_part$missing(), t, rep_cl_ids,
       t("Used in this report only (the study's code lists are on the Data tab). The program puts them on the data where it is made (set_levels()): each column a factor in the list's order, its values the labels. A value a list does not have stops the program."),
-      open = rep_cl_part$open(), others = .codelist_others(cl, rep_cl_vars()))
+      open = rep_cl_part$open(), others = .codelist_others(cl, rep_cl_vars()),
+      held = .codelist_held_lines(rv$p, current()))
   })
   .srv_keep(environment())
 }

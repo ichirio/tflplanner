@@ -119,10 +119,12 @@
 }
 
 # The verbs "Add" offers: the plan's, in the schema's order, less those
-# shown (a verb is one card) and the required
+# shown (a verb is one card, but a cell look: .plan_repeat) and the required
+.plan_repeat <- "plan_cell_style"
+.plan_shown_fns <- function(items) setdiff(vapply(items, function(it) it$fn, ""), .plan_repeat)
 .plan_addable <- function(items, template = FALSE) {
-  shown <- vapply(items, function(it) it$fn, "")
-  setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"), shown))
+  setdiff(.plan_verbs, c(if (template) .tpl_inner_fns else .plan_tier_fns("required"),
+                         .plan_shown_fns(items)))
 }
 
 # "+ Add a card": every verb of the plan in the pipe's order (the schema's
@@ -131,7 +133,7 @@
 # (`made`: overriding them), then the new ones -- and never its call's own
 # verbs.  A list of list(fn, group, ok).
 .plan_add_menu <- function(items, made = character(), template = FALSE) {
-  shown <- vapply(items, function(it) it$fn, "")
+  shown <- .plan_shown_fns(items)
   rank <- function(f) as.numeric(.schema_of(f)$rank %||% 500)
   fns <- .plan_verbs
   fns <- setdiff(fns, if (template) .tpl_inner_fns else .plan_tier_fns("required"))
@@ -331,6 +333,9 @@
     }
     rare <- it$fn %in% .plan_rare
     note <- .plan_card_note(it$fn, r = "r" %in% tools, lang = lang, level_from = level_from)
+    miss <- if (on && (isTRUE(it$present) || isTRUE(it$added))) .card_missing(it$fn, it$args)
+    if (!is.null(miss)) note <- shiny::tagList(shiny::div(class = "small text-warning-emphasis rp-card-missing",
+                                                          t(miss)), note)
     from <- .card_from(it)
     out[[length(out) + 1L]] <- builder_card(
       id(it$path), it$fn, .verb_meaning(it$fn), from = from, required = req,

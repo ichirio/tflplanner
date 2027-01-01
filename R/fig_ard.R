@@ -26,19 +26,10 @@
 #'   `NULL`.
 #' @return `x`.
 #' @examples
-#' # a home in the temporary folder: used in this R session only, nothing
-#' # is written to your settings
-#' old <- options(tflplanner.home = NULL)
-#' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' \donttest{
-#' # (a few seconds: the sample study and its data)
-#' s <- create_sample_study(run = FALSE)
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+#' x <- add_output(x, "F-1", type = "figure")
 #' # the figure reads the ARD of a table of the study
-#' p <- set_fig_ard_source(s$planner, "14.2.1", "table:14.1.1")
-#' p$sheets$report[which(p$sheets$report$output_id == "14.2.1"),
-#'                 c("output_id", "ard_source")]
-#' }
-#' options(old)
+#' x <- set_fig_ard_source(x, "F-1", "table:T-1")
 #' @export
 set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (!is.null(source)) {
@@ -56,28 +47,14 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 }
 
 # The ARD source on the report's object (`page: report: ard_source`), the
-# report sheet's column made from it; NULL: none.  A planner with no SPEC of
-# the report has the column only.
+# report sheet's column made from it; NULL: none
 .ard_source_put <- function(x, output_id, source = NULL) {
-  y <- .report_object_put(x, output_id, function(o) {
+  .report_object_put(x, output_id, function(o) {
     o$page$report$ard_source <- source
     if (!length(o$page$report)) o$page$report <- NULL
     o
   }, content = FALSE)
-  if (!is.null(y)) return(y)
-  r <- x$sheets$report
-  if (!"ard_source" %in% names(r)) r$ard_source <- NA_character_
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    r[nrow(r) + 1L, ] <- NA
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r$ard_source[i] <- if (is.null(source)) NA_character_ else source
-  x$sheets$report <- r
-  x
 }
-
 
 # a table of the study (report_info() of an id the study does not have is
 # the default row's: a table)

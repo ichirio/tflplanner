@@ -7,7 +7,7 @@
 # error of the reading is the one it stops with.
 .fetch_ard_start <- function(study, output_id, timeout = 300, home = tflplanner_home(), make = TRUE) {
   p <- study$planner
-  o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
+  o <- p$outputs[output_ids(p) == output_id, , drop = FALSE]
   # its data step's own code (its datasets and its ARD read first), or the
   # ARD its definition makes
   ard_code <- if (.is_code_step(p, output_id, "data")) {
@@ -92,7 +92,7 @@
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
     # the study's setup first, as the program runs it (tflspec#1038)
-    .source_study_setup_line(".e"),
+    .source_study_setup_line(".e", study, tmp),
     # (the report's ARD made next, in an environment of its own under the
     # setup's, as its ARD program runs after the setup: the series'
     # functions are there, #1297)

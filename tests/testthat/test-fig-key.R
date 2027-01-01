@@ -36,8 +36,7 @@ test_that("a save writes the card back as it was (an edit of the report)", {
   k <- fk_study()
   s <- k$study
   # the report's description edited, as the GUI does on a save of the figure
-  i <- match("F-9", s$planner$outputs$output_id)
-  s$planner$outputs$description[i] <- "KM by arm (changed)"
+  s$planner <- .set_report_label(s$planner, "F-9", "KM by arm (changed)")
   s <- suppressMessages(save_study(s, home = k$home))
   expect_true(s$files$status[match(normalizePath(k$file, "/"), normalizePath(s$files$file, "/"))] %in%
                 c("written", "unchanged"))

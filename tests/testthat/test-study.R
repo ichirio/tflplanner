@@ -2,31 +2,6 @@
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
 
-# tflspec's example workbooks, their reports' rows: the workbooks' study rows
-# of the look (cells, header, footer ...) are no study's -- the sheets hold
-# reports only, tflspec#1078, and a study's look is its copy of its series
-# --; the study rows kept are the tokens, the decimals, the code lists and
-# the report sheet's settings (.study_row_sheets).  The study's tokens: the
-# sample standard's COMPANY and STATUS, which the header of the test series'
-# standard page says (a token with no value stops the program)
-sample_planner <- function() {
-  p <- books_planner()
-  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
-    x <- p$sheets[[sh]]
-    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
-    st <- is.na(x$output_id) | !nzchar(x$output_id)
-    if (!any(st)) next
-    if (identical(sh, "report")) {
-      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
-    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
-      x <- x[!st, , drop = FALSE]
-      rownames(x) <- NULL
-    }
-    p$sheets[[sh]] <- x
-  }
-  with_sample_tokens(p)
-}
-
 # a fresh home and study root for one test
 local_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
@@ -89,11 +64,14 @@ test_that("a new study has its layout and is registered", {
 
 test_that("a study whose workbooks are gone opens as it was last saved", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)\n# 2")
-  s$planner$outputs$description[2] <- "有害事象"
-  s$planner$setup <- "library(cards)"
-  s$planner$sheets$variables$label[1] <- "Age"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[2], "有害事象")
+  s$planner <- set_study_setup_text(s$planner, "library(cards)")
+  # (the label of the report's first variable, AGE)
+  labels <- Filter(function(i) identical(i$fn, "plan_labels"), s$planner$spec$outputs$DM$content)[[1L]]$args$variable
+  labels$AGE <- "Age"
+  s$planner <- .spec_set_item(s$planner, "DM", "plan_labels", list(variable = labels))
   s$meta$title <- "Title"
   s <- save_study(s)
 
@@ -102,8 +80,11 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
   unlink(file.path(s$path, "spec"), recursive = TRUE)
   o <- suppressMessages(open_study("S1"))
   expect_identical(o$spec$status, "invalid")
-  expect_identical(o$planner$sheets, s$planner$sheets)
-  expect_identical(o$planner$outputs, s$planner$outputs)
+  # (its copy of the series is gone too: what a report's templates and the study's
+  # page give is not there; the list of the reports and the study's own are)
+  expect_identical(o$planner$outputs[c("output_id", "description")], s$planner$outputs[c("output_id", "description")])
+  expect_identical(sheet_rows(o$planner, "codelists", NA), sheet_rows(s$planner, "codelists", NA))
+  expect_identical(o$planner$spec$outputs, s$planner$spec$outputs)
   expect_identical(o$planner$setup, s$planner$setup)
   expect_identical(o$planner$study, s$planner$study)
   expect_equal(o$meta$title, "Title")
@@ -112,19 +93,19 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
 
 test_that("each save that changes the study keeps the previous state", {
   home <- local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   hist <- file.path(home, "state", "S1", "history")
   expect_length(list.files(hist), 0)
   s <- save_study(s)
   expect_length(list.files(hist), 0)              # nothing changed
-  s$planner$outputs$description[1] <- "changed"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "changed")
   s <- save_study(s)
   expect_length(list.files(hist), 1)
 })
 
 test_that("an existing folder is registered from its workbooks", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   unregister_study("S1")
   expect_equal(nrow(list_studies()), 0)
   expect_true(dir.exists(s$path))
@@ -132,7 +113,7 @@ test_that("an existing folder is registered from its workbooks", {
 
   r <- open_study(s$path)                         # registers it
   expect_equal(nrow(list_studies()), 1)
-  expect_identical(r$planner$sheets, s$planner$sheets)
+  expect_identical(as.list(r$planner$sheets), as.list(s$planner$sheets))
 
   # a moved folder is followed when opened from where it is
   to <- file.path(dirname(s$path), "moved")
@@ -145,7 +126,7 @@ test_that("an existing folder is registered from its workbooks", {
 
 test_that("a study's files export, and import into another study", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   d <- withr_tempdir()
   export_spec_files("S1", d)
   expect_true(file.exists(file.path(d, "spec", "toc.yml")))
@@ -161,7 +142,7 @@ test_that("a study's files export, and import into another study", {
 
 test_that("saving writes the programs from the definition, an edited one too", {
   local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   # the YAML spec's files, the programs, batch.R, the two autoexec programs,
   # fig_setup.R, study_setup.R, study_helpers.R, and the company's and the
   # user's setup files (company_setup.R, study_user.R)
@@ -196,11 +177,11 @@ test_that("saving writes the programs from the definition, an edited one too", {
   expect_match(basename(bk), "^tfl_DM_[0-9]{8}-[0-9]{6}[.]R$")
   expect_equal(utils::tail(readLines(bk), 1), "# mine")
   # an ARD program too
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
-  s$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
+  s$planner <- set_ard_rows(s$planner, "analyses", "", data.frame(
     output_id = "DM", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE), "analyses")
+    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE))
   s <- save_study(s)
   fa <- file.path(s$path, "programs", "ard", "DM.R")
   writeLines(c(readLines(fa), "# mine too"), fa)
@@ -213,7 +194,7 @@ test_that("saving writes the programs from the definition, an edited one too", {
 
 test_that("a program's state is read from its file and its record: no program made again (#1204)", {
   local_home()
-  s <- save_study(new_study("S1D", planner = sample_planner()))
+  s <- save_study(new_study("S1D", planner = books_study_planner()))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
   defs <- file.path(dirname(f), ".definitions.csv")
   expect_true(basename(f) %in% utils::read.csv(defs)$program)
@@ -264,9 +245,9 @@ test_that("a program's state is read from its file and its record: no program ma
 test_that("a study runs end to end and reports what it produced", {
   skip_on_cran()
   local_home()
-  p <- sample_planner()
+  p <- books_study_planner()
   for (id in c("AE", "ORR", "LB", "PK")) p <- remove_output(p, id)
-  p$setup <- "library(cards)"
+  p <- set_study_setup_text(p, "library(cards)")
   p <- set_step_code(p, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- ard_stack(",
@@ -303,7 +284,10 @@ test_that("a study runs end to end and reports what it produced", {
   expect_equal(study_status(s)$status[1], "ok")
 
   # a definition changed after the run: the program is rewritten
-  s$planner$sheets$variables$label[1] <- "Age"
+  # (the label of the report's first variable, AGE)
+  labels <- Filter(function(i) identical(i$fn, "plan_labels"), s$planner$spec$outputs$DM$content)[[1L]]$args$variable
+  labels$AGE <- "Age"
+  s$planner <- .spec_set_item(s$planner, "DM", "plan_labels", list(variable = labels))
   s <- save_study(s)
   expect_equal(study_status(s)$status[1], "outdated")
 
@@ -317,7 +301,7 @@ test_that("a study runs end to end and reports what it produced", {
   expect_equal(study_status(s)$status[study_status(s)$output_id %in% c("DM", "DM2")],
                c("ok", "ok"))
   i <- which(s$planner$outputs$output_id == "DM2")
-  s$planner$outputs$description[i] <- "Another description"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[i], "Another description")
   s <- save_study(s)
   ss <- study_status(s)
   expect_equal(ss$status[ss$output_id == "DM2"], "outdated")
@@ -367,18 +351,17 @@ test_that("unregistering and registering again gives the study back as it was", 
   }
   s <- suppressMessages(new_study("UR-1", title = "Kept"))
   s$planner <- add_output(s$planner, "T-1", type = "table")
-  s$planner <- set_sheet_rows(s$planner, "titles", "T-1",
-                              data.frame(line = "1", center = "My title"))
-  s$planner$setup <- "library(dplyr)"
+  s$planner <- .pgs_set_line(s$planner, "T-1", "titles", "1", center = "My title")
+  s$planner <- set_study_setup_text(s$planner, "library(dplyr)")
   s <- suppressMessages(save_study(s, home = home))
-  s$planner$outputs$description[1] <- "second save"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "second save")
   s <- suppressMessages(save_study(s, home = home))
   before <- body("UR-1")
   hist <- list.files(file.path(.store_dir("UR-1", home), "history"))
   expect_true(length(hist) >= 1L)
   # an unsaved change, kept as a draft
   d <- s
-  d$planner$outputs$description[1] <- "not saved yet"
+  d$planner <- .set_report_label(d$planner, d$planner$outputs$output_id[1], "not saved yet")
   .write_draft(d, home)
   unregister_study("UR-1")
   expect_false(dir.exists(.store_dir("UR-1", home)))
@@ -446,7 +429,7 @@ test_that("the home is never inside the study folders, nor inside a study", {
 
 test_that("a study's state at the old place is moved to <home>/state, never deleted", {
   home <- local_home()
-  s <- new_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = books_study_planner())
   # as before 0.0.2.9200: <home>/studies/<ID>
   old <- file.path(home, "studies", "S1")
   dir.create(dirname(old), showWarnings = FALSE)

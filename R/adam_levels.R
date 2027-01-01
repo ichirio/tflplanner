@@ -219,8 +219,7 @@
   lines
 }
 
-# `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
-# bridge writes an empty defaults.yml), so that a block can follow
+# `lines` of a YAML file without the line `{}` (an empty map), so that a block can follow
 .drop_empty_map <- function(lines) {
   lines[!grepl("^[{][}][[:space:]]*$", lines)]
 }
@@ -280,9 +279,6 @@
   }
   block <- .adam_meta_block_lines(rows, kind, rel)
   meta <- .adam_meta_parse(block)
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   sp <- .adam_meta_keep_previous(p, study_dir)
   sp$text[[.adam_meta_kept_rel(kind)]] <- c(paste0("# md5: ", .adam_levels_md5(f)), block)
   dflt <- tflspec::.study_path("defaults")
@@ -290,7 +286,7 @@
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   sp$study$adam_meta <- meta
   p$spec <- sp
-  # (the three settings are study.yml's: the object, its lines; the view -- the study row
+  # (the three settings are study.yml's: the object, its lines; the rows -- the study row
   # and the ARD's study sheet -- is made from it)
   .spec_set_study_values(p, lapply(.adam_levels_keys, function(k) c("settings", k)),
                          list(kind, rel, format(now, "%Y-%m-%dT%H:%M:%S")))
@@ -301,9 +297,6 @@
 # did not write kept as spec/adam_meta/previous.yml); the files under
 # spec/adam_meta/ stay
 .adam_levels_clear <- function(p, study_dir = NULL) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   sp <- .adam_meta_keep_previous(p, study_dir)
   dflt <- tflspec::.study_path("defaults")
   if (!is.null(sp$text[[dflt]])) sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "adam_meta")

@@ -263,6 +263,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     stop(.pair_condition(tr("The installed tflspec does not read tflplanner's own sample study.", lang),
                          detail = conditionMessage(e), lang = lang))
   })
+  .rv_make_all(s)
   # (results that cannot be put in leave no study either)
   if (answer && run) .sample_place_results(s, src)
   made <- TRUE
@@ -337,7 +338,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
     tflspec::tfl_ard_function_template("ard_cv_geomean", type = "summary", file = f)
   }
-  st <- s$planner$ard$study
+  st <- .study_rows(s$planner, "study")
   k <- match("source", st$key)
   if (is.na(k)) {
     st[nrow(st) + 1L, ] <- NA
@@ -419,7 +420,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   dir.create(res)
   on.exit(unlink(res, recursive = TRUE), add = TRUE)
   utils::unzip(file.path(src, "results.zip"), exdir = res)
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   info <- lapply(stats::setNames(ids, ids), function(id) report_info(p, id))
   stamp <- format(Sys.time(), "%Y%m%d_%H%M%S_all")
   d <- file.path(root, lay[["runs"]], stamp)

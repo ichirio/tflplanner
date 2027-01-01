@@ -8,7 +8,7 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 spec_app_study <- function() {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
   suppressMessages(new_study("SA-1", planner = p))
 }
 
@@ -34,7 +34,7 @@ test_that("files that do not read: the card, no save, write back", {
     expect_match(h, "spec_writeback", fixed = TRUE)
     # a save stops: nothing written, the fingerprints as they were
     before <- .read_state("SA-1")$files
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$setInputs(save = 1)
     expect_identical(.read_state("SA-1")$files, before)
     # written back from the last save: the study reads, the change unsaved
@@ -51,21 +51,18 @@ test_that("written back with unsaved changes, then saved: what another session s
   s <- spec_app_study()
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv
-    row <- sheet_rows(rv$p, "titles", "T-1")
-    row$output_id <- NULL
-    row$center <- "mine"
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-1", row)
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "mine")
     # another session: T-2's description, and a report of its own
     b <- suppressMessages(open_study("SA-1"))
     base <- b
-    b$planner$outputs$description[2] <- "theirs"
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[2], "theirs")
     b$planner <- add_output(b$planner, "T-3", type = "table", description = "their own")
     suppressMessages(save_study(b, base = base))
     # a file changed in an editor stops the save; written back from the last save
     set_title(s$path, "From the file")
     session$setInputs(save = 1)
     title <- function(p) sheet_rows(p, "titles", "T-1")$center
-    expect_identical(title(.study_from_state(.read_state("SA-1"))$planner), "Old title")
+    expect_identical(title(.study_of_state(.read_state("SA-1"))$planner), "Old title")
     session$setInputs(spec_writeback = 1)
     expect_identical(title(rv$p), "mine")
     session$setInputs(save = 2)
@@ -76,9 +73,9 @@ test_that("written back with unsaved changes, then saved: what another session s
     expect_identical(rv$p$outputs$output_id, now$output_id)
 
     # the same thing changed by both: the save stops, theirs stays
-    rv$p$outputs$description[1] <- "mine again"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "mine again")
     b <- base <- suppressMessages(open_study("SA-1"))
-    b$planner$outputs$description[1] <- "theirs again"
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[1], "theirs again")
     suppressMessages(save_study(b, base = base))
     set_title(s$path, "From the file again")
     session$setInputs(save = 3)
@@ -96,7 +93,7 @@ test_that("Reading the definition files again takes them in, unsaved changes mer
     rv <- session$userData$rv
     expect_identical(rv$spec$status, "same")
     # an unsaved change of another part, then an edit of the file
-    rv$p$outputs$description[2] <- "mine"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[2], "mine")
     set_title(s$path, "From the file")
     session$setInputs(spec_reload = 1)
     expect_identical(rv$spec$status, "adopted")
@@ -115,8 +112,7 @@ test_that("a save after an outside edit asks to load first; the same part change
   s <- spec_app_study()
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-1",
-                           data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "Mine")
     set_title(s$path, "Theirs")
     session$setInputs(save = 1)
     # not saved: the file keeps the outside edit
@@ -143,7 +139,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
     rv <- session$userData$rv
     rv$p <- .spec_set_output(rv$p, "T-TPL", .tpl_output(
       rv$p, "T-TPL", list(population = "SAF", by = "TRT01A", continuous = "AGE")))
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-TPL", data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-TPL", "titles", "1", center = "Mine")
     x <- tflspec::tfl_read_output(f)
     x$page$titles[["1"]]$center <- "Theirs"
     x$template$args$continuous <- "WEIGHT"
@@ -162,7 +158,7 @@ test_that("a draft made before the files changed is merged on open", {
   home <- local_home()
   s <- spec_app_study()
   d <- open_study("SA-1")
-  d$planner$outputs$description[2] <- "drafted"
+  d$planner <- .set_report_label(d$planner, d$planner$outputs$output_id[2], "drafted")
   .write_draft(d)
   set_title(s$path, "Edited while closed")
   shiny::testServer(server_for("SA-1"), {
@@ -296,11 +292,7 @@ test_that("a file with comments saved from the app: the one before is kept, and 
   kept <- function() list.files(file.path(s$path, "spec", ".backup"), recursive = TRUE, pattern = "yml$")
   said <- function() sum(grepl("comments (# ...) in spec/outputs/T-1.yml", notes, fixed = TRUE))
   title <- function(p, id, value) {
-    row <- sheet_rows(p, "titles", id)
-    row$output_id <- NULL
-    if (!nrow(row)) row <- data.frame(line = "1", center = NA_character_)
-    row$center <- value
-    set_sheet_rows(p, "titles", id, row)
+    .pgs_set_line(p, id, "titles", "1", center = value)
   }
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv

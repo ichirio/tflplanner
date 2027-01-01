@@ -5,8 +5,7 @@
 skip_on_cran()
 skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
 
-# the sample study, its state then as an older tflspec left it: a template
-# report's analyses never read (`gone`), made by the builds `made_by`
+# the sample study, its state then as other builds (`made_by`) left it
 .sb_study <- function(env = parent.frame()) {
   home <- local_home(env)
   suppressMessages(sample_study_copy(home))
@@ -14,16 +13,8 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   suppressMessages(save_study(s, home = home))
   list(home = home, path = s$path, id = "F-14-2-3")
 }
-.sb_older <- function(f, gone, made_by = NULL) {
+.sb_older <- function(f, made_by = NULL) {
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  cut <- function(p) {
-    a <- p$ard$analyses
-    keep <- !vapply(a$output_id, identical, NA, gone)
-    p$ard$analyses <- lapply(a, `[`, keep)
-    p
-  }
-  st$planner <- cut(st$planner)
-  if (!is.null(st[["spec"]]$base)) st[["spec"]]$base <- cut(st[["spec"]]$base)
   st$made_by <- made_by
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
 }
@@ -39,16 +30,25 @@ test_that("8-4-8: a state made by another build is read anew from the files, onc
   expect_named(now, c("tflplanner", "tflspec", "rtfreporter"))
   expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
   # the same builds: opened from the state, no file read
-  .sb_older(f, x$id, now)
-  expect_identical(.sb_n(.sb_open(x), x$id), 0L)
+  .sb_older(f, now)
+  whole <- 0L
+  read <- .read_spec
+  local_mocked_bindings(.read_spec = function(...) {
+    whole <<- whole + 1L
+    read(...)
+  })
+  expect_identical(.sb_n(.sb_open(x), x$id), n)
+  expect_identical(whole, 0L)
   # each of the packages another one, newer or older (the same version, built
   # another time, too); a state of before says none
   other <- c(lapply(names(now), function(p) utils::modifyList(now, stats::setNames(list(paste(now[[p]], "x")), p))),
              list(utils::modifyList(now, list(tflspec = "0.0.1")), NULL))
   for (m in other) {
-    .sb_older(f, x$id, m)
+    .sb_older(f, m)
+    whole <- 0L
     expect_no_message(s <- open_study("SAMPLE-01", home = x$home))
     expect_identical(s$spec$status, "same")
+    expect_identical(whole, 1L)
     expect_identical(.sb_n(s, x$id), n)
     expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
   }
@@ -72,7 +72,7 @@ test_that("8-4-8: a state whose sheets are the same takes the builds' names too"
   s$planner <- edit(s$planner)
   .write_draft(s, x$home)
   for (f in c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home))) {
-    .sb_older(f, x$id, list(tflspec = "0.0.1"))
+    .sb_older(f, list(tflspec = "0.0.1"))
   }
 }
 .sb_label <- function(p, id) .tpl_of(p, id)$args$x_label
@@ -87,7 +87,7 @@ test_that("8-4-8, 8-4-3: unsaved changes made with another build are kept, on th
   n <- .sb_n(.sb_open(x), x$id)
   # the view's alone (the draft has no spec), a template's argument, and both
   text <- function(p) {
-    p$outputs$description[p$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+    p <- .set_report_label(p, "T-14-1-2", "Left unsaved")
     p
   }
   for (e in list(list(text = TRUE, arg = FALSE), list(text = FALSE, arg = TRUE), list(text = TRUE, arg = TRUE))) {
@@ -148,7 +148,7 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
   # out, the question still there: an app closed then had lost the changes)
   x <- .sb_study()
   s <- .sb_open(x)
-  s$planner$outputs$description[s$planner$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+  s$planner <- .set_report_label(s$planner, "T-14-1-2", "Left unsaved")
   .write_draft(s, x$home)
   # the same report's label changed by hand in the report list's file
   f <- file.path(x$path, "spec", "toc.yml")
@@ -269,7 +269,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
   s <- .sb_open(x)
   expect_identical(s$spec$status, "invalid")
   mine <- s
-  mine$planner$outputs$description[1L] <- "Edited"
+  mine$planner <- .set_report_label(mine$planner, mine$planner$outputs$output_id[1L], "Edited")
   e <- tryCatch(suppressMessages(save_study(mine, home = x$home, base = s)), error = identity)
   expect_s3_class(e, "tflplanner_spec_invalid")
   expect_match(conditionMessage(e), "gone_arg", fixed = TRUE)
@@ -281,7 +281,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
     session$flushReact()
     rv <- session$userData$rv
     p <- rv$p
-    p$outputs$description[1L] <- "Edited"
+    p <- .set_report_label(p, p$outputs$output_id[1L], "Edited")
     rv$p <- p
     session$flushReact()
     shown <<- character()
@@ -293,7 +293,7 @@ test_that("8-4-8-1: a study open as last saved, its files not read, is not saved
   # the file put right and read again: saved
   writeLines(y, file.path(x$path, r), useBytes = TRUE)
   s <- suppressMessages(reload_from_spec("SAMPLE-01", home = x$home))
-  s$planner$outputs$description[1L] <- "Edited"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1L], "Edited")
   s <- suppressMessages(save_study(s, home = x$home))
   expect_identical(.sb_open(x)$planner$outputs$description[1L], "Edited")
 })
@@ -382,7 +382,7 @@ test_that("8-4-3: an edit made while the files do not read: the changes of befor
     session$flushReact()
     rv <- session$userData$rv
     p <- rv$p
-    p$outputs$description[1L] <- "Edited meanwhile"
+    p <- .set_report_label(p, p$outputs$output_id[1L], "Edited meanwhile")
     rv$p <- p
     session$elapse(5000)
   }))
@@ -416,18 +416,16 @@ test_that("8-4-3: an edit made while the files do not read is merged once they a
       session$flushReact()
       rv <- session$userData$rv
       expect_identical(rv$spec$status, "invalid", info = way)
-      p <- rv$p
-      p$outputs$description[p$outputs$output_id == "T-14-1-3"] <- "Edited meanwhile"
-      rv$p <- p
+      edited <- way != "no copy kept"
+      # (with no copy of its SPEC nothing can be edited: refused before anything is typed away)
+      if (edited) rv$p <- .set_report_label(rv$p, "T-14-1-3", "Edited meanwhile") else
+        expect_error(.set_report_label(rv$p, "T-14-1-3", "Edited meanwhile"), "the report has no SPEC")
       session$flushReact()
       writeLines(c("# mended", y), f, useBytes = TRUE)
       session$setInputs(spec_reload = 1)
-      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"], "Edited meanwhile", info = way)
-      if (way == "no copy kept") {
-        expect_match(said[length(said)], "what was not saved has to be made again", fixed = TRUE)
-        expect_true(session$userData$dirty())
-      } else {
-        expect_false(identical(rv$spec$status, "invalid"), info = way)
+      expect_identical(rv$p$outputs$description[rv$p$outputs$output_id == "T-14-1-3"] == "Edited meanwhile", edited, info = way)
+      expect_false(identical(rv$spec$status, "invalid"), info = way)
+      if (edited) {
         session$setInputs(save = 1)
         expect_false(session$userData$dirty(), info = way)
       }

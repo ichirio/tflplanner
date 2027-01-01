@@ -55,7 +55,7 @@ whose analysis data stay the template's), and \code{left} (\verb{<report>: <data
 data of all subjects the report's set was not put on).
 }
 \description{
-Adds the TOC's new reports (their type, program, file, note, titles and
+Adds the TOC's new reports (their type, program, file, titles and
 footnotes) and, for the reports already there, puts in what the TOC
 holds by the rule \code{\link[=toc_changes]{toc_changes()}} describes: a line added, updated or
 removed; one edited here and changed in the TOC only when \code{use_toc}
@@ -80,7 +80,7 @@ writeLines(c("No.,Title,Population",
              "T-14-2-1,Adverse events,Safety Population"), f)
 spec <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", title = "Title",
                                          population = "Population"))
-x <- add_output(new_planner(), "T-14-1-1", type = "table")
+x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 x <- toc_apply(x, spec, toc_changes(x, spec))  # adds T-14-2-1
 output_ids(x)
 options(old)

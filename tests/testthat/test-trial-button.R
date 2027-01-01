@@ -79,7 +79,9 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
 
     # a change of the definition: the RTF stays, marked
     p <- rv$p
-    p$ard$populations$where[1L] <- "AGE > 1"
+    pp <- ard_rows(p, "populations", "")
+    pp$where[1L] <- "AGE > 1"
+    p <- set_ard_rows(p, "populations", "", pp)
     rv$p <- p
     rv$ver <- rv$ver + 1L
     # (the line waits for typing to stop)
@@ -105,7 +107,9 @@ test_that("a table: the RTF from the preview's ARD; the ARD kept, made again aft
 tb_change_by <- function(rv, id) {
   p <- rv$p
   i <- which(p$ard$analyses$output_id == id & p$ard$analyses$by %in% "TRT01A")
-  p$ard$analyses$by[i] <- "SEX"
+  a <- ard_rows(p, "analyses", "")
+  a$by[i] <- "SEX"
+  p <- set_ard_rows(p, "analyses", "", a)
   rv$p <- p
   rv$ver <- rv$ver + 1L
 }
@@ -139,9 +143,9 @@ test_that("a press draws the table once in each place when it is made anew, and 
     Sys.setFileTime(f, was - 86400)
     drawn <<- 0L
     press()
-    # (the content step and the page step, each on its pane and in its window:
-    # the last table dimmed while the ARD is made, then the new one)
-    expect_identical(drawn, 8L)
+    # (each on its pane and in its window: on the content step the last table
+    # dimmed while the ARD is made, then the new one; on the page step the new)
+    expect_identical(drawn, 6L)
     drawn <<- 0L
     press()
     expect_identical(drawn, 0L)
@@ -244,8 +248,8 @@ test_that("a program that stops: the step it stopped in is named, with its log",
   tb_clean(id)
   s <- open_study(id)
   user <- file.path(s$path, "programs", "study_user.R")
-  # (not put back: the study is this test's own, gone with its home)
   was <- if (file.exists(user)) readLines(user)
+  withr::defer(if (is.null(was)) unlink(user) else writeLines(was, user))
   # (the study's own code, stopping in a trial's folder only: in the table's
   # content, then before any step)
   writeLines(c(was, "if (grepl(\"/trial/\", getwd(), fixed = TRUE)) plan_labels <- function(...) stop(\"no such column\")"), user)
@@ -303,7 +307,7 @@ test_that("an unsaved change of the study's header text is in the RTF; the study
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content")
-    sp <- .spec_now(rv$p)
+    sp <- rv$p$spec
     sp$study$study$tokens$COMPANY <- "ACME Trial Words"
     p <- rv$p
     p$spec <- sp
@@ -333,7 +337,9 @@ test_that("a listing and a figure make their RTF; a preview with an error starts
     }
     session$setInputs(target = "T-14-1-3")
     p <- rv$p
-    p$ard$populations$where[1L] <- "NOSUCHVARIABLE == 1"
+    pp <- ard_rows(p, "populations", "")
+    pp$where[1L] <- "NOSUCHVARIABLE == 1"
+    p <- set_ard_rows(p, "populations", "", pp)
     rv$p <- p
     rv$ver <- rv$ver + 1L
     suppressWarnings(suppressMessages(session$setInputs(trial_run = 3)))
@@ -394,8 +400,10 @@ test_that("closing the session ends the background run", {
     expect_true(px$is_alive())
     session$close()
   })
-  px$wait(5000)  # (it is told to end; a busy machine takes a moment)
+  # (the kill does not wait for the end; a run that ended by itself gives 0)
+  px$wait(10000)
   expect_false(px$is_alive())
+  expect_false(identical(px$get_exit_status(), 0L))
 })
 
 test_that("the line beside the button, state by state", {

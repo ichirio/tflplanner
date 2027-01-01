@@ -87,13 +87,23 @@
          choices = c("left", "center", "right")),
     list(arg = "auto_title", label = "Title from the table's name", kind = "logical"),
     list(arg = "title_label_align", label = "Title's alignment", kind = "choice",
-         choices = c("left", "center", "right"))),
+         choices = c("left", "center", "right")),
+    list(arg = "page_break", label = "New page", kind = "logical"),
+    list(arg = "space_before", label = "Blank lines before", kind = "number", rule = "count"),
+    list(arg = "first_rows", label = "Rows on the page before", kind = "number", rule = "rows",
+         tip = "How many of the table's rows stand on the page of what is before it; the rest on pages of their own. Only with page_break FALSE."),
+    list(arg = "cont_title", label = "Continued title", kind = "text",
+         tip = "A line under the titles on the second and later pages of a table, e.g. (continued). Blank: no such line.")),
   rtf_figures = list(
     list(arg = "width_twips", label = "Width (in)", kind = "inches"),
     list(arg = "height_twips", label = "Height (in)", kind = "inches"),
     list(arg = "align", label = "Alignment", kind = "choice", choices = c("left", "center", "right"))),
   rtf_titles = .pgs_band_fields,
   rtf_footnotes = .pgs_band_fields)
+
+# rtf_tables()'s arguments that say where a table starts: fields only where
+# they can matter (.page_tables_ui())
+.pgs_flow_keys <- c("page_break", "space_before", "first_rows")
 
 # a card's meaning, its title "meaning (function())"
 .pgs_cards <- c(rtf_page = "Paper and margins", rtf_style = "Text defaults",
@@ -128,6 +138,7 @@
   switch(rule,
          positive = , inches = v <= 0,
          count = v < 0 || v != round(v),
+         rows = v < 1 || v != round(v),
          points = v <= 0 || v != round(v))
 }
 
@@ -149,6 +160,7 @@
          positive = t("Give a number more than 0 (0.75)."),
          count = t("Give a whole number, 0 or more."),
          points = t("Give a number of points, more than 0 and at most 72."),
+         rows = t("Give a whole number, 1 or more."),
          inches = t("Give a number more than 0, or fit."))
 }
 
@@ -176,11 +188,11 @@
 
 # ---- reading ---------------------------------------------------------------
 
-# The spec with the view's edits in it, made when the planner has none
+# The planner's spec, with the Page tab's unsaved edits (NULL: no planner, or
+# one whose files do not read)
 .pgs_spec <- function(p) {
-  if (is.null(p)) return(NULL)
-  sp <- tryCatch(.spec_now(.spec_ensure(p)), error = function(e) NULL)
-  if (is.null(sp) || !inherits(sp$study, "tfl_study_spec")) return(NULL)
+  sp <- p$spec
+  if (!inherits(sp$study, "tfl_study_spec")) return(NULL)
   # (the Page tab's unsaved edits of the study's style definitions)
   sp$style_edits <- p$style_edits
   sp
@@ -589,10 +601,7 @@
     if (is.na(f$from)) next
     # (a band unset above the line: the line is not printed, nothing to say)
     if (f$unset && .pgs_unset(layers[[f$from]][[band]])) next
-    cells <- .pgs_resolved_list(lapply(layers, function(l) {
-      m <- l[[band]]
-      if (.pgs_unset(m)) m else if (is.list(m)) m[[ln]]
-    }))
+    cells <- .pgs_line_map(layers, band, ln)
     cell <- function(k) .pgs_text(if (is.list(cells) && !.pgs_unset(cells)) cells[[k]])
     out[nrow(out) + 1L, ] <- list(ln, cell("left"), cell("center"), cell("right"), f$from, f$unset)
   }
@@ -603,6 +612,14 @@
   out <- out[order(rank, is.na(n), n, out$line), , drop = FALSE]
   rownames(out) <- NULL
   out
+}
+
+# A line of a band as the layers (nearest first) make it: its cells and keys
+.pgs_line_map <- function(layers, band, line) {
+  .pgs_resolved_list(lapply(layers, function(l) {
+    m <- l[[band]]
+    if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
+  }))
 }
 
 # a line's values in the layers (nearest first) put together, as resolved
@@ -616,8 +633,7 @@
 }
 
 # The tokens of a target's page: name, value, from, omitted
-.pgs_tokens <- function(sp, target) {
-  layers <- .pgs_layers(sp, target)
+.pgs_tokens <- function(sp, target, layers = .pgs_layers(sp, target)) {
   keys <- unique(unlist(lapply(layers, function(l) {
     m <- l$tokens
     if (is.list(m) && !.pgs_unset(m)) names(m)
@@ -632,11 +648,39 @@
   out
 }
 
+# The title a report's own `tokens:` give ({OUTPUT_TITLE}); "" for none
+.own_title_token <- function(o) {
+  v <- as.character(o$tokens$OUTPUT_TITLE)
+  if (length(v) == 1L && !is.na(v)) trimws(v) else ""
+}
+
+# A report's tokens with its information ({OUTPUT_LABEL}, {OUTPUT_TITLE},
+# {OUTPUT_POPULATION}, {OUTPUT_SECTION}), whether or not a line of its page
+# says them, a named character vector: its layers' tokens, its label, its
+# analysis set and its section.  `own = FALSE`: what the information is with
+# no text of the report's own for it.  The report isn't resolved
+.report_info_tokens <- function(x, id, own = TRUE, sp = .pgs_spec(x)) {
+  o <- sp$outputs[[id]]
+  if (is.null(o)) return(character())
+  layers <- .pgs_layers(sp, id)
+  if (!own) layers$own$tokens <- layers$own$tokens[!names(layers$own$tokens) %in% .pg_info_items]
+  d <- .pgs_tokens(sp, id, layers)
+  d <- d[!d$omitted, , drop = FALSE]
+  tk <- stats::setNames(as.list(d$value), d$name)
+  add <- function(name, v) if (!.is_blank(v) && !name %in% d$name) tk[[name]] <<- v
+  pop <- report_population(x, id)
+  if (!.is_blank(pop)) add("OUTPUT_POPULATION", .pop_label(x, pop))
+  if (own) add("OUTPUT_SECTION", Find(function(e) identical(as.character(e$id), id), sp$study$toc$outputs)$section)
+  o$tokens <- tk
+  o$page <- list(titles = list(paste0("{", .pg_info_items, "}", collapse = " ")))
+  tflspec::tfl_report_tokens(o)
+}
+
 # Every page of a spec, and the reports' templates: what step 3's form is
 # drawn from (a value that changes when they do)
 .pgs_pages <- function(sp) {
   if (is.null(sp)) return(NULL)
-  list(sp$style_edits, sp$study$study$tokens,
+  list(sp$study$study$tokens,
        lapply(sp$outputs, function(o) list(o$page, o$tokens, o$template)))
 }
 
@@ -658,11 +702,8 @@
 
 # A target's own page written: the report's file, or the configuration's (a
 # set of defaults.yml; Standard: the study's default one) with the study's
-# tokens (study.yml), and the view's rows of it made again
+# tokens (study.yml), and it alone changed
 .pgs_write <- function(p, target, page) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   if (!length(page)) page <- NULL
   sp <- p$spec
   sp$style_edits <- p$style_edits
@@ -677,23 +718,23 @@
     if (!length(page)) page <- NULL
     o["page"] <- list(.pgs_unflat_page(page, FALSE))
     o["tokens"] <- list(if (length(tk)) tk)
-    return(.spec_set_output(p, target, o, page_only = TRUE))
+    return(.spec_set_output(p, target, o))
   }
   # a definition of the study's copy: the planner's unsaved `style_edits`
   # (the study's save writes them, .style_save_edits()); the tokens are
   # study.yml's
-  id <- .pgs_def_id(sp, target)
-  ch <- .pgs_chain(sp$study, id)
-  if (is.null(ch)) stop("No definition ", id, " (tflspec cannot read it).", call. = FALSE)
-  if (!ch$copied) {
-    stop("The study has no copy of the series ", ch$series, ": its page is the installed ",
-         "series' (read only). Copy the series into the study first.", call. = FALSE)
-  }
   old_tk <- old$tokens
   old$tokens <- NULL
   new_tk <- page$tokens
   page$tokens <- NULL
   if (!identical(page %||% list(), old)) {
+    id <- .pgs_def_id(sp, target)
+    ch <- .pgs_chain(sp$study, id)
+    if (is.null(ch)) stop("No definition ", id, " (tflspec cannot read it).", call. = FALSE)
+    if (!ch$copied) {
+      stop("The study has no copy of the series ", ch$series, ": its page is the installed ",
+           "series' (read only). Copy the series into the study first.", call. = FALSE)
+    }
     own <- .pgs_unflat_page(page, TRUE) %||% list()
     e <- p$style_edits %||% list()
     nm <- sub("^[^/]*/", "", id)
@@ -708,7 +749,6 @@
     sp$text[[.study_file()]] <- .study_yml_tokens_lines(sp$text[[.study_file()]], new_tk)
     sp$style_edits <- NULL
     p$spec <- sp
-    p <- .spec_view_study_page(p)
   }
   p
 }
@@ -741,14 +781,10 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 }
 
 # One study part's (or several parts') file written from the spec's object
-# (`sp$study[[part]]`, changed by the caller: `sp <- .spec_now(p)`), as the lines
+# (`sp$study[[part]]`, changed by the caller), as the lines
 # of what changed -- study.yml's keys the writer does not write kept as they are
 # (.keep_study_yml_keys()), data.yml and options.yml line by line as toc.yml is,
-# every comment as it was (R/study_object.R) -- and the view's study rows of
-# every sheet made again from the object, and the base with them
-# (.spec_view_study(): the study row, the setup code, the ARD's datasets,
-# populations and study sheets, the tokens), as .spec_view_output() does for a
-# report; then the report sheets' study rows (blank and @<configuration>).
+# every comment as it was (R/study_object.R).
 .spec_set_study_part <- function(p, part = .study_object_parts) {
   sp <- p$spec
   files <- names(sp$text)
@@ -757,7 +793,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     rel <- if (identical(k, "study")) .study_file() else tflspec::.study_path(k)
     old <- sp$text[[rel]]
     lines <- .study_object_lines(sp$study, k, old = old)
-    if (identical(k, "study") && length(old)) lines <- .keep_study_yml_keys(lines, old)$lines
+    if (identical(k, "study") && length(old)) lines <- .keep_study_yml_keys(lines, old)
     sp$text[[rel]] <- if (identical(k, "options") && !length(.options_kept(sp$study$options, sp$study$options))) {
       # (no rounding and no company tokens: no options.yml)
       NULL
@@ -773,8 +809,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   # (the files in the order they were, unless one is new or gone)
   if (!setequal(files, names(sp$text))) sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  p <- .spec_view_study_page(p)
-  .spec_view_study(p)
+  p
 }
 
 # A study part's file text, as tflspec writes it from the study's spec.
@@ -802,10 +837,9 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   unique(attr(study, "defaults_stopped"))
 }
 
-# spec/options.yml as the bridge gives it (`now`: the rounding, the study
-# sheet's key) with the rest of the spec's (`spec`): the company tokens and
-# rtfreporter's and tflspec's `options:` (PR-3a), which the sheets do not
-# hold (canon 12-01).  NULL: nothing to write.
+# spec/options.yml with the rounding of `now` and the rest of `spec`'s: the
+# company tokens and rtfreporter's and tflspec's `options:` (PR-3a).  NULL:
+# nothing to write.
 .options_kept <- function(now, spec) {
   x <- c(now["rounding"], spec[setdiff(names(spec), "rounding")])
   x <- x[!vapply(x, function(v) is.null(v) || !length(v), NA)]
@@ -823,8 +857,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # it did not write is gone (the study has none now), unless `keep` names
 # it (the read stopped on it: .defaults_stopped()).
 # A block of `old` that `lines` has too, not one of the writer's own keys,
-# is the old one: a writer may write it -- the bridge writes the study's
-# code lists -- but `old` (the spec's text) is the newer (an unsaved ADaM
+# is the old one: a writer may write it, but `old` (the spec's text) is the newer (an unsaved ADaM
 # levels block) and has its comments and form.  The kept blocks keep
 # their old order and go before the page sets and the step blocks
 # (styles, data, content, page), the whole study's things first (canon
@@ -855,25 +888,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
 
-# The view's study rows of the report sheets (blank output_id) made again
-# from the spec: the sheets hold reports only (tflspec#1078), so the study's
-# tokens (study.yml `tokens:`) are its only ones; any other is taken away
-.spec_view_study_page <- function(p) {
-  st <- p$spec$study
-  lean <- st
-  if (!is.null(lean$defaults)) lean$defaults["content"] <- list(NULL)
-  lean$styles <- lapply(lean$styles, function(l) { l["content"] <- list(NULL); l })
-  v <- .planner_from_spec(lean, list())
-  no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
-  for (s in report_sheets()) {
-    new <- sheet_rows(v, s, NA_character_)
-    old <- sheet_rows(p, s, NA_character_)
-    if (!identical(no_id(old), no_id(new))) p <- set_sheet_rows(p, s, NA_character_, no_id(new))
-  }
-  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
-  p
-}
-
 # A target's argument set: `value` the YAML value (NULL: back to the
 # layers below; !unset: none).  A value the layers below say already is
 # no difference: the key goes instead.
@@ -891,6 +905,45 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .pgs_write(p, target, page)
 }
 
+# The rows of a report's `page: layout:` (its objects, placed in order) and
+# the layer they come from; NULL with none
+.pgs_layout <- function(sp, target) {
+  f <- .pgs_find(.pgs_layers(sp, target), "layout")
+  ok <- is.list(f$value) && length(f$value) &&
+    all(vapply(f$value, function(r) is.list(r) && is.character(r$object), NA))
+  if (ok) list(rows = f$value, from = f$from)
+}
+
+# One key of an object's row of the layout set (NULL: taken out).  The rows
+# are one value: written in the report's own page as a whole, or not at all
+# when they are again what the layers below say
+.pgs_set_row <- function(p, target, object, arg, value) {
+  layers <- .pgs_layers(.pgs_spec(p), target)
+  rows <- .pgs_find(layers, "layout")$value
+  i <- match(object, vapply(rows, function(r) r$object, ""))
+  if (is.na(i)) return(p)
+  rows[[i]][[arg]] <- value
+  own <- layers$own
+  own$layout <- if (!identical(rows, .pgs_find(layers[-1L], "layout")$value)) rows
+  .pgs_write(p, target, own)
+}
+
+# A line's cells as typed (`parts`: left, center, right) as the target's own value
+.pgs_line_value <- function(layers, band, line, parts) {
+  if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) return(tflspec::tfl_unset())
+  below <- .pgs_line_map(layers[-1L], band, line)
+  cells <- list()
+  for (k in names(parts)) {
+    v <- parts[[k]]
+    if (!is.null(v) && !is.na(v) && nzchar(v)) {
+      cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
+    } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
+      cells[k] <- list(tflspec::tfl_unset())
+    }
+  }
+  cells
+}
+
 # A target's own line of a band: its cells (NA or blank: none, a cell the
 # layers below say taken away), left out (`omit`), or gone (`drop`: back to
 # the layers' line of that number)
@@ -901,25 +954,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   layers <- .pgs_layers(sp, target)
   line <- as.character(line)
   value <- if (drop) NULL else if (omit) tflspec::tfl_unset() else {
-    below <- .pgs_resolved_list(lapply(layers[-1L], function(l) {
-      m <- l[[band]]
-      if (.pgs_unset(m)) m else if (is.list(m)) m[[line]]
-    }))
-    parts <- list(left = left, center = center, right = right)
-    if (any(vapply(parts, function(v) .is_none_text(v %||% ""), NA))) {
-      tflspec::tfl_unset()
-    } else {
-      cells <- list()
-      for (k in names(parts)) {
-        v <- parts[[k]]
-        if (!is.null(v) && !is.na(v) && nzchar(v)) {
-          cells[[k]] <- gsub("\r\n", "\n", v, fixed = TRUE)
-        } else if (is.list(below) && !is.null(below[[k]]) && !.pgs_unset(below[[k]])) {
-          cells[k] <- list(tflspec::tfl_unset())
-        }
-      }
-      cells
-    }
+    .pgs_line_value(layers, band, line, list(left = left, center = center, right = right))
   }
   own <- layers$own
   m <- own[[band]]
@@ -937,6 +972,71 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     own[[band]] <- NULL
     own
   }
+  .pgs_write(p, target, own)
+}
+
+# Why line `i` of a band (.pgs_lines()) cannot change places with the one
+# above (`by` -1) or below it (1); NULL: it can.  A line's number says where
+# it prints and which line of the layers below it covers, so only two lines
+# written here, of the same part of the band, change places
+.pgs_no_move <- function(d, i, by) {
+  part <- function(k) if (grepl(":", d$line[k], fixed = TRUE)) sub(":.*$", "", d$line[k]) else ""
+  j <- i + by
+  if (!identical(d$from[i], "own")) {
+    return("This line is not written here: its number decides its place. Press Change here to move it.")
+  }
+  if (d$omitted[i]) return("A line left out keeps its number.")
+  if (j < 1L || j > nrow(d) || part(j) != part(i)) {
+    return("No line to change places with in this part of the band.")
+  }
+  if (!identical(d$from[j], "own") || d$omitted[j]) {
+    return("The line there is not written here (or left out): its number decides its place.")
+  }
+  NULL
+}
+
+# Two lines of a band change places: each number gets what the other printed,
+# its cells, height and other keys.  What the line below that number has and
+# the moved one has not is taken away, so nothing of it comes through
+.pgs_move_line <- function(p, target, band, line, by) {
+  sp <- .pgs_spec(p)
+  d <- .pgs_lines(sp, target, band)
+  i <- match(line, d$line)
+  if (is.na(i) || !is.null(.pgs_no_move(d, i, by))) return(p)
+  keys <- d$line[c(i, i + by)]
+  target <- .pgs_def_target(sp, target, c(band, line))
+  layers <- .pgs_layers(sp, target)
+  now <- lapply(keys, function(k) .pgs_line_map(layers, band, k))
+  own <- layers$own
+  for (n in 1:2) {
+    v <- now[[3L - n]]
+    if (is.list(v)) {
+      v <- Filter(Negate(.pgs_unset), v)
+      under <- .pgs_line_map(layers[-1L], band, keys[n])
+      for (k in setdiff(names(under), names(v))) v[[k]] <- tflspec::tfl_unset()
+    }
+    own[[band]][keys[n]] <- list(v)
+  }
+  .pgs_write(p, target, own)
+}
+
+# A target's own line's height (NULL: the band's, or the layers' below)
+.pgs_set_line_height <- function(p, target, band, line, value) {
+  sp <- .pgs_spec(p)
+  target <- .pgs_def_target(sp, target, c(band, line))
+  own <- .pgs_layers(sp, target)$own
+  v <- own[[band]][[line]]
+  if (!is.list(v) || .pgs_unset(v)) return(p)
+  v$row_height_twips <- value
+  own[[band]][line] <- list(v)
+  .pgs_write(p, target, own)
+}
+
+# A target's whole band: `value` its own lines, !unset (left out), NULL (as
+# the layers below have it)
+.pgs_set_band <- function(p, target, band, value) {
+  own <- .pgs_layers(.pgs_spec(p), target)$own
+  own[band] <- if (!is.null(value)) list(value)
   .pgs_write(p, target, own)
 }
 
@@ -1044,9 +1144,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (identical(paste0(ch$series, "/", paste(parts, collapse = "+")), new)) return(p)
   tp$name <- new
   o["template"] <- list(tp)
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  .spec_set_output(p, id, o, page_only = TRUE)
+  .spec_set_output(p, id, o)
 }
 
 # The study's copy of its series, made at the user's click (never without

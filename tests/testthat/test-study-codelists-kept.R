@@ -20,7 +20,7 @@ test_that("a report's code lists are made once, and again only for what changed"
   local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
-  ids <- names(.spec_now(p)$outputs)
+  ids <- names(p$spec$outputs)
   .cl_memo$reports <- list()
   expect_identical(made_by(cl <- .study_codelists(p)), length(ids))
   expect_identical(made_by(.study_codelists(p)), 0L)
@@ -51,7 +51,17 @@ test_that("a report's code lists are made once, and again only for what changed"
   o <- .spec_output(p, "14.1.3")
   o$tokens$NOTE <- "a"
   p2 <- .spec_set_output(p, "14.1.3", o)
+  # its code lists made once, and no report resolved for them: the columns of
+  # its header were noted when the edit filled its template in
+  resolves <- 0L
+  # (a name of its own: the mock of .report_reads() above reads `real`)
+  real_resolve <- tflspec::tfl_resolve_output
+  testthat::local_mocked_bindings(tfl_resolve_output = function(...) {
+    resolves <<- resolves + 1L
+    real_resolve(...)
+  }, .package = "tflspec")
   expect_identical(made_by(cl2 <- .study_codelists(p2)), 1L)
+  expect_identical(resolves, 0L)
   expect_identical(cl2, afresh(p2))
 
   # a study list edited: the reports that name it or take it by a variable
@@ -73,7 +83,7 @@ test_that("at an opening the reports' code lists are read once, however the repo
   local_home()
   s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   p <- s$planner
-  ids <- names(.spec_now(p)$outputs)
+  ids <- names(p$spec$outputs)
   calls <- new.env()
   real <- getFromNamespace(".report_codelists", "tflspec")
   testthat::local_mocked_bindings(.report_codelists = function(...) {
@@ -149,10 +159,16 @@ test_that("a report whose definition is not read is left out by name, the others
     expect_null(expect_silent(.study_codelists(p, "14.1.2")))
   }, .tflspec_fn = function(name) if (identical(name, ".report_codelists")) not_read else real_fn(name))
 
-  bad <- p
-  bad$ard$study <- rbind(bad$ard$study, data.frame(key = "rounding", value = "r"))
+  of_study <- .rv_study_rows
+  local_mocked_bindings(.rv_study_rows = function(...) {
+    x <- of_study(...)
+    x$ard$study <- rbind(x$ard$study, data.frame(key = "rounding", value = "r"))
+    x
+  })
+  forget_rows()
   .cl_memo$reports <- list()
-  cl <- .study_codelists(bad)
+  expect_true("rounding" %in% p$ard$study$key)
+  cl <- .study_codelists(p)
   for (id in three) {
     one <- cl[cl$output_id %in% id, , drop = FALSE]
     rownames(one) <- NULL

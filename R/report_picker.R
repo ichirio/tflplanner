@@ -27,13 +27,11 @@
 # step 3), else its own title line that is not its number nor its analysis
 # set, else its description
 .report_short_title <- function(x, output_id) {
-  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
-  own <- tk$value[!is.na(tk$output_id) & tk$output_id == output_id &
-                    trimws(tk$name) == "OUTPUT_TITLE"]
-  if (length(own) && !is.na(own[1L]) && nzchar(trimws(own[1L]))) return(trimws(own[1L]))
+  own <- .own_title_token(x$spec$outputs[[output_id]])
+  if (nzchar(own)) return(own)
   lines <- .title_lines(x, output_id)
   lines <- trimws(lines[!grepl("^(Table|Figure|Listing)\\s|^<.*>$", trimws(lines))])
-  d <- x$outputs$description[match(output_id, x$outputs$output_id)]
+  d <- x$outputs$description[match(output_id, output_ids(x))]
   if (length(lines)) lines[[1L]] else if (!is.na(d)) d else ""
 }
 
@@ -48,7 +46,7 @@
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).
 # safe: only which reports there are is read
-.report_run_light <- function(study, ids = study$planner$outputs$output_id) {
+.report_run_light <- function(study, ids = output_ids(study$planner)) {
   d <- .report_run_state(study, ids)
   data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
              stringsAsFactors = FALSE)
@@ -83,7 +81,7 @@
 # role population (.tpl_role_arg()): no analysis set.  FALSE for any other
 # report, and for a template not found
 .report_tpl_no_set <- function(x, output_id) {
-  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  tp <- tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
   if (is.null(tp)) return(FALSE)
   prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
   length(prm) > 0L && is.null(.tpl_role_arg(prm))
@@ -95,7 +93,7 @@
 # pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
 # the reports to give a row, in the list's order.
 # safe: only which reports there are is read
-.report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
+.report_rows <- function(x, ard = NULL, run = NULL, ids = output_ids(x)) {
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),
                       section = character(), population = character(),
@@ -121,7 +119,7 @@
   }, "")
   # the datasets the report reads; until its definition names them, the
   # TOC's
-  at <- match(ids, x$outputs$output_id)
+  at <- match(ids, output_ids(x))
   toc_ds <- if (is.null(x$outputs$datasets)) rep(NA_character_, length(ids)) else
     x$outputs$datasets[at]
   ds <- vapply(seq_along(ids), function(i) {
@@ -347,7 +345,7 @@ $(document).on('keydown', '.rp-picker', function(e) {
   if (!items.length) return;
   var i = items.index(items.filter('.rp-focus'));
   if (i < 0) i = items.index(items.filter('.rp-now'));
-  // nothing marked: the first report found (the two fixed rows above it)
+  // nothing marked: the first report found (the fixed row above it)
   var first = items.index($(this).find('.rp-list .rp-item:visible').first());
   if (e.key === 'Enter') {
     var k = i >= 0 ? i : first;
@@ -385,8 +383,8 @@ report_picker_compact_ui <- function(id, lang = "en") {
 }
 
 # `rows` a reactive of .report_rows(), `now` the value chosen (an output id,
-# or the study defaults / every report's rows), `pick` called with the
-# value the user chose; `fixed` the two rows always first (value = label);
+# or the study defaults), `pick` called with the value the user chose;
+# `fixed` the rows always first (value = label);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
 # list again; `again` a reactive that changes when the chooser is to show

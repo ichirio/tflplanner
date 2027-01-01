@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------- server
 
 .target_value <- function(target) {
-  if (is.null(target) || identical(target, .all_rows)) return("")
+  if (is.null(target)) return("")
   if (identical(target, .default_rows)) return(NA_character_)
   target
 }
@@ -749,21 +749,4 @@ $(document).on('hidden.bs.modal', function() {
   DT::datatable(d, rownames = FALSE, selection = selection, escape = escape,
                 options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                scrollX = TRUE, ...))
-}
-
-# several reports' metadata as one: what any of them offers
-.merge_meta <- function(ms) {
-  ms <- Filter(Negate(is.null), ms)
-  if (!length(ms)) return(NULL)
-  if (length(ms) == 1L) return(ms[[1L]])
-  keys <- list()
-  for (m in ms) for (k in names(m$keys)) keys[[k]] <- unique(c(keys[[k]],
-                                                               m$keys[[k]]))
-  v <- do.call(rbind, lapply(ms, `[[`, "variables"))
-  list(keys = keys, by = unique(unlist(lapply(ms, `[[`, "by"))),
-       hierarchy = unique(unlist(lapply(ms, `[[`, "hierarchy"))),
-       variables = v[!duplicated(v$variable), , drop = FALSE],
-       contexts = unique(unlist(lapply(ms, `[[`, "contexts"))),
-       stats = unique(unlist(lapply(ms, `[[`, "stats"))),
-       columns = unique(unlist(lapply(ms, `[[`, "columns"))))
 }

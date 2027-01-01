@@ -33,8 +33,7 @@ skip_on_cran()
     card = function(p) .spec_set_item(p, tab, "plan_digits", list(AGE = 1L),
                                       below_args = "rounding"),
     description = function(p) {
-      p$outputs$description[p$outputs$output_id == other[1L]] <- "An edited description"
-      p
+      .set_report_label(p, other[1L], "An edited description")
     },
     population = function(p) {
       pops <- p$ard$populations$population_id
@@ -47,9 +46,8 @@ skip_on_cran()
     populations = function(p) {
       used <- vapply(p$outputs$output_id, function(id) report_population(p, id), "")
       gone <- used[!is.na(used)][1L]
-      p$ard$populations <- p$ard$populations[p$ard$populations$population_id != gone, ,
-                                             drop = FALSE]
-      p
+      set_ard_rows(p, "populations", "",
+                   p$ard$populations[p$ard$populations$population_id != gone, , drop = FALSE])
     })
 }
 

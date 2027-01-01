@@ -12,9 +12,10 @@
 # rtfreporter resolves it: the report's own cells over the default row,
 # cell by cell.
 .resolve_row <- function(x, sheet, output_id) {
-  d <- x$sheets[[sheet]]
-  # (column by column: asked several times for every report at each drawing
-  # of the report list, and taking rows of a data frame is most of the time)
+  .rv_once(.rv_made(x$spec), paste("row", sheet, output_id), .resolve_row_now(x$sheets[[sheet]], output_id))
+}
+.resolve_row_now <- function(d, output_id) {
+  # (column by column: taking rows of a data frame is most of the time)
   base <- which(is.na(d$output_id))[1L]
   own <- which(d$output_id == output_id)[1L]
   row <- lapply(unclass(d), `[`, base)
@@ -92,7 +93,7 @@ report_info <- function(x, output_id) {
     table = {
       a <- x$ard$analyses
       a <- a[!is.na(a$output_id) & a$output_id == output_id, , drop = FALSE]
-      po <- x$ard$populations
+      po <- .study_rows(x, "populations")
       pop_ds <- po$dataset[match(a$population_id, po$population_id)]
       # one that reads an analysis data: the datasets it is made from
       ad <- .adata_rows(x, output_id)
@@ -108,7 +109,7 @@ report_info <- function(x, output_id) {
     figure = {
       # (a template's figure reads its analysis data: its datasets)
       ad <- .adata_rows(x, output_id)
-      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations))
+      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = .study_rows(x, "populations")))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
@@ -130,7 +131,7 @@ report_info <- function(x, output_id) {
   data <- l$data %||% rep(NA_character_, nrow(l))
   as.character(unlist(lapply(seq_len(nrow(l)), function(i) {
     if (!data[i] %in% ad$data_id) return(l$dataset[i])
-    .adata_datasets(ad, data[i], x$ard$populations)
+    .adata_datasets(ad, data[i], .study_rows(x, "populations"))
   })))
 }
 
@@ -198,7 +199,7 @@ report_info <- function(x, output_id) {
   if (!identical(report_info(x, output_id)$type, "table")) return(FALSE)
   if (.is_code_step(x, output_id, "content")) return(FALSE)
   if (is.null(proc)) {
-    o <- x$outputs[x$outputs$output_id == output_id, , drop = FALSE]
+    o <- x$outputs[output_ids(x) == output_id, , drop = FALSE]
     proc <- if (nrow(o) && !is.na(o$process_code)) o$process_code else NA
   }
   if (!is.na(proc)) return(FALSE)
@@ -242,8 +243,8 @@ report_info <- function(x, output_id) {
 
 # The lines before a Rework, as the table's plan would say them: the
 # content's normalize_ard() with its arguments -- tflspec writes them (the
-# lines before a marker step) -- else, with no spec to ask, the
-# definitions' (.rework_normalize_sheets())
+# lines before a marker step); it writes none (the content is R of its own,
+# or does not hold): the plain one
 .rework_mark <- "data <- data  # rework"
 .rework_normalize_lines <- function(x, output_id) {
   y <- .code_output(x, output_id)
@@ -255,25 +256,7 @@ report_info <- function(x, output_id) {
     i <- match(.rework_mark, code)
     if (!is.na(i) && i > 1L) return(code[seq_len(i - 1L)])
   }
-  .rework_normalize_sheets(x, output_id)
-}
-
-# The same from the sheets: the steps before table_plan() in the pipe that
-# tfl_table_code() writes for the table's plan (the same call as the
-# program's, so the same arguments), as `data <- ard |> normalize_ard(...)`
-.rework_normalize_sheets <- function(x, output_id) {
-  sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  code <- tryCatch(
-    tflspec::tfl_table_code(sp, output_id, pipe = "|>", ard_spec = .ard_spec_last(x$ard)),
-    error = function(e) tryCatch(tflspec::tfl_table_code(sp, output_id, pipe = "|>"),
-                                 error = function(e) NULL))
-  i <- match("plan <- ard |>", code)
-  j <- grep("^  table_plan\\(", code)[1L]
-  if (is.na(i) || is.na(j) || j <= i + 1L) return("data <- ard |> normalize_ard()")
-  steps <- code[(i + 1L):(j - 1L)]
-  steps[length(steps)] <- sub(" \\|>$", "", steps[length(steps)])
-  one <- paste("data <- ard |>", trimws(steps[1L]))
-  if (length(steps) == 1L && nchar(one) <= 80L) one else c("data <- ard |>", steps)
+  "data <- ard |> normalize_ard()"
 }
 
 # a report whose ARD was made elsewhere and taken in (ard_source =
@@ -484,8 +467,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # ---- the report programs are made by tflspec (tflspec#910, G5-1c) ----------
 #
 # tflplanner reads a report's values from the planner -- its sheets, its
-# figure design, its own code, its YAML spec when the view is in step with
-# it -- and tflspec makes the program's text from them
+# figure design, its own code, its YAML spec
+# -- and tflspec makes the program's text from them
 # (tflspec::tfl_report_program(); the ARD programs: tfl_ard_program()).
 
 # A report's program, or its data part (`part = "data"`), made by tflspec
@@ -551,7 +534,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # when the caller has it already.
 .report_values <- function(x, output_id, co = .code_output(x, output_id)) {
   info <- report_info(x, output_id)
-  o <- x$outputs[x$outputs$output_id == output_id, , drop = FALSE]
+  o <- x$outputs[output_ids(x) == output_id, , drop = FALSE]
   type <- info$type
   out <- list(
     id = output_id, type = type, program = info$program, file = info$file,
@@ -572,8 +555,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     # subjects: its program starts with their part of the ARD definition;
     # its set as the report's one reader says it, report_population(): its
     # row's, else the report's -- the set tflspec writes onto its data; S5)
-    x$lf <- .lf_with_report_set(x, output_id)
-    l <- lf_rows(x, "listings", output_id)
+    l <- .lf_with_report_set(x, output_id)$listings
+    l <- .named_data_shown(x, output_id, l[l$output_id %in% output_id, , drop = FALSE])
     if (nrow(l)) {
       out$listing <- list(own = any(!is.na(c(l$data[1L] %||% NA, l$population_id[1L] %||% NA))))
     }
@@ -587,10 +570,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     out$design <- .fig_list(x, output_id)
     ad <- .adata_rows(x, output_id)
     out$adata <- list(ids = ad$data_id, reads = unique(unlist(lapply(ad$data_id, function(i)
-      .adata_datasets(ad, i, x$ard$populations)))))
+      .adata_datasets(ad, i, .study_rows(x, "populations"))))))
     out$fig_codelists <- function() .fig_codelists(x, output_id)
     out$size <- function() .fig_size_of(x, output_id)
-    # (written from the sheets -- no spec, or edits it has not taken in --
+    # (written from the sheets -- a study whose files do not read --
     # the figure's analysis set is still its data's `population:` as the
     # one reader says it, report_population(): tflspec makes its subjects
     # from it; A2-2)
@@ -603,8 +586,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # The values the reports of a study share (tflspec::tfl_report_program()'s
-# `shared`); a spec of the sheets is made only for a report that needs it.
-# `output_id` the report the program is for: a listing's set on its row
+# `shared`).  `output_id` the report the program is for: a listing's set on its row
 # (.lf_with_report_set(); S5)
 .report_shared <- function(x, output_id = NULL) {
   list(
@@ -613,36 +595,23 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     ard_spec = function() .ard_spec_last(x$ard),
     codelists = function() .study_codelists(x, if (!is.null(output_id)) .program_reads(x, output_id)),
     listings = function() tflspec::tfl_listing_spec(
-      if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
-    sheets = function() .spec_object_last(x, c(table_sheets(), report_sheets()),
-                                          unique(c(.study_keys$table, .study_keys$report))),
-    table_sheets = function() .spec_object_last(x, table_sheets(), .study_keys$table))
+      if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE))
 }
 
 # A table's normalization for the builder's ARD preview (fetch_ard()) when
-# the table says none: the line its definitions say -- the hierarchy of its
-# hierarchical analysis, the any-event row (tables$overall_label):
-# tflspec::tfl_normalize_code()
+# the table says none: the hierarchy of its hierarchical analysis (a report
+# with no analyses of its own: its normalize_ard()'s), and what its
+# normalize_ard() says of the any-event row and the stacks
 .normalize_line <- function(x, output_id) {
-  sp <- .spec_object_last(x, table_sheets(), .study_keys$table)
-  tryCatch(tflspec::tfl_normalize_code(sp, .ard_spec_last(x$ard), output_id),
-           error = function(e) "data <- normalize_ard(ard)")
-}
-
-# The whole study's table and report spec, kept for the next report of
-# the same definition: writing or checking every report's program (saving
-# a study, study_status()) built it once per report -- 0.2 s each, a minute
-# for 200 reports -- though it is the same for all of them.  The last two
-# are kept: a figure's page reads its size on the study and on the study
-# with the figure fitted to the page's body, in turn (#1203)
-.spec_cache <- new.env()
-.spec_object_last <- function(x, sheets, keys) {
-  key <- list(x, sheets, keys)
-  for (e in .spec_cache$kept) if (identical(e$key, key)) return(e$sp)
-  if ("tokens" %in% sheets) x <- .with_population_tokens(x)
-  sp <- .spec_object(x, sheets, keys)
-  .spec_cache$kept <- c(list(list(key = key, sp = sp)), utils::head(.spec_cache$kept, 1L))
-  sp
+  a <- ard_rows(x, "analyses", output_id)
+  args <- .builder_args(builder_items(x, output_id), "normalize_ard")
+  args <- args[intersect(names(args), c(if (!nrow(a)) "hierarchy", "overall", "stack", "stack_sep",
+                                        "stack_nest"))]
+  h <- a$variables[a$method %in% c("hierarchical", "cards::ard_stack_hierarchical",
+                                   "cards::ard_stack_hierarchical_count")]
+  if (length(h)) args$hierarchy <- .split_bar(h[1L])
+  txt <- if (length(args)) tflspec::tfl_args_to_r("normalize_ard", args)
+  paste0("data <- normalize_ard(", paste(c("ard", txt), collapse = ", "), ")")
 }
 
 # The ARD definition of the planner's sheets, kept for the next report of the
@@ -665,124 +634,22 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   spec
 }
 
-# {OUTPUT_POPULATION} and {OUTPUT_SECTION} by default: the label of the
-# report's analysis set (step 1) and its section (the report list's), for a
-# report no row of the tokens sheet -- its own, its pattern's, Standard's --
-# says one for.  A TOC taken in is a row and wins.  Not written to the
-# sheets: the programs, the page's sample and step 3 see them.
-.with_population_tokens <- function(x) {
-  o <- x$outputs
-  if (is.null(o) || !nrow(o)) return(x)
-  # (the names page_tokens_from() finds for a report, the sheet read once
-  # for all the reports: 0.1 s and more at each edit of a study of 27, #1203)
-  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
-  said <- function(id, name) {
-    any(trimws(tk$name) %in% name & (is.na(tk$output_id) | tk$output_id %in% id))
-  }
-  add <- list()
-  put <- function(id, name, value) {
-    if (.is_blank(value) || said(id, name)) return()
-    add[[length(add) + 1L]] <<- list(id, name, as.character(value))
-  }
-  for (i in seq_len(nrow(o))) {
-    id <- o$output_id[i]
-    pop <- if (!is.null(o$population)) o$population[i] else NA_character_
-    if (!.is_blank(pop)) put(id, "OUTPUT_POPULATION", .pop_label(x, pop))
-    if (!is.null(o$section)) put(id, "OUTPUT_SECTION", o$section[i])
-  }
-  if (!length(add)) return(x)
-  col <- function(i) vapply(add, `[[`, "", i)
-  x$sheets$tokens <- rbind(tk, .normalize_sheet(data.frame(
-    output_id = col(1L), name = col(2L), value = col(3L), stringsAsFactors = FALSE), "tokens"))
-  x
-}
-
 # ---- the programs from the YAML spec's items (#411) -------------------------
 
-# The study's spec as the programs are written from it: the planner's own
-# when the view is in step with it (a study opened or saved: what
-# save_study() writes the programs from); else, when the view has edits
-# the spec has not taken in yet, the spec the bridge writes from the view
-# (into a temporary study that holds the study's copy of its series, as
-# .spec_sync() does): one report, one program, whichever the view -- the
-# page of a report's template chain and its own page come from the spec
-# (PR-3b).  NULL -- the programs are written from the sheets -- when the
-# planner has no study spec (a new study not yet saved, the company
-# standards, workbooks) or the bridge cannot write the view.  Kept for the
-# next report of the same planner (writing every report's program,
-# study_status()); a bridged spec's folder is removed when it is replaced.
+# The study's spec as the programs are written from it: the planner's, or a
+# trial run's made from the series card's unsaved values (R/trial_run.R), its
+# study's page text as the sheets' cells mean it.  Kept for the next report of
+# the same planner (writing every report's program, study_status()).
 .code_spec_cache <- new.env()
 .code_spec <- function(x) {
-  # (a study's spec is a tfl_study_spec, also with no report yet; anything
-  # else is written from the sheets)
-  if (is.null(x$spec) || !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
-  if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) {
-    return(.code_spec_cache$spec)
-  }
-  body <- .planner_body(x)
-  ahead <- is.null(x$spec$base) || !identical(body, x$spec$base)
-  # (a view ahead by the study's own settings alone -- the ADaM levels, the
-  # treatment variable: .planner_core(), #738 -- is the spec as a save takes
-  # it in, study.yml alone: no report bridged again)
-  own <- ahead && !is.null(x$spec$base) &&
-    identical(.planner_core(body), .planner_core(x$spec$base))
-  # (a trial run made from the series card's unsaved values: the spec of the
-  # mirror R/trial_run.R made; a view ahead of its spec is bridged whole from
-  # the copy of the series with those values)
-  spec <- if (!ahead && !is.null(.series_override$spec)) .series_override$spec else if (!ahead) x$spec else {
-    s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
-    # (a view ahead by some reports' own rows alone: those reports bridged
-    # alone, .spec_sync(only =) -- an edit of one report bridged the whole
-    # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
-    # cannot hold)
-    if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
-      ids <- .spec_ahead_reports(x)
-      if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
-                                     error = function(e) NULL)
-    }
-    # (a trial run made from the series card's unsaved values: the view
-    # bridged whole, from its copy of the series, R/trial_run.R)
-    if (inherits(s$study, "tfl_study_spec") && is.null(.series_override$root)) s else .code_spec_bridged(x)
-  }
-  # (the study's page text as its sheets' cells mean it)
-  if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
-  was <- .code_spec_cache$dir
-  if (!is.null(was) && !identical(was, attr(spec, "bridged"))) unlink(was, recursive = TRUE)
-  .code_spec_cache$key <- x
+  # (the files of a study that do not read: its programs' rows are all there is)
+  if (is.null(x$spec) || isTRUE(x$spec$unread)) return(NULL)
+  if (identical(.code_spec_cache$key, x$spec)) return(.code_spec_cache$spec)
+  spec <- .series_override$spec %||% x$spec
+  spec$study <- .study_page_text(spec$study)
+  .code_spec_cache$key <- x$spec
   .code_spec_cache$spec <- spec
-  .code_spec_cache$dir <- attr(spec, "bridged")
   spec
-}
-
-# The spec of a view ahead of its study's spec, as the bridge writes it
-# (.spec_sync_run()'s inputs: the study's page style, code lists and
-# company tokens, its copy of its series), read from the bridge's folder;
-# attribute `bridged`: that folder.  NULL when the bridge stops.
-.code_spec_bridged <- function(x) {
-  sp <- x$spec
-  # (a spec read with no study fields given, .planner_from_yaml() or
-  # .spec_rebase() with none: its study.yml's -- else {STUDY_ID} ... have
-  # no value in the programs)
-  meta <- sp$meta
-  if (is.null(meta) || all(vapply(meta, function(v) all(is.na(v)), NA))) {
-    meta <- sp$study$study
-  }
-  now <- tryCatch(.spec_bridge(.planner_body(x), meta, sp$study$study$settings$style,
-                               sp$study$codelists %||% list(), sp$study$options$tokens,
-                               .planner_series(x)),
-                  error = function(e) NULL)
-  if (is.null(now)) return(NULL)
-  new <- tryCatch(.spec_load(now$dir), error = function(e) NULL)
-  if (is.null(new) || !inherits(new$study, "tfl_study_spec")) {
-    unlink(now$dir, recursive = TRUE)
-    return(NULL)
-  }
-  # (a `program:` the study's file says -- the retired default too, which the view shows as a
-  # blank row, so the bridge does not write it -- is the object's: one report, one program by
-  # either path.  `[["program"]]`: `$program` would take `program_dir`)
-  new$study$study$settings[["program"]] <- sp$study$study$settings[["program"]]
-  attr(new, "bridged") <- now$dir
-  new
 }
 
 # A report as its file says it, with the study's spec: list(output,
@@ -790,13 +657,13 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # `tokens`: the report's analysis set and section (the report list's) as
 # {OUTPUT_POPULATION} and {OUTPUT_SECTION} when no layer's `tokens:` says
 # them -- tflplanner's, passed by tflspec's `tokens =`, never written into
-# the report (impl plan 16.2; the sheets: .with_population_tokens())
+# the report (impl plan 16.2)
 .code_output <- function(x, output_id) {
   spec <- .code_spec(x)
   o <- spec$outputs[[output_id]]
   if (is.null(o) || is.null(spec$study)) return(NULL)
   said <- .tokens_said(o, spec$study)
-  i <- match(output_id, x$outputs$output_id)
+  i <- match(output_id, output_ids(x))
   add <- list()
   if (!is.na(i)) {
     # (the report's set as its one reader says it: a listing's row first, S5)
@@ -839,7 +706,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # The text of a page's lines and tokens as the sheets' cells mean it (the
-# bridge from the sheets passes a cell through as it is): a quoted cell is
+# sheets pass a cell through as it is): a quoted cell is
 # its text, spaces kept ("  Indented"), and a written \n a line break -- what
 # tflspec reads a sheet's text cell as
 .page_sheet_text <- function(pg) {
@@ -921,7 +788,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     d <- x$sheets[[sh]]
     !is.null(d) && any(is.na(d$output_id))
   }
-  # (with no spec, no copy of a series says a font: the sheets hold reports
+  # (files that do not read: no copy of a series says a font: the sheets hold reports
   # only, tflspec#1078 -- the study's tokens are its only rows)
   study_rows("tokens") || study_rows("header") || study_rows("footer")
 }

@@ -27,16 +27,10 @@ group already is left as it is; one whose \code{BIGN} counts something else
 is an error.
 }
 \examples{
-# a home in the temporary folder: used in this R session only, nothing
-# is written to your settings
-old <- options(tflplanner.home = NULL)
-setup_tflplanner(home = tempfile("tflplanner-home"))
-\donttest{
-# (a few seconds: it writes the study's spec files)
-s <- create_sample_study(run = FALSE)
-# (14.3.6.1 has no BIGN; its analyses count by TRT01A, the group)
-x <- add_group_n(s$planner, "14.3.6.1", "TRT01A")  # the subjects per group, for (N=n)
-ard_rows(x, "analyses", "14.3.6.1")$analysis_id
-}
-options(old)
+x <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+x <- set_ard_rows(x, "analyses", "T-1", data.frame(
+  analysis_id = "AGE", method = "continuous", dataset = "ADSL",
+  population_id = "SAF", by = "TRT01A", variables = "AGE"))
+x <- add_group_n(x, "T-1", "TRT01A")  # the subjects per group, for (N=n)
+ard_rows(x, "analyses", "T-1")$analysis_id
 }

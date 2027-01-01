@@ -12,7 +12,7 @@ test_that("4-2-3-2: the page step says a written text that is not the data's set
   says <- "The header prints the text written here."
   # nothing written, or the label itself: nothing to say
   expect_no_match(st_field(p), says, fixed = TRUE)
-  w <- set_page_token(p, "T-14-1-1", "OUTPUT_POPULATION", "Safety Analysis Set")
+  w <- .pgs_set_token(p, "T-14-1-1", "OUTPUT_POPULATION", "Safety Analysis Set")
   expect_no_match(st_field(w), says, fixed = TRUE)
   # another set chosen, then none
   d <- .adata_rows(w, "T-14-1-1")
@@ -42,5 +42,5 @@ test_that("4-2-3-2: a TOC taken in writes its text of the set only when it is no
   expect_identical(text(q, "T-14-1-1"), character())
   expect_identical(text(q, "T-14-1-2"), "All Treated Subjects")
   # the header prints the TOC's text all the same
-  expect_identical(text(.with_population_tokens(q), "T-14-1-1"), "Safety Analysis Set")
+  expect_identical(.report_info_tokens(q, "T-14-1-1")[["OUTPUT_POPULATION"]], "Safety Analysis Set")
 })

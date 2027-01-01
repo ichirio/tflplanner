@@ -365,7 +365,7 @@
 .tpl_cols_cache <- new.env()
 .tpl_data_cols <- function(root, planner = NULL) {
   if (is.null(root)) return(list())
-  dt <- if (!is.null(planner)) planner$ard$datasets
+  dt <- if (!is.null(planner)) .study_rows(planner, "datasets")
   ds <- if (!is.null(dt)) toupper(stats::na.omit(dt$dataset))
   files <- if (length(ds)) {
     p <- as.character(dt$path %||% rep(NA_character_, nrow(dt)))

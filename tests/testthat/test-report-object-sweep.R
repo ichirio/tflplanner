@@ -16,7 +16,6 @@ test_that("a cell emptied or changed is what the saved report says, read anew: a
   put <- function(x, s, id, d) if (s == "listings") set_lf_rows(x, s, id, d) else set_ard_rows(x, s, id, d)
   # the report as its file gives it (the text the save writes, read)
   again <- function(x, id) {
-    x <- .spec_in_step(x)
     f <- tempfile(fileext = ".yml")
     on.exit(unlink(f))
     writeLines(x$spec$text[[x$spec$where[[id]]]], f, useBytes = TRUE)

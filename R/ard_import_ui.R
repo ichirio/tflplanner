@@ -2,23 +2,19 @@
 # reports that use each one, and the replacing of one ARD taken in by
 # another (the back end's functions, put together; nothing is forgotten).
 
-# The reports whose report row names an ARD taken in (`ard_source =
-# import:<file>`)
-.imports_used_by <- function(report, file) {
-  if (is.null(report) || !nrow(report) || !"ard_source" %in% names(report)) {
-    return(character())
-  }
-  k <- !is.na(report$output_id) & !is.na(report$ard_source) &
-    report$ard_source == paste0("import:", file)
-  unique(report$output_id[k])
+# The reports (`outputs`, the spec's) that name an ARD taken in (`page: report:
+# ard_source: import:<file>`)
+.imports_used_by <- function(outputs, file) {
+  src <- paste0("import:", file)
+  as.character(names(Filter(function(o) identical(o$page$report$ard_source, src), outputs)))
 }
 
 # The record as the screen lists it: the newest first, with the reports
 # that use each ARD
-.imports_view <- function(imports, report) {
+.imports_view <- function(imports, outputs) {
   if (!nrow(imports)) return(cbind(imports, used_by = character()))
   imports$used_by <- vapply(imports$file, function(f)
-    paste(.imports_used_by(report, f), collapse = ", "), "")
+    paste(.imports_used_by(outputs, f), collapse = ", "), "")
   imports[rev(seq_len(nrow(imports))), , drop = FALSE]
 }
 
@@ -40,7 +36,7 @@ replace_imported_ard <- function(study, old_import_id, path, source = NA_charact
   row <- import_ard(study, path, output_id = if (length(outs)) outs,
                     source = source, name = name)
   x <- study$planner
-  for (id in .imports_used_by(x$sheets$report, old_file)) {
+  for (id in .imports_used_by(x$spec$outputs, old_file)) {
     x <- use_imported_ard(x, id, row$file)
   }
   remove_imported_ard(study, old_import_id)

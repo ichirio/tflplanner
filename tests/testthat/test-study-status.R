@@ -1,5 +1,5 @@
-# study_status() with the spec and the programs kept per definition
-# (R/programs.R .spec_object_last(), R/study.R .program_code_last()): the
+# study_status() with the rows and the programs kept per definition
+# (R/rows_view.R, R/study.R .program_code_last()): the
 # same answers as without them, a changed definition seen at once
 
 test_that("study_status() says the same with its caches as without them", {
@@ -7,7 +7,7 @@ test_that("study_status() says the same with its caches as without them", {
   home <- local_home()
   s <- .make_big_study(24L, root = file.path(home, "ws"), home = home, study_id = "ST-24")
   fresh <- function() {
-    rm(list = ls(.spec_cache), envir = .spec_cache)
+    forget_rows()
     rm(list = ls(.program_cache), envir = .program_cache)
   }
   fresh()
@@ -128,7 +128,7 @@ test_that("a study field no program reads makes no program again; adam_levels ma
                                                              vapply(ids, function(id) report_info(s$planner, id)$program, ""))] == "unchanged"))
   # adam_levels: none -- study.yml's settings, which tflspec reads for every
   # report (its code lists checked against it) and for the setup's ADaM line
-  s$planner$study[["adam_levels"]] <- "none"
+  s$planner <- .spec_set_study_value(s$planner, c("settings", "adam_levels"), "none")
   s <- suppressMessages(save_study(s, home = home))
   expect_identical(n, length(ids))
   expect_false(identical(readLines(setup_file, encoding = "UTF-8"), setup2))

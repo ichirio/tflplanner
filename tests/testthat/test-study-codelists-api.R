@@ -41,7 +41,7 @@ test_that("1-7-1-1: study_codelists() tells the series', the changed, the added 
   expect_identical(sca_row(p, "SEX")$variables, "ADSL.SEX")
   # the reports with a list of their own
   expect_match(sca_row(p, "SEX")$own_list, "T-14-1-1", fixed = TRUE)
-  expect_error(study_codelists(new_planner()), "no definition")
+  expect_error(study_codelists(structure(list(), class = "tflplanner")), "no definition")
 })
 
 test_that("1-7-1-1: study_codelist() gives a list's values in order, their labels, and which the series has", {
@@ -81,7 +81,7 @@ test_that("1-7-1-2: a changed series list is written whole into defaults.yml at 
   expect_identical(sca_md5(s, "spec/outputs"), outputs)
   expect_identical(sca_md5(s, "spec/series"), series)
   # the planner edited is the planner opened
-  expect_identical(.planner_body(s$planner)$sheets, .planner_body(o$planner)$sheets)
+  expect_identical(as.list(s$planner$sheets), as.list(o$planner$sheets))
 })
 
 test_that("1-7-1-2: a define's list is read only; its values can be written as the study's list of the variable", {
@@ -145,5 +145,22 @@ test_that("1-7-1-2: a report whose template takes the study's list follows the c
   s <- suppressMessages(save_study(s))
   o <- suppressMessages(open_study(s$meta$study_id))
   expect_identical(o$spec$status, "same")
-  expect_identical(.planner_body(s$planner)$sheets, .planner_body(o$planner)$sheets)
+  expect_identical(as.list(s$planner$sheets), as.list(o$planner$sheets))
+})
+
+test_that("1-7-1-1: used_by names a report that takes the list by its variable's name", {
+  s <- sca_sample()
+  # (without the define's lists, which would go before the study's)
+  d <- file.path(s$path, "spec", "defaults.yml")
+  y <- readLines(d)
+  writeLines(y[seq_len(grep("^adam_meta:", y) - 1L)], d)
+  s$planner <- suppressMessages(open_study(s$meta$study_id))$planner
+  f <- file.path(s$path, "spec", "outputs", "T-14-1-4.yml")
+  x <- readLines(f)
+  i <- grep("^  SEX:", x)
+  # (with its own list of SEX, five lines, the report does not use the study's)
+  expect_false(grepl("T-14-1-4", sca_row(s$planner, "SEX")$used_by))
+  writeLines(x[-(i:(i + 4))], f)
+  p <- suppressMessages(open_study(s$meta$study_id))$planner
+  expect_match(sca_row(p, "SEX")$used_by, "T-14-1-4", fixed = TRUE)
 })

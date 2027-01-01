@@ -144,12 +144,10 @@ import_ard <- function(study, path, output_id = NULL, source = NA_character_,
 # definition), or of the ARD's shape alone
 .check_imported <- function(study, ard, outs) {
   if (!length(outs)) return(tflspec::tfl_check_ard(ard))
-  sp <- tryCatch(.study_table_spec(study), error = function(e) NULL)
   out <- lapply(outs, function(id) {
     a <- if ("output_id" %in% names(ard)) ard[ard$output_id %in% id, , drop = FALSE] else ard
-    has <- !is.null(sp) && id %in% unlist(lapply(sp, function(d)
-      if (is.data.frame(d) && "output_id" %in% names(d)) d$output_id))
-    p <- .drop_method_note(tflspec::tfl_check_ard(a, if (has) sp, if (has) id))
+    sp <- tryCatch(.report_table_spec(study$planner, id), error = function(e) NULL)
+    p <- .drop_method_note(tflspec::tfl_check_ard(a, sp, if (!is.null(sp)) id))
     if (nrow(p)) p$output_id <- id
     p
   })
@@ -210,11 +208,17 @@ import_ard <- function(study, path, output_id = NULL, source = NA_character_,
   paste(sprintf("%d %s", n[n > 0], names(n)[n > 0]), collapse = ", ")
 }
 
-# the study's table definition, as the programs read it
-.study_table_spec <- function(study) {
-  sheets <- study$planner$sheets
-  sheets$codelists <- .codelists_of_reports(sheets$codelists)
-  structure(sheets, class = "tfl_table_spec")
+# What the check reads of a report's table, from its items: its columns and
+# rows, and the variables and templates of its cells (plan_compare()'s too)
+.report_table_spec <- function(x, id) {
+  its <- builder_items(x, id)
+  tb <- .builder_table(its)
+  cmp <- .builder_args(its, "plan_compare")
+  ce <- rbind(.cell_lines(.builder_args(its, "plan_cells")),
+              .cell_lines(cmp[setdiff(names(cmp), c("by", "position"))]))
+  tflspec::tfl_table_spec(list(
+    tables = data.frame(output_id = id, cols = tb$cols, rows = tb$rows),
+    cells = if (nrow(ce)) cbind(output_id = id, ce)))
 }
 
 #' Use an ARD taken in for a report, or stop using it

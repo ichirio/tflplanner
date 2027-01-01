@@ -58,9 +58,10 @@
     "## The study's code lists",
     "",
     if (length(cls)) {
-      c("The study keeps these lists, by name (spec/defaults.yml codelists:). No layer gives a",
-        "report a list (a pattern holds none); a draft names one where it uses it",
-        "(`!r study$codelists$SEX`), or writes its own `codelists:` for a variable it lists:",
+      c("The study keeps these lists, by name (spec/defaults.yml codelists:). A report that reads a",
+        "variable of the same name takes the list without naming it; a draft names one",
+        "(`!r study$codelists$SEX`) only to change what a variable takes, or writes its own",
+        "`codelists:` for a variable it lists:",
         "", paste0("- ", cls))
     } else "None.")
 }

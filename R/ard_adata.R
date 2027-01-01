@@ -25,21 +25,12 @@
 # first row; a report with none yet: at the end).  An analysis data is a
 # report's: its rows name the report.
 .adata_set_rows <- function(x, output_id, rows) {
-  .ard_edit(x, function(x) .adata_put_rows(x, output_id, rows))
+  .ard_edit(x, output_id, function(x) .adata_put_rows(x, output_id, rows))
 }
 .adata_put_rows <- function(x, output_id, rows) {
-  ad <- .adata_rows(x)
   rows <- .normalize_ard_sheet(as.data.frame(rows, stringsAsFactors = FALSE), "analysis_data")
   rows$output_id <- rep(output_id, nrow(rows))
-  mine <- !is.na(ad$output_id) & ad$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(ad)
-  rest <- ad[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  out <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-               rest[setdiff(seq_len(nrow(rest)), seq_len(before)), , drop = FALSE])
-  rownames(out) <- NULL
-  x$ard$analysis_data <- out
-  x
+  .draft_rows(x, "analysis_data", rows)
 }
 
 # the rows a data is made from, from the first to itself (NULL: none)
@@ -139,7 +130,7 @@
 .adata_subject_level <- function(x, output_id) {
   ad <- .adata_rows(x, output_id)
   if (!nrow(ad)) return(character())
-  ds <- unique(stats::na.omit(x$ard$populations$dataset))
+  ds <- unique(stats::na.omit(.study_rows(x, "populations")$dataset))
   if (!length(ds)) ds <- tflspec::.subject_data()
   ad$data_id[vapply(ad$data_id, function(id) .adata_dataset(ad, id) %in% ds, NA)]
 }
@@ -417,10 +408,10 @@
 # data a dataset x analysis set is read as (adae_saf), the analysis data
 .adata_taken_names <- function(x, output_id) {
   rn <- function(v) gsub("[^a-z0-9_.]", "_", tolower(v))
-  ds <- x$ard$datasets$dataset
-  pops <- x$ard$populations$population_id
+  ds <- .study_rows(x, "datasets")$dataset
+  pops <- .study_rows(x, "populations")$population_id
   auto <- unlist(lapply(pops, function(p) vapply(ds, function(d)
-    .an_data_name(d, p, x$ard$populations), "")))
+    .an_data_name(d, p, .study_rows(x, "populations")), "")))
   # (a report's second of a dataset: _sub2 ...)
   subs <- as.vector(outer(paste0(rn(ds), "_sub"), c("", 2:9), paste0))
   c(rn(ds), paste0("pop_", rn(pops)), auto, subs,
@@ -441,7 +432,7 @@
   }
   if (make.names(id) != id) return("%s is a word R keeps for itself: give another name.")
   rn <- function(v) make.names(tolower(v))
-  taken <- c(rn(x$ard$datasets$dataset), paste0("pop_", rn(x$ard$populations$population_id)),
+  taken <- c(rn(.study_rows(x, "datasets")$dataset), paste0("pop_", rn(.study_rows(x, "populations")$population_id)),
              "data", "population", "ard", "ards", "status")
   if (id %in% taken) {
     return("%s is the name of another object of the ARD program (a dataset, pop_<population>, data, population, ard ...): give another name.")
@@ -514,8 +505,6 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
                               distinct = NA, old = NULL,
                               subjects_in = NA, keep = NA, code = NA) {
   if (.is_blank(output_id)) stop("An analysis data is a report's: give the report.", call. = FALSE)
-  x0 <- x
-  ad <- .adata_rows(x, output_id)
   row <- .normalize_ard_sheet(data.frame(
     output_id = output_id, data_id = data_id, from = from,
     population_id = population_id, subjects_in = subjects_in, where = where,
@@ -524,6 +513,11 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
   if (!nrow(row) || is.na(row$data_id)) {
     stop("An analysis data needs its name.", call. = FALSE)
   }
+  .ard_edit(x, output_id, function(x) .adata_put_row(x, output_id, row, old))
+}
+# ... the row `row` added to the report's, or put in the place of the one named `old`
+.adata_put_row <- function(x, output_id, row, old) {
+  ad <- .adata_rows(x, output_id)
   if (is.null(old)) {
     if (row$data_id %in% ad$data_id) {
       stop("There is an analysis data '", row$data_id, "' already.", call. = FALSE)
@@ -547,7 +541,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       k <- !is.na(a$output_id) & a$output_id == output_id
       if (!is.null(a$data)) a$data[k & !is.na(a$data) & a$data == old] <- row$data_id
       a$denominator[k & !is.na(a$denominator) & a$denominator == old] <- row$data_id
-      x$ard$analyses <- a
+      x <- .draft_rows(x, "analyses", a)
       ad$from[!is.na(ad$from) & ad$from == old] <- row$data_id
       ad$subjects_in[!is.na(ad$subjects_in) & ad$subjects_in == old] <- row$data_id
       # (a row that says nothing goes by the name adsl_sub: each other row
@@ -558,7 +552,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
-  .ard_on_object(x0, .adata_put_rows(x, output_id, ad))
+  .adata_put_rows(x, output_id, ad)
 }
 
 #' @rdname set_analysis_data
@@ -639,19 +633,19 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
 #' @noRd
 name_analysis_data <- function(x, output_id, dataset, population_id,
                                data_id) {
-  .ard_edit(x, function(x) .name_adata_rows(x, output_id, dataset, population_id, data_id))
+  .ard_edit(x, output_id, function(x) .name_adata_rows(x, output_id, dataset, population_id, data_id))
 }
 .name_adata_rows <- function(x, output_id, dataset, population_id, data_id) {
   a <- x$ard$analyses
   if (is.null(a$data)) a$data <- NA_character_
   same <- function(v, w) if (.is_blank(w)) .is_blank_v(v) else !.is_blank_v(v) & v == w
-  pop_ds <- x$ard$populations$dataset[match(population_id, x$ard$populations$population_id)]
+  pop_ds <- .study_rows(x, "populations")$dataset[match(population_id, .study_rows(x, "populations")$population_id)]
   ds_now <- if (.is_blank(dataset)) pop_ds else dataset
   # the report's analyses on it (not inside another: those take its data);
   # the analysis set's own dataset written out is the same data
   ds_of <- ifelse(.is_blank_v(a$dataset),
-                  x$ard$populations$dataset[match(a$population_id,
-                                                  x$ard$populations$population_id)],
+                  .study_rows(x, "populations")$dataset[match(a$population_id,
+                                                  .study_rows(x, "populations")$population_id)],
                   a$dataset)
   par <- a$parent %||% rep(NA_character_, nrow(a))
   hit <- !is.na(a$output_id) & a$output_id == output_id & .is_blank_v(a$data) &
@@ -667,8 +661,7 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   a$dataset[hit] <- NA
   a$population_id[hit] <- NA
   if (!is.na(common)) a$where[hit] <- NA
-  x$ard$analyses <- a
-  x
+  .draft_rows(x, "analyses", a)
 }
 
 # The analysis data `id` as the ARD program makes it (tflspec writes the

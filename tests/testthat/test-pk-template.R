@@ -22,8 +22,8 @@ test_that("a pk_conc report's program makes its records and runs: the subjects o
   adpc$AVAL <- round(stats::runif(nrow(adpc), 5, 50), 1)
   saveRDS(adpc, file.path(s$path, "data/adam/adpc.rds"))
   p <- s$planner
-  p$ard$datasets <- rbind(p$ard$datasets, data.frame(dataset = "ADPC", level = "ADaM",
-                                                     path = "data/adam/adpc.rds", derive = NA_character_))
+  p <- set_ard_rows(p, "datasets", "", rbind(p$ard$datasets, data.frame(
+    dataset = "ADPC", level = "ADaM", path = "data/adam/adpc.rds", derive = NA_character_)))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("X-PK", "table", label = "pk",
                            template = list(name = "tflspec_v1/t_pk_conc", args = list(population = "SAF", by = "TRT01A"))), "SAF")
   s$planner <- .spec_add_output(p, o, label = "pk", population = "SAF")

@@ -47,51 +47,6 @@ test_that("a catalog row is shown under its file's folder, a row with no file un
   expect_identical(out$dataset, c("A", "B", "N", "M"))
 })
 
-test_that("first_table() writes every sheet a summary table needs", {
-  d <- data.frame(SAFFL = c("Y", "Y"), TRT01A = c("B", "A"), TRT01AN = c(1, 2),
-                  AGE = c(50, 60),
-                  SEX = c("F", "M"), TRTSDT = as.Date(c("2020-01-01", "2020-01-02")),
-                  stringsAsFactors = FALSE)
-  attr(d$AGE, "label") <- "Age"
-  p <- first_table(new_planner(), "T-DM", "data/adam/adsl.rds", d,
-                   population = "SAFFL", group = "TRT01A",
-                   variables = c("AGE", "SEX"), description = "Demographics",
-                   stack = FALSE)
-  expect_true("T-DM" %in% p$outputs$output_id)
-  expect_identical(report_info(p, "T-DM")$type, "table")
-  expect_identical(ard_rows(p, "datasets")$dataset, "ADSL")
-  po <- ard_rows(p, "populations")
-  expect_identical(po$population_id, "SAF")
-  expect_identical(po$where, "SAFFL == \"Y\"")
-  an <- ard_rows(p, "analyses", "T-DM")
-  # the N per group first (column headers), then one analysis per call:
-  # the numbers together, the counts together
-  expect_identical(an$analysis_id, c("BIGN", "CONT", "CAT"))
-  # written as the cards functions (the same analyses as the keywords)
-  expect_identical(an$method, c("cards::ard_tabulate", "cards::ard_summary",
-                                "cards::ard_tabulate"))
-  expect_identical(an$by, c(NA, "TRT01A", "TRT01A"))
-  expect_identical(an$variables, c("TRT01A", "AGE", "SEX"))
-  expect_identical(an$population_id, c("SAF", "SAF", "SAF"))
-  tb <- sheet_rows(p, "tables", "T-DM")
-  expect_identical(tb$cols, "TRT01A")
-  expect_identical(tb$rows, "group = variable")
-  vr <- sheet_rows(p, "variables", "T-DM")
-  # the groups in the order of TRT01AN, then the rows with the data's labels
-  expect_identical(vr$variable, c("TRT01A", "AGE", "SEX"))
-  expect_identical(vr$levels[1], "B | A")
-  expect_identical(vr$order, c(NA, "1", "2"))
-  expect_identical(vr$label, c(NA, "Age", NA))
-  # a second table on the same data reuses the dataset and the analysis set
-  p <- first_table(p, "T-2", "data/adam/adsl.rds", d, "SAFFL", "TRT01A", "AGE")
-  expect_identical(nrow(ard_rows(p, "populations")), 1L)
-  expect_identical(nrow(ard_rows(p, "datasets")), 1L)
-  expect_error(first_table(p, "T-2", "data/adam/adsl.rds", d, "SAFFL", "TRT01A", "AGE"),
-               "has analyses already")
-  expect_error(first_table(p, "T-3", "data/adam/adsl.rds", d, "SAFFL", "TRT01A", "TRTSDT"),
-               "Dates")
-})
-
 test_that("dates, times and their flags are not offered as rows or groups", {
   cols <- list(AGE = c(1, 2), RFSTDTC = c("2014-01-02", "2014-02-03"),
                TRTSDT = as.Date("2014-01-01"), TRTSTMF = c("H", "M"),
@@ -121,7 +76,7 @@ test_that("a row of the analyses grid is edited as a form", {
   adsl <- cards::ADSL
   attr(adsl$AGE, "label") <- "Age"
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"), stack = FALSE)
   save_study(s)
   shiny::testServer(server_for("AF"), {
@@ -193,7 +148,7 @@ test_that("a study made without the company defaults can take them, missing ones
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = "MYFL == \"Y\""))
   p2 <- add_standard_defaults(p, "X1")
-  expect_true(all(c("digits", "tokens", "populations", "datasets") %in% attr(p2, "added")))
+  expect_true(all(c("tokens", "populations", "datasets") %in% attr(p2, "added")))
   # (the sheets hold reports only, tflspec#1078: the company's look is no
   # study row -- a study's look is its copy of its series)
   expect_false(any(c("layout", "col_header", "columns", "font") %in% attr(p2, "added")))
@@ -215,32 +170,13 @@ test_that("another study with unsaved changes asks: save and open, or open witho
   two_studies()
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$setInputs(studies_dbl = match("S2", list_studies()$study_id))
     session$setInputs(open_discard = 1)
     expect_identical(rv$study$meta$study_id, "S2")
     # the changes were kept as S1's draft
     expect_false(is.null(.read_draft("S1")))
   })
-})
-
-test_that("first_listing() writes the listing and its columns from the data", {
-  d <- data.frame(TRTA = "A", USUBJID = "1", AEDECOD = "X", ASTDT = as.Date("2020-01-01"),
-                  stringsAsFactors = FALSE)
-  attr(d$AEDECOD, "label") <- "Preferred Term"
-  p <- first_listing(new_planner(), "L-AE", "data/adam/adae.rds", d,
-                     columns = c("USUBJID", "AEDECOD", "ASTDT"), group = "TRTA")
-  expect_identical(report_info(p, "L-AE")$type, "listing")
-  l <- lf_rows(p, "listings", "L-AE")
-  expect_identical(l$dataset, "ADAE")
-  expect_identical(l$sort, "TRTA | USUBJID | ASTDT")
-  lc <- lf_rows(p, "listing_cols", "L-AE")
-  expect_identical(lc$vars, c("TRTA", "USUBJID", "AEDECOD", "ASTDT"))
-  expect_identical(lc$label[3], "Preferred Term")
-  # widths from the data and the header's longest word
-  expect_identical(lc$width[3], "9")
-  expect_error(first_listing(p, "L-AE", "data/adam/adae.rds", d, "USUBJID"),
-               "has columns already")
 })
 
 test_that("a listing's columns are a field of their own: the data's, in order, each its heading and width", {
@@ -380,7 +316,7 @@ test_that("a figure whose content is its code shows the code", {
 })
 
 test_that("a report's ARD can be given the subjects per group", {
-  p <- set_ard_rows(new_planner(), "analyses", "T1", data.frame(
+  p <- set_ard_rows(add_output(new_planner(), "T1"), "analyses", "T1", data.frame(
     analysis_id = "AGE", method = "continuous", dataset = "ADSL",
     population_id = "SAF", by = "TRT01A", variables = "AGE"))
   expect_false(.has_group_n(p, "T1", "TRT01A"))
@@ -396,7 +332,7 @@ test_that("a report's ARD can be given the subjects per group", {
   # a BIGN of something else: the header would not read it
   expect_error(add_group_n(p, "T1", "SEX"), "has a BIGN that does not count SEX")
   # a stack by the group: it does not count them again
-  ps <- stack_group(set_ard_rows(new_planner(), "analyses", "T2", data.frame(
+  ps <- stack_group(set_ard_rows(add_output(new_planner(), "T2"), "analyses", "T2", data.frame(
     analysis_id = c("AGE", "SEX"), method = c("continuous", "categorical"),
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
     variables = c("AGE", "SEX"))), "T2", c("AGE", "SEX"))
@@ -407,7 +343,7 @@ test_that("a report's ARD can be given the subjects per group", {
   expect_identical(a$args[a$method %in% "cards::ard_stack"], ".by_stats = FALSE")
   expect_identical(nrow(stack_n_twice(a)), 0L)
   # a hierarchy of records: the subjects are its denominator
-  ph <- set_ard_rows(new_planner(), "analyses", "T3", data.frame(
+  ph <- set_ard_rows(add_output(new_planner(), "T3"), "analyses", "T3", data.frame(
     analysis_id = "AE", method = "hierarchical", data = "adae_saf", by = "TRT01A",
     variables = "AEBODSYS | AEDECOD", denominator = "adsl_saf"))
   expect_false(.has_group_n(ph, "T3", "TRT01A"))
@@ -417,7 +353,7 @@ test_that("a report's ARD can be given the subjects per group", {
 
 test_that("set_total_column() switches a Total column on and off in both halves (#212)", {
   skip_if(!"total" %in% names(tflspec::tfl_table_spec()$tables), "tflspec has no tables$total")
-  p <- set_ard_rows(new_planner(), "analyses", "T1", data.frame(
+  p <- set_ard_rows(add_output(new_planner(), "T1"), "analyses", "T1", data.frame(
     analysis_id = c("BIGN", "AGE", "SEX", "DEMO", "RACE", "OWN", "AEBY"),
     parent = c(NA, NA, NA, NA, "DEMO", NA, NA),
     method = c("categorical", "continuous", "categorical", "cards::ard_stack",
@@ -429,7 +365,7 @@ test_that("set_total_column() switches a Total column on and off in both halves 
     code = c(NA, NA, NA, NA, NA, "cards::ard_tabulate(data, variables = SEX)", NA)))
   # no column variable yet
   expect_error(set_total_column(p, "T1"), "no column variable")
-  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   p <- set_total_column(p, "T1")
   tb <- sheet_rows(p, "tables", "T1")
   expect_identical(tb$total, "Total")
@@ -442,9 +378,9 @@ test_that("set_total_column() switches a Total column on and off in both halves 
   p <- set_total_column(p, "T1", "All", "first")
   tb <- sheet_rows(p, "tables", "T1")
   expect_identical(c(tb$total, tb$total_position), c("All", "first"))
-  # the programs say it
-  code <- .program_code(p, "T1")
-  expect_true(any(grepl('plan_total(label = "All", position = "first")', code, fixed = TRUE)))
+  # the report's object says it (the program is written from it)
+  tot <- Filter(function(it) identical(it$fn, "plan_total"), .spec_output(p, "T1")$content)
+  expect_identical(tot[[1L]]$args, list(label = "All", position = "first"))
   # off: both halves cleared, nothing else touched
   p <- set_total_column(p, "T1", NULL)
   tb <- sheet_rows(p, "tables", "T1")
@@ -453,12 +389,6 @@ test_that("set_total_column() switches a Total column on and off in both halves 
   a <- ard_rows(p, "analyses", "T1")
   expect_true(all(is.na(a$overall)))
   expect_identical(a$analysis_id, c("BIGN", "AGE", "SEX", "DEMO", "RACE", "OWN", "AEBY"))
-  # the column variable inherited from the study defaults counts too
-  p2 <- set_sheet_rows(p, "tables", "T1", data.frame(cols = NA_character_))
-  p2 <- set_sheet_rows(p2, "tables", NA, data.frame(cols = "TRT01A"))
-  p2 <- set_total_column(p2, "T1")
-  expect_identical(sheet_rows(p2, "tables", "T1")$total, "Total")
-  expect_identical(ard_rows(p2, "analyses", "T1")$overall[2], "TRUE")
 })
 
 test_that("the data of an analysis is one choice of dataset and analysis set", {
@@ -480,63 +410,4 @@ test_that("the data of an analysis is one choice of dataset and analysis set", {
   expect_identical(.an_data_split("ADAE|SAF"), list(dataset = "ADAE", pop = "SAF", data = NA_character_))
   expect_identical(.an_data_split("|SAF"), list(dataset = NA_character_, pop = "SAF", data = NA_character_))
   expect_identical(.an_data_value(NA, "SAF"), "|SAF")
-})
-
-test_that("the wizard puts the numbers in one analysis and the counts in another", {
-  d <- data.frame(SAFFL = "Y", TRT01A = c("A", "B"), AGE = c(50, 60),
-                  SEX = c("F", "M"), BMIBL = c(20.1, 25.3), RACE = c("X", "Y"))
-  p <- first_table(new_planner(), "T-M", "data/adam/adsl.rds", d, "SAFFL",
-                   "TRT01A", c("AGE", "SEX", "BMIBL", "RACE"), stack = FALSE)
-  an <- ard_rows(p, "analyses", "T-M")
-  expect_identical(an$analysis_id, c("BIGN", "CONT", "CAT"))
-  expect_identical(an$variables, c("TRT01A", "AGE | BMIBL", "SEX | RACE"))
-  # the rows keep the order they were chosen in
-  vr <- sheet_rows(p, "variables", "T-M")
-  expect_identical(vr$order[match(c("AGE", "SEX", "BMIBL", "RACE"), vr$variable)],
-                   c("1", "2", "3", "4"))
-  # only counts: no CONT
-  p2 <- first_table(new_planner(), "T-C", "data/adam/adsl.rds", d, "SAFFL",
-                    "TRT01A", c("SEX", "RACE"), stack = FALSE)
-  expect_identical(ard_rows(p2, "analyses", "T-C")$analysis_id, c("BIGN", "CAT"))
-})
-
-test_that("the wizard runs the analyses together (ard_stack), unless a subject has no group", {
-  d <- data.frame(SAFFL = "Y", TRT01A = c("A", "B"), AGE = c(50, 60),
-                  SEX = c("F", "M"), RACE = c("X", "Y"))
-  p <- first_table(new_planner(), "T-S", "data/adam/adsl.rds", d, "SAFFL",
-                   "TRT01A", c("AGE", "SEX", "RACE"), description = "Demographics")
-  an <- ard_rows(p, "analyses", "T-S")
-  expect_identical(an$analysis_id, c("STACK", "CONT", "CAT"))
-  expect_identical(an$parent, c(NA, "STACK", "STACK"))
-  expect_identical(an$method[1], "cards::ard_stack")
-  expect_identical(an$label[1], "Demographics")
-  expect_identical(c(an$dataset[1], an$population_id[1], an$by[1]), c("ADSL", "SAF", "TRT01A"))
-  expect_true(all(is.na(an$dataset[2:3])) && all(is.na(an$by[2:3])))
-  expect_identical(an$args[1], ".total_n = TRUE")
-  expect_identical(attr(p, "group_missing"), 0L)
-  # no header that prints N: no BIGN, and the stack's own counts are not
-  # the column headers' N (tflspec#969)
-  expect_false(.has_group_n(p, "T-S", "TRT01A"))
-  # a header that prints N (the study's): BIGN first, the stack not
-  # counting the subjects per group again
-  p0 <- set_sheet_rows(new_planner(), "col_header", NA, data.frame(
-    line = "1", cols = ".values", span = "each", text = "(N={n})"))
-  pn <- first_table(p0, "T-S", "data/adam/adsl.rds", d, "SAFFL",
-                    "TRT01A", c("AGE", "SEX", "RACE"))
-  an <- ard_rows(pn, "analyses", "T-S")
-  expect_identical(an$analysis_id, c("BIGN", "STACK", "CONT", "CAT"))
-  expect_identical(an$parent, c(NA, NA, "STACK", "STACK"))
-  expect_identical(an$method[1], "cards::ard_tabulate")
-  expect_identical(c(an$dataset[1], an$population_id[1], an$variables[1]),
-                   c("ADSL", "SAF", "TRT01A"))
-  expect_true(is.na(an$by[1]))
-  expect_identical(an$args[2], ".by_stats = FALSE, .total_n = TRUE")
-  expect_true(.has_group_n(pn, "T-S", "TRT01A"))
-  expect_identical(nrow(stack_n_twice(an)), 0L)
-  # a subject of the analysis set with no group: one by one
-  d$TRT01A[2] <- NA
-  p2 <- first_table(new_planner(), "T-S", "data/adam/adsl.rds", d, "SAFFL",
-                    "TRT01A", c("AGE", "SEX"))
-  expect_identical(ard_rows(p2, "analyses", "T-S")$analysis_id, c("BIGN", "CONT", "CAT"))
-  expect_identical(attr(p2, "group_missing"), 1L)
 })

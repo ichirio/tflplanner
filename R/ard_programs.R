@@ -168,7 +168,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   every <- which(is.na(o) | !nzchar(o) | startsWith(o, "@"))
   own <- split(seq_along(o), o)
   function(id) {
-    .rows_at(d, sort(union(every, own[[id]])))
+    i <- as.integer(own[[id]])
+    .rows_at(d, if (length(every)) sort(union(every, i)) else i)
   }
 }
 

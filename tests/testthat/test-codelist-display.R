@@ -51,10 +51,7 @@ cld_with_study <- function(env = parent.frame()) {
   cld_open(s)
 }
 cld_retitle <- function(s, id = cld_id) {
-  d <- sheet_rows(s$planner, "tokens", id)
-  d$value[d$name == "OUTPUT_TITLE"] <- "Another title"
-  d$output_id <- NULL
-  s$planner <- set_sheet_rows(s$planner, "tokens", id, d)
+  s$planner <- .pgs_set_token(s$planner, id, "OUTPUT_TITLE", "Another title")
   s
 }
 # one cell of a grid the app drew, edited
@@ -239,7 +236,6 @@ test_that("2-3-3: a study with none of the keys has no column for them, and lose
   s <- cld_sample()
   none <- function(p) {
     expect_false(any(cld_keys %in% names(p$sheets$codelists)))
-    expect_false(any(cld_keys %in% names(.planner_sheets(p, s$meta)$study_codelists)))
   }
   none(s$planner)
   sheets <- s$planner$sheets$codelists

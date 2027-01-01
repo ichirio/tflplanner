@@ -74,13 +74,6 @@
   # as opening the builder again and redrew its form mid-typing.
   active_page <- shiny::reactiveVal("")
   shiny::observe(active_page(active_page_now()), priority = 100)
-  shiny::observeEvent(list(rv$btouched, input$table_right), {
-    if (identical(active_page(), "builder") && identical(input$table_right, "spec") &&
-        isTRUE(rv$btouched)) {
-      rv$btouched <- FALSE
-      bump()
-    }
-  })
   shiny::observeEvent(active_page(), {
     if (identical(active_page(), "builder")) rv$bver <- rv$bver + 1L
     if (active_page() %in% c("table_spec", "report_spec") && rv$btouched) {
@@ -123,10 +116,16 @@
                         m <- guarded(fetch_ard(shiny::isolate(current_study()), id)))
     if (!is.null(m)) rv$ard_ver <- shiny::isolate(rv$ard_ver) + 1L
   })
+  # (the note reads the study for a template report, and while the ARD is
+  # not there: else an edit does not draw it again)
+  note_tpl <- .changed_only(shiny::reactive({
+    id <- current()
+    !is.null(id) && !is.null(.tpl_of(rv$p, id))
+  }))
   output$builder_note <- shiny::renderUI({
     # (a template report: its card and the right pane say it -- #440)
     id <- current()
-    if (!is.null(id) && !is.null(.tpl_of(rv$p, id))) {
+    if (isTRUE(note_tpl())) {
       return(if (identical(builder_case(), "meta")) {
         items <- tryCatch(builder_items(rv$p, id), error = function(e) list())
         made <- vapply(items, function(it) it$fn, "")
@@ -185,7 +184,7 @@
     # the cards added or switched off here, the language: its form again,
     # with its inputs' ids and the builder's state as drawn; a return to a
     # report draws nothing, tflplanner#1203 G2)
-    ckey <- if (!part && is.null(bform$just_added)) {
+    ckey <- if (!part && is.null(bform$just_added) && !length(bform$pending[[id]])) {
       .bform_cache_key(shiny::isolate(rv$p), id, m, lang, case = builder_case(),
                        added = bform$added_by[[id]], off = bform$off_by[[id]],
                        fresh = id %in% bnew$ids)
@@ -201,15 +200,14 @@
     # (a table with no table_plan() of its own yet: a new one)
     # (a part: its cards as they are, none put on)
     bform$fresh <- if (part) FALSE else {
-      o <- tryCatch(.spec_output(shiny::isolate(rv$p), id), error = function(e) NULL)
-      tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
+      o <- shiny::isolate(rv$p)$spec$outputs[[id]]
+      tp <- Filter(function(it) identical(it$fn, "table_plan"), .content_items(o))
       # (a table whose content has a card of the plan's is defined, with or
       # without a table_plan(): its cards are its own -- a report written
       # as content cards was otherwise new at each opening, its cards put
       # on again and the study unsaved by opening it)
       cards <- vapply(.content_items(o), function(it) it$fn %||% "", "")
-      if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
-        !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
+      is.null(o) || ((!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")))
     }
     bform$top <- max(bform$top, bform$n) + 1L
     bform$n <- bform$top
@@ -272,6 +270,11 @@
                                   off = bform$off_by[[id]] %||% character(),
                                   fresh = id %in% bnew$ids, template = tpl,
                                   code_fns = if (tpl) .tpl_code_fns(p0, id) else character())
+    items <- lapply(items, function(it) {
+      held <- bform$pending[[id]][[it$path]]
+      if (!is.null(held) && !isTRUE(it$present)) it$args <- held
+      it
+    })
     # (a part: not a part of its own, nor the Total column and the decimals
     # -- the report's, the study's)
     # (nor the pages, header, widths and style; its cards are marked "This
@@ -294,8 +297,7 @@
     # (a summary table's block of variables is a layer like the keys: put
     # where it goes, or taken out -- a table of one variable)
     fixed <- if (hier) st$hierarchy else character()
-    stack_keys <- .stack_keys(.rows_for(p0, "tables", id)$stack[1L],
-                              .rows_for(p0, "tables", id)$stack_nest[1L])
+    stack_keys <- .stack_keys(.builder_args(items, "normalize_ard"))
     layer_names <- .layer_names(lay_ch, if (hier) st$hierarchy, lang, stack = stack_keys)
     # the rows' text (label): normalize_ard()'s .label, a key, or none
     lab_keys <- setdiff(lay_ch, c(".variable", lay_ch[.is_heading(lay_ch)]))
@@ -390,6 +392,16 @@
       # the rows of a continuous variable, their decimals: only when the
       # table has one (left out, what the definition says is kept)
       if (cont) builder_rows_ui(bs, st, m$stats),
+      # (a ready-made set of them, the company standards', cell_presets(): the
+      # categorical ones are the formats offered below)
+      if (cont && !part) shiny::selectInput(
+        "b_cell_set", width = "100%", selectize = FALSE,
+        with_tip(t("Add ready-made rows"),
+                 t("Choosing a set adds its rows to those above, for every continuous variable. A row of the same name takes the set's template; the other rows stay.")),
+        choices = c(stats::setNames("", t("(choose the rows to add)")), local({
+          k <- grep("^Continuous: ", names(cell_presets()), value = TRUE)
+          stats::setNames(k, sub("^Continuous: ", "", k))
+        }))),
       if (!has("plan_digits")) digits_ui,
       shiny::radioButtons(
         bid("cat"),
@@ -499,7 +511,7 @@
         vars = if (!hier) var_items, cols = shiny::uiOutput(bid("arms_ui"))),
       plan_sort = if (hier && isTRUE(item_of("plan_sort")$present))
         hier_sort_ui(st, sheet_rows(p0, "codelists", id)$variable,
-                     total = .rows_for(p0, "tables", id)$total[1L], stats = m$stats))
+                     total = .total_label(items), stats = m$stats))
     # (a form of its own: the function's other arguments below it)
     for (fn in names(.special_covered)) {
       it <- item_of(fn)
@@ -795,10 +807,10 @@
     shiny::removeModal()
     if (.args_same_r(it$fn, args, it$args %||% list())) return()
     k <- if (grepl("#", it$path, fixed = TRUE)) as.integer(sub("^.*#", "", it$path)) else 1L
-    p2 <- guarded(.builder_item_write(rv$p, bform$id, it$fn, args, k))
+    p2 <- guarded(card_write(rv$p, bform$id, it, args))
     if (is.null(p2)) return()
+    if (!identical(p2, rv$p)) rv$btouched <- TRUE
     rv$p <- p2
-    rv$btouched <- TRUE
     rv$bver <- rv$bver + 1L
   })
   # the Code tab's lines -> the cards that wrote them (code_jump())
@@ -822,7 +834,7 @@
     if (identical(st$sort, "own")) {
       return(shiny::div(
         class = "small",
-        t("Order: as the sheets say (tables$sort)."), " ",
+        t("Order: the report's own, which the card does not write (plan_sort)."), " ",
         shiny::actionLink("b_sort_reset", t("Use the card's order"))))
     }
     key <- st$key[1L]
@@ -973,8 +985,12 @@
       field_problems(path, attr(now[[path]], "problems"))
       args <- form_item_args(it, now[[path]])
       if (.args_same_r(fn, args, it$args %||% list())) next
-      p2 <- guarded(.builder_item_write(rv$p, bform$id, fn, args, k))
+      p2 <- guarded(card_write(rv$p, bform$id, it, args, fn))
       if (is.null(p2)) next
+      if (identical(p2, rv$p)) {
+        bform$items[[at[1L]]]$args <- args
+        next
+      }
       rv$p <- p2
       rv$btouched <- TRUE
       # (what the card says now: the next edit is told from it)
@@ -995,9 +1011,25 @@
                !identical(.arg_to_r(fresh$args$stack), .arg_to_r(it$args$stack))) ||
             (dots && length(.dots_args(fn, fresh$args)) != length(.dots_args(fn, it$args))) ||
             identical(fn, "plan_nest")) rv$bver <- rv$bver + 1L
+      } else {
+        # (taken away for want of a value: drawn again, saying which)
+        bform$items[[at[1L]]]$present <- FALSE
+        rv$bver <- rv$bver + 1L
       }
     }
   }))
+  # A card's arguments written -- but not a call that would stop for want
+  # of them (.card_missing()): the report's own item goes, and the card stays
+  # on the screen with what was typed, till the study is closed
+  card_write <- function(p, id, it, args, fn = it$fn) {
+    miss <- !is.null(.card_missing(fn, args))
+    held <- bform$pending[[id]] %||% list()
+    held[[it$path %||% fn]] <- if (miss) args
+    bform$pending[[id]] <- held
+    if (!miss) return(.builder_item_write(p, id, fn, args, .path_k(it$path)))
+    bform$added_by[[id]] <- unique(c(bform$added_by[[id]] %||% character(), it$path %||% fn))
+    if (isTRUE(it$present)) .builder_item_revert(p, id, fn, .path_k(it$path)) else p
+  }
   # A card switched on (or added): written with its usual values, or --
   # a verb with none -- written with no argument (`plan_filter()`) and
   # opened to be filled (its fields, or R): adding a card is a change of
@@ -1009,19 +1041,21 @@
     .waiting_take(session)
     id <- bform$id
     shiny::req(!is.null(id), identical(id, bcur()))
-    added <- unique(c(bform$added_by[[id]] %||% character(), it$fn))
+    added <- unique(c(bform$added_by[[id]] %||% character(), it$path %||% it$fn))
     bform$added_by[[id]] <- added
     off <- bform$off_by[[id]] %||% character()
     if (on) {
-      bform$off_by[[id]] <- setdiff(off, it$fn)
+      bform$off_by[[id]] <- setdiff(off, c(it$fn, it$path))
       hier <- length(bform$st$hierarchy) > 0L
       args <- .plan_starter_args(it$fn, bform$st, hier, meta = bform$meta) %||% list()
       # (a card the report's content has already: nothing more to write)
       if (length(args) || !isTRUE(it$present)) {
-        p2 <- guarded(.builder_item_write(rv$p, id, it$fn, args))
+        p2 <- guarded(card_write(rv$p, id, it, args))
         if (is.null(p2)) return()
-        rv$p <- p2
-        rv$btouched <- TRUE
+        if (!identical(p2, rv$p)) {
+          rv$p <- p2
+          rv$btouched <- TRUE
+        }
       }
       bform$just_added <- it$path %||% it$fn
     } else {
@@ -1048,6 +1082,7 @@
     ard_res(NULL)
     bform$added_by <- NULL
     bform$off_by <- NULL
+    bform$pending <- NULL
     bform$undo <- NULL
     bform$just_added <- NULL
   }, ignoreInit = TRUE, priority = 10)
@@ -1063,8 +1098,9 @@
     shiny::req(!is.null(it), isTRUE(it$removable), identical(id, bcur()))
     undo <- list(id = id, fn = it$fn, added = bform$added_by[[id]], off = bform$off_by[[id]],
                  p = NULL)
-    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$fn)
-    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$fn))
+    bform$added_by[[id]] <- setdiff(bform$added_by[[id]] %||% character(), it$path)
+    bform$off_by[[id]] <- unique(c(bform$off_by[[id]] %||% character(), it$path))
+    bform$pending[[id]][[it$path]] <- NULL
     if (isTRUE(it$present) && identical(it$from, "own")) {
       undo$p <- rv$p
       p2 <- if (identical(it$fn, "plan_total")) {
@@ -1131,15 +1167,33 @@
         (!is.null(.part_of(id)) && fn %in% .part_skip)) {
       return(notify(sprintf(t("%s cannot be added here: a card the table has already, or no verb of the plan."), fn)))
     }
-    if (tpl && fn %in% bform$made) {
+    n <- sum(vapply(bform$items, function(it) identical(it$fn, fn), NA))
+    if (tpl && fn %in% bform$made && !n) {
       bform$added_by[[id]] <- unique(c(bform$added_by[[id]] %||% character(), fn))
       bform$off_by[[id]] <- setdiff(bform$off_by[[id]] %||% character(), fn)
       bform$just_added <- fn
       rv$bver <- rv$bver + 1L
       return()
     }
-    card_switch(list(fn = fn, path = fn, present = FALSE), TRUE)
+    card_switch(list(fn = fn, path = if (n) paste0(fn, "#", n + 1L) else fn, present = FALSE), TRUE)
   })
+  shiny::observeEvent(input$b_cell_set, builder_guard({
+    id <- bform$id
+    preset <- input$b_cell_set
+    shiny::req(preset %in% names(cell_presets()), !is.null(id), identical(id, bcur()))
+    .waiting_take(session)
+    miss <- .missing_stats(cell_presets()[[preset]]$template, bform$meta$stats %||% character())
+    p2 <- guarded(add_preset(rv$p, id, preset))
+    shiny::updateSelectInput(session, "b_cell_set", selected = "")
+    if (is.null(p2)) return()
+    rv$p <- p2
+    rv$btouched <- TRUE
+    rv$bver <- rv$bver + 1L
+    if (length(miss) && !is.null(bform$meta)) {
+      notify(sprintf(t("The ARD has no %s: add it to the ARD code, or edit the template."),
+                     paste(miss, collapse = ", ")), "warning")
+    }
+  }))
   # the columns changed: the rows' candidates made again (a key taken out
   # of cols offered to the rows; one put in cols no more -- one column is
   # in cols or in rows, not both)
@@ -1156,10 +1210,9 @@
     m <- shiny::isolate(bform$meta)
     shiny::req(!is.null(st), !is.null(m))
     hier <- length(st$hierarchy) > 0L
-    tb <- .rows_for(shiny::isolate(rv$p), "tables", shiny::isolate(bform$id))
-    sk <- .stack_keys(tb$stack[1L], tb$stack_nest[1L])
-    base <- .layer_choices(names(m$keys), ks, st$variables$variable, hier,
-                           tb$stack[1L], tb$stack_nest[1L])
+    nz <- .builder_args(shiny::isolate(builder_items(rv$p, bform$id, m)), "normalize_ard")
+    sk <- .stack_keys(nz)
+    base <- .layer_choices(names(m$keys), ks, st$variables$variable, hier, nz)
     sel0 <- shiny::isolate(input[[bid("layers")]]) %||% (if (hier) st$row_keys else st$layers)
     # (a hierarchy's levels stay: they are the analysis's)
     sel <- setdiff(sel0, setdiff(ks, if (hier) st$hierarchy))
@@ -1212,14 +1265,22 @@
     e <- if (length(e) != 1L || is.na(e) || !nzchar(trimws(e))) NA_character_ else trimws(e)
     # (the field's own echo: the text it was given, word for word)
     old <- .filter_where_text(it$args$where) %||% NA_character_
-    if (identical(e, trimws(old))) return()
+    if (identical(e, trimws(old))) {
+      filter_of$said <- list(bform$id, e)
+      return()
+    }
+    # (no condition counts once the field has shown the one there is: before
+    # it has its value, a new drawing says none -- and the card, taken away
+    # for want of one, would be drawn again without it)
+    if (is.na(e) && !identical(filter_of$said, list(bform$id, trimws(old)))) return()
     args <- it$args %||% list()
     # (a condition that was a map, or none before, is a map again when the rows fit one: R/where_map.R)
     args$where <- if (is.na(e)) NULL else .where_value_write(e, it$args$where)
-    p2 <- guarded(.builder_item_write(rv$p, bform$id, "plan_filter", args))
+    p2 <- guarded(card_write(rv$p, bform$id, it, args))
     if (is.null(p2)) return()
+    if (!identical(p2, rv$p)) rv$btouched <- TRUE
     rv$p <- p2
-    rv$btouched <- TRUE
+    filter_of$said <- list(bform$id, e)
     bform$filter_where <- e
     bform$hidden <- .hidden_vars_read(e)
     fresh <- .builder_item_at(tryCatch(builder_items(p2, bform$id, bform$meta), error = function(e) list()),
@@ -1229,6 +1290,9 @@
       bform$items[[at[1L]]][c("args", "own_args", "from", "arg_from", "below", "revert", "present")] <-
         fresh[c("args", "own_args", "from", "arg_from", "below", "revert", "present")]
       if (!was_present || !identical(fresh$from, it$from)) rv$bver <- rv$bver + 1L
+    } else if (isTRUE(it$present)) {
+      bform$items[[at[1L]]]$present <- FALSE
+      rv$bver <- rv$bver + 1L
     }
   }))
   # plan_levels(.drop_empty = ): a variable's values with no record hidden

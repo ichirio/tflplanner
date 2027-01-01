@@ -6,22 +6,30 @@
 # analysis variables (values of variable, not columns), with the keys a
 # stack adds -- subgroup, subgroup_level, though the ARD read has not got
 # them yet -- and the block of the analysis variables (".variable")
-.layer_choices <- function(keys, cols, vars, hier = FALSE, stack = NA, nest = NA) {
+.layer_choices <- function(keys, cols, vars, hier = FALSE, normalize = NULL) {
   keys <- keys %||% character()
   if (hier) return(setdiff(keys, cols))
-  unique(c(setdiff(keys, c(cols, vars)), .stack_keys(stack, nest), ".variable"))
+  unique(c(setdiff(keys, c(cols, vars)), .stack_keys(normalize), ".variable"))
 }
 
-# The keys normalize_ard()'s stack adds (tables$stack "subgroup = ALL, SEX
-# | ..."): each name and its _level, and its _outer when the stack nests
-# (tables$stack_nest TRUE); none for no stack
-.stack_keys <- function(stack, nest = NA) {
-  if (.is_blank(stack)) return(character())
-  part <- trimws(strsplit(stack, "|", fixed = TRUE)[[1L]])
-  nm <- ifelse(grepl("=", part, fixed = TRUE), trimws(sub("=.*$", "", part)), "subgroup")
-  nm <- unique(nm[nzchar(nm)])
-  nested <- !.is_blank(nest) && isTRUE(as.logical(toupper(trimws(nest))))
-  unlist(lapply(nm, function(n) c(n, if (nested) paste0(n, "_outer"), paste0(n, "_level"))))
+# The keys normalize_ard()'s `stack` adds (`normalize`, its arguments): each
+# name and its _level, and its _outer when the stack nests; none for no stack
+.stack_keys <- function(normalize) {
+  nested <- isTRUE(normalize$stack_nest)
+  as.character(unlist(lapply(names(normalize$stack), function(n)
+    c(n, if (nested) paste0(n, "_outer"), paste0(n, "_level")))))
+}
+
+# The variable the report's pages go by (plan_paginate_rows(page_by = )); none:
+# character()
+.page_by_of <- function(p, id) {
+  as.character(unlist(.builder_args(builder_items(p, id), "plan_paginate_rows")$page_by))
+}
+
+# The heading of the Total column the items make (plan_total()); NA for none
+.total_label <- function(items) {
+  a <- .builder_args(items, "plan_total")
+  if (is.null(a)) NA_character_ else as.character(a$label %||% "Total")
 }
 
 # A summary table's row text (tables$label): ".label" (blank: what

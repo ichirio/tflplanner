@@ -121,7 +121,7 @@ copy_company_cells <- function(x, keys = NULL) {
 #' @return `study_setup_text()`: the text or `NA`; `set_study_setup_text()`:
 #'   the `tflplanner`.
 #' @examples
-#' x <- set_study_setup_text(new_planner(), "library(dplyr)")
+#' x <- set_study_setup_text(new_planner(series = "tflspec_v1"), "library(dplyr)")
 #' study_setup_text(x)
 #' @export
 study_setup_text <- function(x) {

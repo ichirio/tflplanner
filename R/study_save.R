@@ -86,6 +86,7 @@ print.rtfstudy <- function(x, ...) {
 #' @export
 save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
+  if (is.null(study$planner$spec)) stop("The planner has no study definition: make it with new_planner() or open_study().", call. = FALSE)
   .save_study(study, home, base, match.arg(spec), fill_widths)
 }
 
@@ -114,26 +115,32 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .check_spec_read(study)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
-  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
+  p <- .study_field_tokens_out(study$planner)
   study$planner <- p
   study$held <- study$unwritten <- NULL
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
+  p <- .spec_put_study(p, meta)
+  # (a study.yml that is written anyway says the study's two places too)
+  if (!identical(p$spec$text[[.study_file()]], .study_yml_lines(file.path(root, .study_file())))) {
+    p$spec <- .study_places(p$spec)
+  }
+  study$planner <- p
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(root)
   # (an import's was read with the copy it brings, `first`)
-  if (is.null(first)) study$planner <- p <- .view_of_copy(p, meta, root)
+  if (is.null(first)) study$planner <- p <- .view_of_copy(p, root)
   # (what it found of each program, for what is written below)
   looked <- NULL
   if (hold) {
-    study <- .hold_back(study, meta)
+    study <- .hold_back(study)
     looked <- study$looked
     study$looked <- NULL
     p <- study$planner
   }
   lay <- study_layout()
-  progs <- vapply(p$outputs$output_id, function(id)
+  progs <- vapply(output_ids(p), function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,
   # or one another report's, stops the save)
@@ -275,6 +282,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .save_step("committed")
   if (.journal_mine(root, job, stamp)) .journal_done(root, job)
   .set_config("last_study", study$meta$study_id, home)
+  .rv_write_file(.rv_made(study$planner$spec))
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
   study$ard_problem <- ard_problem
@@ -295,14 +303,14 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 }
 
 # Are the programs of two planners the same, for all .program_due() asks of
-# them: all of the view, and of the spec all but the save's records (its texts,
+# them: all of the rows, and of the spec all but the save's records (its texts,
 # its stamps, where the study is)
 .same_for_programs <- function(a, b) {
   if (is.null(a) || is.null(b)) return(FALSE)
   view <- function(p) {
     sp <- p$spec
     if (!is.null(sp)) {
-      sp <- sp[c("base", "where", "outputs", "study")]
+      sp <- sp[c("where", "outputs", "study", "copy")]
       sp$study$dir <- NULL
       sp$study$study[c("created", "updated", "tflplanner")] <- NULL
     }
@@ -319,8 +327,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 # a shared thing changed for (a set, a dataset, a code list, a setting, a template).
 # (attribute `due`: what .program_due() said of each)
 .programs_refused <- function(p, root, ids = all) {
-  # safe: a planner with no spec (a state of an earlier form) has its list of reports in the view alone
-  all <- p$outputs$output_id
+  # safe: only which reports there are is read
+  all <- output_ids(p)
   due <- list()
   why <- lapply(stats::setNames(nm = intersect(ids, all)), function(id) tryCatch({
     x <- .program_due(p, id, root)
@@ -331,20 +339,16 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   structure(Filter(Negate(is.null), why), due = due)
 }
 
-# The study, its spec in step with its view (`meta`: the fields it is saved with),
-# with each changed report whose program cannot be written as its file has it (one
+# The study with each changed report whose program cannot be written as its file has it (one
 # that is new: without it), so that the others are saved.
 # `held`: list(why = the errors, by the reports' ids; units, ids, renamed = what
 # was held, for .put_units()).  When the error is not of a changed report alone,
 # or nothing else changed, the save stops with it.
 # `unwritten`: the errors of the reports whose program cannot be written as their
 # files are either: no doing of this save, so their programs stay as they are
-.hold_back <- function(study, meta) {
+.hold_back <- function(study) {
   root <- study$path
-  p <- .spec_in_step(study$planner, meta)
-  sp <- p$spec
-  # (one with no spec yet is written whole, .save_yaml_spec())
-  if (!is.null(study$planner$spec$base)) study$planner <- p
+  p <- study$planner
   why <- .programs_refused(p, root)
   if (!length(why)) {
     study$looked <- list(p = p, due = attr(why, "due"))
@@ -354,7 +358,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   on_file <- tryCatch(.spec_load(root), error = function(e) stop(why[[1L]]))
   file_meta <- .read_meta(root)
   there <- tryCatch(.study_units(list(meta = file_meta), on_file), error = function(e) stop(why[[1L]]))
-  now <- .study_units(study, sp)
+  now <- .study_units(study)
   renamed <- .renames(p)
   changed <- .changed_units(there, now)
   whole <- .unit_wholes(c(paste0("report:", names(why)), changed), renamed)
@@ -362,7 +366,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (the error says whose it is)
   refuse <- function(i) stop(`[[<-`(why[[i]], "refused_report", names(why)[i]))
   if (length(k) && setequal(k, changed) && !length(unlist(.other_edits(p)))) refuse(1L)
-  study$unwritten <- why[names(why) %in% names(.programs_refused(.planner_of_spec(on_file, file_meta[.study_fields()]), root, names(why)))]
+  study$unwritten <- why[names(why) %in% names(.programs_refused(.view_of_copy(.planner_with(on_file), root), root, names(why)))]
   # (a report with no change of its own, written as the files are: refused for a
   # shared thing changed here)
   shared <- !whole[seq_along(why)] %in% whole[-seq_along(why)] & !names(why) %in% names(study$unwritten)
@@ -412,8 +416,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 
 # The sentences, by kind (the English is the key of inst/i18n/strings/)
 .program_name_templates <- c(
-  reserved = "Report %s: the program %s is the name of a file tflplanner writes itself. Give the report another `program` on the report sheet.",
-  duplicate = "Reports %s and %s share the program %s (names that differ only in case are one file). Give each its own `program` on the report sheet.",
+  reserved = "Report %s: the program %s is the name of a file tflplanner writes itself. Give the report another program name (step 4 page, File names).",
+  duplicate = "Reports %s and %s share the program %s (names that differ only in case are one file). Give each its own program name (step 4 page, File names).",
   ard_reserved = "The ARD program of the output ID %s would be %s, the name of a file tflplanner writes itself. Use another output ID.",
   ard_duplicate = "The output IDs %s and %s make the same ARD program %s (names that differ only in case are one file). Use output IDs whose ARD programs differ.")
 
@@ -430,7 +434,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   ard_duplicate = c("_tflplanner", "output_id"))
 
 .program_name_problems <- function(p) {
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   ids <- ids[!is.na(ids) & nzchar(ids)]
   prog <- vapply(ids, function(id)
     tryCatch(report_info(p, id)$program, error = function(e) NA_character_), "")

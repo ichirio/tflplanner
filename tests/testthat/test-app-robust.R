@@ -9,10 +9,9 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
     output_id = "T1", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
-    "analyses")
+    dataset = "ADSL", variables = "AGE"))
   new_study("S1", planner = p)
 }
 
@@ -355,17 +354,6 @@ test_that("a table with no ARD says so, and offers the one Preview", {
   })
 })
 
-test_that("analyses of an output that is not a report are pointed out", {
-  local_home()
-  p <- new_planner()
-  p <- set_ard_rows(p, "analyses", "T-X", data.frame(
-    analysis_id = "AGE", method = "continuous", variables = "AGE"))
-  new_study("O1", planner = p)
-  shiny::testServer(server_for("O1"), {
-    expect_match(output$ard_check$html, "T-X: analyses of no report yet")
-  })
-})
-
 test_that("a new study's ID is checked against the folders already there", {
   local_home()
   two_studies()
@@ -390,13 +378,13 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     # (a template report's too: each step's part in each tab -- #1290)
     expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
-  # the table: the sheets in SPEC, the preview in Result, the builder beside
+  # the table: what the ARD says in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
   pane <- function(v) as.character(Filter(function(x) identical(x$attribs[["data-value"]], v),
                                           panes)[[1L]])
-  expect_true(grepl("hot_columns", pane("spec"), fixed = TRUE))
-  # (the table's roles are the builder's cards alone)
-  expect_false(grepl("hot_tables|assist_tables", pane("spec")))
+  expect_true(grepl('id="assist"', pane("spec"), fixed = TRUE))
+  # (a table's definition is the builder's cards alone: no sheet's grid)
+  expect_false(grepl("rhandsontable|table_sheet", pane("spec")))
   expect_true(grepl("builder_preview", pane("result"), fixed = TRUE))
   expect_true(grepl("program_table", pane("code"), fixed = TRUE))
   expect_false(grepl("builder_form", pane("spec"), fixed = TRUE))
@@ -467,26 +455,24 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
 })
 
 test_that("the page sample puts a report's lines over the study defaults", {
-  p <- new_planner()
-  p <- set_sheet_rows(p, "header", NA, data.frame(
-    line = c("1", "2"), left = c("Company", "Protocol: {STUDY_ID}"),
-    right = c("DRAFT", "Page {PAGE} of {TOTAL_PAGES}")))
-  p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "header", "T1", data.frame(line = "3", center = "Table 1"))
+  # (the study's defaults are its series' standard page)
+  p <- add_output(new_planner(), "T1")
+  p <- .pgs_set_line(p, "T1", "header", "3", center = "A line of T1")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
-  expect_match(h, "Protocol: S-01")
+  expect_match(h, "PROTOCOL: S-01")
   expect_match(h, "Page 1 of N")
-  expect_match(h, "Table 1")
-  expect_true(regexpr("Company", h) < regexpr("Table 1", h))
+  expect_match(h, "A line of T1")
+  expect_true(regexpr("Sample Pharma", h) > 0L)
+  expect_true(regexpr("Sample Pharma", h) < regexpr("A line of T1", h))
   expect_match(h, "BODY")
 })
 
 test_that("the page sample leaves out a title line that is only {PAGE_HEADING}", {
   p <- new_planner()
   p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "titles", "T1", data.frame(
-    line = c("1", "2", "3"), center = c("Table 1", NA, "Pop"),
-    left = c(NA, "{PAGE_HEADING}", NA)))
+  p <- .pgs_set_line(p, "T1", "titles", "1", center = "Table 1")
+  p <- .pgs_set_line(p, "T1", "titles", "2", left = "{PAGE_HEADING}")
+  p <- .pgs_set_line(p, "T1", "titles", "3", center = "Pop")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
   expect_false(grepl("PAGE_HEADING", h, fixed = TRUE))
   expect_equal(lengths(regmatches(h, gregexpr("rp-page-line title", h, fixed = TRUE))), 2L)
@@ -689,12 +675,13 @@ test_that("a copy of the sample is listed at once with its results; no run is st
   })
 })
 
-test_that("step 3: the page's sheets on the left, Result first, SPEC read only", {
+test_that("step 3: the page's form on the left, Result first, SPEC read only", {
   ui <- as.character(app_ui())
-  # the sheets are the input (left), not a tab of the right
-  i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
+  # the form is the input (left), with no sheet's grid under it
+  i_form <- regexpr('id="page_form"', ui, fixed = TRUE)
   i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
-  expect_true(i_sheet > 0 && i_tabs > i_sheet)
+  expect_true(i_form > 0 && i_tabs > i_form)
+  expect_no_match(ui, "page_sheet", fixed = TRUE)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
   expect_match(ui, "rp-page-wrap", fixed = TRUE)
@@ -880,8 +867,8 @@ test_that("a study opened has its first report open at once, before the page's c
     # (the page as it starts, its chooser not filled yet: no choice)
     session$setInputs(target = .no_rows, nav = "study", step = "data")
     expect_identical(now(), first)
-    # (every row chosen: no report)
-    session$setInputs(target = .all_rows)
+    # (the study standard chosen: no report)
+    session$setInputs(target = .default_rows)
     expect_null(now())
     expect_identical(output$report_kind, "")
     session$setInputs(studies_rows_selected = 1L)
@@ -895,10 +882,10 @@ test_that("a study opened has its first report open at once, before the page's c
     # a chooser still empty is no choice
     session$setInputs(target = "")
     expect_identical(now(), first)
-    # what the page says after that is one: the report, then every row
+    # what the page says after that is one: the report, then the study standard
     session$setInputs(target = first)
     expect_identical(now(), first)
-    session$setInputs(target = .all_rows)
+    session$setInputs(target = .default_rows)
     expect_null(now())
     # the open report gone from the study: the first one, at once
     second <- output_ids(s$planner)[2L]

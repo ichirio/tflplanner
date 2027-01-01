@@ -40,7 +40,7 @@ test_that("an analysis's edit stays when something else of the study changes bef
     rv$p <- set_study_token(rv$p, "ZZTOK", "v1")
     session$elapse(500)
     expect_true(still(output, n))
-    rv$p <- .set_report_info_spec(rv$p, "T-14-1-4", "OUTPUT_LABEL", "Another label")
+    rv$p <- .set_report_info(rv$p, "T-14-1-4", "OUTPUT_LABEL", "Another label")
     session$elapse(500)
     expect_true(still(output, n))
     rv$p <- set_page_arg(rv$p, "T-14-1-3", "rtf_page", "margin_left_in", "0.7")
@@ -73,7 +73,7 @@ test_that("the analysis form follows what is its own: another analysis, another 
     a <- rv$p$ard$analyses
     r <- a[a$output_id %in% "T-14-1-2" & a$analysis_id %in% "DISP", , drop = FALSE]
     r$analysis_id <- "ZZNEW"
-    rv$p$ard$analyses <- rbind(a, r)
+    rv$p <- set_ard_rows(rv$p, "analyses", "", rbind(a, r))
     session$elapse(500)
     expect_gt(an_form(output)$n, n)
     # a dataset more in the catalog (the data field's choices)
@@ -81,7 +81,7 @@ test_that("the analysis form follows what is its own: another analysis, another 
     d <- rv$p$ard$datasets
     d[nrow(d) + 1L, ] <- NA
     d$dataset[nrow(d)] <- "ADNEW"
-    rv$p$ard$datasets <- d
+    rv$p <- set_ard_rows(rv$p, "datasets", "", d)
     session$elapse(500)
     expect_gt(an_form(output)$n, n)
     # the sheet's grid changed the row: the form asks to be drawn

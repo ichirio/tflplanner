@@ -52,7 +52,7 @@
   move <- function(by) {
     id <- current()
     if (is.null(id)) return()
-    ids <- rv$p$outputs$output_id
+    ids <- output_ids(rv$p)
     i <- match(id, ids)
     j <- i + by
     if (is.na(i) || j < 1L || j > length(ids)) return()
@@ -65,7 +65,7 @@
   # the whole list in its ids' order, asked first (the order is the order
   # the reports are made in)
   shiny::observeEvent(input$sort_ids, {
-    ids <- rv$p$outputs$output_id
+    ids <- output_ids(rv$p)
     moved <- sum(ids != .natural_order(ids))
     if (!moved) {
       notify(t("The reports are in their ids' order already."))
@@ -191,7 +191,7 @@
     f <- f[f$folder == lay[[data_pill()]] &
              tolower(tools::file_ext(f$file)) %in% .data_exts, , drop = FALSE]
     rel <- file.path(f$folder, f$file)
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     bare <- rel[!rel %in% d$path & !.dataset_name(f$file) %in% d$dataset]
     cl <- catalog_name_clashes(rv$p, data_files())
     cl <- cl[cl$dataset %in% .dataset_name(f$file), , drop = FALSE]

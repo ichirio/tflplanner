@@ -50,52 +50,87 @@ test_that("ard_meta() reads the rework, and a hierarchy", {
   expect_equal(nrow(a$variables), 0)
 })
 
-test_that("fill_variables() and fill_tables() fill from the metadata", {
+test_that("fill_variables() fills from the metadata", {
   skip_on_cran()
   m <- ard_meta(dm_ard())
   p <- add_output(new_planner(), "DM")
   p <- fill_variables(p, "DM", m)
   expect_equal(attr(p, "changed"), 4L)
   v <- sheet_rows(p, "variables", "DM")
-  expect_equal(v$variable, c("TRT01A", "AGE", "AGEGR1", "SEX"))
-  expect_equal(v$order, c(NA, "1", "2", "3"))
-  expect_equal(v$levels[4], "F | M")
+  expect_setequal(v$variable, c("TRT01A", "AGE", "AGEGR1", "SEX"))
+  expect_equal(v$order[match(c("TRT01A", "AGE", "AGEGR1", "SEX"), v$variable)], c(NA, "1", "2", "3"))
+  expect_equal(v$levels[v$variable == "SEX"], "F | M")
 
   # rows already there keep what they say; only blanks are filled
-  p$sheets$variables$levels[4] <- "M | F"
-  p$sheets$variables$label[2] <- NA
+  lv <- .builder_args(builder_items(p, "DM", m), "plan_levels")
+  lv$SEX <- list("M", "F")
+  p <- .builder_item_write(p, "DM", "plan_levels", lv)
   p <- fill_variables(p, "DM", m)
   expect_equal(attr(p, "changed"), 0L)
-  expect_equal(sheet_rows(p, "variables", "DM")$levels[4], "M | F")
-
-  p <- fill_tables(p, "DM", m)
-  t <- sheet_rows(p, "tables", "DM")
-  expect_equal(c(t$cols, t$rows), c("TRT01A", "group = variable"))
+  v <- sheet_rows(p, "variables", "DM")
+  expect_equal(v$levels[v$variable == "SEX"], "M | F")
 
   a <- ard_meta(data = ae_data())
-  q <- fill_tables(add_output(new_planner(), "AE"), "AE", a)
-  t <- sheet_rows(q, "tables", "AE")
-  expect_equal(c(t$cols, t$rows, t$label),
-               c("TRTA", "group1 = AEBODSYS", "label = AEDECOD"))
+  q <- add_output(new_planner(), "AE")
   q <- fill_variables(q, "AE", a)
   expect_equal(sheet_rows(q, "variables", "AE")$variable, "TRTA")
+})
+
+test_that("a preset changes only its own part of the header and of rows with conditions", {
+  p <- add_output(new_planner(), "DM")
+  item <- function(p, fn) Filter(function(it) identical(it$fn, fn), .spec_output(p, "DM")$content)[[1L]]$args
+  p <- .builder_item_write(p, "DM", "plan_col_header",
+                           list(values = list(n = "SAF"), header_sep = "__", col_header_align = "center"))
+  p <- add_preset(p, "DM", "Arm (N=n) n (%)")
+  h <- item(p, "plan_col_header")
+  expect_identical(h[c("values", "header_sep", "col_header_align")],
+                   list(values = list(n = "SAF"), header_sep = "__", col_header_align = "center"))
+  expect_length(h$header, 2L)
+
+  p <- .builder_item_write(p, "DM", "plan_cells", list(continuous = tflspec::tfl_call(
+    "cell_rows", list(n = "{N}", "Mean (SD)" = "{mean} ({sd})"))))
+  p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
+  ct <- item(p, "plan_cells")$continuous
+  expect_s3_class(ct, "tfl_call")
+  expect_identical(ct$fn, "cell_rows")
+  expect_setequal(names(ct$args), c("n", "Mean (SD)", "Median", "Min, Max"))
+})
+
+test_that("a preset's rows don't take the place of a format with no row name", {
+  p <- add_output(new_planner(), "DM")
+  p <- .builder_item_write(p, "DM", "plan_cells", list(continuous = "{mean} ({sd})"))
+  expect_error(add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max"),
+               "^continuous has a format without a row name")
+})
+
+test_that("fill_variables() leaves a heading written as an argument of its own", {
+  skip_on_cran()
+  m <- ard_meta(dm_ard())
+  m$variables$label[m$variables$variable == "AGE"] <- "Age"
+  p <- add_output(new_planner(), "DM")
+  p <- .builder_item_write(p, "DM", "plan_labels", list(AGE = "Age (years)"))
+  p <- fill_variables(p, "DM", m)
+  v <- builder_read(p, "DM")$variables
+  expect_identical(v$label[v$variable == "AGE"], "Age (years)")
 })
 
 test_that("presets add cells and replace the column header", {
   p <- add_output(new_planner(), "DM")
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
   p <- add_preset(p, "DM", "Categorical: n (%)", variable = "SEX")
-  c <- sheet_rows(p, "cells", "DM")
-  expect_equal(c$row[1:4], c("n", "Mean (SD)", "Median", "Min, Max"))
-  expect_equal(c$variable[5], "SEX")
+  pc <- function(p) Filter(function(it) identical(it$fn, "plan_cells"), .spec_output(p, "DM")$content)[[1L]]$args
+  expect_equal(names(pc(p)$continuous), c("n", "Mean (SD)", "Median", "Min, Max"))
+  # a preset with no row names: the variable's one template, as the builder writes it
+  expect_identical(pc(p)$SEX, "{n:.0f} ({p:.1f%})")
   # the same preset twice does not duplicate its rows
   p <- add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max")
-  expect_equal(nrow(sheet_rows(p, "cells", "DM")), 5)
+  expect_equal(length(pc(p)$continuous), 4L)
 
+  # a header preset replaces the report's header whole
   p <- add_preset(p, "DM", "Arm / (N=n)")
   p <- add_preset(p, "DM", "Arm (N=n) n (%)")
-  h <- sheet_rows(p, "col_header", "DM")
-  expect_equal(nrow(h), 2)
+  ch <- Filter(function(it) identical(it$fn, "plan_col_header"), .spec_output(p, "DM")$content)
+  expect_length(ch[[1L]]$args$header, 2L)
   expect_error(add_preset(p, "DM", "nope"), "No preset")
 
   expect_equal(.missing_stats("{median} ({p25}, {p75})", c("median")),
@@ -103,16 +138,15 @@ test_that("presets add cells and replace the column header", {
 })
 
 test_that("a report inherits the defaults it has no row for", {
-  p <- add_output(new_planner(), "DM")
-  p$sheets$header <- .normalize_sheet(data.frame(
-    output_id = c(NA, NA, "DM"), line = c("1", "2", "2"),
-    left = c("Sponsor", "Protocol", "DM protocol")), "header")
-  i <- inherited_rows(p, "header", "DM")
-  expect_equal(i$left, "Sponsor")
-  p$sheets$col_header <- .normalize_sheet(data.frame(
-    output_id = c(NA, "DM"), line = "1", cols = ".values",
-    text = c("{col}", "x")), "col_header")
-  expect_equal(nrow(inherited_rows(p, "col_header", "DM")), 0)
+  local_home()
+  s <- new_study("INH", planner = add_output(new_planner(), "DM", type = "table"))
+  pg <- .style_page_get(s$path, test_series, "page_standard")
+  pg$header <- list(first = list(list(left = "Sponsor"), list(left = "Protocol")))
+  .style_page_set(s$path, test_series, "page_standard", pg)
+  p <- open_study("INH")$planner
+  expect_identical(inherited_rows(p, "header", "DM")$left, c("Sponsor", "Protocol"))
+  p <- .pgs_set_line(p, "DM", "header", "first:2", left = "DM protocol")
+  expect_identical(inherited_rows(p, "header", "DM")$left, "Sponsor")
 })
 
 test_that("fetch_ard() runs the data part from the study folder", {
@@ -143,7 +177,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
   adsl$SEX <- factor(adsl$SEX, levels = c("M", "F"))
   attr(adsl$SEX, "label") <- "Sex at birth"
   saveRDS(adsl, file.path(s$path, "data", "adam", "adsl.rds"))
-  s$planner$outputs$process_code <- NA
+  s$planner <- set_report_process_code(s$planner, "DM", NA)
   s$planner <- set_step_code(s$planner, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
@@ -155,13 +189,13 @@ test_that("fetch_ard() runs the data part from the study folder", {
   expect_equal(m$variables$levels, "M | F")                # the factor
   expect_equal(m$variables$label, "Sex at birth")
 
-  s$planner$outputs$process_code <- "data <- stop('rework failed')"
+  s$planner <- set_report_process_code(s$planner, "DM", "data <- stop('rework failed')")
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "ard")
   expect_match(m$error, "rework failed")
   expect_equal(m$variables$variable, "SEX")
   # a Rework that leaves no `data` is the error, as the program says it
-  s$planner$outputs$process_code <- "ard <- ard"
+  s$planner <- set_report_process_code(s$planner, "DM", "ard <- ard")
   m <- fetch_ard(s, "DM")
   expect_match(m$error, "the data.steps leave no `data`", fixed = TRUE)
   expect_match(m$error, "tflplanner: the definition of DM does not hold: ", fixed = TRUE)

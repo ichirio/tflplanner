@@ -50,7 +50,7 @@ test_that("Copy with no report chosen says to choose one and asks for no ID", {
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", target = .all_rows, copy = 1)
+    session$setInputs(nav = "outputs", target = .default_rows, copy = 1)
     expect_identical(note_texts(shown), "Choose a report")
     expect_identical(shown$notes[[1L]]$type, "warning")
     expect_length(shown$modals, 0L)
@@ -81,14 +81,14 @@ test_that("Copy or Rename to an ID the TOC plans says what of the plan is kept, 
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    p <- .spec_in_step(rv$p)
+    p <- rv$p
     rv$p <- .spec_set_toc(p, c(.toc_entries(p), list(`T-9` = list(id = "T-9", kind = "table", label = "Planned"))))
     session$setInputs(nav = "outputs", target = "T-2", copy = 1)
     session$setInputs(modal_id = "T-9", copy_ok = 1)
     expect_identical(rv$p$outputs$description[ids(rv$p) == "T-9"], "Planned")
     expect_identical(note_texts(shown)[length(shown$notes)], "T-9 keeps its planned title.")
     # (a new name, too)
-    p <- .spec_in_step(rv$p)
+    p <- rv$p
     rv$p <- .spec_set_toc(p, c(.toc_entries(p), list(`T-8` = list(id = "T-8", kind = "table", label = "Planned 8"))))
     session$setInputs(target = "T-1", rename = 1)
     session$setInputs(modal_id = "T-8", rename_ok = 1)
@@ -121,7 +121,7 @@ test_that("Rename asks for the new ID, and the report keeps its place and its co
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", target = .all_rows, rename = 1)
+    session$setInputs(nav = "outputs", target = .default_rows, rename = 1)
     expect_identical(note_texts(shown), "Choose a report")
     session$setInputs(target = "T-2", rename = 2)
     expect_match(last_modal(shown), "Rename T-2", fixed = TRUE)
@@ -153,7 +153,7 @@ test_that("Delete asks first, names the report, and removes it only on OK", {
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
-    session$setInputs(nav = "outputs", target = .all_rows, remove = 1)
+    session$setInputs(nav = "outputs", target = .default_rows, remove = 1)
     expect_identical(note_texts(shown), "Choose a report")
     expect_length(shown$modals, 0L)
     session$setInputs(target = "T-2", remove = 2)
@@ -171,7 +171,7 @@ test_that("Delete warns of the figures that read the table's ARD", {
   local_home()
   p <- add_output(new_planner(), "T-1", at = "end")
   p <- add_output(p, "F-1", type = "figure", at = "end")
-  p$sheets$report$ard_source <- ifelse(p$sheets$report$output_id == "F-1", "table:T-1", NA)
+  p <- set_fig_ard_source(p, "F-1", "table:T-1")
   new_study("FT", planner = p)
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
@@ -189,7 +189,7 @@ test_that("the up and down arrows move the chosen report one place, and stop at 
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
     # no report chosen: nothing moves
-    session$setInputs(nav = "outputs", target = .all_rows, up = 1, down = 1)
+    session$setInputs(nav = "outputs", target = .default_rows, up = 1, down = 1)
     expect_identical(ids(rv$p), c("T-1", "T-2", "T-3"))
     session$setInputs(target = "T-2", up = 2)
     expect_identical(ids(rv$p), c("T-2", "T-1", "T-3"))

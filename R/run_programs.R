@@ -7,18 +7,18 @@
 # The programs of a run that are not what the SPEC on file gives: a list of
 # list(file, code, state, def, id: its report's, NULL for a shared one).
 # Looked at are, of the reports `ids`, the ARD program and, with `tfl`, the
-# report's own; with `batch`, what an official run runs them by; the study's
-# setup and helpers.  `study`: as on file.
+# report's own; with `batch`, what an official run runs them by; with `shared`,
+# the study's setup and helpers.  `study`: as on file.
 # state: "missing", "generated" (made from an earlier definition), or for one
 # edited by hand "kept" (the SPEC has not changed for it since it was
 # written), "changed", or "unknown" (that cannot be told); "unwritten": the
 # SPEC gives no program (its code stops; `why`).
 # Attribute `problem`: why the ARD definition makes no program, or NULL.
-.programs_behind <- function(study, ids, tfl = TRUE, batch = FALSE) {
-  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
+.programs_behind <- function(study, ids, tfl = TRUE, batch = FALSE, shared = TRUE) {
+  p <- .study_field_tokens_out(study$planner)
   root <- study$path
   lay <- study_layout()
-  ids <- intersect(ids, p$outputs$output_id)
+  ids <- intersect(ids, output_ids(p))
   behind <- list()
   ard_of <- stats::setNames(ids, vapply(ids, .ard_prog_name, ""))
   look <- function(code, f, state = .ard_program_state(code, f), def = NULL, id = NULL) {
@@ -44,13 +44,15 @@
     }
     ard <- .save_ard(p, root, ids = ids, look = look)
     if (batch) .save_batch_programs(p, root, look = look)
-    si <- .study_setup_inputs(p, spec = attr(ard, "spec"))
-    f <- file.path(root, .study_setup_path())
-    # (one of an earlier form is the save's to split or keep)
-    if (!file.exists(f) || !.is_old_setup(f)) {
-      look(study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup), f)
+    if (shared) {
+      si <- .study_setup_inputs(p, spec = attr(ard, "spec"))
+      f <- file.path(root, .study_setup_path())
+      # (one of an earlier form is the save's to split or keep)
+      if (!file.exists(f) || !.is_old_setup(f)) {
+        look(study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup), f)
+      }
+      look(study_helpers_code(), file.path(root, .study_helpers_path()))
     }
-    look(study_helpers_code(), file.path(root, .study_helpers_path()))
   })
   attr(behind, "problem") <- if (any(ids %in% .ard_report_ids(p))) attr(ard, "problem")
   behind
@@ -91,7 +93,6 @@
   if (any(diff$status != "same")) stop(.spec_changed_condition(diff))
   # (its reports' own files too, as when it is opened)
   s <- .spec_attach(.study_from_state(st))
-  s$planner <- .move_heading_rows(s$planner)
   s
 }
 

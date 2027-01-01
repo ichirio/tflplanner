@@ -7,46 +7,44 @@ test_that("one report's row edited: only that report's definition md5 moves", {
   a0 <- .program_def_md5(p, "T-A")
   b0 <- .program_def_md5(p, "T-B")
   q <- p
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "A edited"
+  q <- .set_report_label(q, "T-A", "A edited")
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
   expect_identical(.program_def_md5(q, "T-B"), b0)
   # (a sheet's row of T-A too)
-  r <- set_sheet_rows(q, "tables", "T-A", data.frame(cols = "TRT01A", rows = "group = variable"))
+  r <- .spec_set_item(q, "T-A", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   expect_identical(.program_def_md5(r, "T-B"), b0)
 })
 
 test_that("a report added before another, or a row added to one, leaves the others' definition md5s (#1203)", {
   p <- add_output(add_output(new_planner(), "T-A", description = "A", type = "table"),
                   "T-B", description = "B", type = "table")
-  p <- set_sheet_rows(p, "tables", "T-B", data.frame(cols = "TRT01A", rows = "group = variable"))
+  one <- list(cols = "TRT01A", rows = list(group = "variable"))
+  p <- .spec_set_item(p, "T-B", "table_plan", one)
   b0 <- .program_def_md5(p, "T-B")
   # (T-B's rows move down in the report list and in the sheet)
-  q <- add_output(p, "T-0", description = "0", type = "table")
-  q$outputs <- q$outputs[match(c("T-0", "T-A", "T-B"), q$outputs$output_id), , drop = FALSE]
-  q <- set_sheet_rows(q, "tables", "T-0", data.frame(cols = "TRT01A", rows = "group = variable"))
-  q$sheets$tables <- q$sheets$tables[order(q$sheets$tables$output_id), , drop = FALSE]
+  q <- add_output(add_output(add_output(new_planner(), "T-A", description = "A", type = "table"),
+                             "T-B", description = "B", type = "table"),
+                  "T-0", description = "0", type = "table")
+  q <- .set_list_order(q, c("T-0", "T-A", "T-B"))
+  q <- .spec_set_item(q, "T-0", "table_plan", one)
+  q <- .spec_set_item(q, "T-B", "table_plan", one)
+  expect_identical(q$sheets$tables$output_id, c("T-0", "T-B"))
   expect_identical(rownames(p$outputs)[p$outputs$output_id == "T-B"], "2")
-  rownames(q$outputs) <- rownames(q$sheets$tables) <- NULL
   expect_identical(rownames(q$outputs)[q$outputs$output_id == "T-B"], "3")
   expect_identical(.program_def_md5(q, "T-B"), b0)
 })
 
-test_that("one report edited ahead of the spec: the others' keys stay in step (#1203 G3)", {
+test_that("one report edited: the others' keys stay (#1203 G3)", {
   skip_on_cran()
   local_home()
   p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
   s <- suppressMessages(new_study("KEY1", planner = p))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   b0 <- .program_def_md5(p, "T-B")
   a0 <- .program_def_md5(p, "T-A")
-  q <- set_page_cell(p, "page", "paper_size", "T-A", "a4")
-  expect_identical(.program_in_step(q), "T-A")
+  q <- set_page_arg(p, "T-A", "rtf_page", "paper_size", "a4")
   expect_identical(.program_def_md5(q, "T-B"), b0)
   expect_false(identical(.program_def_md5(q, "T-A"), a0))
-  # (the study's rows ahead: none in step)
-  r <- q
-  r$study[1L] <- paste0(r$study[1L], "x")
-  expect_false(.program_in_step(r))
 })
 
 test_that("a report's program key reads its own TOC entry only (#1203 G3)", {
@@ -66,7 +64,7 @@ test_that("a figure printing a table's numbers keys on the table's rows too (#12
   expect_identical(.program_reads(p, "F-1"), c("F-1", "T-A"))
   f0 <- .program_def_md5(p, "F-1")
   q <- p
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "A edited"
+  q <- .set_report_label(q, "T-A", "A edited")
   expect_false(identical(.program_def_md5(q, "F-1"), f0))
 })
 
@@ -75,7 +73,7 @@ test_that("a report named 'shared' keys on its own rows; a report with no TOC en
                   "T-B", description = "B", type = "table")
   s0 <- .program_def_md5(p, "shared")
   q <- p
-  q$outputs$description[q$outputs$output_id == "shared"] <- "S edited"
+  q <- .set_report_label(q, "shared", "S edited")
   expect_false(identical(.program_def_md5(q, "shared"), s0))
   st <- list(toc = list(outputs = list(list(id = "T-1", label = "x"))))
   expect_identical(.program_key_spec_study(st, "T-1A"), st)
@@ -86,7 +84,7 @@ test_that("the same study in another folder: the same definition", {
   local_home()
   p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
   s <- suppressMessages(save_study(suppressMessages(new_study("KEY9", planner = p))))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   moved <- file.path(withr::local_tempdir(), "moved")
   dir.create(moved)
   expect_true(file.copy(s$path, moved, recursive = TRUE))
@@ -106,25 +104,39 @@ test_that("the same study in another folder: the same definition", {
   expect_false(identical(def(q), def(p)))
   unlink(f)
   expect_identical(def(q), def(p))
-  q$outputs$description[q$outputs$output_id == "T-A"] <- "edited"
+  q <- .set_report_label(q, "T-A", "edited")
   expect_false(identical(def(q), def(p)))
 })
 
-test_that("a record made with the study's folder in the key counts as today's", {
+test_that("a record of before (the planner's rows in the key, with or without the study's folder) counts as today's, and is written so once", {
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T-A", type = "table")
   s <- suppressMessages(save_study(suppressMessages(new_study("KEY8", planner = p))))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   .with_study_context(s$path, {
     f <- file.path(s$path, study_layout()[["programs_tfl"]], report_info(p, "T-A")$program)
     chk <- .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8"))
-    old <- .program_def_md5_old(p, "T-A")
-    expect_false(identical(old, .program_def_md5(p, "T-A")))
+    now <- .program_def_md5(p, "T-A")
+    recorded <- function() {
+      d <- .program_defs(dirname(f))
+      d$definition[d$program == basename(f)]
+    }
+    expect_identical(recorded(), now)
+    for (old in .program_def_md5_old(p, "T-A")) {
+      .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
+      expect_false(.program_def_current(f, chk, now))
+      expect_true(.program_banner_current(p, "T-A", s$path))
+      expect_identical(recorded(), now)
+    }
+    # a folder that cannot be written to: the answer all the same, the record as it was
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
-    expect_false(.program_def_current(f, chk, .program_def_md5(p, "T-A")))
-    expect_true(.program_def_current(f, chk, .program_def_md5(p, "T-A"), old))
-    expect_true(.program_banner_current(p, "T-A", s$path))
+    with_mocked_bindings(expect_true(.program_def_current(f, chk, now, old)),
+                         .save_write = function(...) stop("read-only"))
+    expect_identical(recorded(), old)
+    .program_defs_put(dirname(f), stats::setNames(list(c(chk, now)), basename(f)))
+    # today's record of another definition: the keys of before are not made
+    expect_false(.program_def_current(f, chk, "2:another", stop("made")))
     expect_identical(.program_state(p, "T-A", f), "current")
   })
 })

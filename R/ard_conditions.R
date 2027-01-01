@@ -59,7 +59,7 @@ study_ard_conditions <- function(study) {
     .ard_conditions_of(tryCatch(.read_study_ard(f), error = function(e) NULL))
   })))
   # the reports that take in an ARD: their rows come from that file
-  ids <- study$planner$outputs$output_id
+  ids <- output_ids(study$planner)
   taken <- Filter(Negate(is.null), stats::setNames(
     lapply(ids, function(id) .ard_import_of(study$planner, id)), ids))
   own <- own[!own$output_id %in% names(taken), , drop = FALSE]

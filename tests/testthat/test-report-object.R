@@ -29,7 +29,7 @@ ro_toc_set <- function(p, id) {
 # what every edit owes: the save has nothing left to convert, and the file
 # read anew gives the rows on the screen
 ro_holds <- function(p, id, info = id) {
-  q <- .spec_sync(p, p$spec$meta)
+  q <- p
   expect_identical(ro_file(q, id), ro_file(p, id), label = paste(info, "file after the sync"))
   a <- ro_again(p, id)
   expect_identical(a$spec$outputs[[id]], p$spec$outputs[[id]], label = paste(info, "object"))
@@ -289,10 +289,9 @@ test_that("Undo takes back the form's change alone: the report list's other chan
   expect_false(identical(set_of(mine), set_of(p)))
   # meanwhile: labels (another report's, this one's), a code step, the order, a report added, one gone
   now <- .set_report_label(.set_report_label(mine, "T-14-1-2", "Another label"), id, "This one's label")
-  now$outputs$process_code <- NA_character_
-  now$outputs$process_code[now$outputs$output_id == "T-14-1-5"] <- "x <- x"
+  now <- set_report_process_code(now, "T-14-1-5", "x <- x")
   now <- remove_output(add_output(now, "T-14-9-9", "New", type = "table"), "T-14-1-6")
-  now$outputs <- now$outputs[rev(seq_len(nrow(now$outputs))), ]
+  now <- .set_list_order(now, rev(now$outputs$output_id))
   back <- .form_restore(now, p, mine)
   want <- now$outputs
   want$population[want$output_id == id] <- set_of(p)
@@ -305,18 +304,6 @@ test_that("Undo takes back the form's change alone: the report list's other chan
   expect_identical(b$outputs$output_id, want$output_id)
   expect_identical(b$outputs$description, want$description)
   expect_identical(set_of(b), set_of(p))
-})
-
-test_that("a sheet's rows go back report by report when they cannot be found one by one", {
-  s <- function(id, v) data.frame(output_id = id, left = v)
-  x0 <- s(c("A", "A", "B"), c("x", "x", "b"))
-  x1 <- s(c("A", "B"), c("new", "b"))
-  now <- s(c("C", "A", "B", "B"), c("c", "new", "b", "typed since"))
-  now$note <- c("n", NA, NA, NA)
-  out <- .form_rows_back(now, x0, x1)
-  expect_identical(out$output_id, c("C", "A", "A", "B", "B"))
-  expect_identical(out$left, c("c", "x", "x", "b", "typed since"))
-  expect_identical(out$note, c("n", NA, NA, NA, NA))
 })
 
 test_that("an analysis's first condition row and call are taken, and its last one goes", {
@@ -345,7 +332,7 @@ test_that("an analysis's first condition row and call are taken, and its last on
 test_that("a TOC taken in again makes no data for a template's report, and takes in the rest", {
   own <- "T-14-1-2"
   tpl <- "T-14-9-1"
-  p <- .spec_in_step(add_output(ro_study(), tpl, "From a template", type = "table", population = "SAF"))
+  p <- add_output(ro_study(), tpl, "From a template", type = "table", population = "SAF")
   o <- p$spec$outputs[[tpl]]
   o$template <- list(name = "tflspec_v1/t_dm_baseline", population = "SAF")
   p <- .spec_set_output(p, tpl, o)
@@ -360,40 +347,24 @@ test_that("a TOC taken in again makes no data for a template's report, and takes
   expect_true("ADAE" %in% .adata_rows(q, own)$from)
 })
 
-test_that("a row typed before its output_id is one row, also when its report is given", {
+test_that("a row of no report, of a report the study does not have or of no analysis is refused, none is lost", {
   p <- ro_study()
   id <- "T-14-1-1"
-  a <- ard_rows(p, "analyses", id)
-  a$params[a$analysis_id == "CONT"] <- "sub | where"
-  p <- set_ard_rows(p, "analyses", id, a)
-  new <- list(analysis_data = list(data_id = "adsl_x", from = "ADSL"),
-              analyses = list(analysis_id = "NEW", method = "continuous", variables = "AGE"),
-              conditions = list(analysis_id = "CONT", row = "1", sub = "Young"),
-              ards = list(analysis_id = "CONT", row = "1", variables = "AGE"))
-  expect_setequal(names(new), .ard_item_sheets())
-  for (s in names(new)) {
-    add <- function(d, out) {
-      d <- .ard_with_cols(d, union(names(d), c("output_id", names(new[[s]]))))
-      n <- nrow(d) + 1L
-      d[n, ] <- NA
-      for (k in names(new[[s]])) d[[k]][n] <- new[[s]][[k]]
-      d$output_id[n] <- out
-      d
-    }
-    d <- p$ard[[s]]
-    q <- set_ard_rows(p, s, "", add(d, NA))
-    expect_identical(sum(is.na(q$ard[[s]]$output_id)), 1L, label = s)
-    # (another report's cell changed meanwhile: the row stays)
-    a <- ard_rows(q, "analyses", "T-14-1-2")
-    a$label[1L] <- "Another label"
-    q <- set_ard_rows(q, "analyses", "T-14-1-2", a)
-    expect_identical(sum(is.na(q$ard[[s]]$output_id)), 1L, label = s)
-    e <- q$ard[[s]]
-    e$output_id[is.na(e$output_id)] <- id
-    g <- ro_holds(set_ard_rows(q, s, "", e), id)
-    expect_identical(sum(is.na(g$ard[[s]]$output_id)), 0L, label = s)
-    expect_identical(NROW(.ard_rows_of(g$ard[[s]], id)), NROW(.ard_rows_of(d, id)) + 1L, label = s)
+  row <- function(d, ...) {
+    v <- list(...)
+    n <- nrow(d) + 1L
+    d[n, ] <- NA
+    for (k in names(v)) d[[k]][n] <- v[[k]]
+    d
   }
+  a <- p$ard$analyses
+  new <- function(out) row(a, output_id = out, analysis_id = "NEW", method = "continuous", variables = "AGE")
+  expect_error(set_ard_rows(p, "analyses", "", new(NA)), "needs its report")
+  expect_error(set_ard_rows(p, "analyses", "", new("T-99")), "No report 'T-99' in the study")
+  expect_error(set_ard_rows(p, "conditions", id, data.frame(analysis_id = "NOT_THERE", row = "1", sub = "Young")),
+               "`conditions` has rows of no analysis: NOT_THERE")
+  q <- ro_holds(set_ard_rows(p, "analyses", "", new(id)), id)
+  expect_true("NEW" %in% ard_rows(q, "analyses", id)$analysis_id)
 })
 
 test_that("a changed set or label is one value of toc.yml: planned reports, keys and comments by hand stay", {
@@ -408,7 +379,7 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   x[at("T-14-1-1") + 3L] <- "    population: SAF   # as in the SAP"
   writeLines(x, f)
   s <- open_study("SAMPLE-01")
-  toc <- function(p) .spec_sync(p, p$spec$meta)$spec$text[["spec/toc.yml"]]
+  toc <- function(p) p$spec$text[["spec/toc.yml"]]
   only <- function(p, new, gone, info) {
     expect_identical(setdiff(toc(p), x), new, label = paste(info, "new"))
     expect_identical(setdiff(x, toc(p)), gone, label = paste(info, "gone"))
@@ -438,8 +409,7 @@ test_that("a changed set or label is one value of toc.yml: planned reports, keys
   expect_true(all(c("T-14-8-1", "T-14-9-9") %in% ids))
   expect_false("T-14-1-3" %in% ids)
   expect_true(all(c("# the TOC of the study", "  # planned", "    programmer: A", "    # agreed on 12-01") %in% toc(q)))
-  q <- p
-  q$outputs <- q$outputs[rev(seq_len(nrow(q$outputs))), ]
+  q <- .set_list_order(p, rev(output_ids(p)))
   ids <- .toc_ids(.yaml_strict(toc(q))$outputs)
   expect_identical(setdiff(ids, "T-14-8-1"), q$outputs$output_id)
   expect_true("T-14-8-1" %in% ids)

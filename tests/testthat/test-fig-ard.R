@@ -19,10 +19,13 @@ test_that("a figure with only values and models makes no ARD: no source, no ARD 
   p <- add_output(p, "T-1", type = "table")
   p <- add_output(p, "F-1", type = "figure")
   p <- add_output(p, "F-2", type = "figure")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("T-1", "F-1", "F-2", "F-2"), analysis_id = c("N", "FIT", "FIT", "N"),
-    method = c("categorical", "survival::survfit", "survival::survfit", "categorical"),
-    data = "adsl_sub", type = c(NA, "model", "model", NA)), "analyses")
+  p <- set_ard_rows(p, "analyses", "T-1", data.frame(analysis_id = "N", method = "categorical",
+                                                     data = "adsl_sub", type = NA))
+  p <- set_ard_rows(p, "analyses", "F-1", data.frame(analysis_id = "FIT", method = "survival::survfit",
+                                                     data = "adsl_sub", type = "model"))
+  p <- set_ard_rows(p, "analyses", "F-2", data.frame(
+    analysis_id = c("FIT", "N"), method = c("survival::survfit", "categorical"),
+    data = "adsl_sub", type = c("model", NA)))
   expect_identical(.ard_report_ids(p), c("T-1", "F-2"))
   expect_false(.makes_ard(p, "F-1"))
   expect_true(.makes_ard(p, "F-2"))
@@ -137,9 +140,8 @@ test_that("the study review lists a figure's ARD source problem as F04, with its
   }
   expect_identical(nrow(rv(s)), 0L)
   # a table that is gone: F04, on the report row
-  rep <- s$planner$sheets$report
-  rep$ard_source[rep$output_id %in% "F-14-2-2"] <- "table:T-GONE"
-  s$planner$sheets$report <- rep
+  # (set_fig_ard_source() refuses a table the study has not: the object's writer below it)
+  s$planner <- .ard_source_put(s$planner, "F-14-2-2", "table:T-GONE")
   r <- rv(s)
   expect_identical(r$rule, "F04")
   expect_identical(c(r$sheet, r$field), c("report", "ard_source"))

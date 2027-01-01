@@ -527,7 +527,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
   tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
   tflspec::.ai_write_text(c(paste0("spec_version: ", tflspec::.spec_version), .ai_defaults_yml()), paths[3L])
-  tflspec::.ai_write_text(c(paste0("spec_version: ", tflspec::.spec_version), tflspec::.rounding_lines(.new_study_rounding(new_planner())$study[["rounding"]]), .ai_standard_token_lines(dir)), paths[4L])
+  tflspec::.ai_write_text(c(paste0("spec_version: ", tflspec::.spec_version), tflspec::.rounding_lines(.new_rounding()), .ai_standard_token_lines(dir)), paths[4L])
   invisible(normalizePath(paths, winslash = "/"))
 }
 

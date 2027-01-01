@@ -299,9 +299,24 @@ fetch_ard <- function(study, output_id, timeout = 300,
 # part before the "|" is another one already (an edit just made).  `own`:
 # of an ARD made by the SPEC's own program (a preview's, run_ard()'s), where
 # a run would use one edited by hand.
+# "Is it current?" (`was` given) is asked by several parts of a page -- the
+# preview, the step's mark, the trial line: answered once a flush of the app.
 .ard_print <- function(study, output_id, was = NULL, own = FALSE) {
+  session <- if (!is.null(was)) shiny::getDefaultReactiveDomain()
+  if (is.null(session)) return(.ard_print_now(study, output_id, was, own))
+  asked <- list(study, output_id, was, own)
+  kept <- session$userData$ard_prints
+  hit <- Find(function(k) identical(k$asked, asked), kept)
+  if (!is.null(hit)) return(hit$print)
+  if (is.null(kept)) session$onFlushed(function() session$userData$ard_prints <- NULL, once = TRUE)
+  print <- .ard_print_now(study, output_id, was, own)
+  session$userData$ard_prints <- c(session$userData$ard_prints, list(list(asked = asked, print = print)))
+  print
+}
+
+.ard_print_now <- function(study, output_id, was, own) {
   p <- study$planner
-  o <- p$outputs[p$outputs$output_id == output_id, , drop = FALSE]
+  o <- p$outputs[output_ids(p) == output_id, , drop = FALSE]
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
     paste(c(.code_inputs(p, output_id), step_code(p, output_id, "data")), collapse = "\n")
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
@@ -312,19 +327,20 @@ fetch_ard <- function(study, output_id, timeout = 300,
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]
-  ds <- p$ard$datasets$path
+  ds <- .study_rows(p, "datasets")$path
   imp <- .ard_import_of(p, output_id)
   files <- c(character(), if (length(ds)) .data_file(study$path, ds[!is.na(ds) & nzchar(ds)]),
              if (!is.null(imp)) file.path(.import_dir(study), imp))
   info <- file.info(files)
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
+  made <- .ard_made_now(study, output_id)
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .setup_code_print(study$path),
            .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
-           data, .ard_packages_print(study, c(code, proc %||% "")))
+           data, .ard_packages_print(study, c(code, proc %||% ""), if (!identical(made$setup(), "unknown")) made$setup_code(output_id)))
   txt <- .md5_lines(txt)
   if (!is.null(was) && !startsWith(was, txt)) return(txt)
-  paste(txt, .ard_made_print(.ard_made_now(study, output_id), output_id, own), sep = "|")
+  paste(txt, .ard_made_print(made, output_id, own), sep = "|")
 }
 
 # What a figure's or a listing's preview is made from, to say when it has
@@ -340,7 +356,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   toc <- Filter(function(o) identical(as.character(o$id %||% ""), id), st$toc$outputs %||% list())
   st <- st[setdiff(names(st), c("dir", "toc", "adam_meta"))]
   st$study <- st$study[setdiff(names(st$study), c("updated", "created"))]
-  ds <- p$ard$datasets$path
+  ds <- .study_rows(p, "datasets")$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
   list(sp$outputs[[id]], toc, st, p$setup, .report_setup_hash(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
@@ -454,9 +470,7 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #' variable, and a key with no more than `max_levels` levels), its label
 #' when the ARD carries one, and a running `order` for the analysis
 #' variables.  Rows already there are kept; only their blank `levels` and
-#' `label` are filled.  `fill_tables()` fills the blank cells of the
-#' report's `tables` row: the column key, and the hierarchy (`rows`,
-#' `label`, `sort`) or `group = variable`.
+#' `label` are filled.
 #'
 #' @param x An `tflplanner`.
 #' @param output_id The report.
@@ -473,19 +487,27 @@ ard_preview_state <- function(study, output_id, meta = ard_info(study, output_id
 #' \donttest{
 #' if (requireNamespace("cards", quietly = TRUE)) {
 #'   ard <- cards::ard_categorical(cards::ADSL, by = "ARM", variables = "AGEGR1")
-#'   x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#'   x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #'   x <- fill_variables(x, "T-14-1-1", ard_meta(ard))
-#'   x$sheets$variables[c("variable", "levels")]  # the levels, in the ARD's order
+#'   # the report's content, plan_levels() among it: the levels, in the ARD's order
+#'   str(x$spec$outputs[["T-14-1-1"]]$content)
 #' }
 #' }
 #' options(old)
 #' @export
 fill_variables <- function(x, output_id, meta,
                            max_levels = as.integer(.std_setting("max_levels", "30"))) {
-  rows <- sheet_rows(x, "variables", output_id)
-  rows$output_id <- NULL
+  .stop_part(output_id)
+  its <- builder_items(x, output_id, meta)
+  lv <- .builder_args(its, "plan_levels") %||% list()
+  lb <- .builder_args(its, "plan_labels") %||% list()
+  heads <- as.list(lb[["variable"]] %||% list())
+  # (a heading written as an argument of its own, plan_labels(AGE = ), is given too)
+  said <- names(Filter(.label_is_heading, lb))
+  ord <- unlist(lv[["variable"]])
+  lv[["variable"]] <- NULL
+  was <- list(lv = lv, heads = heads, ord = ord)
   changed <- 0L
-  nxt <- suppressWarnings(max(c(0, as.numeric(rows$order)), na.rm = TRUE))
   # the column keys and the analysis variables; a hierarchy key (SOC, PT)
   # is ordered by the table's sort, not by a list of levels
   by <- meta$keys[intersect(meta$by, names(meta$keys))]
@@ -505,63 +527,30 @@ fill_variables <- function(x, output_id, meta,
       stringsAsFactors = FALSE))
   for (i in seq_len(nrow(want))) {
     w <- want[i, ]
-    j <- which(rows$variable %in% w$variable)
-    if (!length(j)) {
-      new <- rows[0, ][1, ]
-      new$variable <- w$variable
-      new$levels <- w$levels
-      new$label <- w$label
-      if (w$analysis) {
-        nxt <- nxt + 1
-        new$order <- as.character(nxt)
-      }
-      rows <- rbind(rows, new)
-      changed <- changed + 1L
-    } else {
-      j <- j[1L]
-      hit <- FALSE
-      if (is.na(rows$levels[j]) && !is.na(w$levels)) {
-        rows$levels[j] <- w$levels
-        hit <- TRUE
-      }
-      if (is.na(rows$label[j]) && !is.na(w$label)) {
-        rows$label[j] <- w$label
-        hit <- TRUE
-      }
-      changed <- changed + hit
+    v <- w$variable
+    given <- v %in% c(names(lv), names(heads), said, as.character(ord))
+    hit <- !given
+    if (is.null(lv[[v]]) && !is.na(w$levels)) {
+      lv[[v]] <- as.list(.split_bar(w$levels))
+      hit <- TRUE
     }
-  }
-  x <- set_sheet_rows(x, "variables", output_id, rows)
-  attr(x, "changed") <- changed
-  x
-}
-
-#' @rdname fill_variables
-#' @noRd
-fill_tables <- function(x, output_id, meta) {
-  rows <- sheet_rows(x, "tables", output_id)
-  rows$output_id <- NULL
-  if (!nrow(rows)) rows[1, ] <- NA
-  sug <- list(cols = if (length(meta$by)) .join(meta$by))
-  h <- meta$hierarchy
-  if (length(h)) {
-    outer <- h[-length(h)]
-    sug$rows <- if (length(outer)) {
-      .join(paste0("group", seq_along(outer), " = ", outer))
+    if (!v %in% c(names(heads), said) && !is.na(w$label)) {
+      heads[[v]] <- w$label
+      hit <- TRUE
     }
-    sug$label <- paste("label =", h[length(h)])
-    sug$sort <- ".overall | group1 | .depth | -n | label"
-  } else {
-    sug$rows <- "group = variable"
+    if (!given && w$analysis) ord <- c(ord, v)
+    changed <- changed + hit
   }
-  changed <- 0L
-  for (k in names(sug)) {
-    if (!is.null(sug[[k]]) && is.na(rows[[k]][1L])) {
-      rows[[k]][1L] <- sug[[k]]
-      changed <- changed + 1L
-    }
+  set <- list()
+  if (!identical(lv, was$lv) || !identical(ord, was$ord)) {
+    lv <- c(if (length(ord)) list(variable = as.list(ord)), lv)
+    set[[length(set) + 1L]] <- list(fn = "plan_levels", args = lv)
   }
-  x <- set_sheet_rows(x, "tables", output_id, rows)
+  if (!identical(heads, was$heads)) {
+    lb[["variable"]] <- heads
+    set[[length(set) + 1L]] <- list(fn = "plan_labels", args = lb)
+  }
+  if (length(set)) x <- .spec_set_items(x, output_id, set)
   attr(x, "changed") <- changed
   x
 }
@@ -652,61 +641,43 @@ header_presets <- function() {
 #'   rows.
 #' @noRd
 add_preset <- function(x, output_id, preset, variable = NULL) {
+  .stop_part(output_id)
   if (preset %in% names(cell_presets())) {
-    sheet <- "cells"
     new <- cell_presets()[[preset]]
     if (!is.null(variable) && nzchar(variable)) new$variable <- variable
-    rows <- sheet_rows(x, sheet, output_id)
-    rows$output_id <- NULL
-    key <- function(d) paste(d$variable, d$context %||% NA, d$row)
-    new <- .normalize_sheet(new, sheet)
-    new$output_id <- NULL
-    rows <- rbind(rows[!key(rows) %in% key(new), , drop = FALSE], new)
-  } else if (preset %in% names(header_presets())) {
-    sheet <- "col_header"
-    rows <- .normalize_sheet(header_presets()[[preset]], sheet)
-    rows$output_id <- NULL
-  } else {
-    stop("No preset '", preset, "'.", call. = FALSE)
+    pc <- .builder_args(builder_items(x, output_id), "plan_cells") %||% list()
+    for (v in unique(new$variable)) {
+      r <- new[new$variable %in% v, , drop = FALSE]
+      rows <- lapply(seq_len(nrow(r)), function(i)
+        .with_digits(r$template[i], .row_digits(r$template[i], r$digits[i])))
+      # (no row names: the variable's one template)
+      if (all(is.na(r$row))) {
+        pc[[v]] <- rows[[1L]]
+        next
+      }
+      names(rows) <- r$row
+      # (rows with conditions are cell_rows(): its rows are its arguments)
+      call <- inherits(pc[[v]], "tfl_call")
+      old <- if (call) pc[[v]]$args else pc[[v]]
+      # (a format with no row name has no place beside named rows: said, not replaced)
+      if (length(old) && (is.null(names(old)) || !all(nzchar(names(old))))) {
+        stop(sprintf(tr("%s has a format without a row name, so no rows can be added to it. Give it a row name first."), v),
+             call. = FALSE)
+      }
+      rows <- c(old[!names(old) %in% names(rows)], rows)
+      if (call) pc[[v]]$args <- rows else pc[[v]] <- rows
+    }
+    return(.spec_set_item(x, output_id, "plan_cells", pc))
   }
-  set_sheet_rows(x, sheet, output_id, rows)
+  if (preset %in% names(header_presets())) {
+    # (the report's header lines replaced whole, the card's other arguments kept)
+    w <- .builder_header_write(builder_items(x, output_id), list(header = preset))
+    return(if (is.null(w)) x else .spec_set_items(x, output_id, list(w)))
+  }
+  stop("No preset '", preset, "'.", call. = FALSE)
 }
 
 # -------------------------------------------------------------- choices
-
-# What a sheet's columns may offer as a dropdown, from an ARD's metadata.
-# Typing anything else stays allowed.
-grid_choices <- function(sheet, meta) {
-  keys <- names(meta$keys)
-  vars <- meta$variables$variable
-  if (is.null(meta)) keys <- vars <- character()
-  stats <- meta$stats
-  cp <- cell_presets()
-  switch(sheet,
-    tables = list(
-      cols = keys,
-      rows = c("group = variable", paste0("group1 = ", keys)),
-      label = c(paste0("label = ", keys), "label = .label"),
-      sort = c(".overall | group1 | .depth | -n | label", "FALSE"),
-      stats = c("cells", "rows"), value = c("stat", "stat_fmt")),
-    variables = list(variable = unique(c(keys, vars))),
-    cells = list(
-      variable = unique(c("continuous", "categorical", vars)),
-      context = meta$contexts,
-      row = unique(unlist(lapply(cp, `[[`, "row"))),
-      template = {
-        t <- unique(unlist(lapply(cp, `[[`, "template")))
-        if (length(stats)) t[!vapply(t, function(z)
-          length(.missing_stats(z, stats)) > 0L, NA)] else t
-      },
-      digits = NULL),
-    columns = list(column = unique(c("row_label", ".values", keys))),
-    col_header = list(
-      cols = c("row_label", ".values", "row_label | .values", "3:last"),
-      span = c("each", keys),
-      text = NULL),
-    list())
-}
 
 # ------------------------------------------------------------ defaults
 
@@ -732,17 +703,16 @@ grid_choices <- function(sheet, meta) {
 #'   cells the report's own non-blank cells override.
 #' @noRd
 inherited_rows <- function(x, sheet, output_id) {
-  d <- x$sheets[[sheet]]
+  def <- sheet_rows(x, sheet, NA)
   # (a builder part has no layers under it: none of the defaults' rows)
-  if (!is.null(.part_of(output_id))) return(d[0L, , drop = FALSE])
-  def <- d[is.na(d$output_id), , drop = FALSE]
+  if (!is.null(.part_of(output_id))) return(def[0L, , drop = FALSE])
   # (a band's study lines: its copy of its series' standard page -- the
   # sheets hold reports only, tflspec#1078; .study_band_rows())
   if (!nrow(def) && sheet %in% .study_bands) {
     s <- .study_band_rows(x, sheet)
-    if (nrow(s) && all(names(d) %in% names(s))) def <- s[names(d)]
+    if (nrow(s) && all(names(def) %in% names(s))) def <- s[names(def)]
   }
-  own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  own <- sheet_rows(x, sheet, output_id)
   k <- .default_keys[[sheet]]
   if (is.null(k) || !nrow(own)) return(def)
   if (identical(k, NA)) return(def[0, , drop = FALSE])

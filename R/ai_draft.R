@@ -519,7 +519,7 @@
 # ADaM dataset that is there (a path from the study's folder, or one of its
 # own), else the study's data/adam
 .ai_adam_default <- function(study) {
-  ds <- study$planner$ard$datasets
+  ds <- .study_rows(study$planner, "datasets")
   path <- study$path
   if (!is.null(ds) && nrow(ds) && !is.null(ds$path)) {
     p <- ds$path[!is.na(ds$path) & nzchar(ds$path)]

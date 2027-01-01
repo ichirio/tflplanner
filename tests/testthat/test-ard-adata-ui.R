@@ -8,16 +8,14 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 adata_planner <- function() {
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "DM", data.frame(
     output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
     method = c("cards::ard_tabulate", "cards::ard_summary"),
     population_id = "SAF", where = c(NA, "AGE >= 18"),
-    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE")))
 }
 
 test_that("analysis data are added, renamed, named from a report and removed", {
@@ -102,8 +100,8 @@ test_that("the ARD tab shows a report's analysis data and makes one", {
 
 test_that("a suggested name is not the program's own; the choices come in groups", {
   p <- adata_planner()
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADVS"), path = c("a.rds", "b.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADVS"), path = c("a.rds", "b.rds")))
   # the program names ADVS x SAF advs_sub (tflspec#459): advs_saf is free;
   # the program's own names are never suggested
   expect_identical(.adata_suggest(p, "DM", "ADVS", "SAF"), "advs_saf")
@@ -131,8 +129,8 @@ test_that("a suggested name is not the program's own; the choices come in groups
 
 test_that("1-1: a data kept to the subjects of another", {
   p <- adata_planner()
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF",
                          where = "AGE >= 65")
   p <- set_analysis_data(p, "DM", "adae_old", from = "ADAE", subjects_in = "adsl_old",
@@ -155,9 +153,11 @@ test_that("a data row's columns the form has no field for stay; a joined data's 
   p <- set_analysis_data(p, "DM", "base_age", from = "ADSL", population_id = "SAF")
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
   k <- match("adsl_old", p$ard$analysis_data$data_id)
-  p$ard$analysis_data$join[k] <- "join(base_age, AGE0 = AGE)"
-  p$ard$analysis_data$levels[k] <- "SEX = c(\"M\", \"F\")"
-  p$ard$analysis_data$then[k] <- "head(10)"
+  d <- ard_rows(p, "analysis_data", "")
+  d$join[k] <- "join(base_age, AGE0 = AGE)"
+  d$levels[k] <- "SEX = c(\"M\", \"F\")"
+  d$then[k] <- "head(10)"
+  p <- set_ard_rows(p, "analysis_data", "", d)
   # the form's save: another condition
   q <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 75",
                          old = "adsl_old")
@@ -178,8 +178,8 @@ test_that("a data row's columns the form has no field for stay; a joined data's 
 
 test_that("a data of one row a subject made later: the others are kept to it, above them", {
   p <- adata_planner()
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE", "ADLB"), path = c("a.rds", "b.rds", "c.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE", "ADLB"), path = c("a.rds", "b.rds", "c.rds")))
   p <- set_analysis_data(p, "DM", "adae_teae", from = "ADAE", where = "TRTEMFL == \"Y\"")
   p <- set_analysis_data(p, "DM", "adlb_alt", from = "ADLB", population_id = "SAF")
   p <- set_analysis_data(p, "DM", "adae_ser", from = "adae_teae", where = "AESER == \"Y\"")
@@ -199,7 +199,7 @@ test_that("a data of one row a subject made later: the others are kept to it, ab
 test_that("1-1: one list, a new analysis data, kept to another's subjects", {
   local_home()
   p <- adata_planner()
-  p$ard$analyses <- p$ard$analyses[0L, ]
+  p <- set_ard_rows(p, "analyses", "DM", ard_rows(p, "analyses", "DM")[0L, ])
   s <- new_study("AN", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("AN"), {
@@ -258,10 +258,10 @@ test_that("1-1: one list, a new analysis data, kept to another's subjects", {
 
 test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form has no choice for is kept", {
   # a report's rows replaced as a whole, in their place in the sheet
-  ad <- .normalize_ard_sheet(data.frame(output_id = c("A", "B", "B", "C"),
-                                        data_id = c("a", "b", "c", "d"), from = "ADSL"), "analysis_data")
-  p <- add_output(new_planner(), "B")
-  p$ard$analysis_data <- ad
+  ad <- data.frame(output_id = c("A", "B", "B", "C"), data_id = c("a", "b", "c", "d"), from = "ADSL")
+  p <- Reduce(add_output, c("A", "B", "C", "D"), new_planner())
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = c("ADSL", "ADAE", "ADLB")))
+  p <- set_ard_rows(p, "analysis_data", "", ad)
   d <- data.frame(data_id = c("b", "x"), from = c("ADAE", "ADLB"))
   out <- .adata_rows(.adata_set_rows(p, "B", d))
   expect_identical(out$data_id, c("a", "b", "x", "d"))
@@ -273,10 +273,14 @@ test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form
   local_home()
   p <- adata_planner()
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", where = "SAFFL == \"Y\"")
-  p$ard$analyses$data <- "adsl_saf"
-  p$ard$analyses$population_id <- NA
+  a <- ard_rows(p, "analyses", "")
+  a$data <- "adsl_saf"
+  a$population_id <- NA
+  p <- set_ard_rows(p, "analyses", "", a)
   # written in the sheet by hand: a dataset the catalog does not have
-  p$ard$analysis_data$from <- "ADSL2"
+  d <- ard_rows(p, "analysis_data", "")
+  d$from <- "ADSL2"
+  p <- set_ard_rows(p, "analysis_data", "", d)
   s <- new_study("SH", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("SH"), {
@@ -301,8 +305,8 @@ test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form
 
 test_that("a data written as R: the code the program has as a start; saved, the fields left blank", {
   p <- adata_planner()
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", where = "SAFFL == \"Y\"")
   p <- set_analysis_data(p, "DM", "adae_teae", from = "ADAE", subjects_in = "adsl_saf",
                          where = "TRTEMFL == \"Y\"")
@@ -367,7 +371,8 @@ test_that("1-2: an analysis written as code (custom) from what its fields make",
 test_that("step 1 says the report's analyses and the study's; the Data tab explains its sheets", {
   local_home()
   p <- adata_planner()
-  p$ard$analyses <- rbind(p$ard$analyses, transform(p$ard$analyses[1L, ], output_id = "OTHER"))
+  p <- add_output(p, "OTHER")
+  p <- set_ard_rows(p, "analyses", "OTHER", transform(ard_rows(p, "analyses", "DM")[1L, ], output_id = "OTHER"))
   s <- new_study("RV", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("RV"), {
@@ -639,23 +644,6 @@ test_that("step 1 of the sample's T-14-1-1: the set once, the name first, its co
     expect_identical(ad$population_id[ad$data_id == "adsl_saf"], "SAF")
     expect_true(is.na(ad$where[ad$data_id == "adsl_saf"]))
   })
-})
-
-test_that("a form's edits put back as they were: only the parts it changed", {
-  p0 <- list(ard = list(analyses = data.frame(a = 1), analysis_data = data.frame(d = 1)),
-             spec = list(x = 1))
-  mine <- p0
-  mine$ard$analysis_data <- data.frame(d = 2)
-  mine$ard$new <- "made"
-  now <- mine
-  # (another change meanwhile, elsewhere: kept)
-  now$spec$x <- 9
-  out <- .form_restore(now, p0, mine)
-  expect_identical(out$ard$analysis_data, data.frame(d = 1))
-  expect_null(out$ard$new)
-  expect_identical(out$spec$x, 9)
-  # nothing written: as it is
-  expect_identical(.form_restore(now, p0, NULL), now)
 })
 
 test_that("one Save: the data form applies its edits at once, Undo, and another report asks first", {

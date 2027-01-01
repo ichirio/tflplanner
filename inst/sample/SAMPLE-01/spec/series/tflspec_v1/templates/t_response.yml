@@ -506,7 +506,7 @@ analysis:
     data: resp_sub
     code: !r 'cardx::ard_categorical_ci({resp_data}, by = {by}, variables = tfl_resp, value = list(tfl_resp = TRUE), method = "{rate_ci_method}", conf.level = {conf_level})'
     # (its rate is the % of the count's cell)
-    post: !r 'dplyr::mutate(variable = "RATE", variable_level = list(NULL), stat_name = ifelse(stat_name == "estimate", "p", ifelse(stat_name == "p.value", "test.p", stat_name)))'
+    post: !r 'dplyr::mutate(variable = "RATE", variable_level = list(NULL), stat_name = ifelse(stat_name == "estimate", "p", ifelse(stat_name == "p.value", "test.p", stat_name))) | empty_arms_na(resp_sub, "{by}")'
     when: "{st_rate}"
   - id: CAT
     label: Subjects of each response category

@@ -169,9 +169,7 @@ test_that("the column header is read once for a report opened, again for its arg
     session$setInputs(target = "T-SW-2")
     settle()
     expect_identical(read, "T-SW-2")
-    p <- rv$p
-    p$outputs$description[p$outputs$output_id == "T-SW-2"] <- "Another title"
-    rv$p <- p
+    rv$p <- .set_report_label(rv$p, "T-SW-2", "Another title")
     settle()
     expect_identical(read, "T-SW-2")
     session$setInputs(tpl_tflspec_v1_t_shift__by = c("TRT01A", "SEX"))
@@ -256,11 +254,10 @@ test_that("the busy mark may go once the preview is there; steps not opened do n
   }, {
     session$setInputs(target = "T-SW-1", nav = "make", step = "content", content_nav = "content")
     for (i in 1:5) session$elapse(500)
-    session$setInputs(target = "T-SW-2")
-    # (the preview's own wait is not over)
-    session$setInputs(rp_settle = 1)
+    # (the card goes first, the table after it: not over between the two)
+    session$setInputs(target = "T-SW-2", rp_settle = 1)
     expect_length(told, 0L)
-    session$elapse(150)
+    session$elapse(1)
     expect_identical(told, list(1))
     # (one R has yet to make: its place says so, and holds nothing)
     expect_match(output$builder_preview$html, "the button above makes this table's ARD", fixed = TRUE)

@@ -28,7 +28,7 @@ test_that("a draft taken back keeps what the study has from its series; no progr
   for (k in setdiff(names(was), "toc")) expect_identical(now[[k]], was[[k]], info = k)
   # taken back in a new session (as the app does) and saved
   s2 <- suppressMessages(open_study("SAMPLE-01", home = home))
-  s2$planner <- .study_spec_keys(d$planner)
+  s2$planner <- d$planner
   suppressMessages(save_study(s2, home = home))
   after <- md5()
   expect_true("tfl/T-NEW.R" %in% names(after))
@@ -125,9 +125,9 @@ test_that("a study with template reports left without saving, its report list ed
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   suppressMessages(save_study(s, home = home))
   new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second"))
-  # (the edit is in the view alone: the draft has it in the files' text)
+  # (the draft has the edit in the files' text)
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  s$planner$outputs$description[1] <- "left unsaved"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "left unsaved")
   .write_draft(s, home)
   d <- .read_draft("SAMPLE-01", home)
   expect_null(attr(d, "unread"))

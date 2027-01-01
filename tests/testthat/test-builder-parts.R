@@ -103,8 +103,7 @@ test_that("a part's cards read the part's own items, not the table's sheets", {
   expect_identical(nrow(sheet_rows(p, "variables", f$pid)), 0L)
   # no layer under it: nothing inherited, nothing written to the sheets
   expect_identical(nrow(inherited_rows(p, "tables", f$pid)), 0L)
-  expect_identical(nrow(.rows_for(p, "cells", f$pid)), 5L)
-  expect_error(set_sheet_rows(p, "tables", f$pid, data.frame(cols = "A")), "no rows in the sheets")
+  expect_identical(nrow(sheet_rows(p, "cells", f$pid)), 5L)
   st <- builder_read(p, f$pid)
   expect_identical(st$key, "ARM")
   expect_identical(st$rows, c("n", "Mean", "SD", "Median", "Min, Max"))
@@ -219,7 +218,6 @@ test_that("only a part of the report's own, from its ARD, gets the cards", {
   # all these words are in Japanese too
   for (z in c("Editing:", "Part: %s (plan_append)", "Open in cards", "This part",
               "The part is on page %s.", "The part's rows print under the table: see the later pages.",
-              "The table's sheets; the part is in its plan_append content.",
               "These cards edit the part \"%s\" (its rows print under the table).",
               "The part's name, where its rows come from and its YAML are in its card under this table.",
               "Its rows come from the report's ARD.",
@@ -366,7 +364,7 @@ test_that("a part's id never reaches a program, a file or the table's sheets", {
   # the preview is the table's, parts and all
   expect_true(.preview_by_content(p, f$id))
   expect_false(.preview_by_content(p, f$pid))
-  # a part that is not there has no items: not the sheets' bridge
+  # a part that is not there has no items: not the sheets' ones
   expect_identical(builder_items(p, .part_id(f$id, "nothing")), .builder_items_ard_first(list()))
 })
 
@@ -515,8 +513,9 @@ test_that("a figure's preview reads an ARD that stands, and makes it only when w
   expect_identical(n, 1L)
   # its definition changed, or another report's was kept: made
   s2 <- s
-  i <- which(s2$planner$ard$analyses$output_id %in% id)[1L]
-  s2$planner$ard$analyses$variables[i] <- "WEIGHTBL"
+  a2 <- ard_rows(s$planner, "analyses", id)
+  a2$variables[1L] <- "WEIGHTBL"
+  s2$planner <- set_ard_rows(s$planner, "analyses", id, a2)
   expect_identical(.preview_ard(s2, id, a)$ard$stat, 2L)
   expect_identical(.preview_ard(s, id, modifyList(a, list(id = "T-14-1-1")))$ard$stat, 3L)
   # the study's rows, while they are the definition's as it is now

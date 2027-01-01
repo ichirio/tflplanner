@@ -43,7 +43,7 @@
 #'   comes from: `"series"` (as the series has it), `"changed"` (the
 #'   series', written in the study), `"added"` (the study's own, no list of
 #'   the series) or `"define"` (read only); `used_by`, the reports that name
-#'   the list, and `own_list`, the reports with a list of their own for the
+#'   the list or take it by their variable's name, and `own_list`, the reports with a list of their own for the
 #'   variable (`" | "` between them; `NA`: none).
 #'   `study_codelist()`: a data frame, a row a value in the list's order:
 #'   `value`, `label`, and `in_series`, whether the series' list has the
@@ -73,8 +73,11 @@ study_codelists <- function(x) {
   define <- .scl_define(sp)
   from <- ifelse(!names(lists) %in% names(.own_codelists(lists)), "series",
                  ifelse(names(lists) %in% names(.scl_series(sp)), "changed", "added"))
-  uses <- .scl_uses(sp)
-  own <- .scl_own_lists(sp)
+  uses <- .scl_uses(x)
+  own <- .scl_own_lists(x)
+  # (the reports that take a list by their variable's name, without naming it: SR1546)
+  taken <- .study_codelists(x)
+  taken <- taken[taken$open %in% TRUE, , drop = FALSE]
   vars <- sp$study$adam_meta$variables
   in_define <- function(k) paste(vars$dataset[k], vars$variable[k], sep = ".")
   bar <- function(v) if (length(v)) paste(unique(v), collapse = " | ") else NA_character_
@@ -89,7 +92,8 @@ study_codelists <- function(x) {
     v <- lapply(unique(c(nm, stats::na.omit(used$variable))), function(k) {
       if (k %in% vars$variable) in_define(vars$variable %in% k) else k
     })
-    row(nm, bar(unlist(v)), length(lists[[i]]), from[i], bar(used$output_id),
+    row(nm, bar(unlist(v)), length(lists[[i]]), from[i],
+        bar(c(used$output_id, taken$output_id[taken$variable == nm])),
         bar(own$output_id[own$variable == nm]))
   })
   rows <- c(rows, lapply(names(define), function(nm) {
@@ -153,11 +157,12 @@ reset_study_codelist <- function(x, name) {
   .scl_write(x, name, NULL)
 }
 
-# The planner's spec with the view's edits in it, or the error
+# The planner's spec, or the error: none, or one whose files do not read
 .scl_spec <- function(x) {
-  sp <- .spec_now(x)
-  if (is.null(sp)) stop("The study has no definition to read code lists from yet.", call. = FALSE)
-  sp
+  if (is.null(x$spec) || isTRUE(x$spec$unread)) {
+    stop("The study has no definition to read code lists from yet.", call. = FALSE)
+  }
+  x$spec
 }
 
 .scl_name <- function(name) {
@@ -230,13 +235,10 @@ reset_study_codelist <- function(x, name) {
 }
 
 # The planner with the study's list `name` set to `rows` (NULL: taken
-# away): the text of spec/defaults.yml, the study's lists as tflspec reads
-# them from it, and the rows of the view made from them.  The save writes it.
+# away): the text of spec/defaults.yml and the study's lists as tflspec reads
+# them from it.  The save writes it.
 .scl_write <- function(p, name, rows) {
-  p <- .spec_ensure(p)
-  sp <- .spec_now(p)
-  p$spec <- sp
-  attr(p, "changed") <- NULL
+  sp <- p$spec
   rel <- tflspec::.study_path("defaults")
   text <- .scl_text_set(as.character(sp$text[[rel]] %||% character()), name, rows,
                         .own_codelists(sp$study$codelists))
@@ -246,10 +248,6 @@ reset_study_codelist <- function(x, name) {
   sp$text[[rel]] <- text
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   p$spec <- sp
-  p <- .spec_codelist_refs(p)
-  # (the rows a template's default makes from the list)
-  uses <- .scl_uses(sp)
-  for (id in intersect(uses$output_id[uses$list == name], names(sp$outputs))) p <- .spec_view_output(p, id)
   p
 }
 
@@ -331,39 +329,28 @@ reset_study_codelist <- function(x, name) {
 }
 
 # The reports that name a list of the study's: `output_id`, `list` and the
-# `variable` whose code list it is (NA: named in the report's content).  Read
-# from the view the spec is in step with, whose rows have a template's own
-# references too: the `list` cells and the R text `study$codelists$SEX`.
-.scl_uses <- function(sp) {
-  sheets <- sp$base$sheets
-  out <- data.frame(output_id = character(), list = character(), variable = character(),
-                    stringsAsFactors = FALSE)
-  cl <- sheets$codelists
-  k <- !is.na(cl$list) & nzchar(trimws(cl$list))
-  if (any(k)) {
-    out <- data.frame(output_id = cl$output_id[k], list = vapply(cl$list[k], .cl_ref_name, ""),
-                      variable = cl$variable[k], stringsAsFactors = FALSE)
-  }
+# `variable` whose code list it is (NA: named as R text, `study$codelists$SEX`,
+# elsewhere in the report, its template's own items read too)
+.scl_uses <- function(p) {
+  cl <- p$sheets$codelists
+  cl <- cl[!is.na(cl$output_id) & !is.na(cl$list) & nzchar(trimws(cl$list)), , drop = FALSE]
+  out <- data.frame(output_id = cl$output_id, list = vapply(cl$list, .cl_ref_name, "", USE.NAMES = FALSE),
+                    variable = cl$variable, stringsAsFactors = FALSE)
   rx <- "study\\$codelists(\\$`?|\\[\\[[\"'])([A-Za-z0-9_.]+)"
-  for (d in sheets) {
-    if (!"output_id" %in% names(d) || !nrow(d)) next
-    for (v in d) {
-      for (i in which(!is.na(v) & grepl(rx, v))) {
-        hit <- regmatches(v[i], gregexpr(rx, v[i]))[[1L]]
-        out <- rbind(out, data.frame(output_id = d$output_id[i], list = sub(rx, "\\2", hit),
-                                     variable = NA_character_, stringsAsFactors = FALSE))
-      }
-    }
+  reports <- .rv_expanded(p)
+  for (id in names(reports)) {
+    said <- as.character(unlist(reports[[id]], use.names = FALSE))
+    hit <- unique(unlist(regmatches(said, gregexpr(rx, said))))
+    if (length(hit)) out <- rbind(out, data.frame(output_id = id, list = sub(rx, "\\2", hit), variable = NA_character_,
+                                                  stringsAsFactors = FALSE))
   }
-  out <- unique(out[!is.na(out$output_id), , drop = FALSE])
-  rownames(out) <- NULL
-  out
+  unique(out)
 }
 
 # The variables a report has a code list of its own for (not one of the
 # study's): `output_id`, `variable`
-.scl_own_lists <- function(sp) {
-  cl <- sp$base$sheets$codelists
+.scl_own_lists <- function(p) {
+  cl <- p$sheets$codelists
   k <- !is.na(cl$output_id) & (is.na(cl$list) | !nzchar(trimws(cl$list)))
   unique(data.frame(output_id = cl$output_id[k], variable = cl$variable[k], stringsAsFactors = FALSE))
 }

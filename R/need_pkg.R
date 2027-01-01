@@ -317,7 +317,7 @@
 # The reports a run_batch() call runs: every one, or those `only` names
 # (by output id or program), less `exclude`, within the named `batch`
 .batch_report_ids <- function(x, only = NULL, exclude = NULL, batch = NULL) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   prog <- vapply(ids, function(id) tryCatch(as.character(report_info(x, id)$program),
                                             error = function(e) NA_character_), "",
                  USE.NAMES = FALSE)

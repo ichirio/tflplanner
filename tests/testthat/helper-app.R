@@ -90,8 +90,49 @@ tpl_cards_html <- function(output, main = "tpl_card") {
 # starts from (a study's series is chosen when it is made, canon 11-24)
 test_series <- "tflspec_v1"
 new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
-# (a planner of no study bridges with the test series: .planner_series())
+# (a planner of no study has the test series: .planner_series())
 options(tflplanner.series = test_series)
+
+# The planner's rows are those its object gives: made anew, with nothing kept, they are the same
+expect_view_of_spec <- function(p, info = NULL) {
+  rows <- function() lapply(stats::setNames(nm = .rv_parts), function(k) if (k == "sheets") as.list(p$sheets) else p[[k]])
+  was <- rows()
+  forget_rows()
+  expect_identical(rows(), was, info = info)
+}
+forget_rows <- function() {
+  for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  unlink(file.path(tflplanner_home(), "cache", "rows"), recursive = TRUE)
+}
+# the planner as a plain list, its rows with it: what a rule is given to judge that no
+# study's definition can say (an id twice, analyses of no report)
+plain_planner <- function(p) c(lapply(stats::setNames(nm = .rv_parts), function(k) if (k == "sheets") as.list(p$sheets) else p[[k]]), list(spec = p$spec))
+
+# a report's object (`p$spec$outputs`)
+.spec_output <- function(p, output_id) p$spec$outputs[[output_id]]
+
+# A table with the least content a program can be written from: its ARD normalized, its table_plan()
+with_plan <- function(p, id, cols = "TRTA") {
+  o <- p$spec$outputs[[id]]
+  o$content <- list(tflspec::tfl_item("normalize_ard", list()), tflspec::tfl_item("table_plan", list(cols = cols)))
+  .spec_set_report(p, id, o)
+}
+
+# The planner in a study of its own (its home the test's, local_home()): what makes a
+# program asks for the study's id, its series copy and its setup
+study_planner <- function(p) suppressMessages(new_study(basename(tempfile("ST")), planner = p))$planner
+
+# The lines of a study's spec file.  A study with nothing in its defaults has no
+# spec/defaults.yml: its first line alone
+spec_file_lines <- function(f) {
+  if (file.exists(f)) return(readLines(f, encoding = "UTF-8", warn = FALSE))
+  paste0("spec_version: ", tflspec::.spec_version)
+}
+
+# A planner of no study has no study id: a report program needs the tokens its
+# page's header says, {STUDY_ID} and the sample standard's COMPANY and STATUS
+with_study_id <- function(p) .pgs_set_token(p, NA_character_, "STUDY_ID", "S1")
+program_planner <- function() with_study_id(with_sample_tokens(new_planner()))
 
 # A template report's arguments put in the builder, as after Add (spec
 # 2-4-1: the dialog asks none): the report chosen, its cards drawn (their
@@ -119,4 +160,81 @@ tpl_reopen <- function(session, rid) {
   session$userData$current(rid)
   session$flushReact()
   invisible(rid)
+}
+
+# A summary table report started the way the app's object route writes it
+# (what the old starter wrote): the dataset and the analysis set in the ARD
+# catalogs, the report, its analyses (STACK with CONT and CAT inside, or
+# CONT and CAT one by one) and its table_plan card (the group as columns).
+# The subjects per group (BIGN) as the old starter wrote them: one by one
+# always, a stack when the report's header asks for N.
+start_summary_table <- function(x, output_id, path, data, population, group,
+                                variables, stack = TRUE, description = NA_character_) {
+  id <- output_id
+  kind <- vapply(variables, function(v) .column_kind(data[[v]]), "")
+  # the dataset
+  ds <- ard_rows(x, "datasets")
+  dsn <- ds$dataset[match(path, ds$path)]
+  if (is.na(dsn)) {
+    dsn <- .dataset_name(path)
+    ds[nrow(ds) + 1L, ] <- NA
+    ds$dataset[nrow(ds)] <- dsn
+    ds$level[nrow(ds)] <- if (grepl("sdtm", path, ignore.case = TRUE)) "SDTM" else "ADaM"
+    ds$path[nrow(ds)] <- path
+    x <- set_ard_rows(x, "datasets", "", ds)
+  }
+  # the analysis set
+  pop <- sub("FL$", "", population)
+  po <- ard_rows(x, "populations")
+  where <- sprintf("%s == \"Y\"", population)
+  have <- po$population_id[!is.na(po$where) & po$where == where &
+                             !is.na(po$dataset) & po$dataset == dsn]
+  if (length(have)) {
+    pop <- have[1L]
+  } else {
+    while (pop %in% po$population_id) pop <- paste0(pop, "_", dsn)
+    po[nrow(po) + 1L, ] <- NA
+    po$population_id[nrow(po)] <- pop
+    po$dataset[nrow(po)] <- dsn
+    po$where[nrow(po)] <- where
+    x <- set_ard_rows(x, "populations", "", po)
+  }
+  # the report
+  if (!id %in% x$outputs$output_id) {
+    x <- add_output(x, id, description = description, type = "table")
+  }
+  groups <- list(CONT = variables[kind == "continuous"],
+                 CAT = variables[kind == "categorical"])
+  groups <- groups[lengths(groups) > 0L]
+  methods <- c(CONT = "cards::ard_summary", CAT = "cards::ard_tabulate")[names(groups)]
+  vars <- vapply(groups, paste, "", collapse = " | ")
+  g <- data[[group]]
+  if (sum((is.na(g) | !nzchar(trimws(as.character(g)))) & data[[population]] %in% "Y") > 0L) {
+    stack <- FALSE
+  }
+  an <- if (isTRUE(stack)) {
+    data.frame(
+      analysis_id = c("STACK", names(groups)),
+      parent = c(NA, rep("STACK", length(groups))),
+      label = c(if (is.na(description)) "Summary table" else description,
+                rep(NA, length(groups))),
+      method = c(.stack_fn, methods),
+      dataset = c(dsn, rep(NA, length(groups))),
+      population_id = c(pop, rep(NA, length(groups))),
+      by = c(group, rep(NA, length(groups))),
+      variables = c(NA, vars),
+      args = c(".total_n = TRUE", rep(NA, length(groups))),
+      stringsAsFactors = FALSE, row.names = NULL)
+  } else {
+    data.frame(
+      analysis_id = names(groups), label = rep(NA_character_, length(groups)),
+      method = unname(methods), dataset = dsn, population_id = pop,
+      by = group, variables = unname(vars),
+      stringsAsFactors = FALSE, row.names = NULL)
+  }
+  x <- set_ard_rows(x, "analyses", id, an)
+  x <- .starter_bign(x, id, group, list(dataset = dsn, population_id = pop),
+                     method = "cards::ard_tabulate", always = !isTRUE(stack))
+  # the table: the group as columns, one group per variable
+  .builder_item_write(x, id, "table_plan", list(cols = group, rows = list(group = "variable")))
 }

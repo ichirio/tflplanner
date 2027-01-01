@@ -66,3 +66,14 @@ test_that("3-13-3-2: set_page_line() adds, replaces, leaves out and drops a line
                    set_page_line(p, "T-14-3-1", "footer", "1", left = "A footer", right = "Page")$spec$text)
   expect_error(set_page_line(p, "T-14-3-1", "footer"), "the line's number")
 })
+
+test_that("a line's own height stays when its text is changed", {
+  skip_on_cran()
+  p <- pa_sample()
+  o <- p$spec$outputs[["T-14-3-1"]]
+  o$page$footnotes <- list("1" = list(left = "A note", row_height_twips = 300L))
+  p <- .spec_set_output(p, "T-14-3-1", o)
+  p2 <- set_page_line(p, "T-14-3-1", "footnotes", "1", left = "Another note")
+  expect_identical(p2$spec$outputs[["T-14-3-1"]]$page$footnotes[["1"]],
+                   list(left = "Another note", row_height_twips = 300L))
+})
