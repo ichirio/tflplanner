@@ -134,7 +134,7 @@ set_report_datasets <- function(x, output_id, datasets) {
   "Register the datasets it reads (above the data step's code). The program reads them first, by their names in lower case (adsl, advs); the code does not read files itself (readRDS(), read_xpt() ...).",
   "Its ARD through the report: a table's ARD definition or the ARD taken in, a figure's ARD source (step %s). This report's ARD rows are `ard`; the code does not read ard.rds itself.",
   "Each step leaves what the next one reads: the data step `data` (a figure: `df`; a table may leave `ard`, normalized for it), the content step `content` -- a table plan, a data frame, rtftable pages, a ggplot or rtfplot, or a list of them.",
-  "Code inside the definition stays there: a table's or a listing's rework, a figure's code step or code layer. R program makes the whole step your code.",
+  "Code inside the definition stays there: a table's rework, a figure's code step or code layer. R program makes the whole step your code.",
   "No library(): the study's setup attaches its packages (the figures': ggplot2, patchwork, dplyr and those of its designs); call others as pkg::fn().",
   "No side effects: it writes no files and does not change the session (setwd(), options()); the program writes the report.",
   "One report: it does not read another report's outputs. Another report's ARD comes through the ARD source.")

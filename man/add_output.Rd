@@ -44,8 +44,7 @@ remove_output(x, output_id)
 It starts from \code{data}, the normalized ARD (\code{data <- ard |> normalize_ard()},
 with the table's arguments, is written before it), and leaves the
 result in \code{data}, what the plan is given (\code{mutate()} ...); \code{NA}: none,
-the table's plan normalizes \code{ard} (\code{ard |> normalize_ard() |> table_plan()}).  A listing's: a rework of its \code{data}
-before it is sorted.  (A step that is the report's own code instead:
+the table's plan normalizes \code{ard} (\code{ard |> normalize_ard() |> table_plan()}).  (A step that is the report's own code instead:
 \code{\link[=set_step_code]{set_step_code()}}.)}
 
 \item{section}{The section of the TOC the report is under (its heading,

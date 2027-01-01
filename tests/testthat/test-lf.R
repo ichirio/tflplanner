@@ -34,8 +34,14 @@ test_that("a listing in rows becomes its program", {
   expect_true(any(grepl("\"SOC/\\nPT\"", code, fixed = TRUE)))
   expect_true(any(grepl("max_rows = 20", code, fixed = TRUE)))
   expect_silent(parse(text = program_code(p, "L1")))
-  # (a rework -- process code -- of a listing with data rows: its file cannot say one)
-  expect_error(set_report_process_code(p, "L1", "data$X <- 1"), class = "tflspec_spec_form")
+  # R added to its data (the row's `then`): one more step, after the order
+  p <- .set_listing_then(p, "L1", "dplyr::mutate(X = 1)")
+  code <- unlist(strsplit(program_code(p, "L1"), "\n", fixed = TRUE))
+  order <- grep("dplyr::arrange(", code, fixed = TRUE)
+  expect_gt(length(order), 0L)
+  expect_gt(grep("dplyr::mutate(X = 1)", code, fixed = TRUE), max(order))
+  # (a listing has no rework)
+  expect_error(set_report_process_code(p, "L1", "data$X <- 1"), "a listing has no rework", fixed = TRUE)
 })
 
 test_that("a figure with no design reads its data; its content its code", {

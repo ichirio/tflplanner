@@ -1344,7 +1344,7 @@ cat(tfl_report_code(sp, content = "plan"), sep = "\n")
   written as it is inside `local({ data <- adtte_sub; ... })`, its result
   the analysis's ARD, so `data$TRT01A <- ...` or a model made there changes
   no other analysis's data.  The same for an analysis data's `code`, a
-  Rework / own data code / a listing's rework (`data <- local({ ...; data
+  Rework / own data code (`data <- local({ ...; data
   })`), a figure's `code` step (it keeps its `out`) and `layer_code` (it
   keeps `p`); the whole `content: !r` stays as it is.
 - A function that takes a **formula** (`cardx::ard_survival_survdiff`,
