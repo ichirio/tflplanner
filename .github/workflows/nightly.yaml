@@ -265,3 +265,60 @@ jobs:
                                        reporter = "progress", stop_on_failure = TRUE)
             stopifnot(sum(as.data.frame(res)$skipped) == 0L)
           }
+
+  # The tests that drive the app in the runner's Chrome, and the slow ones with
+  # official runs of their own (#1621): no other job runs them (they skip
+  # without these variables), so here a skip is red too.  The files are found by
+  # the variable they ask for; the *-heavy files are the sample run's, above.
+  # Not blocking, as the sample run: a red job, not a red night.
+  browser:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    name: nightly browser tests (non-blocking, ubuntu-latest, R release)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'next' }}
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+
+      - name: tflspec and rtfreporter from next
+        shell: Rscript {0}
+        env:
+          TFLSPEC_REF: ${{ inputs.tflspec_ref || 'next' }}
+        run: |
+          remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github(paste0("ichirio/tflspec@", Sys.getenv("TFLSPEC_REF")),
+                                  upgrade = "never", dependencies = FALSE)
+
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+
+      - name: Tests (the browser's and the slow ones)
+        env:
+          TFLPLANNER_E2E: true
+          TFLPLANNER_HEAVY: true
+          TFLPLANNER_QUICK: false
+          TEST_NO_SKIP: true
+          TEST_PROCS: 2
+        shell: bash
+        run: |
+          cd tests/testthat
+          files=$( { grep -lE 'TFLPLANNER_E2E|e2e_spec_app' test-*.R
+                     grep -l TFLPLANNER_HEAVY test-*.R | grep -v -e -heavy; } | sort -u)
+          cd ../..
+          TEST_FILES="$files" Rscript .github/run-tests.R

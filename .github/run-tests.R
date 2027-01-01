@@ -13,7 +13,8 @@
 # TEST_ERROR_WARNINGS=true (a warning that starts with "Error in " counts as a
 # problem: an error of shiny's server under testServer() is only that);
 # TEST_FILE_LIMIT (seconds one file may take, default 2700: a worker that is
-# on a file longer is killed and the file named as a problem).
+# on a file longer is killed and the file named as a problem);
+# TEST_NO_SKIP=true (a skipped test counts as a problem, with its reason).
 
 args <- commandArgs(TRUE)
 pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
@@ -76,6 +77,9 @@ run_worker <- function(work, id, pkg, tdir, one_line) {
           say("ERROR", f, t$test, if (length(x$srcref)) x$srcref[1L] else "", one_line(conditionMessage(x)))
         } else if (inherits(x, "expectation_skip")) {
           ns <- ns + 1L
+          if (identical(Sys.getenv("TEST_NO_SKIP"), "true")) {
+            say("SKIPPED", f, t$test, "", one_line(conditionMessage(x)))
+          }
         } else if (identical(Sys.getenv("TEST_ERROR_WARNINGS"), "true") && inherits(x, "expectation_warning") &&
                    grepl("^Error in ", conditionMessage(x))) {
           say("HIDDEN", f, t$test, "", one_line(conditionMessage(x)))
@@ -163,7 +167,7 @@ repeat {
       printed <- c(printed, p[2L])
       cat(sprintf("done %s: %s checks, %s failed, %s errors, %s skipped, %s s\n", p[2L], p[4L], p[5L], p[6L], p[7L], p[3L]))
       # (what failed, at once: a job cut off by its time limit has no summary)
-      for (b in strsplit(grep("^(FAILED|ERROR|HIDDEN)\t", so_far, value = TRUE), "\t", fixed = TRUE)) {
+      for (b in strsplit(grep("^(FAILED|ERROR|HIDDEN|SKIPPED)\t", so_far, value = TRUE), "\t", fixed = TRUE)) {
         if (identical(b[2L], p[2L])) cat(sprintf("   %s | %s (line %s): %s\n", b[1L], b[3L], b[4L], substr(b[5L], 1L, 1000L)))
       }
       flush(stdout())
@@ -180,7 +184,7 @@ done <- res[kind == "DONE"]
 done_files <- vapply(done, `[`, "", 2L)
 num <- function(i) sum(vapply(done, function(p) as.numeric(p[i]), 0))
 problems <- timed_out
-for (p in res[kind %in% c("FAILED", "ERROR", "HIDDEN")]) {
+for (p in res[kind %in% c("FAILED", "ERROR", "HIDDEN", "SKIPPED")]) {
   problems <- c(problems, sprintf("%s: %s | %s (line %s): %s", p[1L], p[2L], p[3L], p[4L], p[5L]))
 }
 for (p in res[kind == "FILE-ERROR"]) {
