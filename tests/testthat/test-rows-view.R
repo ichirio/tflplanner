@@ -181,7 +181,8 @@ test_that("an edit converts no content of any report until somebody asks; asking
   expect_true(all(table(asked) <= 2L), info = paste(asked, collapse = " "))
   expect_setequal(asked, setdiff(.rv_groups, "content"))
   expect_identical(rv_converted(p$outputs), 0L)
-  expect_identical(rv_converted(p$sheets$layout), 37L)
+  # (the table sheets of all, together too)
+  expect_true(rv_converted(p$sheets$layout) %in% 1:2)
   # (the second time the very object is there: nothing is bound, either)
   local({
     testthat::local_mocked_bindings(.rv_bind = function(...) stop("made again"), .rv_reports = function(...) stop("made again"))
@@ -352,7 +353,20 @@ test_that("the reports' rows are kept for the next R session: none is made again
   next_session()
   expect_identical(asked(p), was)
   expect_identical(made, character())
+  # a check's too, the table sheets with them, made together
+  forget_rows()
+  r <- study_review(s, data = "none", ard = FALSE, lang = "en")
+  next_session()
+  made <- character()
+  got <- lapply(stats::setNames(nm = table_sheets()), function(k) p$sheets[[k]])
+  expect_identical(asked(p), was)
+  expect_identical(made, character())
+  forget_rows()
+  for (id in ids) .rv_reports(.rv_made(p$spec), id)
+  expect_identical(lapply(stats::setNames(nm = table_sheets()), function(k) p$sheets[[k]]), got)
   # one report's edit
+  forget_rows()
+  asked(p)
   next_session()
   q <- .set_report_label(p, ids[3L], "Another title")
   now <- asked(q)
@@ -378,4 +392,36 @@ test_that("the reports' rows are kept for the next R session: none is made again
   next_session()
   asked(s$planner)
   expect_setequal(made, ids)
+  # a save with no row made leaves the file; a file with no report is none
+  next_session()
+  was <- tools::md5sum(f)
+  .rv_write_file(.rv_made(s$planner$spec))
+  expect_identical(tools::md5sum(f), was)
+  # whatever else stands there is no file: the same rows, made anew
+  good <- readRDS(f)
+  bytes <- readBin(f, "raw", file.size(f))
+  was <- asked(s$planner)
+  one <- function(change) { x <- good; x$reports[[2L]] <- change(x$reports[[2L]]); saveRDS(x, f) }
+  bad <- list(
+    empty = function() file.create(f),
+    "cut off" = function() writeBin(utils::head(bytes, length(bytes) %/% 2L), f),
+    "a text" = function() saveRDS("rows", f),
+    "no reports" = function() saveRDS(good[c("env", "key")], f),
+    "reports empty" = function() { x <- good; x$reports <- list(); saveRDS(x, f) },
+    "reports without names" = function() { x <- good; x$reports <- unname(x$reports); saveRDS(x, f) },
+    "another version" = function() { x <- good; x$env$builds[1L] <- "before"; saveRDS(x, f) },
+    "another definition" = function() { x <- good; x$key <- "x"; saveRDS(x, f) },
+    "a report without its key" = function() one(function(r) r["groups"]),
+    "a report without groups" = function() one(function(r) r["key"]),
+    "a group of another kind" = function() one(function(r) { r$groups$report <- "x"; r }))
+  for (k in names(bad)) {
+    bad[[k]]()
+    next_session()
+    expect_identical(asked(s$planner), was, label = k)
+    expect_setequal(made, ids)
+  }
+  saveRDS(good, f)
+  next_session()
+  expect_identical(asked(s$planner), was)
+  expect_identical(made, character())
 })
