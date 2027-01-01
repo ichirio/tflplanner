@@ -106,3 +106,28 @@ test_that("a save marks no preview and no trial run as old: another report's lin
   s$planner <- .spec_set_rounding(s$planner, if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r")
   expect_false(identical(marks(s), was))
 })
+
+test_that("a listing's preview: a save counts when it changes the lines of the setup the listing uses", {
+  s <- suppressMessages(sample_study_copy(local_home()))
+  type <- function(id) report_info(s$planner, id)$type
+  ids <- s$planner$outputs$output_id
+  one <- Filter(function(id) type(id) == "listing", ids)[[1L]]
+  used <- toupper(.report_datasets(s$planner, one))
+  # (the first analyses of a study bring the series' ARD functions, for every report: a
+  # table is there from the start)
+  table <- Filter(function(id) type(id) == "table", ids)[[1L]]
+  other <- Filter(function(id) !all(toupper(.report_datasets(s$planner, id)) %in% used), setdiff(ids, table))[[1L]]
+  full <- s$planner
+  for (id in setdiff(ids, c(one, table))) s$planner <- remove_output(s$planner, id)
+  s <- suppressMessages(save_study(s))
+  was <- .listing_print(s, one)
+  s$planner <- .spec_add_template(s$planner, full$spec$outputs[[other]], label = other)
+  s <- suppressMessages(save_study(s))
+  expect_identical(.listing_print(s, one), was)
+  # another rounding: counted when typed, and again when the save gives it to the setup
+  s$planner <- .spec_set_rounding(s$planner, if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r")
+  typed <- .listing_print(s, one)
+  expect_false(identical(typed, was))
+  s <- suppressMessages(save_study(s))
+  expect_false(identical(.listing_print(s, one), typed))
+})

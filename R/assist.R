@@ -363,6 +363,13 @@ fetch_ard <- function(study, output_id, timeout = 300,
        if (identical(src$kind, "table")) .ard_print(study, src$id))
 }
 
+# ... a listing's: its preview runs the setup of the last save (preview_listing()), so the
+# lines of it the report uses count too
+.listing_print <- function(study, id) {
+  list(.preview_print(study, id), .ard_made_now(study, id)$setup_code(id, study$path),
+       lf_rows(study$planner, "listings", id), lf_rows(study$planner, "listing_cols", id))
+}
+
 # What the source data know and the ARD does not: a variable's label, and
 # the order of its values.  The ARD lists values as it met them.
 .with_source <- function(m, labels, orders) {

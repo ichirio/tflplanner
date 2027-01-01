@@ -173,12 +173,12 @@ preview_listing <- function(study, output_id) {
   owd <- setwd(study$path)
   on.exit(setwd(owd), add = TRUE)
   e <- new.env(parent = .helpers_env(asNamespace("rtfreporter")))
-  # the study's setup first, as the program will run it (its packages, setup
+  # the study's setup first, as the program runs it (its packages, setup
   # code, helpers: tflspec#1038), then the data part; the app's options as
   # they were afterwards (the setup sets the study's), also when it stops
   opts <- options()
   on.exit(.restore_options(opts), add = TRUE)
-  .source_study_setup(e, study)
+  .source_study_setup(e)
   eval(parse(text = code, encoding = "UTF-8"), envir = e)
   # a template listing: the template's content on its records, as its
   # program plans it
@@ -192,27 +192,15 @@ preview_listing <- function(study, output_id) {
 
 .lf_file <- "listing_figure_spec.xlsx"
 
-# A preview's first step: the study's setup sourced into `env`, from the study folder
-# (the working folder), as a program sources it before its data part; nothing when the
-# study has none yet.  It sets options: the caller keeps those of before for
-# .restore_options().
-.source_study_setup <- function(env, study = NULL) {
-  dir <- tempfile("setup-")
-  dir.create(dir)
-  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  f <- .setup_to_run(study, dir)
+# A preview's first step: the study's setup (programs/study_setup.R, as the
+# saved study has it) sourced into `env`, from the study folder (the
+# working folder), as a program sources it before its data part; nothing
+# when the study has none yet.  It sets options: the caller keeps those of
+# before for .restore_options().
+.source_study_setup <- function(env) {
+  f <- .study_setup_path()
   if (file.exists(f)) source(f, local = env, encoding = "UTF-8")
   invisible(NULL)
-}
-# The setup file a preview runs: the saved study's, or (`study` given) the one the SPEC
-# gives now when that is another, written into the folder `dir`
-.setup_to_run <- function(study, dir) {
-  f <- .study_setup_path()
-  code <- if (!is.null(study)) .with_study_context(study$path, .setup_new(study))
-  if (is.null(code) || identical(code, "unknown")) return(f)
-  f <- file.path(normalizePath(dir, "/"), "study_setup.R")
-  .write_lf(code, f)
-  f
 }
 
 # The options as they were (`before`, options()): those changed since set
@@ -230,8 +218,15 @@ preview_listing <- function(study, output_id) {
 }
 
 # the line a preview run in a fresh R starts its code with: the same
-# (`study`, `dir`: as for .setup_to_run())
+# (`study`, `dir`: the setup the SPEC gives now when it is another one than the
+# last save's, written into the folder `dir`)
 .source_study_setup_line <- function(env = ".e", study = NULL, dir = NULL) {
-  f <- encodeString(.setup_to_run(study, dir), quote = "\"")
+  f <- .study_setup_path()
+  code <- if (!is.null(study)) .with_study_context(study$path, .setup_new(study))
+  if (!is.null(code) && !identical(code, "unknown")) {
+    f <- file.path(normalizePath(dir, "/"), "study_setup.R")
+    .write_lf(code, f)
+  }
+  f <- encodeString(f, quote = "\"")
   sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
 }
