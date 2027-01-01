@@ -389,6 +389,13 @@ test_that("the reports' rows are kept for the next R session: none is made again
   forget_rows()
   for (id in ids) .rv_reports(.rv_made(p$spec), id)
   expect_identical(lapply(stats::setNames(nm = table_sheets()), function(k) p$sheets[[k]]), got)
+  # (the session's own methods, set by a profile, count; the study's during a check do not)
+  plain <- .rv_maker()
+  expect_identical(.with_study_catalogs(s$path, .rv_maker()), plain)
+  withr::with_options(list(tflspec.ard_methods = tflspec::tfl_ard_methods()), {
+    expect_false(identical(.rv_maker(), plain))
+    expect_identical(.with_study_catalogs(s$path, .rv_maker()), .rv_maker())
+  })
   # one report's edit
   forget_rows()
   asked(p)

@@ -89,7 +89,13 @@
     return(expr)
   }
   old <- options(tflspec.ard_methods = .std_ard_methods(dir), tflspec.ard_statistics = .std_ard_statistics(root = dir))
-  on.exit(options(old), add = TRUE)
+  # (the session's own two, for what is kept by them: .rv_maker())
+  outer <- .code_context$catalogs
+  .code_context$catalogs <- outer %||% old
+  on.exit({
+    options(old)
+    .code_context$catalogs <- outer
+  }, add = TRUE)
   expr
 }
 
