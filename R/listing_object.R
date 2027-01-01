@@ -80,11 +80,21 @@
   ad <- .adata_rows(x, output_id)
   stats::setNames(.adata_subjects(ad), ad$data_id)
 }
-# The R added after the keys of the row a listing prints (its `then`): "" when
-# it has none
+# The R added after the keys of the row a listing prints (its `then`; in pieces:
+# as tflspec reads them, one a line): "" when it has none
 .listing_then <- function(x, output_id) {
   v <- tflspec::.listing_row(x$spec$outputs[[output_id]])$then
-  if (length(v)) as.character(v) else ""
+  paste(unlist(lapply(v, as.character)), collapse = "\n")
+}
+# Does `code` go on from the row's data as the program writes it, `data |>` before
+# it?  R's own reading says so (`data$X`, `1 + 1` and `function(d) d` are calls
+# too, and no step); an assignment reads, and is none
+.is_then_step <- function(code) {
+  # safe: what R does not read is no step; the caller says it
+  read <- function(text) tryCatch(parse(text = text, keep.source = FALSE), error = function(e) NULL)
+  e <- read(code)
+  length(e) == 1L && length(read(paste0("data |>\n  ", code))) == 1L &&
+    !(is.call(e[[1L]]) && as.character(e[[1L]])[1L] %in% c("<-", "<<-", "="))
 }
 # ... changed: one step more of the row's pipe
 .set_listing_then <- function(x, output_id, code) {
@@ -92,11 +102,7 @@
   o <- x$spec$outputs[[output_id]]
   row <- tflspec::.listing_row(o)
   if (is.null(row)) .stop_said(.lf_no_dataset)
-  if (nzchar(code)) {
-    # safe: text that is no R is refused in the next line, with the words
-    e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
-    if (length(e) != 1L || !is.call(e[[1L]]) || as.character(e[[1L]])[1L] %in% c("<-", "<<-", "=")) .stop_said(.lf_then_words)
-  }
+  if (nzchar(code) && !.is_then_step(code)) .stop_said(.lf_then_words)
   r <- .o_row_put(o, row$id, function(a) .put_key(a, "then", if (nzchar(code)) tflspec::tfl_r(code), c(names(a), "then")),
                   .listing_subjects(x, output_id))
   o <- r$o

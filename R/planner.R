@@ -4,8 +4,8 @@
 #            columns tflspec::tfl_table_spec() gives it plus `note`
 #   study    the study sheet's keys, a named character vector
 #   outputs  the report list: output_id, description, process_code (a
-#            table's normalization and rework of its ARD, a listing's
-#            rework of its data: code inside the definition), section
+#            table's normalization and rework of its ARD: code inside
+#            the definition), section
 #            (the TOC's heading it is under; blank: from its ID),
 #            population (its analysis set: the TOC's, step 1's),
 #            datasets (the report's: the TOC's, and those a step of its
@@ -503,10 +503,7 @@ add_output <- function(x, output_id, description = NA_character_,
     return(.spec_add_template(x, o, label = description, section = section, population = population))
   }
   # (a figure's or a listing's file has no place for it: the save would drop it)
-  if (!is.na(process_code) && type != "table") {
-    if (type == "figure") .stop_said(.rf_no_rework_words, id)
-    .stop_said(.rf_data_rows_words, id, type)
-  }
+  if (!is.na(process_code)) .check_takes_rework(id, type)
   # (its template: its kind's usual page and look, its own cards over them)
   o <- tflspec::tfl_output(id, type, label = if (.is_blank(description)) NA_character_ else as.character(description),
                            template = list(name = .usual_styles(type, .planner_series(x)$series)))

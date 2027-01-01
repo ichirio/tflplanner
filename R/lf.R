@@ -4,8 +4,8 @@
 # study's catalog -- SDTM or ADaM -- and a condition), in which order, over
 # how many rows a page, and its columns (rtfreporter's listing_col(): the
 # variables stacked in a column, the header, the width, whether a repeated
-# value is printed once).  Its program reads the data, reworks it with the
-# report's data code when it has one, and lays it out with
+# value is printed once).  Its program reads the data, adds the R of its data
+# row (`then`) when it has one, and lays it out with
 # rtfreporter::listing_spec() / as_rtftables().  The code is written by
 # tflspec::tfl_listing_code(); the rows are kept and edited here.  The
 # listing sheets (`listings`, `listing_cols`) are tflspec's listing

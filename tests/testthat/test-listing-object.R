@@ -309,7 +309,8 @@ test_that("R added to a listing's data in its form is the `then` of its row: sav
         max_rows = as.numeric(was$max_rows), then = "")
     expect_identical(row(), row0)
     # (not one step of the pipe: said at the field, the row as it was)
-    for (bad in c("data <- head(data)", "dplyr::mutate(")) {
+    for (bad in c("data <- head(data)", "dplyr::mutate(", "data$X", "1 + 1", "(dplyr::mutate(X = 1))", "function(d) d",
+                  "if (TRUE) head(data)", "head", "head()\nhead()")) {
       set(then = bad)
       expect_match(told[[1L]]$msg, "with no assignment", fixed = TRUE)
       expect_identical(row(), row0)
@@ -317,15 +318,24 @@ test_that("R added to a listing's data in its form is the `then` of its row: sav
     set(then = "dplyr::mutate(AESEV = toupper(AESEV))")
     expect_identical(as.character(row()$then), "dplyr::mutate(AESEV = toupper(AESEV))")
     expect_identical(row()[names(row0)], row0)
+    # (emptied at the field: the row as before)
+    set(then = "")
+    expect_identical(row(), row0)
+    # (two steps of the pipe are one that goes on)
+    set(then = "dplyr::mutate(X = 1) |> dplyr::select(-X)")
+    expect_identical(as.character(row()$then), "dplyr::mutate(X = 1) |> dplyr::select(-X)")
+    set(then = "dplyr::mutate(AESEV = toupper(AESEV))")
     session$setInputs(save = 1)
     expect_false(session$userData$dirty())
   })
   p <- suppressMessages(open_study("SAMPLE-01", home = home))$planner
   expect_identical(.listing_then(p, id), "dplyr::mutate(AESEV = toupper(AESEV))")
-  code <- paste(program_code(p, id), collapse = "\n")
+  code <- program_code(p, id)
   expect_silent(parse(text = code))
   # (after the row's order)
-  expect_lt(regexpr("arrange(", code, fixed = TRUE), regexpr("AESEV = toupper(AESEV)", code, fixed = TRUE))
+  order <- grep("arrange(", code, fixed = TRUE)
+  expect_gt(length(order), 0L)
+  expect_gt(grep("AESEV = toupper(AESEV)", code, fixed = TRUE), max(order))
   # emptied: the row as before
   q <- .set_listing_form(p, id, list(then = ""))
   expect_null(tflspec::.listing_row(q$spec$outputs[[id]])$then)

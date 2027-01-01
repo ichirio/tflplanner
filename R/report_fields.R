@@ -18,6 +18,11 @@
 .rf_listing_rework_words <- "%s: a listing has no rework. Write the R in its data row (then)."
 .rf_steps_not_r_words <- "%s: its data steps are not R code, so they cannot be changed here. Change them in the report's file."
 
+# (a table alone has a rework: refused for the other kinds, each with where its R goes)
+.check_takes_rework <- function(id, kind) {
+  if (kind != "table") .stop_said(if (kind == "listing") .rf_listing_rework_words else .rf_no_rework_words, id)
+}
+
 # `f(o)` put into the report `id`'s object: the new planner.  A report in a file shared with others is refused (.spec_set_output()), and so
 # is one that has a template to take its content from when `f` changes the
 # content (`content`; its page is the report's own).
@@ -58,7 +63,7 @@
 # A table's rework (R after the data is read) on the object
 .object_process_code <- function(o, code) {
   kind <- o$kind %||% "table"
-  if (kind != "table") .stop_said(if (kind == "listing") .rf_listing_rework_words else .rf_no_rework_words, o$id)
+  .check_takes_rework(o$id, kind)
   old <- o$data$steps
   if (length(old) && !all(vapply(old, inherits, NA, "tfl_r"))) {
     .stop_said(.rf_steps_not_r_words, o$id)

@@ -36,8 +36,10 @@ test_that("a listing in rows becomes its program", {
   expect_silent(parse(text = program_code(p, "L1")))
   # R added to its data (the row's `then`): one more step, after the order
   p <- .set_listing_then(p, "L1", "dplyr::mutate(X = 1)")
-  code <- paste(program_code(p, "L1"), collapse = "\n")
-  expect_gt(regexpr("dplyr::mutate(X = 1)", code, fixed = TRUE), regexpr("dplyr::arrange(", code, fixed = TRUE))
+  code <- program_code(p, "L1")
+  order <- grep("dplyr::arrange(", code, fixed = TRUE)
+  expect_gt(length(order), 0L)
+  expect_gt(grep("dplyr::mutate(X = 1)", code, fixed = TRUE), max(order))
   # (a listing has no rework)
   expect_error(set_report_process_code(p, "L1", "data$X <- 1"), "a listing has no rework", fixed = TRUE)
 })
