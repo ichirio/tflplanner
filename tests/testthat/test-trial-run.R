@@ -59,6 +59,37 @@ test_that("a trial makes the RTF, and writes nothing into the study outside tria
   expect_true(.trial_changed(s2, tr_id))
 })
 
+test_that("a figure's trial has the figures' setup made from the screen, not the one on file", {
+  skip_on_cran()
+  skip_if_not_installed("ggsurvfit")
+  withr::defer(.trial_end())
+  s <- tr_study()
+  km <- "F-14-2-3"
+  # the file as saved before the study had a figure with survfit2()
+  f <- file.path(s$path, .fig_setup_path())
+  saved <- readBin(f, "raw", file.size(f))
+  withr::defer(writeBin(saved, f))
+  .write_program(.fig_setup_code(s$planner, character()), f)
+  expect_false("library(ggsurvfit)" %in% readLines(f))
+  before <- tr_md5(s)
+  .trial_start(s, km, NULL)
+  x <- tr_wait(s, km)
+  expect_identical(c(x$state, x$message), c("done", ""))
+  run <- file.path(dirname(x$rtf), "..", "..")
+  expect_true("library(ggsurvfit)" %in% readLines(file.path(run, .fig_setup_path())))
+  expect_identical(tr_md5(s), before)
+  # the company's figure colours as they are now
+  std <- company_standards()
+  std$figure_colours$colour[1L] <- "#123456"
+  local_mocked_bindings(company_standards = function(...) std)
+  made <- .trial_made(s, km, FALSE, km)$fig_setup
+  expect_named(made, .fig_setup_path())
+  expect_true(any(grepl("#123456", made[[1L]], fixed = TRUE)))
+  # a table's program sources none: none is made, and none is copied
+  expect_null(.trial_made(s, tr_id, FALSE, tr_id)$fig_setup)
+  expect_false(.fig_setup_path() %in% .trial_copies(s$path))
+})
+
 test_that("a new start works beside the last folder; a failed run leaves the last good RTF", {
   skip_on_cran()
   withr::defer(.trial_end())

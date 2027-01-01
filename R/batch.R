@@ -237,6 +237,8 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 .fig_setup_cache <- new.env(parent = emptyenv())
 
 .fig_setup_path <- function() file.path(study_layout()[["programs_tfl"]], .fig_setup_file)
+# does a program's code source it
+.sources_fig_setup <- function(code) any(grepl(.fig_setup_path(), code, fixed = TRUE))
 
 # ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_ids <- function(p) Filter(function(id) identical(report_info(p, id)$type, "figure"),

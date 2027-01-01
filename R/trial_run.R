@@ -211,15 +211,15 @@
 # ---- the program texts and the folder ----------------------------------------
 
 # The files of the study's programs/ a trial copies as they are on file: not
-# the generated programs (those a trial needs are made from the screen's
-# planner), no dot names, no editor files
+# the generated ones (those a trial needs, fig_setup.R among them, are made
+# from the screen's planner), no dot names, no editor files
 .trial_programs_walk <- function(root) {
   d <- file.path(root, "programs")
   if (!dir.exists(d)) return(character())
   f <- file.path("programs", list.files(d, recursive = TRUE, all.files = TRUE))
   f <- f[!grepl("(^|/)[.]", f) & !grepl("(~|[.]tmp)$", f) & !grepl("(^|/)~[$]", f)]
   top <- grepl("^programs/[^/]+$", f)
-  f[!(grepl("^programs/(tfl|ard)/[^/]+[.][Rr]$", f) & !grepl("/fig_setup[.]R$", f)) &
+  f[!grepl("^programs/(tfl|ard)/[^/]+[.][Rr]$", f) &
       !(top & grepl("(^|/)(batch|autoexec_[a-z]+|study_setup|study_helpers)[.]R$", f))]
 }
 
@@ -452,11 +452,14 @@
       stop("The ARD definition does not hold: ", attr(a, "problem"), call. = FALSE)
     }
     si <- .study_setup_inputs(p, spec = attr(a, "spec"))
-    list(report = program_code(p, id),
+    report <- program_code(p, id)
+    list(report = report,
          ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
          pops = .trial_populations(ards[[.ard_prog_name(ard_id)]]),
          setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
-         helpers = study_helpers_code())
+         helpers = study_helpers_code(),
+         # (the figures' setup, with this report's packages alone)
+         fig_setup = if (.sources_fig_setup(report)) stats::setNames(list(.fig_setup_code(p, id)), .fig_setup_path()))
   })
   own <- Filter(function(r) !identical(.spec_part(r)$kind, "series"), names(p$spec$text))
   c(made, list(info = report_info(p, id), own_text = p$spec$text[own],
@@ -513,7 +516,8 @@
   texts <- c(stats::setNames(list(made$report), prog),
              stats::setNames(made$ards, file.path("programs", "ard", names(made$ards))),
              list("programs/study_setup.R" = made$setup,
-                  "programs/study_helpers.R" = made$helpers))
+                  "programs/study_helpers.R" = made$helpers),
+             made$fig_setup)
   copy <- .trial_copies(root)
   # input/: only what the programs read (an imported ARD)
   inp <- if (dir.exists(file.path(root, "input"))) file.path("input", list.files(file.path(root, "input"), recursive = TRUE)) else character()
