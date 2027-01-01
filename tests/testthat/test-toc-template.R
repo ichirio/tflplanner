@@ -116,6 +116,34 @@ test_that("on the screen: the box offers the templates, the choice makes a templ
   })
 })
 
+test_that("a report nothing was defined in never ran: no question at a save; one that ran and loses its columns is asked about", {
+  id <- sample_for_add()
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    asked <- function() sum(grepl("save_stops_ok", vapply(shown$modals, function(m) paste(as.character(m), collapse = ""), ""),
+                                  fixed = TRUE))
+    save <- function(n) suppressWarnings(suppressMessages(session$setInputs(save = n)))
+    rv$p <- toc_reports(rv$p)
+    session$setInputs(target = "L-91", nav = "make", step = "content", content_nav = "content")
+    save(1)
+    suppressWarnings(suppressMessages(session$setInputs(tpl_switch = "tflspec_v1/l_records")))
+    save(2)
+    expect_identical(asked(), 0L)
+    expect_false(session$userData$dirty())
+    expect_identical(.tpl_of(open_study(rv$study$path)$planner, "L-91")$name, "tflspec_v1/l_records")
+    # its columns given, then taken away again: now it ran before
+    none <- rv$p
+    rv$p$spec$outputs[["L-91"]]$template$args$columns <- list(list(vars = "USUBJID"), list(vars = "AVAL"))
+    save(3)
+    prog <- file.path(rv$study$path, study_layout()[["programs_tfl"]], report_info(rv$p, "L-91")$program)
+    expect_identical(.program_stop(readLines(prog, encoding = "UTF-8")), NA_character_)
+    rv$p <- none
+    save(4)
+    expect_identical(asked(), 1L)
+  })
+})
+
 test_that("a report with cards of its own: asked first, the cards stay", {
   id <- sample_for_add()
   shown <- watch_add()
