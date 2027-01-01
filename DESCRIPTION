@@ -1,7 +1,7 @@
 Package: tflplanner
 Type: Package
 Title: Study Manager for Clinical Tables, Listings and Figures
-Version: 0.0.2.9286
+Version: 0.0.2.9286.6
 Authors@R: c(
     person(given  = "Yoichi",
            family = "Masui",
@@ -79,8 +79,8 @@ Suggests:
     withr (>= 2.5.0),
     xml2
 Remotes:
-    ichirio/rtfreporter@next,
-    ichirio/tflspec@next
+    ichirio/rtfreporter@demo-2027-01-08,
+    ichirio/tflspec@demo-2027-01-08
 Config/testthat/edition: 3
 Config/testthat/parallel: true
 Config/testthat/start-first: srv-add-report-gaps, ard-adata-ui, spec-model,
