@@ -31,6 +31,73 @@
                    population = if (.is_blank(pop)) NA_character_ else pop)
 }
 
+# What a report's template is changed from (2-4-8): its template, or -- a report
+# of style templates only, as the TOC brings them (2-4-8-2) -- no name and no
+# arguments.  NULL: a report whose template is not chosen here
+.tpl_from <- function(p, output_id) {
+  tp <- .tpl_of(p, output_id)
+  o <- p$spec$outputs[[output_id]]
+  if (!is.null(tp) || is.null(o) || .names_template(o, p$spec$study$dir)) return(tp)
+  list(name = NULL, args = list())
+}
+
+# The report without the rows its TOC's import wrote: those that carry its
+# analysis set, and a listing's dataset.  With any other row: as it is
+.o_without_toc_rows <- function(p, output_id) {
+  o <- p$spec$outputs[[output_id]]
+  if (!length(o$data) && !length(o$ard)) return(o)
+  bare <- o
+  bare["data"] <- bare["ard"] <- list(NULL)
+  q <- .spec_set_output(p, output_id, bare)
+  set <- .o_population(o, p$spec$study)
+  if (!is.na(set)) q <- .write_report_population(q, output_id, set)
+  if (identical(o$kind, "listing")) q <- .toc_listing_data(q, output_id)
+  made <- q$spec$outputs[[output_id]]
+  if (identical(o$data, made$data) && identical(o$ard, made$ard)) bare else o
+}
+
+# The styles a report without a template picked instead of its kind's usual
+# ones (a template brings its own page and look: they go with its choice)
+.styles_picked <- function(o) {
+  nm <- o$template$name
+  setdiff(paste0(sub("/.*$", "", nm), "/", strsplit(sub("^[^/]*/", "", nm), "+", fixed = TRUE)[[1L]]),
+          .usual_styles(o$kind, sub("/.*$", "", nm)))
+}
+
+# Has the report nothing to make it from yet: no template, and no data,
+# analysis or content of its own?
+.report_empty <- function(p, output_id) {
+  tp <- .tpl_from(p, output_id)
+  if (is.null(tp) || !is.null(tp$name) || length(p$spec$outputs[[output_id]]$content) ||
+      !is.null(.ard_import_of(p, output_id))) return(FALSE)
+  o <- .o_without_toc_rows(p, output_id)
+  !length(o$data) && !length(o$ard)
+}
+
+# A report of style templates only given the template `name` (2-4-8-2),
+# written as a new report of it is.  Its label, page, own rows and cards stay,
+# its analysis set too (2-4-8-3) and the dataset the TOC names for a listing;
+# beside footnotes of its own, the template's are left out, as the TOC's
+# import leaves them (2-1-3-1)
+.spec_choose_template <- function(p, output_id, name) {
+  o <- p$spec$outputs[[output_id]]
+  set <- .o_population(o, p$spec$study)
+  given <- list()
+  if (.report_empty(p, output_id)) {
+    if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
+    o <- .o_without_toc_rows(p, output_id)
+  }
+  o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
+  p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
+    .write_report_population(p, output_id, set, output = o)
+  }
+  own <- names(o$page$footnotes)
+  if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
+    p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
+  }
+  p
+}
+
 #' Write all of a template report's arguments, or only those it changes
 #'
 #' Converts the report's SPEC between its two forms: `"full"` writes every

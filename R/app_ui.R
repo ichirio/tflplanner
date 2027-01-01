@@ -1085,7 +1085,7 @@ app_ui <- function(lang = "en") {
               shiny::uiOutput("trial_line", class = "d-flex flex-wrap align-items-center gap-2 flex-grow-1"))),
           # (a template report: its template, above the steps -- the template's
           # arguments are in the steps their `step:` names)
-          shiny::div(id = "tpl_head", class = "rp-tpl-only", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
+          shiny::div(id = "tpl_head", `data-rp-forms` = "report", shiny::uiOutput("tpl_card_head")),
           shiny::conditionalPanel(
             "output.report_kind == ''",
             shiny::p(class = "text-muted mt-3",

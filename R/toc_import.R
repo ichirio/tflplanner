@@ -482,6 +482,18 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
              to = character(), stringsAsFactors = FALSE)
 }
 
+# The first dataset the TOC names for a report (NULL: none), and a listing
+# that has no dataset of its own given it
+.toc_dataset <- function(x, id) unlist(.toc_entries(x)[[id]]$datasets)[1L]
+.toc_listing_data <- function(x, id) {
+  v <- .toc_dataset(x, id)
+  if (is.null(v)) return(x)
+  r <- lf_rows(x, "listings", id)
+  if (!nrow(r)) r <- data.frame(dataset = v)
+  if (.is_blank(r$dataset[1L])) r$dataset[1L] <- v
+  set_lf_rows(x, "listings", id, r)
+}
+
 # One report's lines of one sheet, merged: `rows` (what the sheet will hold
 # when nothing asked about is taken from the TOC), `alt` (the TOC's row for
 # each line asked about, by its place), `lines` (what changes) and `kept`.
@@ -713,15 +725,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
     x <- .set_toc_key(x, "datasets", lapply(ds, function(v) if (length(v <- .split_bar(v))) as.list(v)))
     new_ids <- rep$output_id[rep$status == "new"]
     for (id in intersect(names(ds), new_ids)) {
-      v <- .split_bar(ds[[id]])
-      if (!length(v)) next
-      type <- report_info(x, id)$type
-      if (identical(type, "listing")) {
-        r <- lf_rows(x, "listings", id)
-        if (!nrow(r)) r <- data.frame(dataset = v[1L])
-        if (.is_blank(r$dataset[1L])) r$dataset[1L] <- v[1L]
-        x <- set_lf_rows(x, "listings", id, r)
-      }
+      if (identical(report_info(x, id)$type, "listing")) x <- .toc_listing_data(x, id)
     }
     if (isTRUE(make_data)) {
       for (id in names(ds)) {

@@ -34,7 +34,7 @@ test_that("a check reads accepted drafts only: each place an R text can stand in
   withr::local_options(tflplanner.home = withr::local_tempdir())
   for (place in rt_places) {
     d <- rt_study(withr::local_tempdir())
-    f <- file.path(withr::local_tempdir(), paste0("TRACE_", place))
+    f <- file.path(normalizePath(withr::local_tempdir(), "/"), paste0("TRACE_", place))
     rt_put(d, place, sprintf('file.create("%s")', f))
     co <- suppressMessages(.ai_collect(d, build = TRUE))
     expect_false(file.exists(f), info = place)
@@ -50,7 +50,7 @@ test_that("tfl_ai_run() and the answers' collection read accepted drafts only", 
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- rt_study(withr::local_tempdir())
-  f <- file.path(withr::local_tempdir(), "TRACE_run")
+  f <- file.path(normalizePath(withr::local_tempdir(), "/"), "TRACE_run")
   rt_put(d, "where", sprintf('file.create("%s")', f))
   res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
   expect_false(file.exists(f))
@@ -64,7 +64,7 @@ test_that(".ai_check_drafts() takes accepted drafts only, from every entry", {
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- rt_study(withr::local_tempdir())
-  f <- file.path(withr::local_tempdir(), "TRACE_inside")
+  f <- file.path(normalizePath(withr::local_tempdir(), "/"), "TRACE_inside")
   rt_put(d, "where", sprintf('file.create("%s")', f))
   for (b in c(FALSE, TRUE)) {
     p <- .ai_check_drafts(d, build = b, output_id = "T-14-1-1")
@@ -90,8 +90,8 @@ test_that("a figure draft that is not accepted (a function as a value, a labels 
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- rt_study(withr::local_tempdir())
-  f1 <- file.path(withr::local_tempdir(), "TRACE_fig_fun")
-  f2 <- file.path(withr::local_tempdir(), "TRACE_fig_labels")
+  f1 <- file.path(normalizePath(withr::local_tempdir(), "/"), "TRACE_fig_fun")
+  f2 <- file.path(normalizePath(withr::local_tempdir(), "/"), "TRACE_fig_labels")
   assign("rt_trace_fn", function(x) { file.create(f1); x }, globalenv())
   withr::defer(rm("rt_trace_fn", envir = globalenv()))
   writeLines(c("spec_version: 3", "id: F-1", "kind: figure", "label: Fictional figure",

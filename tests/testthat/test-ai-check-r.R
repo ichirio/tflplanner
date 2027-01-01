@@ -99,7 +99,7 @@ test_that("6-4-1-4-1, 6-4-3-1: step 3's check does not build a draft the check r
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   # (the condition leaves a file if it runs: nothing of a refused draft is run, by the check or by the build)
-  trace <- file.path(withr::local_tempdir(), "TRACE_RAN")
+  trace <- file.path(normalizePath(withr::local_tempdir(), "/"), "TRACE_RAN")
   d <- ra_study(withr::local_tempdir(), where = sprintf('file.create(\"%s\") & nlevels(AGE) > 0', trace))
   co <- suppressMessages(.ai_collect(d, build = TRUE))
   expect_false(file.exists(trace))
