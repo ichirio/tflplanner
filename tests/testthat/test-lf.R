@@ -36,7 +36,7 @@ test_that("a listing in rows becomes its program", {
   expect_silent(parse(text = program_code(p, "L1")))
   # R added to its data (the row's `then`): one more step, after the order
   p <- .set_listing_then(p, "L1", "dplyr::mutate(X = 1)")
-  code <- program_code(p, "L1")
+  code <- unlist(strsplit(program_code(p, "L1"), "\n", fixed = TRUE))
   order <- grep("dplyr::arrange(", code, fixed = TRUE)
   expect_gt(length(order), 0L)
   expect_gt(grep("dplyr::mutate(X = 1)", code, fixed = TRUE), max(order))

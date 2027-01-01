@@ -330,7 +330,7 @@ test_that("R added to a listing's data in its form is the `then` of its row: sav
   })
   p <- suppressMessages(open_study("SAMPLE-01", home = home))$planner
   expect_identical(.listing_then(p, id), "dplyr::mutate(AESEV = toupper(AESEV))")
-  code <- program_code(p, id)
+  code <- unlist(strsplit(program_code(p, id), "\n", fixed = TRUE))
   expect_silent(parse(text = code))
   # (after the row's order)
   order <- grep("arrange(", code, fixed = TRUE)
