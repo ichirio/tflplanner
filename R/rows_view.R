@@ -188,13 +188,15 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 
 # Stops, or warns, with what tflspec says of the definition of the study's data
 # and of the analyses (and figures) of the reports `ids`: a contradiction found
-# as a file is read or an edit is made; and with what it says of the definitions
-# of their templates (a study's copy of an older version: the page offers to renew
-# it).  The table sheets, slow, are not asked for
-.rv_check <- function(p, ids = names(p$spec$outputs)) {
+# as a file is read or an edit is made; `files`: with what it says of the
+# definitions of their templates too, as files are read (a study's copy of an older
+# version: the page offers to renew it).  The table sheets, slow, are not asked for
+.rv_check <- function(p, ids = names(p$spec$outputs), files = FALSE) {
   dir <- p$spec$study$dir
-  def <- .tflspec_fn(".tpl_def")
-  for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(o$template$name, dir)
+  if (files) {
+    def <- .tflspec_fn(".tpl_def")
+    for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(o$template$name, dir)
+  }
   m <- .rv_made(p$spec)
   .rv_study(m)
   fig <- ids[vapply(p$spec$outputs[ids], function(o) identical(o$kind, "figure"), NA)]

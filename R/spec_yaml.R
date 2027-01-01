@@ -38,7 +38,7 @@
 .planner_from_yaml <- function(root) {
   p <- .planner_with(.spec_of_folder(root))
   # (a study.yml alone, with no copy of a series yet, has nothing to check)
-  if (.has_yaml_spec(root) || length(.study_series_in(root))) .rv_check(p)
+  if (.has_yaml_spec(root) || length(.study_series_in(root))) .rv_check(p, files = TRUE)
   p
 }
 
