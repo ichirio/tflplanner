@@ -273,7 +273,7 @@ srv_col_header.R,swallowed,5
 srv_data_run.R,swallowed,7
 srv_data_run.R,tables,2
 srv_double.R,suppressed,1
-srv_double.R,swallowed,3
+srv_double.R,swallowed,2
 srv_figure_page.R,tables,6
 srv_first_table.R,suppressed,2
 srv_header_arg.R,swallowed,3
