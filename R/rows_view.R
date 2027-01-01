@@ -365,12 +365,14 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   if (is.null(dir) || !identical(dir, .code_context$root) || !all(nzchar(.code_hash_rec$builds))) return(NULL)
   file.path(tflplanner_home(), "cache", "rows", paste0(.code_hash_md5(dir), ".rds"))
 }
-# (.with_study_catalogs() sets these two for a check, from the study's copy of its
-# series, which is in the key; the company's series folder is there by its files,
-# and a session that names its home later has another text here)
+# (the session's own ARD methods and statistics, not those .with_study_catalogs() sets
+# for a check: the study's, which are in the key.  The company's series folder is there
+# by its files, and a session that names its home later has another text here)
 .rv_maker <- function() {
   env <- .maker_env()
-  env$options[c("tflspec.ard_methods", "tflspec.ard_statistics", "tflspec.series_dir")] <- NULL
+  set <- .code_context$catalogs
+  for (k in names(set)) env$options[[k]] <- set[[k]]
+  env$options$tflspec.series_dir <- NULL
   env
 }
 # Is `x`, as read from the file, what .rv_write_file() writes for this definition and

@@ -28,19 +28,8 @@ set_lf_rows(x, sheet, output_id, rows)
 are the listing types of the company standards (rtfreporter's).
 }
 \examples{
-# a home in the temporary folder: used in this R session only, nothing
-# is written to your settings
-old <- options(tflplanner.home = NULL)
-setup_tflplanner(home = tempfile("tflplanner-home"))
-\donttest{
-# (a few seconds: the sample study and its data)
-s <- create_sample_study(run = FALSE)
-rows <- lf_rows(s$planner, "listings", "16.2.7")
-rows[, c("output_id", "type", "dataset", "max_rows")]
-# change a row and put it back
-rows$max_rows <- 30
-p <- set_lf_rows(s$planner, "listings", "16.2.7", rows)
-lf_rows(p, "listings", "16.2.7")$max_rows
-}
-options(old)
+x <- add_output(new_planner(series = "tflspec_v1"), "L-1", type = "listing")
+x <- set_lf_rows(x, "listings", "L-1",
+                 data.frame(dataset = "ADAE", max_rows = 30))
+lf_rows(x, "listings", "L-1")[, c("output_id", "dataset", "max_rows")]
 }

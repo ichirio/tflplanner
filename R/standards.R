@@ -861,12 +861,14 @@ add_standard_defaults <- function(x, study_id) {
   d
 }
 
-# A new study's planner with its rounding said, in its object: its own, else the
-# company standard's, else tflspec's default (the new study's options.yml always
-# says one, spec 1-1-5).
+# A new study's rounding: the company standard's, else tflspec's default (the new
+# study's options.yml always says one, spec 1-1-5); .new_study_rounding(): the
+# planner with it in its object, unless it says its own.
+.new_rounding <- function(std = company_standards()) {
+  .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
+}
 .new_study_rounding <- function(p, std = company_standards()) {
-  if (length(p$spec$study$options$rounding)) return(p)
-  .spec_set_rounding(p, .std_setting("rounding", default = tflspec::.rounding_default(), std = std))
+  if (length(p$spec$study$options$rounding)) p else .spec_set_rounding(p, .new_rounding(std))
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's
