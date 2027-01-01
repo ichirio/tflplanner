@@ -187,6 +187,36 @@ test_that("tfl_template_status() gives each copied file's state, all five", {
   expect_identical(nrow(tfl_template_status(empty)), 0L)
 })
 
+test_that("line ends alone are no change of a copied file, in the copy or in its source (8-4-4-3)", {
+  root <- stc_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  src <- stc_source(root)
+  ends <- function(f, eol) .write_lf(readLines(f, encoding = "UTF-8"), f, eol = eol)
+  files <- function(d) list.files(d, "[.](yml|R)$", recursive = TRUE, full.names = TRUE)
+  # recorded with one line end, both files then with the other, in turn
+  for (eol in c("\n", "\r\n")) {
+    other <- setdiff(c("\n", "\r\n"), eol)
+    for (f in files(src)) ends(f, eol)
+    st <- file.path(root, paste0("STUDY-", nchar(eol)))
+    dir.create(st)
+    tfl_copy_templates(st, "acme_v1/demog", dir = src)
+    tfl_copy_templates(st, "acme_v1/demog", as = "demog_wide", dir = src)
+    copies <- setdiff(files(file.path(st, "spec", "series")), file.path(st, "spec", "series", "acme_v1", "copied.yml"))
+    for (f in copies) ends(f, other)
+    s <- tfl_template_status(st)
+    expect_setequal(s$template, c("series.yml", "demog", "demog_wide"))
+    expect_identical(unique(s$status), "same", info = eol)
+    for (f in files(src)) ends(f, other)
+    expect_identical(unique(tfl_template_status(st)$status), "same", info = eol)
+    # a changed line is a change all the same
+    wide <- grep("demog_wide", copies, value = TRUE, fixed = TRUE)
+    .write_lf(c(readLines(wide, encoding = "UTF-8"), "# the study's note"), wide, eol = other)
+    s <- tfl_template_status(st)
+    expect_identical(s$status[s$template == "demog_wide"], "study_changed", info = eol)
+    expect_identical(s$status[s$template == "demog"], "same", info = eol)
+  }
+})
+
 test_that("tfl_template_diff() gives the copy's lines against the source", {
   root <- stc_root()
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
