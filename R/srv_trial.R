@@ -154,6 +154,7 @@
     .waiting_take(session)
     id <- current()
     if (is.null(id)) return(notify(t("Choose a report"), "warning"))
+    if (isTRUE(guarded(.report_empty(rv$p, id)))) return(notify(t("Choose a template first."), "warning"))
     n <- (trial_presses[[id]] %||% 0L) + 1L
     trial_presses[[id]] <<- n
     trial_drop(c(id, paste0("+", id)))
