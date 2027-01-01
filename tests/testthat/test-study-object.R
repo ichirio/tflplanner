@@ -188,6 +188,8 @@ test_that("the study's view facts are made from the object, and nobody in R/ ass
   } else {
     # (an installed package has no R/ sources: the same over the namespace's
     # functions, the allowed files' ones by name)
+    # (covr puts its counters into them)
+    skip_on_covr()
     ns <- asNamespace("tflplanner")
     fns <- Filter(function(n) is.function(get(n, ns)), ls(ns, all.names = TRUE))
     hit <- Filter(function(n) {

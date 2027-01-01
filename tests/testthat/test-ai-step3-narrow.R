@@ -33,6 +33,8 @@ test_that("step 3's table has its buttons in one column that does not break and 
 })
 
 test_that("the word WARNING as text has one colour: text-warning-emphasis (dots keep the plain class)", {
+  # (covr puts its counters into the functions this reads)
+  skip_on_covr()
   # (each file's one function; an installed package has no R/ sources: the
   # function as the namespace has it, its lines joined)
   src <- function(f) {
