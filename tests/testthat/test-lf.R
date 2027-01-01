@@ -38,8 +38,8 @@ test_that("a listing in rows becomes its program", {
   p <- .set_listing_then(p, "L1", "dplyr::mutate(X = 1)")
   code <- paste(program_code(p, "L1"), collapse = "\n")
   expect_gt(regexpr("dplyr::mutate(X = 1)", code, fixed = TRUE), regexpr("dplyr::arrange(", code, fixed = TRUE))
-  # (a rework -- process code -- of a listing with data rows: its file cannot say one)
-  expect_error(set_report_process_code(p, "L1", "data$X <- 1"), class = "tflspec_spec_form")
+  # (a listing has no rework)
+  expect_error(set_report_process_code(p, "L1", "data$X <- 1"), "a listing has no rework", fixed = TRUE)
 })
 
 test_that("a figure with no design reads its data; its content its code", {
