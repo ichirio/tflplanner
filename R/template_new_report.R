@@ -20,7 +20,7 @@
                                population = NA_character_) {
   own <- tryCatch(tflspec::tfl_report_set(o, p$spec$study), error = function(e) NA_character_)
   # safe: only which populations there are is read
-  planned <- intersect(.toc_entries(p)[[o$id]]$population, p$ard$populations$population_id)
+  planned <- intersect(.toc_entries(p)[[o$id]]$population, .study_rows(p, "populations")$population_id)
   pop <- if (!.is_blank(population)) population else if (length(planned)) planned else own
   # (the set in the report's file first, then the report added once: its
   # view is made from a whole report, never from one whose template still

@@ -130,7 +130,7 @@
 .adata_subject_level <- function(x, output_id) {
   ad <- .adata_rows(x, output_id)
   if (!nrow(ad)) return(character())
-  ds <- unique(stats::na.omit(x$ard$populations$dataset))
+  ds <- unique(stats::na.omit(.study_rows(x, "populations")$dataset))
   if (!length(ds)) ds <- tflspec::.subject_data()
   ad$data_id[vapply(ad$data_id, function(id) .adata_dataset(ad, id) %in% ds, NA)]
 }
@@ -408,10 +408,10 @@
 # data a dataset x analysis set is read as (adae_saf), the analysis data
 .adata_taken_names <- function(x, output_id) {
   rn <- function(v) gsub("[^a-z0-9_.]", "_", tolower(v))
-  ds <- x$ard$datasets$dataset
-  pops <- x$ard$populations$population_id
+  ds <- .study_rows(x, "datasets")$dataset
+  pops <- .study_rows(x, "populations")$population_id
   auto <- unlist(lapply(pops, function(p) vapply(ds, function(d)
-    .an_data_name(d, p, x$ard$populations), "")))
+    .an_data_name(d, p, .study_rows(x, "populations")), "")))
   # (a report's second of a dataset: _sub2 ...)
   subs <- as.vector(outer(paste0(rn(ds), "_sub"), c("", 2:9), paste0))
   c(rn(ds), paste0("pop_", rn(pops)), auto, subs,
@@ -432,7 +432,7 @@
   }
   if (make.names(id) != id) return("%s is a word R keeps for itself: give another name.")
   rn <- function(v) make.names(tolower(v))
-  taken <- c(rn(x$ard$datasets$dataset), paste0("pop_", rn(x$ard$populations$population_id)),
+  taken <- c(rn(.study_rows(x, "datasets")$dataset), paste0("pop_", rn(.study_rows(x, "populations")$population_id)),
              "data", "population", "ard", "ards", "status")
   if (id %in% taken) {
     return("%s is the name of another object of the ARD program (a dataset, pop_<population>, data, population, ard ...): give another name.")
@@ -639,13 +639,13 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
   a <- x$ard$analyses
   if (is.null(a$data)) a$data <- NA_character_
   same <- function(v, w) if (.is_blank(w)) .is_blank_v(v) else !.is_blank_v(v) & v == w
-  pop_ds <- x$ard$populations$dataset[match(population_id, x$ard$populations$population_id)]
+  pop_ds <- .study_rows(x, "populations")$dataset[match(population_id, .study_rows(x, "populations")$population_id)]
   ds_now <- if (.is_blank(dataset)) pop_ds else dataset
   # the report's analyses on it (not inside another: those take its data);
   # the analysis set's own dataset written out is the same data
   ds_of <- ifelse(.is_blank_v(a$dataset),
-                  x$ard$populations$dataset[match(a$population_id,
-                                                  x$ard$populations$population_id)],
+                  .study_rows(x, "populations")$dataset[match(a$population_id,
+                                                  .study_rows(x, "populations")$population_id)],
                   a$dataset)
   par <- a$parent %||% rep(NA_character_, nrow(a))
   hit <- !is.na(a$output_id) & a$output_id == output_id & .is_blank_v(a$data) &

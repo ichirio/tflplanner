@@ -31,7 +31,7 @@
   if (nzchar(own)) return(own)
   lines <- .title_lines(x, output_id)
   lines <- trimws(lines[!grepl("^(Table|Figure|Listing)\\s|^<.*>$", trimws(lines))])
-  d <- x$outputs$description[match(output_id, x$outputs$output_id)]
+  d <- x$outputs$description[match(output_id, output_ids(x))]
   if (length(lines)) lines[[1L]] else if (!is.na(d)) d else ""
 }
 
@@ -46,7 +46,7 @@
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).
 # safe: only which reports there are is read
-.report_run_light <- function(study, ids = study$planner$outputs$output_id) {
+.report_run_light <- function(study, ids = output_ids(study$planner)) {
   d <- .report_run_state(study, ids)
   data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
              stringsAsFactors = FALSE)
@@ -93,7 +93,7 @@
 # pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
 # the reports to give a row, in the list's order.
 # safe: only which reports there are is read
-.report_rows <- function(x, ard = NULL, run = NULL, ids = x$outputs$output_id) {
+.report_rows <- function(x, ard = NULL, run = NULL, ids = output_ids(x)) {
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),
                       section = character(), population = character(),
@@ -119,7 +119,7 @@
   }, "")
   # the datasets the report reads; until its definition names them, the
   # TOC's
-  at <- match(ids, x$outputs$output_id)
+  at <- match(ids, output_ids(x))
   toc_ds <- if (is.null(x$outputs$datasets)) rep(NA_character_, length(ids)) else
     x$outputs$datasets[at]
   ds <- vapply(seq_along(ids), function(i) {

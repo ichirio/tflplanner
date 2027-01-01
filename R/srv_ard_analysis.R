@@ -605,7 +605,7 @@
     shiny::req(has_study(), tg)
     p <- rv$p
     ad <- .adata_rows(p, ard_target())
-    po <- p$ard$populations
+    po <- .study_rows(p, "populations")
     mine <- .adata_of_report(p, tg)
     n <- tryCatch(adata_counts(), error = function(e) character())
     w <- data_words_list()

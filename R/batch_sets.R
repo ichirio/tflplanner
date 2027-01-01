@@ -43,21 +43,21 @@ batch_sets <- function(x) {
   of <- lapply(b, function(v) if (is.na(v)) character() else .split_bar(v))
   names <- unique(unlist(of))
   stats::setNames(lapply(names, function(n)
-    x$outputs$output_id[vapply(of, function(v) n %in% v, NA)]), names)
+    output_ids(x)[vapply(of, function(v) n %in% v, NA)]), names)
 }
 
 #' @rdname batch_sets
 #' @export
 set_batch <- function(x, name, output_ids) {
   name <- .check_batch_name(name)
-  bad <- setdiff(output_ids, x$outputs$output_id)
+  bad <- setdiff(output_ids, output_ids(x))
   if (length(bad)) {
     stop("No report ", paste(sQuote(bad), collapse = ", "), " on the list.",
          call. = FALSE)
   }
   .batch_change(x, function(sets, id) {
     if (id %in% output_ids) union(sets, name) else
-      if (id %in% x$outputs$output_id) setdiff(sets, name) else sets
+      if (id %in% output_ids(x)) setdiff(sets, name) else sets
   })
 }
 
@@ -81,7 +81,7 @@ remove_batch <- function(x, name) {
 
 # Reports' batches, `sets` their names by the reports' ids; each checked
 .set_report_batches <- function(x, sets) {
-  bad <- setdiff(names(sets), x$outputs$output_id)
+  bad <- setdiff(names(sets), output_ids(x))
   if (length(bad)) stop("No report ", sQuote(bad[1L]), ".", call. = FALSE)
   .set_toc_key(x, "sets", lapply(sets, function(v) {
     v <- unique(trimws(as.character(v)))

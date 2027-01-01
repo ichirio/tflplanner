@@ -509,7 +509,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   old <- there(.study_setup_path())
   if (length(old) && .is_old_setup(file.path(from, old))) setup <- c(setup, old)
   fun <- under(.study_fun_dir)
-  st <- planner$ard$study
+  st <- .study_rows(planner, "study")
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   code <- c(setup, fun[grepl("[.][Rr]$", fun)], there(own))
   code <- unique(c(code, there(.sourced_files(from, file.path(from, code), code = planner$setup)$files)))
@@ -556,7 +556,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   ids <- output_ids(src)
   ard <- vapply(ids, function(id) .ard_import_of(src, id) %||% NA_character_, "")
   ard <- ard[!is.na(ard)]
-  st <- src$ard$study
+  st <- .study_rows(src, "study")
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   f <- .data_file(from, c(.company_setup_path(), .study_user_path(), own))
   f <- c(f, list.files(file.path(from, .study_fun_dir), "[.][Rr]$", recursive = TRUE, full.names = TRUE))

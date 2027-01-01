@@ -105,7 +105,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   m$spec <- spec
   m$rows <- list()
   m$toc <- .toc_entries(list(spec = spec))
-  m$ids <- intersect(names(m$toc), names(spec$outputs))
+  m$ids <- as.character(intersect(names(m$toc), names(spec$outputs)))
   study <- spec$study
   study$toc$outputs <- NULL
   study$study[c("created", "updated", "tflplanner", "packages")] <- NULL
@@ -195,7 +195,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   dir <- p$spec$study$dir
   if (files) {
     def <- .tflspec_fn(".tpl_def")
-    for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(o$template$name, dir)
+    for (o in p$spec$outputs[ids]) if (.names_template(o, dir)) def(if (is.list(o$template)) o$template$name else o$template, dir)
   }
   m <- .rv_made(p$spec)
   .rv_study(m)
@@ -376,6 +376,11 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     if (part == "sheets") .sheet_optional_drop(none, s) else none
   }
 }
+
+# A sheet of `ard` that is the study's alone ("datasets", "populations", "study"):
+# x$ard$<sheet> makes the analyses of every report first, seconds in a new R
+# session.  `x`: a planner, or a list with its rows (rows an AI gave)
+.study_rows <- function(x, s) if (inherits(x, "tflplanner")) .planner_rows(x, "ard", s) else x$ard[[s]]
 
 # The reports as their rows are made of them: a template's items filled in
 .rv_expanded <- function(p) {

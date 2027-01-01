@@ -61,7 +61,7 @@ set_step_code <- function(x, output_id, step = c("data", "content"), code) {
 #' @rdname step_code
 #' @export
 report_datasets <- function(x, output_id) {
-  .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)] %||% NA)
+  .split_bar(x$outputs$datasets[match(output_id, output_ids(x))] %||% NA)
 }
 
 #' @rdname step_code
@@ -107,7 +107,7 @@ set_report_datasets <- function(x, output_id, datasets) {
   if (is.na(code)) return(NULL)
   tflspec::tfl_check_code(code, step, report_info(x, output_id)$type,
                           datasets = report_datasets(x, output_id),
-                          catalog = x$ard$datasets$dataset,
+                          catalog = .study_rows(x, "datasets")$dataset,
                           # (worked out only for code that says `ard`)
                           ard = grepl("\\bard\\b", code) &&
                             .code_reads_ard(x, output_id, step = step),
@@ -116,7 +116,7 @@ set_report_datasets <- function(x, output_id, datasets) {
 
 # The review's rows of every report's own code (U01-U05)
 .rules_step_code <- function(x) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   rows <- list()
   for (id in ids) for (step in c("data", "content")) {
     r <- tryCatch(.check_step_code(x, id, step), error = function(e) NULL)

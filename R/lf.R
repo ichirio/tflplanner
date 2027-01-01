@@ -125,7 +125,7 @@ listing_types <- function() company_standards()$listing_types
 # the lines that read one dataset of the catalog into an object named
 # after it (adsl, adae ...), with its derived columns
 .read_dataset_lines <- function(x, dataset) {
-  tflspec::tfl_read_data_code(x$ard$datasets, dataset)
+  tflspec::tfl_read_data_code(.study_rows(x, "datasets"), dataset)
 }
 
 # A figure's code lists: its own rows, and -- a figure printing a table's

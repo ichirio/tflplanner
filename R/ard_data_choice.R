@@ -141,8 +141,8 @@
 # (.an_data_value()); a dataset that cannot be read is left out.
 .an_data_counts <- function(study, words = list(subjects = "%d subjects",
                                                 records = "%d records, %d subjects")) {
-  ds <- study$planner$ard$datasets
-  po <- study$planner$ard$populations
+  ds <- .study_rows(study$planner, "datasets")
+  po <- .study_rows(study$planner, "populations")
   po <- po[!is.na(po$population_id), , drop = FALSE]
   read <- function(d) {
     pth <- ds$path[match(d, ds$dataset)]

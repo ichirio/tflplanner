@@ -292,3 +292,38 @@ test_that("a contradiction in a report's analyses is refused at the edit and sai
   expect_gt(nrow(p$ard$analyses), 50L)
   expect_true("X-9" %in% p$outputs$output_id)
 })
+
+test_that("the study's own sheets and the report ids are read without the rows of a report", {
+  skip_on_cran()
+  s <- rv_sample()
+  for (k in ls(.rv_kept)) assign(k, list(), envir = .rv_kept)
+  made <- 0L
+  real <- .sheets_expand
+  testthat::local_mocked_bindings(.sheets_expand = function(study, outputs) {
+    made <<- made + length(outputs)
+    real(study, outputs)
+  })
+  p <- s$planner
+  ids <- output_ids(p)
+  ds <- .study_rows(p, "datasets")
+  po <- .study_rows(p, "populations")
+  st <- .study_rows(p, "study")
+  .datasets_as_delivered(p, s$path)
+  expect_identical(made, 0L)
+  # the same as the whole's
+  expect_identical(list(ds, po, st), unname(p$ard[c("datasets", "populations", "study")]))
+  expect_identical(ids, p$outputs$output_id)
+  expect_identical(made, length(ids))
+})
+
+test_that("no function asks a planner for every report's rows to read the study's own sheets or the ids", {
+  dir <- test_path("../../R")
+  skip_if_not(file.exists(file.path(dir, "rows_view.R")), "the package's source is not here")
+  l <- unlist(lapply(list.files(dir, "[.]R$", full.names = TRUE), function(f) {
+    x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+    paste0(basename(f), ": ", x[!grepl("^\\s*#", x)])
+  }))
+  re <- "(planner|\\$p|\\b[xp])\\$(ard\\$(datasets|populations|study)|outputs\\$output_id)\\b"
+  expect_identical(setdiff(grep(re, l, value = TRUE, perl = TRUE),
+                           "planner.R:   if (inherits(x, \"tflplanner\")) .rv_made(x$spec)$ids else x$outputs$output_id"), character())
+})
