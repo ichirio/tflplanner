@@ -64,15 +64,19 @@
           .usual_styles(o$kind, sub("/.*$", "", nm)))
 }
 
-# Has the report nothing to make it from yet: no template, and no data,
-# analysis or content of its own?
-.report_empty <- function(p, output_id) {
+# A report with nothing to make it from yet -- no template, and no data,
+# analysis or content of its own --, without its import's rows; NULL for
+# any other
+.empty_report <- function(p, output_id) {
   tp <- .tpl_from(p, output_id)
   if (is.null(tp) || !is.null(tp$name) || length(p$spec$outputs[[output_id]]$content) ||
-      !is.null(.ard_import_of(p, output_id))) return(FALSE)
+      !is.null(.ard_import_of(p, output_id))) return(NULL)
   o <- .o_without_toc_rows(p, output_id)
-  !length(o$data) && !length(o$ard)
+  if (!length(o$data) && !length(o$ard)) o
 }
+
+# Has the report nothing to make it from yet?
+.report_empty <- function(p, output_id) !is.null(.empty_report(p, output_id))
 
 # A report of style templates only given the template `name` (2-4-8-2),
 # written as a new report of it is.  Its label, page, own rows and cards stay,
@@ -83,9 +87,10 @@
   o <- p$spec$outputs[[output_id]]
   set <- .o_population(o, p$spec$study)
   given <- list()
-  if (.report_empty(p, output_id)) {
+  empty <- .empty_report(p, output_id)
+  if (!is.null(empty)) {
     if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
-    o <- .o_without_toc_rows(p, output_id)
+    o <- empty
   }
   o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
   p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
