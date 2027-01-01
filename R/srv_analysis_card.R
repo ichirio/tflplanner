@@ -84,7 +84,7 @@
     # safe: a data code that is not read is said on its own card; its methods are not known here
     own <- tryCatch(shiny::isolate(own_data())$name, error = function(e) NULL)
     # safe: the view only read, for the names a denominator may have
-    dens <- c(.tflspec_fn(".den_words"), p$ard$populations$population_id, p$ard$datasets$dataset)
+    dens <- c(.tflspec_fn(".den_words"), .study_rows(p, "populations")$population_id, .study_rows(p, "datasets")$dataset)
     others <- Filter(function(x) !identical(x$cid, card$cid) || is.null(card$cid), st$cards)
     .acard_problems(
       card$item, st$defs, ids = c(st$ids, unlist(lapply(others, function(x) .acard_ids(x$item)))),

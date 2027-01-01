@@ -238,26 +238,16 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
   invisible(code)
 }
 
-# What a planner's rounding is read from: the study's spec, or (a planner
-# written from its sheets) the sheets' spec, as the setups read it
-.study_rounding_source <- function(x) {
-  s <- if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study else
-    tryCatch(.spec_object_last(x, c(table_sheets(), report_sheets()),
-                               unique(c(.study_keys$table, .study_keys$report))),
-             error = function(e) NULL)
-  .setup_catalog_used(s, x)
-}
-
 # The datasets the study's reports use (their analyses, populations --
 # a report's own set too: a figure's program makes its subjects from it --
 # listings' data, figures' reads and code steps' registers), upper case.
 .reports_datasets <- function(x) {
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   ad <- .adata_rows(x)
   l <- x$lf$listings
   pops <- unique(c(x$ard$analyses$population_id, l$population_id, x$outputs$population))
   ids <- unique(c(x$ard$analyses$data, x$ard$analyses$denominator, l$data))
-  ds <- c(unlist(lapply(x$outputs$output_id, function(id)
+  ds <- c(unlist(lapply(output_ids(x), function(id)
             tryCatch(.report_datasets(x, id), error = function(e) character()))),
           po$dataset[match(pops[!is.na(pops)], po$population_id)],
           unlist(lapply(ids[!is.na(ids) & ids %in% ad$data_id], .adata_datasets,
@@ -270,16 +260,11 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 # lists (a dataset no report uses may not be on disk).  The order is the
 # catalog's.
 .setup_catalog_used <- function(study, x) {
-  if (is.null(study)) return(study)
   used <- .reports_datasets(x)
-  if (inherits(study, "tfl_study_spec")) {
-    d <- study$data$datasets
-    if (length(d)) {
-      keep <- vapply(d, function(z) toupper(as.character(z$dataset %||% NA)[1L]) %in% used, NA)
-      study$data$datasets <- d[keep]
-    }
-  } else if (is.data.frame(study$datasets)) {
-    study$datasets <- study$datasets[toupper(study$datasets$dataset) %in% used, , drop = FALSE]
+  d <- study$data$datasets
+  if (length(d)) {
+    keep <- vapply(d, function(z) toupper(as.character(z$dataset %||% NA)[1L]) %in% used, NA)
+    study$data$datasets <- d[keep]
   }
   study
 }
@@ -421,7 +406,7 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
 }
 
 # The study's values study_setup.R is written from, besides its fields: its
-# spec (.study_rounding_source()), its ARD definition (none when it has no
+# spec (its rounding among it), its ARD definition (none when it has no
 # analyses or does not hold: the save says why, .save_ard()) and its setup
 # code.  `spec`: the ARD definition the caller has read already (the save:
 # .save_ard()'s, NULL when it does not hold), so a save reads it once, as
@@ -435,9 +420,8 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
       tryCatch(.ard_spec_last(a), error = function(e) NULL)
     }
   }
-  # (the study's spec as its rounding is read, its page text as the
-  # reports' programs read it)
-  list(study = .study_page_text(.study_rounding_source(p)), ard = ard,
+  # (the study's spec, its page text as the reports' programs read it)
+  list(study = .study_page_text(.setup_catalog_used(p$spec$study, p)), ard = ard,
        setup = p$setup %||% NA_character_)
 }
 

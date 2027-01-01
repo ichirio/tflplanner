@@ -6,11 +6,11 @@ test_that("the record's notes: taken out but used, and a check with errors", {
 })
 
 test_that("the record lists the reports that use each ARD taken in", {
-  rep <- data.frame(output_id = c("T1", "T2", "T3"),
-                    ard_source = c("import:a.rds", NA, "import:a.rds"))
+  a <- list(page = list(report = list(ard_source = "import:a.rds")))
+  rep <- list(T1 = a, T2 = list(), T3 = a)
   expect_identical(.imports_used_by(rep, "a.rds"), c("T1", "T3"))
   expect_identical(.imports_used_by(rep, "b.rds"), character())
-  expect_identical(.imports_used_by(data.frame(output_id = "T1"), "a.rds"), character())
+  expect_identical(.imports_used_by(list(), "a.rds"), character())
   imp <- data.frame(import_id = c("IMP001", "IMP002"), file = c("a.rds", "b.rds"))
   v <- .imports_view(imp, rep)
   expect_identical(v$import_id, c("IMP002", "IMP001"))
@@ -63,7 +63,7 @@ test_that("ARDs are taken in, used, compared, replaced and removed on the ARD ta
     expect_null(output$imp1_do_btn$html)
     session$setInputs(imp1_do = 2)
     expect_identical(nrow(ard_imports(rv$study)), 1L)
-    expect_identical(.imports_view(ard_imports(rv$study), rv$p$sheets$report)$used_by, "T1")
+    expect_identical(.imports_view(ard_imports(rv$study), rv$p$spec$outputs)$used_by, "T1")
     expect_no_error(output$imp_list)
     # the mark above the ARD definition, with Compare (T1 has its own rows)
     h <- output$ard_kind_note$html

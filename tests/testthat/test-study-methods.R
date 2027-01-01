@@ -74,8 +74,9 @@ test_that("the review knows the kind of the study's own method (A05), and does n
   a <- r$ard$analyses
   a$method[a$analysis_id == "AGE"] <- "acme_summary"
   a$variables[a$analysis_id == "AGE"] <- "SEX"
-  p$ard[names(r$ard)] <- r$ard
-  p$ard$analyses <- a
+  for (id in unique(a$output_id)) p <- add_output(p, id, type = "table")
+  r$ard$analyses <- a
+  for (k in names(r$ard)) p <- set_ard_rows(p, k, "", r$ard[[k]])
   f <- .cov_rv_facts(r)
   rows <- as.data.frame(review_problems(p, facts = f))
   expect_true("AGE" %in% rows$row[rows$rule == "A05"])

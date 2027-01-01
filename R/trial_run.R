@@ -121,7 +121,7 @@
 # page included), so an edit is answered at once
 .trial_print <- function(study, id) {
   p <- study$planner
-  # (the program's key is of the view; .preview_print() has the report's own
+  # (the program's key is of the objects; .preview_print() has the report's own
   # object, the study's and the data files)
   list(def = .with_study_context(study$path, .trial_obj_md5(list(.program_def_md5(p, id),
                                                                 .preview_print(study, id)))),
@@ -319,7 +319,6 @@
 # the programs and specs made in memory: not those of the series as they were
 .trial_forget_programs <- function() {
   .code_spec_cache$key <- NULL
-  .spec_sync_cache$out <- NULL
   rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
 }
 
@@ -422,16 +421,9 @@
   invisible(.trial_state(study, id))
 }
 
-# The planner a trial is made from: its object with every unsaved edit, the
-# study's fields on the screen too, as a save takes them in (nothing is
-# written to the study)
-.trial_planner <- function(study) {
-  p <- study$planner
-  if (is.null(p$spec)) return(p)
-  meta <- study$meta[.study_fields()]
-  p$spec <- if (identical(.spec_meta(meta), p$spec$meta)) .spec_now(p) else .spec_now(p, meta)
-  p
-}
+# The planner a trial is made from: with the study's fields on the screen, as a
+# save takes them in (nothing is written to the study)
+.trial_planner <- function(study) .spec_put_study(study$planner, study$meta[.study_fields()])
 
 # What a trial takes from the study's definition: the programs' texts and what
 # goes with them.  It takes seconds, so the screen's press has it made in an R
@@ -440,7 +432,7 @@
 .trial_made <- function(study, id, given, ard_id) {
   p <- .trial_planner(study)
   # safe: only asks whether the report is listed
-  if (!id %in% p$outputs$output_id) stop("The report ", id, " is not in the study.", call. = FALSE)
+  if (!id %in% output_ids(p)) stop("The report ", id, " is not in the study.", call. = FALSE)
   root <- study$path
   # the texts, made from the screen's planner in the study's code context; the
   # series card's unsaved values are in the series the texts are made from

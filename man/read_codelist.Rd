@@ -49,6 +49,6 @@ writeLines(c("variable,value,label",
 cl <- read_codelist(f)
 cl
 # put it into a report
-x <- add_output(new_planner(), "T-14-1-1", type = "table")
+x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 x <- set_codelist(x, "T-14-1-1", cl)
 }

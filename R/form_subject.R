@@ -400,7 +400,7 @@
   # ("<study>|<report>", or the study; the two rows of the list that are no
   # report have no name to say)
   id <- sub("^[^|]*[|]", "", stamp)
-  msg <- if (!nzchar(id) || id %in% c(.all_rows, .default_rows)) {
+  msg <- if (!nzchar(id) || identical(id, .default_rows)) {
     t("This change was made before the form was ready, so it was not taken in. If you need it, make it again.")
   } else {
     sprintf(if (identical(kind, "study")) {

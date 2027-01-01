@@ -59,7 +59,7 @@
 #'   code of a run are listed from it).
 #' @return The program, one element per line.
 #' @examples
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' head(batch_code(x), 5)
 #' @export
 batch_code <- function(x, date = Sys.Date(), root = ".") {
@@ -68,7 +68,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   ids <- .ard_report_ids(x)
   ard_progs <- file.path(lay[["programs_ard"]],
                          vapply(ids, .ard_prog_name, ""))
-  out_ids <- x$outputs$output_id
+  out_ids <- output_ids(x)
   infos <- lapply(out_ids, function(id) report_info(x, id))
   tfl_progs <- file.path(lay[["programs_tfl"]],
                          vapply(infos, `[[`, "", "program"))
@@ -240,7 +240,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 
 # ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_ids <- function(p) Filter(function(id) identical(report_info(p, id)$type, "figure"),
-                                     as.character(p$outputs$output_id))
+                                     as.character(output_ids(p)))
 .fig_setup_libs <- function(p = NULL, ids = .fig_setup_ids(p)) {
   base <- c("ggplot2", "patchwork", "dplyr")
   libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
@@ -306,7 +306,7 @@ autoexec_all_code <- function(date = Sys.Date()) {
   a_ids <- .ard_report_ids(x)
   ard <- lapply(a_ids, function(id) path_of(.report_datasets(x, id, "table")))
   names(ard) <- file.path(lay[["programs_ard"]], vapply(a_ids, .ard_prog_name, ""))
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   infos <- lapply(ids, function(id) report_info(x, id))
   tfl <- lapply(seq_along(ids), function(i) {
     imp <- .ard_import_of(x, ids[i])
@@ -347,7 +347,7 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   x <- study$planner
   lay <- study_layout()
   dat <- .batch_data_files(x)
-  ids <- output_ids %||% x$outputs$output_id
+  ids <- output_ids %||% output_ids(x)
   progs <- c(
     if ("ard" %in% parts) file.path(lay[["programs_ard"]], vapply(ids, .ard_prog_name, "")),
     if ("tfl" %in% parts) file.path(lay[["programs_tfl"]], vapply(ids, function(id)
@@ -601,7 +601,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 # row, not an error.  A run must not start on a read not known.
 .batch_report_reads <- function(x) {
   ids <- .ard_report_ids(x)
-  out_ids <- x$outputs$output_id
+  out_ids <- output_ids(x)
   row <- .batch_reads_row
   got <- lapply(out_ids, function(id) tryCatch(.batch_reads_one(x, id, ids, out_ids), error = function(e) {
     row(id, NA_character_, "source", paste0("lookup failed: ", conditionMessage(e)))
@@ -619,7 +619,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 # One report's rows of .batch_report_reads(); `ids` the reports that make an
 # ARD (.ard_report_ids()), `out_ids` every report.  The one decision of what
 # a report reads: the official run (run_batch()) and run_study() both use it
-.batch_reads_one <- function(x, id, ids = .ard_report_ids(x), out_ids = x$outputs$output_id) {
+.batch_reads_one <- function(x, id, ids = .ard_report_ids(x), out_ids = output_ids(x)) {
   row <- .batch_reads_row
   got <- if (id %in% ids) row(id, id, "own")
   if (identical(report_info(x, id)$type, "figure")) {
@@ -672,7 +672,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 # The programs a report left out of a run is: its ARD program and its report
 # program (an output id), or the program named
 .batch_exclude <- function(x, exclude) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   progs <- unlist(lapply(exclude, function(e) {
     if (!e %in% ids) return(e)
     c(.ard_prog_name(e), report_info(x, e)$program)
@@ -789,7 +789,8 @@ list_batches <- function(study) {
 #' home <- tempfile()
 #' old <- options(tflplanner.home = home)
 #' setup_tflplanner(studies_root = file.path(home, "studies"))
-#' s <- create_study("CMP", series = "tflspec_v1", planner = add_output(new_planner(), "T-1"))
+#' p <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+#' s <- create_study("CMP", series = "tflspec_v1", planner = p)
 #' d <- file.path(s$path, "runs")
 #' # two batch folders as two official runs leave them (the second made a
 #' # different RTF)

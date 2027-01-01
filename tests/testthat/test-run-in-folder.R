@@ -17,15 +17,13 @@ bs_planner <- function(ids = c("DM", "VS")) {
   p <- add_output(new_planner(), ids[1])
   p <- add_output(p, ids[2])
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "", data.frame(
     output_id = ids, analysis_id = c("AGE", "AGE"),
     method = "continuous", population_id = "SAF", by = "TRT01A",
-    variables = "AGE")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+    variables = "AGE"))
 }
 
 # a study with the one dataset the reports of bs_planner() read
@@ -90,7 +88,9 @@ test_that("an official run refuses a data path outside the study, and makes no f
   dir.create(out)
   saveRDS(cards::ADSL, file.path(out, "adsl.rds"))
   p <- bs_planner()
-  p$ard$datasets$path <- paste0(normalizePath(out, "/"), "/adsl.rds")
+  d <- ard_rows(p, "datasets", "")
+  d$path <- paste0(normalizePath(out, "/"), "/adsl.rds")
+  p <- set_ard_rows(p, "datasets", "", d)
   s <- new_study("RIF3", planner = p)
   o <- open_study("RIF3")
   b <- run_batch(o, "ard")
@@ -170,8 +170,8 @@ test_that("a batch folder holds the study key source files and runs again on its
   bs_home()
   p <- bs_planner()
   # a fictional function file, named by the study key `source`
-  p$ard$study <- rbind(p$ard$study, data.frame(
-    key = "source", value = "programs/ard/functions/ard_mine.R"))
+  p <- set_ard_rows(p, "study", "", rbind(p$ard$study, data.frame(
+    key = "source", value = "programs/ard/functions/ard_mine.R")))
   s <- new_study("RIF792", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   fdir <- file.path(s$path, "programs", "ard", "functions")

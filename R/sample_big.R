@@ -57,6 +57,7 @@
   }
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home))
+  .rv_make_all(s)
   # the states, mixed as a study in progress has them (the same each time,
   # without the random numbers' state)
   ids <- output_ids(s$planner)

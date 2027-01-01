@@ -17,8 +17,7 @@ test_that("a report's row: its own cells over the base row's, as taken from the 
   no_base <- d[!is.na(d$output_id), , drop = FALSE]
   twice <- rbind(d, transform(d[nrow(d), ], program = "second.R"))
   for (x in list(d, no_base, twice, d[0L, , drop = FALSE])) {
-    p$sheets$report <- x
-    for (id in c(ids, "NO-SUCH")) expect_identical(.resolve_row(p, "report", id), by_rows(x, id))
+    for (id in c(ids, "NO-SUCH")) expect_identical(.resolve_row_now(x, id), by_rows(x, id))
   }
 })
 
@@ -80,7 +79,7 @@ test_that("reports with no ARD are no error of a pass: it is kept, and an edit o
     asked <<- ids
     real(study, ids, ard)
   })
-  s$planner <- set_sheet_rows(s$planner, "titles", "T1", data.frame(line = "1", center = "A title"))
+  s$planner <- .pgs_set_line(s$planner, "T1", "titles", "1", center = "A title")
   expect_silent(now <- .report_marks_next(s, was = was))
   expect_identical(asked, "T1")
   expect_false(is.null(now$files))

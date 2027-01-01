@@ -111,11 +111,9 @@ test_that("a report's analysis set changed on the card is its toc line's too", {
   study <- tflspec::tfl_read_study_spec(system.file("extdata", "spec-yaml", package = "tflspec"))
   study$toc <- list(outputs = list(list(id = "F-1", kind = "figure", population = "SAF"),
                                    list(id = "F-2", kind = "figure")))
-  p <- list(spec = list(study = study, text = list()),
-            outputs = data.frame(output_id = c("F-1", "F-2"), population = c("SAF", NA)))
+  p <- list(spec = list(study = study, text = list()))
   p2 <- .spec_set_toc_population(p, "F-1", "ITT")
   expect_identical(p2$spec$study$toc$outputs[[1L]]$population, "ITT")
-  expect_identical(p2$outputs$population, c("ITT", NA))
   p3 <- .spec_set_toc_population(p2, "F-1", NA_character_)
   expect_null(p3$spec$study$toc$outputs[[1L]]$population)
   expect_true(any(grepl("F-1", unlist(p3$spec$text), fixed = TRUE)))
@@ -145,12 +143,13 @@ test_that("a new report's ID is taken as typed; an ID the list has is refused, n
 })
 
 test_that("a study that holds IDs differing in case or across kinds is read as it is; the rule is for adding, copying and renaming (2-3-1)", {
-  p <- add_output(new_planner(), "T-9")
-  o <- p$outputs
-  o2 <- o[rep(1L, 2L), ]
-  o2$output_id <- c("t-9", "9")
-  p$outputs <- rbind(o, o2)
-  p$outputs$type <- NULL
+  p <- add_output(new_planner(), "T-9", type = "table")
+  # (as its files hold them: no writer makes such a one)
+  for (id in c("t-9", "9")) {
+    p$spec$outputs[[id]] <- replace(p$spec$outputs[["T-9"]], "id", id)
+    p$spec$where[[id]] <- paste0("spec/outputs/x", id, ".yml")
+    p$spec$study$toc$outputs <- c(p$spec$study$toc$outputs, list(replace(p$spec$study$toc$outputs[[1L]], "id", id)))
+  }
   # (reading: the list, the report's info and the rows of the list work)
   expect_identical(output_ids(p), c("T-9", "t-9", "9"))
   expect_identical(report_info(p, "t-9")$type, "table")

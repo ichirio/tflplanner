@@ -89,7 +89,13 @@
     return(expr)
   }
   old <- options(tflspec.ard_methods = .std_ard_methods(dir), tflspec.ard_statistics = .std_ard_statistics(root = dir))
-  on.exit(options(old), add = TRUE)
+  # (the session's own two, for what is kept by them: .rv_maker())
+  outer <- .code_context$catalogs
+  .code_context$catalogs <- outer %||% old
+  on.exit({
+    options(old)
+    .code_context$catalogs <- outer
+  }, add = TRUE)
   expr
 }
 
@@ -156,8 +162,7 @@
 # written with) -- each report's own lists, a reference to one of the study's
 # lists as its rows, and the study's own lists (defaults.yml `codelists:`) by
 # a variable's name where the report does not define the variable (rows
-# flagged `open`, SR1546, SR1548).  A planner with no study spec: the view's
-# rows of the reports.  NULL when there are none.
+# flagged `open`, SR1546, SR1548).  NULL when there are none.
 # A report whose definition tflspec does not read is left out, the others are
 # made; an ask for every report's rows says which, as a message (to the
 # console), once until the reports left out are others.
@@ -169,16 +174,8 @@
 # `alone`: made for `ids` only, whatever else is out of date (one made ahead
 # behind the screen, a report at a time: .ard_hash_part()).
 .study_codelists <- function(p, ids = NULL, alone = FALSE) {
-  if (is.null(p$spec)) {
-    cl <- if (!is.null(p$sheets$codelists)) sheet_rows(p, "codelists", "")
-    cl <- .cl_rows_or_null(.codelists_of_reports(cl))
-    if (!is.null(ids) && !is.null(cl)) cl <- .cl_rows_or_null(cl[cl$output_id %in% ids, , drop = FALSE])
-    return(cl)
-  }
-  now <- .cl_spec(p)
-  sp <- now$spec
-  # (the rows of the reports' own lists: the view of the object the planner
-  # keeps in step with it, .spec_now(); a row's `note` has no place in the object)
+  sp <- p$spec
+  # (the rows of the reports' own lists)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
   rows <- rows[setdiff(names(rows), "note")]
   of <- function(keep) {
@@ -247,11 +244,11 @@
     asked <- in_toc(have)
     stale <- asked[asked %in% c(stale, stale_of(setdiff(asked, out)))]
   }
-  # (several to make: the whole view read once, which the app keeps.  One:
-  # the whole view if the app has read it for this state, else that report's
-  # part, kept -- the whole one takes eight times as long after an edit.  A
+  # (several to make: all the rows read once, which the app keeps.  One:
+  # all the rows if the app has read them for this state, else that report's
+  # part, kept -- reading them all takes eight times as long after an edit.  A
   # view one report's rows stop: each report's rows alone)
-  # safe: the view only read, as .report_reads() cuts it by report; nothing written to it
+  # safe: the rows only read, as .report_reads() cuts them by report
   view <- p$ard
   whole <- if (length(stale) && !is.null(view)) {
     if (length(stale) > 1L || alone) .cl_ok(.cl_read(.ard_spec_last(view))) else .ard_spec_kept(view)
@@ -279,7 +276,7 @@
     .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value, at = .cl_memo$at)
   }
   parts <- lapply(stats::setNames(nm = out), function(id) .cl_memo$reports[[keys[[id]]]]$value)
-  left <- unique(c(now$left, out[vapply(parts, inherits, NA, "condition")]))
+  left <- out[vapply(parts, inherits, NA, "condition")]
   parts <- unname(parts[!names(parts) %in% left])
   # (rows of a report that has no object: kept, last)
   rest <- of(function(x) !is.na(x) & !x %in% have & (is.null(ids) | x %in% ids))
@@ -306,22 +303,6 @@
 }
 .cl_ok <- function(x) if (!inherits(x, "condition")) x
 
-# The planner's objects with its sheets' edits (.spec_now()).  Sheets that do
-# not go into objects as a whole: the objects as last in step, each report
-# whose own rows are ahead taken in alone; `left`: those that do not go
-.cl_spec <- function(p) {
-  sp <- .cl_read(.spec_now(p))
-  if (!inherits(sp, "condition")) return(list(spec = sp, left = character()))
-  sp <- p$spec
-  left <- character()
-  for (id in .spec_ahead_reports(p)) {
-    # safe: one report's sheets that are ahead taken into a copy of the objects; the planner stays as it is
-    one <- .cl_read(.spec_sync(p, p$spec$meta, only = id)$spec)
-    if (inherits(one, "condition")) left <- c(left, id) else sp$outputs[[id]] <- one$outputs[[id]]
-  }
-  list(spec = sp, left = left)
-}
-
 # (`reports`: each report's rows with what they were made from; `made`: how
 # many times a report's rows were made, the tests' count; `of`: the planner
 # and the series last looked at, `at`: which one that was, a report's `at`
@@ -341,7 +322,7 @@
   NULL
 }
 
-# One report's part of the view, read: kept, the last 50 (apart from
+# One report's part of the rows, read: kept, the last 50 (apart from
 # .ard_spec_last()'s few, which the whole views are)
 .ard_spec_part <- function(ard) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
@@ -352,18 +333,18 @@
 }
 
 # What the reports `ids` (of the objects `outputs`) read, the templates filled
-# in: the one place that reads the view for their code lists.  Needed of each
+# in: the one place that reads the rows for their code lists.  Needed of each
 # analysis of a report: `by`, `strata`, `variables`, `args`, `code`, `post`
 # (and an item's `ards`); of its data rows, and those of no report:
 # `output_id`, `data_id`, `levels`; what the study shares, for the rows to
 # read as a definition; and the columns of its column header, noted when its
-# template was filled in (.keep_header_cols()).  The view is made from the
-# object; fed from the object later, the callers do not see it.  By id,
-# list(ard =, the view's ARD sheets cut to the report, NULL with no view;
+# template was filled in (.keep_header_cols()).
+# By id,
+# list(ard =, the ARD sheets cut to the report, NULL with none;
 # header_cols =, NULL when not noted: tflspec resolves the report for them).
 .report_reads <- function(p, ids, outputs) {
   series <- .series_copy_state(p$spec$study$dir)
-  # safe: the one place that reads the view for the code lists; split once, then a copy cut to each report
+  # safe: the one place that reads the rows for the code lists; split once, then a copy cut to each report
   ard_of <- .ard_specs_by_report(p$ard)
   lapply(stats::setNames(nm = ids), function(id) {
     kept <- .header_cols_memo$by[[paste(p$spec$study$dir, id)]]
@@ -375,7 +356,7 @@
 # The columns of a report's column header as its filled-in template `full` has
 # them, noted with what they come from (the report's object `o` but its page
 # and its added analyses, which no column header reads, and the series copy):
-# the same resolve that makes the view's rows, so none is made again for them
+# the same resolve that makes the rows, so none is made again for them
 .keep_header_cols <- function(dir, o, full) {
   .header_cols_memo$by[[paste(dir, o$id)]] <- list(of = .header_cols_of(o), series = .series_copy_state(dir),
                                                   cols = .tflspec_fn(".header_n_cols")(full$content))
@@ -520,16 +501,12 @@
 #'   the change written into the report's SPEC.  The analyses of a report
 #'   made from a template are its template's: changing them is an error.
 #' @examples
-#' x <- new_planner()
+#' x <- new_planner(series = "tflspec_v1")
 #' ard_rows(x, "datasets")  # the datasets of the ARD definition (none yet)
 #' ard_rows(x, "analyses", "T-1")  # a report's analyses
 #' @export
 ard_rows <- function(x, sheet, output_id = "") {
-  d <- x$ard[[sheet]]
-  if (!sheet %in% .ard_report_sheets || identical(output_id, "") || is.na(output_id)) {
-    return(d)
-  }
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .planner_rows(x, "ard", sheet, if (sheet %in% .ard_report_sheets && !is.na(output_id)) output_id else "")
 }
 
 # Whether a report's analyses make an ARD: a figure's `type: value` and
@@ -572,37 +549,18 @@ ard_rows <- function(x, sheet, output_id = "") {
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
-  .ard_edit(x, function(x) .put_ard_rows(x, sheet, output_id, rows))
-}
-
-# ... the rows of the view alone (.spec_view_output(): made from the SPEC)
-.put_ard_rows <- function(x, sheet, output_id = "", rows) {
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  whole <- !sheet %in% c(.ard_report_sheets, "analysis_data") || identical(output_id, "") ||
-    is.na(output_id)
-  if (!whole) rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_ard_sheet(rows, sheet)
-  if (whole) {
-    x$ard[[sheet]] <- rows
-    return(x)
+  if (!sheet %in% .ard_item_sheets()) return(.study_sheet_put(x, sheet, rows))
+  if (!identical(output_id, "") && !is.na(output_id)) {
+    return(.ard_edit(x, output_id, function(x) {
+      rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
+      rows$output_id <- rep(output_id, nrow(rows))
+      .draft_rows(x, sheet, .normalize_ard_sheet(rows, sheet))
+    }))
   }
-  d <- x$ard[[sheet]]
-  # (a sheet of open columns: the report's and the others' columns together,
-  # blank where a row has none)
-  if (sheet %in% .ard_open_sheets) {
-    cols <- union(names(d), names(rows))
-    d <- .ard_with_cols(d, cols)
-    rows <- .ard_with_cols(rows, cols)
-  }
-  mine <- !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(d)
-  rest <- d[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  d <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-             rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
-                  drop = FALSE])
-  rownames(d) <- NULL
-  x$ard[[sheet]] <- d
+  # (every report's: each one whose rows changed, one after the other)
+  rows <- .normalize_ard_sheet(.drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE)), sheet)
+  if (anyNA(rows$output_id)) stop("Every row of `", sheet, "` needs its report (`output_id`).", call. = FALSE)
+  for (id in .ard_changed_reports(x$ard[[sheet]], rows)) x <- set_ard_rows(x, sheet, id, .ard_rows_of(rows, id))
   x
 }
 
@@ -714,7 +672,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, outp
   ids <- if (is.null(output_id)) .ard_report_ids(study$planner)
   # safe: with no print no record is kept: the ARD is held to the setup it recorded and the program on disk
   made_from <- lapply(stats::setNames(nm = ids), function(id) tryCatch(.ard_print(study, id, own = TRUE), error = function(e) NULL))
-  px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
+  px <- .run_rscript(c(.source_study_setup_line("globalenv()", study, tmp), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f, warm = warm)

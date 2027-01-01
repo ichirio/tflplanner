@@ -1,7 +1,7 @@
 # A report's code lists in its SPEC object (tflplanner#1513, step 6): the
 # facts live there alone -- `codelists:`, a variable's rows of {value, label,
 # under} in their order, or the study's list by reference ({list, codes}) --
-# and the codelists sheet of the view is made from the object (tflspec's
+# and the codelists sheet is made from the object (tflspec's
 # sheets), read only.  The one writer of them is .spec_put_codelists().
 
 # Rows of the codelists sheet (variable, value, label, order, under, list) as
@@ -69,26 +69,34 @@
 
 # The report `id`'s code lists written into its object: `rows` are all of
 # them, as the sheet has them (the lists the report had and `rows` does not
-# have are gone; a key the rows do not say stays, .codelists_keep_keys()).
-# The view is made again only where the lists change it.
+# have are gone; a key the rows do not say stays, .codelists_keep_keys()).  A
+# row with no variable or value yet is none of the SPEC: a screen keeps it
+# (.cl_open_rows()).
 .spec_put_codelists <- function(p, id, rows) {
   .stop_part(id)
-  p <- .spec_ensure(p)
-  o <- .spec_output(p, id)
+  o <- p$spec$outputs[[id]]
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
   # (a cell cleared in a grid comes as "": no variable, no value)
   for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA
   cl <- .codelists_keep_keys(.codelists_to_object(rows), o$codelists, names(rows))
   o$codelists <- if (length(cl)) cl else NULL
-  p <- .spec_set_output(p, id, o, changes_only = TRUE)
-  # What the object cannot hold stays on the screen, as next keeps it, and is
-  # never read back into the object: a row's note, and a row whose value is not
-  # there yet (then the rows are shown as they came).
-  d <- if (anyNA(rows$variable) || anyNA(rows$value)) rows else {
-    d <- sheet_rows(p, "codelists", id)
-    .codelist_carry(d[names(d) != "note"], rows, "note")
-  }
-  p <- set_sheet_rows(p, "codelists", id, d)
-  if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
-  p
+  .spec_set_output(p, id, o)
+}
+
+# The rows of a report's code lists typed on the screen that have no variable
+# or no value yet are the session's (`rv$cl_open`), never the SPEC's: a grid
+# shows them after the report's own (.cl_grid_rows()) until they are whole.
+.cl_grid_rows <- function(rv, id) {
+  d <- sheet_rows(rv$p, "codelists", id)
+  d$note <- NULL
+  if (!identical(rv$cl_open$of, c(rv$study$path, id))) return(d)
+  # (last until it is whole: the place it had is the next row's now)
+  .sheet_rbind("codelists", d, transform(rv$cl_open$rows, order = NA_character_))
+}
+# All the rows `rows` of the grids taken in: the whole ones given back, the others kept
+.cl_take_rows <- function(rv, id, rows) {
+  for (k in c("variable", "value")) rows[[k]][which(!nzchar(trimws(rows[[k]])))] <- NA
+  open <- is.na(rows$variable) | is.na(rows$value)
+  rv$cl_open <- if (any(open)) list(of = c(rv$study$path, id), rows = cbind(output_id = id, rows[open, , drop = FALSE]))
+  rows[!open, , drop = FALSE]
 }

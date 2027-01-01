@@ -148,7 +148,7 @@ test_that("a study made without the company defaults can take them, missing ones
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = "MYFL == \"Y\""))
   p2 <- add_standard_defaults(p, "X1")
-  expect_true(all(c("digits", "tokens", "populations", "datasets") %in% attr(p2, "added")))
+  expect_true(all(c("tokens", "populations", "datasets") %in% attr(p2, "added")))
   # (the sheets hold reports only, tflspec#1078: the company's look is no
   # study row -- a study's look is its copy of its series)
   expect_false(any(c("layout", "col_header", "columns", "font") %in% attr(p2, "added")))
@@ -170,7 +170,7 @@ test_that("another study with unsaved changes asks: save and open, or open witho
   two_studies()
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$setInputs(studies_dbl = match("S2", list_studies()$study_id))
     session$setInputs(open_discard = 1)
     expect_identical(rv$study$meta$study_id, "S2")
@@ -316,7 +316,7 @@ test_that("a figure whose content is its code shows the code", {
 })
 
 test_that("a report's ARD can be given the subjects per group", {
-  p <- set_ard_rows(new_planner(), "analyses", "T1", data.frame(
+  p <- set_ard_rows(add_output(new_planner(), "T1"), "analyses", "T1", data.frame(
     analysis_id = "AGE", method = "continuous", dataset = "ADSL",
     population_id = "SAF", by = "TRT01A", variables = "AGE"))
   expect_false(.has_group_n(p, "T1", "TRT01A"))
@@ -332,7 +332,7 @@ test_that("a report's ARD can be given the subjects per group", {
   # a BIGN of something else: the header would not read it
   expect_error(add_group_n(p, "T1", "SEX"), "has a BIGN that does not count SEX")
   # a stack by the group: it does not count them again
-  ps <- stack_group(set_ard_rows(new_planner(), "analyses", "T2", data.frame(
+  ps <- stack_group(set_ard_rows(add_output(new_planner(), "T2"), "analyses", "T2", data.frame(
     analysis_id = c("AGE", "SEX"), method = c("continuous", "categorical"),
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
     variables = c("AGE", "SEX"))), "T2", c("AGE", "SEX"))
@@ -343,7 +343,7 @@ test_that("a report's ARD can be given the subjects per group", {
   expect_identical(a$args[a$method %in% "cards::ard_stack"], ".by_stats = FALSE")
   expect_identical(nrow(stack_n_twice(a)), 0L)
   # a hierarchy of records: the subjects are its denominator
-  ph <- set_ard_rows(new_planner(), "analyses", "T3", data.frame(
+  ph <- set_ard_rows(add_output(new_planner(), "T3"), "analyses", "T3", data.frame(
     analysis_id = "AE", method = "hierarchical", data = "adae_saf", by = "TRT01A",
     variables = "AEBODSYS | AEDECOD", denominator = "adsl_saf"))
   expect_false(.has_group_n(ph, "T3", "TRT01A"))
@@ -353,7 +353,7 @@ test_that("a report's ARD can be given the subjects per group", {
 
 test_that("set_total_column() switches a Total column on and off in both halves (#212)", {
   skip_if(!"total" %in% names(tflspec::tfl_table_spec()$tables), "tflspec has no tables$total")
-  p <- set_ard_rows(new_planner(), "analyses", "T1", data.frame(
+  p <- set_ard_rows(add_output(new_planner(), "T1"), "analyses", "T1", data.frame(
     analysis_id = c("BIGN", "AGE", "SEX", "DEMO", "RACE", "OWN", "AEBY"),
     parent = c(NA, NA, NA, NA, "DEMO", NA, NA),
     method = c("categorical", "continuous", "categorical", "cards::ard_stack",
@@ -365,7 +365,7 @@ test_that("set_total_column() switches a Total column on and off in both halves 
     code = c(NA, NA, NA, NA, NA, "cards::ard_tabulate(data, variables = SEX)", NA)))
   # no column variable yet
   expect_error(set_total_column(p, "T1"), "no column variable")
-  p <- set_sheet_rows(p, "tables", "T1", data.frame(cols = "TRT01A"))
+  p <- .spec_set_item(p, "T1", "table_plan", list(cols = "TRT01A"))
   p <- set_total_column(p, "T1")
   tb <- sheet_rows(p, "tables", "T1")
   expect_identical(tb$total, "Total")

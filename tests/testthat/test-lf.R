@@ -7,12 +7,11 @@ lf_home <- function(env = parent.frame()) {
 }
 
 lf_planner <- function() {
-  p <- add_output(new_planner(), "L1", type = "listing")
+  p <- add_output(program_planner(), "L1", type = "listing")
   p <- add_output(p, "F1", type = "figure")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(
     dataset = c("ADAE", "ADSL", "AE"), level = c("ADaM", "ADaM", "SDTM"),
-    path = c("data/adam/adae.rds", "data/adam/adsl.rds", "data/sdtm/ae.rds")),
-    "datasets")
+    path = c("data/adam/adae.rds", "data/adam/adsl.rds", "data/sdtm/ae.rds")))
   p <- set_lf_rows(p, "listings", "L1", data.frame(
     type = "multiline", dataset = "ADAE", where = "AESEV == \"SEVERE\"",
     sort = "TRTA | -ASTDT", max_rows = "20"))
@@ -35,11 +34,8 @@ test_that("a listing in rows becomes its program", {
   expect_true(any(grepl("\"SOC/\\nPT\"", code, fixed = TRUE)))
   expect_true(any(grepl("max_rows = 20", code, fixed = TRUE)))
   expect_silent(parse(text = program_code(p, "L1")))
-  # its rework (process code) changes `data` after the condition
-  p$outputs$process_code[p$outputs$output_id == "L1"] <- "data$X <- 1"
-  code <- data_lines(p, "L1")
-  expect_lt(match("data$X <- 1", code),
-            grep("arrange(", code, fixed = TRUE))
+  # (a rework -- process code -- of a listing with data rows: its file cannot say one)
+  expect_error(set_report_process_code(p, "L1", "data$X <- 1"), class = "tflspec_spec_form")
 })
 
 test_that("a figure with no design reads its data; its content its code", {

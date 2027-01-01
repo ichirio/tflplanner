@@ -62,7 +62,7 @@
   # pause in ms; 0, in the tests, for none
   list_late_ms <- getOption("tflplanner.list_late",
                             if (identical(Sys.getenv("TESTTHAT"), "true")) 0 else 500)
-  list_ids <- p_part(function(p) p$outputs$output_id)
+  list_ids <- p_part(function(p) output_ids(p))
   list_edit <- shiny::reactive({
     p_list()
     list(rv$ver, rv$status_ver)
@@ -179,7 +179,7 @@
     if (!identical(was$path, s$path)) return(NULL)
     dp <- review_deep()
     ck <- check_rows()
-    ids <- was$p$outputs$output_id
+    ids <- output_ids(was$p)
     # (while it runs, a row the check may say in its own words waits for its
     # report: no row on the screen goes)
     wait <- if (!is.null(check_left())) setdiff(ids, ck$done)
@@ -235,7 +235,7 @@
   # the tabs it chooses are the app's, not ids inside the module)
   review_jump <- function(row) shiny::withReactiveDomain(session, {
     id <- row$output_id
-    if (!is.na(id) && id %in% rv$p$outputs$output_id) {
+    if (!is.na(id) && id %in% output_ids(rv$p)) {
       shiny::updateSelectInput(session, "target", selected = id)
     }
     tg <- .review_target(row, rv$p)
@@ -254,7 +254,7 @@
     run_light = check_press,
     run_data = function() {
       s <- current_study()
-      n <- max(1L, nrow(rv$p$ard$datasets))
+      n <- max(1L, nrow(.study_rows(rv$p, "datasets")))
       shiny::withProgress(message = t("Reading the data for the check"), value = 0, {
         guarded(review_facts(s, progress = function(d)
           shiny::incProgress(1 / n, detail = d)))
@@ -284,13 +284,11 @@
 
   # (the list marks the report shown: while the study's unsaved changes
   # are asked about, the one still open, not the one clicked -- current()
-  # is that report; a row that is no report, the study defaults or every
-  # row, as chosen)
+  # is that report; the study standard's row is no report, as chosen)
   report_picker_server(
     "rp", list_rows, now = shiny::reactive(current() %||% input$target),
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
-    fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
-                            c(.default_rows, .all_rows)),
+    fixed = stats::setNames(list(t("Study standard")), .default_rows),
     lang = lang,
     counts = review_counts, goto = "review_goto", marks = run_marks, again = shiny::reactive(rp_again()))
   # the report list's and the runs' search: DT's own, on a hidden column
@@ -301,7 +299,7 @@
   target <- shiny::reactive(.target_value(tgt_pick() %||% input$target))
   current_now <- shiny::reactive({
     tg <- target()
-    ids <- rv$p$outputs$output_id
+    ids <- output_ids(rv$p)
     if (is.na(tg) || !nzchar(tg) || !length(ids)) return(NULL)
     if (tg %in% ids) return(tg)
     # (the one the page has is gone -- deleted, discarded: the first, as the
@@ -447,7 +445,9 @@
   # A report's screens are the Reports tab's sub-tabs (the list, its
   # content by its kind, its page, its code); the logic knows them by the
   # pages they were: tables / lf / content, report_spec (page).
-  report_kind <- shiny::reactive({
+  # (told only when it is another kind: an edit does not draw the kind's
+  # editor again under what is being typed)
+  report_kind <- .changed_only(function() {
     id <- current()
     if (is.null(id)) "" else report_info(rv$p, id)$type
   })
@@ -458,7 +458,7 @@
   output$no_reports <- shiny::renderText({
     p_list()
     none <- has_study() && !NROW(shiny::isolate(rv$p)$outputs)
-    if (none && !(input$target %||% .no_rows) %in% c(.default_rows, .all_rows)) "yes" else ""
+    if (none && !identical(input$target %||% .no_rows, .default_rows)) "yes" else ""
   })
   shiny::outputOptions(output, "no_reports", suspendWhenHidden = FALSE)
   page <- shiny::reactive({

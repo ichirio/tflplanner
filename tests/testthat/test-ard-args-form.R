@@ -186,8 +186,8 @@ test_that("the form shows the variables, groups and strata in the definition's o
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", "AGE")
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   a <- ard_rows(s$planner, "analyses", "T1")
   a <- a[a$analysis_id == "STACK", ]
   a$analysis_id <- "AE"

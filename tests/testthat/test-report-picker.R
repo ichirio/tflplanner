@@ -160,8 +160,6 @@ test_that("a section is the heading when there is one, else the ID's numbers", {
                    c("14.1", "14.2 Vitals", "14.10 Labs", "Other"))
   # an older study's report list (no section): from the IDs
   p <- add_output(new_planner(), "T-14-1-1")
-  p$outputs$section <- NULL
-  p <- .renamed_outputs(p)
   expect_true("section" %in% names(p$outputs))
   expect_identical(.report_rows(p)$section, "14.1")
 })
@@ -305,10 +303,8 @@ test_that("the report list is drawn once from the opening to a check's end, and 
     session$setInputs(target = "T2")
     session$elapse(3000)
     right()
-    p <- rv$p
-    p$ard$analyses <- .normalize_ard_sheet(data.frame(
-      output_id = "T1", analysis_id = "AGE", method = "continuous", dataset = "ADSL", variables = "AGE"),
-      "analyses")
+    p <- set_ard_rows(rv$p, "analyses", "T1", data.frame(
+      analysis_id = "AGE", method = "continuous", dataset = "ADSL", variables = "AGE"))
     old <- last
     rv$p <- p
     session$elapse(5000)
@@ -364,7 +360,7 @@ test_that("the list follows an edit a moment later, a report added at once; the 
     p <- rv$p
     k <- p$sheets$tokens$output_id %in% "T-14-1-1" & p$sheets$tokens$name %in% "OUTPUT_TITLE"
     expect_true(any(k))
-    p$sheets$tokens$value[k] <- "Later words"
+    p <- .pgs_set_token(p, "T-14-1-1", "OUTPUT_TITLE", "Later words")
     session$elapse(600)
     n <<- 0L
     rv$p <- p

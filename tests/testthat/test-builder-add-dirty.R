@@ -56,6 +56,19 @@ test_that("adding a card with no argument is an unsaved change; Discard takes it
     for (fn in addable) {
       session$setInputs(b_add_pick = fn)
       session$elapse(1000)
+      # (a verb whose call would stop with nothing: a card on the screen
+      # saying what it needs, nothing written)
+      if (!is.null(.card_missing(fn, list())) &&
+          is.null(.plan_starter_args(fn, session$userData$bform$st))) {
+        expect_false(fn %in% own_fns(rv$p, "T-AD"), info = fn)
+        expect_false(dirty(), info = fn)
+        expect_false(is.null(.builder_item_at(session$userData$bform$items, fn)), info = fn)
+        expect_match(output$builder_form$html, "Not written yet", fixed = TRUE, info = fn)
+        session$setInputs(discard_ok = fn)
+        session$elapse(1000)
+        expect_null(.builder_item_at(session$userData$bform$items, fn), label = fn)
+        next
+      }
       # (in the report's SPEC; the first one added is the edit that ends the
       # form's first drawing held as no change, #417 -- its cards read from
       # the sheets till the save)
@@ -82,27 +95,27 @@ test_that("an added empty card: Remove then Undo; Save writes it, there when ope
     session$setInputs(save = 1)
     session$elapse(1000)
     expect_false(dirty())
-    expect_false("plan_filter" %in% own_fns(rv$p, "T-AD"))
+    expect_false("plan_hide" %in% own_fns(rv$p, "T-AD"))
     # (the cards before; the form's first drawing is held -- no change till
     # an edit, #417 -- and written with the first one)
     before <- item_fns(rv$p, "T-AD")
-    # added: plan_filter() of no argument, in the SPEC and the program
-    session$setInputs(b_add_pick = "plan_filter")
+    # added: plan_hide() of no argument, in the SPEC and the program
+    session$setInputs(b_add_pick = "plan_hide")
     session$elapse(1000)
     expect_true(dirty())
-    expect_true("plan_filter" %in% own_fns(rv$p, "T-AD"))
-    cf <- .builder_item_at(session$userData$bform$items, "plan_filter")
+    expect_true("plan_hide" %in% own_fns(rv$p, "T-AD"))
+    cf <- .builder_item_at(session$userData$bform$items, "plan_hide")
     expect_true(isTRUE(cf$present))
     expect_length(cf$args %||% list(), 0L)
     # the card's Remove: the item taken away, the report's other cards
     # kept; its Undo puts the card back (unsaved)
-    session$setInputs(b_card_remove = list(path = "plan_filter", t = 1))
+    session$setInputs(b_card_remove = list(path = "plan_hide", t = 1))
     session$elapse(1000)
-    expect_false("plan_filter" %in% own_fns(rv$p, "T-AD"))
+    expect_false("plan_hide" %in% own_fns(rv$p, "T-AD"))
     expect_true(all(before %in% item_fns(rv$p, "T-AD")))
     session$setInputs(b_card_undo = 1)
     session$elapse(1000)
-    expect_true("plan_filter" %in% own_fns(rv$p, "T-AD"))
+    expect_true("plan_hide" %in% own_fns(rv$p, "T-AD"))
     expect_true(dirty())
     # Save: written; the study opened again has the card
     session$setInputs(save = 2)
@@ -110,12 +123,12 @@ test_that("an added empty card: Remove then Undo; Save writes it, there when ope
     expect_false(dirty())
   })
   again <- open_study("BS")$planner
-  expect_true("plan_filter" %in% own_fns(again, "T-AD"))
-  expect_true("plan_filter" %in% item_fns(again, "T-AD"))
+  expect_true("plan_hide" %in% own_fns(again, "T-AD"))
+  expect_true("plan_hide" %in% item_fns(again, "T-AD"))
   shiny::testServer(server_for("BS"), {
     add_dirty_open(session, "T-AD")
     expect_false(session$userData$dirty())
-    cf <- .builder_item_at(session$userData$bform$items, "plan_filter")
+    cf <- .builder_item_at(session$userData$bform$items, "plan_hide")
     expect_false(is.null(cf))
     expect_true(isTRUE(cf$present))
   })
@@ -306,19 +319,102 @@ test_that("a report's content merged item by item: a card only the SPEC has is k
                    "-")
 })
 
-test_that("an empty card added stays when the report's sheets are edited after it (#827)", {
+test_that("an empty card added stays when the report is edited after it (#827)", {
   skip_on_cran()
   local_home()
   p <- add_standard_defaults(add_output(new_planner(), "T-AD", type = "table"), "BS")
-  p <- .spec_ensure(set_sheet_rows(p, "tables", "T-AD",
-                                   data.frame(cols = "TRT01A", rows = "group = variable")))
+  p <- with_plan(p, "T-AD", cols = "TRT01A")
+  p <- .spec_set_item(p, "T-AD", "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
   for (fn in c("plan_filter", "plan_digits", "plan_hide")) {
     q <- .builder_item_write(p, "T-AD", fn, list())
-    # (one column of the report's row changed, as a grid's edit does)
-    tb <- sheet_rows(q, "tables", "T-AD")
-    tb$cols <- "ARM"
-    q <- set_sheet_rows(q, "tables", "T-AD", tb)
-    q <- .spec_sync(q, q$spec$meta)
+    # (one argument of another item changed after it)
+    q <- .spec_set_item(q, "T-AD", "table_plan", list(cols = "ARM", rows = list(group = "variable")))
     expect_true(fn %in% .content_fns(q$spec$outputs[["T-AD"]]$content), info = fn)
   }
+})
+
+test_that("a second cell look is added, written beside the first and taken back (tflplanner#1513)", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  s$planner <- .builder_item_write(s$planner, "T-AD", "plan_cell_style", list(cols = "row_label", bold = TRUE))
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
+  looks <- function(p) Filter(function(it) it$fn == "plan_cell_style", builder_items(p, "T-AD"))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    expect_true("plan_cell_style" %in% .plan_addable(session$userData$bform$items))
+    session$setInputs(b_add_pick = "plan_cell_style")
+    session$elapse(1000)
+    expect_false(is.null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2")))
+    # (the first one is as it was)
+    expect_true(isTRUE(looks(rv$p)[[1L]]$args$bold))
+    # taken away again: gone
+    session$setInputs(b_card_remove = list(path = "plan_cell_style#2", t = 1))
+    session$elapse(1000)
+    expect_null(.builder_item_at(session$userData$bform$items, "plan_cell_style#2"))
+    session$setInputs(b_add_pick = "plan_cell_style")
+    session$elapse(1000)
+    # (nothing written till the call can be made: the card says what it needs,
+    # and keeps what was typed when the form is drawn again)
+    expect_length(looks(rv$p), 1L)
+    expect_match(output$builder_form$html, "Not written yet: give a look", fixed = TRUE)
+    field <- function(x) paste0("b", session$userData$bform$n, "_card_plan_cell_style_2", x)
+    do.call(session$setInputs, stats::setNames(list("row_label"), field("__cols")))
+    session$elapse(1000)
+    expect_length(looks(rv$p), 1L)
+    session$setInputs(b_add_pick = "plan_hide")
+    session$elapse(1000)
+    expect_identical(.builder_item_at(session$userData$bform$items, "plan_cell_style#2")$args,
+                     list(cols = "row_label"))
+    v <- stats::setNames(list("row_label", "TRUE"),
+                         paste0("b", session$userData$bform$n, "_card_plan_cell_style_2", c("__cols", "__italic")))
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    expect_length(looks(rv$p), 2L)
+    session$setInputs(save = 2)
+    session$elapse(1000)
+  })
+  again <- open_study("BS")$planner
+  expect_length(looks(again), 2L)
+  expect_true(isTRUE(looks(again)[[1L]]$args$bold))
+  expect_true(isTRUE(looks(again)[[2L]]$args$italic))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    session$setInputs(b_card_remove = list(path = "plan_cell_style#2", t = 2))
+    session$elapse(1000)
+    session$setInputs(save = 3)
+  })
+  one <- looks(open_study("BS")$planner)
+  expect_length(one, 1L)
+  expect_identical(one[[1L]]$args, looks(s$planner)[[1L]]$args)
+  expect_false(any(grepl("italic", readLines(f), fixed = TRUE)))
+})
+
+test_that("a named set of cell rows chosen on the plan_cells() card is written, and taken back", {
+  skip_on_cran()
+  local_home()
+  s <- add_dirty_study("T-AD")
+  save_study(s)
+  f <- file.path(s$path, "spec", "outputs", "T-AD.yml")
+  cells <- function(p) .builder_args(builder_items(p, "T-AD"), "plan_cells")
+  preset <- names(cell_presets())[1L]
+  # (the preset's part: the continuous rows)
+  want <- cells(add_preset(s$planner, "T-AD", preset))$continuous
+  expect_false(identical(want, cells(s$planner)$continuous))
+  shiny::testServer(server_for("BS"), {
+    add_dirty_open(session, "T-AD")
+    rv <- session$userData$rv
+    session$setInputs(save = 1)
+    session$elapse(1000)
+    session$setInputs(b_cell_set = preset)
+    session$elapse(1000)
+    expect_identical(cells(rv$p)$continuous, want)
+    session$setInputs(save = 2)
+    session$elapse(1000)
+  })
+  expect_identical(cells(open_study("BS")$planner)$continuous, want)
 })

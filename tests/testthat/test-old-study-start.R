@@ -43,7 +43,7 @@ test_that("a study of another SPEC form is marked old, from study.yml's head", {
 })
 
 test_that("a state of an earlier form is old", {
-  expect_true(.study_is_old(list(files = TRUE, format = .state_format - 1L), list(found = FALSE)))
+  expect_true(.study_is_old(list(files = TRUE, format = 3L), list(found = FALSE)))
   expect_true(.study_is_old(list(files = FALSE, format = .state_format), list(found = FALSE)))
   expect_false(.study_is_old(list(files = TRUE, format = .state_format), list(found = FALSE)))
   d <- data.frame(study_id = "A", folder = TRUE, old = TRUE, saved_with = NA_character_)

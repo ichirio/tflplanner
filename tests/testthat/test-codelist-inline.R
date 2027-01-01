@@ -27,10 +27,9 @@ test_that("the card: a click opens a column's code list in place, one at a time"
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T1", type = "table")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "T1", "adsl_saf", from = "ADSL", population_id = "SAF")
   p <- set_codelist(p, "T1", data.frame(variable = c("SEX", "SEX", "RACE"),
                                         value = c("F", "M", "WHITE"),

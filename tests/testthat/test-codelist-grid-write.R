@@ -32,14 +32,13 @@ test_that("the code-list grid writes nothing for a redraw with no edit, and stil
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T1")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = "T1", analysis_id = "SEX", method = "categorical",
-    population_id = "SAF", by = "TRT01A", variables = "SEX")
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
+    analysis_id = "SEX", method = "categorical",
+    population_id = "SAF", by = "TRT01A", variables = "SEX"))
   p <- set_analysis_data(p, "T1", "adsl_saf", from = "ADSL", population_id = "SAF")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
   # the report's own variable between two the grid hides
   p <- set_codelist(p, "T1", data.frame(
     variable = c("AEDECOD", "SEX", "SEX", "RACE"),

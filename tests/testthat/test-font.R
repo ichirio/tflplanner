@@ -61,17 +61,3 @@ test_that("the study tab sets the font and size, the size in points", {
     expect_true(is.na(study_page_value(rv$p, "font_size_half_points")))
   }))
 })
-
-test_that("a report's own font and size are its row of the page sheet", {
-  p <- set_page_value(new_planner(), "font", "Arial", "T-1")
-  d <- p$sheets$page
-  expect_identical(d$output_id, "T-1")
-  expect_identical(page_value(p, "font", "T-1"), "Arial")
-  expect_true(is.na(page_value(p, "font", "T-2")))
-  # a report's row with other values keeps them; one left empty goes
-  p <- set_page_value(p, "orientation", "landscape", "T-1")
-  p <- set_page_value(p, "font", "", "T-1")
-  expect_identical(page_value(p, "orientation", "T-1"), "landscape")
-  p <- set_page_value(p, "orientation", NA, "T-1")
-  expect_identical(nrow(p$sheets$page), 0L)
-})

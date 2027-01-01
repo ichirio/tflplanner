@@ -8,20 +8,10 @@
 # the folder of the old figure files beside the spec (spec/figures/<id>.yml)
 .fig_design_dir <- "figures"
 
-# A figure report's list as the sheets carry it (`p$fig_designs`, by id:
-# tflspec's sheets `figures`, tfl_sheets_from_spec() -- a figure of items:
-# its template, data rows and content, read back by tfl_yaml_from_sheets()),
-# kept as it is; NULL when the report has none
-.fig_list <- function(x, output_id) {
-  (x$fig_designs %||% list())[[output_id]]
-}
-
-# ... set (NULL drops it)
-.set_fig_list <- function(x, output_id, d) {
-  if (is.null(x$fig_designs)) x$fig_designs <- list()
-  x$fig_designs[[output_id]] <- if (!is.null(d)) .fig_norm(unclass(d))
-  x
-}
+# A figure report's list (`p$fig_designs`, by id: tflspec's sheets `figures`,
+# tfl_sheets_from_spec() -- a figure of items: its template, data rows and
+# content); NULL when the report has none
+.fig_list <- function(x, output_id) .rv_reports(.rv_made(x$spec), output_id, "figures")[[output_id]]$fig
 
 # a list as kept: nothing unset, numbers as doubles, lists of single
 # values as vectors -- the same, whether made here or read back from JSON
@@ -39,46 +29,26 @@
   if (is.integer(x)) as.numeric(x) else x
 }
 
-# The lists in the study's state (JSON): R code in one (tflspec::tfl_r(),
-# YAML's `!r`) as JSON keeps it, list(`!r` = "code"), the code again when
-# it is read
-.fig_r_to_state <- function(x) {
-  if (inherits(x, "tfl_r")) return(list(`!r` = as.character(x)[1L]))
-  if (is.list(x)) {
-    a <- attributes(x)
-    x[] <- lapply(x, .fig_r_to_state)
-    attributes(x) <- a
-  }
-  x
-}
-.fig_r_from_state <- function(x) {
-  if (!is.list(x)) return(x)
-  if (identical(names(x), "!r") && length(x) == 1L) return(tflspec::tfl_r(x[[1L]]))
-  a <- attributes(x)
-  x[] <- lapply(x, .fig_r_from_state)
-  attributes(x) <- a
-  x
-}
-
-.fig_designs_from_state <- function(x) {
-  if (!length(x)) return(list())
-  lapply(.fig_r_from_state(x), .fig_norm)
-}
-
-# A figure report's size on its page (tflspec::tfl_fig_page_size()): its
-# report row's figure_width_in / figure_height_in -- inches, fit (the
-# page's body), or blank: the figure's own size (.fig_native_size())
-.fig_size_of <- function(x, output_id) {
-  sp <- .spec_object_last(x, c(table_sheets(), report_sheets()),
-                          unique(c(.study_keys$table, .study_keys$report)))
+# A figure report's size on its page (tflspec::tfl_fig_page_size()), as its
+# program draws it: inches, fit (the page's body), or the figure's own
+# size (.fig_native_size())
+.fig_size_of <- function(x, output_id, fit = FALSE) {
   native <- .fig_native_size(x, output_id)
-  tryCatch(tflspec::tfl_fig_page_size(sp, output_id, native = native),
-           error = function(e) list(width_in = native[1L], height_in = native[2L],
-                                    mode = c(width = "native", height = "native")))
+  tryCatch({
+    sp <- .code_spec(x)
+    r <- .resolved_last(sp$outputs[[output_id]], sp$study)
+    # (`fit`: as wide as the page's body, whatever its own width)
+    if (fit) {
+      r$content <- list()
+      r$page$rtf_figures$width_twips <- "fit"
+    }
+    tflspec::tfl_fig_page_size(r, native = native, study = sp$study)
+  }, error = function(e) list(width_in = native[1L], height_in = native[2L],
+                              mode = c(width = "native", height = "native")))
 }
 
 # A figure's own size (inches): the size rtfreporter draws a plot at
-# (6.5 x 4.5), for every figure; its report row says another
+# (6.5 x 4.5), for every figure; its page says another
 # (.fig_size_of())
 .fig_native_size <- function(x, output_id) {
   c(6.5, 4.5)

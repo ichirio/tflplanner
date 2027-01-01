@@ -4,18 +4,23 @@
 # previews and hand runs is the design aids'.  The runs here are fake: the
 # files a runner leaves (helper-runs.R), nothing is run.
 
+# the planner with cells of its analyses changed (`i`: their rows)
+lr_cells <- function(p, column, i, value) {
+  a <- ard_rows(p, "analyses", "")
+  a[[column]][i] <- value
+  set_ard_rows(p, "analyses", "", a)
+}
+
 lr_study <- function(id = "LR") {
   p <- add_output(new_planner(), "DM", process_code = "x <- 1")
   p <- add_output(p, "VS", process_code = "x <- 1")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", path = "data/adam/adsl.rds"), "datasets")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
-    "populations")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("DM", "VS"), analysis_id = c("AGE", "SEX"),
-    method = c("continuous", "categorical"), population_id = "SAF",
-    by = "TRT01A", variables = c("AGE", "SEX")), "analyses")
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "DM", data.frame(
+    analysis_id = "AGE", method = "continuous", population_id = "SAF", by = "TRT01A", variables = "AGE"))
+  p <- set_ard_rows(p, "analyses", "VS", data.frame(
+    analysis_id = "SEX", method = "categorical", population_id = "SAF", by = "TRT01A", variables = "SEX"))
   new_study(id, planner = p)
 }
 
@@ -201,7 +206,7 @@ test_that("study_ard_rows falls back to the run's rows, read only, when they mat
   expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.csv")))
   # the definition has moved on since the run: no rows from it
   s2 <- s
-  s2$planner$ard$analyses$statistics[1L] <- "N | mean"
+  s2$planner <- lr_cells(s2$planner, "statistics", 1L, "N | mean")
   expect_null(study_ard_rows(s2, "DM"))
   # the working ARD, made from the definition now, is the one read
   dir.create(dirname(work), recursive = TRUE)
@@ -304,7 +309,7 @@ test_that("a report whose analyses changed since its run is to be made again on 
   Sys.setFileTime(adsl, t0)
   expect_identical(state(s), c(DM = "ok", VS = "ok"))
   # DM's analysis changed: both lists say so, VS is left alone
-  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "AGE | HEIGHTBL"
+  s$planner <- lr_cells(s$planner, "variables", s$planner$ard$analyses$output_id == "DM", "AGE | HEIGHTBL")
   s <- suppressMessages(save_study(s))
   st <- study_status(s)
   expect_identical(state(s), c(DM = "outdated", VS = "ok"))
@@ -362,7 +367,7 @@ test_that("a failed run of what has changed since is to be run again, not an err
   s <- suppressMessages(save_study(s))
   expect_identical(state()$state, "error")
   # the ARD definition mended
-  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  s$planner <- lr_cells(s$planner, "variables", s$planner$ard$analyses$output_id == "DM", "BMI")
   expect_identical(unlist(state(), use.names = FALSE), c("outdated", "ard:DM"))
   expect_identical(light(s)[["DM"]], "outdated")
   # the program mended
@@ -382,7 +387,7 @@ test_that("a failed figure whose table's ARD changed since is to be run again, n
   state <- function() unlist(.report_run_state(s, "VS")[c("state", "why")], use.names = FALSE)
   expect_identical(state()[1L], "error")
   # the table's analyses mended: the failure is of what is no more
-  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  s$planner <- lr_cells(s$planner, "variables", s$planner$ard$analyses$output_id == "DM", "BMI")
   expect_identical(state(), c("outdated", "ard:DM"))
 })
 
@@ -397,7 +402,7 @@ test_that("a failed ARD run of a definition changed since is outdated, as the re
     d$state[d$output_id == "DM"]
   }
   expect_identical(state(), "error")
-  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  s$planner <- lr_cells(s$planner, "variables", s$planner$ard$analyses$output_id == "DM", "BMI")
   expect_identical(state(), "outdated")
 })
 

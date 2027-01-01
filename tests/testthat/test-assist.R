@@ -50,7 +50,7 @@ test_that("ard_meta() reads the rework, and a hierarchy", {
   expect_equal(nrow(a$variables), 0)
 })
 
-test_that("fill_variables() and fill_tables() fill from the metadata", {
+test_that("fill_variables() fills from the metadata", {
   skip_on_cran()
   m <- ard_meta(dm_ard())
   p <- add_output(new_planner(), "DM")
@@ -70,15 +70,8 @@ test_that("fill_variables() and fill_tables() fill from the metadata", {
   v <- sheet_rows(p, "variables", "DM")
   expect_equal(v$levels[v$variable == "SEX"], "M | F")
 
-  p <- fill_tables(p, "DM", m)
-  t <- sheet_rows(p, "tables", "DM")
-  expect_equal(c(t$cols, t$rows), c("TRT01A", "group = variable"))
-
   a <- ard_meta(data = ae_data())
-  q <- fill_tables(add_output(new_planner(), "AE"), "AE", a)
-  t <- sheet_rows(q, "tables", "AE")
-  expect_equal(c(t$cols, t$rows, t$label),
-               c("TRTA", "group1 = AEBODSYS", "label = AEDECOD"))
+  q <- add_output(new_planner(), "AE")
   q <- fill_variables(q, "AE", a)
   expect_equal(sheet_rows(q, "variables", "AE")$variable, "TRTA")
 })
@@ -101,6 +94,13 @@ test_that("a preset changes only its own part of the header and of rows with con
   expect_s3_class(ct, "tfl_call")
   expect_identical(ct$fn, "cell_rows")
   expect_setequal(names(ct$args), c("n", "Mean (SD)", "Median", "Min, Max"))
+})
+
+test_that("a preset's rows don't take the place of a format with no row name", {
+  p <- add_output(new_planner(), "DM")
+  p <- .builder_item_write(p, "DM", "plan_cells", list(continuous = "{mean} ({sd})"))
+  expect_error(add_preset(p, "DM", "Continuous: n / Mean (SD) / Median / Min, Max"),
+               "^continuous has a format without a row name")
 })
 
 test_that("fill_variables() leaves a heading written as an argument of its own", {
@@ -138,16 +138,15 @@ test_that("presets add cells and replace the column header", {
 })
 
 test_that("a report inherits the defaults it has no row for", {
-  p <- add_output(new_planner(), "DM")
-  p$sheets$header <- .normalize_sheet(data.frame(
-    output_id = c(NA, NA, "DM"), line = c("1", "2", "2"),
-    left = c("Sponsor", "Protocol", "DM protocol")), "header")
-  i <- inherited_rows(p, "header", "DM")
-  expect_equal(i$left, "Sponsor")
-  p$sheets$col_header <- .normalize_sheet(data.frame(
-    output_id = c(NA, "DM"), line = "1", cols = ".values",
-    text = c("{col}", "x")), "col_header")
-  expect_equal(nrow(inherited_rows(p, "col_header", "DM")), 0)
+  local_home()
+  s <- new_study("INH", planner = add_output(new_planner(), "DM", type = "table"))
+  pg <- .style_page_get(s$path, test_series, "page_standard")
+  pg$header <- list(first = list(list(left = "Sponsor"), list(left = "Protocol")))
+  .style_page_set(s$path, test_series, "page_standard", pg)
+  p <- open_study("INH")$planner
+  expect_identical(inherited_rows(p, "header", "DM")$left, c("Sponsor", "Protocol"))
+  p <- .pgs_set_line(p, "DM", "header", "first:2", left = "DM protocol")
+  expect_identical(inherited_rows(p, "header", "DM")$left, "Sponsor")
 })
 
 test_that("fetch_ard() runs the data part from the study folder", {
@@ -178,7 +177,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
   adsl$SEX <- factor(adsl$SEX, levels = c("M", "F"))
   attr(adsl$SEX, "label") <- "Sex at birth"
   saveRDS(adsl, file.path(s$path, "data", "adam", "adsl.rds"))
-  s$planner$outputs$process_code <- NA
+  s$planner <- set_report_process_code(s$planner, "DM", NA)
   s$planner <- set_step_code(s$planner, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
@@ -190,13 +189,13 @@ test_that("fetch_ard() runs the data part from the study folder", {
   expect_equal(m$variables$levels, "M | F")                # the factor
   expect_equal(m$variables$label, "Sex at birth")
 
-  s$planner$outputs$process_code <- "data <- stop('rework failed')"
+  s$planner <- set_report_process_code(s$planner, "DM", "data <- stop('rework failed')")
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "ard")
   expect_match(m$error, "rework failed")
   expect_equal(m$variables$variable, "SEX")
   # a Rework that leaves no `data` is the error, as the program says it
-  s$planner$outputs$process_code <- "ard <- ard"
+  s$planner <- set_report_process_code(s$planner, "DM", "ard <- ard")
   m <- fetch_ard(s, "DM")
   expect_match(m$error, "the data.steps leave no `data`", fixed = TRUE)
   expect_match(m$error, "tflplanner: the definition of DM does not hold: ", fixed = TRUE)

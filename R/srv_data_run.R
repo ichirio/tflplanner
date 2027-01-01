@@ -157,7 +157,7 @@
   shiny::observeEvent(input$status_open, {
     if (!isTRUE(app_local())) return()
     id <- input$status_open
-    if (!has_study() || !id %in% rv$p$outputs$output_id) return()
+    if (!has_study() || !id %in% output_ids(rv$p)) return()
     f <- .run_rtf(current_study(), id)
     if (is.na(f) || !file.exists(f)) {
       return(notify(sprintf(t("The run's file of %s is no longer there: %s"), input$status_open,
@@ -296,7 +296,7 @@
   # out (its ARD program and its report program)
   batch_ids <- shiny::reactive({
     shiny::req(has_study())
-    rv$p$outputs$output_id
+    output_ids(rv$p)
   })
   # the report list's ticks, for the study open: `drawn` the reports listed,
   # `unticked` those left out (what is kept when the list is drawn again: a

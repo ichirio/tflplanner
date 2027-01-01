@@ -8,21 +8,10 @@
 #
 # Every text is English here and translated by tr() (R/i18n.R).
 
-.all_rows <- "__all__"
 .default_rows <- "__default__"
 # (nothing chosen: a study with no report, till one of the two above is)
 .no_rows <- ""
 .study_tabs <- c("study_data", "outputs", "make", "results")
-
-.sheet_labels <- c(
-  tables = "tables: roles", variables = "variables",
-  codelists = "codelists: code list", cells = "cells",
-  digits = "digits: decimals",
-  layout = "layout: pages", columns = "columns", style = "style",
-  cell_styles = "cell_styles: cell looks",
-  col_header = "col_header: column header",
-  report = "report", page = "page", header = "header", footer = "footer",
-  titles = "titles", footnotes = "footnotes", tokens = "tokens: your own values to insert")
 
 # The steps of making a report (the Make a report tab), by their tab values:
 # their names here only, so a name changes in one place.  A code SPEC report
@@ -107,9 +96,6 @@
   esc <- htmltools::htmlEscape
   sprintf('<span class="ard-tip" data-ard="%s">%s</span>', esc(output_id, attribute = TRUE), esc(text))
 }
-
-# the sheets whose tab offers help of its own above the grid
-.assisted <- c("variables", "cells", "col_header")
 
 # a report's ARD, in the same four words everywhere (ard_status()'s states)
 .ard_state_labels <- c(built = "Made", outdated = "Outdated",

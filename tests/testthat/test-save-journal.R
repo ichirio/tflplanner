@@ -64,7 +64,7 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "  p <- s$planner",
     "  p <- add_output(p, \"T-NEW-1\", type = \"table\")",
     "  p <- remove_output(p, \"L-16-2-7\")",
-    "  s$planner <- tflplanner:::.spec_ensure(p)",
+    "  s$planner <- p",
     "  counting <- TRUE",
     "  s <- suppressMessages(save_study(s))",
     "}",
@@ -190,7 +190,7 @@ test_that("a save that stops with an error leaves no journal and the files as th
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   state <- file.path(home, "state", s$meta$study_id, "state.json")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   before <- journal_files(s$path)
   local({
     local_mocked_bindings(.save_step = function(name) if (name == "setup") stop("stopped here"))
@@ -391,7 +391,7 @@ test_that("a save names the file it cannot write, and writes over none it cannot
   s <- suppressMessages(sample_study_copy(home))
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   toc <- file.path(s$path, "spec/toc.yml")
   Sys.chmod(toc, "444")
   on.exit(Sys.chmod(toc, "644"), add = TRUE)
@@ -423,7 +423,7 @@ test_that("a save whose journal is taken away stops and leaves the files as they
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   state <- file.path(home, "state", s$meta$study_id, "state.json")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   before <- journal_files(s$path)
   was <- unname(tools::md5sum(state))
   # another session puts the files back after the first program is written

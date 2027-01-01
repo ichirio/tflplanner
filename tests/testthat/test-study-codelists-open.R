@@ -49,9 +49,11 @@ test_that("one report whose ARD definition is not valid leaves the others' lists
   expect_false(is.na(h0))
   # 14.1.2 gets the analyses of 14.1.1 without their data: not valid
   p <- s$planner
-  a <- p$ard$analyses[p$ard$analyses$output_id %in% "14.1.1", , drop = FALSE]
-  a$output_id <- "14.1.2"
-  p$ard$analyses <- rbind(p$ard$analyses, a)
+  full <- tflspec::tfl_template_to_spec(p$spec$outputs[["14.1.1"]], p$spec$study)
+  o <- p$spec$outputs[["14.1.2"]]
+  o$template <- c("tflspec_v1/page_standard", "tflspec_v1/style_table")
+  o$ard <- full$ard["analyses"]
+  p$spec$outputs[["14.1.2"]] <- o
   expect_error(.ard_spec(p$ard), class = "tflspec_spec_error")
   s$planner <- p
   cl1 <- expect_no_error(.study_codelists(p))

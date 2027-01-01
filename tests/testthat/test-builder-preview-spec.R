@@ -4,8 +4,8 @@
 # look (the series' stub, cells, blanks, column header) is in the preview.
 
 pv_table_planner <- function(id = "T-DM") {
-  p <- add_output(new_planner(), id, type = "table")
-  set_sheet_rows(p, "tables", id, data.frame(cols = "TRT01A", rows = "group = variable"))
+  p <- with_plan(add_output(new_planner(), id, type = "table"), id, cols = "TRT01A")
+  .spec_set_item(p, id, "table_plan", list(cols = "TRT01A", rows = list(group = "variable")))
 }
 
 pv_ard <- function() {
@@ -43,10 +43,10 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   expect_true(any(grepl("^[ \u00a0]*[0-9]+[ \u00a0]+[(][0-9]+[.][0-9][)]$", cells)))
   h <- as.character(preview_html(pages))
   expect_match(h, "<table class=\"rp-pv")
-  # a view ahead of its spec (an edit not saved yet): bridged, the same look
-  q <- set_sheet_rows(s$planner, "col_header", "T-DM", data.frame(
-    line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
-    text = c("Parameter", "{col}")))
+  # an edit not saved yet: the same look
+  q <- .spec_set_item(s$planner, "T-DM", "plan_col_header", list(header = list(
+    list(line = "1", cols = "row_label", text = "Parameter"),
+    list(line = "1", cols = ".values", span = "each", text = "{col}"))))
   pages <- preview_pages(q, "T-DM", data)
   expect_identical(names(pages[[1]]$data)[1L], "row_label")
   expect_true("Parameter" %in% unlist(pages[[1]]$col_header))
@@ -67,19 +67,15 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
   writeLines(gsub("(N={n})", "Total", x, fixed = TRUE), f, useBytes = TRUE)
   expect_false(.header_asks_n(s$planner, "T1"))
   # the report's own header, with {n}, over it
-  q <- set_sheet_rows(s$planner, "col_header", "T1", data.frame(
-    line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
-    text = c(NA, "{col} (N={n})")))
+  q <- .spec_set_item(s$planner, "T1", "plan_col_header", list(header = list(
+    list(line = "1", cols = "row_label"),
+    list(line = "1", cols = ".values", span = "each", text = "{col} (N={n})"))))
   expect_true(.header_asks_n(q, "T1"))
   # the report's own header, with no {n}, over it
-  q <- set_sheet_rows(s$planner, "col_header", "T1", data.frame(
-    line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
-    text = c(NA, "{col}")))
+  q <- .spec_set_item(s$planner, "T1", "plan_col_header", list(header = list(
+    list(line = "1", cols = "row_label"),
+    list(line = "1", cols = ".values", span = "each", text = "{col}"))))
   expect_false(.header_asks_n(q, "T1"))
-  # no spec: the sheets alone, which hold no study row
-  r <- s$planner
-  r$spec <- NULL
-  expect_false(.header_asks_n(r, "T1"))
 })
 
 test_that("the preview page takes a fixed width, not max-content (Chromium: 1e6 px)", {

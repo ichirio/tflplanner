@@ -65,10 +65,9 @@ test_that("data_paths: the rows that need a look, and data.yml pointed at the fi
   expect_equal(pr$dataset, c("ADSL", "ADLB"))
   expect_equal(nrow(.data_paths_problems(dp[2, ])), 0L)
   expect_equal(nrow(.data_paths_problems(NULL)), 0L)
-  pl <- list(ard = list(datasets = data.frame(
+  pl <- set_ard_rows(new_planner(), "datasets", "", data.frame(
     dataset = c("ADSL", "ADAE", "ADLB"),
-    path = c("data/adam/adsl.rds", "data/adam/adae.sas7bdat", "data/adam/adlb.rds"),
-    stringsAsFactors = FALSE)))
+    path = c("data/adam/adsl.rds", "data/adam/adae.sas7bdat", "data/adam/adlb.rds")))
   x <- .data_paths_apply(pl, dp, "C:/x/study")
   expect_equal(x$planner$ard$datasets$path,
                c("data/adam/adsl.sas7bdat", "data/adam/adae.sas7bdat", "data/adam/adlb.rds"))

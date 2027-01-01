@@ -129,7 +129,6 @@ test-programs.R,2,0.5
 test-program-names.R,2,0.4
 test-report-order.R,2,0.5
 test-series-e2e.R,2,1.3
-test-spec-grids-rest.R,2,1.3
 test-spec-source.R,2,5.2
 test-spec-study-keys.R,2,0.4
 test-spec-yaml.R,2,1.9
@@ -178,7 +177,6 @@ test-row-gaps.R,2,1.0
 test-runner-run.R,2,2.2
 test-sample-series-sync.R,2,0.0
 test-sample-session-build.R,2,0.7
-test-save-cut.R,2,4.6
 test-steps-on-open.R,2,3.0
 test-study-parts.R,2,0.1
 test-tpl-field-arg.R,2,0.0
@@ -317,7 +315,7 @@ test-srv-first-table-gaps.R,4,8.1
 test-srv-run-zip.R,4,1.7
 test-stage2-records-objects.R,4,0.8
 test-study-setup.R,4,1.6
-test-template-bridge.R,4,0.2
+test-template-own-item.R,4,0.2
 test-template-card-r.R,4,0.0
 test-tpl-args-by-step.R,4,1.6
 test-tpl-labels.R,4,0.1

@@ -14,11 +14,11 @@ test_that("the data choices say how many subjects (and records) each reads", {
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
     dataset = c("ADSL", "ADAE"), level = "adam",
-    path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
-  s$planner$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""), "populations")
+    path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
+  s$planner <- set_ard_rows(s$planner, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
   n <- .an_data_counts(s)
   saf <- sum(cards::ADSL$SAFFL == "Y")
   expect_identical(n[["|SAF"]], sprintf("%d subjects", saf))
@@ -45,8 +45,8 @@ test_that("a regression's form: its fitting function chosen, its formula written
   s <- new_study("RG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
   s$planner <- add_output(s$planner, "T1", type = "table")
   s$planner <- set_ard_rows(s$planner, "analyses", "T1", data.frame(
     analysis_id = "M1", method = "cardx::ard_regression", dataset = "ADSL",

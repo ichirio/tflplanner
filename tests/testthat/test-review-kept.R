@@ -29,7 +29,8 @@ dm <- "T-14-1-3"
 test_that("a save alone keeps the review's rows, and they are the ones made anew", {
   s <- .rk_study()
   s$planner <- .set_report_info(s$planner, dm, "OUTPUT_LABEL", "Another label")
-  s$planner$ard$populations <- s$planner$ard$populations[-1L, , drop = FALSE]
+  s$planner <- set_ard_rows(s$planner, "populations", "",
+                            s$planner$ard$populations[-1L, , drop = FALSE])
   was <- study_review(s, data = "cached", lang = "en")
   expect_true("R05" %in% was$rule)
   expect_identical(.rk_ran(s <- suppressMessages(save_study(s))), 0L)

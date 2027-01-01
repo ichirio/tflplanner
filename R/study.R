@@ -216,10 +216,8 @@ study_layout <- function() {
 
 # The keys a study decides for its specs: where the RTF files go and where
 # the programs are, both relative to the study folder.
-.study_spec_keys <- function(p) {
-  p$study[["output_path"]] <- study_layout()[["tfl"]]
-  p$study[["program_dir"]] <- study_layout()[["programs_tfl"]]
-  p
+.study_folders <- function() {
+  c(output_path = study_layout()[["tfl"]], program_dir = study_layout()[["programs_tfl"]])
 }
 
 #' Create, open, register and list studies
@@ -333,11 +331,10 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     .standard_planner(study_id, std, fields, series = series,
                       series_tokens = .series_options_tokens(.copy_find(series)$path))
   } else {
-    .new_study_rounding(planner, std, fields)
+    .new_study_rounding(planner, std)
   }
-  p <- .study_spec_keys(p)
-  # (the series the study is made with: the bridges before the folder is
-  # written copy it, .planner_series())
+  p$spec <- .study_places(p$spec)
+  # (the series the study is made with, its folder not there yet: .planner_series())
   p$series <- series
   # (its setup code read now: a series with none stops here)
   setup_code(study = src_series$dir, series = series)
@@ -440,7 +437,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 # The study folder of a planner's study and the series it holds its own
 # copy of (spec/series/<series>/series.yml): list(dir, series); none for no
 # planner or a study with no copy (nor for a planner with no study folder,
-# whose spec's folder is the bridge's copy, .spec_view_dir())
+# whose spec's folder is the session's, .spec_view_dir())
 .study_series_copy_of <- function(planner) {
   dir <- planner$spec$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
@@ -512,7 +509,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   old <- there(.study_setup_path())
   if (length(old) && .is_old_setup(file.path(from, old))) setup <- c(setup, old)
   fun <- under(.study_fun_dir)
-  st <- planner$ard$study
+  st <- .study_rows(planner, "study")
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   code <- c(setup, fun[grepl("[.][Rr]$", fun)], there(own))
   code <- unique(c(code, there(.sourced_files(from, file.path(from, code), code = planner$setup)$files)))
@@ -559,7 +556,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   ids <- output_ids(src)
   ard <- vapply(ids, function(id) .ard_import_of(src, id) %||% NA_character_, "")
   ard <- ard[!is.na(ard)]
-  st <- src$ard$study
+  st <- .study_rows(src, "study")
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   f <- .data_file(from, c(.company_setup_path(), .study_user_path(), own))
   f <- c(f, list.files(file.path(from, .study_fun_dir), "[.][Rr]$", recursive = TRUE, full.names = TRUE))
@@ -584,16 +581,22 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 .new_study <- function(path, meta, planner) {
   structure(list(path = normalizePath(path, "/", mustWork = FALSE),
-                 meta = meta, planner = .study_spec_keys(planner)),
+                 meta = meta, planner = planner),
             class = "rtfstudy")
 }
 
-# (the study's fields and its view; its spec is its files'.  `refused`: the ids of
-# the reports whose program could not be written at the last save)
+# (the study's fields of its last save; its spec is its files',
+# put in after (.spec_attach(), .study_of_state()).  Till then, and when neither
+# they nor the copy kept of them read, an empty one marked
+# `unread`: neither saved nor kept as a draft.  `refused`: the ids of the reports whose
+# program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  s <- .new_study(st$path, meta, .planner_from_state(st))
+  s <- .new_study(st$path, meta, .planner_with(.empty_spec()))
+  s$planner$spec$study$dir <- s$path
+  s$planner$spec$unread <- TRUE
+  s$planner <- .spec_of_fields(s$planner, meta)
   s$refused <- as.character(unlist(st$refused))
   s
 }
@@ -607,7 +610,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s$path <- root
   s$planner$spec <- .spec_from_text(st$text, root)
   s$planner$spec$copy <- st$copy
-  s$planner <- .spec_rebase(s$planner, s$meta)
+  s$planner <- .spec_of_fields(s$planner, s$meta)
   s
 }
 
@@ -660,6 +663,12 @@ open_study <- function(study, home = tflplanner_home()) {
 # definition files were changed outside tflplanner
 .spec_note <- function(s) {
   sp <- s$spec
+  if (identical(sp$status, "invalid") && isTRUE(s$planner$spec$unread)) {
+    if (.packages_older(sp$packages)) message("Update the packages (update_tflplanner()), start R again and open the study.")
+    return(message(.no_copy_words, "\n",
+                   paste0("  ", sp$problems$file, ": ", sp$problems$message, collapse = "\n"),
+                   if (!is.null(again <- .copy_again_text(sp$problems$file, s$path))) paste0("\n", again)))
+  }
   if (identical(sp$status, "adopted")) {
     message("The definition files were changed outside tflplanner; the ",
             "changes were loaded: ", paste(sp$files$file, collapse = ", "), ".")

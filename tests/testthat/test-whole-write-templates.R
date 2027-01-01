@@ -87,7 +87,7 @@ test_that("a template report the view changed is written from the view; the othe
   st <- .read_state(w$s$meta$study_id, w$home)
   # the study as the state has it, one report's rows changed in the view
   s <- .study_of_state(st)
-  s$planner$outputs$description[s$planner$outputs$output_id == "Z-02"] <- "Changed in the app"
+  s$planner <- .set_report_label(s$planner, "Z-02", "Changed in the app")
   s <- suppressMessages(save_study(s, home = w$home, spec = "overwrite"))
   after <- spec_text_md5(root)
   changed <- names(after)[after != before[names(after)]]

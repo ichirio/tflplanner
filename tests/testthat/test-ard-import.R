@@ -10,14 +10,12 @@ imp_home <- function(env = parent.frame()) {
 
 imp_planner <- function() {
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(output_id = "DM", analysis_id = "AGE",
-                               method = "continuous", population_id = "SAF",
-                               by = "TRT01A", variables = "AGE")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "DM", data.frame(analysis_id = "AGE",
+                                               method = "continuous", population_id = "SAF",
+                                               by = "TRT01A", variables = "AGE"))
 }
 
 test_that("an ARD made elsewhere is taken in, checked, recorded and used", {

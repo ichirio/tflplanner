@@ -31,7 +31,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
   lapply(stats::setNames(file.path(x$path, f), f), function(i) readBin(i, "raw", file.size(i)))
 }
 .su_edited <- function(p, id = p$outputs$output_id[1L]) {
-  p$outputs$description[p$outputs$output_id == id] <- "Edited"
+  p <- .set_report_label(p, id, "Edited")
   p
 }
 
@@ -216,4 +216,40 @@ test_that("8-4-8-1: a report that waits for a required value, its study made wit
   expect_identical(s$planner$outputs$description[1L], "Edited")
   expect_length(.tpl_missing_report(s$planner, "F-NEW"), 0L)
   expect_identical(.tpl_of(s$planner, "F-NEW")$args$row_var, "AEBODSYS")
+})
+
+test_that("8-4-8-1: neither the files nor a copy of them reads: only why is shown, nothing is saved, no file touched", {
+  x <- .su_study()
+  st <- jsonlite::fromJSON(x$state, simplifyVector = FALSE)
+  st$text <- NULL
+  writeLines(enc2utf8(.json(st)), x$state, useBytes = TRUE)
+  was <- .su_bytes(x)
+  s <- .su_open(x)
+  expect_length(output_ids(s$planner), 0L)
+  expect_message(.spec_note(s), "F-14-2-3.yml: .*gone_arg")
+  expect_error(save_study(s, home = x$home, spec = "overwrite"), "gone_arg", class = "tflplanner_spec_invalid")
+  shown <- character()
+  local_mocked_bindings(showModal = function(ui, ...) shown <<- c(shown, as.character(ui)), .package = "shiny")
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    session$userData$rv$meta$title <- "Another title"
+    for (click in 1:2) {
+      if (click == 2L) session$setInputs(save = 1)
+      txt <- paste(shown, collapse = "")
+      expect_match(txt, .no_copy_words, fixed = TRUE)
+      expect_match(txt, "F-14-2-3.yml", fixed = TRUE)
+      expect_no_match(txt, "spec_writeback", fixed = TRUE)
+      shown <<- character()
+    }
+    expect_length(output_ids(session$userData$rv$p), 0L)
+    # the file put right: what was typed is not lost by reading it again; put back, the study is there
+    writeLines(x$good, x$file, useBytes = TRUE)
+    session$setInputs(spec_reload = 1)
+    expect_identical(session$userData$rv$meta$title, "Another title")
+    session$userData$rv$meta <- session$userData$rv$saved_meta
+    session$setInputs(spec_reload = 2)
+    expect_true("F-14-2-3" %in% output_ids(session$userData$rv$p))
+  }))
+  now <- .su_bytes(x)
+  expect_identical(now[basename(names(now)) != "F-14-2-3.yml"], was[basename(names(was)) != "F-14-2-3.yml"])
 })

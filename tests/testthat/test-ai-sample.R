@@ -59,3 +59,11 @@ test_that("create_ai_sample_study() makes the AI sample study without the app", 
   expect_named(made$kit, c("toc", "shells", "adam", "adam_spec", "docs"))
   expect_error(create_ai_sample_study(series = test_series, root = root, home = home), "already there")
 })
+
+test_that("a fresh R makes the AI sample study: no series is set there before", {
+  local_home()
+  withr::local_options(tflplanner.series = NULL)
+  made <- suppressMessages(create_ai_sample_study(series = "tflspec_v1"))
+  options_yml <- readLines(file.path(made$study$path, "spec", "options.yml"))
+  expect_length(grep("^rounding: (sas|r)$", options_yml), 1L)
+})

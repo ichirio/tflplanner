@@ -14,7 +14,7 @@
 
 #' The table and report sheets
 #'
-#' The sheet names of each half of the view, in their order.
+#' The sheet names of each half of the definition, in their order.
 #'
 #' @return `table_sheets()` and `report_sheets()` return a character vector.
 #' @noRd
@@ -39,16 +39,13 @@ report_types <- function() c("table", "listing", "figure")
 # names it ({PROGRAM}) and the report's ID is only rtfreporter's last resort
 # (tflspec's program_fallback).  A report's own row, or another default,
 # is a choice and is kept.
-.old_program_default <- function(p) {
-  r <- p$sheets$report
-  if (is.null(r) || !nrow(r) || !"program" %in% names(r)) return(p)
+# `r`: the report sheet's rows.
+.old_program_default <- function(r) {
+  if (is.null(r) || !nrow(r) || !"program" %in% names(r)) return(r)
   old <- is.na(r$output_id) & !is.na(r$program) &
     trimws(r$program) == "{output_id}.R"
-  if (any(old)) {
-    r$program[old] <- NA_character_
-    p$sheets$report <- r
-  }
-  p
+  r$program[old] <- NA_character_
+  r
 }
 
 #' Read a code list into a report
@@ -85,7 +82,7 @@ report_types <- function() c("table", "listing", "figure")
 #' cl <- read_codelist(f)
 #' cl
 #' # put it into a report
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' x <- set_codelist(x, "T-14-1-1", cl)
 #' @export
 read_codelist <- function(path) {
@@ -156,7 +153,7 @@ set_codelist <- function(x, output_id, rows) {
                     report = c("output_path", "program_dir"))
 
 # The study's settings no workbook sheet holds: written into study.yml's
-# `settings:` by the app itself (.spec_bridge()) -- `treatment`, the
+# `settings:` by the app itself -- `treatment`, the
 # treatment variable the planner suggests (grey) for a template's by / group
 # (settings.treatment; a report writes its own by),
 # `sd_missing`, what a Mean (SD) cell prints for a group with no SD
@@ -226,7 +223,7 @@ sheet_columns <- function(sheet) {
   keep <- rowSums(!is.na(out)) > 0L
   out <- out[keep, , drop = FALSE]
   rownames(out) <- NULL
-  out
+  if (identical(sheet, "report")) .old_program_default(out) else out
 }
 
 # Saved code that calls a name the table engine no longer has, rewritten as
@@ -263,21 +260,6 @@ sheet_columns <- function(sheet) {
   invisible(d)
 }
 
-.renamed_outputs <- function(p) {
-  # a column the report list gained since (section): blank
-  for (cn in setdiff(names(.empty_outputs()), names(p$outputs))) {
-    p$outputs[[cn]] <- rep(NA_character_, nrow(p$outputs))
-  }
-  p$outputs$process_code <- .renamed_calls(p$outputs$process_code)
-  r <- p$sheets$report
-  for (cn in intersect(c("data_code", "content_code"), names(r))) {
-    r[[cn]] <- .renamed_calls(r[[cn]])
-  }
-  p$sheets$report <- r
-  p$setup <- .renamed_calls(p$setup)
-  p
-}
-
 .empty_outputs <- function() {
   data.frame(output_id = character(), description = character(),
              process_code = character(),
@@ -290,63 +272,96 @@ sheet_columns <- function(sheet) {
 #'
 #' @param study Named study keys (`rounding`, `output_path`,
 #'   `program_dir`, `treatment`, `sd_missing`).
+#' @param series The template series of the study, one of
+#'   [tflspec::tfl_series_list()]'s names (such as `"tflspec_v1"`): a report
+#'   added without a template takes its page and look from it.  Default: the
+#'   option `tflplanner.series`; with none, no report can be added.
 #' @return An `tflplanner` object.
 #' @examples
-#' p <- new_planner(c(rounding = "sas"))
+#' p <- new_planner(c(rounding = "sas"), series = "tflspec_v1")
 #' p <- add_output(p, "DM", description = "Demographics")
 #' p
 #' @export
-new_planner <- function(study = NULL) {
+new_planner <- function(study = NULL, series = getOption("tflplanner.series")) {
   keys <- c(unlist(.study_keys, use.names = FALSE), .study_own_settings)
-  st <- stats::setNames(rep(NA_character_, length(keys)), keys)
   if (length(study)) {
     bad <- setdiff(names(study), keys)
     if (length(bad)) {
       stop("Unknown study key(s): ", paste(bad, collapse = ", "),
            call. = FALSE)
     }
-    st[names(study)] <- as.character(study)
   }
-  sh <- c(table_sheets(), report_sheets())
-  structure(list(sheets = stats::setNames(lapply(sh, .empty_sheet), sh),
-                 study = st, outputs = .empty_outputs(),
-                 setup = NA_character_, ard = .empty_ard_spec(),
-                 lf = .empty_lf(), fig_designs = list()),
-            class = "tflplanner")
+  p <- .planner_with(.empty_spec(series))
+  p$series <- series
+  p <- .spec_of_fields(p, list())
+  # (the settings given: edits of the empty study's object; a blank says nothing
+  # but for .study_settings_blank_ok)
+  for (k in intersect(keys, names(study))) {
+    v <- as.character(study[[k]])
+    if (is.na(v) || (!nzchar(trimws(v)) && !k %in% .study_settings_blank_ok)) next
+    p <- if (identical(k, "rounding")) .spec_set_rounding(p, v) else
+      .spec_study_edit(p, function(st) {
+        st$study$settings[[k]] <- v
+        st
+      })
+  }
+  p
+}
+
+# A planner is the study's spec (`spec`), and the few things that wait beside it
+# for the save; its rows are made when asked (R/rows_view.R)
+.planner_with <- function(spec) structure(list(spec = spec), class = "tflplanner")
+
+# The spec of a study with no report yet: read, as any study's, from a folder that
+# holds the empty files and a copy of `series` (none when no series is given: a
+# study's is chosen when it is made).  One folder a series in an R session; nothing
+# is written into it after.
+.empty_specs <- new.env(parent = emptyenv())
+.empty_spec <- function(series = NULL) {
+  if (!is.character(series) || length(series) != 1L || is.na(series) || !nzchar(series)) series <- NULL
+  k <- series %||% "(none)"
+  hit <- .empty_specs[[k]]
+  if (!is.null(hit) && dir.exists(hit$study$dir)) return(hit)
+  from <- tempfile("tflplanner-empty")
+  dir.create(file.path(from, study_layout()[["spec"]]), recursive = TRUE)
+  on.exit(unlink(from, recursive = TRUE), add = TRUE)
+  v <- paste0("spec_version: ", tflspec::.spec_version)
+  # (with the versions of the packages it is made with, as tflspec's writer says them)
+  .write_meta(list(spec_version = tflspec::.spec_version, packages = .tflspec_fn(".spec_packages")()), from)
+  part <- function(k) file.path(from, study_layout()[["spec"]], tflspec::.study_file(k))
+  # (the empty line after the first is tflspec's own: what is added follows it)
+  .write_lf(c(v, "outputs: []", ""), part("toc"))
+  for (k in c("defaults", "data")) .write_lf(c(v, ""), part(k))
+  if (!is.null(series)) {
+    to <- .series_copy_root(from)
+    dir.create(to, recursive = TRUE, showWarnings = FALSE)
+    file.copy(.series_seed(series), to, recursive = TRUE)
+  }
+  sp <- .spec_load(.spec_view_dir(from))
+  assign(k, sp, envir = .empty_specs)
+  sp
 }
 
 #' @export
 print.tflplanner <- function(x, ...) {
   cat("<tflplanner> ", nrow(x$outputs), " report(s)", sep = "")
-  if (nrow(x$outputs)) cat(":", paste(x$outputs$output_id, collapse = ", "))
+  if (nrow(x$outputs)) cat(":", paste(output_ids(x), collapse = ", "))
   cat("\n")
-  n <- vapply(x$sheets, nrow, 1L)
-  n <- n[n > 0L]
-  if (length(n)) {
-    cat("  rows:", paste(sprintf("%s %d", names(n), n), collapse = ", "),
-        "\n")
-  }
   invisible(x)
 }
 
-#' Report ids the definition names
+#' The ids of a definition's reports, in the report list's order
 #'
-#' The report list first, then any id a sheet or the ARD definition names
-#' that the list lacks.
 #' @param x An `tflplanner`.
 #' @return A character vector.
 #' @examples
-#' x <- add_output(new_planner(), "T-14-1-1", type = "table")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 #' x <- add_output(x, "F-14-2-1", type = "figure")
 #' output_ids(x)
 #' @export
 output_ids <- function(x) {
-  seen <- unlist(lapply(x$sheets, `[[`, "output_id"), use.names = FALSE)
-  # (a page pattern's rows, @<name>, are not a report's)
-  seen <- seen[!.is_pattern_id(seen)]
-  # an output may be defined in the ARD before it is on the report list
-  unique(c(x$outputs$output_id, stats::na.omit(seen),
-           stats::na.omit(x$ard$analyses$output_id)))
+  # (a planner's without a row made)
+  if (inherits(x, "tflplanner")) .rv_made(x$spec)$ids else x$outputs$output_id
 }
 
 # ---------------------------------------------------------------- reading
@@ -390,7 +405,7 @@ output_ids <- function(x) {
 # NA when the ID is free: one the TOC plans (an entry, no file yet) is, in
 # the TOC's own letters.
 .id_taken <- function(x, id, except = NULL) {
-  have <- as.character(x$outputs$output_id)
+  have <- as.character(output_ids(x))
   planned <- setdiff(.toc_ids(x$spec$study$toc$outputs), c(have, trimws(id)))
   have <- setdiff(c(have, planned), except)
   hit <- have[!is.na(have) & tolower(have) == tolower(trimws(id))]
@@ -402,7 +417,7 @@ output_ids <- function(x) {
   hit <- .id_taken(x, id, except)
   if (is.na(hit)) return(invisible(id))
   # safe: only which reports there are is read
-  if (!hit %in% x$outputs$output_id) .stop_said(.id_planned_msg, id, hit)
+  if (!hit %in% output_ids(x)) .stop_said(.id_planned_msg, id, hit)
   kind <- tryCatch(report_info(x, hit)$type, error = function(e) "table")
   kind <- .type_labels[[kind]] %||% kind
   stop(if (identical(hit, id)) {
@@ -450,8 +465,8 @@ output_ids <- function(x) {
 #'   `"table"` is written on the `report` sheet.
 #' @param section The section of the TOC the report is under (its heading,
 #'   "14.1 Demographics"); `NA`: from its ID's numbers.
-#' @param population The report's analysis set, a population_id (see
-#'   [set_report_population()], which also makes its analysis data).
+#' @param population The report's analysis set, a population_id, written as
+#'   [set_report_population()] writes it.
 #' @param at Where the new report goes: `"natural"` (where its id sorts
 #'   among the others) or `"end"`.
 #' @param template For a report of a template: the template and its arguments,
@@ -464,7 +479,7 @@ output_ids <- function(x) {
 #'   setting (`setup_tflplanner(report_params = )`).
 #' @return The updated `tflplanner`.
 #' @examples
-#' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
+#' p <- add_output(add_output(new_planner(series = "tflspec_v1"), "T-14-1-10"), "T-14-1-1")
 #' p <- add_output(p, "T-14-1-2")
 #' p$outputs$output_id
 #' @export
@@ -478,7 +493,6 @@ add_output <- function(x, output_id, description = NA_character_,
   .check_id_free(x, id)
   type <- match.arg(type, report_types())
   if (!is.null(template)) {
-    if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
     if (!is.na(process_code)) {
       stop("`process_code` is not for a template's report: its processing is the template's.", call. = FALSE)
     }
@@ -494,24 +508,27 @@ add_output <- function(x, output_id, description = NA_character_,
     if (type == "figure") .stop_said(.rf_no_rework_words, id)
     .stop_said(.rf_data_rows_words, id, type)
   }
-  if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
-  row <- data.frame(
-    output_id = id, description = as.character(description),
-    process_code = as.character(process_code),
-    section = as.character(section), population = as.character(population),
-    datasets = NA_character_, batches = NA_character_, stringsAsFactors = FALSE)
-  o <- x$outputs
-  k <- if (identical(at, "natural")) .natural_slot(o$output_id, id) else nrow(o) + 1L
-  x$outputs <- rbind(o[seq_len(k - 1L), , drop = FALSE], row,
-                     o[seq_len(nrow(o)) >= k, , drop = FALSE])
-  rownames(x$outputs) <- NULL
-  x
+  # (its template: its kind's usual page and look, its own cards over them)
+  o <- tflspec::tfl_output(id, type, label = if (.is_blank(description)) NA_character_ else as.character(description),
+                           template = list(name = .usual_styles(type, .planner_series(x)$series)))
+  if (!is.na(process_code)) o <- .object_process_code(o, as.character(process_code))
+  x <- .spec_add_output(x, o, label = description, section = section)
+  if (!.is_blank(population)) x <- set_report_population(x, id, population)
+  # (`at = "end"`: after the others)
+  # safe: only the order of the reports is read
+  if (identical(at, "end")) .set_list_order(x, c(setdiff(output_ids(x), id), id)) else x
+}
+
+# The templates of a new report that names none: the page of the study's series and,
+# for a table or a figure, its look
+.usual_styles <- function(type, series) {
+  paste0(series, "/", c("page_standard", if (type %in% c("table", "figure")) paste0("style_", type)))
 }
 
 #' @rdname add_output
 #' @export
 sort_outputs <- function(x) {
-  ids <- x$outputs$output_id
+  ids <- output_ids(x)
   to <- .natural_order(ids)
   if (identical(ids, to)) x else .set_list_order(x, to)
 }
@@ -546,10 +563,7 @@ sheet_rows <- function(x, sheet, output_id = "") {
   # (a builder part's: the sheet rows its own items make, none of the
   # report's -- R/builder_parts.R)
   if (!is.null(.part_of(output_id))) return(.part_sheet_rows(x, sheet, output_id))
-  d <- x$sheets[[sheet]]
-  if (identical(output_id, "")) return(d)
-  if (is.na(output_id)) return(d[is.na(d$output_id), , drop = FALSE])
-  .sheet_optional_drop(d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE], sheet)
+  .planner_rows(x, "sheets", sheet, output_id)
 }
 
 # A grid's empty rows (its spare row, a row cleared) say nothing -- and
@@ -564,32 +578,6 @@ sheet_rows <- function(x, sheet, output_id = "") {
   }, logical(nrow(rows)))
   filled <- matrix(filled, nrow = nrow(rows))
   rows[rowSums(filled) > 0, , drop = FALSE]
-}
-
-# Put back what the filter showed, edited: the rows outside the filter
-# stay, in place, and the edited ones go where the first shown one was.
-set_sheet_rows <- function(x, sheet, output_id = "", rows) {
-  if (!is.null(.part_of(output_id))) {
-    stop("A part has no rows in the sheets: its items are written into the report's spec.", call. = FALSE)
-  }
-  d <- x$sheets[[sheet]]
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  if (!identical(output_id, "")) rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_sheet(rows, sheet)
-  if (identical(output_id, "")) {
-    x$sheets[[sheet]] <- rows
-    return(x)
-  }
-  shown <- if (is.na(output_id)) is.na(d$output_id) else
-    !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(shown)) which(shown)[1L] - 1L else nrow(d)
-  rest <- d[!shown, , drop = FALSE]
-  before <- sum(!shown[seq_len(at)])
-  x$sheets[[sheet]] <- .sheet_rbind(sheet, rest[seq_len(before), , drop = FALSE], rows,
-                                    rest[setdiff(seq_len(nrow(rest)),
-                                                 seq_len(before)), , drop = FALSE])
-  rownames(x$sheets[[sheet]]) <- NULL
-  x
 }
 
 # ---------------------------------------------------------------- writing
@@ -638,7 +626,7 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' # (a few seconds: the spec is written and each report read back)
-#' x <- add_output(new_planner(), "F-1", type = "figure")
+#' x <- add_output(new_planner(series = "tflspec_v1"), "F-1", type = "figure")
 #' check_planner(x)  # one row a report: ok, and the message when not
 #' }
 #' options(old)
@@ -647,66 +635,13 @@ check_planner <- function(x) {
   failed <- function(msg) {
     data.frame(output_id = "(spec)", ok = FALSE, message = msg, stringsAsFactors = FALSE)
   }
-  # (the study's code lists and company tokens as a save writes them)
-  b <- tryCatch(.spec_bridge(x, list(),
-                             codelists = if (!is.null(x$spec)) .own_codelists(x$spec$study$codelists %||% list()),
-                             company = x$spec$study$options$tokens),
-                error = function(e) e)
-  if (inherits(b, "error")) return(failed(conditionMessage(b)))
-  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
-  r <- .spec_read_back(b$dir)
+  dir <- tryCatch({
+    sp <- x$spec
+    .spec_text_folder(sp$text, sp$study$dir)
+  }, error = function(e) e)
+  if (inherits(dir, "error")) return(failed(conditionMessage(dir)))
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  r <- .spec_read_back(dir)
   if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
   r[c("output_id", "ok", "message")]
-}
-
-# A report's type, on its report row (added when it has none)
-.set_report_type <- function(x, output_id, type) {
-  type <- match.arg(type, report_types())
-  r <- x$sheets$report
-  i <- which(!is.na(r$output_id) & r$output_id == output_id)
-  if (!length(i)) {
-    r[nrow(r) + 1L, ] <- NA_character_
-    i <- nrow(r)
-    r$output_id[i] <- output_id
-  }
-  r$type[i] <- type
-  x$sheets$report <- r
-  x
-}
-
-# The planner from the sheets as tflspec reads them (`sp`: the table and
-# report sheets and `study`, the key / value rows) and the report list (`pl`:
-# the _tflplanner sheet's rows, its setup row's output_id blank; NULL
-# none): what .planner_from_yaml() reads from the YAML spec.  The old data code of a
-# _tflplanner sheet before 0.0.2.9206 is the attribute `old_data_code`.
-.planner_from_sheets <- function(sp, pl = NULL) {
-  p <- new_planner()
-  for (s in names(p$sheets)) p$sheets[[s]] <- .normalize_sheet(sp[[s]], s)
-  p <- .old_program_default(p)
-  st <- sp$study
-  for (i in seq_len(nrow(st %||% data.frame()))) {
-    if (st$key[i] %in% names(p$study) && !is.na(st$value[i])) {
-      p$study[[st$key[i]]] <- st$value[i]
-    }
-  }
-  old <- NULL
-  if (!is.null(pl)) {
-    d <- as.data.frame(pl, stringsAsFactors = FALSE)
-    for (cn in names(.empty_outputs())) {
-      if (!cn %in% names(d)) d[[cn]] <- NA_character_
-    }
-    d$output_id <- trimws(d$output_id)
-    d$output_id[!is.na(d$output_id) & !nzchar(d$output_id)] <- NA
-    # the setup: its own column (before 0.0.2.9206, the data code's)
-    setup_col <- if ("setup_code" %in% names(d)) "setup_code" else "data_code"
-    setup <- d[[setup_col]][is.na(d$output_id)] %||% character()
-    if (length(setup)) p$setup <- setup[1L]
-    old <- .old_data_code(d)
-    d <- d[!is.na(d$output_id), names(.empty_outputs()), drop = FALSE]
-    p$outputs <- d[!duplicated(d$output_id), , drop = FALSE]
-  }
-  for (id in setdiff(output_ids(p), p$outputs$output_id)) p <- add_output(p, id, at = "end")
-  rownames(p$outputs) <- NULL
-  attr(p, "old_data_code") <- old
-  p
 }

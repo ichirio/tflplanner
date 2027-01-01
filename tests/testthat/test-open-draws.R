@@ -81,7 +81,7 @@ test_that("marks made ahead, a few reports at a time: none for a report not come
   expect_equal(m$d, whole$d)
   # an edit in between: that report's row is of the new definition
   m <- .report_marks_next(s, secs = 0)
-  s$planner$outputs$description[1L] <- "Another title"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1L], "Another title")
   while (length(m$todo)) m <- .report_marks_next(s, was = m, secs = 0)
   expect_equal(m$d, .report_marks_next(s)$d)
   # a run or a file changed in between: begun again, none kept
@@ -166,7 +166,7 @@ test_that("the rows kept without their marks are made again for another definiti
   expect_true(all(is.na(.report_facts_kept(p)$state)))
   .report_facts_kept(p)
   expect_identical(n, 1L)
-  p$outputs$description[1L] <- "Another title"
+  p <- .set_report_label(p, p$outputs$output_id[1L], "Another title")
   .report_facts_kept(p)
   expect_identical(n, 2L)
   f <- list.files(.series_copy_root(p$spec$study$dir), "[.]yml$", recursive = TRUE, full.names = TRUE)[1L]
@@ -403,7 +403,7 @@ test_that("the process that works out the states: a part that stops takes nothin
   withr::defer(.use_study(NULL))
   local_mocked_bindings(.fig_setup_libs = function(...) stop("one figure"))
   # (one edited: its program is made to tell its state)
-  s$planner$outputs$description[2L] <- "Another title"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[2L], "Another title")
   expect_false(.runs_state_warm())
   suppressMessages(.runs_state_bg_main(s))
   # (none is started at the next opening; the programs' checksums are written)
@@ -468,7 +468,7 @@ test_that("ahead of the marks at an opening one report's work at a time is done,
   skip_on_cran()
   local_home()
   s <- suppressMessages(create_sample_study(run = FALSE))
-  ids <- names(.spec_now(s$planner)$outputs)
+  ids <- names(s$planner$spec$outputs)
   .cl_memo$reports <- list()
   .ard_hash_cache$of <- NULL
   n <- .cl_memo$made

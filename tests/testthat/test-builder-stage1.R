@@ -6,7 +6,7 @@
 html <- function(...) as.character(htmltools::tagList(...))
 # (the spec in step with its view, as a study opened: the items read from it)
 sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 fns_of <- function(items) vapply(items, function(it) it$fn, "")
 item <- function(items, fn) items[[match(fn, fns_of(items))]]
@@ -365,10 +365,8 @@ test_that("the variables shown: written as the row filter, read back; the user's
   expect_null(.hidden_vars_read("p >= 0.05"))
   # the program: the ARD as it is, the variable's rows filtered out
   p <- sample_planner()
-  tb <- sheet_rows(p, "tables", "T-14-1-1")
-  tb$output_id <- NULL
-  tb$keep_where <- .hidden_vars_write("AGE")
-  q <- set_sheet_rows(p, "tables", "T-14-1-1", tb)
+  q <- .spec_set_item(p, "T-14-1-1", "plan_filter",
+                      list(where = tflspec::tfl_r(.hidden_vars_write("AGE"))))
   code <- paste(program_code(q, "T-14-1-1"), collapse = "\n")
   expect_match(code, 'plan_filter(!variable %in% "AGE")', fixed = TRUE)
   expect_true("plan_filter" %in% fns_of(builder_items(q, "T-14-1-1")))
@@ -497,7 +495,7 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     expect_identical(rv$p, p_before)
     # an edit of the report: drawn anew, a number of its own
     p2 <- rv$p
-    p2$outputs$description[p2$outputs$output_id == "T-A"] <- "Another title"
+    p2 <- .set_report_label(p2, "T-A", "Another title")
     rv$p <- p2
     back("T-B")
     back("T-A")
@@ -539,7 +537,8 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
     expect_no_match(h, "Order of the column variables", fixed = TRUE)
     expect_match(tp, "A variable not here is added to the analysis in the analysis step.", fixed = TRUE)
     # "+ Add a card" below the cards: a verb with no usual value -- its
-    # card written with no argument (#827: adding is a change), lit
+    # card shown and lit, nothing written till it has a column (its call
+    # would stop)
     h <- output$builder_form$html
     expect_match(h, "rp-add-menu", fixed = TRUE)
     # (no switch but the Total column's own)
@@ -551,8 +550,8 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
     bf <- session$userData$bform
     cp <- .builder_item_at(bf$items, "plan_compare")
     expect_false(is.null(cp))
-    expect_true(isTRUE(cp$present))
-    expect_true("plan_compare" %in% fns())
+    expect_false(isTRUE(cp$present))
+    expect_false("plan_compare" %in% fns())
     expect_false(cp$switch)
     expect_match(output$builder_form$html, "rp-card-new", fixed = TRUE)
     # the menu's Remove: the added card gone, Add offers it again
@@ -769,10 +768,8 @@ test_that("builder_read() tells where each order comes from; a key column's fact
   expect_identical(st$level_from$SEX$source, "codelist")
   expect_null(st$level_from[["AGE"]])
   # no own levels: the report's code list's, as tflspec writes it
-  vr <- sheet_rows(p, "variables", "T-14-1-1")
-  vr$levels <- NA_character_
-  vr$output_id <- NULL
-  q <- set_sheet_rows(p, "variables", "T-14-1-1", vr)
+  expect_true(all(is.na(sheet_rows(p, "variables", "T-14-1-1")$levels)))
+  q <- p
   # (the arms of the sample's code list, the ARD's factor the other way round)
   cl <- .codelist_order(sheet_rows(p, "codelists", "T-14-1-1"), "TRT01A")
   expect_length(cl, 2L)

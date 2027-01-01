@@ -88,7 +88,7 @@ home <- tempfile()
 old <- options(tflplanner.home = home)
 setup_tflplanner(studies_root = file.path(home, "studies"))
 s <- create_study("CMB", series = "tflspec_v1",
-                  planner = add_output(new_planner(), "T-1"))
+                  planner = add_output(new_planner(series = "tflspec_v1"), "T-1"))
 # (an official run's folder as run_batch() leaves it: here, made by hand)
 b <- file.path(s$path, "runs", "20260101_100000_report")
 dir.create(file.path(b, "output", "tfl"), recursive = TRUE)

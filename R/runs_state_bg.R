@@ -38,7 +38,7 @@
 # saved them).  Asked by the Runs tab only -- the whole definition is checked
 # for it, a second and more
 .runs_state_saved <- function(p, root, n = 3L) {
-  ids <- utils::head(p$outputs$output_id[!is.na(p$outputs$output_id)], n)
+  ids <- utils::head(output_ids(p)[!is.na(output_ids(p))], n)
   # safe: not told is not saved: the states are then worked out
   tryCatch(all(vapply(ids, function(id) {
     .program_banner_current(p, id, root) ||

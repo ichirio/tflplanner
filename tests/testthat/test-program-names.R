@@ -18,7 +18,7 @@
   save_study(s)
 }
 .pn_program <- function(s, id, program) {
-  s$planner <- set_sheet_rows(s$planner, "report", id, data.frame(program = program))
+  s$planner <- .set_toc_key(s$planner, "program", stats::setNames(list(program), id))
   s
 }
 
@@ -99,8 +99,7 @@ test_that("tflspec checks the names; the cell each kind points at is tflplanner'
   p <- add_output(new_planner(), "T1", description = "a table")
   p <- add_output(p, "T2", description = "another table")
   p <- add_output(p, "ard_setup", type = "table")
-  p <- set_sheet_rows(p, "report", "T1", data.frame(program = "Batch.R"))
-  p <- set_sheet_rows(p, "report", "T2", data.frame(program = "batch.r"))
+  p <- .set_toc_key(p, "program", list(T1 = "Batch.R", T2 = "batch.r"))
   bad <- .program_name_problems(p)
   # the reports in the planner's order: an id without digits sorts first
   expect_identical(p$outputs$output_id, c("ard_setup", "T1", "T2"))

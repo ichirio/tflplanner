@@ -1,7 +1,6 @@
 # The report list on the study's own SPEC (tflplanner#1513): a report copied,
 # renamed or deleted is its file and its entry of spec/toc.yml, the list's
-# order the entries' order, a report set its reports' `sets:`.  Each writer
-# changes the SPEC and .list_from_toc() makes the list's rows from it.
+# order the entries' order, a report set its reports' `sets:`.
 
 # The TOC's entries by their reports' ids; a report whose file the TOC does
 # not name has one too, at the end, where the list has it
@@ -19,49 +18,21 @@
   for (k in names(entry)) e[[id]] <- .put_key(e[[id]], k, entry[[k]], .toc_entry_order)
   e
 }
-.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets")
+.toc_entry_order <- c("id", "kind", "label", "section", "population", "sets", "datasets", "file", "program")
 
 # The TOC with these entries, in the SPEC, in its file (the lines of what
-# changed alone; `renamed`, c(<old id> = <new id>), keeps its entry's), and in
-# the list
+# changed alone; `renamed`, c(<old id> = <new id>), keeps its entry's)
 .spec_set_toc <- function(p, entries, renamed = NULL) {
-  was <- .toc_entries(p)
   toc <- p$spec$study$toc %||% list()
   toc$outputs <- unname(entries)
   p$spec <- .spec_put_toc(p$spec, toc, renamed)
-  .list_from_toc(p, was)
-}
-
-# The list's rows and order from the TOC, whose entries were `was`: the
-# columns of an entry's changed keys, in the view and in the base alike
-.list_from_toc <- function(p, was = .toc_entries(p)) {
-  now <- .toc_entries(p)
-  cols <- c(label = "description", section = "section", population = "population", sets = "batches", datasets = "datasets")
-  put <- function(d) {
-    for (id in intersect(names(now), d$output_id)) {
-      if (identical(now[[id]], was[[id]])) next
-      for (k in names(cols)) {
-        v <- unlist(now[[id]][[k]])
-        if (identical(v, unlist(was[[id]][[k]])) || is.null(d[[cols[[k]]]])) next
-        d[[cols[[k]]]][match(id, d$output_id)] <- if (length(v)) paste(v, collapse = " | ") else NA_character_
-      }
-    }
-    d <- d[order(match(d$output_id, names(now), nomatch = length(now) + 1L), seq_len(nrow(d))), , drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }
-  # safe: the view's report list made again from the TOC's entries
-  p$outputs <- put(p$outputs)
-  # safe: and the base's with it
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- put(p$spec$base$outputs)
   p
 }
 
 # A key of some reports' entries: `values` by their ids (NULL: taken out)
 .set_toc_key <- function(p, key, values) {
-  .toc_key_put(.spec_in_step(p), key, values)
+  .toc_key_put(p, key, values)
 }
-# (in a planner whose SPEC is in step for these reports)
 .toc_key_put <- function(p, key, values) {
   e <- .toc_entries(p)
   for (id in names(values)) {
@@ -74,10 +45,9 @@
 # The list in the order `ids` (a report they leave out: at the end, in its old
 # order); an entry of the TOC with no SPEC yet stays after the one it follows
 .set_list_order <- function(p, ids) {
-  p <- .spec_in_step(p)
   e <- .toc_entries(p)
   # safe: only the order of the reports is read
-  known <- intersect(p$outputs$output_id, names(e))
+  known <- intersect(output_ids(p), names(e))
   toc <- .toc_take(list(outputs = e), list(outputs = e[known]), list(outputs = e[union(intersect(ids, known), known)]))
   .spec_set_toc(p, toc$outputs)
 }
@@ -85,7 +55,6 @@
 # A report of the study to copy, rename or delete: the planner in step, its
 # object, its file's lines
 .report_of_file <- function(p, id) {
-  p <- .spec_in_step(p)
   o <- p$spec$outputs[[id]]
   if (is.null(o)) stop("No report '", id, "'.", call. = FALSE)
   list(p = p, output = o, text = p$spec$text[[p$spec$where[[id]]]])
@@ -114,7 +83,7 @@
   # safe: lines that do not read are not kept: the writer's stay
   back <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
   if (identical(back, p$spec$outputs[[to]])) p$spec$text[[rel]] <- lines
-  .list_from_toc(p)
+  p
 }
 
 # The report `r` (.report_of_file()), copied or renamed, in the planner `p`
@@ -132,7 +101,7 @@
   p <- .put_report_as(p, r$output, r$text, to, c("id", if (!is.null(kept$label)) "label"))
   # (a token of the report's page would win over what is kept)
   over <- c(if (!is.null(kept$label)) c("OUTPUT_LABEL", "OUTPUT_TITLE"), if (!is.null(kept$section)) "OUTPUT_SECTION")
-  for (k in intersect(over, names(r$output$page$tokens))) p <- .pgs_set_token(p, to, k, NULL)
+  for (k in intersect(over, names(r$output$tokens))) p <- .pgs_set_token(p, to, k, NULL)
   if (!is.null(plan)) .plan_note(p, to, plan, kept)
   p
 }
@@ -201,7 +170,7 @@ rename_output <- function(x, from, to) {
     o <- p$spec$outputs[[id]]
     if (!identical(o$page$report$ard_source, paste0("table:", from))) next
     o$page$report$ard_source <- paste0("table:", to)
-    p <- .spec_set_output(p, id, o, page_only = TRUE)
+    p <- .spec_set_output(p, id, o)
   }
   p
 }
@@ -238,7 +207,7 @@ rename_output <- function(x, from, to) {
 #' @rdname add_output
 #' @export
 remove_output <- function(x, output_id) {
-  p <- .spec_in_step(x)
+  p <- x
   if (!is.null(p$spec$outputs[[output_id]])) p <- .spec_set_output(p, output_id, NULL)
   e <- .toc_entries(p)
   .spec_set_toc(p, e[names(e) != output_id])

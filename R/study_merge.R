@@ -22,12 +22,10 @@
       identical(.files_in_order(base$planner), .files_in_order(seen$planner))) {
     return(study)
   }
-  if (!file.exists(f) || is.null(base$planner$spec) || is.null(study$planner$spec)) return(study)
+  if (!file.exists(f)) return(study)
   there <- .spec_load(study$path)
   if (is.null(there)) return(study)
-  base$planner <- .study_spec_keys(base$planner)
-  study$planner <- .study_spec_keys(study$planner)
-  was <- .spec_now(base$planner)
+  was <- base$planner$spec
   # (the files are this session's own: nothing saved since)
   if (identical(.files_in_order(list(spec = there["text"])), .files_in_order(list(spec = was["text"])))) return(study)
   renamed <- .renames(study$planner)

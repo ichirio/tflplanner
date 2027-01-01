@@ -1,6 +1,6 @@
 # The work of one edit of a code list and the save after it, counted: the
-# write makes the codelists rows alone (R/spec_model.R, .spec_view_lists()),
-# not the report's whole view before and after it.
+# screens ask for the codelists rows alone (R/rows_view.R), not the report's
+# content before and after it.
 
 counted <- function(fn, expr) {
   n <- 0L
@@ -19,7 +19,7 @@ test_that("a code list edit and a save say no item on the sheets again", {
   said <- resolved <- NULL
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
-    session$setInputs(target = r, nav = "make", step = "page", page_sheets_open = TRUE)
+    session$setInputs(target = r, nav = "make", step = "page")
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     w <- jsonlite::fromJSON(output[["cl21_hot"]], simplifyVector = FALSE)$x
     hdr <- unlist(w$colHeaders)
@@ -46,20 +46,3 @@ test_that("a code list edit and a save say no item on the sheets again", {
   expect_lte(resolved, 61L)
 })
 
-test_that("the rows made without the items are those a whole bridge gives", {
-  local_home()
-  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
-  for (r in c("14.1.1", "14.3.4.1", "16.2.1")) {
-    rows <- sheet_rows(s$planner, "codelists", r)
-    rows$output_id <- NULL
-    add <- rows[rep(NA_integer_, 2L), , drop = FALSE]
-    add$variable <- "ZVAR"
-    add$value <- c("B", "A")
-    add$label <- c("Bee", "Ay")
-    add$order <- c("2", "1")
-    p <- .spec_put_codelists(s$planner, r, rbind(rows, add))
-    whole <- .spec_view_output(p, r)
-    expect_identical(p$sheets, whole$sheets, info = r)
-    expect_identical(p$ard, whole$ard, info = r)
-  }
-})

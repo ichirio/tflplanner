@@ -296,7 +296,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 # The reports whose ARD the report `id` prints: its own, and the one a
 # figure's ARD source names (.batch_reads_one(), the official run's decision)
 .report_ard_ids <- function(p, id, makes = .ard_report_ids(p)) {
-  r <- if (id %in% p$outputs$output_id) tryCatch(.batch_reads_one(p, id, makes), error = function(e) NULL)
+  r <- if (id %in% output_ids(p)) tryCatch(.batch_reads_one(p, id, makes), error = function(e) NULL)
   unique(c(id, r$reads[!is.na(r$reads)]))
 }
 
@@ -334,7 +334,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 #             (a figure that reads another report's)
 #   `finished` the OK run's end; `run_path` its batch folder (NA: none)
 #   `log`     the failed attempt's log; else the OK run's (NA: none)
-.report_run_state <- function(study, ids = study$planner$outputs$output_id) {
+.report_run_state <- function(study, ids = output_ids(study$planner)) {
   p <- study$planner
   root <- study$path
   lay <- study_layout()

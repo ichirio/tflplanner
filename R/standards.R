@@ -794,46 +794,50 @@ company_standards <- function(home = tflplanner_home()) {
 #' Add the company's study defaults a study lacks
 #'
 #' For a study made without them (before a new empty study started from the
-#' company standards): each sheet that keeps study rows (the tokens, the
-#' statistics' decimals, the report sheet's file and program) with none
-#' gets the company's (`default_<sheet>`), and the analysis sets and data
-#' catalog get the company's they do not have (by id).  Nothing already
-#' there is changed.  The sheets hold reports only: the company's look
-#' (header, footer, cells, layout ...) and font are no study rows -- a
-#' study's look is its copy of its series.
+#' company standards): its tokens, and the names of its reports' files and
+#' programs, are the company's when it has none, and its analysis sets and
+#' data catalog get the company's they do not have (by id).  Nothing already
+#' there is changed.  The company's look (header, footer, cells, layout ...)
+#' is not added: a study's look is its copy of its series.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
-#' @return The `tflplanner`, with attribute `added` (the sheets added to).
+#' @return The `tflplanner`, with attribute `added` (the parts added to).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' x <- add_standard_defaults(new_planner(), "STUDY-1")
-#' # the sheets that got the company's defaults
+#' x <- add_standard_defaults(new_planner(series = "tflspec_v1"), "STUDY-1")
+#' # the parts that got the company's defaults
 #' attr(x, "added")
 #' options(old)
 #' @export
 add_standard_defaults <- function(x, study_id) {
-  std <- .standard_planner(study_id)
+  std <- .standard_planner(study_id, series = .planner_series(x)$series)$spec$study
   added <- character()
-  for (sh in c(table_sheets(), report_sheets())) {
-    mine <- x$sheets[[sh]]
-    def <- std$sheets[[sh]]
-    if (is.null(def) || !nrow(def) || any(is.na(mine$output_id))) next
-    x$sheets[[sh]] <- rbind(def[names(mine)], mine)
-    added <- c(added, sh)
-  }
-  for (sh in c("populations", "datasets")) {
-    key <- if (sh == "populations") "population_id" else "dataset"
-    new <- std$ard[[sh]]
-    new <- new[!new[[key]] %in% x$ard[[sh]][[key]], , drop = FALSE]
-    if (nrow(new)) {
-      x <- set_ard_rows(x, sh, "", rbind(x$ard[[sh]], new[names(x$ard[[sh]])]))
-      added <- c(added, sh)
+  x <- .spec_study_edit(x, function(st) {
+    if (!length(st$options$tokens) && length(std$options$tokens)) {
+      st$options$tokens <- std$options$tokens
+      added <<- c(added, "tokens")
     }
-  }
+    own <- st$study$settings[c("file", "program")]
+    names <- std$study$settings[c("file", "program")]
+    if (!length(unlist(own)) && length(unlist(names))) {
+      for (k in c("file", "program")) st$study <- .list_set_in(st$study, c("settings", k), names[[k]])
+      added <<- c(added, "report")
+    }
+    for (sh in c("populations", "datasets")) {
+      id <- function(e) as.character(e$id %||% e$dataset)
+      have <- vapply(st$data[[sh]], id, "")
+      new <- Filter(function(e) !id(e) %in% have, std$data[[sh]])
+      if (length(new)) {
+        st$data[[sh]] <- c(st$data[[sh]], new)
+        added <<- c(added, sh)
+      }
+    }
+    st
+  })
   attr(x, "added") <- added
   x
 }
@@ -847,16 +851,6 @@ add_standard_defaults <- function(x, study_id) {
 .study_row_sheets <- c("report", "digits", "tokens")
 .study_report_cols <- c("file", "program", "type", "template", "pattern", "extends")
 
-# The columns of a sheet's grid that the Study defaults target (`target`
-# NA) shows but does not take: every one of a look sheet's, the report
-# sheet's but its settings (.study_report_cols).  None for a report or ALL.
-.study_rows_read_only <- function(sheet, cols, target) {
-  if (!(length(target) == 1L && is.na(target))) return(character())
-  if (!sheet %in% .study_row_sheets) return(cols)
-  if (identical(sheet, "report")) return(setdiff(cols, .study_report_cols))
-  character()
-}
-
 # A company default_<sheet>'s rows as a study's rows of that sheet: none
 # for a look sheet; of the report sheet, its settings only
 .std_study_rows <- function(d, sh) {
@@ -867,20 +861,14 @@ add_standard_defaults <- function(x, study_id) {
   d
 }
 
-# A new study's planner with its rounding said, in its object: its own, else the
-# company standard's, else tflspec's default (the new study's options.yml always
-# says one, spec 1-1-5).  `meta`: the study's fields, for a planner with no spec yet.
-.new_study_rounding <- function(p, std = company_standards(), meta = NULL) {
-  r <- unname(.forced_rounding_of(p))
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) return(p)
-  p <- .spec_ensure(p, meta)
-  .spec_set_rounding(p, .std_setting("rounding", default = tflspec::.rounding_default(), std = std))
+# A new study's rounding: the company standard's, else tflspec's default (the new
+# study's options.yml always says one, spec 1-1-5); .new_study_rounding(): the
+# planner with it in its object, unless it says its own.
+.new_rounding <- function(std = company_standards()) {
+  .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
 }
-
-# the rounding a planner says (its object's, else its view's), NA for none
-.forced_rounding_of <- function(p) {
-  r <- p$spec$study$options$rounding %||% p$study[["rounding"]]
-  if (is.null(r)) NA_character_ else r
+.new_study_rounding <- function(p, std = company_standards()) {
+  if (length(p$spec$study$options$rounding)) p else .spec_set_rounding(p, .new_rounding(std))
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's
@@ -892,34 +880,28 @@ add_standard_defaults <- function(x, study_id) {
 # the tokens of its series), the report sheets' rows are
 # the planner's.
 .standard_planner <- function(study_id, std = company_standards(), meta = list(study_id = study_id),
-                              series = NULL, series_tokens = list()) {
+                              series = getOption("tflplanner.series"), series_tokens = list()) {
   s <- std
-  p <- new_planner()
-  # (the series the study is made with: the bridge copies it, .planner_series())
-  p$series <- series
+  p <- new_planner(series = series)
   # (the company's words every report may say, and the series' that it gives
   # a token the standards do not: .std_tokens())
   tok <- .std_tokens(s, series_tokens)
-  # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
-  # study's id, canon 12-01)
-  # (the tokens sheet is the object's: made from options.yml `tokens:` below)
-  for (sh in setdiff(c(table_sheets(), report_sheets()), "tokens")) {
-    d <- s[[paste0("default_", sh)]]
-    if (is.null(d) || !nrow(d)) next
-    d <- .std_study_rows(d, sh)
-    if (!nrow(d)) next
-    d$output_id <- NA_character_
-    p$sheets[[sh]] <- .normalize_sheet(d, sh)
-    if (sh == "report") p <- .old_program_default(p)
-  }
+  # the names of the reports' files and programs (the only study-wide settings of the
+  # report sheet: a look is the series')
+  rp <- .normalize_sheet(.std_study_rows(s$default_report %||% data.frame(), "report"), "report")
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
   su <- s$code_templates$code[match("setup", s$code_templates$name)]
   rounding <- .std_setting("rounding", default = tflspec::.rounding_default(), std = s)
   id <- .std_setting("subject_id", tflspec::.subject_key(), std = s)
-  p <- .spec_ensure(p, meta)
+  p$spec$meta <- .spec_meta(meta)
   .spec_study_edit(p, function(st) {
+    # (study.yml begins with the study's fields)
+    y <- list()
+    for (k in names(meta)) y <- .list_set_in(y, k, meta[[k]])
+    st$study <- c(y, st$study[setdiff(names(st$study), names(meta))])
+    for (k in c("file", "program")) st$study <- .list_set_in(st$study, c("settings", k), rp[[k]][1L])
     st <- tflspec::tfl_study_rounding(st, rounding)
     if (length(su) && !is.na(su)) st$study <- .list_set_in(st$study, "setup", gsub("{STUDY_ID}", study_id, su, fixed = TRUE))
     st$study <- .list_set_in(st$study, c("keys", "id"), id)

@@ -52,7 +52,7 @@
 #' A listing's or figure's definition
 #'
 #' `lf_rows()` gives a report's rows of `listings`, `listing_cols` or
-#' `figures`; `set_lf_rows()` puts them back, edited.  `listing_types()`
+#' `figures`; `set_lf_rows()` puts a listing's back, edited.  `listing_types()`
 #' are the listing types of the company standards (rtfreporter's).
 #'
 #' @param x A `tflplanner`.
@@ -62,58 +62,25 @@
 #' @return `lf_rows()`: a data frame; `set_lf_rows()`: the `tflplanner`;
 #'   `listing_types()`: a data frame (`type`, `label`, `note`).
 #' @examples
-#' # a home in the temporary folder: used in this R session only, nothing
-#' # is written to your settings
-#' old <- options(tflplanner.home = NULL)
-#' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' \donttest{
-#' # (a few seconds: the sample study and its data)
-#' s <- create_sample_study(run = FALSE)
-#' rows <- lf_rows(s$planner, "listings", "16.2.7")
-#' rows[, c("output_id", "type", "dataset", "max_rows")]
-#' # change a row and put it back
-#' rows$max_rows <- 30
-#' p <- set_lf_rows(s$planner, "listings", "16.2.7", rows)
-#' lf_rows(p, "listings", "16.2.7")$max_rows
-#' }
-#' options(old)
+#' x <- add_output(new_planner(series = "tflspec_v1"), "L-1", type = "listing")
+#' x <- set_lf_rows(x, "listings", "L-1",
+#'                  data.frame(dataset = "ADAE", max_rows = 30))
+#' lf_rows(x, "listings", "L-1")[, c("output_id", "dataset", "max_rows")]
 #' @export
 lf_rows <- function(x, sheet, output_id) {
   d <- .view_lf_rows(x, sheet, output_id)
   if (identical(sheet, "listings")) .named_data_shown(x, output_id, d) else d
 }
-# the view's rows as they are: a listing that prints a named data has that
+# the rows as they are: a listing that prints a named data has that
 # data's facts in the data's own row
 .view_lf_rows <- function(x, sheet, output_id) {
-  d <- (x$lf %||% .empty_lf())[[sheet]]
-  d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
+  .planner_rows(x, "lf", sheet, output_id)
 }
 
 #' @rdname lf_rows
 #' @export
 set_lf_rows <- function(x, sheet, output_id, rows) {
-  if (!identical(sheet, "figures") && !is.null(x$spec)) return(.set_listing_rows(x, sheet, output_id, rows))
-  .put_lf_rows(x, sheet, output_id, rows)
-}
-
-# the view's rows of a report alone: what .spec_view_output() makes from the
-# report's object, and a planner's with no SPEC
-.put_lf_rows <- function(x, sheet, output_id, rows) {
-  if (is.null(x$lf)) x$lf <- .empty_lf()
-  rows <- .drop_blank_rows(as.data.frame(rows, stringsAsFactors = FALSE))
-  rows$output_id <- rep(output_id, nrow(rows))
-  rows <- .normalize_lf_sheet(rows, sheet)
-  d <- x$lf[[sheet]]
-  mine <- !is.na(d$output_id) & d$output_id == output_id
-  at <- if (any(mine)) which(mine)[1L] - 1L else nrow(d)
-  rest <- d[!mine, , drop = FALSE]
-  before <- sum(!mine[seq_len(at)])
-  d <- rbind(rest[seq_len(before), , drop = FALSE], rows,
-             rest[setdiff(seq_len(nrow(rest)), seq_len(before)), ,
-                  drop = FALSE])
-  rownames(d) <- NULL
-  x$lf[[sheet]] <- d
-  x
+  .set_listing_rows(x, match.arg(sheet, c("listings", "listing_cols")), output_id, rows)
 }
 
 # How many of a listing's settings the listing sheets' columns cannot say:
@@ -147,7 +114,7 @@ listing_types <- function() company_standards()$listing_types
 # the lines that read one dataset of the catalog into an object named
 # after it (adsl, adae ...), with its derived columns
 .read_dataset_lines <- function(x, dataset) {
-  tflspec::tfl_read_data_code(x$ard$datasets, dataset)
+  tflspec::tfl_read_data_code(.study_rows(x, "datasets"), dataset)
 }
 
 # A figure's code lists: its own rows, and -- a figure printing a table's
@@ -208,9 +175,10 @@ preview_listing <- function(study, output_id) {
   e <- new.env(parent = .helpers_env(asNamespace("rtfreporter")))
   # the study's setup first, as the program runs it (its packages, setup
   # code, helpers: tflspec#1038), then the data part; the app's options as
-  # they were afterwards (the setup sets the study's)
-  opts <- .source_study_setup(e)
+  # they were afterwards (the setup sets the study's), also when it stops
+  opts <- options()
   on.exit(.restore_options(opts), add = TRUE)
+  .source_study_setup(e)
   eval(parse(text = code, encoding = "UTF-8"), envir = e)
   # a template listing: the template's content on its records, as its
   # program plans it
@@ -227,13 +195,12 @@ preview_listing <- function(study, output_id) {
 # A preview's first step: the study's setup (programs/study_setup.R, as the
 # saved study has it) sourced into `env`, from the study folder (the
 # working folder), as a program sources it before its data part; nothing
-# when the study has none yet.  The options as they were before, for
-# .restore_options().
+# when the study has none yet.  It sets options: the caller keeps those of
+# before for .restore_options().
 .source_study_setup <- function(env) {
-  before <- options()
   f <- .study_setup_path()
   if (file.exists(f)) source(f, local = env, encoding = "UTF-8")
-  invisible(before)
+  invisible(NULL)
 }
 
 # The options as they were (`before`, options()): those changed since set
@@ -251,7 +218,15 @@ preview_listing <- function(study, output_id) {
 }
 
 # the line a preview run in a fresh R starts its code with: the same
-.source_study_setup_line <- function(env = ".e") {
-  f <- encodeString(.study_setup_path(), quote = "\"")
+# (`study`, `dir`: the setup the SPEC gives now when it is another one than the
+# last save's, written into the folder `dir`)
+.source_study_setup_line <- function(env = ".e", study = NULL, dir = NULL) {
+  f <- .study_setup_path()
+  code <- if (!is.null(study)) .with_study_context(study$path, .setup_new(study))
+  if (!is.null(code) && !identical(code, "unknown")) {
+    f <- file.path(normalizePath(dir, "/"), "study_setup.R")
+    .write_lf(code, f)
+  }
+  f <- encodeString(f, quote = "\"")
   sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
 }

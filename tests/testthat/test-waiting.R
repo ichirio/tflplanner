@@ -87,7 +87,7 @@ test_that("a listing's edit stays when something else of the study changes befor
     n <- lf$n
     set(where = "AGE > 30")
     session$elapse(100)
-    rv$p$outputs$description[2L] <- "another report's"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[2L], "another report's")
     session$flushReact()
     session$elapse(1000)
     expect_identical(where(), "AGE > 30")
@@ -166,7 +166,7 @@ test_that("a listing's form follows what changes elsewhere: its row, the catalog
     cat1 <- rv$p$ard$datasets
     cat1[nrow(cat1) + 1L, ] <- NA
     cat1$dataset[nrow(cat1)] <- "ADNEW"
-    rv$p$ard$datasets <- cat1
+    rv$p <- set_ard_rows(rv$p, "datasets", "", cat1)
     session$flushReact()
     expect_gt(lf$n, n)
     expect_match(as.character(output$lf_data_form$html), "ADNEW", fixed = TRUE)
@@ -191,7 +191,7 @@ test_that("a listing's form follows what changes elsewhere: its row, the catalog
     expect_identical(where("L2"), "AGE > 2")
     expect_identical(where("L1"), "AGE > 40")
     # another kind of report: no listing's form
-    rv$p <- .set_report_type(rv$p, "L2", "table")
+    rv$p <- .spec_set_report(rv$p, "L2", tflspec::tfl_output("L2", "table", template = list(name = .usual_styles("table", test_series))))
     session$flushReact()
     expect_error(output$lf_form, class = "shiny.silent.error")
   })
@@ -203,10 +203,10 @@ test_that("a save drops the draft at once: 'Save and close' leaves none", {
   two_studies()
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    rv$p$outputs$description[1L] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1L], "changed")
     session$elapse(2500)
     expect_true(file.exists(.draft_file("S1")))
-    rv$p$outputs$description[1L] <- "changed again"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1L], "changed again")
     session$setInputs(save = 1)
     expect_false(file.exists(.draft_file("S1")))
   })
@@ -223,7 +223,7 @@ test_that("the open study unregistered: its last edits are in the draft offered 
     session$setInputs(studies_rows_selected = match("S1", list_studies()$study_id))
     session$setInputs(unregister = 1)
     # (the draft's pause is not over)
-    rv$p$outputs$description[1L] <- "not saved"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1L], "not saved")
     session$setInputs(unregister_ok = 1)
     expect_false(session$userData$has_study())
   })

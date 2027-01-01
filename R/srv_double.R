@@ -19,7 +19,7 @@
     r <- imp_row()
     shiny::req(r)
     o <- trimws(strsplit(r$outputs %||% "", "|", fixed = TRUE)[[1L]])
-    id <- if (!is.null(current()) && current() %in% c(o, .imports_used_by(rv$p$sheets$report, r$file)))
+    id <- if (!is.null(current()) && current() %in% c(o, .imports_used_by(rv$p$spec$outputs, r$file)))
       current() else o[nzchar(o)][1L]
     if (is.na(id %||% NA)) return(notify(t("The ARD names no report: choose one in Make a report."), "warning"))
     imp_compare(id, r$file)
@@ -85,7 +85,7 @@
     lf_type(if (is.null(id)) "none" else report_info(rv$p, id)$type)
   }, priority = 10000)
   catalog <- shiny::reactive({
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     d[!is.na(d$dataset), , drop = FALSE]
   })
   dataset_columns <- function(ds) {
@@ -318,7 +318,7 @@
   # the condition) in the data step, the rest (type, rows per page,
   # code lists, order) in Content.  One reactive makes both, so the inputs
   # are drawn together (their ids share the counter) and read together.
-  lf_datasets <- p_part(function(p) p$ard$datasets$dataset)
+  lf_datasets <- p_part(function(p) .study_rows(p, "datasets")$dataset)
   lf_form_parts <- shiny::reactive({
     rv$ver
     lf_datasets()

@@ -90,7 +90,7 @@ test_that("a report whose program cannot be written is held back and named; the 
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv
-    o <- .spec_now(rv$p)$outputs[["F-14-2-3"]]
+    o <- rv$p$spec$outputs[["F-14-2-3"]]
     o$note <- "Another report's change"
     rv$p <- .spec_add_output(.spec_set_output(rv$p, "F-14-2-3", o), bad)
     notes <<- list()

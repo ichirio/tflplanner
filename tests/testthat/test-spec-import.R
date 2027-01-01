@@ -3,8 +3,8 @@
 imp_study <- function(id = "IM-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
+  p <- .pgs_set_line(p, "T-2", "titles", "1", center = "Other")
   suppressMessages(new_study(id, planner = p))
 }
 
@@ -189,9 +189,8 @@ test_that("the workbooks of an earlier tflplanner are converted on import", {
   s <- imp_study()
   # the study's definition as the workbooks of before the YAML spec
   old <- file.path(home, "old")
-  old_books_write(set_sheet_rows(s$planner, "titles", "T-1",
-                                 data.frame(line = "1", center = "From the old workbook")),
-                  old)
+  old_books_write(s$planner, old, list(
+    titles = data.frame(output_id = "T-1", line = "1", center = "From the old workbook")))
   pv <- preview_spec_import("IM-1", old)
   expect_true(pv$ok)
   expect_true("spec/outputs/T-1.yml" %in% pv$parts)

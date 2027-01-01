@@ -68,7 +68,7 @@ writeLines(c("No.,Title,Population",
              "T-14-2-1,Adverse events,Safety Population"), f)
 spec <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", title = "Title",
                                          population = "Population"))
-x <- add_output(new_planner(), "T-14-1-1", type = "table")
+x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
 toc_changes(x, spec)$reports[c("output_id", "status")]
 options(old)
 }

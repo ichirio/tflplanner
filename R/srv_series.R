@@ -297,8 +297,7 @@
     if (!live$changed()) return()
     # (the card's own part only: what else changed meanwhile stays)
     p <- planner$get()
-    part <- function(x) list(series_edits = x$series_edits)
-    p$series_edits <- .form_restore(part(p), part(live$p0), part(live$mine))$series_edits
+    p$series_edits <- .form_object_back(p$series_edits, live$p0$series_edits, live$mine$series_edits)
     planner$set(p)
     live$open(p)
     rv$problem <- NULL
