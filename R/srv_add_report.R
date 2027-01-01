@@ -835,8 +835,10 @@
     tp <- .tpl_from(rv$p, id %||% "")
     to <- input$tpl_switch
     if (is.null(tp) || !length(to) || !nzchar(to) || identical(to, tp$name)) return()
-    # (none yet, and nothing of its own beside it: nothing to say first)
-    if (isTRUE(guarded(.report_empty(rv$p, id)))) return(tpl_choose(id, to))
+    # (none yet, nothing of its own beside it, its kind's usual styles:
+    # nothing to say first)
+    styles <- if (is.null(tp$name)) .styles_picked(rv$p$spec$outputs[[id]])
+    if (!length(styles) && isTRUE(guarded(.report_empty(rv$p, id)))) return(tpl_choose(id, to))
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
     set <- tpl_switch_set(tp, id)
@@ -850,6 +852,8 @@
         set)),
       shiny::p(t("Arguments dropped:"), " ",
                if (length(drop)) shiny::code(paste(drop, collapse = ", ")) else t("(none)")),
+      if (length(styles)) shiny::p(t("The new template's page and look replace:"), " ",
+                                   shiny::code(paste(.tpl_name_shown(styles), collapse = ", "))),
       shiny::p(class = "small text-muted", t("The report's own cards are kept.")),
       footer = shiny::tagList(
         shiny::tags$button(type = "button", class = "btn btn-default", `data-bs-dismiss` = "modal",

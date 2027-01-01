@@ -56,6 +56,14 @@
   if (identical(o$data, made$data) && identical(o$ard, made$ard)) bare else o
 }
 
+# The styles a report without a template picked instead of its kind's usual
+# ones (a template brings its own page and look: they go with its choice)
+.styles_picked <- function(o) {
+  nm <- o$template$name
+  setdiff(paste0(sub("/.*$", "", nm), "/", strsplit(sub("^[^/]*/", "", nm), "+", fixed = TRUE)[[1L]]),
+          .usual_styles(o$kind, sub("/.*$", "", nm)))
+}
+
 # Has the report nothing to make it from yet: no template, and no data,
 # analysis or content of its own?
 .report_empty <- function(p, output_id) {
@@ -68,9 +76,9 @@
 
 # A report of style templates only given the template `name` (2-4-8-2),
 # written as a new report of it is.  Its label, page, own rows and cards stay,
-# its analysis set too (2-4-8-3), the dataset the TOC names for a listing and
-# a style that is not its kind's usual one; beside footnotes of its own, the
-# template's are left out, as the TOC's import leaves them (2-1-3-1)
+# its analysis set too (2-4-8-3) and the dataset the TOC names for a listing;
+# beside footnotes of its own, the template's are left out, as the TOC's
+# import leaves them (2-1-3-1)
 .spec_choose_template <- function(p, output_id, name) {
   o <- p$spec$outputs[[output_id]]
   set <- .o_population(o, p$spec$study)
@@ -79,11 +87,7 @@
     if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
     o <- .o_without_toc_rows(p, output_id)
   }
-  series <- sub("/.*$", "", o$template$name)
-  styles <- paste0(series, "/", strsplit(sub("^[^/]*/", "", o$template$name), "+", fixed = TRUE)[[1L]])
-  pick <- .tpl_pick(c(name, setdiff(styles, .usual_styles(o$kind, series))), p$spec$study$dir)
-  if (!is.null(pick$error)) stop(pick$error, call. = FALSE)
-  o$template <- .new_template_output(output_id, o$kind, c(list(name = pick$name), given), p$spec$study)$template
+  o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
   p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
     .write_report_population(p, output_id, set, output = o)
   }

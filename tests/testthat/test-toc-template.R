@@ -47,12 +47,22 @@ test_that("a template chosen for a report of the TOC: title, footnotes, set and 
   expect_identical(q$spec$outputs[["T-92"]]$template, new$template)
 })
 
-test_that("a page style picked instead of the usual one stays with the template", {
-  s <- open_study(sample_for_add())
-  p <- .spec_add_template(s$planner, tflspec::tfl_output(
+test_that("a page style picked instead of the usual one: said before the template's page replaces it", {
+  p <- .spec_add_template(open_study(sample_for_add())$planner, tflspec::tfl_output(
     "T-94", "table", template = list(name = c("tflspec_v1/page_small", "tflspec_v1/style_table"))), label = "x")
-  p <- .spec_choose_template(p, "T-94", "tflspec_v1/t_summary")
-  expect_identical(.tpl_of(p, "T-94")$name, "tflspec_v1/t_summary+page_small")
+  expect_identical(.styles_picked(p$spec$outputs[["T-94"]]), "tflspec_v1/page_small")
+  expect_length(.styles_picked(toc_reports(p)$spec$outputs[["T-91"]]), 0L)
+  shown <- watch_add()
+  shiny::testServer(server_for(sample_for_add()), {
+    rv <- session$userData$rv
+    rv$p <- p
+    session$setInputs(target = "T-94", nav = "make", step = "content", content_nav = "content")
+    suppressWarnings(suppressMessages(session$setInputs(tpl_switch = "tflspec_v1/t_summary")))
+    expect_match(add_text(add_modal(shown)), "page_small", fixed = TRUE)
+    expect_null(.tpl_from(rv$p, "T-94")$name)
+    suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 1)))
+    expect_identical(.tpl_of(rv$p, "T-94")$name, "tflspec_v1/t_summary")
+  })
 })
 
 test_that("rows a person put in the report are its own: kept", {

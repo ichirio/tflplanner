@@ -59,3 +59,4 @@
 "Report template: %s (layout: %s)","帳票テンプレート: %s（レイアウト: %s）"
 "Page %d of %d","ページ %d / %d"
 "Changed since: the ARD is outdated (Trial run makes it again)","変更あり: ARD が古くなっています。「仮実行」で作り直します"
+"The new template's page and look replace:","新しいテンプレートのページとスタイルに替わる物："
