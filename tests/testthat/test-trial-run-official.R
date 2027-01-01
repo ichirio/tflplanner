@@ -20,7 +20,8 @@ tro_rtf <- function(f) {
   x <- paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   x <- gsub("[0-9]{2}[A-Za-z]{3}[0-9]{4}[ :]*([0-9]{2}:[0-9]{2}(:[0-9]{2})?)?", "<time>", x)
   x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?", "<time>", x)
-  gsub("[^ \\\\{}\"]*programs/tfl/[^ \\\\{}\"]*", "<program>", x)
+  # (on Windows the footer has the path with backslashes, each doubled in RTF)
+  gsub("[^ {}\"]*programs(/|\\\\\\\\)tfl(/|\\\\\\\\)[^ {}\"]*", "<program>", x)
 }
 tro_official <- function(s, ids) {
   b <- suppressMessages(run_batch(s, c("ard", "tfl"), only = ids))
