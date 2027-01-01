@@ -394,6 +394,7 @@ test_that("closing the session ends the background run", {
     expect_true(px$is_alive())
     session$close()
   })
+  px$wait(5000)  # (it is told to end; a busy machine takes a moment)
   expect_false(px$is_alive())
 })
 

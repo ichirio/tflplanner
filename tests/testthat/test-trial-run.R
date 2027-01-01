@@ -191,7 +191,8 @@ test_that("on a server a trial's folder is the user's", {
 })
 
 test_that("the ARD given is the run's own file: output_id and population_id added", {
-  ard <- tibble::tibble(analysis_id = "a", variable = "v", stat = list(1))
+  ard <- data.frame(analysis_id = "a", variable = "v")
+  ard$stat <- list(1)
   y <- .trial_ard_file(ard, "T-1", c(a = "SAF"))
   expect_identical(names(y), c("output_id", "analysis_id", "population_id", "variable", "stat"))
   expect_identical(y$output_id, "T-1")
