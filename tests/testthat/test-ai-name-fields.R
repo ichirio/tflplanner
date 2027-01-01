@@ -26,7 +26,7 @@ test_that("a call in a field that names columns is refused, and nothing runs", {
   for (field in c("by", "variables")) {
     for (how in c("call", "assign")) {
       d <- nf_study()
-      trace <- file.path(tempdir(), paste0("TRACE_nf_", field, how))
+      trace <- file.path(normalizePath(tempdir(), "/"), paste0("TRACE_nf_", field, how))
       unlink(trace)
       nf_set(d, field, if (how == "call") sprintf('file.create("%s")', trace) else sprintf('ard_x <- file.create("%s")', trace))
       rows <- tfl_ai_check_r(nf_dir(d))
@@ -57,7 +57,7 @@ test_that("a method is judged by its whole name too", {
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- nf_study()
-  trace <- file.path(tempdir(), "TRACE_nf_method")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_nf_method")
   unlink(trace)
   f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
   y <- readLines(f, encoding = "UTF-8")
@@ -76,7 +76,7 @@ test_that("a text a template takes from its arguments is judged where it lands, 
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- nf_study()
-  trace <- file.path(tempdir(), "TRACE_nf_tpl")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_nf_tpl")
   unlink(trace)
   for (arg in c("where", "by")) {
     f <- file.path(d, "ai", "spec", "outputs", "T-9-9-9.yml")
@@ -122,7 +122,7 @@ test_that("a made-up company template: what a draft gives it is refused where it
   tp <- file.path(d, "spec", "series", "tflspec_v1", "templates")
   dir.create(tp, recursive = TRUE, showWarnings = FALSE)
   file.copy(testthat::test_path("fixtures", "trace-tpl", c("x_trace.yml", "x_outer.yml")), tp)
-  trace <- file.path(tempdir(), "TRACE_nf_company")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_nf_company")
   pl <- sprintf("'file.create(\"%s\")'", trace)
   cases <- list(
     list(tpl = "x_trace", arg = c(p_when = pl), refused = TRUE),                     # (a) yes/no
@@ -155,7 +155,7 @@ test_that("a draft file is read one way whatever its ending: .yaml goes through 
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- nf_study()
   src <- file.path(nf_dir(d), "T-14-1-1.yml")
-  trace <- file.path(tempdir(), "TRACE_nf_yaml")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_nf_yaml")
   unlink(trace)
   y <- readLines(src, encoding = "UTF-8")
   at <- grep("^    where: ", y)[1L]
@@ -203,7 +203,7 @@ test_that("a draft's text that names the study's code lists beside a function of
   skip_if_not_installed("haven")
   withr::local_options(tflplanner.home = withr::local_tempdir())
   d <- nf_study()
-  trace <- file.path(tempdir(), "TRACE_nf_codelists")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_nf_codelists")
   unlink(trace)
   f <- file.path(d, "ai", "spec", "outputs", "T-9-9-9.yml")
   writeLines(c("id: T-9-9-9", "kind: table", "label: Fictional summary", "template:",
@@ -251,7 +251,7 @@ test_that("every method of the function dictionary is accepted by its name, anot
   # (the shipped helpers that are methods: ard_odds_ratio, ard_hierarchical_worst, ard_adjusted_means ...)
   methods <- unique(c(methods, "ard_odds_ratio", "ard_hierarchical_worst", "ard_adjusted_means"))
   expect_gt(length(methods), 10L)
-  trace <- file.path(tempdir(), "TRACE_method_args")
+  trace <- file.path(normalizePath(tempdir(), "/"), "TRACE_method_args")
   unlink(trace)
   for (me in methods) {
     d <- withr::local_tempdir()
