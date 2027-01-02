@@ -40,7 +40,7 @@
       code <- tryCatch(.program_code_last(p, id), error = identity)
       if (inherits(code, "error")) {
         behind[[length(behind) + 1L]] <- list(file = x$file, state = "unwritten", id = id, why = conditionMessage(code))
-      } else look(code, x$file, x$state, x$def, id)
+      } else look(code, x$file, x$state, .program_def_md5(p, id), id)
     }
     ard <- .save_ard(p, root, ids = ids, look = look)
     if (batch) .save_batch_programs(p, root, look = look)

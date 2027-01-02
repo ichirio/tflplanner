@@ -173,7 +173,16 @@
 # the series copy.  No ARD definition is made for them.
 # `alone`: made for `ids` only, whatever else is out of date (one made ahead
 # behind the screen, a report at a time: .ard_hash_part()).
+# (asked for some reports' rows, their lists are noted as asked for; one read
+# makes the rows of others too, whose lists are not, .lists_asked())
 .study_codelists <- function(p, ids = NULL, alone = FALSE) {
+  x <- .tflspec_fn(".lists_asked")(function() .study_codelists_made(p, ids, alone), outer = FALSE)$value
+  for (id in ids) {
+    .tflspec_fn(".lists_ask")(names(.cl_memo$reports[[paste(p$spec$study$dir, id)]]$inputs$lists))
+  }
+  x
+}
+.study_codelists_made <- function(p, ids, alone) {
   sp <- p$spec
   # (the rows of the reports' own lists)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
@@ -192,8 +201,7 @@
   in_toc <- function(x) x[order(match(x, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(x))]
   asked <- in_toc(asked)
   out <- asked
-  lists <- sp$study$codelists
-  own_lists <- names(.own_codelists(lists))
+  lists <- .tflspec_fn(".lists_plain")(sp$study$codelists)
   # (the study but its lists, its TOC and what says when it was saved: each
   # report takes its own of the first two)
   study <- sp$study
@@ -217,8 +225,7 @@
       if (is.list(x) && any(c("list", "codes") %in% names(x))) x$list %||% v
     }))
     named <- c(setdiff(read_vars(as.list(a)), c(mine$variable, names(o$codelists))), mine$list, refs)
-    named <- intersect(names(lists), named)
-    list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
+    list(o, mine, reads[[id]], lists = .lists_of_key(lists, unique(named[!is.na(named)])), study, toc[toc_ids %in% id], series)
   }
   inputs <- list()
   # (looked at once for this planner: a save asks for all the reports' lists

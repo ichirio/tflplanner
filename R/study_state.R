@@ -53,21 +53,46 @@
 # serialization's header, which names it, is left out), not the packages'.
 # (Beside the programs, not in their banners: a program's file changes only
 # when its code does -- a run's md5 of it stays the run's.
-# "2:" says which key it is of: a record without it is one of before)
-.program_def_md5 <- function(p, id) paste0("2:", .program_md5_of(.program_key(p, id)))
+# "3:<md5>:<names>": the code lists of the study the program asked for when it
+# was made, found or not (.program_lists()): their content alone is in the md5)
+.program_def_md5 <- function(p, id) {
+  paste0("3:", .program_md5_of(.program_key(p, id)), ":", paste(.program_lists(p, id) %||% "*", collapse = "\t"))
+}
 .program_md5_of <- function(key) {
   b <- serialize(list(key, .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
 }
-# (the definition as the records had it while the planner held its rows, and
-# before the study's folder left the key: such a record counts as today's, and is
-# then written as today's, .program_def_current().  It can go, with `def_old` and
-# .program_key_rows(), from the release after the next one: every study in use has
-# been looked at by then)
+# (the definition as the records had it with every code list of the study in it:
+# such a record counts as today's, and is then written as today's,
+# .program_def_current())
 .program_def_md5_old <- function(p, id) {
-  # safe: a report whose rows cannot be made has no such record
-  tryCatch(vapply(c(FALSE, TRUE), function(d) .program_md5_of(.program_key_rows(p, id, d)), ""),
-           error = function(e) NULL)
+  # safe: a report whose definition is not told has no such record
+  tryCatch(paste0("2:", .program_md5_of(.program_key(p, id, lists = NULL))), error = function(e) NULL)
+}
+
+# The study's code lists report `id`'s program asked for when it was last made
+# (tflspec notes them, .lists_asked()): made in this session, else as its record
+# says; NULL: not known, every list counts
+.program_lists <- function(p, id) {
+  .program_cache_fresh()
+  root <- .code_context$root
+  at <- paste0(root, "\r", id)
+  hit <- .program_cache$lists[[at]]
+  if (!is.null(hit)) return(hit)
+  if (is.null(root)) return(NULL)
+  x <- .program_defs(file.path(root, study_layout()[["programs_tfl"]]))
+  d <- x$definition[x$program == report_info(p, id)$program]
+  if (length(d) != 1L || !startsWith(d, "3:")) return(NULL)
+  .program_cache$lists[[at]] <- strsplit(sub("^3:[^:]*:", "", d), "\t", fixed = TRUE)[[1L]]
+}
+# The lists `names` of `cl` as a key has them: each one's codes, labels and looks,
+# and whose it is; nothing for one the study has not got
+.lists_of_key <- function(cl, names) {
+  plain <- .tflspec_fn(".lists_plain")(cl)
+  if (is.null(names) || "*" %in% names) return(plain)
+  lapply(stats::setNames(nm = names), function(nm) {
+    list(plain[[nm]], attr(plain, "display")[[nm]], attr(plain, "from")[nm] %in% "study")
+  })
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
 .def_file_name <- ".definitions.csv"
@@ -115,7 +140,7 @@
   k <- match(basename(f), x$program)
   if (is.na(k) || is.na(chk) || !identical(x$checksum[k], chk)) return(FALSE)
   if (identical(x$definition[k], def)) return(TRUE)
-  old <- !startsWith(x$definition[k], "2:") && x$definition[k] %in% def_old
+  old <- !startsWith(x$definition[k], "3:") && x$definition[k] %in% def_old
   # safe: a look at a study that cannot be written to does not stop: its record stays the one of before
   if (old) tryCatch(.program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f))), error = function(e) NULL)
   old
@@ -148,8 +173,10 @@
   # builder -- writes the others' programs from the cache, #417)
   key <- .program_key(p, id)
   if (is.null(.program_cache$code[[id]]) || !identical(.program_cache$key[[id]], key)) {
-    .program_cache$code[[id]] <- program_code(p, id)
-    .program_cache$key[[id]] <- key
+    made <- .tflspec_fn(".lists_asked")(function() program_code(p, id))
+    .program_cache$code[[id]] <- made$value
+    .program_cache$lists[[paste0(.code_context$root, "\r", id)]] <- sort(unique(c(made$asked, .rv_lists(p, .program_reads(p, id)))))
+    .program_cache$key[[id]] <- .program_key(p, id)
   }
   .program_cache$code[[id]]
 }
@@ -162,8 +189,7 @@
     .program_cache$opts <- .code_context$opts
     .program_cache$code <- list()
     .program_cache$key <- list()
-    # (cut again too: which tokens' values it holds follows the options)
-    .program_cache$cut <- .program_cache$cut_of <- NULL
+    .program_cache$lists <- list()
   }
   invisible()
 }
@@ -171,10 +197,12 @@
 # What a report's program is written from: its object and those of the reports
 # it reads (a figure printing a table's numbers takes its code lists,
 # .fig_codelists()), the study's own, the study's copy of its series
-.program_key <- function(p, id) {
+.program_key <- function(p, id, lists = .program_lists(p, id)) {
   ids <- .program_reads(p, id)
   q <- .program_key_beside(p)
-  list(q, outputs = p$spec$outputs[ids], study = .program_key_spec_study(p$spec$study, ids),
+  st <- .program_key_spec_study(p$spec$study, ids)
+  if (!is.null(st)) st["codelists"] <- list(.lists_of_key(st$codelists, lists))
+  list(q, outputs = p$spec$outputs[ids], study = st,
        series_copy = .program_key_series(p), ard_ok = .program_key_ard_ok(p))
 }
 # (what waits beside the spec, the study's own settings)
@@ -187,39 +215,6 @@
 # when it does not, whichever report's rows stop it)
 .program_key_ard_ok <- function(p) {
   .rv_once(.rv_made(p$spec), "ard_ok", !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
-}
-
-# The key as it was while the planner held its rows (.program_def_md5_old()): the
-# study's rows and the report's own of every sheet with it
-.program_key_rows <- function(p, id, with_dir = FALSE) {
-  # (the planner cut by report once for all its reports)
-  if (!identical(.program_cache$cut_of, p)) {
-    cut <- function(d) {
-      if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
-      o <- d$output_id
-      shared <- is.na(o) | startsWith(o, "@")
-      renum <- function(x) {
-        attr(x, "row.names") <- .set_row_names(nrow(x))
-        x
-      }
-      list(shared = renum(d[shared, , drop = FALSE]),
-           own = lapply(split(d[!shared, , drop = FALSE], o[!shared]), renum))
-    }
-    sheets <- as.list(p$sheets)
-    sheets$tokens <- .program_key_token_rows(sheets$tokens)
-    .program_cache$cut <- list(sheets = lapply(sheets, cut), lf = lapply(p$lf, cut),
-                               ard = lapply(p$ard, cut), outputs = cut(p$outputs))
-    .program_cache$cut_of <- p
-  }
-  ct <- .program_cache$cut
-  ids <- .program_reads(p, id)
-  mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x$own[ids]))
-  list(.program_key_beside(p), sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
-       outputs = mine(list(ct$outputs))[[1L]],
-       fig = p$fig_designs[intersect(id, names(p$fig_designs))],
-       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id, with_dir),
-       series_copy = .program_key_series(p), ard_ok = .program_key_ard_ok(p),
-       in_step = TRUE)
 }
 
 # The reports a report's program is made from: itself, and the table a
@@ -292,15 +287,6 @@
   }
   tk
 }
-# ... of the tokens sheet: its study rows
-.program_key_token_rows <- function(d) {
-  if (!is.data.frame(d) || !all(c("output_id", "name", "value") %in% names(d))) return(d)
-  i <- which(is.na(d$output_id) | !nzchar(d$output_id))
-  if (length(i)) {
-    d$value[i] <- unlist(.program_key_tokens(stats::setNames(as.list(d$value[i]), trimws(d$name[i]))), use.names = FALSE)
-  }
-  d
-}
 # (and of the TOC, the report's own entry: another report's description
 # edited made every report's key new, and a save made all their programs
 # again -- #1203 G3)
@@ -332,10 +318,8 @@
   .program_cache_fresh()
   key <- .program_key(p, id)
   made <- !is.null(.program_cache$code[[id]]) && identical(.program_cache$key[[id]], key)
-  rec <- NULL
   if (!made) {
-    rec <- .code_hash_key("report", id, key)
-    h <- .code_hash_get(id, rec)
+    h <- .code_hash_get(id, .code_hash_key("report", id, key))
     if (!is.null(h)) return(h)
   }
   code <- .program_code_last(p, id)
@@ -343,7 +327,8 @@
   if (is.null(.program_cache$hash[[id]]) ||
       !identical(.program_cache$hash[[id]]$code, code)) {
     .program_cache$hash[[id]] <- list(code = code, hash = .body_hash(code))
-    .code_hash_put(id, rec %||% .code_hash_key("report", id, key), .program_cache$hash[[id]]$hash)
+    # (its key as it is now: the lists it asked for are known once it is made)
+    .code_hash_put(id, .code_hash_key("report", id, .program_key(p, id)), .program_cache$hash[[id]]$hash)
   }
   .program_cache$hash[[id]]$hash
 }
@@ -368,7 +353,8 @@
     tryCatch(.program_state_read(f, .program_hash_last(p, id)), error = function(e) structure("unwritten", why = e))
   # (not kept: what stopped it may be mended with the definition the same)
   if (state == "unwritten") return(state)
-  .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
+  # (made to compare: its definition names the lists it asked for now)
+  .state_cache[[f]] <- list(md5 = md5, def = if (known) def else .program_def_md5(p, id), state = state)
   state
 }
 # A report's program as its file in the open study has it, when that is what

@@ -67,7 +67,7 @@
 .marks_changed <- function(p, was) {
   a <- .rv_made(p$spec)
   b <- .rv_made(was$spec)
-  if (!identical(a$key, b$key)) return(NULL)
+  if (!identical(a$key, b$key) || !identical(a$lists, b$lists)) return(NULL)
   new <- setdiff(a$ids, b$ids)
   gone <- setdiff(b$ids, a$ids)
   if (!identical(setdiff(a$ids, new), setdiff(b$ids, gone))) return(NULL)

@@ -110,6 +110,9 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   study <- spec$study
   study$toc$outputs <- NULL
   study$study[c("created", "updated", "tflplanner", "packages")] <- NULL
+  # (its code lists apart: a report's rows are held to those they were made of)
+  m$lists <- study$codelists
+  study["codelists"] <- NULL
   m$key <- list(study = study, copy = spec$copy)
   .rv_kept$made <- utils::head(c(list(m), .rv_kept$made), 4L)
   m
@@ -125,11 +128,12 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 .rv_study <- function(m) {
   if (!is.null(m$study)) return(m$study)
   hit <- .rv_kept$studies[[.rv_at(m)]]
-  if (!identical(hit$key, m$key)) {
+  key <- list(m$key, m$lists)
+  if (!identical(hit$key, key)) {
     hit <- .rv_tried(.rv_study_back(m$spec$study))
     # (its page alone cannot be made, no copy of its series there: the rest)
     if (is.null(hit$rows)) hit$rows <- .rv_tried(.rv_study_back(m$spec$study, setdiff(.rv_groups, "report")))$rows
-    hit <- list(key = m$key, rows = .rv_study_rows(m$spec$study, hit$rows), said = hit$said)
+    hit <- list(key = key, rows = .rv_study_rows(m$spec$study, hit$rows), said = hit$said)
     .rv_kept$studies[[.rv_at(m)]] <- NULL
     .rv_kept$studies <- utils::tail(c(.rv_kept$studies, stats::setNames(list(hit), .rv_at(m))), 4L)
   }
@@ -293,32 +297,46 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   slow <- if ("content" %in% groups) without("content")
   # (the files of the series are looked at once for all)
   if (length(old) > 1L && tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
+  # (the study's code lists they are made of, kept with them)
+  asked <- function(f) .tflspec_fn(".lists_asked")(f, outer = FALSE)
+  note <- function(ids, lists) for (id in ids) kept[[id]]$lists <<- union(kept[[id]]$lists, lists)
   # the definitions of `some` with their templates' items filled in, each once
   full <- function(some, study) {
     new <- some[vapply(some, function(id) is.null(kept[[id]]$full), NA)]
     if (length(new)) {
-      x <- .sheets_expand(study, outputs[new])
-      for (id in new) kept[[id]]$full <<- x[id]
+      for (id in new) {
+        x <- asked(function() .sheets_expand(study, outputs[id]))
+        kept[[id]]$full <<- x$value
+        note(id, x$asked)
+      }
     }
     unlist(lapply(unname(kept[some]), `[[`, "full"), recursive = FALSE)
   }
   # (.spec_study_lean(): a template report's study is another)
   if (length(first) > 1L) for (some in split(first, vapply(outputs[first], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
-    x <- .rv_together(study, full(some, study))
+    outs <- full(some, study)
+    x <- asked(function() .rv_together(study, outs))
+    note(some, x$asked)
+    x <- x$value
     for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
   # (the table sheets of many, as a check of the study asks: together too)
   if (length(slow) > 1L) for (some in split(slow, vapply(outputs[slow], function(o) is.null(o$template), NA))) {
     study <- .spec_study_lean(m$spec$study, outputs[some])
-    x <- .rv_together(study, full(some, study), "content")
+    outs <- full(some, study)
+    x <- asked(function() .rv_together(study, outs, "content"))
+    note(some, x$asked)
+    x <- x$value
     for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
   for (id in without(groups)) {
     study <- .spec_study_lean(m$spec$study, outputs[id])
     full(id, study)
     for (g in setdiff(groups, names(kept[[id]]$groups))) {
-      x <- .rv_tried(.rv_convert(study, kept[[id]]$full, g)[[id]][[g]])
+      x <- asked(function() .rv_tried(.rv_convert(study, kept[[id]]$full, g)[[id]][[g]]))
+      note(id, x$asked)
+      x <- x$value
       # (a report whose row cannot be made is on the list all the same)
       if (is.null(x$rows) && g == "report") {
         x$rows$outputs <- .empty_outputs()[NA_integer_, ]
@@ -330,6 +348,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     }
   }
   if (length(old)) {
+    for (id in old) kept[[id]]$lists_at <- .lists_of_key(m$lists, kept[[id]]$lists)
     .rv_kept$reports[at[old]] <- NULL
     .rv_kept$reports[at[old]] <- unname(kept[old])
     .rv_kept$reports <- utils::tail(.rv_kept$reports, max(.rv_keep, length(outputs)))
@@ -347,11 +366,19 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   })
 }
 
+# The study's code lists the kept rows of the reports `ids` were made of.  (A reader
+# of a whole sheet is not told them: of a sheet, a program takes its own reports' rows)
+.rv_lists <- function(p, ids) {
+  m <- .rv_made(p$spec)
+  unique(unlist(lapply(.rv_found(m, intersect(ids, m$ids)), `[[`, "lists"), use.names = FALSE))
+}
+
 # What is kept of the reports `ids`, those of another definition without groups
 .rv_found <- function(m, ids) lapply(stats::setNames(nm = ids), function(id) {
   x <- .rv_kept$reports[[.rv_at(m, id)]]
   key <- list(m$spec$outputs[[id]], m$toc[[id]], m$key)
-  if (identical(x$key, key)) x else list(key = key)
+  if (identical(x$key, key) && identical(x$lists_at, .lists_of_key(m$lists, x$lists))) x else
+    list(key = key, lists = character())
 })
 
 # The reports' rows from one R session to the next: in a new one tflspec fills in
@@ -487,6 +514,6 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 # Two planners of the same definition (the study's copy of its series is a
 # matter of its files: a save that writes an edit of it changes no definition)
 .same_planner <- function(a, b) {
-  x <- lapply(list(a, b), function(p) { m <- .rv_made(p$spec); list(m$key$study, m$toc, m$spec$outputs) })
+  x <- lapply(list(a, b), function(p) { m <- .rv_made(p$spec); list(m$key$study, m$lists, m$toc, m$spec$outputs) })
   identical(x[[1L]], x[[2L]])
 }

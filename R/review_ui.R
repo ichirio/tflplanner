@@ -88,7 +88,7 @@ review_ui <- function(id, lang = "en") {
   p <- .planner_of_reports(study$planner, output_id)
   facts <- review_facts(study, read = FALSE)
   m <- .rv_made(p$spec)
-  key <- list(p$spec$outputs, m$toc[output_id], m$key, facts, .series_copy_state(study$path))
+  key <- list(p$spec$outputs, m$toc[output_id], m$key, m$lists, facts, .series_copy_state(study$path))
   if (identical(kept$key, key)) return(kept$rows)
   # (by the ARD methods of the study's copy of its series, as .review_planner())
   # safe: the rules judge the rows (tfl_review_spec()), only read

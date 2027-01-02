@@ -236,7 +236,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     }
     still_mine()
     if (x$state == "edited") .back_up_edited(f, root)
-    rec(f, .write_program(.program_code_last(p, id), f), x$def)
+    chk <- .write_program(.program_code_last(p, id), f)
+    rec(f, chk, .program_def_md5(p, id))
     .save_step("program")
     files[nrow(files) + 1L, ] <- list(f, if (x$state == "edited") "rewritten" else "written")
   }
@@ -299,7 +300,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   md5 <- unname(tools::md5sum(f))
   def <- .program_def_md5(p, id)
   state <- .program_state(p, id, f, def)
-  list(file = f, def = def, state = state, due = !state %in% c("current", "todo"), md5 = md5)
+  # (made to compare: the lists it asked for are known now, .program_lists())
+  list(file = f, def = .program_def_md5(p, id), state = state, due = !state %in% c("current", "todo"), md5 = md5)
 }
 
 # Are the programs of two planners the same, for all .program_due() asks of
