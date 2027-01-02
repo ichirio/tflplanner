@@ -404,6 +404,21 @@ test_that("a card in the place of the template's: it starts with the template's 
     expect_match(html(), "data-id=\"y_scale\"", fixed = TRUE)
     press(b_card_undo = 1)
     expect_identical(as.numeric(unlist(drawn()$y$breaks)), c(0, 0.5, 1))
+    # its template's card switched off by a field: still a replaced one, and said so
+    p <- rv$p$spec
+    o <- p$outputs[[fc$KM]]
+    o$content <- list(tflspec::tfl_item("add_censor_mark", list(size = 5)))
+    o$content[[1L]]$id <- "censor"
+    expect_identical(.fig_over(o$content, .fig_base(o, p$study)), 1L)
+    expect_false("censor" %in% names(.fig_base(o, p$study)$off))
+    o$template$args$censor_mark <- FALSE
+    b <- .fig_base(o, p$study)
+    expect_identical(b$off[["censor"]], "add_censor_mark")
+    expect_identical(.fig_over(o$content, b), 1L)
+    expect_length(.fig_added(o$content, b), 0L)
+    it <- list(id = "censor", fn = "add_censor_mark", args = list(size = 5), path = "fig:censor", present = TRUE, over = TRUE)
+    page <- as.character(.fig_cards_ui(list(it), list(NULL), function(x) "c1", b))
+    expect_match(page, "Switched off in the template's fields", fixed = TRUE)
     # no id that the template's figure has not
     press(fig_over_pick = "no_such")
     expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "y_scale")

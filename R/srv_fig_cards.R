@@ -95,7 +95,7 @@
       # (every value is this figure's own: the card's head says it, no field again)
       lapply(c(lapply(own[c(.fig_over(own, fig$base), .fig_added(own, fig$base))], function(it) c(unclass(it), list(present = TRUE))),
                lapply(wait, c, list(present = FALSE))),
-             function(it) c(it, list(over = it$id %in% names(fig$base$tpl), path = paste0("fig:", it$id), arg_from = lapply(it$args, function(v) "own"))))
+             function(it) c(it, list(over = it$id %in% names(c(fig$base$tpl, fig$base$off)), path = paste0("fig:", it$id), arg_from = lapply(it$args, function(v) "own"))))
     }
     fig$rid <- id
     fig$n <- fig$n + 1L

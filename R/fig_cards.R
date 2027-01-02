@@ -64,8 +64,8 @@
 # figure of one plot without a name), `layout` the template's arrangement of
 # its plots (its arguments; NULL: none, or one plot only), `ids` that plot's items' ids, `fns` its functions that one more takes
 # the place of, `once` those that are drawn twice or stop the figure when added
-# again, `tpl` its items the report's can take the place of (functions, by id);
-# NULL where a card cannot be added: the report's content is its own R,
+# again, `tpl` its items the report's can take the place of (functions, by id),
+# `off` those a field of the template has switched off; NULL where a card cannot be added: the report's content is its own R,
 # or its template does not give a plot's items (a function that draws it)
 .fig_base <- function(o, study, part = NULL) {
   if (inherits(o$content, "tfl_r")) return(NULL)
@@ -84,12 +84,16 @@
         (!length(named) && any(kinds %in% "compose"))) return(NULL)
   fns <- vapply(items, function(it) it$fn %||% "", "")
   ids <- .fig_ids(items)
+  # (a card in the place of one that is switched off is still drawn)
+  w <- attr(r, "conditions")
+  w <- if (is.data.frame(w)) w[!w$placed & !is.na(w$id) & !is.na(w$fn), , drop = FALSE]
+  off <- if (NROW(w)) stats::setNames(w$fn, w$id)[vapply(w$fn, .fig_kind, "") %in% .fig_kinds & !w$id %in% ids]
   # (ggplot2's own layers can be laid as often as wanted)
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
-  list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = ids[nzchar(ids)],
+  list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = c(ids[nzchar(ids)], names(off)),
        fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]),
-       tpl = stats::setNames(fns, ids)[nzchar(ids) & kinds %in% .fig_kinds])
+       tpl = stats::setNames(fns, ids)[nzchar(ids) & kinds %in% .fig_kinds], off = off)
 }
 # The template's own item `id`, its arguments filled in for the report `o`: what
 # a card in its place starts with
@@ -190,7 +194,8 @@
 
 # ... those in the place of one of the template's: the same id and function
 .fig_over <- function(content, base) {
-  which(vapply(content %||% list(), function(it) isTRUE(it$id %in% names(base$tpl)) && identical(base$tpl[[it$id]], it$fn), NA))
+  tpl <- c(base$tpl, base$off)
+  which(vapply(content %||% list(), function(it) isTRUE(it$id %in% names(tpl)) && identical(tpl[[it$id]], it$fn), NA))
 }
 
 # an id no other item has: geom_vline_1, geom_vline_2 ...
@@ -270,6 +275,7 @@
       new = identical(it$path, new))
   })
   over <- vapply(items, function(it) isTRUE(it$over), NA)
+  off <- Filter(function(it) it$id %in% names(base$off), items[over])
   sep <- function(label, note) shiny::div(
     class = "rp-card-sep", shiny::tags$span(class = "rp-card-sep-label", t(label)),
     shiny::tags$span(class = "rp-card-sep-note", t(note)))
@@ -284,6 +290,9 @@
     if (!is.null(base$layout)) .fig_parts_ui(base, whole, lang),
     if (any(over)) list(sep("Cards replaced",
                             "The template's fields do not reach them. Remove: the template's again."),
+                        if (length(off)) shiny::p(class = "small text-warning-emphasis mb-1", sprintf(
+                          t("Switched off in the template's fields, but still drawn from the card here: %s."),
+                          paste(vapply(off, function(it) .label_text(.verb_meaning(it$fn), lang) %||% it$fn, ""), collapse = ", "))),
                         cards[over]),
     if (!whole) sep("Cards added", "Laid on the template's figure, in this order."),
     cards[!over], if (!whole) .fig_add_menu(base, lang, had = vapply(items[over], function(it) it$id, "")))

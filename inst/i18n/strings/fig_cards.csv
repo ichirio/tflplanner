@@ -21,3 +21,4 @@
 "Cards replaced","置き換えたカード"
 "The template's fields do not reach them. Remove: the template's again.","テンプレートの欄の値は届きません。「外す」でテンプレートのカードに戻ります。"
 "Replace a card of the template","テンプレートのカードを置き換える"
+"Switched off in the template's fields, but still drawn from the card here: %s.","テンプレートの欄では切ってありますが、ここのカードで図に出ます: %s"
