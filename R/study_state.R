@@ -132,7 +132,7 @@
 
 # missing   no file yet
 # current   untouched, and what tflplanner would write now
-# todo      untouched, still the TODO data part
+# todo      untouched, a part of it not defined yet
 # generated untouched, but the definition has moved on: saving rewrites it
 # unwritten not the definition's, and no program can be written from that
 #           (attribute `why`: the error): the file is of an earlier one
@@ -363,7 +363,8 @@
   # program without a record -- compared with the program made again, as
   # before: the definition's md5 takes in more than the program reads, so
   # a new one does not by itself mean a new program)
-  state <- if (.program_def_current(f, chk, def, .program_def_md5_old(p, id))) .program_state_file(have, chk) else
+  known <- .program_def_current(f, chk, def, .program_def_md5_old(p, id)) && !.program_asks_no_ard(p, id, have)
+  state <- if (known) .program_state_file(have, chk) else
     tryCatch(.program_state_read(f, .program_hash_last(p, id)), error = function(e) structure("unwritten", why = e))
   # (not kept: what stopped it may be mended with the definition the same)
   if (state == "unwritten") return(state)
@@ -381,7 +382,16 @@
 # (the state from the file: edited when its body is not its checksum's)
 .program_state_file <- function(have, chk) {
   if (!.body_intact(have, chk)) return("edited")
-  if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) "todo" else "current"
+  if (.program_todo(have)) "todo" else "current"
+}
+# (whether a program stops because a part of its report is not defined yet:
+# the line tflspec writes for it)
+.program_todo <- function(have) any(grepl("^ *stop\\(\"tflplanner: the .* is still to be written\\.\"\\)", have))
+# (whether a program of before asks for an ARD no program makes: its table has
+# no analyses, so it is not defined yet and its program is written anew)
+.program_asks_no_ard <- function(p, id, have) {
+  any(grepl("The study ARD has no rows for", have, fixed = TRUE)) && !id %in% .ard_report_ids(p) &&
+    is.null(.ard_import_of(p, id))
 }
 .state_cache <- new.env()
 
@@ -402,7 +412,7 @@
              grep("^#  Checksum   :", have, value = TRUE))
   if (!.body_intact(have, chk)) return("edited")
   if (identical(.body_hash(have), last)) {
-    if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) {
+    if (.program_todo(have)) {
       return("todo")
     }
     return("current")

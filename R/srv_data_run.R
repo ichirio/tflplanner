@@ -1207,7 +1207,10 @@
 # none: the state says it failed).  HTML
 .run_why <- function(d, word, t) {
   esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
-  say <- esc(paste0(t(unname(.status_labels[d$status])), .why_text(d$why %||% rep("", nrow(d)), t)))
+  # (a listing has no analyses to miss)
+  label <- .status_labels[d$status]
+  label[d$status %in% "todo" & rep_len(d$type %||% "", nrow(d)) %in% "listing"] <- "Not defined yet"
+  say <- esc(paste0(t(unname(label)), .why_text(d$why %||% rep("", nrow(d)), t)))
   line <- trimws(sub("\n.*", "", ifelse(is.na(d$error), "", d$error)))
   cut <- sprintf('<span class="d-inline-block text-truncate align-bottom" style="max-width: 22em;" title="%s">%s</span>',
                  esc(ifelse(is.na(d$error), "", d$error)), esc(line))

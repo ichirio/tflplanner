@@ -11,7 +11,7 @@
 #' * `no program` -- save the study to write it
 #' * `unsaved` -- the definition changed since the program was written;
 #'   save the study
-#' * `todo` -- the program's data part is still to be written
+#' * `todo` -- the report is not defined yet: a table or a figure with no analyses
 #' * `not run` -- no official run has made the report without error
 #' * `error` -- the latest official run of the report failed, and later than
 #'   its last good run, if any (`log` is that run's log)

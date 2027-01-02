@@ -27,7 +27,7 @@ and when they were made, and a \code{status}:
 \item \verb{no program} -- save the study to write it
 \item \code{unsaved} -- the definition changed since the program was written;
 save the study
-\item \code{todo} -- the program's data part is still to be written
+\item \code{todo} -- the report is not defined yet: a table or a figure with no analyses
 \item \verb{not run} -- no official run has made the report without error
 \item \code{error} -- the latest official run of the report failed, and later than
 its last good run, if any (\code{log} is that run's log)
