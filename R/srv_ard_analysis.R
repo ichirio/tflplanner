@@ -6,6 +6,11 @@
   # first those that look like treatments; variables of the method's kind
   output$ard_an_vars <- shiny::renderUI({
     st_drawn()
+    # (its step closed: after the report's card, card_out().  A field not on
+    # the page yet keeps its value, .form_live())
+    if (!is.null(shiny::isolate(tpl_now())) && !identical(shiny::isolate(input$step), "ard")) {
+      shiny::req(identical(card_out(), shiny::isolate(tpl_now())))
+    }
     # (of the study, the ARD's definitions alone)
     p_ard()
     p <- shiny::isolate(rv$p)

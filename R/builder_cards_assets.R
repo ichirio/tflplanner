@@ -475,6 +475,13 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       var at = head.children('.rp-card-req');
       if (!at.length) at = head.children('.rp-card-title');
       at.after(x.html);
+      // a field's own mark, by argument (a card whose fields say where their
+      // values come from)
+      $.each(x.fields || {}, function(arg, html) {
+        var lab = $('.rp-field[data-field=\\'' + x.card + '__' + arg + '\\'] .rp-field-label').first();
+        lab.children('.rp-badge').remove();
+        lab.children('.rp-label').first().after(html);
+      });
       // the summary line (what the card says when closed)
       if (typeof x.summary === 'string') {
         var sm = head.children('.rp-card-summary');

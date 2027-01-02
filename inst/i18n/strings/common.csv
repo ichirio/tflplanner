@@ -1573,6 +1573,7 @@
 "A scale a panel, in the panels' order, !r NULL for a panel of the plot's own: [!r NULL, {fn: scale_y_continuous, args: {trans: reverse}}] (written list(NULL, scale_y_continuous(trans = ""reverse""))); or !r for scales by a condition (a formula).","パネルごとに 1 つのスケールをパネルの順に並べる。プロットのデフォルトのスケールのパネルは !r NULL：[!r NULL, {fn: scale_y_continuous, args: {trans: reverse}}]（list(NULL, scale_y_continuous(trans = ""reverse"")) と書く）。条件（式）で指定するスケールは !r で書く。"
 "{fn: unit, args: {x: 8, units: pt}}.","{fn: unit, args: {x: 8, units: pt}}。"
 "The plots by name, in order ([km, risk], written wrap_plots(p_km, p_risk)); by a design's letters, {A: km, B: risk} with design: AAB (written A = p_km, B = p_risk); or one list of plots by its name.","プロットを名前で順に指定（[km, risk]、wrap_plots(p_km, p_risk) と書く）。または design の文字で指定（{A: km, B: risk} と design: AAB、A = p_km, B = p_risk と書く）。プロットのリストを 1 つ、名前で指定することもできる。"
+"keep: each plot has its own legend where its theme puts it; collect: one legend for all, at the right of the figure, which makes the plots narrower.","keep：凡例をプロットごとに、それぞれのテーマの位置に置く。collect：凡例を 1 つにまとめて図の右に置く。その分、プロットの幅は狭くなる。"
 "The plot left out of the alignment, by its name.","配置から外すプロット（名前で指定）。"
 "The facet passes them; a SPEC names the labeller without it.","facet が渡す。SPEC ではこれを書かずに labeller の名前だけを書く。"
 "The lines' and the text's colour.","線と文字の色。"
