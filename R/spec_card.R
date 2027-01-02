@@ -151,7 +151,9 @@ spec_card_defs <- function(fn) {
     fo <- setdiff(fo, key)
     fo <- append(fo, key, after = match("...", fo))
   }
-  sch$formals <- setdiff(unique(c(fo, names(sch$args))), c("plan", ".plan", "..."))
+  # (a layer's needed aesthetics first: without them nothing is drawn)
+  fo <- unique(c(intersect(as.character(sch$aes_required), names(sch$args)), fo, names(sch$args)))
+  sch$formals <- setdiff(fo, c("plan", ".plan", "..."))
   # (no argument is read only: normalize_ard()'s hierarchy is a field too,
   # marked the ARD's while it says the same, warned when it does not)
   sch$fixed <- character()

@@ -14,12 +14,27 @@ test_that("the functions found, by name and by meaning in both languages", {
   expect_true(all(.fig_usual %in% .fig_fns()$fn))
   expect_false(any(c("plan_cells", "rtfplot", "wrap_plots", "ggsurvfit") %in% .fig_fns()$fn))
   expect_identical(.fig_find("vline")[1L], "geom_vline")
+  expect_identical(.fig_find("xintercept")[1L], "geom_vline")
   expect_identical(.fig_find("point")[1L], "geom_point")
   expect_true("geom_vline" %in% .fig_find("vertical line"))
   expect_true("geom_vline" %in% .fig_find("\u5782\u76f4"))
   expect_identical(.fig_find("  "), character())
   expect_match(as.character(.fig_hits_ui("geom")), "more: type more", fixed = TRUE)
   expect_match(as.character(.fig_hits_ui("zzz")), "None found", fixed = TRUE)
+  # by an argument's label: the axes first, whose main arguments these are
+  for (x in c("\u76ee\u76db", "tick", "breaks")) expect_identical(.fig_find(x)[1:2], c("scale_x_continuous", "scale_y_continuous"))
+  expect_true("annotation_logticks" %in% .fig_find("\u76ee\u76db"))
+  # what the template has and can have only once: said, not offered
+  risk <- as.character(.fig_hits_ui("risktable", once = c("add_risktable", "add_risktable_strata_symbol")))
+  expect_match(risk, "has it already: add_risktable()", fixed = TRUE)
+  expect_no_match(risk, "data-fn", fixed = TRUE)
+})
+
+test_that("a layer's needed aesthetics are the first fields of its card", {
+  first <- function(fn) spec_card_fields(fn)$name[1L]
+  expect_identical(first("geom_vline"), "xintercept")
+  expect_identical(first("geom_hline"), "yintercept")
+  expect_identical(spec_card_fields("geom_abline")$name[1:2], c("slope", "intercept"))
 })
 
 test_that("items put, moved and named; what a card does not show stays", {
@@ -60,6 +75,9 @@ test_that("cards are added, written once filled, moved, removed and put back", {
     html <- function() output$fig_cards_form$html
     first <- html()
     expect_match(first, "rp-fig-cards", fixed = TRUE)
+    # of the template's functions, those one more takes the place of; no second table or mark
+    expect_match(first, "data-fn=\"scale_x_continuous\"", fixed = TRUE)
+    expect_no_match(first, "data-fn=\"(add_risktable|tfl_km_summary|add_censor_mark)\"")
     card <- function(path) {
       m <- regmatches(html(), regexpr(sprintf("id=\"g[0-9]+_card_%s\"", gsub("[^A-Za-z0-9_]", "_", path)), html()))
       sub("^id=\"(.*)\"$", "\\1", m)

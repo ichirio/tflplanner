@@ -54,7 +54,10 @@
     fig$just_added <- NULL
     .fig_cards_ui(fig$items, bodies, cid, fig$base, new, lang)
   })
-  output$fig_add_hits <- shiny::renderUI(.fig_hits_ui(input$fig_add_find, lang))
+  output$fig_add_hits <- shiny::renderUI({
+    fig_drawn()
+    .fig_hits_ui(input$fig_add_find, fig$base$once, lang)
+  })
 
   # the report's content written by this screen (`redraw`: the cards again)
   fig_write <- function(content, redraw = TRUE) {
