@@ -159,6 +159,9 @@ test_that("a file a program sources from another folder of the study counts", {
 })
 
 test_that("a template argument's edit works out that report's row alone; a change outside, every row", {
+  # (covr writes what each process ran into the library: the package counts as
+  # changed then, and what was kept is rightly made again)
+  skip_on_covr()
   home <- local_home()
   st <- suppressMessages(tflplanner::create_sample_study(run = FALSE, home = home))
   all <- st$planner$outputs$output_id
@@ -197,6 +200,9 @@ test_that("a template argument's edit works out that report's row alone; a chang
 })
 
 test_that("another package, code option or catalog works out every row", {
+  # (covr writes what each process ran into the library: the package counts as
+  # changed then, and what was kept is rightly made again)
+  skip_on_covr()
   home <- local_home()
   s <- sample_study_copy(home)
   m <- .report_marks_next(s)

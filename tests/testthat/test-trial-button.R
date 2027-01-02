@@ -249,7 +249,7 @@ test_that("a program that stops: the step it stopped in is named, with its log",
   s <- open_study(id)
   user <- file.path(s$path, "programs", "study_user.R")
   was <- if (file.exists(user)) readLines(user)
-  withr::defer(if (is.null(was)) unlink(user) else writeLines(was, user))
+  withr::defer(if (is.null(was)) unlink(user) else if (dir.exists(dirname(user))) writeLines(was, user))
   # (the study's own code, stopping in a trial's folder only: in the table's
   # content, then before any step)
   writeLines(c(was, "if (grepl(\"/trial/\", getwd(), fixed = TRUE)) plan_labels <- function(...) stop(\"no such column\")"), user)
@@ -644,6 +644,26 @@ test_that("one press works out this report only, each thing once, and draws no c
     expect_identical(asked$writes, 1L)
     expect_identical(as.character(output$tpl_card$html), card)
     expect_identical(unique(unlist(asked$ids, use.names = FALSE)), "T-14-1-3")
+  })
+})
+
+test_that("a new table without an ARD: the first press makes the RTF from the cards it shows", {
+  id <- sample_for_add()
+  tb_clean(id)
+  s <- open_study(id)
+  o <- .spec_output(s$planner, "T-14-1-3")
+  o["content"] <- list(list())
+  s$planner <- .spec_set_report(s$planner, "T-14-1-3", o)
+  # (a report that stops, saved as it is)
+  s <- suppressWarnings(suppressMessages(save_study(s)))
+  tb_forget_ard(s, "T-14-1-3")
+  shiny::testServer(server_for(id), {
+    session$setInputs(target = "T-14-1-3", nav = "make", step = "content", content_nav = "content", table_nav = "builder")
+    expect_length(.spec_output(session$userData$rv$p, "T-14-1-3")$content, 0L)
+    x <- tb_press(session, s, "T-14-1-3", 1)
+    expect_identical(x$state, "done")
+    expect_true("table_plan" %in% .content_fns(.spec_output(session$userData$rv$p, "T-14-1-3")$content))
+    expect_no_match(tb_text(output$trial_line), "Changed since", fixed = TRUE)
   })
 })
 

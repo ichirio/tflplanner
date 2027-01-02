@@ -166,6 +166,10 @@
     trial_after(list(id = id, step = "preview", n = n, path = rv$study$path,
                      study = current_study()), 0.05)
   })
+  # (a definition that cannot be printed has no stamp: the run's start reads
+  # it again and says the error on the trial's line)
+  # safe: the error is said by the run's start
+  stamp_of <- function(x) tryCatch(.trial_stamp(x$study, x$id), error = function(e) NULL)
   trial_step <- function(x) {
     # (a later press of the report takes the earlier one's place)
     if (x$n != trial_presses[[x$id]]) return()
@@ -173,10 +177,7 @@
     if (!identical(x$path, rv$study$path)) return(set_job(x$id, NULL))
     if (identical(x$step, "preview")) {
       if (!identical(x$id, current())) return(set_job(x$id, NULL))
-      # (a definition that cannot be printed has no stamp: the run's start reads
-      # it again and says the error on the trial's line)
-      # safe: the error is said by the run's start
-      x$stamp <- tryCatch(.trial_stamp(x$study, x$id), error = function(e) NULL)
+      x$stamp <- stamp_of(x)
       pv <- tryCatch(trial_preview(x$id), error = function(e) {
         notify(.error_text(e, t), "error")
         list(ok = FALSE)
@@ -191,6 +192,13 @@
     # (a table's pane says its own error: no RTF from a preview with one)
     if (identical(x$id, current()) && identical(report_kind(), "table") && !is.null(preview()$error)) {
       return(set_job(x$id, "failed"))
+    }
+    # (a new table's first cards are drawn from the ARD this press made: the run
+    # has them too, as the screen and the preview have)
+    if (!is.null(held$p) && identical(x$study$planner, held$before)) {
+      # safe: the run's own copy gets the whole planner the screen shows; no row is written
+      x$study$planner <- held$p
+      x$stamp <- stamp_of(x)
     }
     # (the programs' texts take seconds: made behind, the run started when
     # they are there)
