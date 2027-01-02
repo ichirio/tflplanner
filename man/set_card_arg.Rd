@@ -5,25 +5,29 @@
 \alias{add_card}
 \title{Set an argument of a card, or add a card}
 \usage{
-set_card_arg(x, output_id, fn, arg, value, k = 1L)
+set_card_arg(x, output_id, fn, arg, value, k = 1L, plot = NULL)
 
-add_card(x, output_id, fn, args = list())
+add_card(x, output_id, fn, args = list(), plot = NULL)
 }
 \arguments{
 \item{x}{A \code{tflplanner}.}
 
 \item{output_id}{A report.}
 
-\item{fn}{The card's function (\code{"plan_cells"} ...).}
+\item{fn}{The card's function (\code{"plan_cells"}, \code{"geom_vline"} ...).}
 
 \item{arg}{The argument.}
 
 \item{value}{The value; \code{NULL}, \code{NA} or \code{""} takes the argument away (the
-function's default).}
+function's default; for the arrangement's \code{plots}, the template's).}
 
-\item{k}{Which call of \code{fn}, where the plan has more than one.  \code{add_card()}
-writes the first call: a function the plan has already takes the
-arguments given.}
+\item{k}{Which call of \code{fn}, where there is more than one: of a table's
+plan, or of the report's own cards on a figure's plot.  On a table,
+\code{add_card()} writes the first call: a function the plan has already takes
+the arguments given.  On a figure it adds one more card.}
+
+\item{plot}{For a figure whose template has several named plots: the one
+the card is on (\code{NULL}: the first).}
 
 \item{args}{For \code{add_card()}: a named list of arguments.}
 }
@@ -31,13 +35,20 @@ arguments given.}
 The \code{tflplanner}.
 }
 \description{
-The same as the card of a table in the report tab: \code{set_card_arg()} sets
-one argument of a card (a call of the report's table plan, \code{plan_cells}
+The same as the cards of a table or a figure in the report tab:
+\code{set_card_arg()} sets one argument of a card (a call of a table's plan,
+\code{plan_cells} ...; a function a report adds to its figure, \code{geom_vline}
 ...), \code{add_card()} adds a card.  A value the argument's definition does
 not accept (a word that is not one of its choices, text for a number) is
 an error that says what the argument takes; R code (\code{\link[tflspec:tfl_r]{tflspec::tfl_r()}}),
 \code{NULL}, \code{NA} and a blank are never one.  The edit is in the planner as it
 is open; \code{\link[=save_study]{save_study()}} writes it.
+}
+\details{
+A figure's cards are the report's own, after its template's.  A new one
+starts as on the screen (\code{geom_vline} dashed), and is refused while it
+lacks what it needs (the line's place).  The arrangement of a figure's
+plots is set by \code{set_card_arg()} with \code{fn = "wrap_plots"}.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
