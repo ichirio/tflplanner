@@ -119,7 +119,9 @@ test_that("a table without data code starts from the company's template", {
   suppressMessages(setup_tflplanner(standards = f))
   p <- add_output(new_planner(), "T1")
   code <- data_lines(p, "T1")
-  expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
+  # (with no analysis there are no results to read: the program says so, and keeps the template's lines)
+  expect_false(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
+  expect_true(any(grepl("is still to be written", code, fixed = TRUE)))
   expect_true(any(grepl("acme_rework(data)", code, fixed = TRUE)))
   # a template saved with the former name is read with the new one
   expect_true(any(grepl("data <- normalize_ard(ard)", code, fixed = TRUE)))

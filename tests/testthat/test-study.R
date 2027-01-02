@@ -150,7 +150,8 @@ test_that("saving writes the programs from the definition, an edited one too", {
   s0 <- save_study(s)
   expect_true(all(s0$files$status == "unchanged"))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  # (tables of the definition only: none has analyses yet)
+  expect_equal(study_status(s)$program_state, rep("todo", 5))
 
   # an untouched program follows the definition
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
@@ -211,19 +212,19 @@ test_that("a program's state is read from its file and its record: no program ma
     .code_hash_rec$rec <- NULL
   }
   fresh()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, rep("todo", 5))
   expect_identical(made, character())
   # one report's definition changed: it is the one written; once saved,
   # every state is read from the records again
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
   fresh()
-  expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
+  expect_equal(study_status(s)$program_state, c("generated", rep("todo", 4)))
   s <- save_study(s)
   expect_equal(s$files$status[basename(s$files$file) == "DM.R"], "written")
   expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file) & basename(s$files$file) != "DM.R"] == "unchanged"))
   fresh()
   made <- character()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, c("current", rep("todo", 4)))
   expect_identical(made, character())
   # a hand edit is still an edit
   writeLines(c(readLines(f), "# mine"), f)
@@ -235,7 +236,7 @@ test_that("a program's state is read from its file and its record: no program ma
   old <- lapply(list.files(dirname(f), "[.]R$", full.names = TRUE), tools::md5sum)
   unlink(defs)
   fresh()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, c("current", rep("todo", 4)))
   s <- save_study(s)
   expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file)] == "unchanged"))
   expect_true(file.exists(defs))
