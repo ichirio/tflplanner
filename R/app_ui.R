@@ -654,7 +654,7 @@ app_ui <- function(lang = "en") {
                    shiny::uiOutput("lf_cols_box"))),
       shiny::conditionalPanel(
         "output.report_kind == 'figure'",
-        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))))
+        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"), shiny::uiOutput("fig_cards_form"))))
 
   step_page <- shiny::div(
     class = "mt-2 rp-fold-scope", `data-fold-stage` = "page",
@@ -822,7 +822,7 @@ app_ui <- function(lang = "en") {
                             shiny::tags$style(shiny::HTML(.none_css)),
                             shiny::tags$script(shiny::HTML(.none_js)),
                             shiny::tags$script(shiny::HTML(.tpl_columns_js)),
-                            shiny::tags$style(shiny::HTML(.builder_content_css)),
+                            shiny::tags$style(shiny::HTML(paste0(.builder_content_css, .fig_cards_css))),
                             shiny::tags$script(shiny::HTML(.builder_content_js)),
                             shiny::tags$style(shiny::HTML(.study_section_css)),
                             shiny::tags$script(shiny::HTML(.study_section_js)),
