@@ -31,7 +31,7 @@
   shiny::div(
     class = "form-check",
     shiny::tags$input(type = "checkbox", class = "form-check-input", id = id, checked = if (on) NA, disabled = if (always) NA),
-    shiny::tags$label(class = "form-check-label fw-bold", `for` = id, name),
+    shiny::tags$label(class = "form-check-label fw-bold ms-1", `for` = id, name),
     ...)
 }
 
