@@ -113,7 +113,7 @@ study_codelists <- function(x) {
 # The study's lists each report's program looked for when it was last made, by
 # report in the TOC's order (.program_lists(); NULL: not made yet)
 .scl_asked <- function(p) {
-  ids <- p$outputs$output_id
+  ids <- intersect(.toc_ids(p$spec$study$toc$outputs), names(p$spec$outputs))
   asked <- function() lapply(stats::setNames(nm = ids), function(id) .program_lists(p, id))
   if (is.null(p$spec$study$dir)) return(lapply(stats::setNames(nm = ids), function(id) NULL))
   .with_study_context(p$spec$study$dir, asked())
@@ -152,12 +152,15 @@ study_codelists <- function(x) {
 
 # The list `name` set to the screen's rows: value, label, and `was`, the value a
 # row had (or has already, when the page was not told yet): a value written
-# otherwise keeps its colours and shapes
+# otherwise keeps its colours and shapes.  The rows the list has already: the
+# planner as it is (a series' list does not become one the study changed)
 .scl_set_rows <- function(p, name, x) {
   rows <- x[c("value", "label")]
   cl <- p$spec$study$codelists
   if (name %in% names(cl)) {
     have <- .study_codelist_shown(cl, name)
+    said <- list(value = rows$value, label = ifelse(nzchar(trimws(rows$label)), rows$label, rows$value))
+    if (identical(said, lapply(as.list(have[c("value", "label")]), as.character))) return(p)
     for (k in intersect(.sheet_optional("codelists"), names(have))) rows[[k]] <- have[[k]][match(ifelse(x$was %in% have$value, x$was, x$value), have$value)]
   }
   set_study_codelist(p, name, rows)

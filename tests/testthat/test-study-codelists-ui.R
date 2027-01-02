@@ -161,6 +161,8 @@ test_that("a value a report picks stays, the rest of the change is taken", {
       session$flushReact()
       scl_send(session, output, scl_page_rows(rv$p, "RACE")[-k, ])
       expect_identical(study_codelist(rv$p, "RACE")$value, v)
+      # (nothing of it changed, so nothing is written)
+      expect_identical(rv$p$spec$study, p2$spec$study)
       expect_identical(lengths(regmatches(output$scl_rows$html, gregexpr("stays in the list", output$scl_rows$html, fixed = TRUE))), length(k))
     }
     o$codelists <- list(RACE = list(list = "RACE", codes = v[2L]))
@@ -182,6 +184,8 @@ test_that("a value written otherwise keeps its colour", {
   x$value[1L] <- "FEMALE"
   p <- .scl_set_rows(p, "SEX", x[2:1, ])
   expect_identical(.study_codelist_shown(p$spec$study$codelists, "SEX")$colour, c("blue", "red"))
+  # (the rows it has already: nothing is written)
+  expect_identical(.scl_set_rows(p, "SEX", x[2:1, ]), p)
   # (the next edit sent before the page knew the first was taken)
   p <- .scl_set_rows(p, "SEX", x[2:1, ])
   expect_identical(.study_codelist_shown(p$spec$study$codelists, "SEX")$colour, c("blue", "red"))
