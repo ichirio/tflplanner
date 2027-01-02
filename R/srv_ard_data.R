@@ -70,10 +70,11 @@
   adata_unfinished <- function() if (!is.null(adata_form_ui())) adata_drv$unfinished()
   # (what is typed and in no part of the study: a column being made, an added
   # analysis not in the report yet, R/srv_analysis_card.R; and both let go)
-  typed_unfinished <- function() c(adata_unfinished(), acard_unfinished())
+  typed_unfinished <- function() c(adata_unfinished(), acard_unfinished(), fig_unfinished())
   typed_drop <- function() {
     adata_drv$drop()
     acard_drop()
+    fig_drop()
   }
   adata_derive_now <- function() {
     v <- adata_drv$text()
@@ -1382,6 +1383,7 @@
     if (length(leaving_loses())) notify(leaving_words(then = t("Another report is open now: what you typed there is gone.")), "warning")
     adata_close()
     acard_drop()
+    fig_drop()
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
   output$ard_code <- shiny::renderText({
     shiny::req(has_study())

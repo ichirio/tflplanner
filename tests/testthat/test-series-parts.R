@@ -46,6 +46,10 @@ sp_reports <- list(
 test_that("a company's series: its programs, its checks and the AI's texts have nothing of the shipped one", {
   skip_on_cran()
   local_home()
+  # (tflspec's series folder follows this home, whatever an earlier test of the
+  # worker left in the option; local_home() puts the option back)
+  options(tflspec.series_dir = NULL)
+  .tflspec_home_options()
   sp_series()
   s <- suppressMessages(create_study("ACME-1", series = "acme_v1"))
   dir.create(file.path(s$path, "spec", "outputs"), showWarnings = FALSE)

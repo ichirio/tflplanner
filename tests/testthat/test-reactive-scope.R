@@ -9,6 +9,9 @@
 skip_on_cran()
 
 test_that("a table's cell edited: the ARD state and the report list are not worked out again", {
+  # (covr writes what each process ran into the library: the package counts as
+  # changed then, and what was kept is rightly made again)
+  skip_on_covr()
   local_home()
   p <- with_plan(add_output(new_planner(), "T1", type = "table", description = "one"), "T1")
   p <- add_output(p, "T2", type = "table", description = "two")

@@ -781,14 +781,19 @@
   shiny::observeEvent(input$b_card_r, {
     it <- .builder_item_at(bform$items, input$b_card_r$path)
     shiny::req(!is.null(it), isTRUE(it$present) || isTRUE(it$added))
+    card_r_open(it)
+  })
+  # (`it$write`, `it$id_of`: a card that is not the table's, a figure's:
+  # what writes its arguments, and its report)
+  card_r_open <- function(it) {
     bform$r_item <- it
     bform$r_seen <- NULL
     shiny::showModal(r_dialog(it, args_to_r(it$fn, it$args)))
-  })
+  }
   shiny::observeEvent(input$b_r_no, shiny::removeModal())
   shiny::observeEvent(input$b_r_ok, {
     it <- bform$r_item
-    shiny::req(!is.null(it), identical(bform$id, bcur()))
+    shiny::req(!is.null(it), identical(it$id_of %||% bform$id, bcur()))
     txt <- input$b_r_text %||% ""
     args <- tryCatch(args_from_r(it$fn, txt), error = function(e) {
       notify(.error_text(e, t), "error")
@@ -806,6 +811,7 @@
     args <- .args_plain(args)
     shiny::removeModal()
     if (.args_same_r(it$fn, args, it$args %||% list())) return()
+    if (is.function(it$write)) return(it$write(args))
     k <- if (grepl("#", it$path, fixed = TRUE)) as.integer(sub("^.*#", "", it$path)) else 1L
     p2 <- guarded(card_write(rv$p, bform$id, it, args))
     if (is.null(p2)) return()
@@ -932,8 +938,10 @@
   bform_problems <- list()
   # (the card's id in the form drawn, as its fields have it)
   field_card <- function(path) paste0("b", bform$n, "_card_", gsub("[^A-Za-z0-9_]", "_", path))
-  field_problems <- function(path, probs) {
-    fid <- function(a) paste0(field_card(path), "__", a)
+  field_problems <- function(path, probs) card_problems(path, probs, field_card(path))
+  # (`card`: the card's id on the page)
+  card_problems <- function(path, probs, card) {
+    fid <- function(a) paste0(card, "__", a)
     for (a in setdiff(names(bform_problems[[path]]), names(probs))) {
       session$sendCustomMessage("rp-field-problem", list(id = fid(a), msg = NULL))
     }
@@ -945,7 +953,7 @@
     invisible()
   }
   shiny::observeEvent(rv$bver, {
-    for (path in names(bform_problems)) {
+    for (path in grep("^fig:", names(bform_problems), value = TRUE, invert = TRUE)) {
       probs <- bform_problems[[path]]
       session$onFlushed(function() {
         for (a in names(probs)) {
@@ -1111,12 +1119,15 @@
       rv$btouched <- TRUE
     }
     bform$undo <- undo
-    shiny::showNotification(
-      shiny::span(sprintf(t("The card %s was removed."), it$fn), " ",
-                  shiny::actionLink("b_card_undo", t("Undo"))),
-      duration = 5, id = "b_card_undo_note")
+    card_removed(it$fn)
     rv$bver <- rv$bver + 1L
   })
+  card_removed <- function(fn) {
+    shiny::showNotification(
+      shiny::span(sprintf(t("The card %s was removed."), fn), " ",
+                  shiny::actionLink("b_card_undo", t("Undo"))),
+      duration = 5, id = "b_card_undo_note")
+  }
   shiny::observeEvent(input$b_card_undo, {
     u <- bform$undo
     bform$undo <- NULL
