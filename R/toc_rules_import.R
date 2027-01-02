@@ -16,7 +16,8 @@
 #' wrong (`toc_problems()`).  Nothing is written.
 #'
 #' `toc_import_spec()` gives the reports as [tflspec::tfl_read_toc()] gives
-#' a TOC, for [toc_changes()] and [toc_apply()].
+#' a TOC, for [toc_changes()] and [toc_apply()], with the names of the
+#' templates a `template` column gives ([toc_rules()]).
 #'
 #' What the user chose in the dialog (`choices`), else what the study's
 #' profile remembers (`profile`), wins over what is found: `rule_set`,
@@ -443,7 +444,8 @@ print.toc_import <- function(x, ...) {
 #' @return `toc_import_spec()`: what [tflspec::tfl_read_toc()] returns for
 #'   the reports (a table spec with the report sheets and their
 #'   attributes); `attr(, "guessed")` the reports whose type no type
-#'   column said (read from the id or the title: to check).
+#'   column said (read from the id or the title: to check);
+#'   `attr(, "templates")` the template names given, named by report.
 #' @noRd
 toc_import_spec <- function(x) {
   f <- .toc_spec_frame(x)
@@ -463,6 +465,7 @@ toc_import_spec <- function(x) {
   }
   r <- x$reports
   attr(sp, "guessed") <- r$output_id[is.na(r$type_column)]
+  attr(sp, "templates") <- stats::setNames(r$template, r$output_id)[!is.na(r$template)]
   sp
 }
 

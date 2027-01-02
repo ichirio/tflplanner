@@ -15,11 +15,14 @@ test_that("spec: 2-4-1-6 (tfl_dev 02-plan): the study's templates are read ahead
   formals(srv)["start"] <- list(open_study("S1"))
   shiny::testServer(srv, {
     session$flushReact()
-    # (read one a tick: run until none is left)
-    for (i in seq_len(500L)) if (!later::run_now(0.2)) break
     dir <- rv$study$path
     nm <- .tpl_series_templates(.tpl_copied_lister(dir), dir)$name
     expect_gt(length(nm), 0L)
+    # (read one a tick, beginning 0.3 s after the study opened: run until all
+    # are there -- not until a pause, the beginning is one)
+    read <- function() vapply(nm, function(n) any(startsWith(ls(.arg_defs_cache), paste0("template:", n, "@", dir, "@"))), NA)
+    until <- Sys.time() + 120
+    while (!all(read()) && Sys.time() < until) later::run_now(0.5)
     heads <- ls(.tpl_head_cache)
     defs <- ls(.arg_defs_cache)
     for (n in nm) {

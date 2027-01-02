@@ -1671,3 +1671,4 @@
 "The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. It may have been changed after the study was prepared; it is kept as it was in %s. Look at the new one before you send.","AI に渡すデータの要約（ai/adam_summary.md）をデータから作り直しました。前のバージョンの要約には、被験者 1 人だけの値が載っていることがあるためです。前の要約は、準備のあとに変更された可能性があります。前の内容は %s に残してあります。送る前に、新しい要約を確かめてください。"
 "The data summary for the AI (ai/adam_summary.md) was made again from the data: the one of the earlier version may list values of single subjects. The old one is in %s.","AI に渡すデータの要約（ai/adam_summary.md）をデータから作り直しました。前のバージョンの要約には、被験者 1 人だけの値が載っていることがあるためです。前の要約は %s に残してあります。"
 "Files that could not be read: %s.","読めなかったファイル: %s。"
+"The study is not saved: what changed in its reports is on this screen only. Save it.","試験は保存されていません。帳票の変更はこの画面にあるだけです。保存してください。"

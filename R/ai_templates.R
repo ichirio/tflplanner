@@ -627,8 +627,16 @@
   tt$name[utils::head(o, n)]
 }
 
+# The template a report's file in the study names (NULL: none yet)
+.ai_report_template <- function(id, study_dir) {
+  if (is.null(study_dir)) return(NULL)
+  f <- file.path(tflspec::.spec_dir(study_dir), "outputs", paste0(id, ".yml"))
+  if (file.exists(f)) .ai_answer_template(tflspec::tfl_read_output(f), study_dir)$name
+}
+
 # The lines an agent's request starts its message with: its instructions'
-# file, its header, the templates' file and the likely ones
+# file, its header, the templates' file and the likely ones (a report whose
+# file names its template: that one)
 .ai_files_lines <- function(task, header, ctx) {
   # each report's title (a figure: its own; a request of shell sheets: its
   # reports' TOC titles)
@@ -637,6 +645,8 @@
     data.frame(output_id = ctx$output_id %||% ctx$outputs %||% NA_character_,
                title = paste(ctx$titles, collapse = " "), stringsAsFactors = FALSE)
   likely <- if (isTRUE(ctx$ai_templates)) vapply(seq_len(nrow(t)), function(i) {
+    has <- .ai_report_template(t$output_id[i], ctx$study_dir)
+    if (!is.null(has)) return(sprintf("`%s` (the report's: use this one)", has))
     x <- .ai_templates_likely(if (is.na(t$title[i])) "" else t$title[i], task,
                               study_dir = ctx$study_dir)
     if (length(x)) paste(sprintf("`%s`", x), collapse = ", ") else "none from its title"

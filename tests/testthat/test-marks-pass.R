@@ -84,3 +84,43 @@ test_that("reports with no ARD are no error of a pass: it is kept, and an edit o
   expect_identical(asked, "T1")
   expect_false(is.null(now$files))
 })
+
+test_that("a run's record that does not read: an edit looks at that file alone and makes one row, however many reports", {
+  skip_on_cran()
+  looks <- character()
+  made <- list()
+  look <- .record_look
+  rows <- .report_marks_rows
+  testthat::local_mocked_bindings(
+    .record_look = function(f) {
+      looks <<- c(looks, f)
+      look(f)
+    },
+    .report_marks_rows = function(study, ids, ard) {
+      made <<- c(made, list(ids))
+      rows(study, ids, ard)
+    })
+  n_looks <- vapply(c(8L, 37L), function(n) {
+    local_home()
+    ids <- sprintf("T%02d", seq_len(n))
+    p <- new_planner()
+    for (i in ids) p <- add_output(p, i, process_code = "x <- 1")
+    s <- new_study(paste0("MP", n), planner = p)
+    t0 <- Sys.time() + 600
+    for (k in seq_len(n)) fake_run(s$path, sprintf("20260101_1000%02d_one", k), "tfl", ids[k], finished = t0 - 100 + k)
+    f <- file.path(s$path, "runs", sprintf("20260101_1000%02d_one", n), "run.csv")
+    writeLines(character(), f)
+    was <- suppressMessages(.report_marks_next(s))
+    expect_identical(was$d$state, rep("not known", n))
+    looks <<- character()
+    made <<- list()
+    # (the pass after the first "not known")
+    s$planner <- .set_report_label(s$planner, "T01", "Another title")
+    .report_marks_next(s, was = was)
+    expect_identical(made, list("T01"))
+    expect_identical(basename(dirname(unique(looks))), basename(dirname(f)))
+    length(looks)
+  }, 0L)
+  expect_identical(n_looks[1L], n_looks[2L])
+  expect_lte(n_looks[1L], 4L)
+})
