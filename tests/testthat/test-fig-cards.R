@@ -424,3 +424,30 @@ test_that("a card in the place of the template's: it starts with the template's 
     expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "y_scale")
   })
 })
+
+test_that("a template's card inside a named plot is replaced in that plot; a switched off one is not offered", {
+  skip_on_cran()
+  fc <- fc_study(plots = TRUE)
+  # (by report: the plot's own card, one of its table of numbers)
+  for (k in list(c(fc$BOX, "boxes", "n_text"), c(fc$TREND, "line", "n_text"), c(fc$SCATTER, "points"))) {
+    shiny::testServer(server_for(fc$study$meta$study_id), {
+      rv <- session$userData$rv
+      press <- function(...) suppressWarnings(suppressMessages(session$setInputs(...)))
+      html <- function() output$fig_cards_form$html
+      drawn <- function() suppressWarnings(.resolved_last(rv$p$spec$outputs[[k[1L]]], rv$p$spec$study))$content
+      press(nav = "make", target = k[1L], step = "data", content_nav = "content")
+      was <- drawn()
+      for (id in k[-1L]) {
+        if (startsWith(id, "n_")) press(fig_part = "n_plot")
+        expect_match(html(), paste0("data-id=\"", id, "\""), fixed = TRUE)
+        expect_no_match(html(), "data-id=\"(n_)?colour\"")
+        press(fig_over_pick = id)
+        expect_match(html(), paste0("fig:", id), fixed = TRUE)
+        # the same figure, until a value is changed
+        expect_identical(drawn(), was)
+      }
+      own <- fc_content(rv$p, k[1L])
+      expect_identical(unname(unlist(lapply(own, function(p) .fig_ids(p$items)))), k[-1L])
+    })
+  }
+})

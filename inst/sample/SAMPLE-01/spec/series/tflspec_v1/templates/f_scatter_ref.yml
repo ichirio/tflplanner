@@ -406,42 +406,63 @@ content:
           data: !r "{sp_data}"
           mapping: {x: "{x}", "y": "{y}", colour: "{by}"}
       - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_x_line
         when: "{sp_use_ref_x}"
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_y_line
         when: "{sp_use_ref_y}"
       - geom_abline: {slope: 1, intercept: 0, colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: identity_line
         when: "{identity_line}"
       - geom_point: {mapping: {shape: "{sp_shape_by}"}, size: "{point_size}", alpha: "{point_alpha}"}
+        id: points
       - annotate: {geom: text, x: !r -Inf, "y": !r Inf, label: "{sp_q_top_left}", hjust: -0.1, vjust: 1.5, size: !r 'tfl_num("text_size")'}
+        id: quadrant_top_left
         when: "{sp_use_top_left}"
       - annotate: {geom: text, x: !r Inf, "y": !r Inf, label: "{sp_q_top_right}", hjust: 1.1, vjust: 1.5, size: !r 'tfl_num("text_size")'}
+        id: quadrant_top_right
         when: "{sp_use_top_right}"
       - annotate: {geom: text, x: !r -Inf, "y": !r -Inf, label: "{sp_q_bottom_left}", hjust: -0.1, vjust: -0.5, size: !r 'tfl_num("text_size")'}
+        id: quadrant_bottom_left
         when: "{sp_use_bottom_left}"
       - annotate: {geom: text, x: !r Inf, "y": !r -Inf, label: "{sp_q_bottom_right}", hjust: 1.1, vjust: -0.5, size: !r 'tfl_num("text_size")'}
+        id: quadrant_bottom_right
         when: "{sp_use_bottom_right}"
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        id: palette_colour
         when: "{use_palette}"
       # (the groups as the points have them, tfl_scatter_points()'s order: the data's)
       - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'suppressWarnings({sp_data})[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+        id: colour
         when: "{use_colours}"
       - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'suppressWarnings({sp_data})[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+        id: shape
         when: "{sp_use_shapes}"
       - scale_x_log10: "{log_x_item}"
+        id: x_log
       - scale_y_log10: "{log_y_item}"
+        id: y_log
       - scale_x_continuous: {breaks: "{sp_x_ticks}"}
+        id: x_scale
         when: "{sp_use_x_ticks}"
       - scale_y_continuous: {breaks: "{sp_y_ticks}"}
+        id: y_scale
         when: "{sp_use_y_ticks}"
       - facet_wrap: {facets: !r "{sp_facets}", ncol: "{facet_ncol}"}
+        id: facet
         when: "{sp_use_facet}"
       - coord_cartesian: {xlim: !r "{sp_x_range}", ylim: !r "{sp_y_range}"}
+        id: coord
         when: "{sp_use_range}"
       - coord_fixed: {ratio: 1, xlim: !r "{sp_lim}", ylim: !r "{sp_lim}"}
+        id: coord_equal
         when: "{sp_equal}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{sp_shape_title}"}
+        id: labels
       - theme_tfl: {}
+        id: theme_tfl
       - theme: {legend.position: "{legend_position}"}
+        id: legend
   - rtfplot: {render_dpi: 300}
     id: render
 page:

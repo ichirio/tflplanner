@@ -501,50 +501,77 @@ content:
           data: !r "{tr_data}"
           mapping: {x: !r "{tr_x}", "y": "{estimate}", colour: "{by}", shape: "{tr_shape_by}", linetype: "{tr_linetype_by}", group: "{by}"}
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_y_line
         when: "{tr_use_ref}"
       - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_x_line
         when: "{tr_use_ref_x}"
       - geom_ribbon: {mapping: {ymin: "{lower}", ymax: "{upper}", fill: "{by}"}, alpha: !r 'tfl_num("band_alpha", "trend")', colour: !r NA, position: !r "{tr_dodge}"}
+        id: band
         when: {interval: ribbon}
       - geom_line: {position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
+        id: line
       - geom_point: {position: !r "{tr_dodge}"}
+        id: points
       - geom_errorbar: {mapping: {ymin: "{lower}", ymax: "{upper}"}, width: !r 'tfl_num("errorbar_width", "trend")', position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
+        id: errorbar
         when: {interval: errorbar}
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        id: palette_colour
         when: "{use_palette}"
       - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+        id: colour
         when: "{use_colours}"
       - scale_fill_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        id: palette_fill
         when: "{tr_band_palette}"
       - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours, fill: true}}, labels: !r "{legend_labels}"}
+        id: fill
         when: "{tr_band_colours}"
       - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+        id: shape
         when: "{tr_use_shapes}"
       - scale_linetype_manual: {values: {fn: tfl_group_keys, args: {x: "{linetypes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: linetypes}}, labels: !r "{legend_labels}"}
+        id: linetype
         when: "{tr_use_linetypes}"
       - scale_y_log10: "{log_y_item}"
+        id: y_log
       - scale_y_continuous: {breaks: "{tr_y_ticks}"}
+        id: y_scale
         when: "{tr_use_y_ticks}"
       - scale_x_continuous: {breaks: "{tr_x_ticks}"}
+        id: x_scale
         when: "{tr_use_x_ticks}"
       - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
+        id: x_labels
         when: "{tr_use_x_labels}"
       - coord_cartesian: {xlim: !r "{tr_x_range}", ylim: !r "{tr_y_range}"}
+        id: coord
         when: "{tr_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{tr_band_title}", shape: "{tr_shape_title}", linetype: "{tr_linetype_title}"}
+        id: labels
       - theme_tfl: {}
+        id: theme_tfl
       - theme: {legend.position: "{legend_position}", axis.text.x: !r "{tr_x_text}"}
+        id: legend
   - n_plot:
       - ggplot:
           data: !r "{tr_data}"
           mapping: {x: !r "{tr_x}", "y": !r "{tr_n_group}", label: N, colour: "{by}"}
       - geom_text: {size: !r 'tfl_num("text_size")'}
+        id: n_text
       - scale_colour_tfl: "{palette_n}"
+        id: n_palette_colour
       - scale_colour_manual: "{colour_n}"
+        id: n_colour
       - scale_y_discrete: {labels: !r 'tfl_code_labels("{by}")'}
+        id: n_y_labels
       - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
+        id: n_labels
       - theme_void: {}
+        id: n_theme_void
       - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
+        id: n_theme
     when: "{n_table}"
   - wrap_plots: {plots: "{tr_plots}", ncol: 1, heights: "{tr_heights}"}
   - rtfplot: {render_dpi: 300}
