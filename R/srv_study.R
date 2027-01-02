@@ -918,11 +918,8 @@
       shiny::showModal(.save_held_modal(refused, t, leaves))
     }
     .waiting_take(session)
-    # (a new table only drawn, nothing changed: saved as it was)
-    if (!is.null(held$p)) {
-      if (identical(rv$p, held$p)) rv$p <- held$before
-      held$p <- held$before <- NULL
-    }
+    # (a new table's first cards are saved as they are shown)
+    held$p <- held$before <- NULL
     # what this session opened (or last saved): the save merges it with
     # whatever others saved since
     base <- rv$study
