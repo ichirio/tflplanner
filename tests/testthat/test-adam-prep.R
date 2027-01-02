@@ -164,5 +164,26 @@ test_that("1-11-2-2: a try runs the code as the study's setup does, and says the
   expect_identical(r$objects$org$columns, ncol(d) - 1L)
   expect_gt(r$objects$org$rows, nrow(d))
   s$planner <- .dataset_then_set(s$planner, "ADSL", "dplyr::filter(NOSUCH == 1)")
-  expect_match(wait(s)$error, "NOSUCH", fixed = TRUE)
+  expect_match(wait(s)$error, "^ADSL: its `then:` in [^:]+: .*NOSUCH")
+})
+
+test_that("1-11-2-2: what a try said goes when its own code, or that of a dataset it reads, changes", {
+  skip_if_quick()
+  s <- prep_study(home = local_home())
+  shiny::testServer(server_for(s$meta$study_id), {
+    said <- list()
+    session$sendCustomMessage <- function(type, message) if (type == "adp-said") said[[length(said) + 1L]] <<- message
+    edit <- function(ds, text) {
+      said <<- list()
+      session$setInputs(adp_edit = list(dataset = ds, text = text))
+      vapply(said, `[[`, "", "dataset")
+    }
+    session$setInputs(nav = "study_data", data_nav = "adam_levels", adp_then_press = 1)
+    for (ds in c("ADSL", "ADAE", "ADLB")) session$setInputs(adp_add = ds)
+    edit("ADAE", "dplyr::semi_join(study$adam$ADSL, by = \"USUBJID\")")
+    edit("ADLB", "head(5)")
+    expect_setequal(edit("ADSL", "head(50)"), c("ADSL", "ADAE"))
+    # (the code refused is not run: ADAE's data is as it was)
+    expect_identical(edit("ADSL", "head(50"), "ADSL")
+  })
 })

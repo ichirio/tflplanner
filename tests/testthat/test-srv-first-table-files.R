@@ -9,7 +9,7 @@ files_study <- function(adc_ext = "rds", id = "DF") {
                     data.frame(dataset = c("ADA", "ADB", "ADC"), level = "ADaM",
                                path = c("data/adam/ada.rds", "data/adam/adb.rds",
                                         "data/adam/adc.rds"),
-                               derive = NA_character_, stringsAsFactors = FALSE))
+                               then = NA_character_, stringsAsFactors = FALSE))
   s <- new_study(id, planner = p)
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(data.frame(USUBJID = "S-1"), file.path(s$path, "data", "adam", "ada.rds"))
@@ -46,29 +46,28 @@ test_that("an edit in the list, saved, keeps the rows not shown as they were, wh
     w <- grid_of(output)
     hdr <- unlist(w$colHeaders)
     data <- w$data
-    data[[1L]][[match("derive", hdr)]] <- "edited"
+    data[[1L]][[match("dataset", hdr)]] <- "ADA2"
     session$setInputs(hot_ard_datasets = list(
       data = data,
       changes = list(event = "afterChange",
-                     changes = list(list(0L, "derive", "", "edited"))),
+                     changes = list(list(0L, "dataset", "ADA", "ADA2"))),
       params = list(planner_key = w$planner_key, rClass = "data.frame",
                     rColHeaders = as.list(hdr), rColClasses = w$rColClasses,
                     rDataDim = list(length(data), length(hdr)))))
     session$setInputs(save = 1L)
   })
   ds <- yaml::read_yaml(file.path(s$path, "spec", "data.yml"))$datasets
-  expect_identical(vapply(ds, function(r) r$dataset, ""), c("ADA", "ADB", "ADC"))
-  expect_identical(ds[[1L]]$derive, "edited")
+  expect_identical(vapply(ds, function(r) r$dataset, ""), c("ADA2", "ADB", "ADC"))
   expect_identical(ds[[2L]]$path, "data/adam/adb.rds")
   expect_identical(ds[[2L]]$level, "ADaM")
-  expect_null(ds[[2L]]$derive)
+  expect_null(ds[[2L]]$then)
 })
 
 test_that("no dataset with a file: the tab asks to add files instead of a grid (1-10-1-3)", {
   local_home()
   p <- set_ard_rows(add_output(new_planner(), "T-1", at = "end"), "datasets", "",
                     data.frame(dataset = "ADSL", level = "ADaM", path = "data/adam/adsl.rds",
-                               derive = NA_character_, stringsAsFactors = FALSE))
+                               then = NA_character_, stringsAsFactors = FALSE))
   new_study("DE", planner = p)
   shiny::testServer(server_for("DE"), {
     session$setInputs(nav = "study_data", data_pill = "adam")

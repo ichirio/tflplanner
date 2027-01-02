@@ -24,7 +24,7 @@
 "%s is the data itself: the code is piped after it. Another dataset is read as study$adam$<name>.","%s は、加工しているデータそのものです。コードはその後につながります。ほかのデータセットは study$adam$<名前> で読みます。"
 "%s reads %s again. Take one of the two out.","%s も %s を読んでいます。どちらかを外してください。"
 "Write one R expression that takes the data, such as dplyr::filter(SAFFL == ""Y"").","データを受け取る R の式を 1 つ書いてください（例: dplyr::filter(SAFFL == ""Y"")）。"
-"It does not read as R: the code ends too early. Look for a bracket or a quote that is not closed.","R として読めません: コードが途中で終わっています。閉じていないかっこや引用符を探してください。"
+"It does not read as R: the code ends too early. Look for a bracket or a quote that is not closed.","R として読めません: コードが途中で終わっています。括弧か引用符の閉じ忘れを確認してください。"
 "It does not read as R (line %d): %s.","R として読めません（%d 行目）: %s。"
 "The code before it is used until it is mended.","直すまで、前の内容を使います。"
 "It is not run until it is mended.","直すまで、実行しません。"

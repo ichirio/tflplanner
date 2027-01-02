@@ -121,13 +121,18 @@
       adp_refused(list(file = file, why = .error_text(e, t)))
       NULL
     })
-    if (!is.null(p2)) rv$p <- p2
+    if (is.null(p2)) return()
+    rv$p <- p2
+    adp_untried()
   }
   shiny::observeEvent(input$adp_levels_press, {
     shiny::req(has_study())
     x <- adp_levels_now()
     adp_refused(NULL)
-    if (x$on) rv$p <- .adam_levels_clear(rv$p, rv$study$path)
+    if (x$on) {
+      rv$p <- .adam_levels_clear(rv$p, rv$study$path)
+      adp_untried()
+    }
     adp_wants(!x$on && !adp_wants())
     # (the one file there is)
     if (adp_wants() && length(x$files) == 1L) adp_read(x$files)
@@ -210,6 +215,16 @@
   adp_say <- function(dataset, text = "", error = NULL) {
     session$sendCustomMessage("adp-said", list(dataset = dataset, text = text, error = error))
   }
+  # what a try said goes from the datasets whose data is another now: those that read
+  # one of `changed` (NULL: all)
+  adp_untried <- function(changed = NULL) {
+    adp_stop()
+    d <- .study_rows(rv$p, "datasets")
+    for (i in seq_len(nrow(adp$rows))) {
+      ds <- adp$rows$dataset[i]
+      if (is.null(changed) || any(changed %in% .tflspec_fn(".datasets_read")(d, ds))) adp_say(ds, error = adp$rows$error[i])
+    }
+  }
   # (before a save or a try pressed straight from the field)
   shiny::observeEvent(input$adp_edit, {
     k <- match(input$adp_edit$dataset, adp$rows$dataset)
@@ -222,10 +237,10 @@
       NULL
     })
     if (!is.null(p2)) rows$error[k] <- ""
-    adp_stop()
     adp_rows(rows, draw = FALSE)
-    if (!is.null(p2)) rv$p <- p2
-    adp_say(rows$dataset[k], error = rows$error[k])
+    if (is.null(p2)) return(adp_say(rows$dataset[k], error = rows$error[k]))
+    rv$p <- p2
+    adp_untried(rows$dataset[k])
   }, priority = 20)
   shiny::observeEvent(input$adp_then_press, {
     shiny::req(has_study())
@@ -292,7 +307,9 @@
     n <- function(x) format(x, big.mark = ",")
     if (is.null(r$error) && !is.null(o$adam)) return(adp_say(j$dataset, sprintf(
       t("%s rows, %s columns \u2192 %s rows, %s columns"), n(o$org$rows), n(o$org$columns), n(o$adam$rows), n(o$adam$columns))))
-    adp_say(j$dataset, error = sprintf(t("It stopped: %s"), r$error %||% ""))
+    # (the run's message names the dataset, which the page shows beside it)
+    why <- sub(paste0("^", j$dataset, ": its `then:` in [^:]+: "), "", r$error %||% "")
+    adp_say(j$dataset, error = sprintf(t("It stopped: %s"), why))
   })
   .srv_keep(environment())
 }
