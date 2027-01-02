@@ -236,7 +236,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     }
     still_mine()
     if (x$state == "edited") .back_up_edited(f, root)
-    rec(f, .write_program(.program_code_last(p, id), f), x$def)
+    chk <- .write_program(.program_code_last(p, id), f)
+    rec(f, chk, .program_def_md5(p, id))
     .save_step("program")
     files[nrow(files) + 1L, ] <- list(f, if (x$state == "edited") "rewritten" else "written")
   }
@@ -258,7 +259,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   files <- rbind(files, ard_files)
   still_mine()
   si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
-  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
+  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard)
   # (an old study_setup.R kept as it was: why, for the save's message)
   study$setup_note <- attr(setup_files, "note")
   .save_step("setup")
@@ -298,7 +299,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
   md5 <- unname(tools::md5sum(f))
   def <- .program_def_md5(p, id)
+  lists <- .program_lists(p, id)
   state <- .program_state(p, id, f, def)
+  # (made to compare: the lists it asked for are known now)
+  if (!identical(.program_lists(p, id), lists)) def <- .program_def_md5(p, id)
   list(file = f, def = def, state = state, due = !state %in% c("current", "todo"), md5 = md5)
 }
 

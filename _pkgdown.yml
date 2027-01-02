@@ -84,7 +84,6 @@ reference:
       - apply_adam_levels
       - study_settings
       - study_codelists
-      - study_setup_text
       - export_study_zip
   - title: The ARD definition and the study ARD
     contents:

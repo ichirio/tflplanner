@@ -48,13 +48,17 @@ test_that("a shared thing changed: the check before a save looks at every report
       for (i in seq_along(st$data$datasets)) st$data$datasets[[i]]$path <- paste0("other/", basename(st$data$datasets[[i]]$path))
       st
     }),
-    codelist = set_study_codelist(p, "SEX", data.frame(value = c("M", "F"), label = c("Men", "Women"))),
+    codelist = set_study_codelist(p, "ETHNIC", data.frame(value = study_codelist(p, "ETHNIC")$value, label = "Another label")),
     setting = .spec_set_study_value(p, c("settings", "treatment"), "TRT01A"))
   for (k in names(changed)) {
     seen <- looked(changed[[k]])
     expect_identical(setdiff(uses(changed[[k]]), seen), character(), info = k)
-    # (which of them a study's thing reaches is not guessed: all)
-    expect_setequal(seen, ids)
+    # (which of them a study's thing reaches is not guessed: all.  A code list
+    # notes who asks for it)
+    if (k != "codelist") expect_setequal(seen, ids) else {
+      expect_gt(length(seen), 0L)
+      expect_lt(length(seen), length(ids) / 2)
+    }
   }
   expect_gt(length(uses(changed$set)), 1L)
   # the study's copy of a template

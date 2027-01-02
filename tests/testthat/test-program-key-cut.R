@@ -108,7 +108,7 @@ test_that("the same study in another folder: the same definition", {
   expect_false(identical(def(q), def(p)))
 })
 
-test_that("a record of before (the planner's rows in the key, with or without the study's folder) counts as today's, and is written so once", {
+test_that("a record of before (every code list of the study in the key) counts as today's, and is written so once", {
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T-A", type = "table")
@@ -123,12 +123,12 @@ test_that("a record of before (the planner's rows in the key, with or without th
       d$definition[d$program == basename(f)]
     }
     expect_identical(recorded(), now)
-    for (old in .program_def_md5_old(p, "T-A")) {
-      .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
-      expect_false(.program_def_current(f, chk, now))
-      expect_true(.program_banner_current(p, "T-A", s$path))
-      expect_identical(recorded(), now)
-    }
+    old <- .program_def_md5_old(p, "T-A")
+    .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
+    expect_false(.program_def_current(f, chk, now))
+    expect_true(.program_banner_current(p, "T-A", s$path))
+    # (its lists are not known: every list counts)
+    expect_identical(recorded(), paste0(sub("^2:", "3:", old), ":*"))
     # a folder that cannot be written to: the answer all the same, the record as it was
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
     with_mocked_bindings(expect_true(.program_def_current(f, chk, now, old)),
@@ -136,7 +136,8 @@ test_that("a record of before (the planner's rows in the key, with or without th
     expect_identical(recorded(), old)
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, now)), basename(f)))
     # today's record of another definition: the keys of before are not made
-    expect_false(.program_def_current(f, chk, "2:another", stop("made")))
-    expect_identical(.program_state(p, "T-A", f), "current")
+    expect_false(.program_def_current(f, chk, "3:another:", stop("made")))
+    # (a table with no analyses: what it would be written as now, and not defined yet)
+    expect_identical(.program_state(p, "T-A", f), "todo")
   })
 })

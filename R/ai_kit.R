@@ -332,7 +332,7 @@
   planner <- .ai_df(
     output_id = ids,
     description = vapply(ids, function(id) title_of(id, "2"), ""),
-    setup_code = NA_character_, process_code = NA_character_,
+    process_code = NA_character_,
     section = c("14.1", "14.3", "16.2", "14.2"),
     population = "SAF", datasets = NA_character_, batches = NA_character_)
   sheets <- list(

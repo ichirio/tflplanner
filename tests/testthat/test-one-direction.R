@@ -1,5 +1,5 @@
 # One direction (tflplanner#1513): a study's definition is its object (`p$spec`);
-# the rows (p$sheets, p$ard, p$lf, p$outputs, p$fig_designs, p$study, p$setup) are
+# the rows (p$sheets, p$ard, p$lf, p$outputs, p$fig_designs, p$study) are
 # made from it when asked, and nobody writes them.  Fictional data only.
 
 # the package's functions as they are loaded: a name's callers

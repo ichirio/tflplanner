@@ -20,7 +20,7 @@
 # text differs from the disk's.
 #
 # The rows the screens read (p$sheets, p$outputs, p$ard, p$lf, p$fig_designs,
-# p$study, p$setup) are made from it when asked, R/rows_view.R.
+# p$study) are made from it when asked, R/rows_view.R.
 
 # ------------------------------------------------------------- reading
 
@@ -493,9 +493,11 @@
   for (x in k) if (identical(x$key, key)) hit <- x
   if (is.null(hit) || (again && inherits(hit$value, "error"))) {
     # safe: a kept answer says a warning to its first reader only, whoever that is; the run says them
-    hit <- list(key = key, value = suppressWarnings(suppressMessages(
+    x <- .tflspec_fn(".lists_asked")(function() suppressWarnings(suppressMessages(
       tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))))
+    hit <- list(key = key, value = x$value, lists = x$asked)
   }
+  .tflspec_fn(".lists_ask")(hit$lists)
   .resolved_cache$kept <- utils::head(c(list(hit), Filter(function(x) !identical(x$key, key), k)), 12L)
   if (inherits(hit$value, "error")) stop(hit$value)
   hit$value

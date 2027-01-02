@@ -57,7 +57,6 @@ test_that("a YAML study saves the files whose text changed, and keeps study.yml'
   # study.yml keeps the spec's keys and setup, and the study's fields
   st <- tflspec::tfl_read_study_spec(root)
   expect_identical(st$study$keys$id, "USUBJID")
-  expect_false(is.null(st$study$setup))
   expect_identical(.read_meta(root)$study_id, "SAMPLE-01")
   expect_false(is.na(.read_meta(root)$created))
   # and it reads back as saved

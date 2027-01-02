@@ -270,14 +270,11 @@ test_that("a count is of the report as it was checked: an edit of it, or of what
     }), setdiff(ids, tab))
     expect_false(tab %in% after(function(p) set_report_population(
       p, tab, setdiff(p$ard$populations$population_id, report_population(p, tab))[1L])))
-    # what they all read: a code list, the setup, an analysis set
+    # what they all read: a code list, an analysis set
     all <- list(
       codelist = function(p) {
         p$spec$study$codelists[[1L]] <- p$spec$study$codelists[[1L]][-1L]
         p
-      },
-      setup = function(p) {
-        set_study_setup_text(p, "x <- 1")
       },
       populations = function(p) {
         d <- ard_rows(p, "populations", "")

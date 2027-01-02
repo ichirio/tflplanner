@@ -173,7 +173,17 @@
 # the series copy.  No ARD definition is made for them.
 # `alone`: made for `ids` only, whatever else is out of date (one made ahead
 # behind the screen, a report at a time: .ard_hash_part()).
+# (asked for some reports' rows, their lists are noted as asked for; one read
+# makes the rows of others too, whose lists are not, .lists_asked())
 .study_codelists <- function(p, ids = NULL, alone = FALSE) {
+  x <- .tflspec_fn(".lists_asked")(function() .study_codelists_made(p, ids, alone), outer = FALSE)$value
+  for (id in ids) {
+    r <- .cl_memo$reports[[paste(p$spec$study$dir, id)]]
+    .tflspec_fn(".lists_ask")(c(names(r$inputs$lists), r$asked))
+  }
+  x
+}
+.study_codelists_made <- function(p, ids, alone) {
   sp <- p$spec
   # (the rows of the reports' own lists)
   rows <- .codelists_of_reports(sheet_rows(p, "codelists", ""))
@@ -192,8 +202,7 @@
   in_toc <- function(x) x[order(match(x, toc_ids, nomatch = length(toc_ids) + 1L), seq_along(x))]
   asked <- in_toc(asked)
   out <- asked
-  lists <- sp$study$codelists
-  own_lists <- names(.own_codelists(lists))
+  lists <- .tflspec_fn(".lists_plain")(sp$study$codelists)
   # (the study but its lists, its TOC and what says when it was saved: each
   # report takes its own of the first two)
   study <- sp$study
@@ -212,13 +221,9 @@
     a <- reads[[id]]$ard$analyses
     # (the study's lists the report names: those its own rows or `codelists:`
     # refer to, and those of a variable it reads and has no list of its own for)
-    refs <- unlist(lapply(names(o$codelists), function(v) {
-      x <- o$codelists[[v]]
-      if (is.list(x) && any(c("list", "codes") %in% names(x))) x$list %||% v
-    }))
-    named <- c(setdiff(read_vars(as.list(a)), c(mine$variable, names(o$codelists))), mine$list, refs)
-    named <- intersect(names(lists), named)
-    list(o, mine, reads[[id]], lists[named], named %in% own_lists, study, toc[toc_ids %in% id], series)
+    named <- c(setdiff(read_vars(as.list(a)), c(mine$variable, names(o$codelists))), mine$list, .list_refs(o),
+               .cl_memo$reports[[keys[[id]]]]$asked)
+    list(o, mine, reads[[id]], lists = .lists_of_key(lists, sort(unique(named))), study, toc[toc_ids %in% id], series)
   }
   inputs <- list()
   # (looked at once for this planner: a save asks for all the reports' lists
@@ -262,6 +267,7 @@
   }
   for (id in stale) {
     .cl_memo$made <- .cl_memo$made + 1L
+    asked_of <- attr(together, "asked")[[id]]
     value <- if (!is.null(together)) {
       d <- together[together$output_id %in% id, , drop = FALSE]
       rownames(d) <- NULL
@@ -273,7 +279,11 @@
                                 spec = whole %||% if (!is.null(view)) .ard_spec_part(reads[[id]]$ard),
                                 header_cols = cols))
     }
-    .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs[[id]], value = value, at = .cl_memo$at)
+    if (is.null(together)) asked_of <- if (inherits(value, "condition")) "*" else attr(value, "asked")[[id]]
+    attr(value, "asked") <- NULL
+    # (what it is kept by names the lists its making asked for, inputs_of())
+    .cl_memo$reports[[keys[[id]]]] <- list(asked = asked_of)
+    .cl_memo$reports[[keys[[id]]]] <- list(inputs = inputs_of(id), value = value, at = .cl_memo$at, asked = asked_of)
   }
   parts <- lapply(stats::setNames(nm = out), function(id) .cl_memo$reports[[keys[[id]]]]$value)
   left <- out[vapply(parts, inherits, NA, "condition")]

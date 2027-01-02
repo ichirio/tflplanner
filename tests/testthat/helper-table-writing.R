@@ -1,14 +1,14 @@
 # The kind of risky writing that is tflplanner's own (helper-risky-writing.R,
 # tflplanner#1513): a planner's tables.  A report and the study are objects
 # (`p$spec`); the tables are a view made from them, on their way out.  Counted:
-# a planner's `$sheets`, `$ard`, `$lf`, `$outputs`, `$fig_designs`, `$setup`,
+# a planner's `$sheets`, `$ard`, `$lf`, `$outputs`, `$fig_designs`,
 # read or assigned (`p$spec$outputs` and a report's `o$ard` are the objects'),
 # and every call of tfl_ard_spec().  No new code goes through
 # them.  Counted besides, on their own (`table_writes`): the places that write
 # into them -- an assignment to one --.  The rows
 # are made from the objects in one place; that place says so (`# safe: ...`).
 .tables_of <- c("p", "x", "q", "x0", "p2", "body", "base", "planner")
-.tables_names <- c("sheets", "ard", "lf", "outputs", "fig_designs", "setup")
+.tables_names <- c("sheets", "ard", "lf", "outputs", "fig_designs")
 .tables_places <- function(pd) {
   k <- which(pd$terminal)
   tok <- pd$token[k]

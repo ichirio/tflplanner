@@ -327,10 +327,9 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   ifelse(is.na(min), out, sprintf("%s (>= %s)", out, min))
 }
 
-# What the Study tab's "Keys and setup code" shows for the sample: the keys
+# What the Study tab's "Keys and program files" shows for the sample: the keys
 # (the subject key `id`, and `source`, the R files of an ARD function of its
-# own -- one is written, a pattern the sample's analyses do not use), and a
-# setup code with the libraries and the options a study shares, commented.
+# own -- one is written, a pattern the sample's analyses do not use).
 .sample_study_words <- function(s) {
   own <- file.path(.study_fun_dir, "ard_cv_geomean.R")
   f <- file.path(s$path, own)
@@ -347,20 +346,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   st$value[k] <- own
   s$planner <- set_ard_rows(s$planner, "study", "", st)
-  if (is.na(s$planner$setup)) s$planner <- set_study_setup_text(s$planner, .sample_setup_code)
   s
 }
-
-.sample_setup_code <- paste(c(
-  "# Setup code: runs first in every ARD and report program of this study.",
-  "# What every program needs: the packages, and the options the study shares.",
-  "library(cards)",
-  "library(dplyr)",
-  "library(rtfreporter)",
-  "",
-  "# Warnings are printed as they happen, so the run's log shows where",
-  "options(warn = 1)"),
-  collapse = "\n")
 
 # ---- the finished sample's results -------------------------------------------
 #

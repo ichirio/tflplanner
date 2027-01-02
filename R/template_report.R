@@ -2432,7 +2432,7 @@ $(document).on('shiny:connected', function() {
   f <- list(
     made("study", .study_setup_path(), function() {
       i <- .study_setup_inputs(p)
-      study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+      study_setup_code(meta, study = i$study, ard = i$ard)
     }),
     made("helpers", .study_helpers_path(), study_helpers_code),
     if (.sources_fig_setup(run)) {

@@ -19,7 +19,7 @@
 }
 
 # One value of study.yml set in the object (the file's lines of it change, the
-# rest of the file stays) -- a study token, the setup code, a setting: the
+# rest of the file stays) -- a study token, a setting: the
 # planner
 .spec_set_study_value <- function(p, path, value) {
   .spec_study_edit(p, function(st) {

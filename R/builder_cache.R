@@ -3,14 +3,14 @@
 # it -- nothing built, its inputs' ids the ones it had (tflplanner#1203 G2).
 
 # What the form is drawn from, compared whole: the report's definition (the
-# md5 of .program_def_md5(), #1221: the report, the study's rows and
+# md5 of .program_key() with every code list, #1221: the report, the study's rows and
 # settings it reads, the study's copy of its series, the code options), the
 # ARD the form reads (`m`), the language, the builder's case, and the cards
 # added or switched off here, and whether the report is new since the last
 # save (none of them in the study).  NULL: not kept (no definition).
 .bform_cache_key <- function(p, id, m, lang, case = NULL, added = NULL, off = NULL,
                              fresh = FALSE) {
-  def <- tryCatch(.program_def_md5(p, id), error = function(e) NULL)
+  def <- tryCatch(.program_md5_of(.program_key(p, id, lists = NULL)), error = function(e) NULL)
   if (is.null(def)) return(NULL)
   # (the report list too: the program's key reads this report's rows alone
   # since #1203 G3, but the form reads every report's -- the outputs drawn

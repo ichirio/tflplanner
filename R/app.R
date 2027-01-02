@@ -124,7 +124,7 @@
 
 .status_labels <- c(
   "no program" = "Not written (save)", unsaved = "Unsaved (save)",
-  todo = "TODO (data part)", "not run" = "Not run", error = "Error",
+  todo = "Not defined yet (no analyses)", "not run" = "Not run", error = "Error",
   outdated = "Rerun needed", "not known" = "Its last run cannot be read", ok = "OK")
 
 #' Start the tflplanner app
@@ -299,6 +299,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_trial, environment())
   .srv_part(.srv_adam_levels, environment())
   .srv_part(.srv_study_codelists, environment())
+  .srv_part(.srv_program_files, environment())
   .srv_part(.srv_child_guard, environment())
 }
 

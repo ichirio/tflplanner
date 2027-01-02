@@ -68,14 +68,6 @@ test_that("a token whose value reaches a program stays in its key", {
   expect_identical(k[3:7], tk[3:7])
   expect_identical(k$COMPANY, k$STATUS)
   expect_false(identical(k$COMPANY, tk$COMPANY))
-  # the sheet's rows: the study's only
-  d <- data.frame(output_id = c(NA, "T-1", NA), name = c("COMPANY", "COMPANY", "OUTPUT_KIND_TABLE"),
-                  value = c("Fictional Pharma", "Own Pharma", "Tabelle"))
-  r <- .program_key_token_rows(d)
-  expect_identical(r$value, c("a value", "Own Pharma", "Tabelle"))
-  # (a row whose name is not given yet stops nothing)
-  d$name[1L] <- NA
-  expect_identical(.program_key_token_rows(d)$value, d$value)
   # programs written without the study's setup say the values themselves
   .code_context$opts <- list(tflspec.study_setup = NULL)
   expect_identical(.program_key_tokens(tk), tk)

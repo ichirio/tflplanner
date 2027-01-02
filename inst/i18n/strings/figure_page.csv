@@ -1,7 +1,7 @@
 "en","ja"
 "RTF",""
 "No file yet. Saving writes the program below.","まだファイルはありません。保存すると下のプログラムが書かれます。"
-"The saved program is the one below (its data part is a TODO).","保存済みのプログラムと同じです（データ部は TODO のまま）。"
+"The saved program is the one below (the report is not defined yet).","保存済みのプログラムと同じです（帳票はまだ定義していません）。"
 "The definition has changed: saving rewrites the program as below (a program nobody edited follows the definition).","定義が変わっています。保存すると下の内容に更新されます（手修正のないプログラムは定義に追従します）。"
 "Add a report","帳票を追加"
 "Nothing yet: the button above makes this table's ARD.","まだありません。上のボタンでこの Table の ARD を作ります。"

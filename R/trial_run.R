@@ -126,7 +126,7 @@
   list(def = .with_study_context(study$path, .trial_obj_md5(list(.program_def_md5(p, id),
                                                                 .preview_print(study, id)))),
        # safe: only hashed, to see whether the screen has changed
-       setup = .trial_obj_md5(list(p$setup, study$meta[.study_fields()])),  # (not the time of a save)
+       setup = .trial_obj_md5(study$meta[.study_fields()]),  # (not the time of a save)
        series = .trial_obj_md5(p$series_edits),
        pkgs = paste(vapply(c("tflspec", "tflplanner", "rtfreporter"), function(k) {
          if (requireNamespace(k, quietly = TRUE)) as.character(utils::packageVersion(k)) else "-"
@@ -141,9 +141,9 @@
     if (dir.exists(file.path(root, d))) file.path(d, list.files(file.path(root, d), recursive = TRUE))
   }), use.names = FALSE)
   fs <- c(fs, file.path("programs", c("company_setup.R", "study_user.R"))[
-    file.exists(file.path(root, "programs", c("company_setup.R", "study_user.R")))])
+    file.exists(file.path(root, "programs", c("company_setup.R", "study_user.R")))], .setup_sourced(root))
   fs <- sort(fs)
-  info <- file.info(file.path(root, fs))
+  info <- file.info(.data_file(root, fs))
   .trial_obj_md5(paste(fs, info$size, format(info$mtime, "%Y%m%d%H%M%OS3")))
 }
 
@@ -456,7 +456,7 @@
     list(report = report,
          ards = ards[intersect(names(ards), vapply(need, .ard_prog_name, ""))],
          pops = .trial_populations(ards[[.ard_prog_name(ard_id)]]),
-         setup = study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup),
+         setup = study_setup_code(study$meta, study = si$study, ard = si$ard),
          helpers = study_helpers_code(),
          # (the figures' setup, with this report's packages alone)
          fig_setup = if (.sources_fig_setup(report)) stats::setNames(list(.fig_setup_code(p, id)), .fig_setup_path()))

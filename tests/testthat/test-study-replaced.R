@@ -125,11 +125,12 @@ test_that("the result of 'Run the code' goes with the setup the code reads, not 
     rv$p <- p
     session$flushReact()
     expect_match(html(), "It ran", fixed = TRUE)
-    # a line more in the setup the code starts with (the last save's)
-    session$setInputs(dc_run = 2)
-    rv$p <- set_study_setup_text(rv$p, "cutoff <- 1")
+    # a line more in the setup the code starts with
     session$setInputs(save = 1)
-    expect_false(session$userData$dirty())
+    session$setInputs(dc_run = 2)
+    expect_match(html(), "It ran", fixed = TRUE)
+    session$setInputs(pf_open = 1)
+    session$setInputs(pf_do = list(do = "save", shown = .study_user_path(), text = "cutoff <- 1"))
     expect_no_match(html(), "It ran", fixed = TRUE)
   })
 })

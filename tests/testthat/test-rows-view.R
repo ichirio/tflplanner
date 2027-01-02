@@ -236,7 +236,7 @@ test_that("a change of the study's templates or defaults is seen when the study 
 
 test_that("a save's stamps are in no row", {
   p <- rv_sample()$planner
-  rows <- function(p) list(as.list(p$sheets), p$study, p$ard, p$outputs, p$setup)
+  rows <- function(p) list(as.list(p$sheets), p$study, p$ard, p$outputs)
   was <- rows(p)
   for (k in c("created", "updated", "tflplanner", "packages")) p$spec$study$study[[k]] <- "STAMP"
   forget_rows()

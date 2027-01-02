@@ -113,19 +113,17 @@ test_that("a table without data code starts from the company's template", {
   s <- .builtin_standards()
   s$code_templates$code[s$code_templates$name == "table_process"] <-
     "data <- tfl_ard_normalize(ard)\ndata <- acme_rework(data)"
-  s$code_templates$code[s$code_templates$name == "setup"] <-
-    "library(acme)  # {STUDY_ID}"
   writexl::write_xlsx(s, f)
   suppressMessages(setup_tflplanner(standards = f))
   p <- add_output(new_planner(), "T1")
   code <- data_lines(p, "T1")
-  expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
+  # (with no analysis there are no results to read: the program says so, and keeps the template's lines)
+  expect_false(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
+  expect_true(any(grepl("is still to be written", code, fixed = TRUE)))
   expect_true(any(grepl("acme_rework(data)", code, fixed = TRUE)))
   # a template saved with the former name is read with the new one
   expect_true(any(grepl("data <- normalize_ard(ard)", code, fixed = TRUE)))
   expect_false(any(grepl("tfl_ard_normalize", code, fixed = TRUE)))
-  st <- new_study("NEW-2")
-  expect_equal(st$planner$setup, "library(acme)  # NEW-2")
   suppressMessages(setup_tflplanner(standards = "builtin"))
   expect_false(any(grepl("acme", data_lines(p, "T1"))))
 })

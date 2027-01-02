@@ -5,13 +5,7 @@
 \alias{company_setup_code}
 \title{The study's setup programs}
 \usage{
-study_setup_code(
-  meta,
-  date = Sys.Date(),
-  study = NULL,
-  ard = NULL,
-  setup = NA_character_
-)
+study_setup_code(meta, date = Sys.Date(), study = NULL, ard = NULL)
 
 company_setup_code(meta, date = Sys.Date(), study = NULL, series = NULL)
 }
@@ -28,9 +22,6 @@ header and footer \code{study_setup.R} sets; \code{NULL} (the default): none.}
 
 \item{ard}{The study's ARD definition (\code{\link[tflspec:tfl_ard_spec]{tflspec::tfl_ard_spec()}}): the
 ARD section; \code{NULL}: none.}
-
-\item{setup}{The study's setup code (the study's "Setup code"), written
-once after the company's code; \code{NA}: none.}
 
 \item{series}{For the company's code: the name of the series it is copied
 from.  With \code{study}, a study's folder, it is that study's copy of its
@@ -56,7 +47,7 @@ tflplanner on every save -- do not edit it: the study's folders
 (\code{\link[=study_layout]{study_layout()}}: \code{path_adam}, \code{path_sdtm} ...), what it is
 (\code{study_id}, \code{study_title}, \code{study_short_title}, \code{study_compound},
 \code{study_phase}, \code{study_description} from \code{study.yml}), the study's
-setup code, its rounding and data (\code{\link[tflspec:tfl_study_setup_code]{tflspec::tfl_study_setup_code()}}),
+rounding and data (\code{\link[tflspec:tfl_study_setup_code]{tflspec::tfl_study_setup_code()}}),
 and the helpers (\code{\link[=study_helpers_code]{study_helpers_code()}}) -- its common section --; the
 ARD programs' packages, statistics and formats (its ARD section, from
 the ARD definition and the company's ARD catalogs); the reports' font,

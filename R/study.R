@@ -80,7 +80,7 @@ study_layout <- function() {
 
 # ---- study.yml written in place ---------------------------------------------
 # study.yml holds the study's fields, the YAML spec's study part (settings,
-# keys, setup code as !r, values tagged !series, !study, !unset ...) and
+# keys, values tagged !series, !study, !unset ...) and
 # blocks written by hand or by the AI screens.  A writer that reads the whole
 # file and writes it back loses what the YAML reader does not keep: the tags
 # (`setup: !r x <- 1` comes back as the text `x <- 1`), the comments, the
@@ -184,7 +184,7 @@ study_layout <- function() {
   meta <- lapply(meta, function(v) if (length(v) == 1L && is.na(v)) "" else v)
   f <- file.path(path, .study_file())
   # study.yml holds the YAML spec's study part too (its settings, keys,
-  # setup code as !r, tagged values, comments): the fields' lines set, every
+  # tagged values, comments): the fields' lines set, every
   # other line as it is
   lines <- .study_yml_lines(f)
   for (k in names(meta)) lines <- .yml_set_key(lines, k, meta[[k]])
@@ -321,7 +321,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
   # (the study as its object at once: a new one from the company standards, its
-  # rounding, setup code, subject key, analysis sets, data catalog and tokens in
+  # rounding, subject key, analysis sets, data catalog and tokens in
   # it -- the series' tokens give a token the standards do not, so its words reach
   # the new study too; a planner's study with its own rounding said, the code
   # lists and the series being its copy of the series', series.yml `codelists:`,
@@ -512,7 +512,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   st <- .study_rows(planner, "study")
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   code <- c(setup, fun[grepl("[.][Rr]$", fun)], there(own))
-  code <- unique(c(code, there(.sourced_files(from, file.path(from, code), code = planner$setup)$files)))
+  code <- unique(c(code, there(.sourced_files(from, file.path(from, code))$files)))
   # (inside the study only: another folder's file is read where it is)
   inside <- !grepl("^([/\\\\~]|[A-Za-z]:)", code) & !grepl("(^|[/\\\\])[.][.]([/\\\\]|$)", code)
   generated <- c(.study_setup_path(), .study_helpers_path())
@@ -560,7 +560,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
   f <- .data_file(from, c(.company_setup_path(), .study_user_path(), own))
   f <- c(f, list.files(file.path(from, .study_fun_dir), "[.][Rr]$", recursive = TRUE, full.names = TRUE))
-  read <- unique(c(own, .sourced_files(from, f[file.exists(f)], code = src$setup)$files))
+  read <- unique(c(own, .sourced_files(from, f[file.exists(f)])$files))
   # (a file of the source by its whole path too: the copy's code reads it there)
   out <- read[.is_abs_path(read) | .data_outside(from, read)]
   c(character(), if (length(ard)) {
