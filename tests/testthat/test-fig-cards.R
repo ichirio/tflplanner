@@ -227,19 +227,20 @@ test_that("the items of a template's named plot: read, written in place, and mov
   expect_identical(.fig_refit(there, p$spec$study, "box")$o, there)
   k <- out[[fc$KM]]
   k$content <- c(there$content, list(other, tflspec::tfl_item("wrap_plots", list(heights = list(1, 2)))))
-  to_km <- .fig_refit(k, p$spec$study, "box")
-  expect_identical(.fig_ids(to_km$o$content), "geom_hline_1")
-  expect_identical(to_km$gone, c("n_plot", "wrap_plots"))
+  to_km <- .fig_refit(k, p$spec$study, "box")$o$content
+  expect_true("geom_hline_1" %in% .fig_ids(to_km))
+  # (what has no place there stays in the report, and is named)
+  expect_setequal(vapply(to_km[.fig_left(to_km, base(fc$KM))], function(i) i$fn, ""), c("n_plot", "wrap_plots"))
   tr <- out[[fc$TREND]]
   tr$content <- k$content
-  to_trend <- .fig_refit(tr, p$spec$study, "box")
-  expect_setequal(vapply(to_trend$o$content, function(i) i$fn, ""), c("trend", "n_plot", "wrap_plots"))
-  expect_length(to_trend$gone, 0L)
+  to_trend <- .fig_refit(tr, p$spec$study, "box")$o$content
+  expect_setequal(vapply(to_trend, function(i) i$fn, ""), c("trend", "n_plot", "wrap_plots"))
+  expect_length(.fig_left(to_trend, base(fc$TREND)), 0L)
   tr$content[[3L]]$args <- list(plots = list("n_plot", "box"))
-  expect_identical(.fig_refit(tr, p$spec$study, "box")$gone, "wrap_plots")
+  expect_identical(.fig_left(tr$content, base(fc$TREND)), c(1L, 3L))
   f <- out[[fc$FOREST]]
   f$content <- list(line)
-  expect_identical(.fig_refit(f, p$spec$study)$o, f)
+  expect_null(.fig_refit(f, p$spec$study))
 })
 
 test_that("a card on a box plot is written into the plot's items, and the program has it there", {
@@ -283,6 +284,9 @@ test_that("the arrangement: what is another than the template's is kept, and not
   expect_s3_class(y[[1L]]$args$ncol, "tfl_unset")
   expect_null(y[[1L]]$args$plots)
   expect_null(.fig_layout_item(y, layout)$args$ncol)
+  # what the card does not show stays
+  x[[1L]]$when <- "has_n"
+  expect_identical(w(x, layout["heights"])[[1L]]$when, "has_n")
   # as the template's again: gone, the other items where they were
   rest <- list(tflspec::tfl_plot("box", list(tflspec::tfl_item("geom_hline", list(yintercept = 1)))))
   expect_identical(w(c(y, rest), layout), rest)
@@ -340,4 +344,49 @@ test_that("a list of a whole number and one that is not is shown, and read back 
   expect_match(marks$heights, "data-from=\"own\"")
   expect_match(marks$plots, "data-from=\"template\"")
   expect_identical(marks$guides, "")
+})
+
+test_that("a KM figure changed to a box plot on the screen: its cards come along once the box plot has its arguments", {
+  skip_on_cran()
+  fc <- fc_study(plots = TRUE)
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    press <- function(...) suppressWarnings(suppressMessages(session$setInputs(...)))
+    html <- function() output$fig_cards_form$html
+    press(nav = "make", target = fc$KM, step = "data", content_nav = "content")
+    html()
+    press(fig_add_pick = "geom_hline")
+    press(b_card_r = list(path = "fig:geom_hline_1", t = 1))
+    press(b_r_text = "yintercept = 120", b_r_ok = 1)
+    # ... and one that still waits for its place
+    press(fig_add_pick = "geom_vline")
+    press(tpl_switch = "tflspec_v1/f_box")
+    press(tpl_switch_ok = 1)
+    expect_identical(basename(.tpl_of(rv$p, fc$KM)$name), "f_box")
+    p <- rv$p
+    expect_null(.fig_base(p$spec$outputs[[fc$KM]], p$spec$study))
+    expect_identical(vapply(fc_content(p, fc$KM), function(i) i$fn, ""), "geom_hline")
+    fill <- function(...) {
+      for (o in c("tpl_card_data", "tpl_card_ard", "tpl_card_fig")) try(output[[o]], silent = TRUE)
+      v <- list(...)
+      do.call(press, stats::setNames(v, paste0("tpl_tflspec_v1_f_box__", names(v))))
+      session$elapse(400)
+    }
+    fill(from = "ADVS")
+    fill(param = "SYSBP")
+    fill(value = "AVAL")
+    expect_identical(vapply(fc_content(rv$p, fc$KM), function(i) i$fn, ""), "box")
+    expect_match(html(), "fig:geom_hline_1", fixed = TRUE)
+    expect_match(html(), "fig:geom_vline_1", fixed = TRUE)
+    # the table of n off: what the report has for it is named, and taken out on request
+    press(fig_part = .fig_whole)
+    press(b_card_r = list(path = "fig:wrap_plots", t = 2))
+    press(b_r_text = "plots = c(\"n_plot\", \"box\"), ncol = 1, heights = c(1, 5)", b_r_ok = 2)
+    expect_no_match(html(), "fig_left_out", fixed = TRUE)
+    fill(n_table = FALSE)
+    expect_match(html(), "fig_left_out", fixed = TRUE)
+    press(fig_left_out = 1)
+    expect_identical(vapply(fc_content(rv$p, fc$KM), function(i) i$fn, ""), "box")
+    expect_no_match(html(), "fig_left_out", fixed = TRUE)
+  })
 })

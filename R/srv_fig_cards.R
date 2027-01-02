@@ -10,19 +10,43 @@
   fig <- new.env(parent = emptyenv())
   fig$n <- sample.int(1e6L, 1L) * 10L
   fig$folds <- new.env(parent = emptyenv())
+  fig$was <- list()
   # the open report's cards that still need a value (`rid`: the report), in no
   # report yet: asked about and let go as the analysis cards' are
   fig_pend <- shiny::reactiveVal(list())
   fig_ver <- shiny::reactiveVal(0L)
   fig_drawn <- shiny::reactiveVal(0L)
   fig_redraw <- function() fig_ver(shiny::isolate(fig_ver()) + 1L)
-  fig_drop <- function() if (length(shiny::isolate(fig_pend()))) {
+  fig_drop <- function() {
+    fig$was <- list()
+    if (!length(shiny::isolate(fig_pend()))) return(invisible())
     fig_pend(list())
     fig_redraw()
   }
   fig_unfinished <- function() {
     d <- Filter(function(x) !identical(x$args, x$from), fig_pend())
     vapply(d, function(x) sprintf(t("The card %s is not in the report yet."), .label_text(.verb_meaning(x$fn), lang)), "")
+  }
+  # a waiting card is one of a plot of a report (an id is another plot's too)
+  fig_same <- function(x, id, plot = fig$base$plot, rid = fig$rid) {
+    identical(x$id, id) && identical(x$plot, plot) && identical(x$rid, rid)
+  }
+  # The report's figure after its template changed (`from`: the report before,
+  # when it did): the cards move to the new one's plot, those waiting for a
+  # value too.  A template still waiting for an argument says no figure: then
+  # at the first edit it does (`fig$was`: the plot they were on, by report)
+  fig_refit <- function(id, o, from = NULL) {
+    if (!is.null(from) && is.null(fig$was[[id]])) fig$was[[id]] <- list(plot = .fig_base(from, rv$p$spec$study)$plot)
+    was <- fig$was[[id]]
+    fitted <- if (!is.null(was)) .fig_refit(o, rv$p$spec$study, was$plot)
+    if (is.null(fitted)) return(o)
+    fig$was[[id]] <- NULL
+    pend <- shiny::isolate(fig_pend())
+    fig_pend(lapply(pend, function(x) {
+      if (identical(x$rid, id) && identical(x$plot, was$plot)) x["plot"] <- list(fitted$plot)
+      x
+    }))
+    fitted$o
   }
   # the report whose figure can take cards now, NULL for none
   fig_id <- .changed_only(shiny::reactive({
@@ -84,7 +108,7 @@
     })
     new <- fig$just_added
     fig$just_added <- NULL
-    .fig_cards_ui(fig$items, bodies, cid, fig$base, fig$whole, new, lang)
+    .fig_cards_ui(fig$items, bodies, cid, fig$base, fig$whole, new, lang, content[.fig_left(content, fig$base)])
   })
   output$fig_add_hits <- shiny::renderUI({
     fig_drawn()
@@ -124,7 +148,7 @@
     }
     content <- if (it$present) .fig_put(now, it$id, it$fn, args, it$at %||% Inf, it$when) else if (!is.na(at)) now[-at]
     if (!is.null(content) && !fig_write(content)) return(invisible())
-    fig_pend(c(Filter(function(x) !identical(x$id, it$id), fig_pend()),
+    fig_pend(c(Filter(function(x) !fig_same(x, it$id), fig_pend()),
                if (!it$present) list(c(it[intersect(c("id", "fn", "args", "at", "when", "from"), names(it))], list(rid = fig$rid, plot = fig$base$plot)))))
     k <- fig_at(it$path)
     if (length(k)) fig$items[[k]] <- it
@@ -136,7 +160,8 @@
     it <- .fig_layout_item(rv$p$spec$outputs[[fig$rid]]$content, fig$base$layout)
     k <- fig_at(it$path)
     if (length(k)) fig$items[[k]] <- it
-    fig_mark(it, redraw)
+    # (the plots taken out of their field: the template's are back in it)
+    fig_mark(it, redraw || !length(args$plots))
   }
   fig_mark <- function(it, redraw) {
     if (redraw) fig_redraw() else session$sendCustomMessage("rp-card-mark", list(
@@ -185,7 +210,7 @@
       bform$undo <- list(id = fig$rid, fn = it$fn, p = was)
       card_removed(it$fn)
     } else {
-      fig_pend(Filter(function(x) !identical(x$id, it$id), fig_pend()))
+      fig_pend(Filter(function(x) !fig_same(x, it$id), fig_pend()))
     }
     fig_redraw()
   })
@@ -200,6 +225,18 @@
     it$id_of <- fig$rid
     it$write <- function(args) fig_setter(it)(it, args, redraw = TRUE)
     card_r_open(it)
+  })
+  # what the figure has no place for, taken out (Undo beside the note)
+  shiny::observeEvent(input$fig_left_out, {
+    .waiting_take(session)
+    shiny::req(fig$base, identical(fig$rid, current()))
+    was <- rv$p
+    left <- .fig_left(rv$p$spec$outputs[[fig$rid]]$content, fig$base)
+    fns <- vapply(rv$p$spec$outputs[[fig$rid]]$content[left], function(it) it$fn, "")
+    if (!length(left) || !fig_write_content(function(x) x[-left])) return()
+    bform$undo <- list(id = fig$rid, fn = fns[[1L]], p = was)
+    card_removed(paste(fns, collapse = ", "))
+    fig_redraw()
   })
   # the template's arrangement again
   shiny::observeEvent(input$b_card_revert, {
