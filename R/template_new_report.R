@@ -102,7 +102,8 @@
   # its own lines stand after the template's fixed ones, where the next TOC
   # looks for them (a change of a fixed line the report had stays on it)
   more <- .toc_first_count(p, output_id) - fixed
-  i <- which(grepl("^[0-9]+$", own) & suppressWarnings(as.integer(own)) > fixed)
+  i <- grep("^[0-9]+$", own)
+  i <- i[as.integer(own[i]) > fixed]
   if (more != 0L && length(i)) {
     own[i] <- as.character(as.integer(own[i]) + more)
     o <- p$spec$outputs[[output_id]]
