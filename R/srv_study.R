@@ -216,7 +216,7 @@
   session$userData$leaving_loses <- leaving_loses
   # ... and with the study: the code list rows typed and not taken, which
   # another report or form leaves as they are
-  leaving_study <- shiny::reactive(c(leaving_loses(), tryCatch(scl_unfinished(), error = function(e) NULL)))
+  leaving_study <- shiny::reactive(c(leaving_loses(), scl_unfinished()))
   leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
     if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
   }
@@ -1578,7 +1578,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
-    if (leave_stop()) return()
+    if (leave_stop(leaving_study)) return()
     guarded(suppressMessages(setup_tflplanner(language = input$language)))
     shiny::showNotification(
       shiny::tagList(t("The language is changed: the page reloads to show it."), " ",
@@ -1614,7 +1614,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
-    if (leave_stop()) return()
+    if (leave_stop(leaving_study)) return()
     if (ai_unsaved_stop()) return()
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
     path <- trimws(input$reg_path)
@@ -2408,7 +2408,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first, then choose the file again."), "warning"))
     }
-    if (leave_stop()) return()
+    if (leave_stop(leaving_study)) return()
     # (the import from Excel is off: a workbook stops here, in one sentence)
     if (!.xlsx_import && any(.is_workbook(f$name))) {
       return(notify(t("The import from Excel is not available: edit the YAML files or the app."), "warning"))
@@ -2461,7 +2461,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
-    if (leave_stop()) return()
+    if (leave_stop(leaving_study)) return()
     shiny::removeModal()
     s <- guarded(try_study(if (!is.null(im$backup)) {
       restore_spec_backup(rv$study$meta$study_id, im$backup, parts = parts)

@@ -105,7 +105,8 @@ study_codelists <- function(x) {
     row(nm, bar(in_define(vars$codelist %in% nm)), length(define[[nm]]), "define")
   }))
   none <- row(character(), character(), integer(), character(), character(), character())
-  structure(do.call(rbind, c(list(none), rows)),
+  # (`uses`: the reports that name a list, for the screen)
+  structure(do.call(rbind, c(list(none), rows)), uses = uses,
             unknown = names(asked)[vapply(asked, function(a) is.null(a) || "*" %in% a, NA)])
 }
 
@@ -118,11 +119,13 @@ study_codelists <- function(x) {
   .with_study_context(p$spec$study$dir, asked())
 }
 
-# The variables a define's list can be written for as the study's: those it is
-# of that have no list of the study's own
+# The variables a define's list is of: `own`, those with a list of the study's own;
+# `free`, those it can be written for as the study's
 .scl_define_vars <- function(p, name) {
   v <- p$spec$study$adam_meta$variables
-  setdiff(v$variable[v$codelist %in% name], names(.own_codelists(p$spec$study$codelists)))
+  v <- unique(v$variable[v$codelist %in% name])
+  own <- v %in% names(.own_codelists(p$spec$study$codelists))
+  list(own = v[own], free = v[!own])
 }
 
 # The variables the list `name` is of: its name, or those a report gives it
@@ -148,13 +151,14 @@ study_codelists <- function(x) {
 .scl_most <- 200L
 
 # The list `name` set to the screen's rows: value, label, and `was`, the value a
-# row had: a value written otherwise keeps its colours and shapes
+# row had (or has already, when the page was not told yet): a value written
+# otherwise keeps its colours and shapes
 .scl_set_rows <- function(p, name, x) {
   rows <- x[c("value", "label")]
   cl <- p$spec$study$codelists
   if (name %in% names(cl)) {
     have <- .study_codelist_shown(cl, name)
-    for (k in intersect(.sheet_optional("codelists"), names(have))) rows[[k]] <- have[[k]][match(x$was, have$value)]
+    for (k in intersect(.sheet_optional("codelists"), names(have))) rows[[k]] <- have[[k]][match(ifelse(x$was %in% have$value, x$was, x$value), have$value)]
   }
   set_study_codelist(p, name, rows)
 }
@@ -373,7 +377,10 @@ reset_study_codelist <- function(x, name) {
   if (!is.null(sp$study$codelists[[name]]) && !length(setdiff(codes(was), codes(sp$study)))) return(invisible())
   bad <- function(study) {
     d <- tflspec::tfl_check_study_refs(study, sp$outputs)
-    d[d$list %in% name, c("output_id", "list", "code"), drop = FALSE]
+    d <- d[d$list %in% name, c("output_id", "list", "code"), drop = FALSE]
+    # (a report's codes of a list stand in one row)
+    codes <- strsplit(d$code, " | ", fixed = TRUE)
+    cbind(d[rep(seq_len(nrow(d)), lengths(codes)), c("output_id", "list")], code = as.character(unlist(codes)))
   }
   now <- bad(sp$study)
   if (!nrow(now)) return(invisible())

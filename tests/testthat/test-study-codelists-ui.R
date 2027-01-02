@@ -31,7 +31,11 @@ test_that("the table and a list's card say what study_codelists() says", {
   # a define's list is shown only
   r <- data.frame(value = "Y", label = "Yes", was = "Y", error = "")
   expect_false(grepl("data-scl", as.character(.scl_rows_ui(r, 1L, FALSE, same)), fixed = TRUE))
-  expect_match(as.character(.scl_rows_ui(r, 1L, FALSE, same)), "readonly", fixed = TRUE)
+  expect_false(grepl("<input", as.character(.scl_rows_ui(r, 1L, FALSE, same)), fixed = TRUE))
+  expect_match(as.character(.scl_rows_ui(r, 1L, FALSE, same)), ">Yes<", fixed = TRUE)
+  h <- as.character(.scl_define_ui("SEX", same))
+  expect_match(h, "shown only", fixed = TRUE)
+  expect_match(h, "data-scl-go=\"SEX\"", fixed = TRUE)
   # (only a row refused is marked)
   expect_false(grepl("is-invalid", as.character(.scl_rows_ui(r, 1L, TRUE, same)), fixed = TRUE))
 })
@@ -71,6 +75,14 @@ test_that("a list typed on the page is the study's; refused rows are kept, said,
     scl_send(session, output, rbind(y, data.frame(value = "", label = "Typed here", was = "")))
     pick("RACE")
     expect_false(grepl("Typed here", output$scl_rows$html, fixed = TRUE))
+    session$setInputs(data_nav = "datasets")
+    session$setInputs(data_nav = "codelists")
+    # ... and said at a save, which leaves it where it is
+    said <- character()
+    local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, paste(as.character(ui), collapse = "")), .package = "shiny")
+    session$setInputs(save = 1L)
+    session$flushReact()
+    expect_match(paste(said, collapse = "\n"), "Row 3 of the code list SEX is not taken yet", fixed = TRUE)
     pick("SEX")
     expect_match(output$scl_rows$html, "Typed here", fixed = TRUE)
     expect_match(output$scl_rows$html, "is-invalid", fixed = TRUE)
@@ -139,6 +151,21 @@ test_that("a value a report picks stays, the rest of the change is taken", {
     scl_send(session, output, y)
     expect_identical(study_codelist(rv$p, "RACE")$value, v)
     expect_identical(study_codelist(rv$p, "RACE")$label[1L], "Another")
+    # (drawn again with the value back and why)
+    expect_match(output$scl_rows$html, "stays in the list", fixed = TRUE)
+    # the first value of a list: the others stay too; two at once
+    for (k in list(1L, 1:2)) {
+      p2 <- rv$p
+      o$codelists <- list(RACE = list(list = "RACE", codes = v[k]))
+      rv$p <- .spec_set_output(p2, id, o)
+      session$flushReact()
+      scl_send(session, output, scl_page_rows(rv$p, "RACE")[-k, ])
+      expect_identical(study_codelist(rv$p, "RACE")$value, v)
+      expect_identical(lengths(regmatches(output$scl_rows$html, gregexpr("stays in the list", output$scl_rows$html, fixed = TRUE))), length(k))
+    }
+    o$codelists <- list(RACE = list(list = "RACE", codes = v[2L]))
+    rv$p <- .spec_set_output(rv$p, id, o)
+    session$flushReact()
     # ... written otherwise: refused in its row
     y <- scl_page_rows(rv$p, "RACE")
     y$value[2L] <- "OTHER NAME"
@@ -153,6 +180,9 @@ test_that("a value written otherwise keeps its colour", {
   p <- set_study_codelist(s$planner, "SEX", data.frame(value = c("F", "M"), label = c("F", "M"), colour = c("red", "blue")))
   x <- scl_page_rows(p, "SEX")
   x$value[1L] <- "FEMALE"
+  p <- .scl_set_rows(p, "SEX", x[2:1, ])
+  expect_identical(.study_codelist_shown(p$spec$study$codelists, "SEX")$colour, c("blue", "red"))
+  # (the next edit sent before the page knew the first was taken)
   p <- .scl_set_rows(p, "SEX", x[2:1, ])
   expect_identical(.study_codelist_shown(p$spec$study$codelists, "SEX")$colour, c("blue", "red"))
 })

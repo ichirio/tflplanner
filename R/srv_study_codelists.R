@@ -8,6 +8,8 @@
 # is for the rows that are seen and nothing is drawn under the hand.  Rows
 # that hold are written to the planner at once; rows refused stay as typed, the
 # reason under the row, and are kept until they hold or the changes are discarded.
+# What the server itself changes (the data's values added, a value that reports
+# pick put back) is drawn again; the page takes no press until it is.
 
 # Where a list comes from, in words (study_codelists()'s `from`)
 .scl_from_words <- c(series = "As the series has it", changed = "The series', changed in this study",
@@ -60,7 +62,6 @@
 # Which reports use the list: `d`, its row of study_codelists(); `named`, those
 # that name it; `unknown`, those whose program was not made yet, so not counted
 .scl_used_ui <- function(d, named, unknown, t) {
-  if (d$from == "define") return(NULL)
   used <- if (!is.na(d$used_by)) strsplit(d$used_by, " | ", fixed = TRUE)[[1L]]
   by_name <- if (d$from == "changed") setdiff(used, named)
   ids <- function(x) if (length(x)) paste(x, collapse = ", ") else t("none")
@@ -73,16 +74,26 @@
       class = "small text-muted", sprintf(t("%d reports are not counted yet. Save the study to count them."), length(unknown))))
 }
 
+# A define's list: shown only, and why.  `own`: the study's lists of its variables
+.scl_define_ui <- function(own, t) {
+  shiny::div(
+    class = "small text-muted mt-3", t("A list of define.xml is shown only."),
+    lapply(own, function(nm) {
+      link <- shiny::tags$button(type = "button", class = "btn btn-link btn-sm p-0 align-baseline", `data-scl-go` = nm, nm)
+      shiny::HTML(sprintf(t("The study has its own list %s."), as.character(link)))
+    }))
+}
+
 # One row: `was`, its value as the study has it (none: a new row)
-.scl_row <- function(value, label, was, error, edit, t) {
+.scl_row <- function(value, label, was, error, t) {
   cell <- function(class, x, what) shiny::tags$input(
     type = "text", class = paste("form-control form-control-sm", class, if (nzchar(error) && class == "scl-v") "is-invalid"),
-    value = x, `aria-label` = t(what), readonly = if (!edit) NA)
+    value = x, `aria-label` = t(what))
   b <- function(do, x, what) shiny::tags$button(
     type = "button", class = "btn btn-sm btn-outline-secondary py-0 px-1", `data-scl` = do, title = t(what), `aria-label` = t(what), x)
   shiny::div(
     class = "scl-row", `data-was` = was, shiny::span(class = "scl-n text-muted"), cell("scl-v", value, "Value"), cell("scl-l", label, "Label"),
-    if (edit) shiny::span(class = "text-nowrap", b("up", "\u2191", "Move up"), b("down", "\u2193", "Move down"), b("del", "\u00d7", "Delete")),
+    shiny::span(class = "text-nowrap", b("up", "\u2191", "Move up"), b("down", "\u2193", "Move down"), b("del", "\u00d7", "Delete")),
     shiny::div(class = "scl-err text-danger small", error))
 }
 
@@ -93,10 +104,13 @@
     id = "scl_box", `data-drawn` = n,
     shiny::div(class = "scl-row scl-top small fw-bold", shiny::span(class = "scl-n"), shiny::span(paste(t("Value"), "(value)")),
                shiny::span(paste(t("Label"), "(label)"))),
-    shiny::div(class = "scl-rows", lapply(seq_len(nrow(x)), function(i) .scl_row(x$value[i], x$label[i], x$was[i], x$error[i], edit, t))),
-    shiny::div(class = "scl-note text-danger small"),
+    shiny::div(class = "scl-rows", lapply(seq_len(nrow(x)), function(i) {
+      if (edit) .scl_row(x$value[i], x$label[i], x$was[i], x$error[i], t) else shiny::div(
+        class = "scl-row", shiny::span(class = "scl-n text-muted"), shiny::span(x$value[i]), shiny::span(x$label[i]))
+    })),
+    if (edit) shiny::div(class = "scl-note text-danger small"),
     if (edit) shiny::tagList(
-      shiny::tags$template(.scl_row("", "", "", "", TRUE, t)),
+      shiny::tags$template(.scl_row("", "", "", "", t)),
       shiny::div(class = "d-flex gap-3 mt-2",
                  shiny::tags$button(type = "button", class = "btn btn-sm btn-link px-0", `data-scl` = "add", t("+ Add a row")),
                  shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", `data-scl` = "data", t("Add the data's values")))))
@@ -109,7 +123,10 @@
                                  identical(input$data_nav, "codelists"))
   scl_lists <- shiny::reactive({
     shiny::req(scl_shown())
-    guarded(study_codelists(rv$p))
+    d <- guarded(study_codelists(rv$p))
+    # (a define's list of the name of one of the study's: that one is the list)
+    k <- !duplicated(d$name)
+    if (all(k)) d else structure(d[k, , drop = FALSE], uses = attr(d, "uses"), unknown = attr(d, "unknown"))
   })
   # the list on the right: NULL, its name, or "" for a new one
   scl_at <- shiny::reactiveVal(NULL)
@@ -131,8 +148,15 @@
     scl_typed(x)
   }
   scl_kept <- function(name) scl_typed()[[scl_key(name)]]
+  # the page's rows as the study has them: no empty row, a label always
+  scl_said <- function(x) {
+    x$label <- ifelse(nzchar(trimws(x$label)), x$label, x$value)
+    x <- x[nzchar(trimws(x$value)), c("value", "label")]
+    rownames(x) <- NULL
+    x
+  }
   scl_draw <- function(rows) {
-    scl_page$rows <- rows[c("value", "label")]
+    scl_page$rows <- scl_said(rows)
     scl_page$n <- (scl_page$n %||% 0L) + 1L
     scl_drawn(list(rows = rows, n = scl_page$n))
   }
@@ -177,9 +201,13 @@
   }, ignoreInit = TRUE)
   # (asked about before the study is left, and said at a save)
   scl_unfinished <- function() {
-    x <- names(scl_typed())
-    if (length(x)) sprintf(t("The code list %s has rows that are not taken yet."),
-                           paste(ifelse(x == "new list", t("being added"), x), collapse = ", "))
+    x <- scl_typed()
+    unlist(lapply(names(x), function(nm) {
+      k <- which(nzchar(x[[nm]]$error))
+      name <- if (nm == "new list") t("being added") else nm
+      if (length(k)) sprintf(t("Row %s of the code list %s is not taken yet."), paste(k, collapse = ", "), name) else
+        sprintf(t("The code list %s is not taken yet."), name)
+    }))
   }
   # the study's variables with no list of its own, by name, their datasets in words
   scl_vars <- function() {
@@ -195,14 +223,15 @@
     if (!nzchar(name)) return(.scl_head(NULL, NULL, shiny::isolate(scl_vars()), t))
     d <- scl_of(name)
     shiny::req(!is.na(d$name))
-    .scl_head(name, d$from, if (d$from == "define") .scl_define_vars(rv$p, name), t)
+    .scl_head(name, d$from, if (d$from == "define") .scl_define_vars(rv$p, name)$free, t)
   })
   output$scl_used <- shiny::renderUI({
     name <- scl_at()
     shiny::req(name)
     d <- scl_of(name)
     shiny::req(!is.na(d$name))
-    uses <- .scl_uses(rv$p)
+    if (d$from == "define") return(.scl_define_ui(.scl_define_vars(rv$p, name)$own, t))
+    uses <- attr(scl_lists(), "uses")
     .scl_used_ui(d, uses$output_id[uses$list == name], attr(scl_lists(), "unknown"), t)
   })
   output$scl_rows <- shiny::renderUI({
@@ -212,7 +241,6 @@
     .scl_rows_ui(x$rows, x$n, !nzchar(name) || !identical(shiny::isolate(scl_of(name)$from), "define"), t)
   })
   shiny::observeEvent(input$scl_new, {
-    DT::selectRows(DT::dataTableProxy("scl_list"), NULL)
     scl_show("")
   })
   shiny::observeEvent(input$scl_cancel, {
@@ -220,7 +248,7 @@
     scl_show(NULL)
   })
   # The rows `x` (value, label, was) as the list `name`: written, or why not
-  # (`errors`: list(row =, gone =, text =) each)
+  # (`errors`: list(row =, gone =, text =) each; `gone`: a value taken away)
   scl_write <- function(name, x) {
     bad <- function(text, row = NULL, gone = NULL) list(list(row = row, gone = gone, text = text))
     full <- nzchar(trimws(x$value))
@@ -239,46 +267,41 @@
                           v, paste(e$output_id[e$code == v], collapse = ", ")))
     }), error = function(e) bad(.error_text(e, t)))
   }
-  # The page's rows taken, or refused and said there; TRUE: taken.  A list being
-  # added is the study's once it has its variable and a value
-  scl_take <- function(x, seq = NULL) {
+  # The page's rows taken, or refused and said there.  A list being added is the
+  # study's once it has its variable and a value.  `draw`: rows the page has not
+  scl_take <- function(x, draw = FALSE) {
     name <- scl_at()
     new <- !nzchar(name)
     to <- if (new) input$scl_var %||% "" else name
-    x$sent <- seq_len(nrow(x))
     write <- function() if (nzchar(to)) scl_write(to, x) else list(list(text = t("Choose the variable first.")))
+    x$error <- rep("", nrow(x))
     errors <- write()
-    # (a value taken away that reports pick: put back where it was, the rest of
-    # the change taken)
+    # (a value taken away that reports pick: put back where it was, its reason
+    # with it, and the rest of the change taken)
     back <- Filter(function(e) !is.null(e$gone), errors)
     if (length(back)) {
       have <- scl_have(name)
       for (e in back) {
         k <- match(e$gone, have$value)
-        x <- rbind(x[seq_len(min(k - 1L, nrow(x))), ], data.frame(have[k, ], was = e$gone, sent = NA), x[-seq_len(min(k - 1L, nrow(x))), ])
+        x <- rbind(x[seq_len(nrow(x)) < k, ], data.frame(have[k, ], was = e$gone, error = e$text), x[seq_len(nrow(x)) >= k, ])
       }
       errors <- write()
     }
-    x$error <- rep("", nrow(x))
-    for (i in seq_along(errors)) if (!is.null(k <- errors[[i]]$row)) {
-      x$error[k] <- errors[[i]]$text
-      errors[[i]]$row <- x$sent[k]
-    }
+    for (e in errors) if (!is.null(e$row)) x$error[e$row] <- e$text
     scl_keep(name, if (length(errors)) x)
     if (!length(errors)) {
-      scl_page$rows <- data.frame(value = x$value, label = ifelse(nzchar(trimws(x$label)), x$label, x$value))[nzchar(trimws(x$value)), ]
-      rownames(scl_page$rows) <- NULL
+      scl_page$rows <- scl_said(x)
       if (new) scl_at(to)
     }
-    session$sendCustomMessage("scl-said", list(seq = seq, taken = !length(errors), errors = lapply(c(back, errors), function(e) e[lengths(e) > 0L])))
-    !length(errors)
+    if (draw || length(back)) scl_draw(x) else scl_say(errors)
+  }
+  # the answer to the page: what is wrong, and where
+  scl_say <- function(errors = NULL, taken = !length(errors)) {
+    session$sendCustomMessage("scl-said", list(seq = input$scl_do$seq, taken = taken, errors = lapply(errors, function(e) e[lengths(e) > 0L])))
   }
   shiny::observeEvent(input$scl_var, {
     x <- scl_kept("")
-    if (identical(scl_at(), "") && nzchar(input$scl_var) && !is.null(x)) {
-      scl_take(x)
-      scl_show(scl_at())
-    }
+    if (identical(scl_at(), "") && nzchar(input$scl_var) && !is.null(x)) scl_take(x, draw = TRUE)
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$scl_do, {
     name <- scl_at()
@@ -286,21 +309,21 @@
     if (is.null(name) || !has_study() || !identical(as.integer(input$scl_do$drawn), scl_page$n)) return()
     get <- function(k) vapply(input$scl_do$rows, function(r) r[[k]] %||% "", "")
     x <- data.frame(value = get("value"), label = get("label"), was = get("was"), stringsAsFactors = FALSE)
-    if (!identical(input$scl_do$do, "data")) return(scl_take(x, input$scl_do$seq))
     vars <- if (nzchar(name)) .scl_vars_of(rv$p, name) else input$scl_var
-    if (!any(nzchar(vars))) return(scl_take(x, input$scl_do$seq))
+    if (!identical(input$scl_do$do, "data") || !any(nzchar(vars))) return(scl_take(x))
     v <- guarded(.scl_data_values(rv$p, rv$study$path, vars, dataset_columns))
-    if (is.null(v)) return()
     add <- setdiff(v, x$value)
-    if (!length(v)) return(notify(sprintf(t("No dataset of the study has values of %s."), paste(vars, collapse = ", ")), "warning"))
-    if (!length(add)) return(notify(t("The list has every value of the data.")))
-    if (length(add) > .scl_most) return(notify(sprintf(
-      t("%s has %d values that are not in the list: too many for a code list. Nothing is added."), paste(vars, collapse = ", "), length(add)), "warning"))
-    x <- rbind(x[nzchar(trimws(paste0(x$value, x$label))), ], data.frame(value = add, label = add, was = ""))
-    scl_take(x)
-    rows <- scl_kept(scl_at())
-    if (is.null(rows)) rows <- cbind(scl_page$rows, was = scl_page$rows$value, error = "")
-    scl_draw(rows)
+    if (length(add) && length(add) <= .scl_most) {
+      x <- rbind(x[nzchar(trimws(paste0(x$value, x$label))), ], data.frame(value = add, label = add, was = ""))
+      return(scl_take(x, draw = TRUE))
+    }
+    # (nothing added: the page's rows stay as they are)
+    scl_say(taken = FALSE)
+    if (is.null(v)) return()
+    vars <- paste(vars, collapse = ", ")
+    if (!length(v)) notify(sprintf(t("No dataset of the study has values of %s."), vars), "warning") else
+      if (!length(add)) notify(t("The list has every value of the data.")) else
+        notify(sprintf(t("%s has %d values that are not in the list: too many for a code list. Nothing is added."), vars, length(add)), "warning")
   })
   shiny::observeEvent(input$scl_reset, {
     name <- scl_at()
@@ -319,7 +342,7 @@
   })
   shiny::observeEvent(input$scl_copy, {
     from <- scl_at()
-    vars <- .scl_define_vars(rv$p, from)
+    vars <- .scl_define_vars(rv$p, from)$free
     to <- if (length(vars) > 1L) input$scl_copy_var else vars
     if (!length(to) || !to %in% vars) return()
     p2 <- guarded(set_study_codelist(rv$p, to, study_codelist(rv$p, from)))
@@ -327,10 +350,13 @@
     rv$p <- p2
     scl_show(to)
   })
+  shiny::observeEvent(input$scl_go, if (input$scl_go %in% scl_lists()$name) scl_show(input$scl_go))
   # (the row of the list on the right, when it was not chosen by a click)
   shiny::observeEvent(list(scl_at(), scl_shown_table()), {
     at <- match(scl_at() %||% NA_character_, scl_shown_table()[[1L]])
-    if (!is.na(at) && !identical(at, input$scl_list_rows_selected)) DT::selectRows(DT::dataTableProxy("scl_list"), at)
+    if (!identical(at, input$scl_list_rows_selected %||% NA_integer_)) {
+      DT::selectRows(DT::dataTableProxy("scl_list"), if (!is.na(at)) at)
+    }
   })
   .srv_keep(environment())
 }
@@ -348,13 +374,15 @@
 
 .scl_js <- "
 (function() {
-  var sent = {}, seq = 0, gone = [];
+  var sent = {}, seq = 0;
   function rows() { return $('#scl_box .scl-rows > .scl-row').toArray(); }
   function val(r, k) { return r.querySelector(k).value; }
-  function send(what) {
-    var r = rows(); seq += 1;
-    sent[seq] = { rows: r, values: r.map(function(x) { return val(x, '.scl-v'); }), gone: gone };
-    Shiny.setInputValue('scl_do', { do: what, seq: seq, drawn: Number($('#scl_box').attr('data-drawn')),
+  // (the server may put rows in: no press until it has answered)
+  function send(what, waits) {
+    var r = rows(), box = document.getElementById('scl_box'); seq += 1;
+    sent[seq] = { box: box, rows: r, values: r.map(function(x) { return val(x, '.scl-v'); }) };
+    box.inert = !!waits;
+    Shiny.setInputValue('scl_do', { do: what, seq: seq, drawn: Number(box.getAttribute('data-drawn')),
       rows: r.map(function(x) { return { value: val(x, '.scl-v'), label: val(x, '.scl-l'), was: x.getAttribute('data-was') }; }) }, { priority: 'event' });
   }
   function say(r, text) {
@@ -362,40 +390,28 @@
     r.querySelector('.scl-v').classList.toggle('is-invalid', !!text);
   }
   $(document).off('.scl')
+    .on('click.scl', '[data-scl-go]', function() { Shiny.setInputValue('scl_go', this.getAttribute('data-scl-go'), { priority: 'event' }); })
     .on('change.scl', '#scl_box input', function() { send('edit'); })
     .on('click.scl', '#scl_box [data-scl]', function() {
       var what = this.getAttribute('data-scl'), r = this.closest('.scl-row');
-      if (what === 'data') return send('data');
+      if (what === 'data') return send('data', true);
       if (what === 'add') {
         var n = document.querySelector('#scl_box template').content.firstElementChild.cloneNode(true);
         $('#scl_box .scl-rows').append(n); n.querySelector('.scl-v').focus(); return;
       }
       if (what === 'up') { if (!r.previousElementSibling) return; r.parentNode.insertBefore(r, r.previousElementSibling); }
       if (what === 'down') { if (!r.nextElementSibling) return; r.parentNode.insertBefore(r.nextElementSibling, r); }
-      if (what === 'del') { gone = gone.concat([{ row: r, at: rows().indexOf(r) }]); r.remove(); }
-      else this.focus();
-      send('edit');
+      if (what === 'del') r.remove(); else this.focus();
+      send('edit', what === 'del');
     });
   Shiny.addCustomMessageHandler('scl-said', function(x) {
     var s = sent[x.seq]; if (!s) return;
     delete sent[x.seq];
+    s.box.inert = false;
+    if (x.taken) s.rows.forEach(function(r, i) { r.setAttribute('data-was', s.values[i]); });
+    else if (!x.errors.length) return;
     rows().forEach(function(r) { say(r, ''); });
     $('#scl_box .scl-note').text('');
-    (x.errors || []).forEach(function(e) {
-      if (e.gone != null) {
-        // a value that reports pick: its row is put back where it was
-        var g = s.gone.filter(function(g) { return g.row.getAttribute('data-was') === e.gone; })[0];
-        if (!g) return;
-        if (!g.row.isConnected) { var p = $('#scl_box .scl-rows')[0]; p.insertBefore(g.row, p.children[g.at] || null); }
-        g.row.querySelector('.scl-v').value = e.gone;
-        gone = gone.filter(function(y) { return y !== g; });
-        say(g.row, e.text);
-      } else if (e.row != null) say(s.rows[e.row - 1], e.text);
-      else $('#scl_box .scl-note').text(e.text);
-    });
-    if (x.taken) {
-      s.rows.forEach(function(r, i) { r.setAttribute('data-was', s.values[i]); });
-      gone = gone.filter(function(g) { return s.gone.indexOf(g) < 0; });
-    }
+    x.errors.forEach(function(e) { if (e.row != null) say(s.rows[e.row - 1], e.text); else $('#scl_box .scl-note').text(e.text); });
   });
 })();"
