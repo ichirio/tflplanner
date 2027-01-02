@@ -55,7 +55,7 @@ test_that("a trial makes the RTF, and writes nothing into the study outside tria
   # what the RTF was made from: the same now, not after an edit
   expect_false(.trial_changed(s, tr_id))
   s2 <- s
-  s2$planner <- set_study_setup_text(s2$planner, "# an edit of the study's setup, not saved")
+  s2$planner <- set_study_token(s2$planner, "SPONSOR_NAME", "an edit not saved")
   expect_true(.trial_changed(s2, tr_id))
 })
 

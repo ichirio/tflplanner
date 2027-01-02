@@ -376,10 +376,7 @@ test_that("the kept answer goes when anything it is made from changes, and only 
   testthat::with_mocked_bindings(expect_identical(asked(s), c(1L, 0L)), .study_codelists = function(...) {
     data.frame(output_id = mf_id, variable = by, value = c("Placebo", "Drug A"), label = c("P", "A"), order = 1:2)
   })
-  # the study's setup code, its fields
-  s$planner <- set_study_setup_text(s$planner, "acme <- 1")
-  expect_identical(asked(s), c(1L, 1L))
-  s$planner <- p
+  # the study's fields
   s$meta$study_id <- "ANOTHER"
   expect_identical(asked(s), c(1L, 1L))
   s <- mf_open(s)
@@ -469,7 +466,7 @@ test_that("the setup's code as a report uses it: its datasets, those they are ma
                  "codelists = tibble::tribble(~codelist, ~value,", paste(c('"CL.SEX", "F"', codes), collapse = ", "), "))",
                  sprintf('delayedAssign("adsl", %s, assign.env = study$adam)', adsl),
                  sprintf('delayedAssign("adae", %s, assign.env = study$adam)', adae), "# ==== page:", "page <- 1"), f)
-    told <- .setup_told(c(setup = f))
+    told <- .setup_told(c(setup = f), root = tempdir())
     list(adsl = .setup_code_for(told, "ADSL"), adae = .setup_code_for(told, "ADAE"))
   }
   was <- setup()
@@ -486,5 +483,5 @@ test_that("the setup's code as a report uses it: its datasets, those they are ma
   named <- setup(more = "both <- study$adam$adae")
   expect_true(any(grepl("read(\"adae\")", named$adsl, fixed = TRUE)))
   # a dataset a function of the series takes by name
-  expect_true(any(grepl("read(\"adae\")", .setup_code_for(.setup_told(c(setup = f)), "ADSL", "adae"), fixed = TRUE)))
+  expect_true(any(grepl("read(\"adae\")", .setup_code_for(.setup_told(c(setup = f), root = tempdir()), "ADSL", "adae"), fixed = TRUE)))
 })

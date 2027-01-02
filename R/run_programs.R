@@ -49,7 +49,7 @@
       f <- file.path(root, .study_setup_path())
       # (one of an earlier form is the save's to split or keep)
       if (!file.exists(f) || !.is_old_setup(f)) {
-        look(study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup), f)
+        look(study_setup_code(study$meta, study = si$study, ard = si$ard), f)
       }
       look(study_helpers_code(), file.path(root, .study_helpers_path()))
     }

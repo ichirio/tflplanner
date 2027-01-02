@@ -11,7 +11,6 @@ books_planner <- function(paths = NULL, edit = identity) {
   ids <- ids[!is.na(ids) & nzchar(ids) & !startsWith(ids, "@")]
   o <- .empty_outputs()[rep(NA_integer_, length(ids)), ]
   o$output_id <- ids
-  o$setup_code <- rep(NA_character_, nrow(o))
   dir <- withr::local_tempdir()
   root <- .series_copy_root(dir)
   dir.create(root, recursive = TRUE)
@@ -68,9 +67,8 @@ old_books_write <- function(p, dir, sheets = list()) {
   report <- .spec_object(p, report_sheets(), .study_keys$report)
   report[names(sheets)] <- sheets
   o <- p$outputs[names(.empty_outputs())]
-  o$setup_code <- rep(NA_character_, nrow(o))
   meta <- rbind(data.frame(output_id = NA_character_, description = "(every report)",
-                           setup_code = p$setup, process_code = NA_character_,
+                           process_code = NA_character_,
                            section = NA_character_, population = NA_character_,
                            datasets = NA_character_, batches = NA_character_,
                            stringsAsFactors = FALSE), o)

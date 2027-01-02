@@ -140,7 +140,7 @@ with_sample_tokens <- function(p) {
 # study_setup_code(): its sections common, ARD and page, tflspec#1038)
 setup_code_of <- function(p, meta = list(study_id = "X")) {
   i <- .study_setup_inputs(p)
-  study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+  study_setup_code(meta, study = i$study, ard = i$ard)
 }
 
 # study_setup.R's record_report(), the function alone, from its lines,

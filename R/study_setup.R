@@ -19,7 +19,7 @@
 #                             writes it again
 #   programs/study_setup.R    generated on every save: the study's folders
 #                             (study_layout()), what the study is
-#                             (study.yml), its setup code, rounding and
+#                             (study.yml), its rounding and
 #                             data, the helpers, the ARD and page sections.
 #                             It runs the other two: the company's first,
 #                             the user's last, once per program
@@ -96,10 +96,16 @@ study_helpers_code <- function(date = Sys.Date()) {
   file.path(dirname(study_layout()[["programs_ard"]]), .study_setup_file)
 }
 
-# programs/company_setup.R and programs/study_user.R, relative to the study
-# folder: next to the setup that runs them
+# programs/company_setup.R, programs/study_user.R and the folder of the files
+# study_user.R sources (R/program_files.R), relative to the study folder: next
+# to the setup that runs them
 .company_setup_path <- function() file.path(dirname(.study_setup_path()), .company_setup_file)
 .study_user_path <- function() file.path(dirname(.study_setup_path()), .study_user_file)
+.user_dir <- function() file.path(dirname(.study_setup_path()), "user")
+.user_files <- function(root) {
+  f <- list.files(file.path(root, .user_dir()), "[.][Rr]$", recursive = TRUE)
+  if (length(f)) file.path(.user_dir(), f)
+}
 
 # The study's setup files in the order a program runs them, relative to the
 # study folder: the company's, the generated one, the user's
@@ -338,7 +344,7 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 #'    ([study_layout()]: `path_adam`, `path_sdtm` ...), what it is
 #'    (`study_id`, `study_title`, `study_short_title`, `study_compound`,
 #'    `study_phase`, `study_description` from `study.yml`), the study's
-#'    setup code, its rounding and data ([tflspec::tfl_study_setup_code()]),
+#'    rounding and data ([tflspec::tfl_study_setup_code()]),
 #'    and the helpers ([study_helpers_code()]) -- its common section --; the
 #'    ARD programs' packages, statistics and formats (its ARD section, from
 #'    the ARD definition and the company's ARD catalogs); the reports' font,
@@ -380,8 +386,6 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 #'   header and footer `study_setup.R` sets; `NULL` (the default): none.
 #' @param ard The study's ARD definition ([tflspec::tfl_ard_spec()]): the
 #'   ARD section; `NULL`: none.
-#' @param setup The study's setup code (the study's "Setup code"), written
-#'   once after the company's code; `NA`: none.
 #' @param series For the company's code: the name of the series it is copied
 #'   from.  With `study`, a study's folder, it is that study's copy of its
 #'   series; with neither, the series tflspec ships ([setup_code()]).
@@ -396,21 +400,20 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 #' company_setup_code(meta)
 #' options(old)
 #' @export
-study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
-                             setup = NA_character_) {
+study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL) {
   ctx <- .setup_context_args()
   tflspec::tfl_setup_program("study_setup", meta = meta, study = study, ard = ard,
-                             setup = setup, standards = .ard_standards(),
+                             standards = .ard_standards(),
                              attached = ctx$attached, layout = study_layout(), date = date,
                              generator = .setup_generator())
 }
 
 # The study's values study_setup.R is written from, besides its fields: its
 # spec (its rounding among it), its ARD definition (none when it has no
-# analyses or does not hold: the save says why, .save_ard()) and its setup
-# code.  `spec`: the ARD definition the caller has read already (the save:
-# .save_ard()'s, NULL when it does not hold), so a save reads it once, as
-# often for 2 reports as for 19 (#738); missing: read here
+# analyses or does not hold: the save says why, .save_ard()).  `spec`: the
+# ARD definition the caller has read already (the save: .save_ard()'s, NULL
+# when it does not hold), so a save reads it once, as often for 2 reports as
+# for 19 (#738); missing: read here
 .study_setup_inputs <- function(p, spec) {
   a <- p$ard
   ard <- if (!is.null(a) && is.data.frame(a$analyses) && nrow(a$analyses)) {
@@ -421,8 +424,7 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
     }
   }
   # (the study's spec, its page text as the reports' programs read it)
-  list(study = .study_page_text(.setup_catalog_used(p$spec$study, p)), ard = ard,
-       setup = p$setup %||% NA_character_)
+  list(study = .study_page_text(.setup_catalog_used(p$spec$study, p)), ard = ard)
 }
 
 #' @rdname study_setup_code
@@ -456,7 +458,7 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
 # Split an old study_setup.R (three marked parts) into company_setup.R
 # (part 1), study_user.R (part 3) and a new generated study_setup.R.  The
 # rows of what it did; attribute "note": why it kept the old file.
-.split_old_setup <- function(meta, root, study = NULL, ard = NULL, setup = NA_character_) {
+.split_old_setup <- function(meta, root, study = NULL, ard = NULL) {
   f <- file.path(root, .study_setup_path())
   free <- file.path(root, c(company = .company_setup_path(), user = .study_user_path()))
   names(free) <- c("company", "user")
@@ -493,7 +495,7 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
       }
     }
     .write_bytes_staged(.lines_text(.program_lines(
-      study_setup_code(meta, study = study, ard = ard, setup = setup))), f)
+      study_setup_code(meta, study = study, ard = ard))), f)
     TRUE
   }, error = function(e) {
     unlink(made)
@@ -527,13 +529,13 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
 # company_setup.R and study_user.R: written when missing, never after.  An
 # old study_setup.R is split first (.split_old_setup()).  The rows of what
 # the save did; attribute "note": why an old file was kept as it was.
-.save_study_setup <- function(meta, root, study = NULL, ard = NULL, setup = NA_character_) {
+.save_study_setup <- function(meta, root, study = NULL, ard = NULL) {
   f <- file.path(root, .study_setup_path())
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   row <- function(file, status) data.frame(file = file, status = status, stringsAsFactors = FALSE)
   rows <- list()
   if (file.exists(f) && .is_old_setup(f)) {
-    sp <- .split_old_setup(meta, root, study, ard, setup)
+    sp <- .split_old_setup(meta, root, study, ard)
     if (!is.null(attr(sp, "note"))) return(sp)
     rows <- list(sp)
   }
@@ -544,8 +546,7 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
       rows <- c(rows, list(row(g, "written")))
     }
   }
-  status <- .put_program(study_setup_code(meta, study = study, ard = ard, setup = setup),
-                         f, root)
+  status <- .put_program(study_setup_code(meta, study = study, ard = ard), f, root)
   # (a split wrote it already: that row says so)
   if (!length(rows) || !any(rows[[1L]]$status == "split")) rows <- c(rows, list(row(f, status)))
   do.call(rbind, rows)
@@ -617,8 +618,25 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
   paste(paste(unname(tools::md5sum(st)), collapse = "+"), "", sep = "|")
 }
 
-# The setup files as the screen counts them: each by its md5, study_setup.R as the app
-# wrote it by its name alone.  What is in that one is the study's definition, counted
+# The R files the company's and the study's own code source, and those they
+# source (paths from the study folder, or whole): every program runs them, so a
+# change of one is a change of the setup.  A source() that names no file as text:
+# the files of programs/user/ count.  Kept while the files read are the same
+.setup_sourced_cache <- new.env(parent = emptyenv())
+.setup_sourced <- function(root) {
+  f <- .study_setup_present(root)
+  f <- unname(f[names(f) != "setup" | vapply(f, .is_old_setup, NA)])
+  kept <- .setup_sourced_cache[[root]]
+  if (!is.null(kept) && identical(kept$stamp, .files_stamp(c(f, kept$read)))) return(kept$files)
+  s <- .sourced_files(root, f)
+  files <- unique(c(s$files, if (!s$all) .user_files(root)))
+  read <- c(.data_file(root, files), file.path(root, .user_dir()))
+  .setup_sourced_cache[[root]] <- list(stamp = .files_stamp(c(f, read)), read = read, files = files)
+  files
+}
+
+# The setup files as the screen counts them, and those they source: each by its md5,
+# study_setup.R as the app wrote it by its name alone.  What is in that one is the study's definition, counted
 # by who asks, and the datasets the study's reports read: another report's, saved, are
 # no change of this one.
 .setup_own_print <- function(root) {
@@ -630,7 +648,8 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
     if (is.null(.code_file_cache[[key]])) .code_file_cache[[key]] <- !is.na(.program_file_hash(f[[at]]))
     if (.code_file_cache[[key]]) md5[at] <- "as written"
   }
-  paste(names(f), md5)
+  own <- .setup_sourced(root)
+  c(paste(names(f), md5), paste(own, .md5_kept(.data_file(root, own))))
 }
 
 # The series' R files study_setup.R's record_report() counts, in its order:

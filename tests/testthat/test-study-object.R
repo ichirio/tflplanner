@@ -62,18 +62,14 @@ test_that("a study token: changed, emptied, saved, opened again; only study.yml'
   expect_true("# a note at the end" %in% r2$after[["study.yml"]])
 })
 
-test_that("the treatment variable and the setup code: changed, emptied, saved, opened again", {
+test_that("the treatment variable: changed, emptied, saved, opened again", {
   s <- so_study()
   r <- so_cycle(s, function(p) set_study_settings(p, treatment = "TRT01P"))
   expect_identical(r$changed, "study.yml")
   expect_identical(.study_setting(r$again$planner, "treatment"), "TRT01P")
   r <- so_cycle(r$again, function(p) set_study_settings(p, treatment = ""))
   expect_true(is.na(.study_setting(r$again$planner, "treatment")))
-  r <- so_cycle(r$again, function(p) set_study_setup_text(p, "library(dplyr)"))
-  expect_identical(study_setup_text(r$again$planner), "library(dplyr)")
   expect_true("# a note at the end" %in% r$after[["study.yml"]])
-  r <- so_cycle(r$again, function(p) set_study_setup_text(p, ""))
-  expect_true(is.na(study_setup_text(r$again$planner)))
 })
 
 test_that("the rounding is options.yml's: its other lines stay", {
@@ -179,7 +175,7 @@ test_that("the study's view facts are made from the object, and nobody in R/ ass
     paste0(basename(f), ":", seq_along(x), ": ", x)
   }))
   code <- code[!grepl("^[^:]*:[0-9]+: *#", code)]
-  hit <- grepl("(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]|\\$setup) *<-", code)
+  hit <- grepl("(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]) *<-", code)
   # (the view made from a state or a spec: read in, not a screen's write)
   allowed <- "^(home|planner|study_merge|sample)[.]R:"
   expect_identical(code[hit & !grepl(allowed, code)], character())
@@ -192,7 +188,6 @@ test_that("after each kind of study edit the object is the one the files give, o
     so_same(s)
     edits <- list(
       token = function(p) set_study_token(p, "SPONSOR_NAME", "ACME"),
-      setup = function(p) set_study_setup_text(p, "library(dplyr)"),
       datasets = function(p) {
         d <- ard_rows(p, "datasets", "")
         set_ard_rows(p, "datasets", "", so_add(d, dataset = "ADXX", path = "data/adam/adxx.rds"))

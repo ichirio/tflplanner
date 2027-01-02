@@ -335,7 +335,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
   made <- .ard_made_now(study, output_id)
-  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .setup_code_print(study$path),
+  txt <- c(defn, code, proc %||% "", .setup_code_print(study$path),
            .sourced_print(study$path, unname(.study_setup_present(study$path)), c(code, proc %||% "")),
            data, .ard_packages_print(study, c(code, proc %||% ""), if (!identical(made$setup(), "unknown")) made$setup_code(output_id)))
   txt <- .md5_lines(txt)
@@ -359,7 +359,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   ds <- .study_rows(p, "datasets")$path
   info <- file.info(.data_file(study$path, ds[!is.na(ds) & nzchar(ds)]), extra_cols = FALSE)
   src <- .fig_ard_source(p, id)
-  list(sp$outputs[[id]], toc, st, p$setup, .setup_own_print(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
+  list(sp$outputs[[id]], toc, st, .setup_own_print(study$path), .study_series_md5(study$path), info$size, as.numeric(info$mtime),
        if (identical(src$kind, "table")) .ard_print(study, src$id))
 }
 

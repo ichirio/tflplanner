@@ -181,7 +181,7 @@
 .program_key_beside <- function(p) {
   q <- unclass(p)
   attributes(q) <- list(names = names(q))
-  structure(c(list(study = .program_key_study(p$study), setup = p$setup), q[names(q) != "spec"]), class = "tflplanner")
+  structure(c(list(study = .program_key_study(p$study)), q[names(q) != "spec"]), class = "tflplanner")
 }
 # (whether the ARD definition holds: a table's program is written without it
 # when it does not, whichever report's rows stop it)

@@ -1462,7 +1462,7 @@
       setup = {
         # (the study's setup, whose ARD section every ARD program uses)
         i <- .study_setup_inputs(rv$p)
-        study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)
+        study_setup_code(rv$study$meta, study = i$study, ard = i$ard)
       },
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(

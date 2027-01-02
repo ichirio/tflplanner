@@ -284,8 +284,7 @@ and parameters, for the templates that read them; and a `settings.<name>`
 a copied series template reads); `keys:` the ARD's (`id`: the subject key, `USUBJID`;
 `source`: R files of the study's own analysis functions; the ARD's place
 is fixed, so `output:` stops); `short_title`, `compound`, `phase`, `description`:
-the study's information (tflplanner shows and edits them); `setup`: `!r`
-R code run first in every program; `tokens`: the page tokens' text
+the study's information (tflplanner shows and edits them); `tokens`: the page tokens' text
 (`{COMPANY}` ...); `ai`: the AI agent's rules (§9.1); `packages`,
 `created`, `updated`, `tflplanner`: written by the tools, a record no
 program reads.  These keys only, and in `settings:` and `ai:` their names

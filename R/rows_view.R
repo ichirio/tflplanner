@@ -1,5 +1,5 @@
-# The planner's rows (p$sheets, p$ard, p$lf, p$fig_designs, p$outputs, p$study,
-# p$setup).  A planner holds none (tflplanner#1513): they are made from the
+# The planner's rows (p$sheets, p$ard, p$lf, p$fig_designs, p$outputs, p$study).
+# A planner holds none (tflplanner#1513): they are made from the
 # study's object (p$spec) when asked, by tflspec's conversion, a report and a
 # group of sheets at a time, and nobody writes them.
 #
@@ -22,7 +22,7 @@
 
 # ---------------------------------------------------------------- the planner
 
-.rv_parts <- c("sheets", "ard", "lf", "fig_designs", "outputs", "study", "setup")
+.rv_parts <- c("sheets", "ard", "lf", "fig_designs", "outputs", "study")
 
 # (a report's data and analyses while .ard_edit() works on them: its draft's)
 .planner_part <- function(x, name) {
@@ -164,7 +164,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   # (most have none: not read, as in .rv_split())
   list(sheets = frames(.rv_sheet_names(), back$table, function(d, s) .normalize_sheet(if (NROW(d)) d, s)),
        ard = frames(names(.ard_sheets()), back$ard, function(d, s) .normalize_ard_sheet(d %||% data.frame(), s)),
-       lf = lf, study = study, setup = .renamed_calls(as.character(st$study$setup %||% NA)))
+       lf = lf, study = study)
 }
 
 # What tflspec's conversion `expr` gives, and what it said: its warnings and its

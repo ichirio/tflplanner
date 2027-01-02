@@ -877,7 +877,7 @@ add_standard_defaults <- function(x, study_id) {
 # the rows a new study starts with: its study defaults, its ARD definition's
 # analysis sets and data catalog, from the company standards `std`
 # (company_standards() of one home: create_study() gives its home's).  The
-# study's own facts -- rounding, setup code, subject key, analysis sets, data
+# study's own facts -- rounding, subject key, analysis sets, data
 # catalog, the company's tokens -- are put into its object at once (`meta`: the
 # study's fields; the object is made from them; `series`: its name, `series_tokens`:
 # the tokens of its series), the report sheets' rows are
