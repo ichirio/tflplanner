@@ -606,7 +606,9 @@ test_that("an answer given before is taken back by its line; the card shows the 
     expect_match(h, "q_back&#39;, &#39;D2&#39;", fixed = TRUE)
     session$setInputs(q_back = "D2")
     session$setInputs(q_back = "D1")
-    expect_no_match(as.character(output$q_before$html), "Week 12|ALT")
+    # (nothing left to take back: no HTML at all, which testthat 3.2.1 does
+    # not take as a text with no match)
+    expect_no_match(paste(as.character(output$q_before$html), collapse = ""), "Week 12|ALT")
   })
   # a needed one leaves no line, a default comes back in the last rank
   expect_identical(key_lines(d), c("- D1 [T-14-3-5] visits: all visits (default before, Q1, labs-1)", "- D3 [T-14-3-5] which unit?: SI (answer, Q1, labs-1)"))
