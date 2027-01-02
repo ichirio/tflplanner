@@ -156,7 +156,8 @@
     shiny::req(!is.null(d))
     at <- match(shiny::isolate(scl_at()) %||% NA_character_, d[[1L]])
     .dt(d, selection = list(mode = "single", selected = if (!is.na(at)) at),
-        language = list(emptyTable = t("The study has no code list.")))
+        language = list(emptyTable = t("The study has no code list.")),
+        columnDefs = list(list(className = "dt-right", targets = 3L)))
   })
   shiny::observeEvent(input$scl_list_rows_selected, {
     name <- scl_lists()$name[input$scl_list_rows_selected]
