@@ -390,8 +390,13 @@
 # (whether a program of before asks for an ARD no program makes: its table has
 # no analyses, so it is not defined yet and its program is written anew)
 .program_asks_no_ard <- function(p, id, have) {
-  any(grepl("The study ARD has no rows for", have, fixed = TRUE)) && !id %in% .ard_report_ids(p) &&
-    is.null(.ard_import_of(p, id))
+  any(grepl("The study ARD has no rows for", have, fixed = TRUE)) && .no_ard(p, id)
+}
+.no_ard <- function(p, id) !id %in% .ard_report_ids(p) && is.null(.ard_import_of(p, id))
+# (whether a table whose program is to be saved is not defined yet: no analyses,
+# and the program it gets stops for that)
+.report_undefined <- function(p, id, type) {
+  identical(type, "table") && .no_ard(p, id) && .program_todo(.program_code_last(p, id))
 }
 .state_cache <- new.env()
 

@@ -20,6 +20,8 @@ test_that("a table with no analyses is not defined yet, also with the program of
   writeLines(have, f)
   .program_defs_put(dirname(f), list(T1.R = c(.program_checksum(have), .program_def_md5(s$planner, "T1"))))
   expect_identical(as.vector(.program_state(s$planner, "T1", f)), "generated")
+  # (not made before the save too, and not "outdated")
+  expect_identical(study_status(s)$status, c("todo", "todo"))
   s <- save_study(s)
   expect_identical(study_status(s)$status, c("todo", "todo"))
   expect_true(any(grepl("is still to be written", readLines(f), fixed = TRUE)))

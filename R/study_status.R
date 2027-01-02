@@ -100,8 +100,8 @@ study_status <- function(study) {
     plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
     if (pstate == "unwritten") said[k] <- conditionMessage(attr(pstate, "why"))
     status <- if (pstate == "missing") "no program" else if (pstate == "unwritten") "error" else
+      if (pstate == "todo" || pstate == "generated" && .report_undefined(p, id, info$type)) "todo" else
       if (pstate == "generated") "unsaved" else
-      if (pstate == "todo") "todo" else
         switch(run$state[k], `not run` = "not run", error = "error",
                outdated = "outdated", "ok")
     why <- if (status == "outdated") run$why[k] else ""
