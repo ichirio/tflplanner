@@ -150,7 +150,7 @@
           search = list(search = .report_dt_search(shiny::isolate(input$status_q)))),
       names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
-                             c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+                             c("#15803d", "#b45309", "#6b7280", "#b91c1c", "#6b7280")))
   })
   # a report's Open: the RTF its latest good run made, in this computer's
   # program for it
@@ -236,7 +236,11 @@
   })
   start_batch <- function(parts, code, exclude = NULL, set = NULL, data = FALSE) {
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
-    if (dirty() && !do_save()) return()
+    # (saved first, then run: now, or once the save's question is answered)
+    if (dirty()) return(do_save(then = function() start_saved(parts, code, exclude, set, data)))
+    start_saved(parts, code, exclude, set, data)
+  }
+  start_saved <- function(parts, code, exclude, set, data) {
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
     before <- list_batches(rv$study)$batch
     # the programs written again before the run, or edited by hand (5-2-11,

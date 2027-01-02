@@ -107,7 +107,8 @@ test_that("a failed preview sets preview_error, not the status", {
   expect_identical(l$status, c("ok", "not run"))
   expect_identical(l$preview_error, c(TRUE, FALSE))
   # the list shows it in the row's tooltip only: the state is the run's
-  d <- .report_rows(s$planner, NULL, l)
+  # (no report has a state of its ARD)
+  d <- .report_rows(s$planner, data.frame(output_id = character(), state = character()), l)
   expect_identical(d$state, c("ok", "not built"))
   expect_identical(d$preview_error, c(TRUE, FALSE))
 })
@@ -412,6 +413,10 @@ test_that("the analysis step's mark: made when the working, the preview's or the
   expect_identical(.step_ard_state("outdated", "missing", "not built"), "outdated")
   expect_identical(.step_ard_state("not built", "outdated", character()), "outdated")
   expect_identical(.step_ard_state("not built", "missing", "not built"), "not built")
+  # (the runs do not read: a current one may be there)
+  expect_identical(.step_ard_state("not built", "missing", "not known"), "not known")
+  expect_identical(.step_ard_state("built", "missing", "not known"), "built")
+  expect_identical(.step_ard_state("outdated", "missing", "not known"), "outdated")
   local_home()
   s <- lr_study("LR11")
   s <- suppressMessages(save_study(s))
@@ -425,6 +430,22 @@ test_that("the analysis step's mark: made when the working, the preview's or the
     rv$status_ver <- rv$status_ver + 1L
     session$flushReact()
     expect_match(output$step_mark_ard$html, "ARD: made", fixed = TRUE)
+  })
+})
+
+test_that("the working ARD not made and the runs not read: the analysis step says not known", {
+  local_home()
+  s <- lr_study("LR12")
+  s <- suppressMessages(save_study(s))
+  d <- fake_run(s$path, "20260101_100000_all", "ard", "DM", ard_status = lr_ard_row(s, "DM"))
+  writeLines(character(), file.path(d, "run.csv"))
+  shiny::testServer(server_for("LR12"), {
+    session$setInputs(target = "DM", nav = "make", step = "ard")
+    expect_match(output$step_mark_ard$html, "Not known", fixed = TRUE)
+    expect_no_match(output$step_mark_ard$html, "not made", fixed = TRUE)
+    html <- output$ard_outline$html
+    expect_match(html, "This report&#39;s ARD: Not known|This report's ARD: Not known")
+    expect_no_match(html, "not made yet|has not been made")
   })
 })
 

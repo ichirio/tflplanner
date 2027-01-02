@@ -37,7 +37,7 @@ ai_draft_ui_server.R,suppressed,4
 ai_draft_ui_server.R,swallowed,5
 ai_draft_ui_server.R,tables,12
 ai_draft.R,suppressed,7
-ai_draft.R,swallowed,15
+ai_draft.R,swallowed,14
 ai_draft.R,tables,1
 ai_facts_rule.R,suppressed,5
 ai_facts_rule.R,swallowed,3
@@ -183,7 +183,7 @@ home.R,swallowed,6
 home.R,tables,3
 i18n.R,swallowed,1
 latest_run.R,suppressed,1
-latest_run.R,swallowed,7
+latest_run.R,swallowed,4
 latest_run.R,tables,1
 launcher.R,suppressed,6
 launcher.R,swallowed,2
@@ -212,7 +212,7 @@ programs.R,tables,12
 report_object.R,suppressed,1
 report_object.R,swallowed,1
 report_picker.R,suppressed,1
-report_picker.R,swallowed,5
+report_picker.R,swallowed,3
 report_picker.R,tables,5
 report_population.R,swallowed,3
 report_population.R,tables,4
@@ -258,7 +258,7 @@ srv_add_report.R,tables,3
 srv_ard_analysis.R,swallowed,7
 srv_ard_analysis.R,tables,5
 srv_ard_data.R,suppressed,1
-srv_ard_data.R,swallowed,11
+srv_ard_data.R,swallowed,9
 srv_ard_data.R,tables,8
 srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,tables,4
@@ -294,7 +294,7 @@ study_codelists.R,suppressed,3
 study_codelists.R,swallowed,1
 study_codelists.R,tables,2
 study_registry.R,suppressed,1
-study_registry.R,swallowed,2
+study_registry.R,swallowed,1
 study_save.R,swallowed,2
 study_settings.R,tables,1
 study_setup.R,pasted_code,1
@@ -302,7 +302,7 @@ study_setup.R,swallowed,2
 study_setup.R,tables,7
 study_state.R,swallowed,4
 study_state.R,tables,8
-study_status.R,swallowed,4
+study_status.R,swallowed,3
 study_writers.R,tables,1
 study_zip.R,swallowed,1
 study.R,pasted_code,1
