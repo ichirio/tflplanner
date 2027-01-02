@@ -71,8 +71,8 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9239
     template: f_box
-  at: 2026-12-28 02:21:22
-  md5: d3c3b9410fee6d85f5f02a4c0cb2145f
+  at: 2027-01-02 21:30:00
+  md5: ceddeaaadde07ab45b255ce9c3554798
 templates/f_forest_hr.yml:
   from:
     source: package
@@ -106,15 +106,15 @@ templates/f_scatter_ref.yml:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-30 07:20:00
-  md5: 7c80174ed80b66fe64cc278993a45982
+  at: 2027-01-02 21:30:00
+  md5: 5c131261309455453d58940a700776c0
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_trend
-  at: 2026-12-29 07:50:00
-  md5: da65e5e4bdc3cf80723194ace52fdc0e
+  at: 2027-01-02 21:30:00
+  md5: 86fd7e1844f70c18a6f72c8ed1e737c8
 templates/l_records.yml:
   from:
     source: package
@@ -317,7 +317,7 @@ templates/t_response.yml:
     version: 0.0.24.9239
     template: t_response
   at: 2026-12-28 02:21:22
-  md5: f3147f1dab104c71a6ec8247304fcdc9
+  md5: a104e0e4737449cd3f7669bbf066cb0e
 templates/t_survival.yml:
   from:
     source: package

@@ -511,8 +511,10 @@ content:
           data: !r "{bx_data}"
           mapping: {x: !r "{bx_x}", colour: "{by}", group: !r "{bx_group}"}
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_y_line
         when: "{bx_use_ref}"
       - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        id: ref_x_line
         when: "{bx_use_ref_x}"
       - geom_boxplot:
           data: !r "{bx_boxes}"
@@ -521,39 +523,61 @@ content:
           width: "{box_width}"
           position: !r "{bx_dodge}"
           linewidth: !r 'tfl_num("line_width")'
+        id: boxes
       - geom_point: "{bx_outlier_item}"
+        id: outliers
       - geom_point: {mapping: {"y": "{value}", shape: "{bx_shape_by}"}, position: !r "{bx_spread}", size: !r 'tfl_num("point_size", "box")', alpha: !r 'tfl_num("point_alpha", "box")'}
+        id: points
         when: "{points}"
       - geom_point: "{bx_mean_item}"
+        id: mean
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        id: palette_colour
         when: "{use_palette}"
       - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+        id: colour
         when: "{use_colours}"
       - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+        id: shape
         when: "{bx_use_shapes}"
       - scale_y_log10: "{log_y_item}"
+        id: y_log
       - scale_y_continuous: {breaks: "{bx_y_ticks}"}
+        id: y_scale
         when: "{bx_use_y_ticks}"
       - scale_x_continuous: {breaks: "{bx_x_ticks}"}
+        id: x_scale
         when: "{bx_use_x_ticks}"
       - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
+        id: x_labels
         when: "{bx_use_x_labels}"
       - coord_cartesian: {xlim: !r "{bx_x_range}", ylim: !r "{bx_y_range}"}
+        id: coord
         when: "{bx_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{bx_shape_title}"}
+        id: labels
       - theme_tfl: {}
+        id: theme_tfl
       - theme: {legend.position: "{legend_position}", axis.text.x: !r "{bx_x_text}"}
+        id: legend
   - n_plot:
       - ggplot:
           data: !r "{bx_n_data}"
           mapping: {x: !r "{bx_x}", "y": !r "{bx_n_group}", label: N, colour: "{by}"}
       - geom_text: {size: !r 'tfl_num("text_size")'}
+        id: n_text
       - scale_colour_tfl: "{palette_n}"
+        id: n_palette_colour
       - scale_colour_manual: "{colour_n}"
+        id: n_colour
       - scale_y_discrete: {labels: !r 'tfl_code_labels("{by}")'}
+        id: n_y_labels
       - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
+        id: n_labels
       - theme_void: {}
+        id: n_theme_void
       - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
+        id: n_theme
     when: "{n_table}"
   - wrap_plots: {plots: "{bx_plots}", ncol: 1, heights: "{bx_heights}"}
   - rtfplot: {render_dpi: 300}
