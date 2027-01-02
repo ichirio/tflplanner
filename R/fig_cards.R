@@ -85,15 +85,25 @@
   fns <- vapply(items, function(it) it$fn %||% "", "")
   ids <- .fig_ids(items)
   # (a card in the place of one that is switched off is still drawn)
-  w <- attr(r, "conditions")
-  w <- if (is.data.frame(w)) w[!w$placed & !is.na(w$id) & !is.na(w$fn), , drop = FALSE]
-  off <- if (NROW(w)) stats::setNames(w$fn, w$id)[vapply(w$fn, .fig_kind, "") %in% .fig_kinds & !w$id %in% ids]
+  off <- .fig_tpl_ids(o$template$name, if (length(named)) plots[[at]])
+  off <- off[!names(off) %in% ids]
   # (ggplot2's own layers can be laid as often as wanted)
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
   list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = c(ids[nzchar(ids)], names(off)),
        fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]),
        tpl = stats::setNames(fns, ids)[nzchar(ids) & kinds %in% .fig_kinds], off = off)
+}
+# The functions, by id, of the items a template has for its figure (`plot`: that
+# plot's), whether its fields have them drawn or not
+.fig_tpl_ids <- function(name, plot = NULL) {
+  # safe: a template that cannot be read is said by the template's own card
+  x <- tryCatch(.tflspec_fn(".tpl_def")(name, .tpl_study_dir())$content, error = function(e) NULL)
+  fn <- function(x) vapply(x, function(it) as.character(setdiff(names(it), c("id", "when")))[1L], "")
+  if (!is.null(plot)) x <- x[[match(plot, fn(x))]][[plot]]
+  ids <- vapply(x, function(it) as.character(it$id %||% "")[1L], "")
+  fns <- sub("^.*::", "", fn(x))
+  stats::setNames(fns, ids)[nzchar(ids) & vapply(fns, .fig_kind, "") %in% .fig_kinds]
 }
 # The template's own item `id`, its arguments filled in for the report `o`: what
 # a card in its place starts with
