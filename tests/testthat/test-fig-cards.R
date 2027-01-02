@@ -1,12 +1,23 @@
 # The cards a report adds to its figure (spec 3-11-6): items of its own content,
 # after the template's.
 
-# (the sample study with its KM figure as "KM" and its box plot as "BOX")
-fc_study <- function(env = parent.frame()) {
+# (the sample study with its KM figure as "KM", its forest plot as "FOREST", and
+# with `plots` a box plot, a trend and a scatter added to it)
+fc_study <- function(plots = FALSE, env = parent.frame()) {
   s <- suppressMessages(sample_study_copy(local_home(env)))
+  if (plots) {
+    args <- list(f_box = c("param: SYSBP", "value: AVAL"), f_trend = c("param: SYSBP", "value: AVAL"),
+                 f_scatter_ref = c("where: !r PARAMCD == \"SYSBP\" & AVISITN == 2", "x: BASE", "y: AVAL"))
+    for (n in names(args)) {
+      writeLines(c("spec_version: 3", paste0("id: X-", n), "kind: figure", paste("label:", n), "template:",
+                   paste0("  ", c(paste0("name: tflspec_v1/", n), "population: SAF", "from: ADVS", "by: TRT01A", args[[n]]))),
+                 file.path(s$path, "spec", "outputs", paste0("X-", n, ".yml")))
+    }
+    s <- suppressMessages(open_study(s$path))
+  }
   out <- s$planner$spec$outputs
   of <- function(tpl) names(Filter(function(o) identical(basename(o$template$name %||% ""), tpl), out))[1L]
-  list(study = s, KM = of("f_km"), BOX = of("f_box"))
+  list(study = s, KM = of("f_km"), FOREST = of("f_forest_hr"), BOX = of("f_box"), TREND = of("f_trend"), SCATTER = of("f_scatter_ref"))
 }
 fc_content <- function(p, id) p$spec$outputs[[id]]$content
 
@@ -123,8 +134,8 @@ test_that("cards are added, written once filled, moved, removed and put back", {
     press(b_r_text = "linetype = \"dotted\"", b_r_ok = 2)
     expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "theme_1")
     expect_match(html(), "fig:geom_vline_1", fixed = TRUE)
-    # a figure put together of several plots: no cards yet
-    open_report(session, fc$BOX)
+    # a figure that one function draws: no cards
+    open_report(session, fc$FOREST)
     expect_null(html())
   })
 })
@@ -177,7 +188,7 @@ test_that("an unfinished card: kept as typed, asked about, let go with its study
     expect_no_match(html(), "data-fn=\"add_risktable\"", fixed = TRUE)
     # another template: none of the KM's cards
     p <- rv$p
-    p$spec$outputs[[fc$KM]]$template <- p$spec$outputs[[fc$BOX]]$template
+    p$spec$outputs[[fc$KM]]$template <- p$spec$outputs[[fc$FOREST]]$template
     rv$p <- p
     session$flushReact()
     expect_null(html())
@@ -185,5 +196,62 @@ test_that("an unfinished card: kept as typed, asked about, let go with its study
     rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
     session$flushReact()
     expect_length(loses(), 0L)
+  })
+})
+
+test_that("the items of a template's named plot: read, written in place, and moved to another template's plot", {
+  skip_on_cran()
+  fc <- fc_study(plots = TRUE)
+  p <- shiny::isolate(fc$study$planner)
+  out <- p$spec$outputs
+  base <- function(id) .fig_base(out[[id]], p$spec$study)
+  expect_null(base(fc$KM)$plot)
+  expect_identical(vapply(c(fc$BOX, fc$TREND, fc$SCATTER), function(i) base(i)$plot, "", USE.NAMES = FALSE), c("box", "trend", "scatter"))
+  expect_true("scale_x_discrete" %in% base(fc$BOX)$fns)
+  expect_null(base(fc$FOREST))
+  # written into the plot; the other plot's own items stay; none left, its entry goes
+  b <- base(fc$BOX)
+  line <- tflspec::tfl_item("geom_hline", list(yintercept = 5))
+  line$id <- "geom_hline_1"
+  other <- tflspec::tfl_plot("n_plot", list(tflspec::tfl_item("theme", list(legend.position = "none"))))
+  x <- .fig_with(list(other), b, list(line))
+  expect_identical(x[[1L]], other)
+  expect_identical(.fig_ids(.fig_items(x, b)), "geom_hline_1")
+  expect_identical(.fig_with(x, b, list()), list(other))
+  # another template: the cards come along, from a plot without a name to one with, and back
+  o <- out[[fc$BOX]]
+  o$content <- list(line)
+  there <- .fig_refit(o, p$spec$study)
+  expect_identical(vapply(there$content, function(i) i$fn, ""), "box")
+  expect_identical(.fig_ids(there$content[[1L]]$items), "geom_hline_1")
+  expect_identical(.fig_refit(there, p$spec$study), there)
+  k <- out[[fc$KM]]
+  k$content <- there$content
+  expect_identical(.fig_ids(.fig_refit(k, p$spec$study)$content), "geom_hline_1")
+  f <- out[[fc$FOREST]]
+  f$content <- list(line)
+  expect_identical(.fig_refit(f, p$spec$study), f)
+})
+
+test_that("a card on a box plot is written into the plot's items, and the program has it there", {
+  skip_on_cran()
+  fc <- fc_study(plots = TRUE)
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", target = fc$BOX, step = "data", content_nav = "content")
+    html <- output$fig_cards_form$html
+    expect_match(html, "rp-fig-cards", fixed = TRUE)
+    session$setInputs(fig_add_pick = "geom_hline")
+    html <- output$fig_cards_form$html
+    cid <- sub("^id=\"(.*)\"$", "\\1", regmatches(html, regexpr("id=\"g[0-9]+_card_fig_geom_hline_1\"", html)))
+    do.call(session$setInputs, stats::setNames(list("120"), paste0(cid, "__yintercept")))
+    session$elapse(400)
+    x <- fc_content(rv$p, fc$BOX)
+    expect_identical(x[[1L]]$fn, "box")
+    expect_equal(x[[1L]]$items[[1L]]$args$yintercept, 120)
+    code <- program_code(rv$p, fc$BOX)
+    at <- function(x) grep(x, code, fixed = TRUE)[1L]
+    expect_gt(at("geom_hline("), at("p_box <- "))
+    expect_lt(at("geom_hline("), at("p_n_plot <- "))
   })
 })

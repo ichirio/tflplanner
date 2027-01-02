@@ -59,26 +59,68 @@
 
 # ---- the report's own items ------------------------------------------------------
 
-# What the cards of a figure are made from: `ids` the template's items' ids,
-# `fns` its functions that one more takes the place of, `once` those that are
-# drawn twice or stop the figure when added again; NULL where a card cannot be added: the report's content is
-# its own R, or its template does not give the items of one plot to lay them on
-# (several put together, or a function that draws the plot itself)
+# What the cards of a figure are made from: `plot` the template's plot they are
+# laid on, by its name (its first one; NULL: a figure of one plot without a
+# name), `ids` that plot's items' ids, `fns` its functions that one more takes
+# the place of, `once` those that are drawn twice or stop the figure when added
+# again; NULL where a card cannot be added: the report's content is its own R,
+# or its template does not give a plot's items (a function that draws it)
 .fig_base <- function(o, study) {
   if (inherits(o$content, "tfl_r")) return(NULL)
   o$content <- NULL
   # safe: a template that cannot be read is said by the template's own card, above these
   r <- tryCatch(.resolved_last(o, study), error = function(e) NULL)
   if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
-  fns <- vapply(r$content, function(it) it$fn %||% "", "")
-  kinds <- vapply(fns, .fig_kind, "")
-  if (!"rtfplot" %in% fns || !any(kinds %in% "plot") || any(kinds %in% "compose")) return(NULL)
-  ids <- vapply(r$content, function(it) it$id %||% "", "")
+  named <- Filter(function(it) inherits(it, "tfl_plot"), r$content)
+  items <- if (length(named)) named[[1L]]$items else r$content
+  kinds_of <- function(x) vapply(x, function(it) .fig_kind(it$fn %||% ""), "")
+  kinds <- kinds_of(items)
+  if (!"rtfplot" %in% vapply(r$content, function(it) it$fn %||% "", "") || !any(kinds %in% "plot") ||
+        (!length(named) && any(kinds %in% "compose"))) return(NULL)
+  fns <- vapply(items, function(it) it$fn %||% "", "")
+  ids <- .fig_ids(items)
   # (ggplot2's own layers can be laid as often as wanted)
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
-  list(ids = ids[nzchar(ids)], fns = unique(fns[kinds %in% .fig_replaces]),
-       once = unique(fns[adds]))
+  list(plot = if (length(named)) named[[1L]]$fn, plots = vapply(named, function(it) it$fn, ""), ids = ids[nzchar(ids)],
+       fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]))
+}
+
+# The report's items on that plot, each with an id, and its content with them
+# in place: a plot's own entry goes when it has none left, and the rest of the
+# content (another plot's items) stays as it is
+.fig_plot_at <- function(content, base) {
+  which(vapply(content %||% list(), function(it) inherits(it, "tfl_plot") && identical(it$fn, base$plot), NA))[1L]
+}
+.fig_items <- function(content, base) {
+  if (!is.null(base$plot)) {
+    k <- .fig_plot_at(content, base)
+    content <- if (!is.na(k)) content[[k]]$items
+  }
+  .fig_named(content, base)
+}
+.fig_with <- function(content, base, items) {
+  if (is.null(base$plot)) return(items)
+  k <- .fig_plot_at(content, base)
+  if (is.na(k)) return(c(content, if (length(items)) list(tflspec::tfl_plot(base$plot, items))))
+  if (length(items)) content[[k]]$items <- items else content <- content[-k]
+  content
+}
+
+# The report after its template changed: what its cards laid on the one before,
+# a plot of a name this one has not or items beside the plots, on this one's
+# plot.  As it was where this template's figure takes no cards
+.fig_refit <- function(o, study) {
+  base <- if (length(o$content)) .fig_base(o, study)
+  if (is.null(base)) return(o)
+  plot <- vapply(o$content, inherits, NA, "tfl_plot")
+  away <- vapply(o$content, function(it) !isTRUE(it$fn %in% base$plots), NA) &
+    (plot | !is.null(base$plot) & vapply(o$content, function(it) .fig_kind(it$fn) %in% .fig_kinds, NA))
+  if (!any(away)) return(o)
+  items <- unlist(lapply(o$content[away], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
+  content <- o$content[!away]
+  o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
+  o
 }
 
 # the report's items that are cards of their own, by their place in its
