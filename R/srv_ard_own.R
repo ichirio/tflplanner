@@ -143,7 +143,7 @@
       title = r$name, size = "l", easyClose = TRUE,
       shiny::p(class = "small", shiny::code(f)),
       shiny::p(class = "small text-muted",
-               t("Edit it outside the app (RStudio ...), then try it here.")),
+               t("Edit the study's file in Program files (Keys and setup code), or outside the app (RStudio ...), then try it here.")),
       shiny::div(class = "rp-code", shiny::tags$pre(paste(readLines(f, warn = FALSE), collapse = "\n"))),
       footer = shiny::modalButton(t("Close"))))
   })

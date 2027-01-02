@@ -893,7 +893,7 @@ app_ui <- function(lang = "en") {
             shiny::tags$summary(t("Settings")),
             shiny::uiOutput("settings"))),
         # the study chosen: what it is and how it is set, in one card (its
-        # keys and setup code only for the study open)
+        # keys and program files only for the study open)
         bslib::card(
           `data-rp-forms` = "study",
           bslib::card_header(shiny::uiOutput("study_detail_title",
@@ -904,10 +904,9 @@ app_ui <- function(lang = "en") {
             "output.shows_open == 'yes'",
             .study_section("keys", with_tip(paste0(t("Keys and setup code"), " (study)"), t("The subject key (id) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)")),
               rhandsontable::rHandsontableOutput("hot_ard_study"),
-              shiny::textAreaInput(updateOn = "blur",
-                "setup",
-                t("Setup code every report runs first (library(), common data)"),
-                rows = 4, width = "100%", resize = "vertical"))),
+              shiny::div(class = "d-flex align-items-center gap-2 mt-2", t("Program files"),
+                         shiny::uiOutput("pf_counts", inline = TRUE),
+                         .btn("pf_open", t("Edit"), class = "btn-sm btn-outline-primary")))),
           shiny::uiOutput("study_actions"))),
       # the template series and the open study's values for them (R/srv_series.R)
       bslib::card(
@@ -916,7 +915,7 @@ app_ui <- function(lang = "en") {
         shiny::uiOutput("series_card")),
       bslib::card(
           `data-rp-forms` = "study",
-          bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files, edited outside the app; try one after a change."))),
+          bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files: the study's are edited in Program files (Keys and setup code), or outside the app; try one after a change."))),
           shiny::uiOutput("own_counts"),
           shiny::div(class = "mb-2 d-flex gap-2",
                      .btn("own_new", t("New function..."), class = "btn-sm btn-primary"),

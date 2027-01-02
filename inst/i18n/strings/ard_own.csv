@@ -57,7 +57,7 @@
 "Use in this study","この試験で使う"
 "Try...","試す…"
 "See the code","コードを見る"
-"Edit it outside the app (RStudio ...), then try it here.","直すのはアプリの外（RStudio など）で。直したらここで試してください。"
+"Edit the study's file in Program files (Keys and setup code), or outside the app (RStudio ...), then try it here.","試験のファイルは「キーとセットアップコード」のプログラムファイル、またはアプリの外（RStudio など）で直し、ここで試してください。"
 "%s: the study's and the company's","%s: 試験と会社標準"
 "The study's","試験"
 "The company's","会社標準"

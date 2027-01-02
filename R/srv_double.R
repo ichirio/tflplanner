@@ -285,6 +285,8 @@
   uc_ran <- new.env(parent = emptyenv())
   shiny::observe({
     rv$saved
+    # (a program file written in the study: its setup may be another one)
+    rv$status_ver
     if (!is.null(uc_res()) && !identical(uc_of(), uc_ran$of)) uc_res(NULL)
   }, priority = 9000)
   uc_run <- function() {
