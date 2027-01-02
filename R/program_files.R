@@ -79,7 +79,7 @@
 }
 .program_file_name_problem <- function(root, name) {
   if (!grepl("^[A-Za-z][A-Za-z0-9_.-]*[.][Rr]$", name)) return("A name has letters, digits, _, - and . only, and starts with a letter.")
-  if (tolower(file.path(.user_dir(), name)) %in% tolower(.user_files(root))) return("There is a file of this name already.")
+  if (tolower(file.path(.user_dir(), name)) %in% tolower(.user_files(root))) "There is a file of this name already."
 }
 
 # A new file in programs/user/, run by a line at the end of study_user.R

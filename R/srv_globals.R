@@ -4,7 +4,7 @@
 # (rv, input, session, guarded(), go(), ...), not the package's: said here,
 # for R CMD check.
 utils::globalVariables(c(
-  "acard_drop", "acard_ui", "acard_unfinished", "tpl_data", "tpl_hold", "tpl_own_write", "typed_drop", "typed_unfinished",
+  "acard_drop", "fig_drop", "fig_unfinished", "acard_ui", "acard_unfinished", "tpl_data", "tpl_hold", "tpl_own_write", "typed_drop", "typed_unfinished",
   "adata_close", "adata_drv", "adata_unfinished", "leave_ask", "leave_modal", "leave_stop",
   "leaving_loses", "leaving_note", "leaving_study", "scl_unfinished", "leaving_words", "renamed_note", "batch_list_reset", "bform", "bnew", "dlg_made", "last_pv",
   "being_made", "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard", "tpl_fig_made",

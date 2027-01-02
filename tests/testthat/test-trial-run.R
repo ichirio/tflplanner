@@ -3,15 +3,11 @@
 # study's own files are never written.
 
 tr_id <- "T-14-1-3"
-# (one copy of the sample study for the file; each test starts without trial/)
-tr_held <- new.env()
-tr_study <- function() {
-  if (is.null(tr_held$id)) {
-    tr_held$id <- suppressMessages(sample_study_copy())$meta$study_id
-  }
-  s <- suppressMessages(open_study(tr_held$id))
-  unlink(file.path(s$path, "trial"), recursive = TRUE, force = TRUE)
-  s
+# (a home and a copy of the sample study of its own for each test: what
+# another test file leaves in its worker is not in the way)
+tr_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
 }
 tr_wait <- function(s, id = tr_id, secs = 240) {
   t0 <- Sys.time()
@@ -200,6 +196,9 @@ test_that("a process that ended without a word holds no place", {
   expect_identical(.trial_slots(home), 1L)
   # (killed, not collected: it is a zombie until its parent looks)
   px$kill()
+  # (Windows takes a moment to end it on a busy machine)
+  t0 <- Sys.time()
+  while (.trial_slots(home) > 0L && as.numeric(difftime(Sys.time(), t0, units = "secs")) < 10) Sys.sleep(0.1)
   expect_identical(.trial_slots(home), 0L)
   expect_length(list.files(.trial_slot_dir(home)), 0L)
 })
@@ -226,7 +225,8 @@ test_that("on a server a trial's folder is the user's", {
 })
 
 test_that("the ARD given is the run's own file: output_id and population_id added", {
-  ard <- tibble::tibble(analysis_id = "a", variable = "v", stat = list(1))
+  ard <- data.frame(analysis_id = "a", variable = "v")
+  ard$stat <- list(1)
   y <- .trial_ard_file(ard, "T-1", c(a = "SAF"))
   expect_identical(names(y), c("output_id", "analysis_id", "population_id", "variable", "stat"))
   expect_identical(y$output_id, "T-1")

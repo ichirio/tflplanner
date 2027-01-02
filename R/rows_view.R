@@ -37,7 +37,7 @@
     .rv_study(m)[[name]]))
 }
 
-.planner_no_rows <- function(...) {
+.planner_no_rows <- function() {
   .stop_said(paste0("The planner's rows are made from the study's definition and cannot be written. ",
                     "Use the package's functions (set_ard_rows(), set_card_arg(), set_page_line() ...), which change the definition."))
 }
@@ -72,11 +72,11 @@ length.tflplanner_sheets <- function(x) length(.rv_sheet_names())
 #' @export
 as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
 #' @export
-`$<-.tflplanner_sheets` <- .planner_no_rows
+`$<-.tflplanner_sheets` <- function(x, name, value) .planner_no_rows()
 #' @export
-`[[<-.tflplanner_sheets` <- .planner_no_rows
+`[[<-.tflplanner_sheets` <- function(x, i, ..., value) .planner_no_rows()
 #' @export
-`[<-.tflplanner_sheets` <- .planner_no_rows
+`[<-.tflplanner_sheets` <- function(x, i, ..., value) .planner_no_rows()
 
 # ------------------------------------------------------------------ the maker
 
